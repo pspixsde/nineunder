@@ -6,6 +6,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.10.0] — 2026-12-14 — "Enemies that think"
+
 ### Added
 
 - **The Hellhound** (PLAYTEST #7): a fast melee hunter. It notices Scoriath from much

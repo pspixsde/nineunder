@@ -25,12 +25,12 @@ phase · **XL** split before starting.
 
 > One line: the first thing to do when you sit down next time.
 
-- Play `v0.9.0` (version is on the main menu): climb the west terrace to the high ledge and
-  fight from there, hide behind a column from Imp spit, shoot walls, cages and the gate and
-  listen. Run the hand checks in the `v0.9.0` session log; put anything new in the Inbox.
-  Then review `v0.10.0` and tick **Approved**.
-- Generate the reference images in `docs/PROMPTS.md` when you have time (Hellhound first;
-  it is needed in `v0.10`).
+- Play `v0.10.0` (version is on the main menu): hide behind a column and watch the Imps walk
+  round it, fight wave 2 and 3 with Hellhounds in them and try to sidestep or dash a lunge
+  late in its growl. Run the hand checks in the `v0.10.0` session log (and the unchecked
+  `v0.9.0` ones); put anything new in the Inbox. Then review `v0.11.0` and tick **Approved**.
+- Generate the Hellhound reference image in `docs/PROMPTS.md` when you have time; the hound
+  is a box placeholder until then.
 
 ---
 
@@ -92,7 +92,7 @@ fixed, and save/load (#22) while a run is one arena long.
 | `v0.7.1` | First-impression fixes | #1 #3 #4 #6 #8 #11 #15 (font, credits) #20, PROMPTS.md (#7) | M | ✅ | [x] |
 | `v0.8.0` | Foundations + controls | #15 (controls), prep for #5 #7 #22 #24 | L | ✅ | [x] |
 | `v0.9.0` | A bigger world with high ground | #2, #5a | L | ✅ | [x] |
-| `v0.10.0` | Enemies that think | #5b, #7 | L | ⬜ | [ ] |
+| `v0.10.0` | Enemies that think | #5b, #7 | L | ✅ | [ ] |
 | `v0.11.0` | Kit and numbers | #13, #16a, #24 | M–L | ⬜ | [ ] |
 | `v0.12.0` | Progression | #17, #18, #19 | L | ⬜ | [ ] |
 | `v0.13.0` | Scoriath, reforged | #9, #10, #12, #16b | XL → may split | ⬜ | [ ] |
@@ -169,7 +169,7 @@ rebound; editing `tuning.json` in `dev` changes the game without a rebuild.
 **Done when:** you can fight from high ground; hiding behind a column blocks Imp spit;
 every impact is seen and heard.
 
-### `v0.10.0` — Enemies that think · L · ⬜
+### `v0.10.0` — Enemies that think · L · ✅ shipped 2026-12-14
 
 **Goal:** cover is a real choice, and there are two enemy types that play differently.
 
@@ -312,6 +312,57 @@ None open. Answered 2026-12-14:
 ---
 
 ## Session log
+
+### 2026-12-14 — `v0.10.0` Enemies that think
+
+- #5b: enemies find paths over the nav grid (A*), so an Imp below the west terrace takes
+  the stairs instead of stopping at the wall, and packs push apart. An Imp only starts a spit
+  when the arc would reach Scoriath (checked against the real walls, columns, terrain and
+  props). After half a second with no shot it walks to a spot that has one: round the
+  column, behind the ruin, or up onto high ground, which it prefers. Imps keep away from the
+  spots the others are walking to, so a pack spreads around cover. A spit already wound
+  up still flies; ducking behind cover during the wind-up makes the cover take it.
+- #7: the **Hellhound**. Notices you from 26 m (Imp: 16), runs at 6.4 m/s (you run 7),
+  comes at you from the side while far, then crouches, glows red and growls for 0.55 s,
+  leaps 5 m and bites once for 55. The leap's direction locks for the last 30 % of the
+  growl: sidestep or dash then. After landing it stands still for 0.7 s: hit it then.
+  280 HP, 5 fireballs. Placeholder: dark boxes with a faint ember glow. Sounds are mixed from
+  sounds already in the game (no new generation). Lore proposal in `LORE.md`; edit freely.
+- Waves: wave 1 is still the four placed Imps (the Imp-only baseline); wave 2 = 2 Imps + 2
+  Hellhounds; wave 3 = 3 Imps + 2 Hellhounds. The HUD now counts "ENEMIES". In the editor
+  each wave has an Imp and a Hellhound count, and Hellhounds can be placed (map v4; old
+  maps load).
+- Numbers: `tuning.json` → `enemies.hellhound` and `enemies.imp.repositionDelay`; `BALANCE.md`
+  has a Hellhound section with the reasoning. These are first numbers; the stat pass is
+  `v0.11`.
+- Checked by the agent: clean build (only the old map save/load warnings), 36 test cases
+  pass (new: paths around / up a terrace, unreachable goals, the spit arc, map v4 waves,
+  v3 waves loading as Imps). Scripted runs with `--aidebug` (`docs/screenshots/v0.10.0/`):
+  - an Imp below the west terrace walks to the stairs toward Scoriath (`path_to_terrace`)
+  - Scoriath behind the pillar at (-11, -12): the Imp logged "no shot: moving", stepped
+    round the pillar and spat again (`cover_blocked`, `cover_stepped_around`)
+  - wave 2: hounds rise, path and flank; on open ground a hound wound up at 2.1–2.5 m and
+    bit for 55 (log: HP 500 → 365 after two spits and a bite) (`hounds_flanking`,
+    `hound_bite`)
+  - Scoriath on the west high ledge in wave 3: three Imps took spots on the terrace below
+    with clear arcs about 2.5 m apart, a hound came up the stairs and lunged
+    (`high_ledge_wave3`)
+  - standing on the ruin block at (6, 14), the hounds waited at its foot (they can't climb
+    it, as intended)
+- One run of eight printed a Windows `SymInitialize FAILED` line from a library; that run
+  finished normally and it did not repeat.
+- The **Approved** box for `v0.10.0` is unticked: you said go ahead in chat; the box is
+  yours to tick.
+- **Not yet checked by hand:**
+  - whether Imps repositioning reads as "they're coming round" in a real fight, or feels
+    twitchy; whether 0.5 s before they move is right
+  - dodging a lunge with a late sidestep and with a dash; whether 0.55 s of growl is
+    readable and the 0.7 s landing is long enough to punish
+  - whether hounds "force you to move" and a mixed wave feels different from wave 1
+  - how the growl, lunge and death sounds sound, and their loudness
+  - the hound placeholder's look in play (it is dark; near Scoriath his glow lights it)
+  - a full 3-wave clear (waves 2 and 3 are harder now); 3× death → retry
+  - the editor with real input: placing a Hellhound, the wave counts, saving and reloading
 
 ### 2026-12-14 — `v0.9.0` High ground
 

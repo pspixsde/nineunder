@@ -5,8 +5,8 @@ or when the tech / content footprint changes in a meaningful way.
 
 | Field | Value |
 |-------|--------|
-| **Game version** | `v0.9.0` |
-| **Codename / slice** | "High ground" — a bigger Arena I with terraces, stairs, ramps and a sunken court; shots hit the world; nav grid ready for the AI phase |
+| **Game version** | `v0.10.0` |
+| **Codename / slice** | "Enemies that think" — enemies path over the nav grid; Imps reposition for a clear shot; the Hellhound (fast melee, lunge); mixed waves |
 | **Last updated** | 2026-12-14 |
 | **Primary platform** | Windows (MSVC / x64) |
 | **Engine** | Custom C++20 + Vulkan 1.3 (`nu_engine`) |
@@ -21,15 +21,16 @@ Related docs: [`README.md`](README.md) (build), [`docs/ARCHITECTURE.md`](docs/AR
 
 ## One-line status
 
-**Arena I as an editable graybox encounter with height**: about 1.7× bigger, with
-terraces, a high ledge, stairs, ramps and a sunken court, all placed in the map editor.
-Fireballs and Imp spit hit the world (embers / ink, marks, flashes, sounds by material), and
-a nav grid is baked from the map. On v0.8.0's foundations (rebindable controls,
+**Arena I as an editable graybox encounter with height and two enemy types**: about 1.7×
+bigger, with terraces, a high ledge, stairs, ramps and a sunken court, all placed in the map
+editor. Fireballs and Imp spit hit the world. Enemies find paths over the baked nav grid;
+Imps only spit with a clear arc and otherwise move to a spot that has one; Hellhounds run
+him down and lunge. Waves mix both. On v0.8.0's foundations (rebindable controls,
 `tuning.json`, `Enemy` archetypes, `RunState`). Still graybox art / Stage 1 feel.
 
 ---
 
-## What works today (v0.9.0)
+## What works today (v0.10.0)
 
 ### Engine / tooling
 
@@ -56,13 +57,20 @@ a nav grid is baked from the map. On v0.8.0's foundations (rebindable controls,
 
 ### Gameplay / content
 
-- Arena I expanded graybox; map data in `assets/maps/arena_i.json` (map v3).
+- Arena I expanded graybox; map data in `assets/maps/arena_i.json` (map v4: waves list Imps
+  and Hellhounds).
 - Terrain (`terrain.hpp`): Terrace, Ramp, Stairs and Basin pieces from the map give an
   analytic surface height, a terrain raycast and physics boxes; `arena_terrain.cpp` builds
   the ground as a 0.5 m grid mesh (render + Jolt mesh) with basins cut in, plus the piece
   meshes. A nav grid (0.5 m cells, step 0.45 m) is baked from terrain and props on load and
-  on editor changes; Imps move through it (`moveEnemy`). Camera collision keeps the camera
-  in front of walls.
+  on editor changes; enemies move through it (`moveEnemy`) and find A* paths over it
+  (`navigation.hpp`, `game_enemy_ai.cpp`). Camera collision keeps the camera in front of walls.
+- Enemy AI (`game_enemy_ai.cpp`): chase along paths, push apart. Imps check the real spit
+  arc against the physics world ~5×/s, wind up only with a clear shot, and after 0.5 s
+  without one walk to a vantage spot (clear arc, reachable, prefers high ground, avoids
+  spots other enemies hold). Hellhounds flank while far, wind up (direction locks at 70 %),
+  lunge 5 m and bite once, then recover. `--aidebug 1` shows paths, has-shot markers and
+  vantage spots; `--wave N` starts at wave N.
 - Shots sweep against the world each tick (`updateProjectiles`); impacts spawn embers or
   ink, a fading mark, a light flash and a sound by surface (`surface.hpp`).
 - Arena I is a bounded island built in code
@@ -72,7 +80,7 @@ a nav grid is baked from the map. On v0.8.0's foundations (rebindable controls,
   further waves rise from ink pools, gate sinks after the last wave, exit unlocks.
 - Audio: `nu::AudioEngine` has cached one-shots, spatial
   sound, looping handles with fades, Sfx / Ambience / Music / UI buses and OGG Vorbis;
-  `SoundBank` (`game/src/sound_bank.cpp`) maps 32 events + 6 loops to files with variants and
+  `SoundBank` (`game/src/sound_bank.cpp`) maps 35 events + 6 loops to files with variants and
   placeholders; wiring in `game_audio.cpp`. File naming and sources: `docs/AUDIO.md`.
 - GPU skinning: `gltf_loader.cpp` reads the first skin,
   its clips and JOINTS_0 / WEIGHTS_0 (bone-parented meshes become single-joint skins; static
@@ -82,13 +90,14 @@ a nav grid is baked from the map. On v0.8.0's foundations (rebindable controls,
   (`models/character/chr_pyre_keeper.glb`, built by
   `assets/source/character/chr_pyre_keeper/build_glb.py`) is driven by `PlayerAnimator`
   (`game/src/player_animator.cpp`, glue in `game_player.cpp`) on the 60 Hz sim.
-- Map Editor: place / drag Imps, ink pools, props and terrain pieces (size, height, yaw,
+- Map Editor: place / drag Imps, Hellhounds, ink pools, props and terrain pieces (size, height, yaw,
   broken variant, snap); the arena rebuilds live; nav overlay; Spawn + Next Level
-  (non-deletable).
+  (non-deletable); per-wave Imp and Hellhound counts.
 - Play: spawn from map, ink slow 50%, next-level → main menu.
 - Skill tree (TAB, pauses): directional dash, barrier reload, dash momentum, barrier nova.
 - Imp telegraph / aggro bang while aggroed; damage always aggros. Enemies are a general
-  `Enemy` with an `EnemyArchetype` (`enemy.hpp`); the Imp is the only archetype so far.
+  `Enemy` with an `EnemyArchetype` (`enemy.hpp`): the Imp (ranged spit) and the Hellhound
+  (melee lunge, placeholder box model, own growl / lunge / death sounds).
 - `RunState` (`run_state.hpp`): HP, Nox, Pure Nox, skills, wave — reset on a new run or retry.
 - Kit: Q / Shift / E / Space, R reload, Nox + Pure Nox economy stub.
 
@@ -111,8 +120,10 @@ See `README.md`. Short path: VS Developer shell → `cmake --preset dev` →
 - Pure Nox still a stub (+1 per Imp kill) — economy not final.
 - Prop colliders are rebuilt on play entry / editor exit, not while dragging in the editor
   (terrain is rebuilt live).
-- Imps use the nav grid only to stay on walkable ground; they still steer straight at the
-  player and don't path around terraces yet (`v0.10.0`).
+- Enemy AI is per-enemy (no shared squad plan): spreading comes from separation and from
+  Imps avoiding each other's vantage spots. Hellhounds don't jump down ledges; a hound
+  below a terrace with no ramp near waits at its foot.
+- The Hellhound is a box placeholder until its reference image is modelled.
 - Impact marks are flat discs; on curved or very uneven surfaces their edges can float.
 - Props are procedural stand-ins until a CC0 kit is dropped into `models/env/`.
 - Imps are still capsules. The player is Scoriath (`chr_scoriath.glb`, 2.3 m, UAL rig and
@@ -141,3 +152,4 @@ See `README.md`. Short path: VS Developer shell → `cmake --preset dev` →
 | **v0.7.1** | Spawn on a landing slab, reliable intro skip, crosshair-true aim, fullscreen + saved settings, menu sounds / fonts, version label. |
 | **v0.8.0** | Rebindable controls; tuning.json with dev hot reload; game code split by system; general enemy archetypes; RunState. Plays like v0.7.1. |
 | **v0.9.0** | Arena I ~1.7× bigger with terraces, high ledge, stairs, ramps, sunken court (editor terrain pieces, map v3); shots hit the world with embers / ink, marks, flashes and material sounds; nav grid; camera collision. |
+| **v0.10.0** | Enemies path over the nav grid and spread out; Imps reposition for a clear spit arc (around cover, onto high ground); the Hellhound (fast melee lunge, 26 m aggro); mixed waves (map v4); Hellhound lore. |

@@ -267,7 +267,7 @@ void GameApp::loadTuningFile(bool reload) {
             maxHp = newMax;
         }
     };
-    rescale(player_.hp, player_.maxHp, tuning_.player.maxHp);
+    rescale(run_.hp, run_.maxHp, tuning_.player.maxHp);
     player_.shotsInClip = std::clamp(player_.shotsInClip, 0, std::max(0, tuning_.player.clipSize - 1));
     for (Enemy& enemy : enemies_) {
         rescale(enemy.hp, enemy.maxHp, archetype(enemy).maxHp);
@@ -528,17 +528,14 @@ void GameApp::resumeGame() {
 }
 
 void GameApp::resetEncounter() {
+    // A new run (New Run or Rise Again): nothing carries over from the last one.
+    run_ = newRunState(tuning_.player.maxHp);
     player_ = PlayerCombat{};
-    player_.maxHp = tuning_.player.maxHp;
-    player_.hp = player_.maxHp;
-    skills_ = SkillTreeState{};
     projectiles_.clear();
     scorchZones_.clear();
     trailParticles_.clear();
     meleeVfx_.clear();
     damageNumbers_.clear();
-    nox_ = 0;
-    pureNox_ = 0;
     hitstopTimer_ = 0.0f;
     cameraKickPitch_ = 0.0f;
     skillTreeOpen_ = false;
@@ -563,7 +560,7 @@ void GameApp::killPlayer() {
         return;
     }
     closeSkillTree();
-    player_.hp = 0.0f;
+    run_.hp = 0.0f;
     sounds_.play(Sfx::PlayerDeath);
     playerAnim_.trigger(PlayerAction::Death);
     screen_ = AppScreen::Death;

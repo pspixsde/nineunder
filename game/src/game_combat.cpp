@@ -85,18 +85,18 @@ void GameApp::damagePlayer(float amount, const nu::Vec3& hitPos) {
     if (!isSimulating()) {
         return;
     }
-    player_.hp = std::max(0.0f, player_.hp - amount);
+    run_.hp = std::max(0.0f, run_.hp - amount);
     player_.damageFlash = std::max(player_.damageFlash, 0.45f);
     spawnDamageNumber(hitPos + nu::Vec3{0.0f, 0.5f, 0.0f}, amount);
-    if (player_.hp > 0.0f && hurtSoundCooldown_ <= 0.0f) {
+    if (run_.hp > 0.0f && hurtSoundCooldown_ <= 0.0f) {
         sounds_.play(Sfx::PlayerHurt);
         hurtSoundCooldown_ = 0.3f;
     }
-    if (player_.hp > 0.0f) {
+    if (run_.hp > 0.0f) {
         playerAnim_.trigger(PlayerAction::Hit);
     }
 
-    if (player_.hp <= 0.0f) {
+    if (run_.hp <= 0.0f) {
         killPlayer();
     }
 }

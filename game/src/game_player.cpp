@@ -25,7 +25,7 @@ float GameApp::emberScale() const {
     if (ultActive()) {
         s += 1.0f;
     }
-    const float hpFrac = player_.maxHp > 0.0f ? player_.hp / player_.maxHp : 1.0f;
+    const float hpFrac = run_.maxHp > 0.0f ? run_.hp / run_.maxHp : 1.0f;
     s *= 0.55f + 0.45f * smoothstep01(0.0f, 0.35f, hpFrac);
     if (screen_ == AppScreen::Intro) { // the cracks reignite as he wakes
         s *= 0.04f + 0.96f * smoothstep01(1.5f, 5.0f, introTime_);

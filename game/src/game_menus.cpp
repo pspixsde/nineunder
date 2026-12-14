@@ -199,9 +199,9 @@ void GameApp::updateControlCapture() {
 
 ui::HudModel GameApp::buildHudModel() {
     ui::HudModel m;
-    m.hp = player_.hp;
-    m.maxHp = player_.maxHp;
-    m.barrierPct = barrierActive() ? player_.barrierHp / (player_.maxHp * tuning_.abilities.barrier.absorbFraction) : 0.0f;
+    m.hp = run_.hp;
+    m.maxHp = run_.maxHp;
+    m.barrierPct = barrierActive() ? player_.barrierHp / (run_.maxHp * tuning_.abilities.barrier.absorbFraction) : 0.0f;
     m.clipSize = tuning_.player.clipSize;
     m.shotsLeft = tuning_.player.clipSize - player_.shotsInClip;
     m.reloading = player_.reloading;
@@ -240,8 +240,8 @@ ui::HudModel GameApp::buildHudModel() {
     ult.activeMax = tuning_.abilities.ultimate.duration;
     icon(3, ult);
 
-    m.nox = nox_;
-    m.pureNox = pureNox_;
+    m.nox = run_.nox;
+    m.pureNox = run_.pureNox;
     m.skillTreeOpen = skillTreeOpen_;
     m.skillTreeKey = actionKeyLabels_[static_cast<size_t>(Action::SkillTree)].c_str();
     const float interval = currentFireInterval();
@@ -250,7 +250,7 @@ ui::HudModel GameApp::buildHudModel() {
     m.damageFlash = std::clamp(player_.damageFlash / 0.45f, 0.0f, 1.0f);
     m.slowed = screen_ == AppScreen::Playing && playerInInkPool();
     m.fps = fps();
-    m.wave = encounter_.wave + 1;
+    m.wave = run_.wave + 1;
     m.waveCount = waveCount();
     m.inkStirring = encounter_.phase == EncounterPhase::InkStirring;
     m.arenaCleared = encounter_.phase == EncounterPhase::Cleared;

@@ -78,8 +78,8 @@ void GameApp::killEnemy(Enemy& enemy) {
     enemy.windupTimer = 0.0f;
     enemy.windupFlashTimer = 0.0f;
     enemy.burnStacks.clear();
-    nox_ += tuning_.economy.noxPerKill;
-    pureNox_ += tuning_.economy.pureNoxPerKill;
+    run_.nox += tuning_.economy.noxPerKill;
+    run_.pureNox += tuning_.economy.pureNoxPerKill;
 
     const EnemyArchetype& arch = archetype(enemy);
     sounds_.playAt(arch.deathSfx, enemy.position + nu::Vec3{0.0f, 1.0f, 0.0f});

@@ -7,6 +7,7 @@
 #include "player_animator.hpp"
 #include "player_body.hpp"
 #include "props.hpp"
+#include "run_state.hpp"
 #include "settings.hpp"
 #include "sound_bank.hpp"
 #include "tuning.hpp"
@@ -56,7 +57,6 @@ struct InkRise {
 
 struct EncounterState {
     EncounterPhase phase = EncounterPhase::Fighting;
-    int wave = 0; ///< 0-based; wave 0 is the Imps placed in the map
     float phaseTimer = 0.0f;
     std::vector<InkRise> rising;
     float gateOpen = 0.0f; ///< 0 closed .. 1 fully sunk
@@ -107,8 +107,6 @@ struct DamageNumber {
 
 /// Moment-to-moment player combat state. Durations, sizes and damage come from `Tuning`.
 struct PlayerCombat {
-    float hp = 500.0f;
-    float maxHp = 500.0f;
     int shotsInClip = 0;
     float fireCooldown = 0.0f;
     float reloadTimer = 0.0f;
@@ -124,13 +122,6 @@ struct PlayerCombat {
     float dashSpeedTimer = 0.0f;
 
     float damageFlash = 0.0f;
-};
-
-struct SkillTreeState {
-    bool minorDashSteer = false;
-    bool minorBarrierReload = false;
-    bool majorDashSpeed = false;
-    bool majorBarrierNova = false;
 };
 
 struct UiIcon {
@@ -289,7 +280,6 @@ private:
     SettingsTab settingsTab_ = SettingsTab::General;
     GameSettings settings_{};
     bool skillTreeOpen_ = false;
-    SkillTreeState skills_{};
     ArenaMap arenaMap_{};
     int editorSelection_ = -3; // -2 spawn, -1 nextLevel, >=0 object, -3 none
     bool editorDragging_ = false;
@@ -338,8 +328,7 @@ private:
     std::vector<Enemy> enemies_{};
     Tuning tuning_{};
     PlayerCombat player_{};
-    int nox_ = 0;
-    int pureNox_ = 0;
+    RunState run_{}; ///< What the run carries (HP, Nox, skills, wave); reset on death.
     float hitstopTimer_ = 0.0f;
     float cameraKickPitch_ = 0.0f;
     std::vector<Projectile> projectiles_;

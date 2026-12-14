@@ -62,13 +62,13 @@ void GameApp::updateEncounter(float dt) {
         if (anyAlive) {
             break;
         }
-        if (e.wave + 1 < waveCount()) {
-            ++e.wave;
+        if (run_.wave + 1 < waveCount()) {
+            ++run_.wave;
             e.phase = EncounterPhase::InkStirring;
             e.phaseTimer = tuning_.encounter.waveBreather;
             e.rising.clear();
             char sub[48];
-            std::snprintf(sub, sizeof(sub), "Wave %d of %d", e.wave + 1, waveCount());
+            std::snprintf(sub, sizeof(sub), "Wave %d of %d", run_.wave + 1, waveCount());
             showBanner("THE INK STIRS", sub, 2.8f);
         } else {
             e.phase = EncounterPhase::Cleared;
@@ -113,7 +113,7 @@ void GameApp::updateEncounter(float dt) {
 
 void GameApp::scheduleInkRises() {
     EncounterState& e = encounter_;
-    const int count = arenaMap_.waves[static_cast<size_t>(e.wave - 1)];
+    const int count = arenaMap_.waves[static_cast<size_t>(run_.wave - 1)];
     std::vector<const MapObject*> pools;
     for (const MapObject& obj : arenaMap_.objects) {
         if (obj.kind == MapObjectKind::InkPool) {
@@ -124,7 +124,7 @@ void GameApp::scheduleInkRises() {
     for (int i = 0; i < count; ++i) {
         nu::Vec3 at{};
         if (!pools.empty()) {
-            const MapObject& pool = *pools[static_cast<size_t>(i + e.wave) % pools.size()];
+            const MapObject& pool = *pools[static_cast<size_t>(i + run_.wave) % pools.size()];
             at = pool.position + nu::Vec3{unit(rng_), 0.0f, unit(rng_)} * (pool.radius * 0.5f);
         } else {
             // No pools authored: rise in the courtyard instead.
@@ -197,7 +197,7 @@ void GameApp::devClearArena() {
         imp.alive = false;
         imp.hp = 0.0f;
     }
-    encounter_.wave = waveCount() - 1;
+    run_.wave = waveCount() - 1;
     encounter_.phase = EncounterPhase::Fighting; // next tick resolves to Cleared
 }
 

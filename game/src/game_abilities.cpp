@@ -146,7 +146,7 @@ void GameApp::tryDash() {
     }
     player_.dashCooldown = tuning_.abilities.dash.cooldown;
 
-    const nu::Vec3 dir = skills_.minorDashSteer ? playerFlatMoveDir() : playerFlatForward();
+    const nu::Vec3 dir = run_.skills.minorDashSteer ? playerFlatMoveDir() : playerFlatForward();
     const nu::Vec3 start = character().position();
     const nu::Vec3 end = dashDestination(start, dir);
     character().setPosition(end);
@@ -154,7 +154,7 @@ void GameApp::tryDash() {
     sounds_.play(Sfx::Dash);
     playerAnim_.trigger(PlayerAction::Dash, dir);
 
-    if (skills_.majorDashSpeed) {
+    if (run_.skills.majorDashSpeed) {
         player_.dashSpeedTimer = tuning_.abilities.dash.speedBuffDuration;
     }
 
@@ -176,7 +176,7 @@ void GameApp::tryBarrier() {
     }
     player_.barrierCooldown = tuning_.abilities.barrier.cooldown;
     player_.barrierTimer = tuning_.abilities.barrier.duration;
-    player_.barrierHp = player_.maxHp * tuning_.abilities.barrier.absorbFraction;
+    player_.barrierHp = run_.maxHp * tuning_.abilities.barrier.absorbFraction;
     sounds_.play(Sfx::BarrierUp);
     playerAnim_.trigger(PlayerAction::Barrier);
 }
@@ -207,12 +207,12 @@ void GameApp::tryReload() {
 }
 
 void GameApp::onBarrierExpired() {
-    if (skills_.minorBarrierReload) {
+    if (run_.skills.minorBarrierReload) {
         player_.reloading = false;
         player_.reloadTimer = 0.0f;
         player_.shotsInClip = 0;
     }
-    if (skills_.majorBarrierNova) {
+    if (run_.skills.majorBarrierNova) {
         triggerBarrierNova();
     }
 }

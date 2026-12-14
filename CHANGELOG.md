@@ -6,6 +6,44 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.8.0] — 2026-12-14 — "Foundations + controls"
+
+### Added
+
+- **Rebindable controls** (PLAYTEST #15): Settings → **Controls** lists every action (move,
+  fire, reload, Q, dash, barrier, ultimate, skill tree). Click one, then press a key or mouse
+  button (Mouse 4 / 5 included); Esc cancels. Two actions on the same key are marked red
+  with the other action's name. Esc, F1, F2, F11 and F12 can't be bound. **Reset to
+  defaults**. Bindings are saved with the other settings (`bind_<action>` in
+  `settings.ini`).
+- HUD key badges (Q / Shift / E / Space, Tab for skills) show the current bindings.
+- **`assets/data/tuning.json`**: every gameplay number in one file (player, abilities,
+  Imp, wave timings, Nox and skill costs, hit feel). In a `dev` build the running game
+  reloads it on save; a bad value or broken file is reported in the log and the previous
+  values stay. Changing max HP keeps the current HP fraction.
+- `scripts/sync_balance.ps1` writes `BALANCE.md`'s *Current* column from `tuning.json`;
+  `nu_tests` fails if they disagree.
+- Engine: the whole keyboard in `nu::Key`, `MouseButton::X1` / `X2`, latched mouse presses,
+  `nu::InputBinding` (down / pressed / consume, names, settings ids), `Input::takeLastPress`,
+  `Input::setMoveBindings`.
+- Dev flag `--start controls`.
+
+### Changed
+
+- Defaults are unchanged: WASD, LMB, R, Q, Left Shift, E, Space, Tab. Intro skip is Enter
+  or the Ultimate / Barrier key (Space / E by default) or a click.
+- `BALANCE.md` lists one number per row with its `tuning.json` key. Two old rows were
+  wrong and are now the real values: dash distance 6.9 m (said 6) and Q range 3.0 m (said 2.6).
+
+### Internal
+
+- `game_app.cpp` (2,300 lines) split by system into `game_abilities / combat / enemies /
+  skills / menus / editor / render .cpp`.
+- General enemy: `Enemy` + `EnemyArchetype` (`enemy.hpp`); the Imp is the first archetype.
+  Map files unchanged.
+- `RunState` holds HP, Nox, Pure Nox, skills and the wave; reset as one on a new run or retry.
+- New dependency: `nlohmann-json` (vcpkg). New `NineUnderLogic` library shared with the tests.
+
 ## [0.7.1] — 2026-12-14 — "First-impression fixes"
 
 ### Added

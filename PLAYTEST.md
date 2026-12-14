@@ -25,8 +25,9 @@ phase · **XL** split before starting.
 
 > One line: the first thing to do when you sit down next time.
 
-- Play `v0.7.1` (version is on the main menu) and run the hand checks in the session log
-  below; put anything new in the Inbox. Then review `v0.8.0` and tick **Approved**.
+- Play `v0.8.0` (version is on the main menu): it should feel exactly like `v0.7.1`. Run the
+  hand checks for `v0.8.0` and the ones still open from `v0.7.1` in the session log; put
+  anything new in the Inbox. Then review `v0.9.0` and tick **Approved**.
 - Generate the reference images in `docs/PROMPTS.md` when you have time (Hellhound first;
   it is needed in `v0.10`).
 
@@ -88,7 +89,7 @@ fixed, and save/load (#22) while a run is one arena long.
 |---------|-------|---------------|------|--------|----------|
 | `v0.7.0` | Scoriath on the shore *(cut today)* | — | — | ✅ | — |
 | `v0.7.1` | First-impression fixes | #1 #3 #4 #6 #8 #11 #15 (font, credits) #20, PROMPTS.md (#7) | M | ✅ | [x] |
-| `v0.8.0` | Foundations + controls | #15 (controls), prep for #5 #7 #22 #24 | L | ⬜ | [ ] |
+| `v0.8.0` | Foundations + controls | #15 (controls), prep for #5 #7 #22 #24 | L | ✅ | [ ] |
 | `v0.9.0` | A bigger world with high ground | #2, #5a | L | ⬜ | [ ] |
 | `v0.10.0` | Enemies that think | #5b, #7 | L | ⬜ | [ ] |
 | `v0.11.0` | Kit and numbers | #13, #16a, #24 | M–L | ⬜ | [ ] |
@@ -130,7 +131,7 @@ fixes go out as patch versions (`v0.8.1` …) before the next phase starts.
 **Done when:** New Run → Scoriath wakes on solid ground;
 skipping can't trigger the ult; shots hit the crosshair; settings survive a restart.
 
-### `v0.8.0` — Foundations + controls · L · ⬜
+### `v0.8.0` — Foundations + controls · L · ✅ shipped 2026-12-14
 
 **Goal:** the game plays the same, but the code is ready for the big phases. Plus one
 thing you can see: rebindable controls.
@@ -310,6 +311,37 @@ None open. Answered 2026-12-14:
 ---
 
 ## Session log
+
+### 2026-12-14 — `v0.8.0` Foundations + controls
+
+- #15 (controls): Settings → **Controls**. Click a binding, press a key or mouse button
+  (Mouse 4 / 5 work), Esc cancels. Shared keys turn red and name the other action; Esc / F1 /
+  F2 / F11 / F12 are refused; **Reset to defaults**. Saved in `settings.ini` as
+  `bind_<action> = key:q`. The HUD badges follow the bindings. Shot:
+  `.\scripts\run.ps1 --start controls`.
+- Tuning: every gameplay number is in `assets/data/tuning.json`. In a `dev` build, save the
+  file while playing and it applies at once (the log says `Tuning reloaded`). Then run
+  `.\scripts\sync_balance.ps1` so `BALANCE.md` shows the new *Current*. `nu_tests` fails if
+  they drift. Two old `BALANCE.md` rows were wrong (dash 6 → 6.9 m, Q range 2.6 → 3.0 m); the
+  game did not change.
+- Code: `game_app.cpp` split into eight files by system; the Imp is now the first `Enemy`
+  archetype (the Hellhound in `v0.10` is a new row, not a copy); `RunState` holds HP, Nox,
+  skills and wave, ready for levels (`v0.12`) and saves (`v0.16`).
+- Checked by the agent: clean build, 21 test cases pass, screenshots of play / controls /
+  death / cleared / skill tree; `tuning.json` edited while running (value change, unknown key,
+  broken JSON, restore); a `settings.ini` with custom, conflicting and reserved bindings
+  loads correctly (your own file was backed up and restored).
+- The **Approved** box for `v0.8.0` is still unticked: you approved the plan in chat, and the
+  box is yours to tick.
+- **Not yet checked by hand:**
+  - a full 3-wave clear that feels the same as `v0.7.1`: hits, kills, Imp spit, Q, dash and
+    scorch, barrier, ultimate and burns, buying skills
+  - rebinding in the menu with real input: click → key, click → mouse button, Esc cancels,
+    Reset to defaults
+  - rebinding 3 keys, quitting, restarting: still rebound (the game writing the file)
+  - intro skip with a rebound Ultimate / Barrier key: no ult or fireball afterwards
+  - a `tuning.json` edit in the middle of a fight
+  - death → Rise Again: full HP, 0 Nox, no skills, wave 1
 
 ### 2026-12-14 — `v0.7.1` First-impression fixes
 

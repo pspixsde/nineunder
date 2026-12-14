@@ -5,8 +5,8 @@ or when the tech / content footprint changes in a meaningful way.
 
 | Field | Value |
 |-------|--------|
-| **Game version** | `v0.7.1` |
-| **Codename / slice** | "First-impression fixes" — Arena I encounter loop, lit and voiced |
+| **Game version** | `v0.8.0` |
+| **Codename / slice** | "Foundations + controls" — Arena I encounter loop; code ready for terrain, AI and new enemies; rebindable controls |
 | **Last updated** | 2026-12-14 |
 | **Primary platform** | Windows (MSVC / x64) |
 | **Engine** | Custom C++20 + Vulkan 1.3 (`nu_engine`) |
@@ -21,12 +21,13 @@ Related docs: [`README.md`](README.md) (build), [`docs/ARCHITECTURE.md`](docs/AR
 
 ## One-line status
 
-**Arena I as an editable graybox encounter:** map editor, next-level marker, ink
-slow, real skill-tree effects, expanded floor. Still graybox art / Stage 1 feel.
+**Arena I as an editable graybox encounter**, now on clean foundations: rebindable
+controls, every gameplay number in `tuning.json` (hot-reloaded in dev), a general `Enemy`
+with archetypes, and one `RunState`. Still graybox art / Stage 1 feel.
 
 ---
 
-## What works today (v0.7.1)
+## What works today (v0.8.0)
 
 ### Engine / tooling
 
@@ -35,6 +36,13 @@ slow, real skill-tree effects, expanded floor. Still graybox art / Stage 1 feel.
 - Free-cam look with RMB when cursor is visible (map editor).
 - Settings persist (`%APPDATA%/NineUnder/NineUnder/settings.ini`); borderless fullscreen (F11);
   `PhysicsWorld::raycast` (crosshair aim; reused for projectile-vs-world in v0.9).
+- Input: full keyboard + 5 mouse buttons, `nu::InputBinding`, latched mouse presses, press
+  capture for rebinding. Gameplay reads named actions (`input_actions.hpp`); Settings →
+  Controls rebinds them (saved, conflicts marked).
+- Gameplay numbers in `assets/data/tuning.json` (`tuning.hpp`), hot-reloaded in `dev`;
+  `BALANCE.md` synced by `scripts/sync_balance.ps1` and checked by `nu_tests`.
+- `GameApp` split by system (`docs/ARCHITECTURE.md` → Game layout); `NineUnderLogic` library
+  (tuning, input actions) shared with the tests; `nlohmann-json` via vcpkg.
 - Dark-gothic UI theme (`game/src/ui/`: theme, HUD,
   menus) with OFL fonts; screenshot capture (F12, `--screenshot`); `--start <state>` dev flag.
   Before/after shots in `docs/screenshots/`.
@@ -66,7 +74,9 @@ slow, real skill-tree effects, expanded floor. Still graybox art / Stage 1 feel.
 - Map Editor: place/move Imps, ink pools, ruins; Spawn + Next Level (non-deletable).
 - Play: spawn from map, ink slow 50%, next-level → main menu.
 - Skill tree (TAB, pauses): directional dash, barrier reload, dash momentum, barrier nova.
-- Imp telegraph / aggro bang while aggroed; damage always aggros.
+- Imp telegraph / aggro bang while aggroed; damage always aggros. Enemies are a general
+  `Enemy` with an `EnemyArchetype` (`enemy.hpp`); the Imp is the only archetype so far.
+- `RunState` (`run_state.hpp`): HP, Nox, Pure Nox, skills, wave — reset on a new run or retry.
 - Kit: Q / Shift / E / Space, R reload, Nox + Pure Nox economy stub.
 
 ### Lore / design docs
@@ -112,3 +122,4 @@ See `README.md`. Short path: VS Developer shell → `cmake --preset dev` →
 | **v0.6** | Map editor, skill effects, ink slow, expanded arena. |
 | **v0.7.0** | HDR/fog look, Arena I encounter loop (waves, gate), audio, GPU skinning, Scoriath, intro. |
 | **v0.7.1** | Spawn on a landing slab, reliable intro skip, crosshair-true aim, fullscreen + saved settings, menu sounds / fonts, version label. |
+| **v0.8.0** | Rebindable controls; tuning.json with dev hot reload; game code split by system; general enemy archetypes; RunState. Plays like v0.7.1. |

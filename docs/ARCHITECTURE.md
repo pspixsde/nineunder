@@ -68,6 +68,38 @@ Frame graph-lite: passes declare resource reads/writes; barriers via sync2.
 - Optional worker pool in `core` for asset decode / cooking (expand later).
 - Tracy zones on hot paths.
 
+## Game layout (`game/`)
+
+`GameApp` is one class whose members are spread over files by system (v0.8):
+
+| File | Holds |
+|------|-------|
+| `game_app.cpp` | Init / shutdown, asset loading, hot reload, settings + controls apply, screen transitions, intro, fixed / variable update |
+| `game_abilities.cpp` | Fire, Q, dash, barrier, ultimate, reload; cooldowns; reads the input actions |
+| `game_combat.cpp` | Damage, hit feel, projectiles, scorch / burn ticks, VFX, damage numbers, crosshair aim |
+| `game_enemies.cpp` | Enemy spawning from the map, roam / aggro AI, wind-up, attacks, death |
+| `game_encounter.cpp` | Waves rising from the ink, the gate, keeping bodies on the island, dash path |
+| `game_skills.cpp` | Skill tree state and panel |
+| `game_menus.cpp` | Menus, Settings (incl. rebinding capture), HUD model, menu camera |
+| `game_editor.cpp` | Map editor |
+| `game_render.cpp` | Frame render and scene draws |
+| `game_player.cpp`, `game_audio.cpp` | Scoriath's model / glow; sound wiring |
+
+Data the game is built around:
+
+- **`tuning.hpp` / `assets/data/tuning.json`** — every gameplay number. Dev builds read the
+  source file and reload it on save. `BALANCE.md` mirrors it (`scripts/sync_balance.ps1`;
+  a test fails on drift).
+- **`enemy.hpp`** — `Enemy` plus an `EnemyArchetype` per type (stats, ranges, attack kind,
+  sounds). New enemy = new `EnemyType`, archetype row, `tuning.json` block.
+- **`input_actions.hpp`** — named actions with one binding each (`nu::InputBinding`);
+  gameplay never reads raw keys. Saved in `settings.ini`.
+- **`run_state.hpp`** — `RunState`: what a run carries (HP, Nox, skills, wave). Reset on
+  death; the thing a save file will hold.
+
+`NineUnderLogic` (static library: tuning, input actions) has no GPU / window code and is
+linked by both the game and `nu_tests`.
+
 ## Naming & includes
 
 - Public headers: `engine/<module>/include/nu/<module>/...`

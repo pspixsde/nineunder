@@ -61,6 +61,10 @@ Frame graph-lite: passes declare resource reads/writes; barriers via sync2.
 - Jolt Physics.
 - Player: `CharacterVirtual` capsule, keyboard/mouse or gamepad.
 - Collision layers: static, dynamic, character, trigger (ink pools later).
+- Static bodies: boxes, upright cylinders (column shafts) and triangle meshes (the ground).
+  Each body can carry a `uint64` of user data; the game stores the surface it is made of
+  (`game/include/surface.hpp`), and `raycast` takes a filter on it (shots and the camera
+  pass through the invisible walls).
 
 ## Threading (initial)
 
@@ -76,12 +80,14 @@ Frame graph-lite: passes declare resource reads/writes; barriers via sync2.
 |------|-------|
 | `game_app.cpp` | Init / shutdown, asset loading, hot reload, settings + controls apply, screen transitions, intro, fixed / variable update |
 | `game_abilities.cpp` | Fire, Q, dash, barrier, ultimate, reload; cooldowns; reads the input actions |
-| `game_combat.cpp` | Damage, hit feel, projectiles, scorch / burn ticks, VFX, damage numbers, crosshair aim |
+| `game_combat.cpp` | Damage, hit feel, projectiles (swept against the world and bodies), impacts, scorch / burn ticks, VFX, damage numbers, crosshair aim |
 | `game_enemies.cpp` | Enemy spawning from the map, roam / aggro AI, wind-up, attacks, death |
-| `game_encounter.cpp` | Waves rising from the ink, the gate, keeping bodies on the island, dash path |
+| `game_encounter.cpp` | Waves rising from the ink, the gate, keeping bodies on the island and on walkable ground (`moveEnemy`), dash path |
 | `game_skills.cpp` | Skill tree state and panel |
 | `game_menus.cpp` | Menus, Settings (incl. rebinding capture), HUD model, menu camera |
-| `game_editor.cpp` | Map editor |
+| `game_editor.cpp` | Map editor (props and terrain pieces, live rebuild, nav overlay) |
+| `arena_greybox.cpp`, `arena_dressing.cpp` | The island, wall, gate, path, outskirts and Inkin; paving and puddles |
+| `arena_terrain.cpp` | The ground grid mesh (render + physics) and terrain piece meshes |
 | `game_render.cpp` | Frame render and scene draws |
 | `game_player.cpp`, `game_audio.cpp` | Scoriath's model / glow; sound wiring |
 
@@ -94,10 +100,13 @@ Data the game is built around:
   sounds). New enemy = new `EnemyType`, archetype row, `tuning.json` block.
 - **`input_actions.hpp`** — named actions with one binding each (`nu::InputBinding`);
   gameplay never reads raw keys. Saved in `settings.ini`.
+- **`terrain.hpp`** — `TerrainPiece` (terrace, ramp, stairs, basin) from the map; `Terrain`
+  answers surface height, raycasts and gives physics boxes; `NavGrid` / `bakeNavGrid` mark
+  where an enemy can stand and step (0.5 m cells). Rebuilt with the map (`rebuildWorld`).
 - **`run_state.hpp`** — `RunState`: what a run carries (HP, Nox, skills, wave). Reset on
   death; the thing a save file will hold.
 
-`NineUnderLogic` (static library: tuning, input actions) has no GPU / window code and is
+`NineUnderLogic` (static library: tuning, input actions, map data, terrain + nav grid) has no GPU / window code and is
 linked by both the game and `nu_tests`.
 
 ## Naming & includes

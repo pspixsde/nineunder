@@ -25,9 +25,10 @@ phase · **XL** split before starting.
 
 > One line: the first thing to do when you sit down next time.
 
-- Play `v0.8.0` (version is on the main menu): it should feel exactly like `v0.7.1`. Run the
-  hand checks for `v0.8.0` and the ones still open from `v0.7.1` in the session log; put
-  anything new in the Inbox. Then review `v0.9.0` and tick **Approved**.
+- Play `v0.9.0` (version is on the main menu): climb the west terrace to the high ledge and
+  fight from there, hide behind a column from Imp spit, shoot walls, cages and the gate and
+  listen. Run the hand checks in the `v0.9.0` session log; put anything new in the Inbox.
+  Then review `v0.10.0` and tick **Approved**.
 - Generate the reference images in `docs/PROMPTS.md` when you have time (Hellhound first;
   it is needed in `v0.10`).
 
@@ -89,8 +90,8 @@ fixed, and save/load (#22) while a run is one arena long.
 |---------|-------|---------------|------|--------|----------|
 | `v0.7.0` | Scoriath on the shore *(cut today)* | — | — | ✅ | — |
 | `v0.7.1` | First-impression fixes | #1 #3 #4 #6 #8 #11 #15 (font, credits) #20, PROMPTS.md (#7) | M | ✅ | [x] |
-| `v0.8.0` | Foundations + controls | #15 (controls), prep for #5 #7 #22 #24 | L | ✅ | [ ] |
-| `v0.9.0` | A bigger world with high ground | #2, #5a | L | ⬜ | [ ] |
+| `v0.8.0` | Foundations + controls | #15 (controls), prep for #5 #7 #22 #24 | L | ✅ | [x] |
+| `v0.9.0` | A bigger world with high ground | #2, #5a | L | ✅ | [ ] |
 | `v0.10.0` | Enemies that think | #5b, #7 | L | ⬜ | [ ] |
 | `v0.11.0` | Kit and numbers | #13, #16a, #24 | M–L | ⬜ | [ ] |
 | `v0.12.0` | Progression | #17, #18, #19 | L | ⬜ | [ ] |
@@ -151,7 +152,7 @@ thing you can see: rebindable controls.
 **Done when:** a playthrough feels identical to `v0.7.1`; keys can be rebound and stay
 rebound; editing `tuning.json` in `dev` changes the game without a rebuild.
 
-### `v0.9.0` — A bigger world with high ground · L · ⬜
+### `v0.9.0` — A bigger world with high ground · L · ✅ shipped 2026-12-14
 
 **Goal:** Arena I is larger and has height, and its structures are solid.
 
@@ -311,6 +312,52 @@ None open. Answered 2026-12-14:
 ---
 
 ## Session log
+
+### 2026-12-14 — `v0.9.0` High ground
+
+- #2: Arena I is about 1.7× bigger (some 73 × 73 m). A sunken court in the middle holds two
+  ink pools; stairs lead down from the south, broken stairs from the north and a ramp from
+  the east. The west terrace has a ramp, broken stairs and a 4 m **high ledge** on top
+  (stairs up). The east terrace is broken, and an Imp waits on it. There are ledges either
+  side of the gate, one with stairs and one with a ramp. Spawn is now at the south end.
+- Map editor: **Terrace / Ramp / Stairs / Basin** buttons. Drag a piece (snap 0.5 m / 15°),
+  then set width, length, height, "stands at", yaw and broken. The arena rebuilds while you
+  drag. **Show where enemies can walk** shows the nav grid (blue = walkable). Map files are
+  v3 now.
+- #5a: fireballs and spit stop at walls, columns, terraces, props, the gate and the ground,
+  and splash into Inkin. Each hit throws embers or ink, leaves a scorch or ink mark (fades
+  over 6–7 s) and a short flash, and plays a sound for what it hit: stone, wood (gate),
+  iron (cages, braziers), bone (bone piles) or ink. Columns are now round to shots and to
+  Scoriath, so shots land on the stone. The sounds are new CC0 mixes
+  (`assets/source/audio/impact_sounds_mix.py`).
+- Imps stay on walkable ground: they climb steps and ramps, don't walk off ledges and
+  slide along walls. Melee and nova only reach Imps at about your height. Dash climbs steps,
+  not terrace walls. The camera moves in front of walls instead of looking through them.
+- The nav grid is baked and used to keep Imps on walkable ground. **Imps don't plan paths
+  yet**: an Imp below a terrace walks toward you and stops at the wall. Real pathing is
+  `v0.10.0`.
+- Checked by the agent: clean build, 28 test cases pass. Screenshots: editor overview, nav
+  overlay, the high ledge, the sunken court, the east terrace (a high-ground Imp spat at
+  Scoriath), intro, main menu, cleared arena and the path past the gate (a selection is in
+  `docs/screenshots/v0.9.0/`).
+  - With Scoriath behind a column from an Imp, his fireballs hit the near face and the
+    Imp's spit hit the far face (both in the log).
+  - Shots into an ink pool registered as ink, shots at a terrace wall left marks.
+- The **Approved** box for `v0.9.0` is still unticked: you said go ahead in chat; the box
+  is yours to tick.
+- **Not yet checked by hand:**
+  - walking up and down every ramp and stairway, including the broken ones, and onto the
+    high ledge
+  - fighting from high ground: Imps below reaching you or not, dash off and onto terraces
+  - Imps chasing across the sunken court and terraces without getting stuck or falling
+  - hiding behind a column in a real fight; the sound of every surface in play (wood =
+    gate, iron = cage or brazier, bone = bone pile)
+  - whether the marks, embers and flashes read well, and how loud the impacts are next to
+    the other sounds
+  - camera collision feel near walls and on the ledge
+  - the editor with real input: adding, dragging, resizing and turning terrain, saving and
+    reloading the map
+  - a full 3-wave clear in the bigger arena (is it too spread out with 4 + waves of Imps?)
 
 ### 2026-12-14 — `v0.8.0` Foundations + controls
 

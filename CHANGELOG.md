@@ -6,6 +6,68 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.9.0] — 2026-12-14 — "High ground"
+
+### Added
+
+- **A bigger Arena I with high ground** (PLAYTEST #2): about 1.7× the old area (some
+  73 × 73 m). In the middle, a **sunken court** with two ink pools, reached by stairs from
+  the south, broken stairs from the north and a ramp from the east. On the west, a long
+  **terrace** with a ramp, broken stairs and a **high ledge** above it. On the east, a
+  broken terrace where an Imp waits. Two **ledges** stand either side of the gate, one
+  reached by stairs and one by a ramp. Scoriath walks up ramps and stairs (steps up to
+  0.4 m, slopes up to 50°).
+- **Terrain pieces in the map editor**: Terrace, Ramp, Stairs and Basin (a sunken court). Add them
+  from the panel, drag them (0.5 m / 15° snap, can be turned off), and set width, length,
+  height, the height they stand at, yaw and a broken variant. The panel shows a ramp's
+  slope. The arena rebuilds live while you drag. **Stand on the ground under it** drops a
+  piece onto whatever is below it. **Show where enemies can walk** overlays the
+  navigation grid.
+- **Shots hit the world** (PLAYTEST #5a): fireballs and Imp spit stop at walls, columns,
+  terrain, props, the gate and the ground, and splash into Inkin past the shore. Every hit
+  throws embers (fire) or black-green ink (spit), leaves a scorch or ink mark that fades
+  over 6–7 s, and gives a short light flash. **Standing behind a column blocks Imp spit.**
+- **Impact sounds by material**, 3 variants each: stone (ground, terraces, walls,
+  columns, ruins), wood (the gate), iron (cages, braziers), bone (bone piles) and an ink
+  splat (spit, or any shot landing in ink). Spit plays the splat plus a quieter
+  material knock. CC0, layered from Kenney Impact Sounds.
+- **Navigation grid** (0.5 m cells) baked from the map: where an Imp can stand and which
+  neighbouring cells it can step to. Wall feet and props are blocked.
+- **Camera collision**: the camera moves in front of walls and terraces instead of
+  looking through them, then eases back out.
+- Dev flags: `--at x,z[,yaw[,pitch]]` (place Scoriath), `--cam x,y,z,yaw,pitch` and
+  `--nav 1` (editor camera, nav overlay), `--autofire secs`.
+
+### Changed
+
+- Imps move on uneven ground. They stay on walkable cells, step up at most 0.45 m, don't
+  walk off ledges or into terrace walls, and pick roam points on their own level. They
+  slide along walls instead of stopping.
+- The Q melee and the barrier nova only hit Imps within 1.6 m of Scoriath's height.
+  Knockback can't push Imps through walls or off ledges.
+- Dash climbs steps and ramps (up to 0.5 m) but not terrace walls, and keeps its height
+  when it crosses a drop.
+- Ink rises, scorch patches, ink pools, props and aggro rings sit on the ground at their
+  height. Ink slow only applies at the pool's own height.
+- Fireballs hit Imps by a swept test, so a fast shot at point-blank range can't pass
+  through one. Imp spit hits Scoriath the same way.
+- Columns collide as round shafts on a square plinth (was one wide box): Scoriath slides
+  around them, and shots land on the stone, not in the air next to it.
+- Spawn moved to the south end; the gate and next-level point moved north with the wall.
+  The main-menu camera orbits wider and the shadow range covers the larger arena.
+- Map files are **v3**: terrain pieces with `size`, and heights on everything. v1 and v2
+  maps still load.
+
+### Internal
+
+- `terrain.hpp/.cpp` (in `NineUnderLogic`): terrain pieces, surface height, terrain
+  raycast, nav grid bake. `arena_terrain.cpp`: the ground grid mesh and piece meshes.
+  `surface.hpp`: a body's material in its physics user data.
+- Engine: `PhysicsWorld::addMesh`, `addCylinder`, `setUserData`, raycast body filter,
+  `RayHit::userData`; `Camera::setMaxDistance`, `pivot()`.
+- `map_data.cpp` moved into `NineUnderLogic`. New tests: terrain, ramps, stairs, basins,
+  terrain raycast, nav grid, map v3 round trip (28 test cases).
+
 ## [0.8.0] — 2026-12-14 — "Foundations + controls"
 
 ### Added

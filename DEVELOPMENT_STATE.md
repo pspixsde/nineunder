@@ -5,8 +5,8 @@ or when the tech / content footprint changes in a meaningful way.
 
 | Field | Value |
 |-------|--------|
-| **Game version** | `v0.8.0` |
-| **Codename / slice** | "Foundations + controls" — Arena I encounter loop; code ready for terrain, AI and new enemies; rebindable controls |
+| **Game version** | `v0.9.0` |
+| **Codename / slice** | "High ground" — a bigger Arena I with terraces, stairs, ramps and a sunken court; shots hit the world; nav grid ready for the AI phase |
 | **Last updated** | 2026-12-14 |
 | **Primary platform** | Windows (MSVC / x64) |
 | **Engine** | Custom C++20 + Vulkan 1.3 (`nu_engine`) |
@@ -21,13 +21,15 @@ Related docs: [`README.md`](README.md) (build), [`docs/ARCHITECTURE.md`](docs/AR
 
 ## One-line status
 
-**Arena I as an editable graybox encounter**, now on clean foundations: rebindable
-controls, every gameplay number in `tuning.json` (hot-reloaded in dev), a general `Enemy`
-with archetypes, and one `RunState`. Still graybox art / Stage 1 feel.
+**Arena I as an editable graybox encounter with height**: about 1.7× bigger, with
+terraces, a high ledge, stairs, ramps and a sunken court, all placed in the map editor.
+Fireballs and Imp spit hit the world (embers / ink, marks, flashes, sounds by material), and
+a nav grid is baked from the map. On v0.8.0's foundations (rebindable controls,
+`tuning.json`, `Enemy` archetypes, `RunState`). Still graybox art / Stage 1 feel.
 
 ---
 
-## What works today (v0.8.0)
+## What works today (v0.9.0)
 
 ### Engine / tooling
 
@@ -35,7 +37,8 @@ with archetypes, and one `RunState`. Still graybox art / Stage 1 feel.
 - GUI scale (ImGui font global scale + menu/HUD sizing).
 - Free-cam look with RMB when cursor is visible (map editor).
 - Settings persist (`%APPDATA%/NineUnder/NineUnder/settings.ini`); borderless fullscreen (F11);
-  `PhysicsWorld::raycast` (crosshair aim; reused for projectile-vs-world in v0.9).
+  `PhysicsWorld::raycast` with a body filter (crosshair aim, shots, camera collision);
+  static mesh and cylinder bodies; per-body user data (the surface a shot hits).
 - Input: full keyboard + 5 mouse buttons, `nu::InputBinding`, latched mouse presses, press
   capture for rebinding. Gameplay reads named actions (`input_actions.hpp`); Settings →
   Controls rebinds them (saved, conflicts marked).
@@ -53,7 +56,15 @@ with archetypes, and one `RunState`. Still graybox art / Stage 1 feel.
 
 ### Gameplay / content
 
-- Arena I expanded graybox; map data in `assets/maps/arena_i.json`.
+- Arena I expanded graybox; map data in `assets/maps/arena_i.json` (map v3).
+- Terrain (`terrain.hpp`): Terrace, Ramp, Stairs and Basin pieces from the map give an
+  analytic surface height, a terrain raycast and physics boxes; `arena_terrain.cpp` builds
+  the ground as a 0.5 m grid mesh (render + Jolt mesh) with basins cut in, plus the piece
+  meshes. A nav grid (0.5 m cells, step 0.45 m) is baked from terrain and props on load and
+  on editor changes; Imps move through it (`moveEnemy`). Camera collision keeps the camera
+  in front of walls.
+- Shots sweep against the world each tick (`updateProjectiles`); impacts spawn embers or
+  ink, a fading mark, a light flash and a sound by surface (`surface.hpp`).
 - Arena I is a bounded island built in code
   (`arena_greybox.cpp`: outline, cliff, edge fence, wall with windows, gate, path, ink fall)
   with procedural props (`props.cpp`; override with `models/env/<kind>.glb`), ash / ember
@@ -61,7 +72,7 @@ with archetypes, and one `RunState`. Still graybox art / Stage 1 feel.
   further waves rise from ink pools, gate sinks after the last wave, exit unlocks.
 - Audio: `nu::AudioEngine` has cached one-shots, spatial
   sound, looping handles with fades, Sfx / Ambience / Music / UI buses and OGG Vorbis;
-  `SoundBank` (`game/src/sound_bank.cpp`) maps 25 events + 6 loops to files with variants and
+  `SoundBank` (`game/src/sound_bank.cpp`) maps 32 events + 6 loops to files with variants and
   placeholders; wiring in `game_audio.cpp`. File naming and sources: `docs/AUDIO.md`.
 - GPU skinning: `gltf_loader.cpp` reads the first skin,
   its clips and JOINTS_0 / WEIGHTS_0 (bone-parented meshes become single-joint skins; static
@@ -71,7 +82,9 @@ with archetypes, and one `RunState`. Still graybox art / Stage 1 feel.
   (`models/character/chr_pyre_keeper.glb`, built by
   `assets/source/character/chr_pyre_keeper/build_glb.py`) is driven by `PlayerAnimator`
   (`game/src/player_animator.cpp`, glue in `game_player.cpp`) on the 60 Hz sim.
-- Map Editor: place/move Imps, ink pools, ruins; Spawn + Next Level (non-deletable).
+- Map Editor: place / drag Imps, ink pools, props and terrain pieces (size, height, yaw,
+  broken variant, snap); the arena rebuilds live; nav overlay; Spawn + Next Level
+  (non-deletable).
 - Play: spawn from map, ink slow 50%, next-level → main menu.
 - Skill tree (TAB, pauses): directional dash, barrier reload, dash momentum, barrier nova.
 - Imp telegraph / aggro bang while aggroed; damage always aggros. Enemies are a general
@@ -96,7 +109,11 @@ See `README.md`. Short path: VS Developer shell → `cmake --preset dev` →
 
 - Still graybox; multi-enemy AI packs / full Stage 2 arena rules unfinished.
 - Pure Nox still a stub (+1 per Imp kill) — economy not final.
-- Prop colliders are rebuilt on play entry / editor exit, not while dragging in the editor.
+- Prop colliders are rebuilt on play entry / editor exit, not while dragging in the editor
+  (terrain is rebuilt live).
+- Imps use the nav grid only to stay on walkable ground; they still steer straight at the
+  player and don't path around terraces yet (`v0.10.0`).
+- Impact marks are flat discs; on curved or very uneven surfaces their edges can float.
 - Props are procedural stand-ins until a CC0 kit is dropped into `models/env/`.
 - Imps are still capsules. The player is Scoriath (`chr_scoriath.glb`, 2.3 m, UAL rig and
   clips). There is still one run clip: strafes come from leg yaw plus spine twist, and the
@@ -123,3 +140,4 @@ See `README.md`. Short path: VS Developer shell → `cmake --preset dev` →
 | **v0.7.0** | HDR/fog look, Arena I encounter loop (waves, gate), audio, GPU skinning, Scoriath, intro. |
 | **v0.7.1** | Spawn on a landing slab, reliable intro skip, crosshair-true aim, fullscreen + saved settings, menu sounds / fonts, version label. |
 | **v0.8.0** | Rebindable controls; tuning.json with dev hot reload; game code split by system; general enemy archetypes; RunState. Plays like v0.7.1. |
+| **v0.9.0** | Arena I ~1.7× bigger with terraces, high ledge, stairs, ramps, sunken court (editor terrain pieces, map v3); shots hit the world with embers / ink, marks, flashes and material sounds; nav grid; camera collision. |

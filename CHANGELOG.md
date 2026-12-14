@@ -6,6 +6,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.7.0] — 2026-12-14 — "Scoriath on the shore"
+
+Cut retroactively: everything built between 0.6.0 and the first versioning rules
+(`AGENTS.md` → Versioning). Visual overhaul, Arena I encounter loop, audio, GPU skinning,
+Scoriath.
+
 ### Added
 
 - One command builds and starts the game: `.\scripts\run.ps1` (enters the VS x64 dev shell

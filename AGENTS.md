@@ -49,3 +49,29 @@ set in the Dread Pit (`LORE.md`).
 - Prefer fixed-timestep simulation (60 Hz) with interpolated render.
 - Hot-reload shaders/textures in `dev` builds when practical.
 - Keep validation layers clean in `debug`/`dev`.
+
+## Versioning (agent-owned)
+
+The owner playtests; the agent labels and documents versions. Rules:
+
+- **Scheme:** `0.MINOR.PATCH` until the itch.io demo, which is `1.0.0`.
+  - **MINOR** (`0.8.0`, `0.9.0` …) = one phase from `PLAYTEST.md` → *Roadmap* shipped.
+    One phase, one minor version. Never bump MINOR for part of a phase.
+  - **PATCH** (`0.8.1` …) = fixes and tuning found while playtesting that version. No new
+    systems or content in a patch.
+- **Source of truth:** `project(NineUnder VERSION x.y.z)` in `CMakeLists.txt`. The game logs
+  it at start and shows it on the main menu, so every playtest note names an exact build.
+- **While working:** add entries under `## [Unreleased]` in `CHANGELOG.md` as they land.
+- **When a phase (or patch) is done** — build passes, `nu_tests` passes, the phase's
+  "done when" checks are met:
+  1. Rename `[Unreleased]` → `## [x.y.z] — YYYY-MM-DD — "<codename>"`; start a new empty
+     `[Unreleased]` above it.
+  2. Bump `VERSION` in `CMakeLists.txt`.
+  3. `DEVELOPMENT_STATE.md`: version, codename, date, *What works today*, and a row in
+     *Version history*.
+  4. `PLAYTEST.md`: mark the phase ✅ with the version, add a *Session log* entry (what
+     changed, what was not checked by hand), and write the *Next session* line.
+  5. Commit as `Release vx.y.z: <codename>` and tag `vx.y.z` locally. Push only when the
+     owner asks.
+- **Untested is not done:** anything not verified in a real play session is listed as
+  "Not yet checked by hand" in the session log, never silently claimed.

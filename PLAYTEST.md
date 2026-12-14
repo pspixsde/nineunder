@@ -1,7 +1,23 @@
 # Playtest Notes — Nine Under
 
-Short, honest notes from playing the build. These drive what gets fixed next.
-Newest session on top. Keep each entry to a few lines.
+Owner's workspace for what needs fixing, changing or adding, and the agent's plan for it.
+The owner plays and writes; the agent sorts, plans, builds and labels versions
+(rules: `AGENTS.md` → *Versioning*).
+
+**How this file works**
+
+1. **Inbox** — dump anything, in any form. Give each note the next free number (#25, #26 …)
+   so it can be referred to forever.
+2. The agent sorts every Inbox note into a phase of the **Roadmap** (or *Parked*), adds
+   notes where it disagrees or sees a dependency, and moves the raw text to *Raw notes*.
+3. The owner reviews a phase, edits it, and ticks **Approved**. Only approved phases get
+   built. One phase = one minor version.
+4. When a phase ships, the agent marks it ✅, logs it under *Session log*, and writes the
+   *Next session* line.
+
+Status: ⬜ not started · 🔄 in progress · ✅ shipped · ⏸ parked.
+Size (agent work, not your time): **S** an evening · **M** a few sessions · **L** a big
+phase · **XL** split before starting.
 
 ---
 
@@ -9,11 +25,261 @@ Newest session on top. Keep each entry to a few lines.
 
 > One line: the first thing to do when you sit down next time.
 
-- Play Arena I for 15 minutes and fill in "Top 5 'not fun because…'" below.
+- Review the Roadmap below: edit, answer the *Open questions*, tick **Approved** on
+  `v0.7.1` (and further phases if you like them).
 
 ---
 
-## Top 5 "this isn't fun because…" (v0.6.0 baseline)
+## Inbox
+
+> Write new notes here, numbered from **#25**.
+
+-
+
+---
+
+## Agent notes — what has to come first, and why
+
+These are things in the code today that would make several of your notes expensive or
+force rework if we went at them in the order they were written.
+
+1. **One 2,300-line file runs the whole game.** `game/src/game_app.cpp` holds the player,
+   the Imp, projectiles, abilities, the skill tree, menus and the editor. The Imp is
+   hard-coded (`ImpEnemy`, `damageImp`, `updateImpAi`). Adding the Hellhound (#7) or smarter
+   AI (#5) now means copy-pasting the Imp. → Split the file and turn "Imp" into a general
+   enemy with a type table **before** any new enemy (phase `v0.8`).
+2. **The world assumes flat ground at height 0.** Enemies, the editor and spawn points all
+   pin to y = 0 (the spawn is at y = 2, which is likely why Scoriath drops from the sky,
+   #1). Elevation (#2) touches all of that, and AI that moves around cover (#5) has to know
+   the terrain. → **Map shape first, then AI.** Doing AI on the flat map and adding hills
+   afterwards means writing the AI twice.
+3. **Abilities must be settled before skills and animations.** Major skills (#17) change
+   how abilities work, and animations (#9, #12, #16) are timed to them. Q today is a
+   3 m melee cone; your #16 makes it a forward lava wave, a different ability. → Rework Q
+   and Shift as mechanics first (graybox VFX), then build skills on them, then animate.
+4. **The numbers come before XP.** How much XP an enemy gives depends on how long it takes
+   to kill; that is the stat pass (#24). → #24 before #18. The numbers live as constants
+   in code today; they should move to one data file that hot-reloads, so balancing is
+   quick and `BALANCE.md` cannot drift from the game.
+5. **The body comes before its animations.** #10 changes Scoriath's proportions and rig, and
+   every clip is retargeted onto it. → Model first, then reload / shield / Q animations,
+   all in one art phase, so nothing is animated twice.
+6. **Nothing is saved yet, not even settings.** Fullscreen (#3) and key bindings (#15) are
+   useless if they reset every launch. → Settings file in `v0.7.1`; one `RunState` struct
+   (arena, wave, HP, level, XP, Nox, skills) from `v0.8` on, so Save/Continue (#22) is
+   mostly writing that struct to disk.
+7. **There is no Arena II.** The gate cutscene (#23) ends at the ink fall, and autosave
+   (#22) triggers "when crossing to a new arena". Both work better once there is somewhere
+   to cross to. I've put them late and flagged Arena II as an open question.
+8. **Unverified from last session:** a full 3-wave clear at the new scale, three death →
+   retry cycles, the intro skip with real input. Folded into `v0.7.1`.
+
+What I would **not** do early: the skill tree redesign (#17) before the abilities and
+numbers exist, the character redesign (#10) before the Q / Shift / shield mechanics are
+fixed, and save/load (#22) while a run is one arena long.
+
+---
+
+## Roadmap
+
+| Version | Phase | Notes covered | Size | Status | Approved |
+|---------|-------|---------------|------|--------|----------|
+| `v0.7.0` | Scoriath on the shore *(cut today)* | — | — | ✅ | — |
+| `v0.7.1` | First-impression fixes | #1 #3 #4 #6 #8 #11 #15 (font, credits) #20 #21, PROMPTS.md (#7) | M | ⬜ | [ ] |
+| `v0.8.0` | Foundations + controls | #15 (controls), prep for #5 #7 #22 #24 | L | ⬜ | [ ] |
+| `v0.9.0` | A bigger world with high ground | #2, #5a | L | ⬜ | [ ] |
+| `v0.10.0` | Enemies that think | #5b, #7 | L | ⬜ | [ ] |
+| `v0.11.0` | Kit and numbers | #13, #16a, #24 | M–L | ⬜ | [ ] |
+| `v0.12.0` | Progression | #17, #18, #19 | L | ⬜ | [ ] |
+| `v0.13.0` | Scoriath, reforged | #9, #10, #12, #16b | XL → may split | ⬜ | [ ] |
+| `v0.14.0` | Music and the gate | #14, #23 | M–L | ⬜ | [ ] |
+| `v0.15.0` | Save and continue | #22 | M | ⬜ | [ ] |
+
+Each phase ends playable. After each one: you play, write notes in the Inbox, and the
+fixes go out as patch versions (`v0.8.1` …) before the next phase starts.
+
+### `v0.7.1` — First-impression fixes · M · ⬜
+
+**Goal:** the first five minutes stop feeling broken. Small, independent fixes.
+
+- **#1 / #6 — wake on the ground.** Spawn snaps to the ground under the spawn point instead
+  of dropping from 2 m; the spawn point sits on a flat, solid slab (no sinking into the
+  paving). The editor puts the spawn marker on the surface.
+- **#11 — intro skip.** Space reliably skips; the key that skipped is swallowed, and all
+  ability input is ignored for ~0.5 s after the intro ends, so the ult can't fire by
+  accident. (The general fix — an input action map — is in `v0.8`.)
+- **#20 — aim.** Fireballs land exactly on what the crosshair covers, at every distance
+  (the shot leaves the shoulder, so it must aim at the point the camera ray hits).
+- **#8 — fireball speed** 28 → ~36 m/s (tunable).
+- **#3 — fullscreen** option (borderless fullscreen / windowed) in Settings → General.
+- **Settings are saved** (`settings.json` next to the save data): volumes, sensitivity, GUI
+  scale, fullscreen.
+- **#4 — menu sound:** new hover / click / back sounds in the game's register (stone,
+  ember, low metal) instead of the muted click.
+- **#15 (font, credits) — settings text:** body text in the theme font, Credits text wraps instead of
+  clipping.
+- **#21 — always start in the main menu.** See open question Q1.
+- **Version on the main menu** (bottom corner) so every note names its build.
+- **`docs/PROMPTS.md`** (part of #7): image prompts for Imp and Hellhound reference images,
+  split into *Pending* and *Generated & used*. Early, so you have the images by the time
+  the models are needed. I'll add Scoriath's redesign prompt to it too.
+- **Hand checks:** 3-wave clear, 3× death → retry, intro skip.
+
+**Done when:** a fresh launch opens the menu; New Run → Scoriath wakes on solid ground;
+skipping can't trigger the ult; shots hit the crosshair; settings survive a restart.
+
+### `v0.8.0` — Foundations + controls · L · ⬜
+
+**Goal:** the game plays the same, but the code is ready for the big phases. Plus one
+thing you can see: rebindable controls.
+
+- Split `game_app.cpp` into player, combat / projectiles, enemies, abilities, skill tree
+  and menus files. No behaviour changes.
+- **General enemy:** one `Enemy` with an *archetype* (stats, speeds, ranges, attack, model).
+  The Imp becomes the first archetype.
+- **Tuning data file:** all player, ability and enemy numbers in one
+  `assets/data/tuning.json`, hot-reloaded in `dev`. `BALANCE.md` reads its *Current* column
+  from it.
+- **Input actions:** abilities read named actions (Fire, Q, Dash …) instead of raw keys.
+- **#15 (controls) — rebind controls** in Settings → Controls, saved; conflicts are flagged.
+- **`RunState`:** one struct for everything a run carries (arena, wave, HP, Nox, skills),
+  reset on death.
+
+**Done when:** a playthrough feels identical to `v0.7.1`; keys can be rebound and stay
+rebound; editing `tuning.json` in `dev` changes the game without a rebuild.
+
+### `v0.9.0` — A bigger world with high ground · L · ⬜
+
+**Goal:** Arena I is larger and has height, and its structures are solid.
+
+- **#2 — bigger Arena I with elevation:** about 1.5–2× the area, with raised terraces,
+  ramps, broken stairs, a high ledge or two overlooking the courtyard, and a sunken part.
+  See open question Q2 for how terrain is built.
+- Map editor can place and move terrain pieces; the map file format gains heights.
+- Enemies, waves, ink pools and props work on uneven ground.
+- **#5a — projectiles hit the world:** fireballs and Imp spit collide with columns, walls,
+  terrain and props. Impact: a burst of embers / ink, a scorch decal that fades, a short
+  light flash and an impact sound by material (stone, wood, bone).
+- A navigation grid is baked from the map (used by the AI in the next phase).
+
+**Done when:** you can fight from high ground; hiding behind a column blocks Imp spit;
+every impact is seen and heard.
+
+### `v0.10.0` — Enemies that think · L · ⬜
+
+**Goal:** cover is a real choice, and there are two enemy types that play differently.
+
+- **#5b — AI uses line of sight.** An Imp that can't see you moves to a spot where it can
+  (around cover, or up to high ground), and stops shooting into walls. Packs spread out
+  instead of stacking.
+- **#7 — Hellhound:** melee, faster than the Imp, sees farther and wider (see Q6),
+  different HP / damage; lunge attack with a readable wind-up. Placeholder model until
+  the reference images (from `docs/PROMPTS.md`) are modelled. Waves mix Imps and
+  Hellhounds.
+- Lore entry for the Hellhound in `LORE.md`.
+
+**Done when:** standing behind cover makes Imps reposition; Hellhounds force you to move;
+a mixed wave feels different from an Imp-only one.
+
+### `v0.11.0` — Kit and numbers · M–L · ⬜
+
+**Goal:** every ability is the final version of itself, and the numbers feel designed.
+
+- **#16a — Q becomes a lava wave:** a forward wave of molten rock (two flows meeting in
+  front of him) instead of the 3 m melee cone. Longer range and a wider hit so it's worth
+  using. Graybox VFX for now; the full animation comes in `v0.13`.
+- **#13 — Shift is a sprint-dash:** slower and readable, a short burst you can see and
+  steer, not a blink. Keeps the scorch trail.
+- **#24 — stat pass:** a proper stat model (base stats, damage per ability, enemy HP
+  tiers, time-to-kill targets per enemy) instead of round placeholder numbers. Written up
+  in `BALANCE.md` with the reasoning, applied through `tuning.json`.
+
+**Done when:** each ability has a clear job; killing an Imp / Hellhound takes the
+intended number of hits; `BALANCE.md` explains every number.
+
+### `v0.12.0` — Progression · L · ⬜
+
+**Goal:** killing things makes you stronger at a pace that feels right.
+
+- **#18 — XP and levels:** enemies drop XP; levels give Nox. The curve is planned on paper
+  first (target: a level every 1–2 waves early, slowing later) and shown in `BALANCE.md`.
+  Pure Nox gets its real rule here.
+- **#17 — new skill tree:** major and minor nodes, branching from the centre in 3–4
+  directions, each branch with a theme (e.g. Fire damage, Molten body / HP, Ash speed,
+  Barrier). Minors are small number bumps; majors change how an ability works and look
+  bigger. A pannable, zoomable constellation view in the spirit of a passive tree (our own
+  look, not a copy). I'll put the full node list in this file for your review before
+  building it.
+- **#19 — skill indicator:** the Skills button / key hint glows when you can afford a
+  node, and more strongly when it's a major.
+
+**Done when:** a full Arena I run ends with a few skills bought and at least one major
+that changed how you play.
+
+### `v0.13.0` — Scoriath, reforged · XL (may split) · ⬜
+
+**Goal:** he looks like a creature of rock and magma, not an athlete in a costume.
+
+- **#10 — redesign:** heavier silhouette, rock plates and lava seams over the body, more
+  mass in shoulders and forearms; heavier movement (slower turns, weight shifts, stronger
+  footfalls). Reference image first (prompt in `docs/PROMPTS.md`), then Blender.
+- **#9 — reload:** both hands raised, a jolt through both arms, flame and lava bursting from
+  the palms; new reload sound (no more revolver).
+- **#12 — shield:** forearms crossed in front of the chest; the shield is a proper shape
+  modelled on the ability icon, not a pill.
+- **#16b — Q animation:** hands down to the ground, a swoosh forward, lava erupting under
+  each hand and joining into the wave.
+- Imp / Hellhound models, if the reference images are ready (else their own patch).
+
+**Done when:** side-by-side screenshots with `v0.12` show the change at a glance; the
+three animations read in a real fight.
+
+### `v0.14.0` — Music and the gate · M–L · ⬜
+
+- **#14 — dynamic music:** a calm exploration layer and a combat layer that crossfade by
+  combat state (enemies aggroed, wave active); a sting when the gate opens. See Q5.
+- **#23 — gate cutscene:** the gate opens, the vale's mirage dissolves into bare ground, the
+  camera follows the long path to the ink fall (as written in `LORE.md`). Skippable.
+
+### `v0.15.0` — Save and continue · M · ⬜
+
+- **#22:** Continue / New Run on the main menu. Saves on quit and when crossing to a new
+  arena. Death deletes the save — no going back. One save slot.
+
+### Parked (not scheduled)
+
+- **Arena II and a boss** (north star in `FUTURE_CHANGES.md`) — see Q3.
+- **3 playable characters, inventory of 9 items** (owner To-Do in `FUTURE_CHANGES.md`) —
+  see Q4.
+
+---
+
+## Open questions (owner)
+
+- **Q1 (#21):** a plain `.\scripts\run.ps1` already opens the main menu. `--start play` is
+  a developer shortcut that skips it; I use it for automatic screenshots. My proposal:
+  take it out of the README and the run script's examples so you never hit it, and keep
+  it for automation only. Or do you want it to stop working entirely?
+- **Q2 (#2):** how should height be built? **(a, recommended)** terrain pieces —
+  terraces, ramps, stairs, ledges — that the map editor places like props: cheap, fits the
+  ruined-courtyard look, easy for AI. **(b)** a sculpted heightmap: smoother hills, but
+  needs a sculpt tool in the editor and costs more.
+- **Q3:** should Arena II get its own phase after `v0.14`, so the cutscene and autosave
+  lead somewhere?
+- **Q4:** the north star is a demo with one character; the To-Do list says the MVP has
+  3 characters and items. Which is the target for `1.0.0`? I'd keep the demo to Scoriath
+  and do characters 2–3 after it.
+- **Q5 (#14):** music source — generated with ElevenLabs (available here), CC0 tracks, or
+  you bring your own?
+- **Q6 (#7):** "better vision" for the Hellhound — I'd read it as a longer aggro range,
+  sees all around (no blind back), and hears your shots nearby. OK?
+- **Q7 (#18):** levels and XP reset every run (roguelite, death ends everything) — correct?
+
+---
+
+## Raw notes
+
+### Raw notes — 2026-12-14, build v0.7.0 (owner, verbatim)
 
 1. in the intro where the character wakes up, he seems to be dropping from the sky. he needs to wake up on the ground - not fall from sky to the ground
 2. the map feels too small. we need to make it bigger. but I also think if we scale it up in size, it will feel a bit too flat so add some elevation, high ground, etc. to it
@@ -37,7 +303,8 @@ Newest session on top. Keep each entry to a few lines.
 20. projectile direction doesn't seem to be entirely aligned with the crosshair
 21. when starting the game with ".\scripts\run.ps1 --start play" and generally any start - make it start in the main menu
 22. add ability to save the game and continue from where the player saved or start a new game - standard gamedev stuff. but make sure that if the player dies, they can't go back or play from the previous save. in Nine Under, death is always the end of the session. saving and coming back is mainly for when the player wants to leave and come back later or closes the game mid runthrough. add auto save when player crosses to a new arena.
-23. add a cutscene for when the gate opens 
+23. add a cutscene for when the gate opens and we see how deceptive heavenly illusion dissipates and we see what really behind the gate - a long pathway to the waterfall of ink reaching which takes us to the next arena.
+24. damage, hp and stat structuring feels like boilerplate numbers rather than something you would see in a real game - let's go over all of them and adjust to bring the right balance to the game.
 
 ---
 

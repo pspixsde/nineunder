@@ -5,9 +5,9 @@ or when the tech / content footprint changes in a meaningful way.
 
 | Field | Value |
 |-------|--------|
-| **Game version** | `v0.6.0` |
-| **Codename / slice** | Stage 1 → arena rules (graybox) |
-| **Last updated** | 2026-10-12 |
+| **Game version** | `v0.7.0` |
+| **Codename / slice** | "Scoriath on the shore" — Arena I encounter loop, lit and voiced |
+| **Last updated** | 2026-12-14 |
 | **Primary platform** | Windows (MSVC / x64) |
 | **Engine** | Custom C++20 + Vulkan 1.3 (`nu_engine`) |
 | **Genre / camera** | Action-roguelite, third person |
@@ -26,17 +26,17 @@ slow, real skill-tree effects, expanded floor. Still graybox art / Stage 1 feel.
 
 ---
 
-## What works today (v0.6.0)
+## What works today (v0.7.0)
 
 ### Engine / tooling
 
 - CMake presets + vcpkg; latched key presses; character move-speed multiplier.
 - GUI scale (ImGui font global scale + menu/HUD sizing).
 - Free-cam look with RMB when cursor is visible (map editor).
-- *(Unreleased, visual overhaul Stage A)* Dark-gothic UI theme (`game/src/ui/`: theme, HUD,
+- Dark-gothic UI theme (`game/src/ui/`: theme, HUD,
   menus) with OFL fonts; screenshot capture (F12, `--screenshot`); `--start <state>` dev flag.
   Before/after shots in `docs/screenshots/`.
-- *(Unreleased, visual overhaul Stage B)* Render foundation: HDR target → bloom → ACES /
+- Render foundation: HDR target → bloom → ACES /
   grade composite; directional shadow map; 32 point lights; rim light; height fog; additive /
   alpha pipelines (`nu::BlendMode`); Slang-only shaders built by CMake. Game sets the mood in
   `GameApp::applySceneMood`. Shots in `docs/screenshots/stage_b/`.
@@ -44,16 +44,16 @@ slow, real skill-tree effects, expanded floor. Still graybox art / Stage 1 feel.
 ### Gameplay / content
 
 - Arena I expanded graybox; map data in `assets/maps/arena_i.json`.
-- *(Unreleased, playtest fix Phase 3)* Arena I is a bounded island built in code
+- Arena I is a bounded island built in code
   (`arena_greybox.cpp`: outline, cliff, edge fence, wall with windows, gate, path, ink fall)
   with procedural props (`props.cpp`; override with `models/env/<kind>.glb`), ash / ember
   motes (`ambient_fx.cpp`) and an encounter loop (`game_encounter.cpp`): map Imps = wave 1,
   further waves rise from ink pools, gate sinks after the last wave, exit unlocks.
-- *(Unreleased, playtest fix Phase 4)* Audio: `nu::AudioEngine` has cached one-shots, spatial
+- Audio: `nu::AudioEngine` has cached one-shots, spatial
   sound, looping handles with fades, Sfx / Ambience / Music / UI buses and OGG Vorbis;
   `SoundBank` (`game/src/sound_bank.cpp`) maps 25 events + 6 loops to files with variants and
   placeholders; wiring in `game_audio.cpp`. File naming and sources: `docs/AUDIO.md`.
-- *(Unreleased, playtest fix Phase 5)* GPU skinning: `gltf_loader.cpp` reads the first skin,
+- GPU skinning: `gltf_loader.cpp` reads the first skin,
   its clips and JOINTS_0 / WEIGHTS_0 (bone-parented meshes become single-joint skins; static
   files load as before); `skinning.cpp` samples, blends and builds the palette; the renderer
   has skinned mesh / shadow pipelines (`skinned*.vert.spv`) and a per-frame joint buffer
@@ -108,3 +108,4 @@ See `README.md`. Short path: VS Developer shell → `cmake --preset dev` →
 | **v0.4** | Full ability kit + settings + vignette / burn / scorch. |
 | **v0.5** | Telegraph, hit feel, input reliability, HUD/economy stubs. |
 | **v0.6** | Map editor, skill effects, ink slow, expanded arena. |
+| **v0.7.0** | HDR/fog look, Arena I encounter loop (waves, gate), audio, GPU skinning, Scoriath, intro. |

@@ -199,7 +199,7 @@ ui::HudModel GameApp::buildHudModel() {
     }
 
     const ImGuiViewport* viewport = ImGui::GetMainViewport();
-    for (const ImpEnemy& imp : imps_) {
+    for (const Enemy& imp : enemies_) {
         if (!imp.alive) {
             continue;
         }

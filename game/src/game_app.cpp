@@ -471,7 +471,7 @@ void GameApp::resetEncounter() {
     camera().setTarget(character().position());
     camera().update();
     playerAnim_.reset(playerAnimInput());
-    syncImpsFromMap();
+    syncEnemiesFromMap();
     resetEncounterState();
 }
 
@@ -585,7 +585,7 @@ void GameApp::onFixedUpdate(float dt) {
     Application::onFixedUpdate(dt);
     updateCombat(dt);
     updateFootsteps();
-    updateImpAi(dt);
+    updateEnemyAi(dt);
     updateEncounter(dt);
     updateProjectiles(dt);
     updateZonesAndBurns(dt);

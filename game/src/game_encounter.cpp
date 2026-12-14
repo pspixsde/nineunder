@@ -15,9 +15,7 @@ namespace {
 constexpr float kWaveBreather = 2.2f;   // quiet beat after a wave dies
 constexpr float kRiseTelegraph = 1.9f;  // ink bubbles before the first Imp emerges
 constexpr float kRiseStagger = 0.45f;   // between Imps of one wave
-constexpr float kImpRiseDuration = 0.7f;
 constexpr float kGateOpenSeconds = 3.0f;
-constexpr float kImpBodyRadius = 0.55f;
 constexpr float kPlayerBodyRadius = kPlayerCapsuleRadius;
 constexpr float kDashDistance = 6.9f; // keep equal to game_app.cpp
 constexpr int kDashSteps = 12;
@@ -65,7 +63,7 @@ void GameApp::updateEncounter(float dt) {
 
     switch (e.phase) {
     case EncounterPhase::Fighting: {
-        const bool anyAlive = std::any_of(imps_.begin(), imps_.end(), [](const ImpEnemy& imp) { return imp.alive; });
+        const bool anyAlive = std::any_of(enemies_.begin(), enemies_.end(), [](const Enemy& enemy) { return enemy.alive; });
         if (anyAlive) {
             break;
         }
@@ -101,7 +99,7 @@ void GameApp::updateEncounter(float dt) {
             }
             rise.delay -= dt;
             if (rise.delay <= 0.0f) {
-                spawnRisenImp(rise.position);
+                spawnRisenEnemy(rise.type, rise.position);
             } else {
                 pending = true;
             }
@@ -144,25 +142,30 @@ void GameApp::scheduleInkRises() {
     sounds_.play(Sfx::WaveStir);
 }
 
-void GameApp::spawnRisenImp(const nu::Vec3& position) {
-    ImpEnemy imp{};
-    imp.spawnPosition = position;
-    imp.position = position;
-    imp.roamTarget = position;
-    imp.aggroRadius = 40.0f;
-    imp.aggroed = true; // they come out of the ink already hunting
-    imp.ai = ImpAiState::Aggro;
-    imp.attackCooldown = 1.2f;
-    imp.riseTimer = kImpRiseDuration;
-    imps_.push_back(imp);
+void GameApp::spawnRisenEnemy(EnemyType type, const nu::Vec3& position) {
+    const EnemyArchetype& arch = archetype(type);
+    Enemy enemy{};
+    enemy.type = type;
+    enemy.spawnPosition = position;
+    enemy.position = position;
+    enemy.roamTarget = position;
+    enemy.maxHp = arch.maxHp;
+    enemy.hp = enemy.maxHp;
+    enemy.aggroRadius = 40.0f;
+    enemy.aggroed = true; // they come out of the ink already hunting
+    enemy.ai = EnemyAiState::Aggro;
+    enemy.attackCooldown = arch.risenAttackDelay;
+    enemy.riseTimer = arch.riseDuration;
+    enemies_.push_back(enemy);
     sounds_.playAt(Sfx::InkRise, position + nu::Vec3{0.0f, 0.5f, 0.0f});
 }
 
-void GameApp::keepImpOnGround(ImpEnemy& imp) {
+void GameApp::keepEnemyOnGround(Enemy& imp) {
+    const float bodyRadius = archetype(imp).bodyRadius;
     for (const Obstacle& o : obstacles_) {
         const nu::Vec2 d{imp.position.x - o.center.x, imp.position.z - o.center.y};
         const float dist = glm::length(d);
-        const float minDist = o.radius + kImpBodyRadius;
+        const float minDist = o.radius + bodyRadius;
         if (dist < minDist) {
             const nu::Vec2 push = dist > 1.0e-4f ? d / dist : nu::Vec2{1.0f, 0.0f};
             imp.position.x = o.center.x + push.x * minDist;
@@ -194,7 +197,7 @@ nu::Vec3 GameApp::dashDestination(const nu::Vec3& start, const nu::Vec3& dir) co
 }
 
 void GameApp::devClearArena() {
-    for (ImpEnemy& imp : imps_) {
+    for (Enemy& imp : enemies_) {
         imp.alive = false;
         imp.hp = 0.0f;
     }

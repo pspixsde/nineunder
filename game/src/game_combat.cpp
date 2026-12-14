@@ -58,7 +58,7 @@ void GameApp::updateHitFeel(float dt) {
     }
 }
 
-void GameApp::damageImp(ImpEnemy& imp, float amount, const nu::Vec3& hitPos, bool applyBurn) {
+void GameApp::damageEnemy(Enemy& imp, float amount, const nu::Vec3& hitPos, bool applyBurn) {
     if (!imp.alive || imp.riseTimer > 0.0f) {
         return;
     }
@@ -73,11 +73,11 @@ void GameApp::damageImp(ImpEnemy& imp, float amount, const nu::Vec3& hitPos, boo
     // Damage always aggroes, even outside aggro radius.
     if (!imp.aggroed) {
         imp.aggroed = true;
-        imp.ai = ImpAiState::Aggro;
+        imp.ai = EnemyAiState::Aggro;
     }
 
     if (imp.hp <= 0.0f) {
-        killImp(imp);
+        killEnemy(imp);
     }
 }
 
@@ -116,11 +116,12 @@ nu::Vec3 GameApp::crosshairAimPoint() {
     if (dir.y < -1.0e-3f) {
         bestT = std::min(bestT, std::max(nearT, -origin.y / dir.y)); // ground beyond the collider
     }
-    for (const ImpEnemy& imp : imps_) {
+    for (const Enemy& imp : enemies_) {
         if (!imp.alive || imp.riseTimer > 0.0f) {
             continue;
         }
-        if (const auto t = rayHitsCapsule(origin, dir, imp.position, kImpRadius, kImpHalfHeight); t && *t >= nearT) {
+        const EnemyArchetype& arch = archetype(imp);
+        if (const auto t = rayHitsCapsule(origin, dir, imp.position, arch.bodyRadius, arch.halfHeight); t && *t >= nearT) {
             bestT = std::min(bestT, *t);
         }
     }
@@ -148,12 +149,13 @@ void GameApp::updateProjectiles(float dt) {
                 trailParticles_.push_back(p);
                 proj.trailEmitTimer = 0.028f;
             }
-            for (ImpEnemy& imp : imps_) {
+            for (Enemy& imp : enemies_) {
                 if (!imp.alive || imp.riseTimer > 0.0f) {
                     continue;
                 }
-                if (pointHitsCapsule(proj.position, imp.position, kImpRadius, kImpHalfHeight, proj.radius)) {
-                    damageImp(imp, proj.damage, proj.position, proj.appliesBurn);
+                if (pointHitsCapsule(proj.position, imp.position, archetype(imp).bodyRadius, archetype(imp).halfHeight,
+                                     proj.radius)) {
+                    damageEnemy(imp, proj.damage, proj.position, proj.appliesBurn);
                     triggerHitFeel(proj.appliesBurn);
                     // Hit confirm: non-positional so it never fades out with camera distance.
                     sounds_.play(Sfx::FireballHit);
@@ -197,16 +199,16 @@ void GameApp::updateZonesAndBurns(float dt) {
                                       [](const ScorchZone& z) { return z.remaining <= 0.0f; }),
                        scorchZones_.end());
 
-    for (ImpEnemy& imp : imps_) {
+    for (Enemy& imp : enemies_) {
         if (!imp.alive || imp.riseTimer > 0.0f) {
             continue;
         }
-        if (impMoveMultiplier(imp) < 1.0f) {
+        if (enemyMoveMultiplier(imp) < 1.0f) {
             imp.scorchDpsAccum += dt;
             if (imp.scorchDpsAccum >= kScorchTickInterval) {
                 const float ticks = std::floor(imp.scorchDpsAccum / kScorchTickInterval);
                 imp.scorchDpsAccum -= ticks * kScorchTickInterval;
-                damageImp(imp, ticks * kScorchDps * kScorchTickInterval, imp.position + nu::Vec3{0.0f, 1.0f, 0.0f});
+                damageEnemy(imp, ticks * kScorchDps * kScorchTickInterval, imp.position + nu::Vec3{0.0f, 1.0f, 0.0f});
             }
         } else {
             imp.scorchDpsAccum = 0.0f;
@@ -226,7 +228,7 @@ void GameApp::updateZonesAndBurns(float dt) {
             if (imp.burnDpsAccum >= tickDamage) {
                 const float ticks = std::floor(imp.burnDpsAccum / tickDamage);
                 imp.burnDpsAccum -= ticks * tickDamage;
-                damageImp(imp, ticks * tickDamage, imp.position + nu::Vec3{0.0f, 1.4f, 0.0f});
+                damageEnemy(imp, ticks * tickDamage, imp.position + nu::Vec3{0.0f, 1.4f, 0.0f});
             }
         } else {
             imp.burnDpsAccum = 0.0f;

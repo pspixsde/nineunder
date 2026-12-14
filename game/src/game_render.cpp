@@ -253,17 +253,17 @@ void GameApp::onRender(float) {
     if (!editorView) {
         drawScorchZones(scene);
         drawEncounterFx(scene);
-        for (const ImpEnemy& imp : imps_) {
+        for (const Enemy& imp : enemies_) {
             if (!imp.alive) {
                 continue;
             }
             nu::DrawItem impDraw;
             impDraw.mesh = &impMesh_;
-            const float rising = imp.riseTimer > 0.0f ? std::pow(imp.riseTimer / 0.7f, 1.5f) : 0.0f;
+            const float rising = imp.riseTimer > 0.0f ? std::pow(imp.riseTimer / archetype(imp).riseDuration, 1.5f) : 0.0f;
             impDraw.transform =
                 glm::translate(nu::Mat4{1.0f}, imp.position + nu::Vec3{0.0f, 0.9f - 1.9f * rising, 0.0f});
             if (imp.windupFlashTimer > 0.0f) {
-                const float flash = imp.windupFlashTimer / kImpWindupFlashDuration;
+                const float flash = imp.windupFlashTimer / archetype(imp).windupFlashDuration;
                 impDraw.material.baseColor = {0.95f, 0.88f, 0.20f + 0.15f * flash, 1.0f};
                 impDraw.material.emissive = {4.0f * flash, 3.4f * flash, 0.4f * flash, 1.0f};
             } else if (imp.hitFlashTimer > 0.0f) {

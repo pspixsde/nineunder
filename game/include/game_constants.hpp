@@ -9,23 +9,9 @@
 
 namespace nine {
 
-
 inline constexpr float kFireballSpeed = 36.0f; // was 28: read as sluggish (PLAYTEST #8)
 inline constexpr float kFireballLifetime = 3.0f;
-inline constexpr float kImpRadius = 0.55f;
-inline constexpr float kImpHalfHeight = 0.9f;
 inline constexpr float kHitFlashDuration = 0.18f;
-inline constexpr float kImpRoamSpeed = 1.7f;
-inline constexpr float kImpChaseSpeed = 4.6f;
-inline constexpr float kImpRetreatSpeed = 2.1f;
-inline constexpr float kImpDesiredRange = 7.5f;
-inline constexpr float kImpAttackRange = 11.0f;
-inline constexpr float kImpAttackInterval = 1.35f;
-inline constexpr float kImpWindupDuration = 0.45f;
-inline constexpr float kImpWindupFlashDuration = 0.45f;
-inline constexpr float kImpSpitSpeed = 24.0f;
-inline constexpr float kImpSpitGravity = 16.0f;
-inline constexpr float kImpSpitDamage = 40.0f;
 inline constexpr float kMeleeRange = 3.0f; // reach of a 2.3 m body (was 2.6 at 1.8 m)
 inline constexpr float kMeleeHalfAngleCos = 0.25f;
 inline constexpr float kMeleeDamage = 100.0f;

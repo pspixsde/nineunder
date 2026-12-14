@@ -116,7 +116,7 @@ void GameApp::tryMeleeAttack() {
     playerAnim_.trigger(PlayerAction::Slash);
     bool hitSoundPlayed = false;
 
-    for (ImpEnemy& imp : imps_) {
+    for (Enemy& imp : enemies_) {
         if (!imp.alive || imp.riseTimer > 0.0f) {
             continue;
         }
@@ -128,7 +128,7 @@ void GameApp::tryMeleeAttack() {
         if (glm::dot(forward, toFlat) < kMeleeHalfAngleCos) {
             continue;
         }
-        damageImp(imp, kMeleeDamage, imp.position + nu::Vec3{0.0f, 1.2f, 0.0f}, ultActive());
+        damageEnemy(imp, kMeleeDamage, imp.position + nu::Vec3{0.0f, 1.2f, 0.0f}, ultActive());
         triggerHitFeel(true);
         if (imp.alive) {
             imp.position += toFlat * kMeleeKnockback;
@@ -218,7 +218,7 @@ void GameApp::onBarrierExpired() {
 
 void GameApp::triggerBarrierNova() {
     const nu::Vec3 origin = character().position();
-    for (ImpEnemy& imp : imps_) {
+    for (Enemy& imp : enemies_) {
         if (!imp.alive || imp.riseTimer > 0.0f) {
             continue;
         }
@@ -226,7 +226,7 @@ void GameApp::triggerBarrierNova() {
             continue;
         }
         const nu::Vec3 push = flatDir(origin, imp.position);
-        damageImp(imp, kBarrierNovaDamage, imp.position + nu::Vec3{0.0f, 1.0f, 0.0f}, false);
+        damageEnemy(imp, kBarrierNovaDamage, imp.position + nu::Vec3{0.0f, 1.0f, 0.0f}, false);
         if (imp.alive) {
             imp.position += push * kBarrierNovaKnockback;
         }

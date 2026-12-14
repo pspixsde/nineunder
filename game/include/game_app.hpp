@@ -2,6 +2,7 @@
 
 #include "ambient_fx.hpp"
 #include "arena_greybox.hpp"
+#include "enemy.hpp"
 #include "map_data.hpp"
 #include "player_animator.hpp"
 #include "player_body.hpp"
@@ -35,34 +36,7 @@ enum class AppScreen {
 
 enum class ProjectileOwner {
     Player,
-    Imp
-};
-
-enum class ImpAiState {
-    Roam,
-    Aggro
-};
-
-struct ImpEnemy {
-    nu::Vec3 position{18.0f, 0.0f, 14.0f};
-    nu::Vec3 spawnPosition{18.0f, 0.0f, 14.0f};
-    nu::Vec3 roamTarget{18.0f, 0.0f, 14.0f};
-    float hp = 360.0f;
-    float maxHp = 360.0f;
-    float aggroRadius = 16.0f;
-    bool alive = true;
-    bool aggroed = false;
-    float hitFlashTimer = 0.0f;
-    float windupFlashTimer = 0.0f;
-    float windupTimer = 0.0f;
-    bool windingUp = false;
-    float attackCooldown = 0.0f;
-    float roamRetargetTimer = 0.0f;
-    float scorchDpsAccum = 0.0f;
-    float burnDpsAccum = 0.0f;
-    ImpAiState ai = ImpAiState::Roam;
-    float riseTimer = 0.0f; ///< > 0 while climbing out of an ink pool (inactive, untouchable)
-    std::vector<float> burnStacks{};
+    Enemy
 };
 
 enum class EncounterPhase {
@@ -71,11 +45,12 @@ enum class EncounterPhase {
     Cleared      ///< All waves dead; the gate sinks and the path opens
 };
 
-/// One Imp about to climb out of an ink pool.
+/// One enemy about to climb out of an ink pool.
 struct InkRise {
     nu::Vec3 position{};
-    float delay = 0.0f; ///< Until the Imp emerges
+    float delay = 0.0f; ///< Until the enemy emerges
     float total = 0.0f; ///< Full telegraph length (drives the VFX)
+    EnemyType type = EnemyType::Imp;
 };
 
 struct EncounterState {
@@ -224,24 +199,24 @@ private:
     void resumeGame();
     void killPlayer();
     void resetEncounter();
-    void syncImpsFromMap();
+    void syncEnemiesFromMap();
     // Encounter (game_encounter.cpp)
     void resetEncounterState();
     void updateEncounter(float dt);
     void scheduleInkRises();
-    void spawnRisenImp(const nu::Vec3& position);
+    void spawnRisenEnemy(EnemyType type, const nu::Vec3& position);
     void setGateClosed(bool closed);
     void showBanner(const char* title, const char* sub, float seconds);
-    void keepImpOnGround(ImpEnemy& imp);
+    void keepEnemyOnGround(Enemy& imp);
     void devClearArena();
     void drawEncounterFx(nu::RenderScene& scene);
     [[nodiscard]] int waveCount() const;
     [[nodiscard]] bool exitOpen() const;
     [[nodiscard]] nu::Vec3 dashDestination(const nu::Vec3& start, const nu::Vec3& dir) const;
-    void killImp(ImpEnemy& imp);
+    void killEnemy(Enemy& imp);
     /// Capsule centre for a fresh start / retry: on the ground under the map's spawn marker.
     [[nodiscard]] nu::Vec3 spawnPosition() const;
-    void pickImpRoamTarget(ImpEnemy& imp);
+    void pickEnemyRoamTarget(Enemy& imp);
     void tryFireProjectile();
     void tryMeleeAttack();
     void tryDash();
@@ -250,7 +225,7 @@ private:
     void tryReload();
     void onBarrierExpired();
     void triggerBarrierNova();
-    void beginImpWindup(ImpEnemy& imp);
+    void beginEnemyWindup(Enemy& imp);
     void triggerHitFeel(bool heavy);
     void updateHitFeel(float dt);
     void updatePlayerMoveSpeed();
@@ -258,17 +233,17 @@ private:
     void closeSkillTree();
     void tryUnlockSkill(int nodeId);
     void updateCombat(float dt);
-    void updateImpAi(float dt);
-    void updateImpAiOne(ImpEnemy& imp, float dt);
+    void updateEnemyAi(float dt);
+    void updateEnemyAiOne(Enemy& imp, float dt);
     void updateProjectiles(float dt);
     void updateZonesAndBurns(float dt);
     void updateVfx(float dt);
     void updateDamageNumbers(float dt);
     void updateNextLevelTrigger();
     void updateMapEditor(float dt);
-    void damageImp(ImpEnemy& imp, float amount, const nu::Vec3& hitPos, bool applyBurn = false);
+    void damageEnemy(Enemy& imp, float amount, const nu::Vec3& hitPos, bool applyBurn = false);
     void damagePlayer(float amount, const nu::Vec3& hitPos);
-    void spawnImpSpit(ImpEnemy& imp);
+    void spawnEnemySpit(Enemy& imp);
     void spawnDamageNumber(const nu::Vec3& worldPos, float amount);
     void drawMainMenu();
     void drawPauseMenu();
@@ -294,7 +269,9 @@ private:
     [[nodiscard]] float currentReloadDuration() const;
     [[nodiscard]] float currentFireDamage() const;
     [[nodiscard]] float gui() const;
-    [[nodiscard]] float impMoveMultiplier(const ImpEnemy& imp) const;
+    [[nodiscard]] float enemyMoveMultiplier(const Enemy& imp) const;
+    [[nodiscard]] const EnemyArchetype& archetype(EnemyType type) const;
+    [[nodiscard]] const EnemyArchetype& archetype(const Enemy& enemy) const { return archetype(enemy.type); }
     [[nodiscard]] nu::Vec3 playerFlatForward();
     [[nodiscard]] nu::Vec3 playerFlatMoveDir();
     [[nodiscard]] std::filesystem::path arenaMapPath() const;
@@ -347,7 +324,8 @@ private:
 
     std::array<UiIcon, 4> abilityIcons_{};
 
-    std::vector<ImpEnemy> imps_{};
+    std::vector<Enemy> enemies_{};
+    EnemyArchetypes enemyArchetypes_ = defaultEnemyArchetypes();
     PlayerCombat player_{};
     int nox_ = 0;
     int pureNox_ = 0;

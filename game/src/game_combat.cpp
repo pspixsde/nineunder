@@ -39,8 +39,8 @@ void GameApp::spawnDamageNumber(const nu::Vec3& worldPos, float amount) {
 
 void GameApp::triggerHitFeel(bool heavy) {
     hitMarker_ = 1.0f;
-    hitstopTimer_ = std::max(hitstopTimer_, heavy ? kHitstopHeavy : kHitstopLight);
-    const float kick = heavy ? kCameraKickHeavy : kCameraKickLight;
+    hitstopTimer_ = std::max(hitstopTimer_, heavy ? tuning_.feel.hitstopHeavy : tuning_.feel.hitstopLight);
+    const float kick = heavy ? tuning_.feel.cameraKickHeavy : tuning_.feel.cameraKickLight;
     camera().pitch = std::clamp(camera().pitch - kick, -89.0f, 89.0f);
     cameraKickPitch_ = kick;
     camera().update();
@@ -63,11 +63,11 @@ void GameApp::damageEnemy(Enemy& imp, float amount, const nu::Vec3& hitPos, bool
         return;
     }
     imp.hp = std::max(0.0f, imp.hp - amount);
-    imp.hitFlashTimer = kHitFlashDuration;
+    imp.hitFlashTimer = tuning_.feel.hitFlash;
     spawnDamageNumber(hitPos + nu::Vec3{0.0f, 0.35f, 0.0f}, amount);
 
     if (applyBurn) {
-        imp.burnStacks.push_back(kBurnDuration);
+        imp.burnStacks.push_back(tuning_.abilities.burn.duration);
     }
 
     // Damage always aggroes, even outside aggro radius.
@@ -205,10 +205,10 @@ void GameApp::updateZonesAndBurns(float dt) {
         }
         if (enemyMoveMultiplier(imp) < 1.0f) {
             imp.scorchDpsAccum += dt;
-            if (imp.scorchDpsAccum >= kScorchTickInterval) {
-                const float ticks = std::floor(imp.scorchDpsAccum / kScorchTickInterval);
-                imp.scorchDpsAccum -= ticks * kScorchTickInterval;
-                damageEnemy(imp, ticks * kScorchDps * kScorchTickInterval, imp.position + nu::Vec3{0.0f, 1.0f, 0.0f});
+            if (imp.scorchDpsAccum >= tuning_.abilities.scorch.tickInterval) {
+                const float ticks = std::floor(imp.scorchDpsAccum / tuning_.abilities.scorch.tickInterval);
+                imp.scorchDpsAccum -= ticks * tuning_.abilities.scorch.tickInterval;
+                damageEnemy(imp, ticks * tuning_.abilities.scorch.dps * tuning_.abilities.scorch.tickInterval, imp.position + nu::Vec3{0.0f, 1.0f, 0.0f});
             }
         } else {
             imp.scorchDpsAccum = 0.0f;
@@ -217,14 +217,14 @@ void GameApp::updateZonesAndBurns(float dt) {
         if (!imp.burnStacks.empty()) {
             float burnDamage = 0.0f;
             for (float& stack : imp.burnStacks) {
-                burnDamage += kBurnDps * dt;
+                burnDamage += tuning_.abilities.burn.dps * dt;
                 stack -= dt;
             }
             imp.burnStacks.erase(std::remove_if(imp.burnStacks.begin(), imp.burnStacks.end(),
                                                 [](float t) { return t <= 0.0f; }),
                                  imp.burnStacks.end());
             imp.burnDpsAccum += burnDamage;
-            const float tickDamage = kBurnDps * kBurnTickInterval;
+            const float tickDamage = tuning_.abilities.burn.dps * tuning_.abilities.burn.tickInterval;
             if (imp.burnDpsAccum >= tickDamage) {
                 const float ticks = std::floor(imp.burnDpsAccum / tickDamage);
                 imp.burnDpsAccum -= ticks * tickDamage;

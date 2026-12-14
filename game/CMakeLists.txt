@@ -1,3 +1,13 @@
+# Game logic with no GPU / window dependency, shared with nu_tests.
+add_library(NineUnderLogic STATIC
+    src/tuning.cpp
+)
+target_include_directories(NineUnderLogic PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_link_libraries(NineUnderLogic PUBLIC nu::engine nlohmann_json::nlohmann_json)
+if(MSVC)
+    target_compile_options(NineUnderLogic PRIVATE /W4)
+endif()
+
 add_executable(NineUnder
     src/main.cpp
     src/game_app.cpp
@@ -25,7 +35,7 @@ add_executable(NineUnder
 )
 
 target_include_directories(NineUnder PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
-target_link_libraries(NineUnder PRIVATE nu::engine)
+target_link_libraries(NineUnder PRIVATE nu::engine NineUnderLogic)
 
 # Non-release builds read/write authored data (e.g. the map editor's arena JSON) in the
 # source tree, so edits survive the POST_BUILD staging copy that overwrites data/.

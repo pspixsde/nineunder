@@ -1,0 +1,140 @@
+#pragma once
+
+// Gameplay numbers, loaded from assets/data/tuning.json (hot-reloaded in dev builds).
+// The defaults below are the values the game shipped with before the file existed, so a
+// missing file or key plays like v0.7.1. BALANCE.md's *Current* column mirrors the file
+// (scripts/sync_balance.ps1).
+
+#include "enemy.hpp"
+
+#include <filesystem>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace nine {
+
+struct FireballTuning {
+    float damage = 60.0f;
+    float interval = 0.35f; ///< Seconds between shots.
+    float speed = 36.0f;    ///< m/s (was 28 before PLAYTEST #8).
+    float lifetime = 3.0f;
+};
+
+struct PlayerTuning {
+    float maxHp = 500.0f;
+    int clipSize = 6;
+    float reloadDuration = 1.75f;
+    float inkPoolSlow = 0.5f; ///< Move speed multiplier while standing in ink.
+    FireballTuning fireball{};
+};
+
+struct MeleeTuning { ///< Q
+    float damage = 100.0f;
+    float cooldown = 3.0f;
+    float range = 3.0f;     ///< Reach of a 2.3 m body.
+    float coneCos = 0.25f;  ///< Hit if dot(forward, toEnemy) >= this.
+    float knockback = 3.2f;
+};
+
+struct DashTuning { ///< Shift
+    float cooldown = 6.0f;
+    float distance = 6.9f;
+    float speedBuffDuration = 2.0f; ///< Major skill "dash momentum".
+    float speedBuffMul = 1.5f;
+};
+
+struct ScorchTuning { ///< Trail left by the dash.
+    float duration = 3.0f;
+    float radius = 1.1f;
+    float dps = 10.0f;
+    float tickInterval = 0.5f;
+    float enemySlow = 0.5f; ///< Enemy move speed multiplier inside a zone.
+};
+
+struct BarrierTuning { ///< E
+    float cooldown = 16.0f;
+    float duration = 4.0f;
+    float absorbFraction = 0.5f; ///< Of the player's max HP.
+    float novaDamage = 50.0f;    ///< Major skill "barrier nova".
+    float novaRadius = 4.6f;
+    float novaKnockback = 4.0f;
+};
+
+struct UltimateTuning { ///< Space
+    float cooldown = 45.0f;
+    float duration = 10.0f;
+    float fireInterval = 0.12f;
+    float reloadDuration = 0.65f;
+    float fireballDamage = 80.0f;
+};
+
+struct BurnTuning { ///< Stacks applied by ult fireballs and ult melee.
+    float duration = 2.0f;
+    float dps = 10.0f;
+    float tickInterval = 0.5f;
+};
+
+struct AbilityTuning {
+    MeleeTuning melee{};
+    DashTuning dash{};
+    ScorchTuning scorch{};
+    BarrierTuning barrier{};
+    UltimateTuning ultimate{};
+    BurnTuning burn{};
+};
+
+struct EncounterTuning {
+    float waveBreather = 2.2f;  ///< Quiet beat after a wave dies.
+    float riseTelegraph = 1.9f; ///< Ink bubbles before the first enemy emerges.
+    float riseStagger = 0.45f;  ///< Between enemies of one wave.
+    float gateOpenSeconds = 3.0f;
+};
+
+struct EconomyTuning {
+    int noxPerKill = 1;
+    int pureNoxPerKill = 1; ///< Stub so majors are testable; real rule in v0.12.
+    int minorSkillCost = 2;
+    int majorSkillCost = 5;
+};
+
+struct FeelTuning {
+    float hitstopLight = 0.035f; ///< Fireball hit.
+    float hitstopHeavy = 0.055f; ///< Melee / ult hit.
+    float cameraKickLight = 0.55f; ///< Degrees of pitch.
+    float cameraKickHeavy = 1.1f;
+    float hitFlash = 0.18f; ///< Enemy hit flash, seconds.
+};
+
+struct Tuning {
+    PlayerTuning player{};
+    AbilityTuning abilities{};
+    EnemyArchetypes enemies = defaultEnemyArchetypes();
+    EncounterTuning encounter{};
+    EconomyTuning economy{};
+    FeelTuning feel{};
+};
+
+/// One tunable number and its key in tuning.json ("player.fireball.speed").
+struct TuningField {
+    std::string key;
+    float* f = nullptr;
+    int* i = nullptr;
+};
+
+/// Every tunable number in `tuning`, in file order. Pointers refer into `tuning`.
+[[nodiscard]] std::vector<TuningField> tuningFields(Tuning& tuning);
+
+/// Parses tuning.json text into `tuning`. Keys that are missing keep the value `tuning` already
+/// has. Unknown keys and values of the wrong type are reported in `warnings` and skipped. If the
+/// text is not valid JSON, `tuning` is left untouched, the error is in `error`, and it returns false.
+bool parseTuning(std::string_view text, Tuning& tuning, std::vector<std::string>& warnings, std::string& error);
+
+/// Reads the file and calls parseTuning.
+bool loadTuning(const std::filesystem::path& path, Tuning& tuning, std::vector<std::string>& warnings,
+                std::string& error);
+
+/// tuning.json text for `tuning` (two-space indent, keys in file order).
+[[nodiscard]] std::string formatTuning(const Tuning& tuning);
+
+} // namespace nine

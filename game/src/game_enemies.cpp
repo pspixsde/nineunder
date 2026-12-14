@@ -28,13 +28,13 @@
 namespace nine {
 
 const EnemyArchetype& GameApp::archetype(EnemyType type) const {
-    return enemyArchetypes_[static_cast<size_t>(type)];
+    return tuning_.enemies[static_cast<size_t>(type)];
 }
 
 float GameApp::enemyMoveMultiplier(const Enemy& enemy) const {
     for (const ScorchZone& z : scorchZones_) {
         if (flatDistance(enemy.position, z.position) <= z.radius) {
-            return 0.5f;
+            return tuning_.abilities.scorch.enemySlow;
         }
     }
     return 1.0f;
@@ -78,12 +78,13 @@ void GameApp::killEnemy(Enemy& enemy) {
     enemy.windupTimer = 0.0f;
     enemy.windupFlashTimer = 0.0f;
     enemy.burnStacks.clear();
-    ++nox_;
-    ++pureNox_;
+    nox_ += tuning_.economy.noxPerKill;
+    pureNox_ += tuning_.economy.pureNoxPerKill;
 
     const EnemyArchetype& arch = archetype(enemy);
     sounds_.playAt(arch.deathSfx, enemy.position + nu::Vec3{0.0f, 1.0f, 0.0f});
-    NU_GAME_INFO("{} died (+1 Nox, +1 Pure Nox)", arch.name);
+    NU_GAME_INFO("{} died (+{} Nox, +{} Pure Nox)", arch.name, tuning_.economy.noxPerKill,
+                 tuning_.economy.pureNoxPerKill);
 }
 
 void GameApp::beginEnemyWindup(Enemy& enemy) {

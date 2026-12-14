@@ -1,0 +1,99 @@
+{
+  "_about": "Gameplay numbers. Dev builds reload this file while the game runs. Keys starting with _ are comments. After a change, run scripts/sync_balance.ps1 so BALANCE.md shows the new Current values.",
+  "player": {
+    "maxHp": 500,
+    "clipSize": 6,
+    "reloadDuration": 1.75,
+    "inkPoolSlow": 0.5,
+    "fireball": {
+      "damage": 60,
+      "interval": 0.35,
+      "speed": 36,
+      "lifetime": 3
+    }
+  },
+  "abilities": {
+    "melee": {
+      "damage": 100,
+      "cooldown": 3,
+      "range": 3,
+      "coneCos": 0.25,
+      "knockback": 3.2
+    },
+    "dash": {
+      "cooldown": 6,
+      "distance": 6.9,
+      "speedBuffDuration": 2,
+      "speedBuffMul": 1.5
+    },
+    "scorch": {
+      "duration": 3,
+      "radius": 1.1,
+      "dps": 10,
+      "tickInterval": 0.5,
+      "enemySlow": 0.5
+    },
+    "barrier": {
+      "cooldown": 16,
+      "duration": 4,
+      "absorbFraction": 0.5,
+      "novaDamage": 50,
+      "novaRadius": 4.6,
+      "novaKnockback": 4
+    },
+    "ultimate": {
+      "cooldown": 45,
+      "duration": 10,
+      "fireInterval": 0.12,
+      "reloadDuration": 0.65,
+      "fireballDamage": 80
+    },
+    "burn": {
+      "duration": 2,
+      "dps": 10,
+      "tickInterval": 0.5
+    }
+  },
+  "enemies": {
+    "imp": {
+      "maxHp": 360,
+      "bodyRadius": 0.55,
+      "halfHeight": 0.9,
+      "aggroRadius": 16,
+      "roamSpeed": 1.7,
+      "chaseSpeed": 4.6,
+      "retreatSpeed": 2.1,
+      "desiredRange": 7.5,
+      "attackRange": 11,
+      "attackInterval": 1.35,
+      "windupDuration": 0.45,
+      "windupFlashDuration": 0.45,
+      "firstAttackDelay": 0.6,
+      "risenAttackDelay": 1.2,
+      "riseDuration": 0.7,
+      "attackDamage": 40,
+      "projectileSpeed": 24,
+      "projectileGravity": 16,
+      "projectileRadius": 0.22
+    }
+  },
+  "encounter": {
+    "waveBreather": 2.2,
+    "riseTelegraph": 1.9,
+    "riseStagger": 0.45,
+    "gateOpenSeconds": 3
+  },
+  "economy": {
+    "noxPerKill": 1,
+    "pureNoxPerKill": 1,
+    "minorSkillCost": 2,
+    "majorSkillCost": 5
+  },
+  "feel": {
+    "hitstopLight": 0.035,
+    "hitstopHeavy": 0.055,
+    "cameraKickLight": 0.55,
+    "cameraKickHeavy": 1.1,
+    "hitFlash": 0.18
+  }
+}

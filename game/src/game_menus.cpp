@@ -139,9 +139,9 @@ ui::HudModel GameApp::buildHudModel() {
     ui::HudModel m;
     m.hp = player_.hp;
     m.maxHp = player_.maxHp;
-    m.barrierPct = barrierActive() ? player_.barrierHp / (player_.maxHp * 0.5f) : 0.0f;
-    m.clipSize = player_.clipSize;
-    m.shotsLeft = player_.clipSize - player_.shotsInClip;
+    m.barrierPct = barrierActive() ? player_.barrierHp / (player_.maxHp * tuning_.abilities.barrier.absorbFraction) : 0.0f;
+    m.clipSize = tuning_.player.clipSize;
+    m.shotsLeft = tuning_.player.clipSize - player_.shotsInClip;
     m.reloading = player_.reloading;
     m.reloadProgress = player_.reloading
                            ? 1.0f - std::clamp(player_.reloadTimer / currentReloadDuration(), 0.0f, 1.0f)
@@ -156,26 +156,26 @@ ui::HudModel GameApp::buildHudModel() {
     ui::AbilitySlot& melee = m.abilities[0];
     melee.key = "Q";
     melee.cooldown = player_.meleeCooldown;
-    melee.cooldownMax = player_.meleeCooldownDuration;
+    melee.cooldownMax = tuning_.abilities.melee.cooldown;
     icon(0, melee);
     ui::AbilitySlot& dash = m.abilities[1];
     dash.key = "SHIFT";
     dash.cooldown = player_.dashCooldown;
-    dash.cooldownMax = player_.dashCooldownDuration;
+    dash.cooldownMax = tuning_.abilities.dash.cooldown;
     icon(1, dash);
     ui::AbilitySlot& barrier = m.abilities[2];
     barrier.key = "E";
     barrier.cooldown = player_.barrierCooldown;
-    barrier.cooldownMax = player_.barrierCooldownDuration;
+    barrier.cooldownMax = tuning_.abilities.barrier.cooldown;
     barrier.active = barrierActive() ? player_.barrierTimer : 0.0f;
-    barrier.activeMax = kBarrierDuration;
+    barrier.activeMax = tuning_.abilities.barrier.duration;
     icon(2, barrier);
     ui::AbilitySlot& ult = m.abilities[3];
     ult.key = "SPACE";
     ult.cooldown = player_.ultCooldown;
-    ult.cooldownMax = player_.ultCooldownDuration;
+    ult.cooldownMax = tuning_.abilities.ultimate.cooldown;
     ult.active = player_.ultTimer;
-    ult.activeMax = kUltDuration;
+    ult.activeMax = tuning_.abilities.ultimate.duration;
     icon(3, ult);
 
     m.nox = nox_;

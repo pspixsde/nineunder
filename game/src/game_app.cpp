@@ -39,6 +39,7 @@ void GameApp::configureCharacter(nu::CharacterDesc& desc) {
 void GameApp::onInit() {
     NU_GAME_INFO("Game init - Arena I (The Grey Threshold) v{}.{}.{}", NU_VERSION_MAJOR, NU_VERSION_MINOR,
                  NU_VERSION_PATCH);
+    loadTuningFile(false);
     arenaMap_ = makeDefaultArenaMap();
     const auto mapPath = arenaMapPath();
     if (std::filesystem::exists(mapPath)) {
@@ -227,7 +228,52 @@ void GameApp::tryLoadUrns() {
     NU_GAME_INFO("Loaded prop_ink_urn");
 }
 
+std::filesystem::path GameApp::tuningPath() const {
+#if defined(NU_GAME_EDIT_SOURCE_ASSETS) && NU_GAME_EDIT_SOURCE_ASSETS
+    // Dev builds read the source file, so a save while playing reaches the game without a build.
+    const std::filesystem::path source = std::filesystem::path(NU_GAME_ASSET_SOURCE_DIR) / "data" / "tuning.json";
+    if (std::filesystem::exists(source)) {
+        return source;
+    }
+#endif
+    return nu::Paths::resolveData("data/tuning.json");
+}
+
+void GameApp::loadTuningFile(bool reload) {
+    const auto path = tuningPath();
+    std::vector<std::string> warnings;
+    std::string error;
+    if (!loadTuning(path, tuning_, warnings, error)) {
+        NU_LOG_WARN("Tuning not loaded ({}); keeping the {} values", error, reload ? "previous" : "built-in");
+        return;
+    }
+    for (const std::string& w : warnings) {
+        NU_LOG_WARN("tuning.json: {}", w);
+    }
+    NU_GAME_INFO("Tuning {} from {}", reload ? "reloaded" : "loaded", path.string());
+    if (!reload) {
+        return;
+    }
+    // Live values (damage, speeds, cooldowns, ranges) are read from tuning_ every use. Only the
+    // values copied into running state need applying: max HP (keeping the HP fraction, so a full
+    // bar stays full) and the clip.
+    const auto rescale = [](float& hp, float& maxHp, float newMax) {
+        if (newMax > 0.0f && maxHp > 0.0f && newMax != maxHp) {
+            hp = std::min(newMax, hp * newMax / maxHp);
+            maxHp = newMax;
+        }
+    };
+    rescale(player_.hp, player_.maxHp, tuning_.player.maxHp);
+    player_.shotsInClip = std::clamp(player_.shotsInClip, 0, std::max(0, tuning_.player.clipSize - 1));
+    for (Enemy& enemy : enemies_) {
+        rescale(enemy.hp, enemy.maxHp, archetype(enemy).maxHp);
+    }
+}
+
 void GameApp::setupHotReload() {
+#if defined(NU_GAME_EDIT_SOURCE_ASSETS) && NU_GAME_EDIT_SOURCE_ASSETS
+    hotReload_.watch(tuningPath(), [this](const std::filesystem::path&) { loadTuningFile(true); });
+#endif
     const auto modelsDir = nu::Paths::resolveData("models");
     hotReload_.watchDirectory(modelsDir, ".glb", [this](const std::filesystem::path& path) {
         if (path.filename() == "prop_ink_urn.glb") {
@@ -454,6 +500,8 @@ void GameApp::resumeGame() {
 
 void GameApp::resetEncounter() {
     player_ = PlayerCombat{};
+    player_.maxHp = tuning_.player.maxHp;
+    player_.hp = player_.maxHp;
     skills_ = SkillTreeState{};
     projectiles_.clear();
     scorchZones_.clear();

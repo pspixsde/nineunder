@@ -9,6 +9,7 @@
 #include "props.hpp"
 #include "settings.hpp"
 #include "sound_bank.hpp"
+#include "tuning.hpp"
 #include "ui/hud.hpp"
 #include "nu/application.hpp"
 #include "nu/assets/asset_hot_reload.hpp"
@@ -104,27 +105,21 @@ struct DamageNumber {
     float lifetime = 0.85f;
 };
 
+/// Moment-to-moment player combat state. Durations, sizes and damage come from `Tuning`.
 struct PlayerCombat {
     float hp = 500.0f;
     float maxHp = 500.0f;
     int shotsInClip = 0;
-    int clipSize = 6;
     float fireCooldown = 0.0f;
-    float fireInterval = 0.35f;
     float reloadTimer = 0.0f;
-    float reloadDuration = 1.75f;
     bool reloading = false;
 
     float meleeCooldown = 0.0f;
-    float meleeCooldownDuration = 3.0f;
     float dashCooldown = 0.0f;
-    float dashCooldownDuration = 6.0f;
     float barrierCooldown = 0.0f;
-    float barrierCooldownDuration = 16.0f;
     float barrierTimer = 0.0f;
     float barrierHp = 0.0f;
     float ultCooldown = 0.0f;
-    float ultCooldownDuration = 45.0f;
     float ultTimer = 0.0f;
     float dashSpeedTimer = 0.0f;
 
@@ -163,6 +158,10 @@ private:
     void loadEnvModels();
     [[nodiscard]] SceneryMeshes sceneryMeshes() const;
     void setupHotReload();
+    /// tuning.json: the source tree in dev builds (so edits need no build), else data/.
+    [[nodiscard]] std::filesystem::path tuningPath() const;
+    /// Loads tuning.json into tuning_; on a reload also applies it to the running game.
+    void loadTuningFile(bool reload);
     void loadAbilityIcons();
     void destroyAbilityIcons();
     void applySettings();
@@ -325,7 +324,7 @@ private:
     std::array<UiIcon, 4> abilityIcons_{};
 
     std::vector<Enemy> enemies_{};
-    EnemyArchetypes enemyArchetypes_ = defaultEnemyArchetypes();
+    Tuning tuning_{};
     PlayerCombat player_{};
     int nox_ = 0;
     int pureNox_ = 0;

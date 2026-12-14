@@ -55,29 +55,29 @@ void GameApp::closeSkillTree() {
 void GameApp::tryUnlockSkill(int nodeId) {
     switch (nodeId) {
     case 1:
-        if (!skills_.minorDashSteer && nox_ >= kMinorSkillCost) {
-            nox_ -= kMinorSkillCost;
+        if (!skills_.minorDashSteer && nox_ >= tuning_.economy.minorSkillCost) {
+            nox_ -= tuning_.economy.minorSkillCost;
             skills_.minorDashSteer = true;
             sounds_.play(Sfx::SkillUnlock);
         }
         break;
     case 2:
-        if (!skills_.minorBarrierReload && nox_ >= kMinorSkillCost) {
-            nox_ -= kMinorSkillCost;
+        if (!skills_.minorBarrierReload && nox_ >= tuning_.economy.minorSkillCost) {
+            nox_ -= tuning_.economy.minorSkillCost;
             skills_.minorBarrierReload = true;
             sounds_.play(Sfx::SkillUnlock);
         }
         break;
     case 3:
-        if (skills_.minorDashSteer && !skills_.majorDashSpeed && pureNox_ >= kMajorSkillCost) {
-            pureNox_ -= kMajorSkillCost;
+        if (skills_.minorDashSteer && !skills_.majorDashSpeed && pureNox_ >= tuning_.economy.majorSkillCost) {
+            pureNox_ -= tuning_.economy.majorSkillCost;
             skills_.majorDashSpeed = true;
             sounds_.play(Sfx::SkillUnlock);
         }
         break;
     case 4:
-        if (skills_.minorBarrierReload && !skills_.majorBarrierNova && pureNox_ >= kMajorSkillCost) {
-            pureNox_ -= kMajorSkillCost;
+        if (skills_.minorBarrierReload && !skills_.majorBarrierNova && pureNox_ >= tuning_.economy.majorSkillCost) {
+            pureNox_ -= tuning_.economy.majorSkillCost;
             skills_.majorBarrierNova = true;
             sounds_.play(Sfx::SkillUnlock);
         }
@@ -148,13 +148,13 @@ void GameApp::drawSkillTreePanel() {
     const Node nodes[] = {
         {start, "ORIGIN", "", false, "", true, false, 0},
         {minor1, "DIRECTIONAL\nDASH", "2", false, "Dash follows your movement input.", skills_.minorDashSteer,
-         !skills_.minorDashSteer && nox_ >= kMinorSkillCost, 1},
+         !skills_.minorDashSteer && nox_ >= tuning_.economy.minorSkillCost, 1},
         {minor2, "BARRIER\nRELOAD", "2", false, "When the barrier ends, your clip refills instantly.",
-         skills_.minorBarrierReload, !skills_.minorBarrierReload && nox_ >= kMinorSkillCost, 2},
+         skills_.minorBarrierReload, !skills_.minorBarrierReload && nox_ >= tuning_.economy.minorSkillCost, 2},
         {major1, "DASH\nMOMENTUM", "5", true, "+50% move speed for 2s after dashing.", skills_.majorDashSpeed,
-         skills_.minorDashSteer && !skills_.majorDashSpeed && pureNox_ >= kMajorSkillCost, 3},
+         skills_.minorDashSteer && !skills_.majorDashSpeed && pureNox_ >= tuning_.economy.majorSkillCost, 3},
         {major2, "BARRIER\nNOVA", "5", true, "When the barrier ends it erupts: 50 damage and knockback nearby.",
-         skills_.majorBarrierNova, skills_.minorBarrierReload && !skills_.majorBarrierNova && pureNox_ >= kMajorSkillCost,
+         skills_.majorBarrierNova, skills_.minorBarrierReload && !skills_.majorBarrierNova && pureNox_ >= tuning_.economy.majorSkillCost,
          4},
     };
 

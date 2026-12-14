@@ -36,24 +36,24 @@ bool GameApp::ultActive() const {
 }
 
 float GameApp::currentFireInterval() const {
-    return ultActive() ? kUltFireInterval : player_.fireInterval;
+    return ultActive() ? tuning_.abilities.ultimate.fireInterval : tuning_.player.fireball.interval;
 }
 
 float GameApp::currentReloadDuration() const {
-    return ultActive() ? kUltReloadDuration : player_.reloadDuration;
+    return ultActive() ? tuning_.abilities.ultimate.reloadDuration : tuning_.player.reloadDuration;
 }
 
 float GameApp::currentFireDamage() const {
-    return ultActive() ? kUltFireDamage : 60.0f;
+    return ultActive() ? tuning_.abilities.ultimate.fireballDamage : tuning_.player.fireball.damage;
 }
 
 void GameApp::updatePlayerMoveSpeed() {
     float mul = 1.0f;
     if (playerInInkPool()) {
-        mul *= 0.5f;
+        mul *= tuning_.player.inkPoolSlow;
     }
     if (player_.dashSpeedTimer > 0.0f) {
-        mul *= kDashSpeedBuffMul;
+        mul *= tuning_.abilities.dash.speedBuffMul;
     }
     character().setMoveSpeedMultiplier(mul);
 }
@@ -79,8 +79,8 @@ void GameApp::tryFireProjectile() {
 
     Projectile proj;
     proj.position = shoulder + dir * 0.8f;
-    proj.velocity = dir * kFireballSpeed;
-    proj.lifetime = kFireballLifetime;
+    proj.velocity = dir * tuning_.player.fireball.speed;
+    proj.lifetime = tuning_.player.fireball.lifetime;
     proj.damage = currentFireDamage();
     proj.owner = ProjectileOwner::Player;
     proj.appliesBurn = ultActive();
@@ -90,7 +90,7 @@ void GameApp::tryFireProjectile() {
     sounds_.play(Sfx::FireballCast);
     playerAnim_.trigger(PlayerAction::Cast);
     ++player_.shotsInClip;
-    if (player_.shotsInClip >= player_.clipSize) {
+    if (player_.shotsInClip >= tuning_.player.clipSize) {
         player_.reloading = true;
         player_.reloadTimer = currentReloadDuration();
         player_.shotsInClip = 0;
@@ -103,7 +103,7 @@ void GameApp::tryMeleeAttack() {
     if (player_.meleeCooldown > 0.0f) {
         return;
     }
-    player_.meleeCooldown = player_.meleeCooldownDuration;
+    player_.meleeCooldown = tuning_.abilities.melee.cooldown;
 
     const nu::Vec3 origin = character().position() + nu::Vec3{0.0f, 0.45f, 0.0f}; // chest height
     const nu::Vec3 forward = playerFlatForward();
@@ -121,17 +121,17 @@ void GameApp::tryMeleeAttack() {
             continue;
         }
         const float dist = flatDistance(origin, imp.position);
-        if (dist > kMeleeRange || dist < 1.0e-3f) {
+        if (dist > tuning_.abilities.melee.range || dist < 1.0e-3f) {
             continue;
         }
         const nu::Vec3 toFlat = flatDir(origin, imp.position);
-        if (glm::dot(forward, toFlat) < kMeleeHalfAngleCos) {
+        if (glm::dot(forward, toFlat) < tuning_.abilities.melee.coneCos) {
             continue;
         }
-        damageEnemy(imp, kMeleeDamage, imp.position + nu::Vec3{0.0f, 1.2f, 0.0f}, ultActive());
+        damageEnemy(imp, tuning_.abilities.melee.damage, imp.position + nu::Vec3{0.0f, 1.2f, 0.0f}, ultActive());
         triggerHitFeel(true);
         if (imp.alive) {
-            imp.position += toFlat * kMeleeKnockback;
+            imp.position += toFlat * tuning_.abilities.melee.knockback;
         }
         if (!hitSoundPlayed) {
             sounds_.playAt(Sfx::SlashHit, imp.position + nu::Vec3{0.0f, 1.0f, 0.0f});
@@ -144,7 +144,7 @@ void GameApp::tryDash() {
     if (player_.dashCooldown > 0.0f) {
         return;
     }
-    player_.dashCooldown = player_.dashCooldownDuration;
+    player_.dashCooldown = tuning_.abilities.dash.cooldown;
 
     const nu::Vec3 dir = skills_.minorDashSteer ? playerFlatMoveDir() : playerFlatForward();
     const nu::Vec3 start = character().position();
@@ -155,7 +155,7 @@ void GameApp::tryDash() {
     playerAnim_.trigger(PlayerAction::Dash, dir);
 
     if (skills_.majorDashSpeed) {
-        player_.dashSpeedTimer = kDashSpeedBuffDuration;
+        player_.dashSpeedTimer = tuning_.abilities.dash.speedBuffDuration;
     }
 
     constexpr int kSegments = 8;
@@ -164,7 +164,8 @@ void GameApp::tryDash() {
         ScorchZone zone;
         zone.position = start + (end - start) * t;
         zone.position.y = 0.02f;
-        zone.remaining = kScorchDuration;
+        zone.radius = tuning_.abilities.scorch.radius;
+        zone.remaining = tuning_.abilities.scorch.duration;
         scorchZones_.push_back(zone);
     }
 }
@@ -173,9 +174,9 @@ void GameApp::tryBarrier() {
     if (player_.barrierCooldown > 0.0f || barrierActive()) {
         return;
     }
-    player_.barrierCooldown = player_.barrierCooldownDuration;
-    player_.barrierTimer = kBarrierDuration;
-    player_.barrierHp = player_.maxHp * 0.5f;
+    player_.barrierCooldown = tuning_.abilities.barrier.cooldown;
+    player_.barrierTimer = tuning_.abilities.barrier.duration;
+    player_.barrierHp = player_.maxHp * tuning_.abilities.barrier.absorbFraction;
     sounds_.play(Sfx::BarrierUp);
     playerAnim_.trigger(PlayerAction::Barrier);
 }
@@ -184,8 +185,8 @@ void GameApp::tryUltimate() {
     if (player_.ultCooldown > 0.0f || ultActive()) {
         return;
     }
-    player_.ultCooldown = player_.ultCooldownDuration;
-    player_.ultTimer = kUltDuration;
+    player_.ultCooldown = tuning_.abilities.ultimate.cooldown;
+    player_.ultTimer = tuning_.abilities.ultimate.duration;
     NU_GAME_INFO("Ultimate started");
     sounds_.play(Sfx::UltStart);
     playerAnim_.trigger(PlayerAction::Ult);
@@ -222,13 +223,13 @@ void GameApp::triggerBarrierNova() {
         if (!imp.alive || imp.riseTimer > 0.0f) {
             continue;
         }
-        if (flatDistance(origin, imp.position) > kBarrierNovaRadius) {
+        if (flatDistance(origin, imp.position) > tuning_.abilities.barrier.novaRadius) {
             continue;
         }
         const nu::Vec3 push = flatDir(origin, imp.position);
-        damageEnemy(imp, kBarrierNovaDamage, imp.position + nu::Vec3{0.0f, 1.0f, 0.0f}, false);
+        damageEnemy(imp, tuning_.abilities.barrier.novaDamage, imp.position + nu::Vec3{0.0f, 1.0f, 0.0f}, false);
         if (imp.alive) {
-            imp.position += push * kBarrierNovaKnockback;
+            imp.position += push * tuning_.abilities.barrier.novaKnockback;
         }
     }
     triggerHitFeel(true);

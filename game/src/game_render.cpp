@@ -50,7 +50,7 @@ void GameApp::drawBarrierAura(nu::RenderScene& scene) {
 void GameApp::drawScorchZones(nu::RenderScene& scene) {
     int index = 0;
     for (const ScorchZone& z : scorchZones_) {
-        const float t = std::clamp(z.remaining / kScorchDuration, 0.0f, 1.0f);
+        const float t = std::clamp(z.remaining / tuning_.abilities.scorch.duration, 0.0f, 1.0f);
         nu::DrawItem patch;
         patch.mesh = &projectileMesh_;
         patch.transform = glm::translate(nu::Mat4{1.0f}, z.position) *
@@ -267,7 +267,7 @@ void GameApp::onRender(float) {
                 impDraw.material.baseColor = {0.95f, 0.88f, 0.20f + 0.15f * flash, 1.0f};
                 impDraw.material.emissive = {4.0f * flash, 3.4f * flash, 0.4f * flash, 1.0f};
             } else if (imp.hitFlashTimer > 0.0f) {
-                const float flash = imp.hitFlashTimer / kHitFlashDuration;
+                const float flash = imp.hitFlashTimer / tuning_.feel.hitFlash;
                 impDraw.material.baseColor = {0.95f, 0.55f + 0.35f * flash, 0.45f, 1.0f};
                 impDraw.material.emissive = {3.0f * flash, 1.0f * flash, 0.4f * flash, 1.0f};
             } else if (!imp.burnStacks.empty()) {

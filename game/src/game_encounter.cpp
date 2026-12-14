@@ -12,12 +12,7 @@
 namespace nine {
 namespace {
 
-constexpr float kWaveBreather = 2.2f;   // quiet beat after a wave dies
-constexpr float kRiseTelegraph = 1.9f;  // ink bubbles before the first Imp emerges
-constexpr float kRiseStagger = 0.45f;   // between Imps of one wave
-constexpr float kGateOpenSeconds = 3.0f;
 constexpr float kPlayerBodyRadius = kPlayerCapsuleRadius;
-constexpr float kDashDistance = 6.9f; // keep equal to game_app.cpp
 constexpr int kDashSteps = 12;
 
 // Short UI line; Vareth's lore lives in LORE.md.
@@ -70,7 +65,7 @@ void GameApp::updateEncounter(float dt) {
         if (e.wave + 1 < waveCount()) {
             ++e.wave;
             e.phase = EncounterPhase::InkStirring;
-            e.phaseTimer = kWaveBreather;
+            e.phaseTimer = tuning_.encounter.waveBreather;
             e.rising.clear();
             char sub[48];
             std::snprintf(sub, sizeof(sub), "Wave %d of %d", e.wave + 1, waveCount());
@@ -111,7 +106,7 @@ void GameApp::updateEncounter(float dt) {
         break;
     }
     case EncounterPhase::Cleared:
-        e.gateOpen = std::min(1.0f, e.gateOpen + dt / kGateOpenSeconds);
+        e.gateOpen = std::min(1.0f, e.gateOpen + dt / tuning_.encounter.gateOpenSeconds);
         break;
     }
 }
@@ -136,7 +131,7 @@ void GameApp::scheduleInkRises() {
             at = arena_.island.clampInside({unit(rng_) * 10.0f, 0.0f, -3.0f + unit(rng_) * 8.0f}, 1.5f);
         }
         at.y = 0.0f;
-        const float delay = kRiseTelegraph + static_cast<float>(i) * kRiseStagger;
+        const float delay = tuning_.encounter.riseTelegraph + static_cast<float>(i) * tuning_.encounter.riseStagger;
         e.rising.push_back({at, delay, delay});
     }
     sounds_.play(Sfx::WaveStir);
@@ -181,7 +176,8 @@ nu::Vec3 GameApp::dashDestination(const nu::Vec3& start, const nu::Vec3& dir) co
     const bool pathOpen = exitOpen();
     nu::Vec3 best = start;
     for (int i = 1; i <= kDashSteps; ++i) {
-        const nu::Vec3 p = start + dir * (kDashDistance * static_cast<float>(i) / static_cast<float>(kDashSteps));
+        const float along = tuning_.abilities.dash.distance * static_cast<float>(i) / static_cast<float>(kDashSteps);
+        const nu::Vec3 p = start + dir * along;
         if (!arena_.island.walkable({p.x, p.z}, 0.5f, pathOpen)) {
             break;
         }

@@ -3,7 +3,7 @@
 find_program(NU_SLANGC NAMES slangc HINTS ENV VULKAN_SDK PATH_SUFFIXES Bin bin)
 
 if(NOT NU_SLANGC)
-    message(WARNING "slangc not found: using the committed shaders/*.spv. Install the Vulkan SDK (1.3.296+) to rebuild shaders.")
+    message(WARNING "slangc not found: using the committed shaders/*.spv. Install the Vulkan SDK (1.4.363+) to rebuild shaders.")
     return()
 endif()
 

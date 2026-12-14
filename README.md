@@ -47,7 +47,7 @@ $env:VCPKG_ROOT = "C:\dev\vcpkg"
 ```
 
 Shaders are written in Slang (`shaders/*.slang`) and compiled to SPIR-V by the CMake build when
-`slangc` is found (Vulkan SDK 1.3.296+). The committed `shaders/*.spv` are a fallback for machines
+`slangc` is found (Vulkan SDK 1.4.363+). The committed `shaders/*.spv` are a fallback for machines
 without it; `.\tools\compile_shaders.ps1` rebuilds them by hand.
 
 ## Build and run

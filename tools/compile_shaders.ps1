@@ -11,7 +11,7 @@ if (-not $slangc -and $env:VULKAN_SDK) {
     if (Test-Path $candidate) { $slangc = $candidate }
 }
 if (-not $slangc) {
-    Write-Error "slangc not found. Install the Vulkan SDK (1.3.296+) or Slang."
+    Write-Error "slangc not found. Install the Vulkan SDK (1.4.363+) or Slang."
     exit 1
 }
 Write-Host "Using slangc: $slangc"

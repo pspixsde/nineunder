@@ -147,13 +147,19 @@ void PhysicsWorld::update(float dt) {
 }
 
 PhysicsBodyId PhysicsWorld::addBox(const Vec3& halfExtents, const Vec3& position, bool staticBody) {
+    return addBox(halfExtents, position, Quat{1.0f, 0.0f, 0.0f, 0.0f}, staticBody);
+}
+
+PhysicsBodyId PhysicsWorld::addBox(const Vec3& halfExtents, const Vec3& position, const Quat& rotation,
+                                   bool staticBody) {
     JPH::BoxShapeSettings shapeSettings(JPH::Vec3(halfExtents.x, halfExtents.y, halfExtents.z));
     shapeSettings.SetEmbedded();
     JPH::ShapeSettings::ShapeResult shapeResult = shapeSettings.Create();
     JPH::ShapeRefC shape = shapeResult.Get();
 
     JPH::BodyCreationSettings settings(
-        shape, JPH::RVec3(position.x, position.y, position.z), JPH::Quat::sIdentity(),
+        shape, JPH::RVec3(position.x, position.y, position.z),
+        JPH::Quat(rotation.x, rotation.y, rotation.z, rotation.w).Normalized(),
         staticBody ? JPH::EMotionType::Static : JPH::EMotionType::Dynamic, 0);
     JPH::Body* body = impl_->bodyInterface->CreateBody(settings);
     impl_->bodyInterface->AddBody(body->GetID(), JPH::EActivation::DontActivate);
@@ -163,6 +169,15 @@ PhysicsBodyId PhysicsWorld::addBox(const Vec3& halfExtents, const Vec3& position
     id.valid = true;
     impl_->bodies.push_back({body->GetID(), true});
     return id;
+}
+
+void PhysicsWorld::removeBody(PhysicsBodyId& id) {
+    if (id.valid && impl_->bodyInterface && id.index < impl_->bodies.size() && impl_->bodies[id.index].alive) {
+        impl_->bodyInterface->RemoveBody(impl_->bodies[id.index].id);
+        impl_->bodyInterface->DestroyBody(impl_->bodies[id.index].id);
+        impl_->bodies[id.index].alive = false;
+    }
+    id = {};
 }
 
 PhysicsBodyId PhysicsWorld::addPlane(const Vec3& position, float size) {

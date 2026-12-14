@@ -1,0 +1,20 @@
+# Third-party assets
+
+Every asset not authored for Nine Under, with its source and license. The in-game
+**Settings → Credits** tab must list the same entries (`game/src/ui/menus.cpp`).
+
+| Asset | Path | Author / source | License |
+|-------|------|-----------------|---------|
+| Cinzel (variable) | `fonts/Cinzel-Variable.ttf` | Natanael Gama — github.com/google/fonts (`ofl/cinzel`) | SIL OFL 1.1 (`fonts/OFL-Cinzel.txt`) |
+| Cinzel Decorative Bold | `fonts/CinzelDecorative-Bold.ttf` | Natanael Gama — github.com/google/fonts (`ofl/cinzeldecorative`) | SIL OFL 1.1 (`fonts/OFL-CinzelDecorative.txt`) |
+| Inter Regular / SemiBold / Bold | `fonts/Inter-*.ttf` | Rasmus Andersson — github.com/rsms/inter (release v4.1) | SIL OFL 1.1 (`fonts/OFL-Inter.txt`) |
+| Sound effects | `audio/sfx/imp_death.wav`, `audio/sfx/imp_windup.wav` (+ `source/audio/zapsplat/fireball_hit.wav`, out of rotation) | Zapsplat — www.zapsplat.com | Zapsplat standard license (attribution) |
+| RPG Audio | `audio/sfx/step_ash_01..10.ogg` (footstep00–09), `empty_click.ogg` (metalClick), `reload_done.ogg` (metalLatch) | Kenney — kenney.nl/assets/rpg-audio | CC0 1.0 (`source/audio/kenney/rpg-audio/License.txt`) |
+| Interface Sounds | `audio/sfx/ui_click.ogg` (click_001) | Kenney — kenney.nl/assets/interface-sounds | CC0 1.0 (`source/audio/kenney/interface-sounds/License.txt`) |
+| Impact Sounds | layered into `audio/sfx/fireball_hit_01..03.ogg` (impactPunch_heavy_000–002, impactSoft_heavy_000/002/004, mixed with the generated sizzle) | Kenney — kenney.nl/assets/impact-sounds | CC0 1.0 (`source/audio/kenney/impact-sounds/License.txt`) |
+| Generated sound effects | 19 `audio/sfx/*.ogg` (all `.ogg` files there not listed above), the sizzle layer of `fireball_hit_01..03`, and the 3 `audio/amb/*.ogg` (prompts in `docs/AUDIO.md`) | Generated for Nine Under with ElevenLabs Sound Effects v3 (owner's paid plan), 2026-12-13 | ElevenLabs Terms of Service (paid-plan output) |
+| Universal Animation Library 1 & 2 (Standard) | Skeleton and 12 of the 13 clips in `models/character/chr_scoriath.glb` (retargeted by `source/character/chr_scoriath/rig_and_export.py`); originals in `source/character/quaternius_ual/` | Quaternius — quaternius.com | CC0 1.0 (`source/character/quaternius_ual/License.txt`) |
+| KayKit Adventurers Character Pack 1.0 | `models/character/chr_pyre_keeper.glb` (Rogue_Hooded body, rig and 15 clips; weapons removed, atlas recoloured, emissive atlas added by `source/character/chr_pyre_keeper/build_glb.py`); originals in `source/character/kaykit_adventurers/` | Kay Lousberg — github.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0 | CC0 1.0 (`source/character/kaykit_adventurers/LICENSE.txt`) |
+
+When adding CC0 model packs (Stage C/D of the visual overhaul), add a row per pack with
+its download URL and keep the pack's license file next to the imported files.

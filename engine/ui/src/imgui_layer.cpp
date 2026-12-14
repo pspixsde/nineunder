@@ -123,8 +123,38 @@ void ImGuiLayer::shutdown() {
         vkDestroyDescriptorPool(renderer_->device().device(), imguiPool_, nullptr);
         imguiPool_ = VK_NULL_HANDLE;
     }
+    fonts_.clear();
     ready_ = false;
     renderer_ = nullptr;
+}
+
+ImFont* ImGuiLayer::addFont(const std::string& key, const std::filesystem::path& file, bool makeDefault) {
+    if (!std::filesystem::exists(file)) {
+        NU_LOG_WARN("Font not found: {}", file.string());
+        return nullptr;
+    }
+    ImGuiIO& io = ImGui::GetIO();
+    ImFontConfig config{};
+    config.OversampleH = 2;
+    config.OversampleV = 2;
+    ImFont* loaded = io.Fonts->AddFontFromFileTTF(file.string().c_str(), 16.0f, &config);
+    if (!loaded) {
+        NU_LOG_WARN("Font failed to load: {}", file.string());
+        return nullptr;
+    }
+    fonts_[key] = loaded;
+    if (makeDefault) {
+        io.FontDefault = loaded;
+    }
+    return loaded;
+}
+
+ImFont* ImGuiLayer::font(std::string_view key) const {
+    const auto it = fonts_.find(std::string(key));
+    if (it != fonts_.end()) {
+        return it->second;
+    }
+    return ImGui::GetIO().FontDefault ? ImGui::GetIO().FontDefault : ImGui::GetFont();
 }
 
 void ImGuiLayer::processEvent(const SDL_Event& event) {

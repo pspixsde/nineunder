@@ -16,6 +16,7 @@ set(NU_ENGINE_SOURCES
     render/src/vulkan_device.cpp
     render/src/swapchain.cpp
     render/src/renderer.cpp
+    render/src/screenshot.cpp
     render/src/shader.cpp
     render/src/mesh.cpp
     render/src/camera.cpp

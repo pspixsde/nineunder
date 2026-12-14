@@ -1,0 +1,122 @@
+# Audio — Nine Under
+
+How sound is wired, where files go, and where each sound comes from.
+
+## Where files go
+
+| Folder | Holds | Bus (Settings slider) |
+|--------|-------|-----------------------|
+| `assets/audio/sfx/` | one-shot events, `loop_ult` | Effects |
+| `assets/audio/amb/` | ambience beds and world loops | Ambience |
+| `assets/audio/music/` | menu / arena music | Music |
+
+- Name a file after its event stem: `fireball_cast.ogg`, or variants `fireball_cast_01.ogg`,
+  `fireball_cast_02.ogg`, … A random variant plays each time, never the same one twice in a row.
+- `.ogg`, `.wav`, `.flac` and `.mp3` all work. Prefer `.ogg` (small) for anything over a second.
+- Dev builds read straight from `assets/audio/`; files are picked up when you press Play (no
+  rebuild). The build also copies them into `data/audio/` for release.
+- The log line `Sound bank: N/25 sound events, M/6 loops have their own files` shows coverage.
+- Every file that is not ours gets a row in `assets/THIRD_PARTY.md`.
+
+Code: event table in `game/src/sound_bank.cpp`, hooks in `game/src/game_app.cpp`,
+`game/src/game_encounter.cpp`, beds / footsteps / listener in `game/src/game_audio.cpp`,
+engine in `engine/audio/` (`nu::AudioEngine`).
+
+## Events
+
+Fallback = what plays if the event's own files are removed (a pitch-shifted other event).
+
+| Stem | When | Heard | Fallback (no own file) | Source |
+|------|------|-------|-------------|----------------|
+| `fireball_cast` | each fireball (LMB) | player | — | ElevenLabs |
+| `fireball_hit` | fireball hits an Imp (`_01..03`) | global (hit confirm) | — | Kenney + ElevenLabs mix |
+| `slash_swing` | Q swing | player | — | ElevenLabs |
+| `slash_hit` | Q connects (once per swing) | at Imp | `fireball_hit` ×0.82 | ElevenLabs |
+| `dash` | Shift | player | — | ElevenLabs |
+| `barrier_up` | E | player | — | ElevenLabs |
+| `barrier_hit` | spit absorbed by the barrier | player | — | ElevenLabs |
+| `barrier_break` | barrier broken (soft when it just expires) | player | — | ElevenLabs |
+| `barrier_nova` | Major 2 nova | player | `fireball_hit` ×0.78 | ElevenLabs |
+| `ult_start` | Space | player | — | ElevenLabs |
+| `reload` | reload starts (auto or R) | player | — | ElevenLabs |
+| `reload_done` | reload finished | player | — | CC0 (Kenney) |
+| `empty_click` | LMB pressed while reloading | player | — | CC0 (Kenney) |
+| `step_ash` | footstep every ~2.1 m | player | — | CC0 (Kenney) |
+| `step_ink` | footstep in an ink pool | player | `step_ash` ×0.8 | ElevenLabs |
+| `player_hurt` | hit (max ~3/s) | player | — | ElevenLabs |
+| `player_death` | death | player | — | ElevenLabs |
+| `imp_windup` | Imp starts its spit | at Imp | — | Zapsplat |
+| `imp_spit` | Imp spits | at Imp | — | ElevenLabs |
+| `imp_death` | Imp dies | at Imp | — | Zapsplat |
+| `ink_rise` | Imp climbs out of the ink | at pool | `imp_windup` ×0.77 | ElevenLabs |
+| `wave_stir` | next wave starts bubbling | global | `imp_windup` ×0.55 | ElevenLabs |
+| `gate_open` | arena cleared | global | `fireball_hit` ×0.45 | ElevenLabs |
+| `ui_click` | any menu / editor / skill-tree widget click | UI | — | CC0 (Kenney) |
+| `skill_unlock` | skill bought | UI | — | ElevenLabs |
+
+| Loop | Folder | Where | Source |
+|------|--------|-------|----------------|
+| `amb_arena` | amb | everywhere (menu too) | ElevenLabs |
+| `loop_brazier` | amb | each brazier, 1.5–12 m falloff | ElevenLabs |
+| `loop_ink_pool` | amb | each ink pool, 1.5–10 m falloff | ElevenLabs |
+| `loop_ult` | sfx | while the ultimate is active | ElevenLabs |
+| `music_menu` | music | menus | later (optional) |
+| `music_arena` | music | in a run | later (optional) |
+
+## Status (2026-12-13)
+
+All 25 events and 4 of 6 loops have files (music is optional and not made yet). Levels were
+matched with a static gain per file: one-shots about −24 dB mean, `loop_ult` −26 dB, beds
+−30 dB (very transient sounds are peak-capped at −1 dB, so they sit lower). Old Zapsplat
+`fireball_hit.wav` moved to `assets/source/audio/zapsplat/` (it was ~20 dB louder than the rest).
+
+`fireball_hit_01..03` (2026-12-13 fix): the ElevenLabs hit was one 50 ms click plus a −40 dB tail,
+so it vanished in play. Each variant now layers Kenney `impactPunch_heavy_000/001/002` (pitched
+down ×0.82/0.88/0.78) + `impactSoft_heavy_000/002/004` (×0.9, −7 dB) + the ElevenLabs sizzle
+(spike limited, tail lifted), soft-clipped and set to −10 dB loudest-50 ms (peers sit −11 to
+−15). Script: `assets/source/audio/fireball_hit_mix.py`; old clip kept as
+`assets/source/audio/elevenlabs/fireball_hit_sizzle.ogg`. It plays non-positional.
+
+## CC0 (Kenney, kenney.nl — CC0 1.0)
+
+Full packs (with `License.txt`) are in `assets/source/audio/kenney/<pack>/`:
+
+- **RPG Audio** → `footstep00–09` = `step_ash_01..10`, `metalClick` = `empty_click`,
+  `metalLatch` = `reload_done`
+- **Interface Sounds** → `click_001` = `ui_click`
+- **Impact Sounds** → `impactPunch_heavy_000–002` + `impactSoft_heavy_000/002/004` layered
+  into `fireball_hit_01..03`
+
+## ElevenLabs (generated 2026-12-13)
+
+Model `eleven_text_to_sound_v3`, prompt influence 0.5, one take each (lean set), via the
+ElevenLabs connector into the flow "Nine Under - Arena I SFX (lean set)" — re-run a node
+there to get another take. MP3 → OGG (Vorbis q5), leading silence trimmed on one-shots.
+
+| File | Len | Prompt |
+|------|-----|--------|
+| `fireball_cast` | 1.0 s | Handful of burning coals flung through the air, fast fiery whoosh with crackling embers, close-mic |
+| `fireball_hit` | 1.2 s | Burning coal striking flesh, meaty thump with a sharp sizzle and ember spray |
+| `slash_swing` | 0.8 s | Heavy iron hook swung fast, low metallic whoosh with crackling sparks |
+| `slash_hit` | 0.8 s | Iron hook tearing into leathery hide, wet meaty impact with a short sizzle |
+| `dash` | 0.7 s | Sudden burst of fire and smoke, fast low whoosh |
+| `barrier_up` | 1.5 s | Thick smoke billowing up fast, deep rumbling exhale with glowing coals crackling |
+| `barrier_hit` | 0.6 s | Glob of acid splashing against hot smoke, short sharp sizzle |
+| `barrier_break` | 1.2 s | Hollow smoky whump collapsing, scattering dying embers |
+| `barrier_nova` | 1.5 s | Explosive blast of fire and smoke, deep boom with a roaring flame rush |
+| `ult_start` | 2.5 s | Monstrous demon roar rising out of roaring flames, deep guttural growl |
+| `reload` | 1.5 s | Coals scooped and shaken in an iron censer, rattling embers and metal clinks |
+| `step_ink` | 0.5 s | Single footstep in thick sticky tar, slow wet squelch |
+| `player_hurt` | 0.6 s | Gruff man's short pained grunt through clenched teeth |
+| `player_death` | 2.5 s | Man's long dying groan, slowly fading to silence |
+| `imp_spit` | 0.6 s | Small creature hawking and spitting a wet glob of acid |
+| `ink_rise` | 2.0 s | Thick black tar bubbling up as a small creature claws out with a gurgling hiss |
+| `wave_stir` | 2.5 s | Tar pit swelling and bubbling with a low ominous rumble |
+| `gate_open` | 4.0 s | Massive stone gate grinding and sinking into the ground, heavy rumble and rattling chains |
+| `skill_unlock` | 1.5 s | Coal flaring to life with a whoosh and a low resonant bell toll |
+| `amb_arena` (loop) | 30 s | Desolate wasteland ambience, low howling wind, faint distant moans, dripping, deep drone |
+| `loop_brazier` (loop) | 10 s | Crackling fire in an iron brazier, steady glowing coals, close-mic |
+| `loop_ink_pool` (loop) | 10 s | Slow thick bubbling tar pool, occasional deep blorp |
+| `loop_ult` (loop) | 8 s | Roaring fire engulfing a figure with low demonic breathing |
+
+Cost: 140 credits for all 23 (the up-front estimate was 428).

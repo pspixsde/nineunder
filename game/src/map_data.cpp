@@ -6,6 +6,7 @@
 #include <cstdio>
 #include <fstream>
 #include <sstream>
+#include <string>
 
 namespace nine {
 namespace {
@@ -67,6 +68,7 @@ ArenaMap makeDefaultArenaMap() {
         {MapObjectKind::Ruin, {-3.0f, 0.5f, -16.0f}, 16.0f, 1.0f},
         {MapObjectKind::Ruin, {16.0f, 0.5f, 8.0f}, 16.0f, 1.0f},
     };
+    scaleArenaMap(map, kArenaScaleV2); // authored in v1 units
     return map;
 }
 
@@ -78,8 +80,52 @@ const char* mapObjectKindName(MapObjectKind kind) {
         return "inkPool";
     case MapObjectKind::Ruin:
         return "ruin";
+    case MapObjectKind::Pillar:
+        return "pillar";
+    case MapObjectKind::Arch:
+        return "arch";
+    case MapObjectKind::Brazier:
+        return "brazier";
+    case MapObjectKind::Bones:
+        return "bones";
+    case MapObjectKind::Urn:
+        return "urn";
+    case MapObjectKind::Cage:
+        return "cage";
+    case MapObjectKind::Count:
+        break;
     }
     return "imp";
+}
+
+bool mapObjectKindFromName(const std::string& name, MapObjectKind& out) {
+    for (int k = 0; k < static_cast<int>(MapObjectKind::Count); ++k) {
+        const auto kind = static_cast<MapObjectKind>(k);
+        if (name == mapObjectKindName(kind)) {
+            out = kind;
+            return true;
+        }
+    }
+    return false;
+}
+
+bool isPropKind(MapObjectKind kind) {
+    return kind != MapObjectKind::Imp && kind != MapObjectKind::InkPool && kind != MapObjectKind::Count;
+}
+
+void scaleArenaMap(ArenaMap& map, float factor) {
+    const auto scaleXZ = [factor](nu::Vec3& p) {
+        p.x *= factor;
+        p.z *= factor;
+    };
+    scaleXZ(map.spawnPoint);
+    scaleXZ(map.nextLevelPoint);
+    for (MapObject& o : map.objects) {
+        scaleXZ(o.position);
+        if (o.kind == MapObjectKind::InkPool) {
+            o.radius *= factor;
+        }
+    }
 }
 
 bool saveArenaMap(const std::filesystem::path& path, const ArenaMap& map) {
@@ -92,7 +138,7 @@ bool saveArenaMap(const std::filesystem::path& path, const ArenaMap& map) {
         return false;
     }
 
-    out << "{\n  \"spawn\": ";
+    out << "{\n  \"version\": " << kArenaMapVersion << ",\n  \"spawn\": ";
     writeVec3(out, map.spawnPoint);
     out << ",\n  \"nextLevel\": ";
     writeVec3(out, map.nextLevelPoint);
@@ -101,13 +147,21 @@ bool saveArenaMap(const std::filesystem::path& path, const ArenaMap& map) {
         const MapObject& o = map.objects[i];
         out << "    {\"type\": \"" << mapObjectKindName(o.kind) << "\", \"pos\": ";
         writeVec3(out, o.position);
-        out << ", \"aggroRadius\": " << o.aggroRadius << ", \"radius\": " << o.radius << '}';
+        out << ", \"aggroRadius\": " << o.aggroRadius << ", \"radius\": " << o.radius;
+        if (isPropKind(o.kind)) {
+            out << ", \"yaw\": " << o.yaw << ", \"scale\": " << o.scale << ", \"variant\": " << o.variant;
+        }
+        out << '}';
         if (i + 1 < map.objects.size()) {
             out << ',';
         }
         out << '\n';
     }
-    out << "  ]\n}\n";
+    out << "  ],\n  \"waves\": [";
+    for (size_t i = 0; i < map.waves.size(); ++i) {
+        out << (i > 0 ? ", " : "") << map.waves[i];
+    }
+    out << "]\n}\n";
     NU_LOG_INFO("Saved arena map {}", path.string());
     return true;
 }
@@ -162,12 +216,14 @@ bool loadArenaMap(const std::filesystem::path& path, ArenaMap& outMap) {
                 }
                 const std::string chunk = text.substr(i, objEnd - i + 1);
                 MapObject obj{};
-                if (chunk.find("inkPool") != std::string::npos) {
-                    obj.kind = MapObjectKind::InkPool;
-                } else if (chunk.find("ruin") != std::string::npos) {
-                    obj.kind = MapObjectKind::Ruin;
-                } else {
-                    obj.kind = MapObjectKind::Imp;
+                obj.kind = MapObjectKind::Imp;
+                if (const size_t typeKey = chunk.find("\"type\""); typeKey != std::string::npos) {
+                    const size_t q0 = chunk.find('"', chunk.find(':', typeKey));
+                    const size_t q1 = q0 == std::string::npos ? q0 : chunk.find('"', q0 + 1);
+                    if (q1 != std::string::npos && !mapObjectKindFromName(chunk.substr(q0 + 1, q1 - q0 - 1), obj.kind)) {
+                        NU_LOG_WARN("Unknown map object type in {}", path.string());
+                        obj.kind = MapObjectKind::Imp;
+                    }
                 }
                 size_t local = 0;
                 const size_t posKey = chunk.find("\"pos\"");
@@ -193,10 +249,41 @@ bool loadArenaMap(const std::filesystem::path& path, ArenaMap& outMap) {
                 };
                 readFloatAfter("\"aggroRadius\"", obj.aggroRadius);
                 readFloatAfter("\"radius\"", obj.radius);
+                readFloatAfter("\"yaw\"", obj.yaw);
+                readFloatAfter("\"scale\"", obj.scale);
+                float variant = 0.0f;
+                readFloatAfter("\"variant\"", variant);
+                obj.variant = static_cast<int>(variant);
                 map.objects.push_back(obj);
                 i = objEnd + 1;
             }
         }
+    }
+
+    // Optional wave list; older maps keep the default.
+    if (size_t i = findKey("waves"); i != std::string::npos) {
+        const size_t open = text.find('[', i);
+        const size_t close = open == std::string::npos ? open : text.find(']', open);
+        if (close != std::string::npos) {
+            map.waves.clear();
+            std::istringstream list(text.substr(open + 1, close - open - 1));
+            std::string item;
+            while (std::getline(list, item, ',')) {
+                const int count = std::atoi(item.c_str());
+                if (count > 0) {
+                    map.waves.push_back(count);
+                }
+            }
+        }
+    }
+
+    int version = 1;
+    if (size_t i = findKey("version"); i != std::string::npos) {
+        version = std::atoi(text.c_str() + static_cast<long>(i));
+    }
+    if (version < 2) {
+        scaleArenaMap(map, kArenaScaleV2);
+        NU_LOG_INFO("Arena map {} is v{}: scaled x{} to v2 (save to keep)", path.string(), version, kArenaScaleV2);
     }
 
     outMap = std::move(map);

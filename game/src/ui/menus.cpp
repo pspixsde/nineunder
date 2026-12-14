@@ -1,0 +1,300 @@
+#include "ui/menus.hpp"
+
+#include "ui/theme.hpp"
+
+#include <algorithm>
+#include <cmath>
+
+namespace nine::ui {
+namespace {
+
+constexpr ImGuiWindowFlags kOverlayFlags = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove |
+                                           ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoBackground |
+                                           ImGuiWindowFlags_NoBringToFrontOnFocus;
+
+struct Screen {
+    ImVec2 min;
+    ImVec2 max;
+    [[nodiscard]] float w() const { return max.x - min.x; }
+    [[nodiscard]] float h() const { return max.y - min.y; }
+};
+
+[[nodiscard]] Screen screen() {
+    const ImGuiViewport* vp = ImGui::GetMainViewport();
+    return {vp->WorkPos, ImVec2{vp->WorkPos.x + vp->WorkSize.x, vp->WorkPos.y + vp->WorkSize.y}};
+}
+
+/// Drifting embers rising from the bottom of the screen.
+void drawEmbers(ImDrawList* dl, const Screen& sc, float time, float s, int count) {
+    for (int i = 0; i < count; ++i) {
+        const float speed = (18.0f + 40.0f * hash01(i, 1)) * s;
+        const float span = sc.h() * 1.15f;
+        const float travel = std::fmod(time * speed + hash01(i, 2) * span, span);
+        const float y = sc.max.y + 10.0f * s - travel;
+        const float x = sc.min.x + hash01(i, 3) * sc.w() + std::sin(time * (0.4f + hash01(i, 4)) + 6.0f * hash01(i, 5)) *
+                                                                  24.0f * s;
+        const float life = travel / span;
+        const float alpha = std::clamp(std::min(life * 6.0f, (1.0f - life) * 2.5f), 0.0f, 1.0f) *
+                            (0.35f + 0.65f * hash01(i, 6));
+        const float r = (0.8f + 1.8f * hash01(i, 7)) * s;
+        dl->AddCircleFilled(ImVec2{x, y}, r * 3.2f, withAlpha(col::kEmberDeep, 0.12f * alpha));
+        dl->AddCircleFilled(ImVec2{x, y}, r, withAlpha(IM_COL32(255, 190, 110, 255), alpha));
+    }
+}
+
+void dimBackdrop(ImDrawList* dl, const Screen& sc, float alpha) {
+    dl->AddRectFilled(sc.min, sc.max, withAlpha(IM_COL32(4, 3, 4, 255), alpha));
+    vignette(dl, sc.min, sc.max, IM_COL32(0, 0, 0, 255), 0.7f, 0.3f);
+}
+
+/// Opens a borderless, backgroundless window covering `min..max` for widget layout.
+void beginOverlayWindow(const char* id, ImVec2 min, ImVec2 size) {
+    ImGui::SetNextWindowPos(min, ImGuiCond_Always);
+    ImGui::SetNextWindowSize(size, ImGuiCond_Always);
+    ImGui::Begin(id, nullptr, kOverlayFlags);
+}
+
+} // namespace
+
+MainMenuAction drawMainMenu(float s, float time) {
+    MainMenuAction action = MainMenuAction::None;
+    const Screen sc = screen();
+    ImDrawList* bg = ImGui::GetBackgroundDrawList();
+
+    // Darken the left side for the title + menu column; keep the arena visible on the right.
+    const float shadeW = sc.w() * 0.62f;
+    bg->AddRectFilledMultiColor(sc.min, ImVec2{sc.min.x + shadeW, sc.max.y}, IM_COL32(5, 4, 5, 235),
+                                IM_COL32(5, 4, 5, 0), IM_COL32(5, 4, 5, 0), IM_COL32(5, 4, 5, 235));
+    bg->AddRectFilledMultiColor(ImVec2{sc.min.x, sc.max.y - sc.h() * 0.35f}, sc.max, IM_COL32(20, 6, 4, 0),
+                                IM_COL32(20, 6, 4, 0), IM_COL32(30, 8, 4, 170), IM_COL32(30, 8, 4, 170));
+    vignette(bg, sc.min, sc.max, IM_COL32(0, 0, 0, 255), 0.75f, 0.3f);
+    drawEmbers(bg, sc, time, s, 56);
+
+    const float left = sc.min.x + sc.w() * 0.08f;
+    const float titleSize = 78.0f * s;
+    const float titleY = sc.min.y + sc.h() * 0.2f;
+    const char* title = "NINE UNDER";
+    const ImVec2 titleDim = textSize(fonts().title, titleSize, title);
+    const float flicker = 0.85f + 0.15f * std::sin(time * 2.3f) * std::sin(time * 3.7f + 1.0f);
+    glowText(bg, fonts().title, titleSize, ImVec2{left, titleY}, col::kBone, withAlpha(col::kEmber, flicker),
+             9.0f * s, title);
+
+    const float subY = titleY + titleDim.y + 6.0f * s;
+    const char* subtitle = "ARENA I  \xC2\xB7  THE GREY THRESHOLD";
+    const ImVec2 subDim = textSize(fonts().heading, 17.0f * s, subtitle);
+    text(bg, fonts().heading, 17.0f * s, ImVec2{left + (titleDim.x - subDim.x) * 0.5f, subY}, col::kBoneDim, subtitle);
+    ornamentRule(bg, ImVec2{left + titleDim.x * 0.5f, subY + subDim.y + 14.0f * s}, titleDim.x * 0.9f,
+                 withAlpha(col::kBronze, 0.9f), s);
+
+    const float menuW = 340.0f * s;
+    beginOverlayWindow("##MainMenu", ImVec2{left - 22.0f * s, sc.min.y + sc.h() * 0.5f},
+                       ImVec2{menuW, sc.h() * 0.4f});
+    const float btn = 30.0f * s;
+    if (menuButton("PLAY", btn, menuW, s)) {
+        action = MainMenuAction::Play;
+    }
+    if (menuButton("SETTINGS", btn, menuW, s)) {
+        action = MainMenuAction::Settings;
+    }
+    if (menuButton("QUIT", btn, menuW, s)) {
+        action = MainMenuAction::Quit;
+    }
+    ImGui::End();
+
+    // Dev entry, kept out of the main column.
+    const float footH = 40.0f * s;
+    beginOverlayWindow("##MainMenuFooter", ImVec2{sc.min.x + 14.0f * s, sc.max.y - footH - 14.0f * s},
+                       ImVec2{260.0f * s, footH});
+    if (menuButton("MAP EDITOR", 14.0f * s, 240.0f * s, s)) {
+        action = MainMenuAction::MapEditor;
+    }
+    ImGui::End();
+    return action;
+}
+
+PauseAction drawPauseMenu(float s) {
+    PauseAction action = PauseAction::None;
+    const Screen sc = screen();
+    dimBackdrop(ImGui::GetBackgroundDrawList(), sc, 0.55f);
+
+    const ImVec2 size{380.0f * s, 330.0f * s};
+    const ImVec2 min{sc.min.x + (sc.w() - size.x) * 0.5f, sc.min.y + (sc.h() - size.y) * 0.5f};
+    beginOverlayWindow("##PauseMenu", min, size);
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+    framedPanel(dl, min, ImVec2{min.x + size.x, min.y + size.y}, s);
+    const float cx = min.x + size.x * 0.5f;
+    textCentered(dl, fonts().heading, 32.0f * s, cx, min.y + 30.0f * s, col::kBone, "PAUSED", 1.5f);
+    ornamentRule(dl, ImVec2{cx, min.y + 84.0f * s}, size.x * 0.6f, col::kBronze, s);
+
+    ImGui::SetCursorScreenPos(ImVec2{min.x + 20.0f * s, min.y + 108.0f * s});
+    const float w = size.x - 40.0f * s;
+    if (menuButton("RESUME", 24.0f * s, w, s, false)) {
+        action = PauseAction::Resume;
+    }
+    ImGui::SetCursorScreenPos(ImVec2{min.x + 20.0f * s, ImGui::GetCursorScreenPos().y});
+    if (menuButton("SETTINGS", 24.0f * s, w, s, false)) {
+        action = PauseAction::Settings;
+    }
+    ImGui::SetCursorScreenPos(ImVec2{min.x + 20.0f * s, ImGui::GetCursorScreenPos().y});
+    if (menuButton("MAIN MENU", 24.0f * s, w, s, false)) {
+        action = PauseAction::MainMenu;
+    }
+    ImGui::End();
+    return action;
+}
+
+DeathAction drawDeathMenu(float s, float elapsed) {
+    DeathAction action = DeathAction::None;
+    const Screen sc = screen();
+    ImDrawList* bg = ImGui::GetBackgroundDrawList();
+
+    const float a = std::clamp(elapsed / 0.9f, 0.0f, 1.0f);
+    bg->AddRectFilledMultiColor(sc.min, sc.max, withAlpha(IM_COL32(18, 2, 3, 255), 0.7f * a),
+                                withAlpha(IM_COL32(18, 2, 3, 255), 0.7f * a), withAlpha(IM_COL32(70, 4, 6, 255), 0.85f * a),
+                                withAlpha(IM_COL32(70, 4, 6, 255), 0.85f * a));
+    vignette(bg, sc.min, sc.max, IM_COL32(0, 0, 0, 255), 0.85f * a, 0.35f);
+
+    const float titleA = std::clamp((elapsed - 0.25f) / 0.8f, 0.0f, 1.0f);
+    if (titleA > 0.0f) {
+        const float size = (64.0f + 8.0f * (1.0f - titleA)) * s;
+        const char* title = "YOU FELL";
+        const ImVec2 dim = textSize(fonts().title, size, title);
+        const ImVec2 pos{sc.min.x + (sc.w() - dim.x) * 0.5f, sc.min.y + sc.h() * 0.3f};
+        glowText(bg, fonts().title, size, pos, withAlpha(col::kBloodBright, titleA),
+                 withAlpha(col::kBloodBright, titleA), 9.0f * s, title);
+        ornamentRule(bg, ImVec2{sc.min.x + sc.w() * 0.5f, pos.y + dim.y + 18.0f * s}, dim.x,
+                     withAlpha(col::kBlood, titleA), s);
+    }
+
+    if (elapsed > 0.6f) {
+        const ImVec2 size{360.0f * s, 140.0f * s};
+        const ImVec2 min{sc.min.x + (sc.w() - size.x) * 0.5f, sc.min.y + sc.h() * 0.52f};
+        ImGui::PushStyleVar(ImGuiStyleVar_Alpha, std::clamp((elapsed - 0.6f) / 0.4f, 0.0f, 1.0f));
+        beginOverlayWindow("##DeathMenu", min, size);
+        if (menuButton("RISE AGAIN", 26.0f * s, size.x, s, false)) {
+            action = DeathAction::Retry;
+        }
+        if (menuButton("MAIN MENU", 22.0f * s, size.x, s, false)) {
+            action = DeathAction::MainMenu;
+        }
+        ImGui::End();
+        ImGui::PopStyleVar();
+    }
+    return action;
+}
+
+SettingsResult drawSettingsMenu(GameSettings& settings, SettingsTab& tab, float s, bool overScene) {
+    SettingsResult result;
+    const Screen sc = screen();
+    dimBackdrop(ImGui::GetBackgroundDrawList(), sc, overScene ? 0.6f : 0.45f);
+
+    const ImVec2 size{580.0f * s, 470.0f * s};
+    const ImVec2 min{sc.min.x + (sc.w() - size.x) * 0.5f, sc.min.y + (sc.h() - size.y) * 0.5f};
+    const ImVec2 max{min.x + size.x, min.y + size.y};
+    beginOverlayWindow("##Settings", min, size);
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+    framedPanel(dl, min, max, s);
+    const float cx = min.x + size.x * 0.5f;
+    textCentered(dl, fonts().heading, 30.0f * s, cx, min.y + 26.0f * s, col::kBone, "SETTINGS", 1.5f);
+    ornamentRule(dl, ImVec2{cx, min.y + 76.0f * s}, size.x * 0.55f, col::kBronze, s);
+
+    // Tabs as heading-font text buttons.
+    struct TabDef {
+        const char* label;
+        SettingsTab value;
+    };
+    const TabDef tabs[3] = {{"GENERAL", SettingsTab::General}, {"AUDIO", SettingsTab::Audio},
+                            {"CREDITS", SettingsTab::Credits}};
+    const float tabW = 140.0f * s;
+    const float tabsX = cx - tabW * 1.5f;
+    for (int i = 0; i < 3; ++i) {
+        ImGui::SetCursorScreenPos(ImVec2{tabsX + static_cast<float>(i) * tabW, min.y + 92.0f * s});
+        const bool selected = tab == tabs[i].value;
+        if (selected) {
+            const float y = min.y + 92.0f * s + 30.0f * s;
+            dl->AddRectFilled(ImVec2{tabsX + static_cast<float>(i) * tabW + 24.0f * s, y},
+                              ImVec2{tabsX + static_cast<float>(i + 1) * tabW - 24.0f * s, y + 2.0f * s}, col::kEmber);
+        }
+        if (menuButton(tabs[i].label, 17.0f * s, tabW, s, false)) {
+            tab = tabs[i].value;
+        }
+    }
+
+    const float contentX = min.x + 44.0f * s;
+    const float contentW = size.x - 88.0f * s;
+    const float labelW = contentW * 0.42f;
+    ImGui::SetCursorScreenPos(ImVec2{contentX, min.y + 150.0f * s});
+    ImGui::BeginGroup();
+    const auto row = [&](const char* label) {
+        ImGui::SetCursorScreenPos(ImVec2{contentX, ImGui::GetCursorScreenPos().y});
+        ImGui::AlignTextToFramePadding();
+        ImGui::TextUnformatted(label);
+        ImGui::SameLine(labelW);
+        ImGui::SetNextItemWidth(contentW - labelW);
+    };
+    switch (tab) {
+    case SettingsTab::General:
+        row("Mouse sensitivity");
+        result.sensitivityChanged = ImGui::SliderFloat("##sens", &settings.mouseSensitivity, 0.2f, 2.5f, "%.2f");
+        row("Interface scale");
+        // Apply on release so the panel does not resize under the cursor mid-drag.
+        ImGui::SliderFloat("##scale", &settings.guiScale, 0.75f, 2.5f, "%.2f");
+        result.scaleChanged = ImGui::IsItemDeactivatedAfterEdit();
+        row("Damage numbers");
+        ImGui::Checkbox("##dmg", &settings.showDamageNumbers);
+        break;
+    case SettingsTab::Audio:
+        row("Master volume");
+        result.volumeChanged = ImGui::SliderFloat("##vol", &settings.masterVolume, 0.0f, 1.0f, "%.2f");
+        row("Effects");
+        result.volumeChanged |= ImGui::SliderFloat("##sfx", &settings.sfxVolume, 0.0f, 1.0f, "%.2f");
+        row("Ambience");
+        result.volumeChanged |= ImGui::SliderFloat("##amb", &settings.ambienceVolume, 0.0f, 1.0f, "%.2f");
+        row("Music");
+        result.volumeChanged |= ImGui::SliderFloat("##mus", &settings.musicVolume, 0.0f, 1.0f, "%.2f");
+        break;
+    case SettingsTab::Credits: {
+        const auto heading = [&](const char* h) {
+            ImGui::SetCursorScreenPos(ImVec2{contentX, ImGui::GetCursorScreenPos().y + 4.0f * s});
+            ImGui::PushFont(fonts().heading, 0.0f);
+            ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(col::kBronze), "%s", h);
+            ImGui::PopFont();
+        };
+        const auto line = [&](const char* l) {
+            ImGui::SetCursorScreenPos(ImVec2{contentX, ImGui::GetCursorScreenPos().y});
+            ImGui::PushTextWrapPos(contentX + contentW);
+            ImGui::TextWrapped("%s", l);
+            ImGui::PopTextWrapPos();
+        };
+        heading("AUDIO");
+        line("Sound effects courtesy of Zapsplat (www.zapsplat.com).");
+        line("Footsteps, UI and impact sounds by Kenney (kenney.nl) - CC0.");
+        line("Additional sound effects generated with ElevenLabs.");
+        heading("MODELS");
+        line("Scoriath's animations: Universal Animation Library 1 & 2 by Quaternius (quaternius.com) - CC0, "
+             "retargeted for Nine Under.");
+        heading("FONTS");
+        line("Cinzel & Cinzel Decorative by Natanael Gama - SIL Open Font License 1.1");
+        line("Inter by Rasmus Andersson - SIL Open Font License 1.1");
+        break;
+    }
+    }
+    ImGui::EndGroup();
+
+    ImGui::SetCursorScreenPos(ImVec2{cx - 110.0f * s, max.y - 72.0f * s});
+    if (menuButton("BACK", 22.0f * s, 220.0f * s, s, false)) {
+        result.back = true;
+    }
+    ImGui::End();
+    return result;
+}
+
+void drawScreenFade(float alpha) {
+    if (alpha <= 0.001f) {
+        return;
+    }
+    const Screen sc = screen();
+    ImGui::GetForegroundDrawList()->AddRectFilled(sc.min, sc.max, withAlpha(IM_COL32(0, 0, 0, 255), alpha));
+}
+
+} // namespace nine::ui

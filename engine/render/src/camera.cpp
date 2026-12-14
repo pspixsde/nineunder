@@ -14,6 +14,10 @@ void Camera::setPerspective(float fovyDegrees, float aspect, float zNear, float 
     projection_[1][1] *= -1.0f; // Vulkan Y flip
 }
 
+void Camera::setFovY(float fovyDegrees) {
+    setPerspective(fovyDegrees, aspect_, zNear_, zFar_);
+}
+
 void Camera::setAspect(float aspect) {
     aspect_ = aspect;
     projection_ = perspectiveVk(glm::radians(fovy_), aspect_, zNear_, zFar_);
@@ -52,9 +56,9 @@ Vec3 Camera::right() const {
 
 void Camera::update() {
     if (mode_ == CameraMode::ThirdPerson) {
-        const Vec3 offset = -forward() * distance_;
-        position_ = target_ + offset + Vec3{0.0f, 1.2f, 0.0f};
-        view_ = lookAt(position_, target_ + Vec3{0.0f, 1.0f, 0.0f}, Vec3{0.0f, 1.0f, 0.0f});
+        const Vec3 pivot = target_ + Vec3{0.0f, pivotHeight_, 0.0f} + right() * shoulder_;
+        position_ = pivot - forward() * distance_ + Vec3{0.0f, lift_, 0.0f};
+        view_ = lookAt(position_, pivot, Vec3{0.0f, 1.0f, 0.0f});
     } else {
         view_ = lookAt(position_, position_ + forward(), Vec3{0.0f, 1.0f, 0.0f});
     }

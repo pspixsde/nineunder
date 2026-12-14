@@ -1,35 +1,35 @@
-# Compile Nine Under shaders to SPIR-V.
-# Prefers slangc when available; falls back to glslangValidator (Vulkan SDK).
+# Compile Nine Under Slang shaders to SPIR-V (same outputs as shaders/CMakeLists.txt).
+# Normally the CMake build does this; use the script when building outside CMake.
 
 $ErrorActionPreference = "Stop"
 $Shaders = Join-Path $PSScriptRoot "..\shaders"
 Set-Location $Shaders
 
-function Find-Tool($name) {
-    $cmd = Get-Command $name -ErrorAction SilentlyContinue
-    if ($cmd) { return $cmd.Source }
-    if ($env:VULKAN_SDK) {
-        $candidate = Join-Path $env:VULKAN_SDK "Bin\$name.exe"
-        if (Test-Path $candidate) { return $candidate }
-    }
-    return $null
+$slangc = (Get-Command slangc -ErrorAction SilentlyContinue).Source
+if (-not $slangc -and $env:VULKAN_SDK) {
+    $candidate = Join-Path $env:VULKAN_SDK "Bin\slangc.exe"
+    if (Test-Path $candidate) { $slangc = $candidate }
 }
-
-$slangc = Find-Tool "slangc"
-$glslang = Find-Tool "glslangValidator"
-if (-not $glslang) { $glslang = Find-Tool "glslang" }
-
-if ($slangc) {
-    Write-Host "Using slangc: $slangc"
-    & $slangc mesh.slang -target spirv -stage vertex -entry vertexMain -o mesh.vert.spv
-    & $slangc mesh.slang -target spirv -stage fragment -entry fragmentMain -o mesh.frag.spv
-} elseif ($glslang) {
-    Write-Host "Using glslang: $glslang"
-    & $glslang -V -S vert mesh.vert -o mesh.vert.spv
-    & $glslang -V -S frag mesh.frag -o mesh.frag.spv
-} else {
-    Write-Error "Neither slangc nor glslang/glslangValidator found. Install Vulkan SDK or Slang."
+if (-not $slangc) {
+    Write-Error "slangc not found. Install the Vulkan SDK (1.3.296+) or Slang."
     exit 1
+}
+Write-Host "Using slangc: $slangc"
+
+$targets = @(
+    @("mesh.slang", "vertex",   "vertexMain",       "mesh.vert.spv"),
+    @("mesh.slang", "fragment", "fragmentMain",     "mesh.frag.spv"),
+    @("mesh.slang", "vertex",   "shadowVertexMain", "shadow.vert.spv"),
+    @("mesh.slang", "vertex",   "skinnedVertexMain", "skinned.vert.spv"),
+    @("mesh.slang", "vertex",   "skinnedShadowVertexMain", "skinned_shadow.vert.spv"),
+    @("post.slang", "vertex",   "fullscreenMain",   "post.vert.spv"),
+    @("post.slang", "fragment", "downsampleMain",   "bloom_down.frag.spv"),
+    @("post.slang", "fragment", "upsampleMain",     "bloom_up.frag.spv"),
+    @("post.slang", "fragment", "compositeMain",    "composite.frag.spv")
+)
+foreach ($t in $targets) {
+    & $slangc $t[0] -matrix-layout-column-major -target spirv -stage $t[1] -entry $t[2] -o $t[3]
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 }
 
 Write-Host "Shaders compiled to shaders/*.spv"

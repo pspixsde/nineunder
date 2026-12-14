@@ -52,15 +52,110 @@ Store the reference armature as `assets/source/character/nu_humanoid/nu_humanoid
 | **In-house sampler** | No new dep; read glTF animation channels directly | Must implement blending, IK later | Acceptable MVP |
 | **Assimp runtime** | Familiar | Heavy; duplicates fastgltf | Reject |
 
-### Planned engine work (after static `ModelAsset`)
+### Implemented (in-house, v0.7)
 
-1. Extend `Vertex` (or `SkinnedVertex`) with `JOINTS_0` (u16x4) + `WEIGHTS_0` (vec4).
-2. Load skins + inverse bind matrices in `loadGltf`.
-3. Upload joint matrix palette UBO/SSBO per draw.
-4. Vertex shader: `skinnedPos = sum(w_i * joint_i * invBind_i * pos)`.
-5. Animation clip player (ozz or in-house) updates palette at 60 Hz sim.
+The in-house path won for now (no new dependency); ozz stays the upgrade if blending grows.
 
-Until that lands, characters can ship as **static A-pose props** for scale/silhouette checks.
+| Piece | Where |
+|-------|-------|
+| Skin stream: `nu::VertexSkin` (u16x4 joints + float4 weights), vertex binding 1 | `engine/render/include/nu/render/mesh.hpp` |
+| glTF: first skin, inverse binds, rest TRS, clips (linear / step / cubic-spline value) | `engine/assets/src/gltf_loader.cpp` |
+| Bone-parented meshes (hats, capes, held items) baked as single-joint skins | same |
+| Sampling (lerp / slerp), per-joint masked blend, palette, crossfading `AnimationPlayer` | `engine/assets/src/skinning.cpp` |
+| `ModelAsset::skeleton() / animations() / findAnimation()`, `appendDraws(..., palette)` | `engine/assets/src/model_asset.cpp` |
+| Skinned mesh + shadow pipelines; joint palette SSBO (set 0, binding 2), per-draw offset in `MaterialGpu::emissive.w` | `engine/render/src/renderer.cpp`, `shaders/mesh.slang` |
+| Tests | `tests/src/test_skinning.cpp` |
+
+Usage: load a skinned `.glb` with `ModelAsset::load`, sample / blend a `nu::Pose`, call
+`computeSkinPalette`, keep the palette alive until `drawScene`, and pass it to `appendDraws`.
+Files without a skin load exactly as before (node transforms ignored, as the existing props
+expect). Limits: one skin per file, 4 weights per vertex, 4096 joints per frame, no morph
+targets, no root motion.
+
+### Scoriath (`chr_scoriath`) — in progress
+
+The protagonist (lore: `LORE.md`): a 2.3 m horned basalt demon with glowing magma cracks,
+modelled from `references/character 1 ref image.png` by headless Blender scripts in
+`assets/source/character/chr_scoriath/`, so the model is rebuilt by editing numbers:
+
+```
+blender -b -P assets/source/character/chr_scoriath/build_model.py -- [--preview DIR] [--bake]
+blender -b assets/source/character/chr_scoriath/chr_scoriath_model.blend -P assets/source/character/chr_scoriath/render_review.py -- DIR
+```
+
+| Script | Does |
+|--------|------|
+| `scoriath_body.py` | Proportions and joint table (2.3 m, about 7.5 heads), metaball muscle block-out, skull, clawed hands and feet |
+| `scoriath_surface.py` | Voronoi plating: recessed cracks, faceted plates, the ember heat map (hot on sternum, abdomen, inner arms, knees; cool on the back), albedo / emissive / roughness |
+| `scoriath_parts.py` | Hard parts on the surface: ram horns, crown ridge, teeth, claws, shoulder / forearm / knee / shin shards, back ridge |
+| `build_model.py` | Voxel remesh, plating, parts; `--bake` decimates to the game mesh (about 22k tris), bakes and saves `chr_scoriath_model.blend` + `skeleton.json` |
+| `bake_textures.py` | Cycles high → low bake: 2048² albedo, emissive (HDR ÷ 8), ORM, normal |
+| `render_review.py` | EEVEE review renders (front, three-quarter, back, face) |
+
+The emissive map stores glow ÷ 8; the GLB export is to set `KHR_materials_emissive_strength` to 8,
+which the engine reads into `MaterialGpu::emissiveMapScale`. The game multiplies that each
+frame for "ember breathing" (`GameApp::emberScale`): about 0.5 Hz ±25 %, flares on cast /
+hurt / ult, dimmer below 35 % HP, near-dark at the start of the intro.
+
+**Rig and clips** (`rig_and_export.py`): the skeleton is the one from the Quaternius Universal
+Animation Library 1 + 2 (CC0; `root`, `pelvis`, `spine_01..03`, `neck_01`, `Head`,
+`clavicle_l`, `upperarm_l`, … plus fingers), refitted to Scoriath's joints with the bone rolls
+kept. Clips are retargeted as world-space rotations from the UAL mannequin (scaled ×1.236 so
+the pelvis heights match), baked at 30 fps. Only the pelvis keeps translation, so there is no
+root motion. The upper arms are spread 7° so the swing clears his bulk. The body uses bone-heat
+weights. Horns, claws, shards and teeth are mesh islands weighted rigidly to their nearest
+bone. The script checks for one skin, ≤ 30k tris, 2.30 ± 0.02 m and every clip, then writes
+`clips.json` with the measured run speed and foot-contact phases.
+
+```
+blender -b assets/source/character/chr_scoriath/chr_scoriath_model.blend \
+    -P assets/source/character/chr_scoriath/rig_and_export.py -- [--sheets DIR]
+```
+
+It needs `UAL1_Standard.glb` / `UAL2_Standard.glb` extracted to
+`assets/source/character/quaternius_ual/ual1|ual2/`. `--sheets` renders a contact sheet per
+clip for review.
+
+| Clip id | UAL source | Used for |
+|---------|-----------|----------|
+| `idle` | Idle_Loop | standing |
+| `run_fwd` | Jog_Fwd_Loop (6.94 m/s at 1×, plants at 0.07 / 0.57) | run; reversed for backpedalling |
+| `sprint` | Sprint_Loop | spare |
+| `cast` | Spell_Simple_Shoot | fireball, left-palm thrust (upper body) |
+| `slash` | Melee_Hook + Melee_Hook_Rec | ember slash |
+| `dash_fwd` | Shield_Dash | dash, played at 1.6× facing the dash direction |
+| `barrier` | Sword_Block | barrier |
+| `reload` | Consume | reload (upper body) |
+| `hit` / `hit_heavy` | Hit_Chest / Hit_Knockback | flinch |
+| `death` | Death01 | death |
+| `wake` | LayToIdle | intro get-up (`PlayerAction::Wake`) |
+| `ult` | hand-keyed in the script | roar, arms flung up |
+
+In game (`game/src/player_animator.cpp`): the legs turn toward the movement direction
+(up to ±70°, ±40° when backpedalling) while the spine twists back so the torso keeps
+facing the aim. Footfalls fire on the run's contact phases and drive the step sound, an ash
+puff and a small camera dip.
+
+### Maddoc (`chr_pyre_keeper`) — retired, no longer loaded (delete after sign-off)
+
+Body, rig and clips are KayKit Adventurers `Rogue_Hooded` (CC0), repacked by
+`assets/source/character/chr_pyre_keeper/build_glb.py` (weapons dropped, atlas recoloured,
+emissive atlas, 15 clips renamed). This rig is KayKit's (`root`, `hips`, `upperarm.l`, …),
+not `nu_humanoid`; the game drives it through `game/src/player_animator.cpp`.
+
+| Clip id | Source clip | Used for |
+|---------|-------------|----------|
+| `idle` | Idle | standing |
+| `run_fwd` | Running_A | run (played backwards for backpedalling) |
+| `run_left` / `run_right` | Running_Strafe_Left / _Right | strafes |
+| `cast` | Spellcast_Shoot | fireball (upper body) |
+| `slash` | 1H_Melee_Attack_Slice_Horizontal | ember slash |
+| `dash_fwd` / `_back` / `_left` / `_right` | Dodge_* | dash, by direction |
+| `barrier` | Block | barrier |
+| `ult` | Cheer | ultimate roar |
+| `reload` | 1H_Ranged_Reload | reload (paced to the reload time) |
+| `hit` | Hit_A | flinch |
+| `death` | Death_A | death (last frame held) |
 
 ## Animation library
 

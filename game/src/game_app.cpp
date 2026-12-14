@@ -1,6 +1,12 @@
 #include "game_app.hpp"
 
+#include "arena_dressing.hpp"
+
 #include "arena_greybox.hpp"
+#include "procgen.hpp"
+#include "props.hpp"
+#include "ui/menus.hpp"
+#include "ui/theme.hpp"
 
 #include "nu/assets/texture_loader.hpp"
 #include "nu/core/log.hpp"
@@ -13,6 +19,7 @@
 #include <cmath>
 #include <cstdio>
 #include <filesystem>
+#include <iterator>
 
 namespace nine {
 namespace {
@@ -21,8 +28,6 @@ constexpr float kFireballSpeed = 28.0f;
 constexpr float kFireballLifetime = 3.0f;
 constexpr float kImpRadius = 0.55f;
 constexpr float kImpHalfHeight = 0.9f;
-constexpr float kPlayerRadius = 0.45f;
-constexpr float kPlayerHalfHeight = 0.95f;
 constexpr float kHitFlashDuration = 0.18f;
 constexpr float kImpRoamSpeed = 1.7f;
 constexpr float kImpChaseSpeed = 4.6f;
@@ -35,11 +40,11 @@ constexpr float kImpWindupFlashDuration = 0.45f;
 constexpr float kImpSpitSpeed = 24.0f;
 constexpr float kImpSpitGravity = 16.0f;
 constexpr float kImpSpitDamage = 40.0f;
-constexpr float kMeleeRange = 2.6f;
+constexpr float kMeleeRange = 3.0f; // reach of a 2.3 m body (was 2.6 at 1.8 m)
 constexpr float kMeleeHalfAngleCos = 0.25f;
 constexpr float kMeleeDamage = 100.0f;
 constexpr float kMeleeKnockback = 3.2f;
-constexpr float kDashDistance = 6.0f;
+constexpr float kDashDistance = 6.9f;
 constexpr float kScorchDuration = 3.0f;
 constexpr float kScorchDps = 10.0f;
 constexpr float kScorchTickInterval = 0.5f;
@@ -59,10 +64,21 @@ constexpr float kCameraKickHeavy = 1.1f;
 constexpr float kDashSpeedBuffDuration = 2.0f;
 constexpr float kDashSpeedBuffMul = 1.5f;
 constexpr float kBarrierNovaDamage = 50.0f;
-constexpr float kBarrierNovaRadius = 4.0f;
+constexpr float kBarrierNovaRadius = 4.6f;
 constexpr float kBarrierNovaKnockback = 4.0f;
 constexpr float kNextLevelRadius = 1.6f;
 constexpr int kMinorSkillCost = 2;
+constexpr float kCameraDistance = 6.0f;
+constexpr float kCameraPitch = -12.0f; // near eye level: the arena reads full-size, not as a diorama
+constexpr float kCameraFov = 55.0f;
+constexpr float kCameraShoulder = 0.55f;
+constexpr float kIntroDuration = 8.0f;
+constexpr float kIntroLieTime = 2.8f; // he lies still this long, then gets up (wake clip at 0.6x)
+constexpr float kIntroCameraTime = 6.8f;
+constexpr float kIntroSkipDelay = 0.4f;
+constexpr float kIntroStartDistance = 15.0f;
+constexpr float kIntroStartPitch = -1.5f; // low over the water
+constexpr float kAimMaxDistance = 60.0f;
 constexpr int kMajorSkillCost = 5;
 
 [[nodiscard]] bool projectWorldToScreen(const nu::Camera& camera, const nu::Vec3& world, float fbWidth,
@@ -111,25 +127,17 @@ constexpr int kMajorSkillCost = 5;
     return ImTextureRef{static_cast<ImTextureID>(reinterpret_cast<uintptr_t>(set))};
 }
 
-void drawScaledText(ImDrawList* dl, ImVec2 pos, ImU32 col, const char* text, float scale) {
-    if (scale <= 1.001f) {
-        dl->AddText(pos, col, text);
-        return;
-    }
-    dl->AddText(ImGui::GetFont(), ImGui::GetFontSize() * scale, pos, col, text);
-}
-
-[[nodiscard]] ImVec2 scaledTextSize(const char* text, float scale) {
-    const ImVec2 size = ImGui::CalcTextSize(text);
-    return ImVec2{size.x * scale, size.y * scale};
-}
-
 } // namespace
 
 GameApp::GameApp() : nu::Application(nu::ApplicationDesc{"Nine Under", 1600, 900, false}) {}
 
+void GameApp::configureCharacter(nu::CharacterDesc& desc) {
+    desc.radius = kPlayerCapsuleRadius;
+    desc.halfHeight = kPlayerCapsuleHalfHeight;
+}
+
 void GameApp::onInit() {
-    NU_GAME_INFO("Game init — Arena I (The Grey Threshold) v0.6");
+    NU_GAME_INFO("Game init â€” Arena I (The Grey Threshold) v0.6");
     arenaMap_ = makeDefaultArenaMap();
     const auto mapPath = arenaMapPath();
     if (std::filesystem::exists(mapPath)) {
@@ -139,56 +147,159 @@ void GameApp::onInit() {
     }
     buildArenaOne();
     tryLoadUrns();
+    loadEnvModels();
+    playerAnim_.load(renderer(), nu::Paths::resolveData("models/character/chr_scoriath.glb"));
     setupHotReload();
+    motes_.init({-29.0f, 0.0f, -26.0f}, {29.0f, 10.0f, 34.0f}, 200);
     loadAbilityIcons();
+    camera().setFovY(kCameraFov);
+    camera().setDistance(kCameraDistance);
+    camera().setPivot(kPlayerShoulderAboveCenter + 0.25f, kCameraShoulder, 0.15f);
+    ui::initTheme(imgui(), gui());
     applySettings();
+    rescanSounds();
+    restartWorldLoops();
     resetEncounter();
     enterMainMenu();
+
+    // Dev/automation: `--start <state>` skips the main menu (used for screenshots).
+    if (const auto start = argValue("--start")) {
+        if (*start == "play") {
+            startPlay();
+        } else if (*start == "intro") {
+            startIntro();
+        } else if (*start == "editor") {
+            enterMapEditor();
+        } else if (*start == "settings") {
+            openSettings(AppScreen::MainMenu);
+        } else if (*start == "pause") {
+            startPlay();
+            pauseGame();
+        } else if (*start == "death") {
+            startPlay();
+            killPlayer();
+        } else if (*start == "skills") {
+            startPlay();
+            toggleSkillTree();
+        } else if (*start == "cleared") {
+            startPlay();
+            devClearArena();
+        }
+    }
 }
 
 void GameApp::onShutdown() {
+    audio().stopAllLoops();
     destroyAbilityIcons();
+    playerAnim_.destroy(renderer());
     if (urnProp_) {
         urnProp_->destroy(renderer());
         urnProp_.reset();
     }
+    for (std::optional<nu::ModelAsset>& model : envModels_) {
+        if (model) {
+            model->destroy(renderer());
+            model.reset();
+        }
+    }
     if (!meshesReady_) {
         return;
     }
-    renderer().meshes().destroy(floorMesh_);
+    arenaMeshes_.destroy(renderer().meshes());
+    renderer().meshes().destroy(flutedMesh_);
     renderer().meshes().destroy(cubeMesh_);
+    renderer().meshes().destroy(cylinderMesh_);
+    renderer().meshes().destroy(taperMesh_);
+    renderer().meshes().destroy(bowlMesh_);
     renderer().meshes().destroy(playerMesh_);
-    renderer().meshes().destroy(wallMesh_);
     renderer().meshes().destroy(impMesh_);
     renderer().meshes().destroy(projectileMesh_);
     meshesReady_ = false;
 }
 
 std::filesystem::path GameApp::arenaMapPath() const {
+#if defined(NU_GAME_EDIT_SOURCE_ASSETS) && NU_GAME_EDIT_SOURCE_ASSETS
+    // Dev builds: the staged data/ folder is overwritten on every build, so the
+    // map editor must save to the source assets/ tree.
+    const std::filesystem::path sourceMapDir = std::filesystem::path(NU_GAME_ASSET_SOURCE_DIR) / "maps";
+    if (std::filesystem::exists(sourceMapDir)) {
+        return sourceMapDir / "arena_i.json";
+    }
+#endif
     return nu::Paths::resolveData("maps/arena_i.json");
 }
 
 void GameApp::buildArenaOne() {
     auto& factory = renderer().meshes();
-    floorMesh_ = factory.createPlane(140.0f, 10);
     cubeMesh_ = factory.createCube(1.0f);
-    wallMesh_ = factory.createCube(1.0f);
+    cylinderMesh_ = factory.createCylinder(0.5f, 0.5f, 1.0f, 16);
+    taperMesh_ = factory.createCylinder(0.5f, 0.2f, 1.0f, 12);
+    bowlMesh_ = factory.createCylinder(0.25f, 0.5f, 1.0f, 14);
+    flutedMesh_ = createFlutedColumn(factory);
     playerMesh_ = factory.createCapsule(0.4f, 0.5f, 10);
     impMesh_ = factory.createCapsule(0.35f, 0.45f, 10);
     projectileMesh_ = factory.createCube(1.0f);
     meshesReady_ = true;
 
-    const ArenaGreybox arena =
-        buildArenaOneGreybox(factory, physics(), floorMesh_, cubeMesh_, wallMesh_);
-    staticDraws_ = arena.draws;
-    applyMapCollisions();
-    NU_GAME_INFO("Arena I graybox ready ({} draw items)", staticDraws_.size());
+    arena_ = buildArenaOneGreybox(factory, physics(), arenaMeshes_, sceneryMeshes());
+    rebuildMapCollisions();
+    NU_GAME_INFO("Arena I ready ({} static draw items)", arena_.draws.size());
 }
 
-void GameApp::applyMapCollisions() {
+void GameApp::rebuildMapCollisions() {
+    // Rebuilt on play entry and when leaving the editor so colliders match what is drawn.
+    for (nu::PhysicsBodyId& id : mapBodies_) {
+        physics().removeBody(id);
+    }
+    mapBodies_.clear();
+    obstacles_.clear();
+    std::vector<PropCollider> colliders;
     for (const MapObject& obj : arenaMap_.objects) {
-        if (obj.kind == MapObjectKind::Ruin) {
-            physics().addBox({1.0f, 0.5f, 1.0f}, obj.position, true);
+        appendPropColliders(obj, colliders);
+    }
+    for (const PropCollider& c : colliders) {
+        mapBodies_.push_back(physics().addBox(c.halfExtents, c.center, procgen::yawQuat(c.yaw), true));
+        obstacles_.push_back({{c.center.x, c.center.z}, std::max(c.halfExtents.x, c.halfExtents.z) * 0.95f});
+    }
+}
+
+SceneryMeshes GameApp::sceneryMeshes() const {
+    SceneryMeshes m;
+    m.cube = &cubeMesh_;
+    m.cylinder = &cylinderMesh_;
+    m.taper = &taperMesh_;
+    m.fluted = &flutedMesh_;
+    m.bowl = &bowlMesh_;
+    m.capsule = &impMesh_;
+    for (size_t k = 0; k < envModels_.size(); ++k) {
+        if (envModels_[k]) {
+            m.overrides[k] = &*envModels_[k];
+        }
+    }
+    const size_t urn = static_cast<size_t>(MapObjectKind::Urn);
+    if (!m.overrides[urn] && urnProp_) {
+        m.overrides[urn] = &*urnProp_;
+    }
+    return m;
+}
+
+void GameApp::loadEnvModels() {
+    for (size_t k = 0; k < envModels_.size(); ++k) {
+        const auto kind = static_cast<MapObjectKind>(k);
+        if (envModels_[k]) {
+            envModels_[k]->destroy(renderer());
+            envModels_[k].reset();
+        }
+        if (!isPropKind(kind)) {
+            continue;
+        }
+        const auto path = nu::Paths::resolveData(std::string("models/env/") + mapObjectKindName(kind) + ".glb");
+        if (!std::filesystem::exists(path)) {
+            continue;
+        }
+        if (auto model = nu::ModelAsset::load(renderer(), path)) {
+            envModels_[k] = std::move(*model);
+            NU_GAME_INFO("Loaded env model {}", path.string());
         }
     }
 }
@@ -205,26 +316,9 @@ void GameApp::tryLoadUrns() {
         NU_GAME_INFO("Failed to load urn {}", path.string());
         return;
     }
-
-    urnTransforms_ = {
-        glm::translate(nu::Mat4{1.0f}, nu::Vec3{-3.5f, 0.0f, 3.0f}),
-        glm::translate(nu::Mat4{1.0f}, nu::Vec3{3.5f, 0.0f, 4.5f}),
-    };
-
-    for (const nu::Mat4& xf : urnTransforms_) {
-        const nu::Vec3 pos = nu::Vec3{xf[3]};
-        for (const nu::ModelCollision& col : model->collisions()) {
-            if (col.type == nu::GltfCollisionType::Box) {
-                physics().addBox(col.halfExtents, col.translation + pos, true);
-            }
-        }
-        if (model->collisions().empty()) {
-            physics().addBox({0.35f, 0.45f, 0.35f}, pos + nu::Vec3{0.0f, 0.45f, 0.0f}, true);
-        }
-    }
-
+    // Drawn wherever the map places an Urn (colliders come from the map, see props.cpp).
     urnProp_ = std::move(*model);
-    NU_GAME_INFO("Loaded prop_ink_urn ({} instances)", urnTransforms_.size());
+    NU_GAME_INFO("Loaded prop_ink_urn");
 }
 
 void GameApp::setupHotReload() {
@@ -237,6 +331,9 @@ void GameApp::setupHotReload() {
                 urnProp_.reset();
             }
             tryLoadUrns();
+        } else if (path.parent_path().filename() == "env") {
+            renderer().waitIdle();
+            loadEnvModels();
         }
     });
 }
@@ -252,7 +349,9 @@ void GameApp::loadAbilityIcons() {
             NU_GAME_INFO("Missing ability icon {}", path.string());
             continue;
         }
-        abilityIcons_[static_cast<size_t>(i)].image = nu::uploadTexture(renderer().device(), *cpu, true);
+        // UNORM, not sRGB: ImGui draws straight to the UNORM swapchain without re-encoding, so an
+        // sRGB view would linearize the icon and show it gamma-darkened.
+        abilityIcons_[static_cast<size_t>(i)].image = nu::uploadTexture(renderer().device(), *cpu, false);
         abilityIcons_[static_cast<size_t>(i)].descriptor = ImGui_ImplVulkan_AddTexture(
             abilityIcons_[static_cast<size_t>(i)].image.view, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
     }
@@ -270,8 +369,8 @@ void GameApp::destroyAbilityIcons() {
 
 void GameApp::applySettings() {
     input().setLookSensitivity(settings_.mouseSensitivity);
-    audio().setMasterVolume(settings_.masterVolume);
-    ImGui::GetIO().FontGlobalScale = gui();
+    applyVolumes();
+    ui::applyStyle(gui());
 }
 
 bool GameApp::isSimulating() const {
@@ -378,6 +477,8 @@ void GameApp::leaveMapEditor(bool save) {
     if (save) {
         saveArenaMap(arenaMapPath(), arenaMap_);
     }
+    rebuildMapCollisions();
+    restartWorldLoops(); // braziers / ink pools may have moved
     freeCameraMode_ = false;
     camera().setMode(nu::CameraMode::ThirdPerson);
     enterMainMenu();
@@ -405,13 +506,82 @@ void GameApp::startPlay() {
     if (std::filesystem::exists(arenaMapPath())) {
         loadArenaMap(arenaMapPath(), arenaMap_);
     }
+    rebuildMapCollisions();
+    rescanSounds(); // dev: pick up sound files dropped in since the last run
+    restartWorldLoops();
     resetEncounter();
     screen_ = AppScreen::Playing;
     gameplayActive_ = true;
     freeCameraMode_ = false;
     camera().setMode(nu::CameraMode::ThirdPerson);
+    camera().yaw = -90.0f;
+    camera().pitch = kCameraPitch;
     skillTreeOpen_ = false;
     input().setRelativeMouse(true);
+}
+
+// ---- Intro: Scoriath wakes on the shore of Inkin (PLAYTEST point 4) ----------------------------
+// The camera starts low over the water in the mist, drifts in to his shoulder while his cracks
+// reignite, then hands over control and the arena banner. Any key skips it.
+
+void GameApp::startIntro() {
+    startPlay();
+    screen_ = AppScreen::Intro;
+    gameplayActive_ = false;
+    introTime_ = 0.0f;
+    playerAnim_.trigger(PlayerAction::Wake, nu::Vec3{0.0f}, kIntroLieTime);
+    updateIntro(0.0f);
+}
+
+void GameApp::updateIntro(float dt) {
+    if (screen_ != AppScreen::Intro) {
+        return;
+    }
+    introTime_ += dt;
+    const bool skip = introTime_ > kIntroSkipDelay &&
+                      (input().keyPressed(nu::Key::Space) || input().keyPressed(nu::Key::E) ||
+                       input().mousePressed(nu::MouseButton::Left));
+    if (skip || introTime_ >= kIntroDuration) {
+        finishIntro();
+        return;
+    }
+    const float t = std::clamp(introTime_ / kIntroCameraTime, 0.0f, 1.0f);
+    const float s = t * t * t * (t * (t * 6.0f - 15.0f) + 10.0f); // smootherstep
+    camera().setMode(nu::CameraMode::ThirdPerson);
+    camera().yaw = -90.0f + 32.0f * (1.0f - s);
+    camera().pitch = kIntroStartPitch + (kCameraPitch - kIntroStartPitch) * s;
+    camera().setDistance(kIntroStartDistance + (kCameraDistance - kIntroStartDistance) * s);
+    camera().setTarget(character().position());
+    camera().update();
+}
+
+void GameApp::finishIntro() {
+    if (screen_ != AppScreen::Intro) {
+        return;
+    }
+    screen_ = AppScreen::Playing;
+    gameplayActive_ = true;
+    camera().yaw = -90.0f;
+    camera().pitch = kCameraPitch;
+    camera().setDistance(kCameraDistance);
+    playerAnim_.reset(playerAnimInput());
+    NU_GAME_INFO("Intro finished after {:.1f}s", introTime_);
+}
+
+void GameApp::drawIntroOverlay() {
+    ImDrawList* dl = ImGui::GetForegroundDrawList();
+    const ImVec2 size = ImGui::GetIO().DisplaySize;
+    // Letterbox bars slide away as control nears.
+    const float bars = 1.0f - std::clamp((introTime_ - (kIntroDuration - 1.2f)) / 1.0f, 0.0f, 1.0f);
+    const float barH = size.y * 0.09f * bars;
+    dl->AddRectFilled({0.0f, 0.0f}, {size.x, barH}, IM_COL32(0, 0, 0, 255));
+    dl->AddRectFilled({0.0f, size.y - barH}, {size.x, size.y}, IM_COL32(0, 0, 0, 255));
+    const float hint = std::clamp((introTime_ - 1.0f) / 0.8f, 0.0f, 1.0f) * bars;
+    if (hint > 0.0f) {
+        const float px = std::max(14.0f, size.y * 0.017f);
+        ui::textCentered(dl, ui::fonts().semibold, px, size.x * 0.5f, size.y - barH * 0.5f - px * 0.5f,
+                         IM_COL32(200, 190, 170, static_cast<int>(150.0f * hint)), "SPACE  -  skip");
+    }
 }
 
 void GameApp::pauseGame() {
@@ -465,16 +635,18 @@ void GameApp::resetEncounter() {
     cameraKickPitch_ = 0.0f;
     skillTreeOpen_ = false;
     character().setPosition(arenaMap_.spawnPoint);
-    camera().yaw = -40.0f;
-    camera().pitch = -20.0f;
+    camera().yaw = -90.0f; // face the gate from the shore spawn
+    camera().pitch = kCameraPitch;
     camera().setTarget(character().position());
     camera().update();
+    playerAnim_.reset(playerAnimInput());
     syncImpsFromMap();
+    resetEncounterState();
 }
 
 void GameApp::pickImpRoamTarget(ImpEnemy& imp) {
     std::uniform_real_distribution<float> dist(-6.0f, 6.0f);
-    imp.roamTarget = imp.spawnPosition + nu::Vec3{dist(rng_), 0.0f, dist(rng_)};
+    imp.roamTarget = arena_.island.clampInside(imp.spawnPosition + nu::Vec3{dist(rng_), 0.0f, dist(rng_)}, 1.0f);
     imp.roamRetargetTimer = std::uniform_real_distribution<float>(2.5f, 4.5f)(rng_);
 }
 
@@ -492,8 +664,7 @@ void GameApp::killImp(ImpEnemy& imp) {
     ++nox_;
     ++pureNox_;
 
-    std::uniform_real_distribution<float> pitchDist(0.88f, 1.12f);
-    audio().playSound(nu::Paths::resolveData("audio/sfx/imp_death.wav"), pitchDist(rng_));
+    sounds_.playAt(Sfx::ImpDeath, imp.position + nu::Vec3{0.0f, 1.0f, 0.0f});
     NU_GAME_INFO("Imp died (+1 Nox, +1 Pure Nox)");
 }
 
@@ -503,6 +674,8 @@ void GameApp::killPlayer() {
     }
     closeSkillTree();
     player_.hp = 0.0f;
+    sounds_.play(Sfx::PlayerDeath);
+    playerAnim_.trigger(PlayerAction::Death);
     screen_ = AppScreen::Death;
     gameplayActive_ = false;
     input().setRelativeMouse(false);
@@ -525,6 +698,10 @@ void GameApp::onEscapePressed() {
     }
     if (screen_ == AppScreen::Playing) {
         pauseGame();
+        return;
+    }
+    if (screen_ == AppScreen::Intro) {
+        finishIntro();
         return;
     }
     if (screen_ == AppScreen::Paused) {
@@ -569,24 +746,28 @@ void GameApp::tryUnlockSkill(int nodeId) {
         if (!skills_.minorDashSteer && nox_ >= kMinorSkillCost) {
             nox_ -= kMinorSkillCost;
             skills_.minorDashSteer = true;
+            sounds_.play(Sfx::SkillUnlock);
         }
         break;
     case 2:
         if (!skills_.minorBarrierReload && nox_ >= kMinorSkillCost) {
             nox_ -= kMinorSkillCost;
             skills_.minorBarrierReload = true;
+            sounds_.play(Sfx::SkillUnlock);
         }
         break;
     case 3:
         if (skills_.minorDashSteer && !skills_.majorDashSpeed && pureNox_ >= kMajorSkillCost) {
             pureNox_ -= kMajorSkillCost;
             skills_.majorDashSpeed = true;
+            sounds_.play(Sfx::SkillUnlock);
         }
         break;
     case 4:
         if (skills_.minorBarrierReload && !skills_.majorBarrierNova && pureNox_ >= kMajorSkillCost) {
             pureNox_ -= kMajorSkillCost;
             skills_.majorBarrierNova = true;
+            sounds_.play(Sfx::SkillUnlock);
         }
         break;
     default:
@@ -605,6 +786,7 @@ void GameApp::spawnDamageNumber(const nu::Vec3& worldPos, float amount) {
 }
 
 void GameApp::triggerHitFeel(bool heavy) {
+    hitMarker_ = 1.0f;
     hitstopTimer_ = std::max(hitstopTimer_, heavy ? kHitstopHeavy : kHitstopLight);
     const float kick = heavy ? kCameraKickHeavy : kCameraKickLight;
     camera().pitch = std::clamp(camera().pitch - kick, -89.0f, 89.0f);
@@ -636,7 +818,7 @@ void GameApp::updatePlayerMoveSpeed() {
 }
 
 void GameApp::damageImp(ImpEnemy& imp, float amount, const nu::Vec3& hitPos, bool applyBurn) {
-    if (!imp.alive) {
+    if (!imp.alive || imp.riseTimer > 0.0f) {
         return;
     }
     imp.hp = std::max(0.0f, imp.hp - amount);
@@ -665,6 +847,13 @@ void GameApp::damagePlayer(float amount, const nu::Vec3& hitPos) {
     player_.hp = std::max(0.0f, player_.hp - amount);
     player_.damageFlash = std::max(player_.damageFlash, 0.45f);
     spawnDamageNumber(hitPos + nu::Vec3{0.0f, 0.5f, 0.0f}, amount);
+    if (player_.hp > 0.0f && hurtSoundCooldown_ <= 0.0f) {
+        sounds_.play(Sfx::PlayerHurt);
+        hurtSoundCooldown_ = 0.3f;
+    }
+    if (player_.hp > 0.0f) {
+        playerAnim_.trigger(PlayerAction::Hit);
+    }
 
     if (player_.hp <= 0.0f) {
         killPlayer();
@@ -676,14 +865,26 @@ void GameApp::tryFireProjectile() {
         return;
     }
 
-    nu::Vec3 dir = camera().forward();
-    if (glm::dot(dir, dir) < 1.0e-6f) {
+    // Over-the-shoulder camera: fire from the shoulder toward what the crosshair is on (the
+    // ground under it, or a far point), not parallel to the camera ray.
+    const nu::Vec3 camFwd = camera().forward();
+    if (glm::dot(camFwd, camFwd) < 1.0e-6f) {
         return;
+    }
+    float aimT = kAimMaxDistance;
+    if (camFwd.y < -1.0e-3f) {
+        aimT = std::min(aimT, -camera().position().y / camFwd.y);
+    }
+    const nu::Vec3 aimPoint = camera().position() + glm::normalize(camFwd) * aimT;
+    const nu::Vec3 shoulder = character().position() + nu::Vec3{0.0f, kPlayerShoulderAboveCenter, 0.0f};
+    nu::Vec3 dir = aimPoint - shoulder;
+    if (glm::dot(dir, dir) < 1.0e-4f) {
+        dir = camFwd;
     }
     dir = glm::normalize(dir);
 
     Projectile proj;
-    proj.position = character().position() + nu::Vec3{0.0f, 1.1f, 0.0f} + dir * 0.6f;
+    proj.position = shoulder + dir * 0.8f;
     proj.velocity = dir * kFireballSpeed;
     proj.lifetime = kFireballLifetime;
     proj.damage = currentFireDamage();
@@ -692,11 +893,15 @@ void GameApp::tryFireProjectile() {
     projectiles_.push_back(proj);
 
     player_.fireCooldown = currentFireInterval();
+    sounds_.play(Sfx::FireballCast);
+    playerAnim_.trigger(PlayerAction::Cast);
     ++player_.shotsInClip;
     if (player_.shotsInClip >= player_.clipSize) {
         player_.reloading = true;
         player_.reloadTimer = currentReloadDuration();
         player_.shotsInClip = 0;
+        sounds_.play(Sfx::Reload);
+        playerAnim_.trigger(PlayerAction::Reload, nu::Vec3{0.0f}, player_.reloadTimer);
     }
 }
 
@@ -706,16 +911,19 @@ void GameApp::tryMeleeAttack() {
     }
     player_.meleeCooldown = player_.meleeCooldownDuration;
 
-    const nu::Vec3 origin = character().position() + nu::Vec3{0.0f, 1.0f, 0.0f};
+    const nu::Vec3 origin = character().position() + nu::Vec3{0.0f, 0.45f, 0.0f}; // chest height
     const nu::Vec3 forward = playerFlatForward();
 
     MeleeSlashVfx slash;
     slash.position = origin + forward * 1.1f;
     slash.forward = forward;
     meleeVfx_.push_back(slash);
+    sounds_.play(Sfx::SlashSwing);
+    playerAnim_.trigger(PlayerAction::Slash);
+    bool hitSoundPlayed = false;
 
     for (ImpEnemy& imp : imps_) {
-        if (!imp.alive) {
+        if (!imp.alive || imp.riseTimer > 0.0f) {
             continue;
         }
         const float dist = flatDistance(origin, imp.position);
@@ -731,8 +939,10 @@ void GameApp::tryMeleeAttack() {
         if (imp.alive) {
             imp.position += toFlat * kMeleeKnockback;
         }
-        audio().playSound(nu::Paths::resolveData("audio/sfx/fireball_hit.wav"),
-                          std::uniform_real_distribution<float>(0.75f, 0.9f)(rng_));
+        if (!hitSoundPlayed) {
+            sounds_.playAt(Sfx::SlashHit, imp.position + nu::Vec3{0.0f, 1.0f, 0.0f});
+            hitSoundPlayed = true;
+        }
     }
 }
 
@@ -744,8 +954,11 @@ void GameApp::tryDash() {
 
     const nu::Vec3 dir = skills_.minorDashSteer ? playerFlatMoveDir() : playerFlatForward();
     const nu::Vec3 start = character().position();
-    const nu::Vec3 end = start + dir * kDashDistance;
+    const nu::Vec3 end = dashDestination(start, dir);
     character().setPosition(end);
+    lastStepPos_ = end; // no footstep burst from the teleport
+    sounds_.play(Sfx::Dash);
+    playerAnim_.trigger(PlayerAction::Dash, dir);
 
     if (skills_.majorDashSpeed) {
         player_.dashSpeedTimer = kDashSpeedBuffDuration;
@@ -769,6 +982,8 @@ void GameApp::tryBarrier() {
     player_.barrierCooldown = player_.barrierCooldownDuration;
     player_.barrierTimer = kBarrierDuration;
     player_.barrierHp = player_.maxHp * 0.5f;
+    sounds_.play(Sfx::BarrierUp);
+    playerAnim_.trigger(PlayerAction::Barrier);
 }
 
 void GameApp::tryUltimate() {
@@ -777,6 +992,8 @@ void GameApp::tryUltimate() {
     }
     player_.ultCooldown = player_.ultCooldownDuration;
     player_.ultTimer = kUltDuration;
+    sounds_.play(Sfx::UltStart);
+    playerAnim_.trigger(PlayerAction::Ult);
     player_.reloading = false;
     player_.reloadTimer = 0.0f;
     player_.shotsInClip = 0;
@@ -789,6 +1006,8 @@ void GameApp::tryReload() {
     player_.reloading = true;
     player_.reloadTimer = currentReloadDuration();
     player_.shotsInClip = 0;
+    sounds_.play(Sfx::Reload);
+    playerAnim_.trigger(PlayerAction::Reload, nu::Vec3{0.0f}, player_.reloadTimer);
 }
 
 void GameApp::onBarrierExpired() {
@@ -805,7 +1024,7 @@ void GameApp::onBarrierExpired() {
 void GameApp::triggerBarrierNova() {
     const nu::Vec3 origin = character().position();
     for (ImpEnemy& imp : imps_) {
-        if (!imp.alive) {
+        if (!imp.alive || imp.riseTimer > 0.0f) {
             continue;
         }
         if (flatDistance(origin, imp.position) > kBarrierNovaRadius) {
@@ -818,8 +1037,7 @@ void GameApp::triggerBarrierNova() {
         }
     }
     triggerHitFeel(true);
-    audio().playSound(nu::Paths::resolveData("audio/sfx/fireball_hit.wav"),
-                      std::uniform_real_distribution<float>(0.7f, 0.85f)(rng_));
+    sounds_.play(Sfx::BarrierNova);
 }
 
 void GameApp::beginImpWindup(ImpEnemy& imp) {
@@ -829,13 +1047,12 @@ void GameApp::beginImpWindup(ImpEnemy& imp) {
     imp.windingUp = true;
     imp.windupTimer = kImpWindupDuration;
     imp.windupFlashTimer = kImpWindupFlashDuration;
-    std::uniform_real_distribution<float> pitchDist(0.90f, 1.15f);
-    audio().playSound(nu::Paths::resolveData("audio/sfx/imp_windup.wav"), pitchDist(rng_));
+    sounds_.playAt(Sfx::ImpWindup, imp.position + nu::Vec3{0.0f, 1.2f, 0.0f});
 }
 
 void GameApp::spawnImpSpit(ImpEnemy& imp) {
     const nu::Vec3 start = imp.position + nu::Vec3{0.0f, 1.25f, 0.0f};
-    const nu::Vec3 target = character().position() + nu::Vec3{0.0f, 1.05f, 0.0f};
+    const nu::Vec3 target = character().position() + nu::Vec3{0.0f, 0.3f, 0.0f}; // his chest
     const nu::Vec3 delta = target - start;
     const float horiz = std::sqrt(delta.x * delta.x + delta.z * delta.z);
     float t = std::max(0.25f, horiz / std::max(1.0f, kImpSpitSpeed * 0.9f));
@@ -850,6 +1067,7 @@ void GameApp::spawnImpSpit(ImpEnemy& imp) {
     spit.gravity = kImpSpitGravity;
     spit.owner = ProjectileOwner::Imp;
     projectiles_.push_back(spit);
+    sounds_.playAt(Sfx::ImpSpit, start);
 }
 
 void GameApp::updateImpAiOne(ImpEnemy& imp, float dt) {
@@ -862,6 +1080,10 @@ void GameApp::updateImpAiOne(ImpEnemy& imp, float dt) {
     }
     if (imp.windupFlashTimer > 0.0f) {
         imp.windupFlashTimer = std::max(0.0f, imp.windupFlashTimer - dt);
+    }
+    if (imp.riseTimer > 0.0f) {
+        imp.riseTimer = std::max(0.0f, imp.riseTimer - dt);
+        return; // still climbing out of the ink
     }
     if (imp.attackCooldown > 0.0f) {
         imp.attackCooldown = std::max(0.0f, imp.attackCooldown - dt);
@@ -893,6 +1115,7 @@ void GameApp::updateImpAiOne(ImpEnemy& imp, float dt) {
             pickImpRoamTarget(imp);
         }
         imp.position += flatDir(imp.position, imp.roamTarget) * (kImpRoamSpeed * moveMul * dt);
+        keepImpOnGround(imp);
         return;
     }
 
@@ -902,6 +1125,7 @@ void GameApp::updateImpAiOne(ImpEnemy& imp, float dt) {
         const nu::Vec3 moveDir = rangeError > 0.0f ? toward : -toward;
         const float speed = rangeError > 0.0f ? kImpChaseSpeed : kImpRetreatSpeed;
         imp.position += moveDir * (speed * moveMul * dt);
+        keepImpOnGround(imp);
     }
 
     if (dist <= kImpAttackRange && imp.attackCooldown <= 0.0f) {
@@ -938,6 +1162,7 @@ void GameApp::updateCombat(float dt) {
         const bool wasActive = barrierActive();
         player_.barrierTimer = std::max(0.0f, player_.barrierTimer - dt);
         if (wasActive && (player_.barrierTimer <= 0.0f || player_.barrierHp <= 0.0f)) {
+            sounds_.play(Sfx::BarrierBreak, player_.barrierHp <= 0.0f ? 1.0f : 0.45f); // softer when it just runs out
             player_.barrierTimer = 0.0f;
             player_.barrierHp = 0.0f;
             onBarrierExpired();
@@ -949,12 +1174,14 @@ void GameApp::updateCombat(float dt) {
     if (player_.damageFlash > 0.0f) {
         player_.damageFlash = std::max(0.0f, player_.damageFlash - dt);
     }
+    hurtSoundCooldown_ = std::max(0.0f, hurtSoundCooldown_ - dt);
 
     if (player_.reloading) {
         player_.reloadTimer -= dt;
         if (player_.reloadTimer <= 0.0f) {
             player_.reloading = false;
             player_.reloadTimer = 0.0f;
+            sounds_.play(Sfx::ReloadDone);
         }
     }
 
@@ -964,6 +1191,9 @@ void GameApp::updateCombat(float dt) {
 
     if (input().mouseDown(nu::MouseButton::Left)) {
         tryFireProjectile();
+    }
+    if (input().mousePressed(nu::MouseButton::Left) && player_.reloading) {
+        sounds_.play(Sfx::EmptyClick);
     }
     if (input().keyPressed(nu::Key::Q)) {
         tryMeleeAttack();
@@ -1004,26 +1234,29 @@ void GameApp::updateProjectiles(float dt) {
                 proj.trailEmitTimer = 0.028f;
             }
             for (ImpEnemy& imp : imps_) {
-                if (!imp.alive) {
+                if (!imp.alive || imp.riseTimer > 0.0f) {
                     continue;
                 }
                 if (pointHitsCapsule(proj.position, imp.position, kImpRadius, kImpHalfHeight, proj.radius)) {
                     damageImp(imp, proj.damage, proj.position, proj.appliesBurn);
                     triggerHitFeel(proj.appliesBurn);
-                    audio().playSound(nu::Paths::resolveData("audio/sfx/fireball_hit.wav"),
-                                      std::uniform_real_distribution<float>(0.92f, 1.08f)(rng_));
+                    // Hit confirm: non-positional so it never fades out with camera distance.
+                    sounds_.play(Sfx::FireballHit);
                     proj.lifetime = 0.0f;
                     break;
                 }
             }
-        } else if (pointHitsCapsule(proj.position, character().position(), kPlayerRadius, kPlayerHalfHeight,
-                                    proj.radius)) {
+        } else if (pointHitsCapsule(proj.position, character().position() - nu::Vec3{0.0f, kPlayerFootOffset, 0.0f},
+                                    kPlayerCapsuleRadius * 0.9f, kPlayerFootOffset, proj.radius)) {
             if (barrierActive()) {
                 player_.barrierHp -= proj.damage;
                 if (player_.barrierHp <= 0.0f) {
                     player_.barrierHp = 0.0f;
                     player_.barrierTimer = 0.0f;
+                    sounds_.play(Sfx::BarrierBreak);
                     onBarrierExpired();
+                } else {
+                    sounds_.play(Sfx::BarrierHit);
                 }
             } else {
                 damagePlayer(proj.damage, proj.position);
@@ -1050,7 +1283,7 @@ void GameApp::updateZonesAndBurns(float dt) {
                        scorchZones_.end());
 
     for (ImpEnemy& imp : imps_) {
-        if (!imp.alive) {
+        if (!imp.alive || imp.riseTimer > 0.0f) {
             continue;
         }
         if (impMoveMultiplier(imp) < 1.0f) {
@@ -1114,8 +1347,12 @@ void GameApp::updateDamageNumbers(float dt) {
 }
 
 void GameApp::updateNextLevelTrigger() {
-    if (flatDistance(character().position(), arenaMap_.nextLevelPoint) <= kNextLevelRadius) {
-        NU_GAME_INFO("Reached next-level marker — returning to main menu");
+    if (character().position().y < -6.0f) {
+        // Safety net: never strand the player under the island.
+        character().setPosition(arenaMap_.spawnPoint);
+    }
+    if (exitOpen() && flatDistance(character().position(), arenaMap_.nextLevelPoint) <= kNextLevelRadius) {
+        NU_GAME_INFO("Reached next-level marker â€” returning to main menu");
         enterMainMenu();
     }
 }
@@ -1194,9 +1431,7 @@ void GameApp::updateMapEditor(float dt) {
         } else if (editorSelection_ >= 0 &&
                    editorSelection_ < static_cast<int>(arenaMap_.objects.size())) {
             MapObject& obj = arenaMap_.objects[static_cast<size_t>(editorSelection_)];
-            if (obj.kind == MapObjectKind::Ruin) {
-                ground.y = 0.5f;
-            } else if (obj.kind == MapObjectKind::InkPool) {
+            if (obj.kind == MapObjectKind::InkPool) {
                 ground.y = 0.05f;
             }
             obj.position = ground;
@@ -1223,6 +1458,12 @@ void GameApp::onFixedUpdate(float dt) {
     if (!isSimulating()) {
         gameplayActive_ = false;
         Application::onFixedUpdate(dt);
+        if (screen_ == AppScreen::Intro) {
+            character().update(dt, nu::Vec3{0.0f}, false); // settle onto the shore (no input)
+        }
+        if (screen_ == AppScreen::Death || screen_ == AppScreen::Intro) {
+            updatePlayerAnimation(dt); // the fall plays out behind the death screen; the wake-up in the intro
+        }
         return;
     }
 
@@ -1236,229 +1477,137 @@ void GameApp::onFixedUpdate(float dt) {
 
     Application::onFixedUpdate(dt);
     updateCombat(dt);
+    updateFootsteps();
     updateImpAi(dt);
+    updateEncounter(dt);
     updateProjectiles(dt);
     updateZonesAndBurns(dt);
     updateVfx(dt);
     updateDamageNumbers(dt);
     updateNextLevelTrigger();
+    updatePlayerAnimation(dt);
 }
 
 void GameApp::onVariableUpdate(float dt) {
     Application::onVariableUpdate(dt);
     hotReload_.poll();
-    (void)dt;
+    menuTime_ += dt;
+    screenTime_ += dt;
+    screenFade_ = std::max(0.0f, screenFade_ - dt / 0.35f);
+    hitMarker_ = std::max(0.0f, hitMarker_ - dt * 5.0f);
+    updateMenuCamera(dt);
+    updateIntro(dt);
+    for (const MapObject& obj : arenaMap_.objects) {
+        if (obj.kind == MapObjectKind::Brazier) {
+            motes_.emitEmbers(brazierFirePosition(obj), 6.0f, dt);
+        }
+    }
+    motes_.update(dt);
+    updateAudio(dt);
 }
 
 void GameApp::drawMainMenu() {
-    const float s = gui();
-    const ImGuiViewport* viewport = ImGui::GetMainViewport();
-
-    ImGui::SetNextWindowPos(ImVec2{viewport->WorkPos.x + 16.0f * s, viewport->WorkPos.y + 16.0f * s},
-                            ImGuiCond_Always);
-    ImGui::SetNextWindowBgAlpha(0.0f);
-    ImGui::Begin("##MapEditorEntry", nullptr,
-                 ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove |
-                     ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings |
-                     ImGuiWindowFlags_NoBackground);
-    ImGui::SetWindowFontScale(s);
-    if (ImGui::Button("Map Editor", ImVec2{160.0f * s, 36.0f * s})) {
-        enterMapEditor();
-    }
-    ImGui::SetWindowFontScale(1.0f);
-    ImGui::End();
-
-    ImGui::SetNextWindowPos(viewport->GetCenter(), ImGuiCond_Always, ImVec2{0.5f, 0.5f});
-    ImGui::SetNextWindowSize(ImVec2{360.0f * s, 280.0f * s}, ImGuiCond_Always);
-    ImGui::Begin("##MainMenu", nullptr,
-                 ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove |
-                     ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoSavedSettings);
-    ImGui::SetWindowFontScale(s);
-
-    ImGui::Dummy(ImVec2{0.0f, 12.0f * s});
-    const float titleWidth = ImGui::CalcTextSize("NINE UNDER").x;
-    ImGui::SetCursorPosX((ImGui::GetWindowSize().x - titleWidth) * 0.5f);
-    ImGui::TextUnformatted("NINE UNDER");
-    ImGui::Dummy(ImVec2{0.0f, 4.0f * s});
-    const float subWidth = ImGui::CalcTextSize("The Grey Threshold").x;
-    ImGui::SetCursorPosX((ImGui::GetWindowSize().x - subWidth) * 0.5f);
-    ImGui::TextDisabled("The Grey Threshold");
-    ImGui::Dummy(ImVec2{0.0f, 20.0f * s});
-
-    const float btnW = 220.0f * s;
-    ImGui::SetCursorPosX((ImGui::GetWindowSize().x - btnW) * 0.5f);
-    if (ImGui::Button("Play", ImVec2{btnW, 40.0f * s})) {
-        startPlay();
-    }
-    ImGui::Dummy(ImVec2{0.0f, 8.0f * s});
-    ImGui::SetCursorPosX((ImGui::GetWindowSize().x - btnW) * 0.5f);
-    if (ImGui::Button("Settings", ImVec2{btnW, 36.0f * s})) {
+    switch (ui::drawMainMenu(gui(), menuTime_)) {
+    case ui::MainMenuAction::Play:
+        startIntro(); // a new run opens on the shore; death -> retry goes straight back in
+        break;
+    case ui::MainMenuAction::Settings:
         openSettings(AppScreen::MainMenu);
-    }
-    ImGui::Dummy(ImVec2{0.0f, 8.0f * s});
-    ImGui::SetCursorPosX((ImGui::GetWindowSize().x - btnW) * 0.5f);
-    if (ImGui::Button("Quit", ImVec2{btnW, 36.0f * s})) {
+        break;
+    case ui::MainMenuAction::MapEditor:
+        enterMapEditor();
+        break;
+    case ui::MainMenuAction::Quit:
         requestQuit();
+        break;
+    case ui::MainMenuAction::None:
+        break;
     }
-
-    ImGui::SetWindowFontScale(1.0f);
-    ImGui::End();
 }
 
 void GameApp::drawPauseMenu() {
-    const float s = gui();
-    const ImGuiViewport* viewport = ImGui::GetMainViewport();
-    ImGui::SetNextWindowPos(viewport->GetCenter(), ImGuiCond_Always, ImVec2{0.5f, 0.5f});
-    ImGui::SetNextWindowSize(ImVec2{360.0f * s, 280.0f * s}, ImGuiCond_Always);
-    ImGui::Begin("##PauseMenu", nullptr,
-                 ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove |
-                     ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoSavedSettings);
-    ImGui::SetWindowFontScale(s);
-
-    ImGui::Dummy(ImVec2{0.0f, 16.0f * s});
-    const float titleWidth = ImGui::CalcTextSize("PAUSED").x;
-    ImGui::SetCursorPosX((ImGui::GetWindowSize().x - titleWidth) * 0.5f);
-    ImGui::TextUnformatted("PAUSED");
-    ImGui::Dummy(ImVec2{0.0f, 24.0f * s});
-
-    const float btnW = 220.0f * s;
-    ImGui::SetCursorPosX((ImGui::GetWindowSize().x - btnW) * 0.5f);
-    if (ImGui::Button("Resume", ImVec2{btnW, 40.0f * s})) {
+    switch (ui::drawPauseMenu(gui())) {
+    case ui::PauseAction::Resume:
         resumeGame();
-    }
-    ImGui::Dummy(ImVec2{0.0f, 8.0f * s});
-    ImGui::SetCursorPosX((ImGui::GetWindowSize().x - btnW) * 0.5f);
-    if (ImGui::Button("Settings", ImVec2{btnW, 36.0f * s})) {
+        break;
+    case ui::PauseAction::Settings:
         openSettings(AppScreen::Paused);
-    }
-    ImGui::Dummy(ImVec2{0.0f, 8.0f * s});
-    ImGui::SetCursorPosX((ImGui::GetWindowSize().x - btnW) * 0.5f);
-    if (ImGui::Button("Main Menu", ImVec2{btnW, 36.0f * s})) {
+        break;
+    case ui::PauseAction::MainMenu:
         enterMainMenu();
+        break;
+    case ui::PauseAction::None:
+        break;
     }
-
-    ImGui::SetWindowFontScale(1.0f);
-    ImGui::End();
 }
 
 void GameApp::drawDeathMenu() {
-    const float s = gui();
-    const ImGuiViewport* viewport = ImGui::GetMainViewport();
-    ImGui::SetNextWindowPos(viewport->GetCenter(), ImGuiCond_Always, ImVec2{0.5f, 0.5f});
-    ImGui::SetNextWindowSize(ImVec2{360.0f * s, 240.0f * s}, ImGuiCond_Always);
-    ImGui::Begin("##DeathMenu", nullptr,
-                 ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove |
-                     ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoSavedSettings);
-    ImGui::SetWindowFontScale(s);
-
-    ImGui::Dummy(ImVec2{0.0f, 16.0f * s});
-    const float titleWidth = ImGui::CalcTextSize("YOU DIED").x;
-    ImGui::SetCursorPosX((ImGui::GetWindowSize().x - titleWidth) * 0.5f);
-    ImGui::TextUnformatted("YOU DIED");
-    ImGui::Dummy(ImVec2{0.0f, 28.0f * s});
-
-    const float btnW = 220.0f * s;
-    ImGui::SetCursorPosX((ImGui::GetWindowSize().x - btnW) * 0.5f);
-    if (ImGui::Button("Play Again", ImVec2{btnW, 40.0f * s})) {
+    switch (ui::drawDeathMenu(gui(), screenTime_)) {
+    case ui::DeathAction::Retry:
         startPlay();
-    }
-    ImGui::Dummy(ImVec2{0.0f, 10.0f * s});
-    ImGui::SetCursorPosX((ImGui::GetWindowSize().x - btnW) * 0.5f);
-    if (ImGui::Button("Main Menu", ImVec2{btnW, 40.0f * s})) {
+        break;
+    case ui::DeathAction::MainMenu:
         enterMainMenu();
+        break;
+    case ui::DeathAction::None:
+        break;
     }
-
-    ImGui::SetWindowFontScale(1.0f);
-    ImGui::End();
 }
 
 void GameApp::drawSettingsMenu() {
-    const float s = gui();
-    const ImGuiViewport* viewport = ImGui::GetMainViewport();
-    ImGui::SetNextWindowPos(viewport->GetCenter(), ImGuiCond_Always, ImVec2{0.5f, 0.5f});
-    ImGui::SetNextWindowSize(ImVec2{480.0f * s, 400.0f * s}, ImGuiCond_Always);
-    ImGui::Begin("##Settings", nullptr,
-                 ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove |
-                     ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoSavedSettings);
-    ImGui::SetWindowFontScale(s);
-
-    ImGui::TextUnformatted("SETTINGS");
-    ImGui::Separator();
-    if (ImGui::BeginTabBar("##SettingsTabs")) {
-        if (ImGui::BeginTabItem("General")) {
-            settingsTab_ = SettingsTab::General;
-            ImGui::Dummy(ImVec2{0.0f, 8.0f * s});
-            ImGui::SliderFloat("Mouse sensitivity", &settings_.mouseSensitivity, 0.2f, 2.5f, "%.2f");
-            if (ImGui::SliderFloat("GUI scale", &settings_.guiScale, 0.75f, 2.5f, "%.2f")) {
-                ImGui::GetIO().FontGlobalScale = gui();
-            }
-            ImGui::Checkbox("Show floating damage numbers", &settings_.showDamageNumbers);
-            ImGui::EndTabItem();
-        }
-        if (ImGui::BeginTabItem("Audio")) {
-            settingsTab_ = SettingsTab::Audio;
-            ImGui::Dummy(ImVec2{0.0f, 8.0f * s});
-            if (ImGui::SliderFloat("Volume", &settings_.masterVolume, 0.0f, 1.0f, "%.2f")) {
-                audio().setMasterVolume(settings_.masterVolume);
-            }
-            ImGui::EndTabItem();
-        }
-        if (ImGui::BeginTabItem("Credits")) {
-            settingsTab_ = SettingsTab::Credits;
-            ImGui::Dummy(ImVec2{0.0f, 8.0f * s});
-            ImGui::TextWrapped(
-                "Audio assets courtesy of Zapsplat (www.zapsplat.com). Thank you for the SFX library.");
-            ImGui::EndTabItem();
-        }
-        ImGui::EndTabBar();
+    const ui::SettingsResult result =
+        ui::drawSettingsMenu(settings_, settingsTab_, gui(), settingsReturn_ == AppScreen::Paused);
+    if (result.volumeChanged) {
+        applyVolumes();
     }
-
-    ImGui::Dummy(ImVec2{0.0f, 16.0f * s});
-    if (ImGui::Button("Back", ImVec2{140.0f * s, 34.0f * s})) {
+    if (result.sensitivityChanged) {
+        input().setLookSensitivity(settings_.mouseSensitivity);
+    }
+    if (result.scaleChanged) {
+        ui::applyStyle(gui());
+    }
+    if (result.back) {
         closeSettings();
     }
-
-    ImGui::SetWindowFontScale(1.0f);
-    ImGui::End();
-    (void)settingsTab_;
 }
 
 void GameApp::drawMapEditorUi() {
     const float s = gui();
     ImGui::SetNextWindowPos(ImVec2{16.0f * s, 16.0f * s}, ImGuiCond_Always);
-    ImGui::SetNextWindowSize(ImVec2{320.0f * s, 420.0f * s}, ImGuiCond_Always);
+    ImGui::SetNextWindowSize(ImVec2{360.0f * s, 700.0f * s}, ImGuiCond_Always);
     ImGui::Begin("##MapEditor", nullptr,
-                 ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoSavedSettings);
-    ImGui::SetWindowFontScale(s);
-    ImGui::TextUnformatted("MAP EDITOR");
-    ImGui::TextDisabled("WASD/QE move · RMB look · LMB drag");
+                 ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoSavedSettings);
+    ImGui::PushFont(ui::fonts().heading, 0.0f);
+    ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(ui::col::kBronze), "MAP EDITOR");
+    ImGui::PopFont();
+    ImGui::TextDisabled("WASD/QE move - RMB look - LMB drag");
     ImGui::Separator();
 
-    if (ImGui::Button("Add Imp", ImVec2{-1.0f, 32.0f * s})) {
-        MapObject obj{};
-        obj.kind = MapObjectKind::Imp;
-        obj.position = camera().position();
-        obj.position.y = 0.0f;
-        obj.aggroRadius = 16.0f;
-        arenaMap_.objects.push_back(obj);
-        editorSelection_ = static_cast<int>(arenaMap_.objects.size()) - 1;
-    }
-    if (ImGui::Button("Add Ink Pool", ImVec2{-1.0f, 32.0f * s})) {
-        MapObject obj{};
-        obj.kind = MapObjectKind::InkPool;
-        obj.position = camera().position();
-        obj.position.y = 0.05f;
-        obj.radius = 1.5f;
-        arenaMap_.objects.push_back(obj);
-        editorSelection_ = static_cast<int>(arenaMap_.objects.size()) - 1;
-    }
-    if (ImGui::Button("Add Ruin", ImVec2{-1.0f, 32.0f * s})) {
-        MapObject obj{};
-        obj.kind = MapObjectKind::Ruin;
-        obj.position = camera().position();
-        obj.position.y = 0.5f;
-        arenaMap_.objects.push_back(obj);
-        editorSelection_ = static_cast<int>(arenaMap_.objects.size()) - 1;
+    struct AddEntry {
+        const char* label;
+        MapObjectKind kind;
+    };
+    constexpr AddEntry kAdd[] = {
+        {"Imp", MapObjectKind::Imp},       {"Ink Pool", MapObjectKind::InkPool}, {"Ruin", MapObjectKind::Ruin},
+        {"Pillar", MapObjectKind::Pillar}, {"Arch", MapObjectKind::Arch},        {"Brazier", MapObjectKind::Brazier},
+        {"Bones", MapObjectKind::Bones},   {"Urn", MapObjectKind::Urn},          {"Cage", MapObjectKind::Cage},
+    };
+    ImGui::TextDisabled("Add at camera");
+    const float cellW = (ImGui::GetContentRegionAvail().x - ImGui::GetStyle().ItemSpacing.x * 2.0f) / 3.0f;
+    for (size_t i = 0; i < std::size(kAdd); ++i) {
+        if (i % 3 != 0) {
+            ImGui::SameLine();
+        }
+        if (ImGui::Button(kAdd[i].label, ImVec2{cellW, 0.0f})) {
+            MapObject obj{};
+            obj.kind = kAdd[i].kind;
+            obj.position = camera().position();
+            obj.position.y = obj.kind == MapObjectKind::InkPool ? 0.05f : 0.0f;
+            obj.aggroRadius = 16.0f;
+            obj.radius = obj.kind == MapObjectKind::InkPool ? 1.5f : 1.0f;
+            arenaMap_.objects.push_back(obj);
+            editorSelection_ = static_cast<int>(arenaMap_.objects.size()) - 1;
+        }
     }
 
     ImGui::Dummy(ImVec2{0.0f, 8.0f * s});
@@ -1475,7 +1624,12 @@ void GameApp::drawMapEditorUi() {
         if (obj.kind == MapObjectKind::InkPool) {
             ImGui::SliderFloat("Pool radius", &obj.radius, 0.8f, 4.0f, "%.1f");
         }
-        if (ImGui::Button("Delete selected", ImVec2{-1.0f, 30.0f * s})) {
+        if (isPropKind(obj.kind)) {
+            ImGui::SliderFloat("Yaw", &obj.yaw, -180.0f, 180.0f, "%.0f deg");
+            ImGui::SliderFloat("Scale", &obj.scale, 0.5f, 2.0f, "%.2f");
+            ImGui::SliderInt("Variant", &obj.variant, 0, 2);
+        }
+        if (ImGui::Button("Delete selected", ImVec2{-1.0f, 0.0f})) {
             arenaMap_.objects.erase(arenaMap_.objects.begin() + editorSelection_);
             editorSelection_ = -3;
         }
@@ -1483,82 +1637,30 @@ void GameApp::drawMapEditorUi() {
         ImGui::TextDisabled("Nothing selected");
     }
 
+    ImGui::Dummy(ImVec2{0.0f, 8.0f * s});
+    ImGui::TextDisabled("Ink waves (after the placed Imps)");
+    for (size_t i = 0; i < arenaMap_.waves.size(); ++i) {
+        char label[24];
+        std::snprintf(label, sizeof(label), "Wave %zu Imps", i + 2);
+        ImGui::SliderInt(label, &arenaMap_.waves[i], 1, 8);
+    }
+    const float half = (ImGui::GetContentRegionAvail().x - ImGui::GetStyle().ItemSpacing.x) * 0.5f;
+    if (ImGui::Button("+ Wave", ImVec2{half, 0.0f}) && arenaMap_.waves.size() < 6) {
+        arenaMap_.waves.push_back(3);
+    }
+    ImGui::SameLine();
+    if (ImGui::Button("- Wave", ImVec2{half, 0.0f}) && !arenaMap_.waves.empty()) {
+        arenaMap_.waves.pop_back();
+    }
+
     ImGui::Dummy(ImVec2{0.0f, 12.0f * s});
-    if (ImGui::Button("Save", ImVec2{-1.0f, 34.0f * s})) {
+    if (ImGui::Button("Save", ImVec2{-1.0f, 0.0f})) {
         saveArenaMap(arenaMapPath(), arenaMap_);
     }
-    if (ImGui::Button("Back to Menu", ImVec2{-1.0f, 34.0f * s})) {
+    if (ImGui::Button("Back to Menu", ImVec2{-1.0f, 0.0f})) {
         leaveMapEditor(true);
     }
-    ImGui::SetWindowFontScale(1.0f);
     ImGui::End();
-}
-
-void GameApp::drawFpsCounter() {
-    const ImGuiViewport* viewport = ImGui::GetMainViewport();
-    const float s = gui();
-    char label[32];
-    std::snprintf(label, sizeof(label), "%.0f FPS", fps());
-    const ImVec2 textSize = scaledTextSize(label, s);
-    const float pad = 16.0f * s;
-    const ImVec2 pos{viewport->WorkPos.x + viewport->WorkSize.x - pad - textSize.x, viewport->WorkPos.y + pad};
-    drawScaledText(ImGui::GetBackgroundDrawList(), pos, IM_COL32(220, 220, 210, 210), label, s);
-}
-
-void GameApp::drawCurrencyPanel() {
-    const ImGuiViewport* viewport = ImGui::GetMainViewport();
-    const float s = gui();
-    const float pad = 16.0f * s;
-    const float boxW = 150.0f * s;
-    const float boxH = 36.0f * s;
-    const float gap = 8.0f * s;
-    ImDrawList* dl = ImGui::GetBackgroundDrawList();
-
-    const ImVec2 noxMin{viewport->WorkPos.x + pad, viewport->WorkPos.y + pad};
-    const ImVec2 noxMax{noxMin.x + boxW, noxMin.y + boxH};
-    dl->AddRectFilled(noxMin, noxMax, IM_COL32(28, 24, 36, 220), 4.0f * s);
-    dl->AddRect(noxMin, noxMax, IM_COL32(150, 120, 200, 220), 4.0f * s);
-    char noxLabel[48];
-    std::snprintf(noxLabel, sizeof(noxLabel), "Nox  %d", nox_);
-    const ImVec2 noxText = scaledTextSize(noxLabel, s);
-    drawScaledText(dl, ImVec2{noxMin.x + (boxW - noxText.x) * 0.5f, noxMin.y + (boxH - noxText.y) * 0.5f},
-                   IM_COL32(220, 200, 255, 255), noxLabel, s);
-
-    const ImVec2 pureMin{noxMin.x, noxMax.y + gap};
-    const ImVec2 pureMax{pureMin.x + boxW, pureMin.y + boxH};
-    dl->AddRectFilled(pureMin, pureMax, IM_COL32(36, 30, 22, 220), 4.0f * s);
-    dl->AddRect(pureMin, pureMax, IM_COL32(220, 180, 90, 220), 4.0f * s);
-    char pureLabel[48];
-    std::snprintf(pureLabel, sizeof(pureLabel), "Pure Nox  %d", pureNox_);
-    const ImVec2 pureText = scaledTextSize(pureLabel, s);
-    drawScaledText(dl, ImVec2{pureMin.x + (boxW - pureText.x) * 0.5f, pureMin.y + (boxH - pureText.y) * 0.5f},
-                   IM_COL32(255, 220, 140, 255), pureLabel, s);
-}
-
-void GameApp::drawSkillTreeButton() {
-    const ImGuiViewport* viewport = ImGui::GetMainViewport();
-    const float s = gui();
-    const float pad = 16.0f * s;
-    const float boxW = 150.0f * s;
-    const float boxH = 36.0f * s;
-    const float gap = 8.0f * s;
-    const float icon = 52.0f * s;
-    const float y = viewport->WorkPos.y + pad + boxH * 2.0f + gap * 2.0f + 6.0f * s;
-    const float x = viewport->WorkPos.x + pad + (boxW - icon) * 0.5f;
-    ImDrawList* dl = ImGui::GetBackgroundDrawList();
-    const ImVec2 min{x, y};
-    const ImVec2 max{x + icon, y + icon};
-    dl->AddRectFilled(min, max, IM_COL32(24, 28, 34, 230), 6.0f * s);
-    dl->AddRect(min, max, skillTreeOpen_ ? IM_COL32(255, 200, 90, 255) : IM_COL32(180, 190, 200, 220), 6.0f * s, 0,
-                2.0f * s);
-    const char* label = "ST";
-    const ImVec2 text = scaledTextSize(label, s * 1.15f);
-    drawScaledText(dl, ImVec2{min.x + (icon - text.x) * 0.5f, min.y + (icon - text.y) * 0.5f - 2.0f * s},
-                   IM_COL32(235, 230, 220, 255), label, s * 1.15f);
-    const char* bind = "TAB";
-    const ImVec2 bindSize = scaledTextSize(bind, s * 0.85f);
-    drawScaledText(dl, ImVec2{min.x + (icon - bindSize.x) * 0.5f, max.y + 4.0f * s}, IM_COL32(200, 200, 190, 230),
-                   bind, s * 0.85f);
 }
 
 void GameApp::drawSkillTreePanel() {
@@ -1567,74 +1669,109 @@ void GameApp::drawSkillTreePanel() {
     }
     const float s = gui();
     const ImGuiViewport* viewport = ImGui::GetMainViewport();
-    const ImVec2 winSize{560.0f * s, 480.0f * s};
-    ImGui::SetNextWindowPos(viewport->GetCenter(), ImGuiCond_Always, ImVec2{0.5f, 0.5f});
-    ImGui::SetNextWindowSize(winSize, ImGuiCond_Always);
+    ImDrawList* bg = ImGui::GetBackgroundDrawList();
+    const ImVec2 vpMax{viewport->WorkPos.x + viewport->WorkSize.x, viewport->WorkPos.y + viewport->WorkSize.y};
+    bg->AddRectFilled(viewport->WorkPos, vpMax, IM_COL32(4, 3, 4, 150));
+
+    const ImVec2 size{620.0f * s, 540.0f * s};
+    const ImVec2 min{viewport->WorkPos.x + (viewport->WorkSize.x - size.x) * 0.5f,
+                     viewport->WorkPos.y + (viewport->WorkSize.y - size.y) * 0.5f};
+    const ImVec2 max{min.x + size.x, min.y + size.y};
+    ImGui::SetNextWindowPos(min, ImGuiCond_Always);
+    ImGui::SetNextWindowSize(size, ImGuiCond_Always);
     ImGui::Begin("##SkillTree", nullptr,
-                 ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove |
-                     ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoSavedSettings);
-    ImGui::SetWindowFontScale(s);
-    ImGui::TextUnformatted("SKILL TREE");
-    ImGui::Text("Nox %d · Pure Nox %d", nox_, pureNox_);
-    ImGui::Separator();
-
+                 ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings |
+                     ImGuiWindowFlags_NoBackground);
     ImDrawList* dl = ImGui::GetWindowDrawList();
-    const ImVec2 origin = ImGui::GetCursorScreenPos();
-    const float w = ImGui::GetContentRegionAvail().x;
-    const float h = ImGui::GetContentRegionAvail().y - 48.0f * s;
+    ui::framedPanel(dl, min, max, s);
+    const float cx = min.x + size.x * 0.5f;
+    ui::textCentered(dl, ui::fonts().heading, 28.0f * s, cx, min.y + 22.0f * s, ui::col::kBone, "SKILL TREE", 1.5f);
+    char wallet[64];
+    std::snprintf(wallet, sizeof(wallet), "%d NOX    %d PURE NOX", nox_, pureNox_);
+    ui::textCentered(dl, ui::fonts().semibold, 14.0f * s, cx, min.y + 62.0f * s, ui::col::kBoneDim, wallet);
+    ui::ornamentRule(dl, ImVec2{cx, min.y + 88.0f * s}, size.x * 0.55f, ui::col::kBronze, s);
 
-    const ImVec2 start{origin.x + w * 0.5f, origin.y + h * 0.88f};
-    const ImVec2 minor1{origin.x + w * 0.28f, origin.y + h * 0.55f};
-    const ImVec2 minor2{origin.x + w * 0.72f, origin.y + h * 0.55f};
-    const ImVec2 major1{origin.x + w * 0.28f, origin.y + h * 0.22f};
-    const ImVec2 major2{origin.x + w * 0.72f, origin.y + h * 0.22f};
+    const float top = min.y + 110.0f * s;
+    const float h = size.y - 110.0f * s - 80.0f * s;
+    const float w = size.x;
+    const ImVec2 start{min.x + w * 0.5f, top + h * 0.86f};
+    const ImVec2 minor1{min.x + w * 0.28f, top + h * 0.52f};
+    const ImVec2 minor2{min.x + w * 0.72f, top + h * 0.52f};
+    const ImVec2 major1{min.x + w * 0.28f, top + h * 0.16f};
+    const ImVec2 major2{min.x + w * 0.72f, top + h * 0.16f};
 
-    auto line = [&](ImVec2 a, ImVec2 b, bool unlocked) {
-        dl->AddLine(a, b, unlocked ? IM_COL32(220, 190, 120, 255) : IM_COL32(90, 90, 100, 200), 3.0f * s);
+    auto link = [&](ImVec2 a, ImVec2 b, bool unlocked) {
+        if (unlocked) {
+            dl->AddLine(a, b, ui::withAlpha(ui::col::kEmberDeep, 0.35f), 8.0f * s);
+        }
+        dl->AddLine(a, b, unlocked ? ui::col::kEmber : IM_COL32(70, 62, 58, 220), 2.5f * s);
     };
-    line(start, minor1, skills_.minorDashSteer);
-    line(start, minor2, skills_.minorBarrierReload);
-    line(minor1, major1, skills_.majorDashSpeed);
-    line(minor2, major2, skills_.majorBarrierNova);
+    link(start, minor1, skills_.minorDashSteer);
+    link(start, minor2, skills_.minorBarrierReload);
+    link(minor1, major1, skills_.majorDashSpeed);
+    link(minor2, major2, skills_.majorBarrierNova);
 
     struct Node {
         ImVec2 pos;
         const char* title;
         const char* cost;
+        bool pure;
+        const char* desc;
         bool owned;
         bool available;
         int id;
     };
     const Node nodes[] = {
-        {start, "Start", "", true, false, 0},
-        {minor1, "Directional\nDash", "2 Nox", skills_.minorDashSteer, !skills_.minorDashSteer && nox_ >= kMinorSkillCost,
-         1},
-        {minor2, "Barrier\nReload", "2 Nox", skills_.minorBarrierReload,
-         !skills_.minorBarrierReload && nox_ >= kMinorSkillCost, 2},
-        {major1, "Dash\nMomentum", "5 Pure", skills_.majorDashSpeed,
+        {start, "ORIGIN", "", false, "", true, false, 0},
+        {minor1, "DIRECTIONAL\nDASH", "2", false, "Dash follows your movement input.", skills_.minorDashSteer,
+         !skills_.minorDashSteer && nox_ >= kMinorSkillCost, 1},
+        {minor2, "BARRIER\nRELOAD", "2", false, "When the barrier ends, your clip refills instantly.",
+         skills_.minorBarrierReload, !skills_.minorBarrierReload && nox_ >= kMinorSkillCost, 2},
+        {major1, "DASH\nMOMENTUM", "5", true, "+50% move speed for 2s after dashing.", skills_.majorDashSpeed,
          skills_.minorDashSteer && !skills_.majorDashSpeed && pureNox_ >= kMajorSkillCost, 3},
-        {major2, "Barrier\nNova", "5 Pure", skills_.majorBarrierNova,
-         skills_.minorBarrierReload && !skills_.majorBarrierNova && pureNox_ >= kMajorSkillCost, 4},
+        {major2, "BARRIER\nNOVA", "5", true, "When the barrier ends it erupts: 50 damage and knockback nearby.",
+         skills_.majorBarrierNova, skills_.minorBarrierReload && !skills_.majorBarrierNova && pureNox_ >= kMajorSkillCost,
+         4},
     };
 
-    const float nodeR = 46.0f * s;
+    const float nodeR = 44.0f * s;
+    const ImVec2 mouse = ImGui::GetIO().MousePos;
+    const float t = static_cast<float>(ImGui::GetTime());
     for (const Node& n : nodes) {
-        ImU32 fill = IM_COL32(40, 42, 50, 240);
-        ImU32 border = IM_COL32(140, 140, 150, 220);
-        if (n.owned) {
-            fill = IM_COL32(70, 90, 50, 245);
-            border = IM_COL32(180, 220, 100, 255);
-        } else if (n.available) {
-            fill = IM_COL32(60, 50, 30, 245);
-            border = IM_COL32(240, 190, 80, 255);
-        }
-        dl->AddCircleFilled(n.pos, nodeR, fill, 24);
-        dl->AddCircle(n.pos, nodeR, border, 24, 2.0f * s);
+        const float dx = mouse.x - n.pos.x;
+        const float dy = mouse.y - n.pos.y;
+        const bool hovered = dx * dx + dy * dy <= nodeR * nodeR;
 
-        // Multi-line label
+        ImU32 fill = IM_COL32(18, 14, 14, 245);
+        ImU32 border = IM_COL32(84, 74, 68, 230);
+        ImU32 label = ui::col::kBoneDim;
+        if (n.owned) {
+            dl->AddCircleFilled(n.pos, nodeR * 1.35f, ui::withAlpha(ui::col::kEmberDeep, 0.18f), 40);
+            fill = IM_COL32(70, 30, 14, 250);
+            border = ui::col::kEmber;
+            label = ui::col::kBone;
+        } else if (n.available) {
+            const float p = 0.5f + 0.5f * std::sin(t * 4.0f);
+            fill = IM_COL32(40, 28, 20, 250);
+            border = ui::lerpColor(ui::col::kBronze, ui::col::kGold, p);
+            label = ui::col::kBone;
+        }
+        if (hovered && n.id > 0) {
+            border = ui::lerpColor(border, IM_COL32(255, 255, 255, 255), 0.3f);
+        }
+        dl->AddCircleFilled(n.pos, nodeR, fill, 40);
+        dl->AddCircle(n.pos, nodeR, border, 40, 2.0f * s);
+        dl->AddCircle(n.pos, nodeR - 5.0f * s, ui::withAlpha(border, 0.35f), 40, 1.0f);
+
+        // Multi-line title.
         char lineBuf[64];
         const char* p = n.title;
-        float lineY = n.pos.y - 18.0f * s;
+        const float lineSize = 13.0f * s;
+        int lines = 1;
+        for (const char* q = n.title; *q; ++q) {
+            lines += *q == '\n' ? 1 : 0;
+        }
+        float lineY = n.pos.y - (static_cast<float>(lines) * lineSize * 1.15f) * 0.5f - (n.cost[0] ? 6.0f * s : 0.0f);
         while (*p) {
             int li = 0;
             while (*p && *p != '\n' && li < 63) {
@@ -1644,276 +1781,183 @@ void GameApp::drawSkillTreePanel() {
             if (*p == '\n') {
                 ++p;
             }
-            const ImVec2 ts = scaledTextSize(lineBuf, s * 0.85f);
-            drawScaledText(dl, ImVec2{n.pos.x - ts.x * 0.5f, lineY}, IM_COL32(235, 230, 220, 255), lineBuf, s * 0.85f);
-            lineY += ts.y + 1.0f * s;
+            ui::textCentered(dl, ui::fonts().heading, lineSize, n.pos.x, lineY, label, lineBuf);
+            lineY += lineSize * 1.15f;
         }
-        if (n.cost[0] != '\0') {
-            const ImVec2 cs = scaledTextSize(n.cost, s * 0.75f);
-            drawScaledText(dl, ImVec2{n.pos.x - cs.x * 0.5f, n.pos.y + 20.0f * s}, IM_COL32(200, 190, 160, 230), n.cost,
-                           s * 0.75f);
+        if (n.cost[0] != '\0' && !n.owned) {
+            const ImU32 gem = n.pure ? ui::col::kGold : ui::col::kInk;
+            const ImVec2 cs = ui::textSize(ui::fonts().semibold, 12.0f * s, n.cost);
+            const float y = n.pos.y + 14.0f * s;
+            ui::diamond(dl, ImVec2{n.pos.x - cs.x * 0.5f - 5.0f * s, y + cs.y * 0.5f}, 4.5f * s, gem);
+            ui::text(dl, ui::fonts().semibold, 12.0f * s, ImVec2{n.pos.x - cs.x * 0.5f + 3.0f * s, y}, ui::col::kBone,
+                     n.cost);
         }
 
-        if (n.id > 0 && n.available) {
-            const ImVec2 mouse = ImGui::GetIO().MousePos;
-            const float dx = mouse.x - n.pos.x;
-            const float dy = mouse.y - n.pos.y;
-            if (dx * dx + dy * dy <= nodeR * nodeR && ImGui::IsMouseClicked(ImGuiMouseButton_Left)) {
-                tryUnlockSkill(n.id);
+        if (hovered && n.desc[0] != '\0') {
+            ImGui::BeginTooltip();
+            ImGui::PushTextWrapPos(ImGui::GetFontSize() * 18.0f);
+            ImGui::TextUnformatted(n.desc);
+            if (!n.owned) {
+                ImGui::TextDisabled("%s %s", n.cost, n.pure ? "Pure Nox" : "Nox");
             }
+            ImGui::PopTextWrapPos();
+            ImGui::EndTooltip();
+        }
+        if (n.id > 0 && n.available && hovered && ImGui::IsMouseClicked(ImGuiMouseButton_Left)) {
+            tryUnlockSkill(n.id);
         }
     }
 
-    ImGui::Dummy(ImVec2{0.0f, h});
-    if (ImGui::Button("Close (Tab / Esc)", ImVec2{-1.0f, 34.0f * s})) {
+    ImGui::SetCursorScreenPos(ImVec2{cx - 120.0f * s, max.y - 66.0f * s});
+    if (ui::menuButton("CLOSE", 20.0f * s, 240.0f * s, s, false)) {
         closeSkillTree();
     }
-    ImGui::SetWindowFontScale(1.0f);
     ImGui::End();
 }
 
-void GameApp::drawPlayerHpBar() {
-    const ImGuiViewport* viewport = ImGui::GetMainViewport();
-    const float s = gui();
-    const float barW = 220.0f * s;
-    const float barH = 18.0f * s;
-    const float pad = 24.0f * s;
-    const ImVec2 min{viewport->WorkPos.x + pad, viewport->WorkPos.y + viewport->WorkSize.y - pad - barH};
-    const ImVec2 max{min.x + barW, min.y + barH};
+ui::HudModel GameApp::buildHudModel() {
+    ui::HudModel m;
+    m.hp = player_.hp;
+    m.maxHp = player_.maxHp;
+    m.barrierPct = barrierActive() ? player_.barrierHp / (player_.maxHp * 0.5f) : 0.0f;
+    m.clipSize = player_.clipSize;
+    m.shotsLeft = player_.clipSize - player_.shotsInClip;
+    m.reloading = player_.reloading;
+    m.reloadProgress = player_.reloading
+                           ? 1.0f - std::clamp(player_.reloadTimer / currentReloadDuration(), 0.0f, 1.0f)
+                           : 0.0f;
 
-    ImDrawList* dl = ImGui::GetBackgroundDrawList();
-    dl->AddRectFilled(min, max, IM_COL32(20, 20, 24, 210));
-    const float pct = std::clamp(player_.hp / player_.maxHp, 0.0f, 1.0f);
-    dl->AddRectFilled(min, ImVec2{min.x + barW * pct, max.y}, IM_COL32(200, 55, 55, 235));
-    dl->AddRect(min, max, IM_COL32(230, 220, 210, 220));
-
-    char label[48];
-    std::snprintf(label, sizeof(label), "HP  %.0f / %.0f", player_.hp, player_.maxHp);
-    const ImVec2 textSize = scaledTextSize(label, s);
-    drawScaledText(dl, ImVec2{min.x + (barW - textSize.x) * 0.5f, min.y + (barH - textSize.y) * 0.5f},
-                   IM_COL32(245, 235, 225, 255), label, s);
-}
-
-void GameApp::drawAmmoPips() {
-    const ImGuiViewport* viewport = ImGui::GetMainViewport();
-    const float s = gui();
-    const float barW = 220.0f * s;
-    const float barH = 18.0f * s;
-    const float pad = 24.0f * s;
-    const float pipH = 10.0f * s;
-    const float gap = 4.0f * s;
-    const float pipW = (barW - gap * static_cast<float>(player_.clipSize - 1)) / static_cast<float>(player_.clipSize);
-    const float baseY = viewport->WorkPos.y + viewport->WorkSize.y - pad - barH - 8.0f * s - pipH;
-    const float baseX = viewport->WorkPos.x + pad;
-
-    ImDrawList* dl = ImGui::GetBackgroundDrawList();
-    for (int i = 0; i < player_.clipSize; ++i) {
-        const float x = baseX + static_cast<float>(i) * (pipW + gap);
-        const ImVec2 min{x, baseY};
-        const ImVec2 max{x + pipW, baseY + pipH};
-        dl->AddRectFilled(min, max, IM_COL32(28, 26, 22, 210));
-
-        float fill = 0.0f;
-        if (player_.reloading) {
-            const float progress = 1.0f - std::clamp(player_.reloadTimer / currentReloadDuration(), 0.0f, 1.0f);
-            const float slotStart = static_cast<float>(i) / static_cast<float>(player_.clipSize);
-            const float slotEnd = static_cast<float>(i + 1) / static_cast<float>(player_.clipSize);
-            fill = std::clamp((progress - slotStart) / (slotEnd - slotStart), 0.0f, 1.0f);
-        } else {
-            const int remaining = player_.clipSize - player_.shotsInClip;
-            fill = (i < remaining) ? 1.0f : 0.0f;
+    const auto icon = [&](size_t i, ui::AbilitySlot& slot) {
+        if (abilityIcons_[i].descriptor) {
+            slot.icon = texRef(abilityIcons_[i].descriptor);
+            slot.hasIcon = true;
         }
+    };
+    ui::AbilitySlot& melee = m.abilities[0];
+    melee.key = "Q";
+    melee.cooldown = player_.meleeCooldown;
+    melee.cooldownMax = player_.meleeCooldownDuration;
+    icon(0, melee);
+    ui::AbilitySlot& dash = m.abilities[1];
+    dash.key = "SHIFT";
+    dash.cooldown = player_.dashCooldown;
+    dash.cooldownMax = player_.dashCooldownDuration;
+    icon(1, dash);
+    ui::AbilitySlot& barrier = m.abilities[2];
+    barrier.key = "E";
+    barrier.cooldown = player_.barrierCooldown;
+    barrier.cooldownMax = player_.barrierCooldownDuration;
+    barrier.active = barrierActive() ? player_.barrierTimer : 0.0f;
+    barrier.activeMax = kBarrierDuration;
+    icon(2, barrier);
+    ui::AbilitySlot& ult = m.abilities[3];
+    ult.key = "SPACE";
+    ult.cooldown = player_.ultCooldown;
+    ult.cooldownMax = player_.ultCooldownDuration;
+    ult.active = player_.ultTimer;
+    ult.activeMax = kUltDuration;
+    icon(3, ult);
 
-        if (fill > 0.0f) {
-            dl->AddRectFilled(min, ImVec2{min.x + pipW * fill, max.y}, IM_COL32(235, 190, 55, 235));
-        }
-        dl->AddRect(min, max, IM_COL32(210, 190, 140, 200));
-    }
-}
-
-void GameApp::drawAbilitySlots() {
-    const ImGuiViewport* viewport = ImGui::GetMainViewport();
-    const float s = gui();
-    const float pad = 24.0f * s;
-    const float small = 48.0f * s;
-    const float big = 68.0f * s;
-    const float gap = 8.0f * s;
-    const float bindH = 16.0f * s;
-    const float totalW = small * 3.0f + gap * 3.0f + big;
-    const float baseX = viewport->WorkPos.x + viewport->WorkSize.x - pad - totalW;
-    const float baseY = viewport->WorkPos.y + viewport->WorkSize.y - pad - big - bindH;
-
-    ImDrawList* dl = ImGui::GetBackgroundDrawList();
-    const float cds[3] = {player_.meleeCooldown, player_.dashCooldown,
-                          barrierActive() ? player_.barrierTimer : player_.barrierCooldown};
-    const float cdMax[3] = {player_.meleeCooldownDuration, player_.dashCooldownDuration,
-                            barrierActive() ? kBarrierDuration : player_.barrierCooldownDuration};
-    const char* binds[3] = {"Q", "SHIFT", "E"};
-
-    for (int i = 0; i < 3; ++i) {
-        const float x = baseX + static_cast<float>(i) * (small + gap);
-        const float y = baseY + (big - small);
-        const ImVec2 min{x, y};
-        const ImVec2 max{x + small, y + small};
-        dl->AddRectFilled(min, max, IM_COL32(22, 22, 28, 220));
-        if (abilityIcons_[static_cast<size_t>(i)].descriptor) {
-            dl->AddImage(texRef(abilityIcons_[static_cast<size_t>(i)].descriptor), min, max);
-        }
-        if (cds[i] > 0.0f && cdMax[i] > 0.0f) {
-            const float pct = std::clamp(cds[i] / cdMax[i], 0.0f, 1.0f);
-            dl->AddRectFilled(ImVec2{min.x, max.y - small * pct}, max, IM_COL32(8, 8, 12, 180));
-        }
-        dl->AddRect(min, max, IM_COL32(200, 190, 170, 210));
-        const ImVec2 bindSize = scaledTextSize(binds[i], s * 0.8f);
-        drawScaledText(dl, ImVec2{min.x + (small - bindSize.x) * 0.5f, max.y + 2.0f * s},
-                       IM_COL32(210, 205, 195, 230), binds[i], s * 0.8f);
+    m.nox = nox_;
+    m.pureNox = pureNox_;
+    m.skillTreeOpen = skillTreeOpen_;
+    const float interval = currentFireInterval();
+    m.fireSpread = interval > 0.0f ? std::clamp(player_.fireCooldown / interval, 0.0f, 1.0f) : 0.0f;
+    m.hitMarker = std::clamp(hitMarker_, 0.0f, 1.0f);
+    m.damageFlash = std::clamp(player_.damageFlash / 0.45f, 0.0f, 1.0f);
+    m.slowed = screen_ == AppScreen::Playing && playerInInkPool();
+    m.fps = fps();
+    m.wave = encounter_.wave + 1;
+    m.waveCount = waveCount();
+    m.inkStirring = encounter_.phase == EncounterPhase::InkStirring;
+    m.arenaCleared = encounter_.phase == EncounterPhase::Cleared;
+    if (encounter_.bannerTimer > 0.0f && encounter_.banner != nullptr) {
+        m.banner = encounter_.banner;
+        m.bannerSub = encounter_.bannerSub;
+        const float shown = encounter_.bannerDuration - encounter_.bannerTimer;
+        m.bannerAlpha = std::clamp(std::min(shown / 0.4f, encounter_.bannerTimer / 0.8f), 0.0f, 1.0f);
     }
 
-    const float ultX = baseX + 3.0f * (small + gap);
-    const ImVec2 umin{ultX, baseY};
-    const ImVec2 umax{ultX + big, baseY + big};
-    dl->AddRectFilled(umin, umax, IM_COL32(28, 22, 34, 230));
-    if (abilityIcons_[3].descriptor) {
-        dl->AddImage(texRef(abilityIcons_[3].descriptor), umin, umax);
-    }
-    if (ultActive()) {
-        const float pct = std::clamp(player_.ultTimer / kUltDuration, 0.0f, 1.0f);
-        dl->AddRect(umin, umax, IM_COL32(255, 180, 60, 255), 0.0f, 0, 2.5f);
-        dl->AddRectFilled(ImVec2{umin.x, umax.y - 4.0f * s}, ImVec2{umin.x + big * pct, umax.y},
-                          IM_COL32(255, 170, 50, 230));
-    } else if (player_.ultCooldown > 0.0f) {
-        const float pct = std::clamp(player_.ultCooldown / player_.ultCooldownDuration, 0.0f, 1.0f);
-        dl->AddRectFilled(ImVec2{umin.x, umax.y - big * pct}, umax, IM_COL32(8, 8, 12, 180));
-    }
-    dl->AddRect(umin, umax, IM_COL32(180, 140, 210, 220));
-    const char* ultBind = "SPACE";
-    const ImVec2 ultBindSize = scaledTextSize(ultBind, s * 0.8f);
-    drawScaledText(dl, ImVec2{umin.x + (big - ultBindSize.x) * 0.5f, umax.y + 2.0f * s},
-                   IM_COL32(210, 205, 195, 230), ultBind, s * 0.8f);
-}
-
-void GameApp::drawCrosshair() {
     const ImGuiViewport* viewport = ImGui::GetMainViewport();
-    const ImVec2 center{viewport->GetCenter()};
-    ImDrawList* dl = ImGui::GetBackgroundDrawList();
-    const float s = gui();
-    const float arm = 8.0f * s;
-    const float gap = 3.0f * s;
-    const float thick = 2.0f * s;
-    const ImU32 col = IM_COL32(240, 235, 220, 220);
-    dl->AddRectFilled(ImVec2{center.x - arm, center.y - thick * 0.5f}, ImVec2{center.x - gap, center.y + thick * 0.5f},
-                      col);
-    dl->AddRectFilled(ImVec2{center.x + gap, center.y - thick * 0.5f}, ImVec2{center.x + arm, center.y + thick * 0.5f},
-                      col);
-    dl->AddRectFilled(ImVec2{center.x - thick * 0.5f, center.y - arm}, ImVec2{center.x + thick * 0.5f, center.y - gap},
-                      col);
-    dl->AddRectFilled(ImVec2{center.x - thick * 0.5f, center.y + gap}, ImVec2{center.x + thick * 0.5f, center.y + arm},
-                      col);
-}
-
-void GameApp::drawImpHpBars() {
-    const ImGuiViewport* viewport = ImGui::GetMainViewport();
-    const float s = gui();
-    ImDrawList* dl = ImGui::GetBackgroundDrawList();
     for (const ImpEnemy& imp : imps_) {
         if (!imp.alive) {
             continue;
         }
+        ++m.enemiesAlive;
+        if (imp.riseTimer > 0.0f) {
+            continue; // no bar until it is out of the ink
+        }
         nu::Vec2 screen{};
-        const nu::Vec3 head = imp.position + nu::Vec3{0.0f, 1.85f, 0.0f};
-        if (!projectWorldToScreen(camera(), head, viewport->Size.x, viewport->Size.y, screen)) {
+        if (!projectWorldToScreen(camera(), imp.position + nu::Vec3{0.0f, 2.05f, 0.0f}, viewport->Size.x,
+                                  viewport->Size.y, screen)) {
             continue;
         }
-        screen.x += viewport->Pos.x;
-        screen.y += viewport->Pos.y;
-
-        const float barW = 72.0f * s;
-        const float barH = 8.0f * s;
-        const ImVec2 min{screen.x - barW * 0.5f, screen.y - barH * 0.5f};
-        const ImVec2 max{min.x + barW, min.y + barH};
-        dl->AddRectFilled(min, max, IM_COL32(20, 20, 24, 200));
-        const float pct = std::clamp(imp.hp / imp.maxHp, 0.0f, 1.0f);
-        dl->AddRectFilled(min, ImVec2{min.x + barW * pct, max.y}, IM_COL32(180, 40, 50, 230));
-        dl->AddRect(min, max, IM_COL32(230, 220, 210, 220));
-
-        char label[32];
-        std::snprintf(label, sizeof(label), "Imp %.0f/%.0f", imp.hp, imp.maxHp);
-        const ImVec2 textSize = scaledTextSize(label, s);
-        drawScaledText(dl, ImVec2{screen.x - textSize.x * 0.5f, min.y - textSize.y - 2.0f * s},
-                       IM_COL32(240, 230, 220, 255), label, s);
-
-        if (imp.aggroed) {
-            const ImVec2 bangSize = scaledTextSize("!", s * 1.2f);
-            drawScaledText(dl, ImVec2{screen.x - bangSize.x * 0.5f, min.y - textSize.y - bangSize.y - 6.0f * s},
-                           IM_COL32(255, 220, 80, 255), "!", s * 1.2f);
+        ui::EnemyMarker marker;
+        marker.screen = ImVec2{screen.x + viewport->Pos.x, screen.y + viewport->Pos.y};
+        marker.hpPct = imp.maxHp > 0.0f ? imp.hp / imp.maxHp : 0.0f;
+        marker.aggroed = imp.aggroed;
+        marker.windingUp = imp.windingUp;
+        m.enemies.push_back(marker);
+    }
+    if (settings_.showDamageNumbers) {
+        for (const DamageNumber& dn : damageNumbers_) {
+            nu::Vec2 screen{};
+            if (!projectWorldToScreen(camera(), dn.worldPos, viewport->Size.x, viewport->Size.y, screen)) {
+                continue;
+            }
+            ui::DamagePopup popup;
+            popup.screen = ImVec2{screen.x + viewport->Pos.x, screen.y + viewport->Pos.y};
+            popup.amount = dn.amount;
+            popup.age = dn.age;
+            popup.lifetime = dn.lifetime;
+            m.popups.push_back(popup);
         }
     }
-}
-
-void GameApp::drawDamageNumbers() {
-    if (!settings_.showDamageNumbers) {
-        return;
-    }
-    const ImGuiViewport* viewport = ImGui::GetMainViewport();
-    const float s = gui();
-    ImDrawList* dl = ImGui::GetBackgroundDrawList();
-    for (const DamageNumber& dn : damageNumbers_) {
-        nu::Vec2 screen{};
-        if (!projectWorldToScreen(camera(), dn.worldPos, viewport->Size.x, viewport->Size.y, screen)) {
-            continue;
-        }
-        screen.x += viewport->Pos.x;
-        screen.y += viewport->Pos.y;
-        const float t = dn.age / dn.lifetime;
-        const int alpha = static_cast<int>((1.0f - t) * 255.0f);
-        char label[16];
-        std::snprintf(label, sizeof(label), "%.0f", dn.amount);
-        const ImVec2 textSize = scaledTextSize(label, s);
-        drawScaledText(dl, ImVec2{screen.x - textSize.x * 0.5f, screen.y - textSize.y * 0.5f},
-                       IM_COL32(255, 210, 120, alpha), label, s);
-    }
-}
-
-void GameApp::drawDamageVignette() {
-    const float hpRatio = std::clamp(player_.hp / player_.maxHp, 0.0f, 1.0f);
-    float intensity = 0.0f;
-    if (player_.damageFlash > 0.0f) {
-        intensity = std::max(intensity, (player_.damageFlash / 0.45f) * (0.25f + (1.0f - hpRatio) * 0.55f));
-    }
-    if (hpRatio <= kLowHpThreshold && player_.hp > 0.0f) {
-        const float low = 1.0f - (hpRatio / kLowHpThreshold);
-        intensity = std::max(intensity, 0.18f + low * 0.42f);
-    }
-    if (intensity <= 0.001f) {
-        return;
-    }
-
-    const ImGuiViewport* viewport = ImGui::GetMainViewport();
-    ImDrawList* dl = ImGui::GetBackgroundDrawList();
-    const ImVec2 min = viewport->WorkPos;
-    const ImVec2 max{viewport->WorkPos.x + viewport->WorkSize.x, viewport->WorkPos.y + viewport->WorkSize.y};
-    const int alpha = static_cast<int>(std::clamp(intensity, 0.0f, 0.85f) * 180.0f);
-    const ImU32 edge = IM_COL32(160, 10, 10, alpha);
-    const ImU32 clear = IM_COL32(160, 10, 10, 0);
-    const float band = std::min(viewport->WorkSize.x, viewport->WorkSize.y) * 0.22f;
-    dl->AddRectFilledMultiColor(min, ImVec2{max.x, min.y + band}, edge, edge, clear, clear);
-    dl->AddRectFilledMultiColor(ImVec2{min.x, max.y - band}, max, clear, clear, edge, edge);
-    dl->AddRectFilledMultiColor(min, ImVec2{min.x + band, max.y}, edge, clear, clear, edge);
-    dl->AddRectFilledMultiColor(ImVec2{max.x - band, min.y}, max, clear, edge, edge, clear);
+    return m;
 }
 
 void GameApp::drawGameplayHud() {
-    drawCurrencyPanel();
-    drawSkillTreeButton();
-    drawFpsCounter();
-    drawDamageVignette();
-    drawPlayerHpBar();
-    drawAmmoPips();
-    drawAbilitySlots();
-    drawCrosshair();
-    drawImpHpBars();
-    drawDamageNumbers();
+    hud_.draw(buildHudModel(), gui());
     drawSkillTreePanel();
+}
+
+void GameApp::updateMenuCamera(float dt) {
+    const bool menuBackdrop =
+        screen_ == AppScreen::MainMenu || (screen_ == AppScreen::Settings && settingsReturn_ == AppScreen::MainMenu);
+    if (!menuBackdrop) {
+        return;
+    }
+    // Slow orbit around the arena centre as a living backdrop.
+    const float angle = menuTime_ * 0.06f + 0.9f;
+    const nu::Vec3 focus{0.0f, 1.0f, 0.0f};
+    const nu::Vec3 eye{focus.x + std::cos(angle) * 27.0f, 12.0f, focus.z + std::sin(angle) * 27.0f};
+    const nu::Vec3 dir = glm::normalize(focus - eye);
+    camera().setMode(nu::CameraMode::Free);
+    camera().setPosition(eye);
+    camera().yaw = glm::degrees(std::atan2(dir.z, dir.x));
+    camera().pitch = glm::degrees(std::asin(dir.y));
+    camera().update();
+    (void)dt;
+}
+
+void GameApp::updateScreenTransition() {
+    if (screen_ == lastScreen_) {
+        return;
+    }
+    const auto isMenuLike = [](AppScreen sc) { return sc == AppScreen::MainMenu || sc == AppScreen::MapEditor; };
+    // Fade on scene changes (menu <-> play/editor, death -> retry); overlays like pause/settings pop in instantly.
+    if (isMenuLike(screen_) || isMenuLike(lastScreen_) ||
+        (lastScreen_ == AppScreen::Death && screen_ == AppScreen::Playing)) {
+        if (!(lastScreen_ == AppScreen::MainMenu && screen_ == AppScreen::Settings) &&
+            !(lastScreen_ == AppScreen::Settings && screen_ == AppScreen::MainMenu)) {
+            screenFade_ = 1.0f;
+        }
+    }
+    if (screen_ == AppScreen::Playing && lastScreen_ != AppScreen::Paused && lastScreen_ != AppScreen::Settings) {
+        hud_.reset();
+    }
+    screenTime_ = 0.0f;
+    lastScreen_ = screen_;
 }
 
 void GameApp::drawBarrierAura(nu::RenderScene& scene) {
@@ -1928,10 +1972,16 @@ void GameApp::drawBarrierAura(nu::RenderScene& scene) {
     shell.material.baseColor = {0.95f, 0.45f, 0.12f, 0.35f};
     shell.material.emissive = {pulse * 1.4f, pulse * 0.45f, 0.08f, 1.0f};
     shell.material.roughness = 0.2f;
+    shell.material.rim = {0.0f, 0.0f, 0.0f, 1.0f}; // edge-only glow (dome outline)
+    shell.blend = nu::BlendMode::Additive;
+    shell.castShadow = false;
     scene.draws.push_back(shell);
+    scene.pointLights.push_back({character().position() + nu::Vec3{0.0f, 0.8f, 0.0f}, 5.0f,
+                                 {1.0f, 0.5f, 0.15f}, 3.0f * pulse});
 }
 
 void GameApp::drawScorchZones(nu::RenderScene& scene) {
+    int index = 0;
     for (const ScorchZone& z : scorchZones_) {
         const float t = std::clamp(z.remaining / kScorchDuration, 0.0f, 1.0f);
         nu::DrawItem patch;
@@ -1939,33 +1989,70 @@ void GameApp::drawScorchZones(nu::RenderScene& scene) {
         patch.transform = glm::translate(nu::Mat4{1.0f}, z.position) *
                           glm::scale(nu::Mat4{1.0f}, nu::Vec3{z.radius * 1.6f, 0.05f, z.radius * 1.6f});
         patch.material.baseColor = {0.35f, 0.08f, 0.04f, 1.0f};
-        patch.material.emissive = {0.9f * t, 0.25f * t, 0.05f * t, 1.0f};
+        patch.material.emissive = {2.6f * t, 0.7f * t, 0.12f * t, 1.0f};
+        patch.castShadow = false;
         scene.draws.push_back(patch);
+        if (index++ % 3 == 0) { // a dash leaves 9 patches; light every third to save the light budget
+            scene.pointLights.push_back({z.position + nu::Vec3{0.0f, 0.6f, 0.0f}, z.radius * 3.5f,
+                                         {1.0f, 0.42f, 0.12f}, 3.5f * t});
+        }
     }
 }
 
 void GameApp::drawMapObjects(nu::RenderScene& scene, bool editorView) {
+    const SceneryMeshes scenery = sceneryMeshes();
+    const float time = static_cast<float>(ImGui::GetTime());
     for (size_t i = 0; i < arenaMap_.objects.size(); ++i) {
         const MapObject& obj = arenaMap_.objects[i];
         const bool selected = editorView && editorSelection_ == static_cast<int>(i);
         if (obj.kind == MapObjectKind::InkPool) {
+            // A sunken stone basin (as in the Arena I reference): a broken curb of dressed blocks
+            // around still ink that sits above the paving.
             nu::DrawItem pool;
-            pool.mesh = &cubeMesh_;
-            pool.transform = glm::translate(nu::Mat4{1.0f}, obj.position) *
-                             glm::scale(nu::Mat4{1.0f}, nu::Vec3{obj.radius * 2.0f, 0.05f, obj.radius * 2.0f});
-            pool.material.baseColor = {0.08f, 0.06f, 0.12f, 1.0f};
-            pool.material.roughness = 0.25f;
-            if (selected) {
-                pool.material.emissive = {0.35f, 0.25f, 0.55f, 1.0f};
+            pool.mesh = &cylinderMesh_;
+            pool.transform = glm::translate(nu::Mat4{1.0f}, nu::Vec3{obj.position.x, 0.1f, obj.position.z}) *
+                             glm::scale(nu::Mat4{1.0f}, nu::Vec3{obj.radius * 2.0f, 0.1f, obj.radius * 2.0f});
+            const int seed = procgen::seedFrom(obj.position);
+            const float curbRadius = obj.radius + 0.22f;
+            const int blocks = std::max(10, static_cast<int>(curbRadius * 6.2831853f / 0.9f));
+            for (int b = 0; b < blocks; ++b) {
+                if (procgen::hash01(seed + b, 71) < 0.1f) {
+                    continue; // a block has gone
+                }
+                const float a = (static_cast<float>(b) + 0.5f) / static_cast<float>(blocks) * 6.2831853f;
+                const float chord = 2.0f * curbRadius * std::sin(3.14159265f / static_cast<float>(blocks));
+                const float height = procgen::range(seed + b, 72, 0.22f, 0.32f);
+                nu::DrawItem curb;
+                curb.mesh = &cubeMesh_;
+                curb.transform = glm::translate(nu::Mat4{1.0f}, nu::Vec3{obj.position.x + std::cos(a) * curbRadius,
+                                                                         height * 0.5f - 0.02f,
+                                                                         obj.position.z + std::sin(a) * curbRadius}) *
+                                 glm::rotate(nu::Mat4{1.0f}, -a + procgen::range(seed + b, 73, -0.06f, 0.06f),
+                                             nu::Vec3{0.0f, 1.0f, 0.0f}) *
+                                 glm::rotate(nu::Mat4{1.0f}, procgen::range(seed + b, 74, -0.05f, 0.05f),
+                                             nu::Vec3{0.0f, 0.0f, 1.0f}) *
+                                 glm::scale(nu::Mat4{1.0f}, nu::Vec3{0.42f, height, chord * 1.02f});
+                const float tone = procgen::range(seed + b, 75, 0.16f, 0.23f);
+                curb.material.baseColor = {tone, tone * 0.98f, tone * 0.96f, 1.0f};
+                curb.material.roughness = 0.75f;
+                if (selected) {
+                    curb.material.emissive = {0.55f, 0.42f, 0.15f, 1.0f};
+                }
+                scene.draws.push_back(curb);
             }
+            const float glow = 0.8f + 0.2f * std::sin(static_cast<float>(ImGui::GetTime()) * 1.3f +
+                                                       static_cast<float>(i));
+            // Ink: still, near-black, with a cold oily sheen; no light of its own.
+            pool.material.baseColor = {0.006f, 0.007f, 0.009f, 1.0f};
+            pool.material.roughness = 0.06f;
+            pool.material.metallic = 0.6f;
+            pool.material.mapFlags = nu::kMapWater;
+            pool.material.emissive = selected ? nu::Vec4{0.6f, 0.4f, 0.2f, 1.0f}
+                                              : nu::Vec4{0.004f * glow, 0.006f * glow, 0.009f * glow, 1.0f};
+            pool.castShadow = false;
             scene.draws.push_back(pool);
-        } else if (obj.kind == MapObjectKind::Ruin) {
-            nu::DrawItem block;
-            block.mesh = &cubeMesh_;
-            block.transform =
-                glm::translate(nu::Mat4{1.0f}, obj.position) * glm::scale(nu::Mat4{1.0f}, nu::Vec3{2.0f, 1.0f, 2.0f});
-            block.material.baseColor = selected ? nu::Vec4{0.7f, 0.65f, 0.4f, 1.0f} : nu::Vec4{0.5f, 0.48f, 0.46f, 1.0f};
-            scene.draws.push_back(block);
+        } else if (isPropKind(obj.kind)) {
+            appendPropDraws(obj, scenery, time, selected, scene.draws, scene.pointLights);
         } else if (obj.kind == MapObjectKind::Imp && editorView) {
             nu::DrawItem enemy;
             enemy.mesh = &impMesh_;
@@ -1976,8 +2063,8 @@ void GameApp::drawMapObjects(nu::RenderScene& scene, bool editorView) {
         }
     }
 
-    // Compulsory markers
-    {
+    // Compulsory markers (the spawn capsule is an editor aid; hidden in play)
+    if (editorView) {
         nu::DrawItem spawn;
         spawn.mesh = &playerMesh_;
         spawn.transform = glm::translate(nu::Mat4{1.0f}, arenaMap_.spawnPoint) *
@@ -1987,15 +2074,23 @@ void GameApp::drawMapObjects(nu::RenderScene& scene, bool editorView) {
         spawn.material.emissive = sel ? nu::Vec4{0.2f, 0.8f, 0.3f, 1.0f} : nu::Vec4{0.05f, 0.25f, 0.08f, 1.0f};
         scene.draws.push_back(spawn);
     }
-    {
+    // Exit: always shown in the editor; in play only once the gate has opened.
+    if (editorView || exitOpen()) {
         nu::DrawItem next;
         next.mesh = &cubeMesh_;
         next.transform = glm::translate(nu::Mat4{1.0f}, arenaMap_.nextLevelPoint) *
                          glm::scale(nu::Mat4{1.0f}, nu::Vec3{2.2f, 0.15f, 2.2f});
         const bool sel = editorView && editorSelection_ == -1;
-        next.material.baseColor = {0.2f, 0.45f, 0.9f, 1.0f};
-        next.material.emissive = sel ? nu::Vec4{0.3f, 0.55f, 1.2f, 1.0f} : nu::Vec4{0.1f, 0.2f, 0.5f, 1.0f};
+        const float pulse = 0.75f + 0.25f * std::sin(time * 3.0f);
+        next.material.baseColor = {0.3f, 0.2f, 0.6f, 1.0f};
+        next.material.emissive = sel ? nu::Vec4{0.6f, 1.1f, 2.4f, 1.0f}
+                                     : nu::Vec4{0.9f * pulse, 0.45f * pulse, 2.2f * pulse, 1.0f};
+        next.castShadow = false;
         scene.draws.push_back(next);
+        if (!editorView) {
+            scene.pointLights.push_back({arenaMap_.nextLevelPoint + nu::Vec3{0.0f, 1.0f, 0.0f}, 6.0f,
+                                         {0.55f, 0.3f, 1.0f}, 3.0f * pulse});
+        }
     }
 }
 
@@ -2010,9 +2105,9 @@ void GameApp::drawAggroRadii(nu::RenderScene& scene) {
         for (int s = 0; s < kSeg; ++s) {
             const float a0 = (static_cast<float>(s) / static_cast<float>(kSeg)) * 6.2831853f;
             const float a1 = (static_cast<float>(s + 1) / static_cast<float>(kSeg)) * 6.2831853f;
-            const nu::Vec3 p0{obj.position.x + std::cos(a0) * obj.aggroRadius, 0.08f,
+            const nu::Vec3 p0{obj.position.x + std::cos(a0) * obj.aggroRadius, 0.16f,
                               obj.position.z + std::sin(a0) * obj.aggroRadius};
-            const nu::Vec3 mid = (p0 + nu::Vec3{obj.position.x + std::cos(a1) * obj.aggroRadius, 0.08f,
+            const nu::Vec3 mid = (p0 + nu::Vec3{obj.position.x + std::cos(a1) * obj.aggroRadius, 0.16f,
                                                 obj.position.z + std::sin(a1) * obj.aggroRadius}) *
                                  0.5f;
             nu::DrawItem seg;
@@ -2026,20 +2121,60 @@ void GameApp::drawAggroRadii(nu::RenderScene& scene) {
     }
 }
 
+void GameApp::applySceneMood(nu::RenderScene& scene) const {
+    // Arena I, after the reference: a stagnant blue-grey dawn. The low sun never clears the wall
+    // (it backlights it from the vale side), mist swallows every edge of the world; warmth comes
+    // only from fire, embers and Scoriath himself.
+    scene.time = static_cast<float>(ImGui::GetTime());
+    constexpr nu::Vec3 kMist{0.085f, 0.1f, 0.118f};
+    scene.clearColor = {kMist, 1.0f};
+    scene.lightDir = {-0.38f, -0.42f, 0.82f};
+    scene.lightColor = {0.78f, 0.74f, 0.66f};
+    scene.lightWrap = 0.25f;
+    scene.ambientColor = {0.12f, 0.14f, 0.17f};
+    scene.ambientGroundColor = {0.05f, 0.05f, 0.055f};
+    scene.fogColor = kMist;
+    scene.fogDensity = 0.011f;
+    scene.fogHeightDensity = 0.035f;
+    scene.fogHeightFalloff = 0.5f;
+    scene.fogBaseHeight = 0.0f;
+    scene.fogMax = 1.0f;
+
+    scene.shadow.center = {0.0f, 0.0f, -2.0f};
+    scene.shadow.radius = 34.0f;
+    scene.shadow.strength = 0.85f;
+
+    scene.post.exposure = 1.05f;
+    scene.post.bloomIntensity = 0.7f;
+    scene.post.bloomThreshold = 1.0f;
+    scene.post.vignette = 0.3f;
+    scene.post.grain = 0.03f;
+    scene.post.saturation = 0.82f;
+    scene.post.contrast = 1.06f;
+    scene.post.lift = {0.004f, 0.006f, 0.009f}; // cold shadows
+    scene.post.gain = {1.0f, 1.0f, 1.02f};
+
+    // Static lights: vale windows, gate runes, the ink shore and the ink fall.
+    scene.pointLights.insert(scene.pointLights.end(), arena_.lights.begin(), arena_.lights.end());
+}
+
 void GameApp::onRender(float) {
     nu::RenderScene scene;
-    scene.clearColor = {0.18f, 0.19f, 0.22f, 1.0f};
-    scene.fogColor = {0.32f, 0.34f, 0.38f};
-    scene.fogDensity = 0.022f;
-    scene.lightDir = {-0.25f, -0.9f, -0.2f};
-    scene.lightColor = {1.35f, 1.05f, 0.75f};
-    scene.ambientColor = {0.10f, 0.11f, 0.14f};
-    scene.draws = staticDraws_;
-
-    if (urnProp_) {
-        for (const nu::Mat4& xf : urnTransforms_) {
-            urnProp_->appendDraws(scene.draws, xf, 0);
-        }
+    applySceneMood(scene);
+    scene.draws = arena_.draws;
+    {
+        // The gate sinks into the ground once the arena is cleared; its runes flare as it goes.
+        const float t = encounter_.gateOpen;
+        const float eased = t * t * (3.0f - 2.0f * t);
+        const nu::Mat4 sink = glm::translate(nu::Mat4{1.0f}, nu::Vec3{0.0f, -(arena_.gateHalfExtents.y * 2.0f + 0.2f) * eased, 0.0f});
+        nu::DrawItem gate = arena_.gate;
+        gate.transform = sink * gate.transform;
+        scene.draws.push_back(gate);
+        nu::DrawItem runes = arena_.gateRunes;
+        runes.transform = sink * runes.transform;
+        const float flare = 1.0f + 2.5f * std::sin(3.14159265f * t);
+        runes.material.emissive = runes.material.emissive * flare;
+        scene.draws.push_back(runes);
     }
 
     const bool editorView = screen_ == AppScreen::MapEditor;
@@ -2050,31 +2185,35 @@ void GameApp::onRender(float) {
 
     if (!editorView) {
         drawScorchZones(scene);
+        drawEncounterFx(scene);
         for (const ImpEnemy& imp : imps_) {
             if (!imp.alive) {
                 continue;
             }
             nu::DrawItem impDraw;
             impDraw.mesh = &impMesh_;
-            impDraw.transform = glm::translate(nu::Mat4{1.0f}, imp.position + nu::Vec3{0.0f, 0.9f, 0.0f});
+            const float rising = imp.riseTimer > 0.0f ? std::pow(imp.riseTimer / 0.7f, 1.5f) : 0.0f;
+            impDraw.transform =
+                glm::translate(nu::Mat4{1.0f}, imp.position + nu::Vec3{0.0f, 0.9f - 1.9f * rising, 0.0f});
             if (imp.windupFlashTimer > 0.0f) {
                 const float flash = imp.windupFlashTimer / kImpWindupFlashDuration;
                 impDraw.material.baseColor = {0.95f, 0.88f, 0.20f + 0.15f * flash, 1.0f};
-                impDraw.material.emissive = {1.6f * flash, 1.35f * flash, 0.15f * flash, 1.0f};
+                impDraw.material.emissive = {4.0f * flash, 3.4f * flash, 0.4f * flash, 1.0f};
             } else if (imp.hitFlashTimer > 0.0f) {
                 const float flash = imp.hitFlashTimer / kHitFlashDuration;
                 impDraw.material.baseColor = {0.95f, 0.55f + 0.35f * flash, 0.45f, 1.0f};
-                impDraw.material.emissive = {1.4f * flash, 0.45f * flash, 0.2f * flash, 1.0f};
+                impDraw.material.emissive = {3.0f * flash, 1.0f * flash, 0.4f * flash, 1.0f};
             } else if (!imp.burnStacks.empty()) {
                 impDraw.material.baseColor = {0.7f, 0.22f, 0.12f, 1.0f};
                 impDraw.material.emissive = {0.55f, 0.18f, 0.04f, 1.0f};
             } else if (imp.aggroed) {
-                impDraw.material.baseColor = {0.62f, 0.16f, 0.18f, 1.0f};
-                impDraw.material.emissive = {0.15f, 0.02f, 0.02f, 1.0f};
+                impDraw.material.baseColor = {0.42f, 0.08f, 0.12f, 1.0f};
+                impDraw.material.emissive = {0.3f, 0.03f, 0.05f, 1.0f};
             } else {
-                impDraw.material.baseColor = {0.55f, 0.18f, 0.22f, 1.0f};
+                impDraw.material.baseColor = {0.34f, 0.09f, 0.14f, 1.0f};
             }
             impDraw.material.roughness = 0.65f;
+            impDraw.material.rim = {0.55f, 0.62f, 0.7f, 0.45f}; // cold ink-wet silhouette
             scene.draws.push_back(impDraw);
         }
 
@@ -2086,11 +2225,14 @@ void GameApp::onRender(float) {
                 glm::translate(nu::Mat4{1.0f}, proj.position) * glm::scale(nu::Mat4{1.0f}, nu::Vec3{scale});
             if (proj.owner == ProjectileOwner::Player) {
                 shot.material.baseColor = {1.0f, 0.55f, 0.15f, 1.0f};
-                shot.material.emissive = {1.8f, 0.65f, 0.12f, 1.0f};
+                shot.material.emissive = {6.0f, 2.2f, 0.4f, 1.0f};
+                scene.pointLights.push_back({proj.position, 7.0f, {1.0f, 0.5f, 0.15f}, 5.0f});
             } else {
                 shot.material.baseColor = {0.35f, 0.85f, 0.28f, 1.0f};
-                shot.material.emissive = {0.25f, 1.1f, 0.2f, 1.0f};
+                shot.material.emissive = {0.8f, 3.5f, 0.6f, 1.0f};
+                scene.pointLights.push_back({proj.position, 5.0f, {0.35f, 1.0f, 0.3f}, 3.0f});
             }
+            shot.castShadow = false;
             scene.draws.push_back(shot);
         }
 
@@ -2100,8 +2242,10 @@ void GameApp::onRender(float) {
             nu::DrawItem spark;
             spark.mesh = &projectileMesh_;
             spark.transform = glm::translate(nu::Mat4{1.0f}, p.position) * glm::scale(nu::Mat4{1.0f}, nu::Vec3{sc});
-            spark.material.baseColor = {1.0f, 0.45f + 0.3f * (1.0f - t), 0.08f, 1.0f};
-            spark.material.emissive = {(1.0f - t) * 1.4f, (1.0f - t) * 0.4f, 0.05f, 1.0f};
+            spark.material.baseColor = {1.0f, 0.45f + 0.3f * (1.0f - t), 0.08f, 1.0f - t};
+            spark.material.emissive = {(1.0f - t) * 3.5f, (1.0f - t) * 1.0f, 0.1f, 1.0f};
+            spark.blend = nu::BlendMode::Additive;
+            spark.castShadow = false;
             scene.draws.push_back(spark);
         }
 
@@ -2115,22 +2259,23 @@ void GameApp::onRender(float) {
             nu::DrawItem arc;
             arc.mesh = &projectileMesh_;
             arc.transform = glm::translate(nu::Mat4{1.0f}, slash.position) * basis;
-            arc.material.baseColor = {0.95f, 0.85f, 0.55f, 1.0f};
-            arc.material.emissive = {(1.0f - t) * 1.2f, (1.0f - t) * 0.9f, (1.0f - t) * 0.3f, 1.0f};
+            arc.material.baseColor = {0.95f, 0.85f, 0.55f, 1.0f - t};
+            arc.material.emissive = {(1.0f - t) * 3.0f, (1.0f - t) * 2.2f, (1.0f - t) * 0.8f, 1.0f};
+            arc.blend = nu::BlendMode::Additive;
+            arc.castShadow = false;
             scene.draws.push_back(arc);
         }
     }
 
+    motes_.appendDraws(projectileMesh_, scene.draws);
+
     if (screen_ == AppScreen::Playing || screen_ == AppScreen::Paused || screen_ == AppScreen::Death ||
-        (screen_ == AppScreen::Settings && settingsReturn_ == AppScreen::Paused)) {
-        nu::DrawItem player;
-        player.mesh = &playerMesh_;
-        player.transform = glm::translate(nu::Mat4{1.0f}, character().position());
-        player.material.baseColor =
-            ultActive() ? nu::Vec4{0.95f, 0.45f, 0.18f, 1.0f} : nu::Vec4{0.72f, 0.28f, 0.22f, 1.0f};
-        player.material.emissive = ultActive() ? nu::Vec4{0.7f, 0.25f, 0.05f, 1.0f} : nu::Vec4{0.0f};
-        player.material.roughness = 0.7f;
-        scene.draws.push_back(player);
+        screen_ == AppScreen::Intro || (screen_ == AppScreen::Settings && settingsReturn_ == AppScreen::Paused)) {
+        drawPlayer(scene);
+        if (ultActive()) {
+            scene.pointLights.push_back({character().position() + nu::Vec3{0.0f, 1.0f, 0.0f}, 8.0f,
+                                         {1.0f, 0.45f, 0.12f}, 6.0f});
+        }
         drawBarrierAura(scene);
     }
 
@@ -2138,10 +2283,13 @@ void GameApp::onRender(float) {
     renderer().drawScene(camera(), scene);
 
     imgui().beginFrame();
+    updateScreenTransition();
     switch (screen_) {
     case AppScreen::MainMenu:
         drawMainMenu();
-        drawFpsCounter();
+        break;
+    case AppScreen::Intro:
+        drawIntroOverlay();
         break;
     case AppScreen::Playing:
         drawGameplayHud();
@@ -2159,13 +2307,16 @@ void GameApp::onRender(float) {
             drawGameplayHud();
         }
         drawSettingsMenu();
-        drawFpsCounter();
         break;
     case AppScreen::MapEditor:
         drawMapEditorUi();
-        drawFpsCounter();
         break;
     }
+    // Any ImGui widget click (menus, settings, skill tree, editor) ticks.
+    if (ImGui::IsMouseClicked(ImGuiMouseButton_Left) && ImGui::IsAnyItemHovered()) {
+        sounds_.play(Sfx::UiClick);
+    }
+    ui::drawScreenFade(screenFade_);
 
     renderer().endFrame([this](VkCommandBuffer cmd) { imgui().endFrame(cmd); });
 }

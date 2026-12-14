@@ -11,8 +11,12 @@
 #include "nu/scene/world.hpp"
 #include "nu/ui/imgui_layer.hpp"
 
+#include <filesystem>
 #include <memory>
+#include <optional>
 #include <string>
+#include <string_view>
+#include <vector>
 
 namespace nu {
 
@@ -32,9 +36,13 @@ public:
     Application(const Application&) = delete;
     Application& operator=(const Application&) = delete;
 
-    int run();
+    /// Recognized engine flags: `--screenshot <png>` with `--screenshot-after <seconds>`
+    /// captures one frame and then quits (for automated visual checks).
+    int run(int argc = 0, char** argv = nullptr);
 
 protected:
+    /// Called before the player's character controller is created (capsule size, speed).
+    virtual void configureCharacter(CharacterDesc& /*desc*/) {}
     virtual void onInit() {}
     virtual void onShutdown() {}
     virtual void onFixedUpdate(float dt);
@@ -44,6 +52,11 @@ protected:
     virtual void onEscapePressed();
 
     void requestQuit() { running_ = false; }
+
+    /// Command-line arguments (excluding the executable path).
+    [[nodiscard]] const std::vector<std::string>& args() const { return args_; }
+    /// Value following `name` (e.g. "--start"), if present.
+    [[nodiscard]] std::optional<std::string> argValue(std::string_view name) const;
 
     Window& window() { return *window_; }
     Input& input() { return *input_; }
@@ -64,6 +77,7 @@ private:
     void initSystems();
     void shutdownSystems();
     void processEvents();
+    void updateScreenshots(float frameDt);
 
     ApplicationDesc desc_;
     bool running_ = false;
@@ -78,6 +92,12 @@ private:
     std::unique_ptr<AudioEngine> audio_;
     Camera camera_;
     Clock clock_;
+
+    std::vector<std::string> args_;
+    std::optional<std::filesystem::path> autoShotPath_;
+    float autoShotAfter_ = 2.0f;
+    float elapsed_ = 0.0f;
+    bool autoShotRequested_ = false;
 };
 
 } // namespace nu

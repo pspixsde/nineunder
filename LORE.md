@@ -26,6 +26,8 @@ The world resembles **medieval times** in broad strokes, but sits on its **own m
 
 ---
 
+
+
 ## The Dread Pit
 
 **The Dread Pit** is this setting’s answer to **hell or purgatory**: a prison of suffering and broken minds.
@@ -44,6 +46,8 @@ The Dread Pit is currently conceived as **nine arenas**. Details are still in pr
 
 One side of the platform forms a distinct shore against the river **Inkin** (also known as **Sinner Man's River**): a vast body of **Ink** so wide that the opposite bank is entirely invisible. Even the most hardened, ancient denizens of the Pit feel an absolute, paralyzing terror at the thought of entering it.
 
+**The Ferryman** carries every fresh mortal soul across Inkin to the shore of Arena I. From there, moving on to the other arenas, by sin and by person, is easy: it is part of how the Dread Pit is built. **The river is the obstacle**, and only the Ferryman crosses it. Nobody in the Pit knows what he is, and nobody has seen him leave the boat.
+
 On the **opposite side** of the floating arena lies **Sun-Glint Vale**. It is a green, beautiful valley with fresh grass and a bright sky — separated from the main arena by a thick, layered wall of cobblestone, brick, and something that resembles bone. Small openings in the wall are barred like windows; through them the vale seems as distant as a dream, yet enough of its beauty shows through. In the middle of the wall stands a great closed **gate** that no one can pass. The far end of the valley is not visible; it is the closest thing to heaven that residents of the Pit can ever see.
 
 Rumors and half-seen visions suggest **unbaptized infants drifting overhead** (TBD: whether this is literal, symbolic, or both).
@@ -52,11 +56,11 @@ Rumors and half-seen visions suggest **unbaptized infants drifting overhead** (T
 
 This is the game’s **start location**: relatively small, suited to onboarding and early orientation (tutorial and preparation beats TBD).
 
-**Vareth and the gate** — As the protagonist arrives in the Pit, they hear a voice and recognize it almost immediately: **Vareth**. In the world of the living, Vareth is treated like a children’s boogeyman. Myth says he was the **first sinner**, one whose crimes — often tied to dark magic — were so severe that the universe did not wait for death: he was dragged into the Pit **alive**.
+**Vareth and the gate** — As the protagonist arrives in the Pit, they hear a voice and recognize it almost immediately: **Vareth**. For Scoriath the recognition runs the other way: Vareth knows **an exile of the Fourth** the moment one crawls out of the river, and he does not seem surprised. In the world of the living, Vareth is treated like a children’s boogeyman. Myth says he was the **first sinner**, one whose crimes — often tied to dark magic — were so severe that the universe did not wait for death: he was dragged into the Pit **alive**.
 
 In the Pit, he is real and present, and his reputation is contradictory. The protagonist does not know whether he serves the Pit, governs part of it, or suffers under it like everyone else. They only know one thing with certainty: **something is wrong about their arrival**, and Vareth is tied to it.
 
-When the arena is **cleared of all its enemies**, Vareth opens the gate. Crossing it, the vale dissolves like a mirage into an empty continuation of the arena’s ground — a narrow path that leads to what seems like a cliff. **Ink** pours down from within the ground like a waterfall, as vast and dreadful as Inkin itself. The protagonist must endure the liquid, fight the fear, and pass through it to reach the next arena: weakened, but alive.
+When the arena is **cleared of all its enemies**, Vareth opens the gate. To Scoriath he says only: *“Go on, exile. I counted every one.”* He counts the Imps the way he once counted the centuries Scoriath spent in the river. Crossing it, the vale dissolves like a mirage into an empty continuation of the arena’s ground — a narrow path that leads to what seems like a cliff. **Ink** pours down from within the ground like a waterfall, as vast and dreadful as Inkin itself. The protagonist must endure the liquid, fight the fear, and pass through it to reach the next arena: weakened, but alive.
 
 #### 2. Arena II — Obsession and Madness
 
@@ -66,7 +70,13 @@ In gameplay terms, this wind manifests as a roaming hazard: a literal moving for
 
 Visual tone: mostly dark, with muted palettes and sickly organic textures — brown-white brain-like mass, rot, and damp flesh.
 
+#### 4. Arena IV — (name TBD)
+
+Scoriath's old arena, and the one that banished him. Its **ruler** (name TBD) judged him too destructive for the arena to function, and sentenced him to drift in Inkin forever. Arena IV is where his revenge is aimed. *(Atmosphere, rules and the ruler: to expand.)*
+
 ---
+
+
 
 ## Characters
 
@@ -96,7 +106,32 @@ He **collapsed** over their bodies and **died**.
 
 **From here, the game begins.**
 
+### Scoriath — the Exile of the Fourth
+
+**Summary** — Scoriath was **never human**. He was a **high-ranking member of Arena IV**, until his **madness** and his **uncontrollable drive to destroy** began to break the arena's own workings. Its ruler banished him, and not to some lesser arena: into **Inkin itself**, to drift forever, **weakened, trapped and in pain**. Over **centuries** he **melted and tore himself apart** to get out. He finally woke on the **shore of Arena I** with only a **fraction** of his old power. Not for long.
+
+**Backstory**
+
+In **Arena IV** Scoriath stood near the top. What he was there (keeper, torturer, general) is for the arena's own chapter to tell. What the Pit remembers is that he was **too much**: he did not torment the damned so much as **unmake** them, and everything around them. Walls, wardens and the arena's own order went down with them. A place built to keep suffering going **cannot afford** a thing that ends it.
+
+So the **ruler of Arena IV** chose his punishment with care. Sending a soul *onward* through the Pit is easy. Every fresh soul that crosses **Inkin** drifts from Arena I to wherever its sin belongs, and the Pit is built to let it. **The river is the only real obstacle.** So the ruler put Scoriath **in the river**: not across it, not under it, but adrift in it, forever. Inkin saps strength and fills the mind with dread. A lesser being would have dissolved. Scoriath **floated**: **weakened**, **trapped**, **in pain**, unable to reach either bank.
+
+He did not dissolve. He **raged**. His fury ran so hot that he **began to melt**, his own body burning away and **tearing itself apart** to slip the river's hold. For **centuries** he burned himself down, piece by piece, while the Ferryman's boat passed him by on its crossings.
+
+**After** — One stagnant dawn, he **woke on the shore of Arena I**. He was **permanently weakened**, a fraction of what he was, a body of **cooling slag** held together by the fire still running in its cracks. But he was **out**. The game begins there: he grows stronger **arena by arena**, reaches **Arena IV** for his **revenge**, then keeps going through the Pit on a drive that is **reignited** and far more deadly and destructive than it ever was.
+
+**How he fights** — Everything he has is something the river did not take:
+
+- **Slag** torn from his own body and flung, still molten (fireball).
+- **Claws** of cooled rock, raked through whatever is close (ember slash).
+- An **obsidian crust** hardening over him, the same shell that kept him whole in Inkin (barrier).
+- **The Fourth's Shape**: for a few moments his old self from Arena IV **flares back** through the cracks, horned and enormous (ultimate). Every time it fades, a little more of it stays.
+
+**Threads** *(proposals, edit freely)* — Scoriath and the Undead Hunter **never met**. But the night Scoriath surfaced, the Ferryman's boat came to the shore of Arena I **empty**, and the soul it should have carried, a hunter half-dead before he ever died, arrived **another way**. **Vareth** was watching the shore that night, and **he seems to know them both**.
+
 ---
+
+
 
 ## Enemy types
 
@@ -105,40 +140,29 @@ He **collapsed** over their bodies and **died**.
 
 ---
 
+
+
 ## Items and artifacts
 
 Gear and consumables in play tie into **rarity**, **curses**, and **“pure”** vs **dark** rumor. Below are the items currently in the game — add a short lore line under each name when you are ready.
 
-### Armor
-
-- **Iron Armor** —
-- **Barbed Tunic** —
-- **Runic Shell** —
-
-### Amulet
-
-- **?** —
-
-### Ring
-
-- **Hollow Ring** —
-
-### Consumables (vials)
-
-- **Vial of Pure Blood** —
-- **Vial of Cordial Manic** —
-- **Vial of Raw Spirit** —
-
 ---
+
+
 
 ## Locations
 
 - **Regions and landmarks** — To expand alongside maps and campaign beats.
 - **Sun-Glint Vale** — A mirage-heaven visible through the arena wall; see Arena I.
+- **Inkin (Sinner Man's River)** — The river of Ink between the living and Arena I. The Ferryman carries souls across; Scoriath drifted in it for centuries.
+- **Sallow Reach** — Bad ground at the edge of the Undead Hunter's woods; the black boar was seen there.
 - **Old Casket** — Gameplay anchor; narrative significance TBD.
 
 ---
 
+
+
 ## Miscellaneous
 
 - Quotes, prophecies, and cutscene beats: add as the narrative grows.
+

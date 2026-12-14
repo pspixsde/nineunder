@@ -112,6 +112,7 @@ endfunction()
 # ---------------------------------------------------------------------------
 # Subdirs
 # ---------------------------------------------------------------------------
+add_subdirectory(shaders)
 add_subdirectory(engine)
 add_subdirectory(game)
 

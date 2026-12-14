@@ -1,12 +1,30 @@
 add_executable(NineUnder
     src/main.cpp
     src/game_app.cpp
+    src/arena_dressing.cpp
     src/arena_greybox.cpp
     src/map_data.cpp
+    src/props.cpp
+    src/ambient_fx.cpp
+    src/game_encounter.cpp
+    src/game_audio.cpp
+    src/game_player.cpp
+    src/player_animator.cpp
+    src/sound_bank.cpp
+    src/ui/theme.cpp
+    src/ui/hud.cpp
+    src/ui/menus.cpp
 )
 
 target_include_directories(NineUnder PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
 target_link_libraries(NineUnder PRIVATE nu::engine)
+
+# Non-release builds read/write authored data (e.g. the map editor's arena JSON) in the
+# source tree, so edits survive the POST_BUILD staging copy that overwrites data/.
+target_compile_definitions(NineUnder PRIVATE
+    NU_GAME_ASSET_SOURCE_DIR="${NU_ASSET_SOURCE_DIR}"
+    NU_GAME_EDIT_SOURCE_ASSETS=$<IF:$<CONFIG:Release>,0,1>
+)
 
 if(MSVC)
     target_compile_options(NineUnder PRIVATE /W4)
@@ -18,3 +36,20 @@ set_target_properties(NineUnder PROPERTIES
 )
 
 nu_stage_runtime_data(NineUnder)
+
+# Re-stage shaders on every build so shader-only edits reach the exe dir (and hot reload).
+add_custom_target(NineUnderStageShaders ALL
+    COMMAND ${CMAKE_COMMAND} -E copy_directory ${NU_SHADER_SOURCE_DIR} $<TARGET_FILE_DIR:NineUnder>/shaders
+    COMMENT "Staging shaders for NineUnder"
+)
+add_dependencies(NineUnderStageShaders NineUnder)
+
+# Same for sounds: dropping a file into assets/audio reaches data/audio on the next build.
+add_custom_target(NineUnderStageAudio ALL
+    COMMAND ${CMAKE_COMMAND} -E copy_directory ${NU_ASSET_SOURCE_DIR}/audio $<TARGET_FILE_DIR:NineUnder>/data/audio
+    COMMENT "Staging audio for NineUnder"
+)
+add_dependencies(NineUnderStageAudio NineUnder)
+if(TARGET nu_shaders)
+    add_dependencies(NineUnder nu_shaders)
+endif()

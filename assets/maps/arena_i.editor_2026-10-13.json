@@ -1,0 +1,19 @@
+{
+  "version": 2,
+  "spawn": [-4.285, 2, -2.273],
+  "nextLevel": [0, 0.05, -46.8],
+  "objects": [
+    {"type": "imp", "pos": [23.4, 0, 18.2], "aggroRadius": 16, "radius": 1.5},
+    {"type": "inkPool", "pos": [0.628, 0.05, -0.007], "aggroRadius": 16, "radius": 2.08},
+    {"type": "inkPool", "pos": [-13, 0.05, 2.6], "aggroRadius": 16, "radius": 1.95},
+    {"type": "inkPool", "pos": [10.4, 0.05, -10.4], "aggroRadius": 16, "radius": 1.95},
+    {"type": "ruin", "pos": [-8.774, 0.5, 11.152], "aggroRadius": 16, "radius": 1},
+    {"type": "ruin", "pos": [13, 0.5, -5.2], "aggroRadius": 16, "radius": 1},
+    {"type": "ruin", "pos": [-18.2, 0.5, -13], "aggroRadius": 16, "radius": 1},
+    {"type": "ruin", "pos": [12.298, 0.5, 13.143], "aggroRadius": 16, "radius": 1},
+    {"type": "ruin", "pos": [-3.9, 0.5, -20.8], "aggroRadius": 16, "radius": 1},
+    {"type": "ruin", "pos": [20.8, 0.5, 10.4], "aggroRadius": 16, "radius": 1},
+    {"type": "imp", "pos": [-9.296, 0, 31.737], "aggroRadius": 16, "radius": 1.5}
+  ],
+  "waves": [3, 4]
+}

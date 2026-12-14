@@ -1,9 +1,18 @@
 #pragma once
 
+#include "ambient_fx.hpp"
+#include "arena_greybox.hpp"
 #include "map_data.hpp"
+#include "player_animator.hpp"
+#include "player_body.hpp"
+#include "props.hpp"
+#include "settings.hpp"
+#include "sound_bank.hpp"
+#include "ui/hud.hpp"
 #include "nu/application.hpp"
 #include "nu/assets/asset_hot_reload.hpp"
 #include "nu/assets/model_asset.hpp"
+#include "nu/physics/physics_world.hpp"
 #include "nu/render/mesh.hpp"
 #include "nu/render/vulkan_device.hpp"
 
@@ -16,17 +25,12 @@ namespace nine {
 
 enum class AppScreen {
     MainMenu,
+    Intro, ///< Waking on the shore of Inkin (new runs only; retries skip it).
     Playing,
     Paused,
     Death,
     Settings,
     MapEditor
-};
-
-enum class SettingsTab {
-    General,
-    Audio,
-    Credits
 };
 
 enum class ProjectileOwner {
@@ -57,7 +61,33 @@ struct ImpEnemy {
     float scorchDpsAccum = 0.0f;
     float burnDpsAccum = 0.0f;
     ImpAiState ai = ImpAiState::Roam;
+    float riseTimer = 0.0f; ///< > 0 while climbing out of an ink pool (inactive, untouchable)
     std::vector<float> burnStacks{};
+};
+
+enum class EncounterPhase {
+    Fighting,    ///< Imps of the current wave are alive (or about to be checked)
+    InkStirring, ///< Between waves: the next wave is telegraphed in the ink pools
+    Cleared      ///< All waves dead; the gate sinks and the path opens
+};
+
+/// One Imp about to climb out of an ink pool.
+struct InkRise {
+    nu::Vec3 position{};
+    float delay = 0.0f; ///< Until the Imp emerges
+    float total = 0.0f; ///< Full telegraph length (drives the VFX)
+};
+
+struct EncounterState {
+    EncounterPhase phase = EncounterPhase::Fighting;
+    int wave = 0; ///< 0-based; wave 0 is the Imps placed in the map
+    float phaseTimer = 0.0f;
+    std::vector<InkRise> rising;
+    float gateOpen = 0.0f; ///< 0 closed .. 1 fully sunk
+    float bannerTimer = 0.0f;
+    float bannerDuration = 1.0f;
+    const char* banner = nullptr;
+    char bannerSub[64]{};
 };
 
 struct Projectile {
@@ -133,13 +163,6 @@ struct SkillTreeState {
     bool majorBarrierNova = false;
 };
 
-struct GameSettings {
-    float mouseSensitivity = 1.0f;
-    bool showDamageNumbers = true;
-    float masterVolume = 1.0f;
-    float guiScale = 1.5f;
-};
-
 struct UiIcon {
     nu::AllocatedImage image{};
     VkDescriptorSet descriptor = VK_NULL_HANDLE;
@@ -150,6 +173,7 @@ public:
     GameApp();
 
 protected:
+    void configureCharacter(nu::CharacterDesc& desc) override;
     void onInit() override;
     void onShutdown() override;
     void onFixedUpdate(float dt) override;
@@ -159,23 +183,55 @@ protected:
 
 private:
     void buildArenaOne();
-    void applyMapCollisions();
+    void rebuildMapCollisions();
     void tryLoadUrns();
+    void loadEnvModels();
+    [[nodiscard]] SceneryMeshes sceneryMeshes() const;
     void setupHotReload();
     void loadAbilityIcons();
     void destroyAbilityIcons();
     void applySettings();
+    void applyVolumes();
+    // Audio (sound events, loops, listener, footsteps)
+    [[nodiscard]] std::filesystem::path audioRoot() const;
+    void rescanSounds();
+    void restartWorldLoops();
+    void updateAudio(float dt);
+    void updateFootsteps();
+    // Player model (player_animator.hpp)
+    [[nodiscard]] PlayerAnimInput playerAnimInput();
+    void updatePlayerAnimation(float dt);
+    void drawPlayer(nu::RenderScene& scene);
     void openSettings(AppScreen returnScreen);
     void closeSettings();
     void enterMainMenu();
     void enterMapEditor();
     void leaveMapEditor(bool save);
     void startPlay();
+    void startIntro();
+    void updateIntro(float dt);
+    void finishIntro();
+    void drawIntroOverlay();
+    /// Ember-crack brightness for Scoriath (multiplies his emissive map): breathing, flares, low-HP dim.
+    [[nodiscard]] float emberScale() const;
     void pauseGame();
     void resumeGame();
     void killPlayer();
     void resetEncounter();
     void syncImpsFromMap();
+    // Encounter (game_encounter.cpp)
+    void resetEncounterState();
+    void updateEncounter(float dt);
+    void scheduleInkRises();
+    void spawnRisenImp(const nu::Vec3& position);
+    void setGateClosed(bool closed);
+    void showBanner(const char* title, const char* sub, float seconds);
+    void keepImpOnGround(ImpEnemy& imp);
+    void devClearArena();
+    void drawEncounterFx(nu::RenderScene& scene);
+    [[nodiscard]] int waveCount() const;
+    [[nodiscard]] bool exitOpen() const;
+    [[nodiscard]] nu::Vec3 dashDestination(const nu::Vec3& start, const nu::Vec3& dir) const;
     void killImp(ImpEnemy& imp);
     void pickImpRoamTarget(ImpEnemy& imp);
     void tryFireProjectile();
@@ -212,21 +268,15 @@ private:
     void drawSettingsMenu();
     void drawMapEditorUi();
     void drawGameplayHud();
-    void drawFpsCounter();
-    void drawPlayerHpBar();
-    void drawAmmoPips();
-    void drawAbilitySlots();
-    void drawCrosshair();
-    void drawImpHpBars();
-    void drawDamageNumbers();
-    void drawDamageVignette();
-    void drawCurrencyPanel();
-    void drawSkillTreeButton();
+    [[nodiscard]] ui::HudModel buildHudModel();
     void drawSkillTreePanel();
+    void updateMenuCamera(float dt);
+    void updateScreenTransition();
     void drawBarrierAura(nu::RenderScene& scene);
     void drawScorchZones(nu::RenderScene& scene);
     void drawMapObjects(nu::RenderScene& scene, bool editorView);
     void drawAggroRadii(nu::RenderScene& scene);
+    void applySceneMood(nu::RenderScene& scene) const;
 
     [[nodiscard]] bool isSimulating() const;
     [[nodiscard]] bool barrierActive() const;
@@ -253,18 +303,39 @@ private:
     bool editorDragging_ = false;
     MapObjectKind editorPlaceKind_ = MapObjectKind::Imp;
 
-    nu::GpuMesh floorMesh_{};
+    ArenaMeshes arenaMeshes_{};
+    nu::GpuMesh flutedMesh_{};
     nu::GpuMesh cubeMesh_{};
+    nu::GpuMesh cylinderMesh_{};
+    nu::GpuMesh taperMesh_{};
+    nu::GpuMesh bowlMesh_{};
     nu::GpuMesh playerMesh_{};
-    nu::GpuMesh wallMesh_{};
     nu::GpuMesh impMesh_{};
     nu::GpuMesh projectileMesh_{};
-    std::vector<nu::DrawItem> staticDraws_;
+    ArenaGreybox arena_{};
     bool meshesReady_ = false;
 
     std::optional<nu::ModelAsset> urnProp_;
-    std::vector<nu::Mat4> urnTransforms_;
+    PlayerAnimator playerAnim_; ///< Scoriath; falls back to the capsule if the model is missing.
+    /// Optional authored / CC0 replacements for prop stand-ins (models/env/<kind>.glb).
+    std::array<std::optional<nu::ModelAsset>, static_cast<size_t>(MapObjectKind::Count)> envModels_{};
     nu::AssetHotReload hotReload_;
+
+    std::vector<nu::PhysicsBodyId> mapBodies_;
+    std::vector<Obstacle> obstacles_;
+    nu::PhysicsBodyId gateBody_{};
+    EncounterState encounter_{};
+    AmbientMotes motes_;
+
+    SoundBank sounds_;
+    nu::SoundHandle ambienceLoop_ = 0;
+    nu::SoundHandle musicLoop_ = 0;
+    Loop musicPlaying_ = Loop::Count;
+    nu::SoundHandle ultLoop_ = 0;
+    std::vector<nu::SoundHandle> worldLoops_; // braziers, ink pools
+    nu::Vec3 lastStepPos_{0.0f};
+    float stepDistance_ = 0.0f;
+    float hurtSoundCooldown_ = 0.0f;
 
     std::array<UiIcon, 4> abilityIcons_{};
 
@@ -280,6 +351,15 @@ private:
     std::vector<MeleeSlashVfx> meleeVfx_;
     std::vector<DamageNumber> damageNumbers_;
     std::mt19937 rng_{std::random_device{}()};
+
+    // Presentation-only state (UI animation, transitions, menu camera).
+    ui::Hud hud_;
+    float hitMarker_ = 0.0f;
+    float menuTime_ = 0.0f;
+    float screenTime_ = 0.0f;
+    float introTime_ = 0.0f;
+    float screenFade_ = 0.0f;
+    AppScreen lastScreen_ = AppScreen::MainMenu;
 };
 
 } // namespace nine

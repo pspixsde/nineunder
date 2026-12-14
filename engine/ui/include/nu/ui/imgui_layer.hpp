@@ -2,8 +2,14 @@
 
 #include "nu/render/renderer.hpp"
 
+#include <filesystem>
+#include <string>
+#include <string_view>
+#include <unordered_map>
+
 struct SDL_Window;
 union SDL_Event;
+struct ImFont;
 
 namespace nu {
 
@@ -18,8 +24,15 @@ public:
 
     [[nodiscard]] bool ready() const { return ready_; }
 
+    /// Load a TTF/OTF into the shared atlas under `key`. Glyphs rasterize on demand at any
+    /// size (imgui >= 1.92), so one entry per face is enough. Returns null if loading fails.
+    ImFont* addFont(const std::string& key, const std::filesystem::path& file, bool makeDefault = false);
+    /// Font registered under `key`, or the current default font when missing.
+    [[nodiscard]] ImFont* font(std::string_view key) const;
+
 private:
     bool ready_ = false;
+    std::unordered_map<std::string, ImFont*> fonts_;
     Renderer* renderer_ = nullptr;
     VkDescriptorPool imguiPool_ = VK_NULL_HANDLE;
 };

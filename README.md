@@ -46,11 +46,24 @@ Then open **x64 Native Tools Command Prompt for VS 2022** (or VS Developer Power
 $env:VCPKG_ROOT = "C:\dev\vcpkg"
 ```
 
-Prebuilt SPIR-V lives in `shaders/*.spv`. Rebuild with `.\tools\compile_shaders.ps1`.
+Shaders are written in Slang (`shaders/*.slang`) and compiled to SPIR-V by the CMake build when
+`slangc` is found (Vulkan SDK 1.3.296+). The committed `shaders/*.spv` are a fallback for machines
+without it; `.\tools\compile_shaders.ps1` rebuilds them by hand.
 
-## Build
+## Build and run
 
-Run from a **VS x64 developer shell**:
+From the repo root, in any PowerShell window:
+
+```powershell
+.\scripts\run.ps1                 # builds what changed (dev preset), then starts the game
+.\scripts\run.ps1 --start play    # extra arguments go to the game (here: skip the menu)
+.\scripts\run.ps1 -NoBuild        # start the last build without building
+```
+
+In VS Code: **Terminal → Run Task → Run Nine Under**.
+
+The script enters the Visual Studio x64 environment itself. To do the same by hand, run from a
+**VS x64 developer shell**:
 
 ```powershell
 $env:VCPKG_ROOT = "C:\dev\vcpkg"   # if not set permanently

@@ -1,0 +1,84 @@
+#pragma once
+
+#include "nu/audio/audio_engine.hpp"
+
+#include <array>
+#include <cstdint>
+#include <filesystem>
+#include <random>
+#include <string>
+#include <vector>
+
+namespace nine {
+
+/// One-shot sound events. File names live in sound_bank.cpp (and docs/AUDIO.md).
+enum class Sfx : std::uint8_t {
+    FireballCast,
+    FireballHit,
+    SlashSwing,
+    SlashHit,
+    Dash,
+    BarrierUp,
+    BarrierHit,
+    BarrierBreak,
+    BarrierNova,
+    UltStart,
+    Reload,
+    ReloadDone,
+    EmptyClick,
+    Step,
+    StepInk,
+    PlayerHurt,
+    PlayerDeath,
+    ImpWindup,
+    ImpSpit,
+    ImpDeath,
+    InkRise,
+    WaveStir,
+    GateOpen,
+    UiClick,
+    SkillUnlock,
+    Count
+};
+
+/// Looping beds.
+enum class Loop : std::uint8_t {
+    ArenaAmbience,
+    Brazier,
+    InkPool,
+    UltBurn,
+    MenuMusic,
+    ArenaMusic,
+    Count
+};
+
+/// Maps game events to files under audio/, with variants (`name.ogg`, `name_01.ogg`, …),
+/// random pitch, no immediate repeat of a variant, and placeholder fallbacks.
+class SoundBank {
+public:
+    /// (Re)scan `audioRoot` (the folder holding sfx/, amb/, music/). Cheap; call again to pick
+    /// up newly dropped files.
+    void scan(nu::AudioEngine& audio, const std::filesystem::path& audioRoot);
+
+    void play(Sfx sfx, float volumeScale = 1.0f);
+    void playAt(Sfx sfx, const nu::Vec3& position, float volumeScale = 1.0f);
+    /// Starts a loop; 0 if the loop has no file. `position` makes it spatial.
+    nu::SoundHandle startLoop(Loop loop, float fadeInSeconds, const nu::Vec3* position = nullptr);
+
+    [[nodiscard]] bool has(Sfx sfx) const;
+    [[nodiscard]] bool has(Loop loop) const;
+    /// e.g. "12/25 sound events, 1/6 loops have their own files".
+    [[nodiscard]] std::string summary() const;
+
+private:
+    void playImpl(Sfx sfx, bool spatial, const nu::Vec3& position, float volumeScale);
+
+    nu::AudioEngine* audio_ = nullptr;
+    std::array<std::vector<std::filesystem::path>, static_cast<size_t>(Sfx::Count)> sfxFiles_{};
+    std::array<bool, static_cast<size_t>(Sfx::Count)> sfxIsFallback_{};
+    std::array<int, static_cast<size_t>(Sfx::Count)> lastVariant_{};
+    std::array<std::vector<std::filesystem::path>, static_cast<size_t>(Loop::Count)> loopFiles_{};
+    std::mt19937 rng_{std::random_device{}()};
+};
+
+} // namespace nine

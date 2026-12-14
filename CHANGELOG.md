@@ -6,6 +6,166 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- One command builds and starts the game: `.\scripts\run.ps1` (enters the VS x64 dev shell
+  itself; `-NoBuild`, `-BuildOnly`, `-Preset`, extra arguments go to the game). VS Code task
+  "Run Nine Under".
+- A new run opens with Scoriath waking on the shore of Inkin: the camera drifts in low over
+  the water and the mist to his shoulder while his cracks reignite, then the arena banner
+  and control. No music until then. Space / E / click / Esc skips; Retry skips it. Dev flag
+  `--start intro`.
+- Arena I outskirts: the land runs on into the fog on the east, west and north, with ruin
+  silhouettes (column groups, fallen entablatures) standing in the mist; Inkin covers the
+  south to the horizon, its far bank never seen. Broken steps lead from the spawn down into
+  the water, beside a collapsed slab pier and the Ferryman's leaning mooring posts. The vale
+  wall runs on past the island in both directions.
+- Flagstone paving over the courtyard (irregular slabs, mud gaps, missing stones) with rain
+  puddles in the sunken hollows.
+- Water shading for Inkin, ink pools and puddles: drifting ripples and a fresnel
+  reflection of the mist with a faint sun glint (`kMapWater` material flag).
+- Engine: `Application::configureCharacter` (game sets the capsule), `Camera::setPivot`
+  (over-the-shoulder look-at point) and `Camera::setFovY`; materials carry an emissive-map
+  scale (read from glTF `emissiveFactor` × `KHR_materials_emissive_strength`) and ORM
+  roughness / metallic / occlusion are now used in full.
+
+- Dark-gothic UI theme: Cinzel / Cinzel Decorative / Inter fonts (OFL) replace the pixel
+  font, so text is sharp at every interface scale.
+- Main menu over a slowly orbiting view of the arena, with drifting embers and an ember-lit
+  title; the Map Editor entry moves to a small corner link.
+- New HUD: ornate HP bar with a trailing damage "chip" and low-HP pulse, barrier absorb bar,
+  ember-diamond ammo, framed ability slots with radial cooldown sweep, seconds remaining,
+  key badges and a "ready" flash; currency chips; "Imps remain" objective line; hit-marker
+  crosshair that blooms while firing; enemy bars only when an Imp is aggroed or hurt, with a
+  gold flash during its spit wind-up; outlined damage numbers that pop (DoT ticks smaller).
+- Death screen ("You Fell", red fade, Rise Again / Main Menu), framed pause and settings
+  panels, restyled skill tree with hover descriptions; 0.35 s fades between scenes.
+- **F12** saves a screenshot to `screenshots/`. Dev flags: `--start <play|pause|death|settings|skills|editor>`,
+  `--screenshot <png> --screenshot-after <sec>` (captures one frame, then quits).
+- HDR rendering with post-processing: bloom, ACES tonemapping, exposure, colour grade
+  (lift / gain / saturation / contrast), vignette and film grain.
+- Directional shadows (2048² map fitted to the arena, 3×3 PCF), up to 32 point lights,
+  hemisphere ambient, fresnel rim light and height fog.
+- Additive and alpha-blended draws (sorted back-to-front) for VFX.
+- Arena I relit as the Dread Pit: cold moonlit key light, violet void and low ink mist;
+  ink pools and the ink shore glow and light their surroundings; fireballs, Imp spit, scorch
+  zones, the barrier and the ultimate cast light; trail sparks and melee slashes glow
+  additively; the barrier is a glowing ember shell; ember rune band on the gate; the player
+  and Imps get ember / ink-violet rim light so they read against the dark ground. Gameplay
+  and colliders are unchanged.
+
+- Arena I encounter loop: the Imps placed in the map are wave 1; when they die the ink
+  stirs, and the next wave climbs out of the ink pools after a short telegraph (bubbling
+  violet column, light, sound). Risen Imps are untouchable while emerging and come out
+  already hunting. When the last wave dies the gate sinks, its runes flare, and the path to
+  the ink fall opens; the next-level marker only works after that. Waves are authored per
+  map (`"waves"` in the map JSON, editable in the Map Editor); Arena I ships with 3 / 3 / 4.
+- HUD: objective reads `WAVE n/N · IMPS k`, then "THE INK STIRS" between waves and "THE
+  GATE STANDS OPEN" after the clear; large centred banners announce the arena, each new
+  wave, and the gate opening (with Vareth's line).
+- Arena set dressing: pillars (whole / broken / stump), arches, braziers (flickering light
+  and rising embers), bone piles, urns and cages, all with colliders. Placeable in the Map
+  Editor with yaw / scale / variant; drop a `models/env/<kind>.glb` to replace a stand-in.
+- Drifting ash over the whole arena.
+- Dev flag `--start cleared` (arena already cleared, gate opening).
+- Sound for the whole kit and arena: fireball cast / hit, hook swing / hit, dash, barrier up /
+  absorb / break, nova, ultimate roar and burn loop, reload, dry-fire click, footsteps (ash and
+  ink), hurt, death, Imp spit wind-up / spit / death, Imps rising from the ink, the next wave
+  stirring, the gate opening, UI clicks, skill unlock; an arena ambience bed and crackling
+  braziers / bubbling ink pools you hear by position. Sounds are CC0 (Kenney) footsteps, clicks
+  and latches plus effects generated with ElevenLabs; list and prompts in `docs/AUDIO.md`.
+- Settings → Audio: separate Effects, Ambience and Music sliders under Master.
+- Maddoc Ashgrave has a body: a hooded, ash-skinned pyre-keeper with ember eyes replaces the
+  capsule. He idles, runs with a directional blend (forward, strafes, backpedal) whose pace
+  follows his speed, and turns smoothly to face your aim. Every ability is acted out: cast,
+  hook slash, a dodge in the dash direction, barrier guard, an arms-up roar for the ultimate,
+  coal reload (paced to the reload time), flinch when hurt and a fall on death. Attacks while
+  running use the upper body only; standing still, the whole body. A coal glows in his
+  casting hand and flares on every throw; he smoulders during the ultimate. Model: KayKit
+  Adventurers (CC0), recoloured (`assets/source/character/chr_pyre_keeper/`).
+- Engine: GPU skinning. glTF skins, inverse-bind matrices and animation clips load into
+  `nu::Skeleton` / `nu::AnimationClip`; linear / slerp sampling, per-joint masked blending,
+  crossfading `nu::AnimationPlayer`; skinned mesh and shadow pipelines read a per-frame joint
+  palette (`DrawItem::skinPalette`). Meshes parented under a bone (hoods, capes, held items)
+  follow it. Unit tests cover sampling, crossfades, masks and the bind-pose palette.
+
+### Changed
+
+- **Scale: the protagonist is 2.3 m tall.** Capsule radius 0.45 → 0.5, total height 2.3 m.
+  Body-relative reach scaled with him: melee range 2.6 → 3.0 m, dash 6 → 6.9 m, barrier
+  nova radius 4 → 4.6 m. Arena I is 1.3× larger (about 55 × 57 m); maps are now
+  `"version": 2` and older maps are scaled on load. Columns stand about 7.5 m, arches 6 m;
+  braziers, urns and steps stay human-sized so the size reads.
+- **Scoriath replaces Maddoc's body.** A 2.3 m basalt-plated demon with ram horns, claws,
+  shoulder and shin shards and glowing magma cracks, modelled, baked and rigged in Blender
+  (`assets/source/character/chr_scoriath/`) and animated with retargeted Quaternius UAL clips
+  (CC0). His cracks "breathe" (slow ±25 % pulse), flare on cast, hurt and ult, and dim below
+  35 % HP.
+- Movement reads heavier: the legs turn toward where he moves (up to 70°, 40° backpedalling)
+  while the torso keeps facing the aim. Turn rate 14 → 10. Each footfall plays the step,
+  kicks up an ash puff (not in ink) and dips the camera slightly. Dash is a forward lunge in
+  the dash direction instead of a sideways hop. Fireball is a left-palm thrust. Reload is
+  him digging slag from his chest.
+- Camera: eye-level over-the-shoulder view (pitch −12°, 6 m, FOV 55°, look-at point at
+  his shoulder, offset 0.55 m right) instead of the high, steep look that made the arena
+  read as a miniature. Fireballs leave from his shoulder toward the crosshair's aim point.
+- Arena I mood follows the reference: a cold blue-grey dawn with a low pale sun behind the
+  wall, thick mist that swallows every edge of the world, a slightly desaturated cool grade.
+  All purple is gone: ink veins, pools, the river and the ink fall are near-black water;
+  the Imps' rim is cold grey. The ink-rise telegraph is a dark plume.
+- Arena I is no longer an island in the void: the cliff skirt, shore glow and spires are
+  gone (see the outskirts above). Spawn moved to the top of the shore steps.
+- Props: fluted Doric columns with capitals (broken ones leave two fallen drums), arches
+  carry a full entablature, ink pools sit in broken stone basins with the ink above the
+  paving, the gate is a heavy plank double door with iron straps and studs between square
+  stone piers. Colliders follow the new sizes.
+- Lore: the protagonist is Scoriath, an exile of Arena IV (`LORE.md`); Vareth's gate line
+  is now "Go on, exile. I counted every one."
+- HUD and menus look hand-made and hellish instead of clean and square: ability slots are
+  irregular stone shards (icon, cooldown sweep and active band clipped to the shard) with
+  smouldering embers under them when ready; the HP bar has a torn fill edge, thorned caps
+  with nail heads, and blood that runs off it when you are hit; ammo pips are coals;
+  currency chips and key badges have rough, chipped edges with wax-seal gems; panels are
+  burnt and cracked with iron corner brackets; ornament rules are uneven scratches.
+- "Madness": at low HP, in ink, or just after a hit, HUD frames sway more and HUD text
+  bleeds a faint red double image. Menus stay steady.
+- Swapchain is now UNORM; sRGB encoding happens in the final composite pass, so UI colours
+  are no longer brightened by a second gamma encode.
+- Slang is the single shader source: the GLSL copies (`mesh.vert` / `mesh.frag`) are gone and
+  CMake compiles `shaders/*.slang` with slangc on every build (committed `.spv` files remain
+  as a fallback when slangc is missing). `tools/compile_shaders.ps1` is Slang-only.
+- Arena I is no longer a 140 m flat sandbox: it is a bounded, irregular island (about
+  42 × 44 m) with a cliff falling into the mist, rubble along the edge and invisible walls,
+  ink veins seeping in from the shore, and the river Inkin to the south. The vale wall has
+  barred windows that leak warm light, buttresses and bone inlays; spires stand in the fog.
+  New authored layout: spawn on the ink shore, a ruined courtyard ringed by pillars with
+  three ink pools, and the gate approach.
+- Dash stops at the island edge and in front of props instead of passing through them.
+  Imps stay on the island and are pushed out of props.
+- Ink pools are round, with a dark lip.
+- Denser fog so the island edge fades out; shadow map refitted to the smaller arena.
+- Retry faces the camera toward the gate, like a fresh start.
+- Imp sounds and the hook hit are positional (panned and quieter with distance from the camera).
+  The fireball hit is a loud, non-positional hit confirm (punch + flesh splat + sizzle, three
+  variants) so it is always heard.
+
+### Fixed
+
+- The player's hit volume for Imp spit sat higher than his body (offset upward), so low
+  shots could pass through his legs.
+- The gate now sinks fully into the ground at the larger arena scale.
+- Ruin (and every prop) collision is rebuilt when entering play and when leaving the Map
+  Editor, so what you collide with matches what the editor shows.
+- Ability icons were drawn gamma-darkened since the swapchain moved to UNORM (they were still
+  uploaded as sRGB textures); they now show their true colours. Ability slots are slightly
+  larger, key badges sit below the slot instead of over the art, and the cooldown dimming
+  is lighter.
+- Player / Imp capsules had inverted triangle winding, so back-face culling showed their
+  inside; they now render (and light) correctly.
+- The green spawn marker no longer appears in gameplay (editor and menu only).
+- Map Editor saves in non-release builds now write to source `assets/maps/arena_i.json`
+  instead of the staged `build/.../data/` copy, which every rebuild overwrote.
+
 ## [0.6.0] — 2026-10-12
 
 ### Added

@@ -27,6 +27,15 @@ public:
     /// Third-person: orbit around a target.
     void setTarget(const Vec3& target) { target_ = target; }
     void setDistance(float distance) { distance_ = std::max(1.0f, distance); }
+    [[nodiscard]] float distance() const { return distance_; }
+    /// Orbit pivot relative to the target: `height` up, `shoulder` to the camera's right
+    /// (over-the-shoulder framing). The eye sits `lift` above the orbit sphere.
+    void setPivot(float height, float shoulder, float lift) {
+        pivotHeight_ = height;
+        shoulder_ = shoulder;
+        lift_ = lift;
+    }
+    void setFovY(float fovyDegrees);
     void addOrbit(float yawDeg, float pitchDeg);
     void addDistance(float delta);
 
@@ -46,6 +55,9 @@ private:
     Vec3 position_{0.0f, 2.0f, 6.0f};
     Vec3 target_{0.0f, 1.0f, 0.0f};
     float distance_ = 6.0f;
+    float pivotHeight_ = 1.0f;
+    float shoulder_ = 0.0f;
+    float lift_ = 0.2f;
     float fovy_ = 60.0f;
     float aspect_ = 16.0f / 9.0f;
     float zNear_ = 0.1f;

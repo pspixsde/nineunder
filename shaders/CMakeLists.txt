@@ -1,0 +1,38 @@
+# Slang -> SPIR-V. Slang sources are the single source of truth; the .spv outputs are build
+# artifacts written next to the sources (and committed as a fallback for machines without slangc).
+find_program(NU_SLANGC NAMES slangc HINTS ENV VULKAN_SDK PATH_SUFFIXES Bin bin)
+
+if(NOT NU_SLANGC)
+    message(WARNING "slangc not found: using the committed shaders/*.spv. Install the Vulkan SDK (1.3.296+) to rebuild shaders.")
+    return()
+endif()
+
+set(NU_SHADER_OUTPUTS "")
+
+# nu_compile_shader(<source.slang> <stage> <entry> <output.spv>)
+function(nu_compile_shader source stage entry output)
+    set(src "${CMAKE_CURRENT_SOURCE_DIR}/${source}")
+    set(out "${CMAKE_CURRENT_SOURCE_DIR}/${output}")
+    add_custom_command(
+        OUTPUT "${out}"
+        COMMAND "${NU_SLANGC}" "${src}" -matrix-layout-column-major -target spirv
+                -stage ${stage} -entry ${entry} -o "${out}"
+        DEPENDS "${src}"
+        COMMENT "slangc ${source}:${entry} -> ${output}"
+        VERBATIM
+    )
+    set(NU_SHADER_OUTPUTS ${NU_SHADER_OUTPUTS} "${out}" PARENT_SCOPE)
+endfunction()
+
+nu_compile_shader(mesh.slang vertex   vertexMain       mesh.vert.spv)
+nu_compile_shader(mesh.slang fragment fragmentMain     mesh.frag.spv)
+nu_compile_shader(mesh.slang vertex   shadowVertexMain shadow.vert.spv)
+nu_compile_shader(mesh.slang vertex   skinnedVertexMain       skinned.vert.spv)
+nu_compile_shader(mesh.slang vertex   skinnedShadowVertexMain skinned_shadow.vert.spv)
+nu_compile_shader(post.slang vertex   fullscreenMain   post.vert.spv)
+nu_compile_shader(post.slang fragment downsampleMain   bloom_down.frag.spv)
+nu_compile_shader(post.slang fragment upsampleMain     bloom_up.frag.spv)
+nu_compile_shader(post.slang fragment compositeMain    composite.frag.spv)
+
+add_custom_target(nu_shaders ALL DEPENDS ${NU_SHADER_OUTPUTS})
+message(STATUS "slangc found (${NU_SLANGC}): shader build step enabled")

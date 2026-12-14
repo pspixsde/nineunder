@@ -26,6 +26,10 @@ public:
     void update(float dt);
 
     PhysicsBodyId addBox(const Vec3& halfExtents, const Vec3& position, bool staticBody = true);
+    /// Box rotated by `rotation` (e.g. yawed walls and props).
+    PhysicsBodyId addBox(const Vec3& halfExtents, const Vec3& position, const Quat& rotation, bool staticBody);
+    /// Remove and destroy a body; `id` is invalidated. Safe on an already-invalid id.
+    void removeBody(PhysicsBodyId& id);
     PhysicsBodyId addPlane(const Vec3& position, float size = 100.0f);
 
     [[nodiscard]] Vec3 getBodyPosition(PhysicsBodyId id) const;

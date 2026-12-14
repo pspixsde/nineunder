@@ -1,0 +1,23 @@
+{
+ "fps": 30,
+ "run_clip": "jog",
+ "run_speed": 6.939,
+ "run_contacts": [
+  0.071,
+  0.571
+ ],
+ "clips": {
+  "idle": 2.5,
+  "cast": 0.5,
+  "slash": 1.067,
+  "dash_fwd": 1.1,
+  "barrier": 1.233,
+  "reload": 1.333,
+  "hit": 0.333,
+  "hit_heavy": 0.833,
+  "death": 2.4,
+  "wake": 1.533,
+  "ult": 2.2,
+  "run_fwd": 0.933
+ }
+}

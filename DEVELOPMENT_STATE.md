@@ -33,10 +33,34 @@ slow, real skill-tree effects, expanded floor. Still graybox art / Stage 1 feel.
 - CMake presets + vcpkg; latched key presses; character move-speed multiplier.
 - GUI scale (ImGui font global scale + menu/HUD sizing).
 - Free-cam look with RMB when cursor is visible (map editor).
+- *(Unreleased, visual overhaul Stage A)* Dark-gothic UI theme (`game/src/ui/`: theme, HUD,
+  menus) with OFL fonts; screenshot capture (F12, `--screenshot`); `--start <state>` dev flag.
+  Before/after shots in `docs/screenshots/`.
+- *(Unreleased, visual overhaul Stage B)* Render foundation: HDR target → bloom → ACES /
+  grade composite; directional shadow map; 32 point lights; rim light; height fog; additive /
+  alpha pipelines (`nu::BlendMode`); Slang-only shaders built by CMake. Game sets the mood in
+  `GameApp::applySceneMood`. Shots in `docs/screenshots/stage_b/`.
 
 ### Gameplay / content
 
 - Arena I expanded graybox; map data in `assets/maps/arena_i.json`.
+- *(Unreleased, playtest fix Phase 3)* Arena I is a bounded island built in code
+  (`arena_greybox.cpp`: outline, cliff, edge fence, wall with windows, gate, path, ink fall)
+  with procedural props (`props.cpp`; override with `models/env/<kind>.glb`), ash / ember
+  motes (`ambient_fx.cpp`) and an encounter loop (`game_encounter.cpp`): map Imps = wave 1,
+  further waves rise from ink pools, gate sinks after the last wave, exit unlocks.
+- *(Unreleased, playtest fix Phase 4)* Audio: `nu::AudioEngine` has cached one-shots, spatial
+  sound, looping handles with fades, Sfx / Ambience / Music / UI buses and OGG Vorbis;
+  `SoundBank` (`game/src/sound_bank.cpp`) maps 25 events + 6 loops to files with variants and
+  placeholders; wiring in `game_audio.cpp`. File naming and sources: `docs/AUDIO.md`.
+- *(Unreleased, playtest fix Phase 5)* GPU skinning: `gltf_loader.cpp` reads the first skin,
+  its clips and JOINTS_0 / WEIGHTS_0 (bone-parented meshes become single-joint skins; static
+  files load as before); `skinning.cpp` samples, blends and builds the palette; the renderer
+  has skinned mesh / shadow pipelines (`skinned*.vert.spv`) and a per-frame joint buffer
+  (set 0 binding 2, offset in `MaterialGpu::emissive.w`). Maddoc
+  (`models/character/chr_pyre_keeper.glb`, built by
+  `assets/source/character/chr_pyre_keeper/build_glb.py`) is driven by `PlayerAnimator`
+  (`game/src/player_animator.cpp`, glue in `game_player.cpp`) on the 60 Hz sim.
 - Map Editor: place/move Imps, ink pools, ruins; Spawn + Next Level (non-deletable).
 - Play: spawn from map, ink slow 50%, next-level → main menu.
 - Skill tree (TAB, pauses): directional dash, barrier reload, dash momentum, barrier nova.
@@ -60,7 +84,16 @@ See `README.md`. Short path: VS Developer shell → `cmake --preset dev` →
 
 - Still graybox; multi-enemy AI packs / full Stage 2 arena rules unfinished.
 - Pure Nox still a stub (+1 per Imp kill) — economy not final.
-- Map editor does not live-rebuild ruin physics mid-session (collisions from last play/build).
+- Prop colliders are rebuilt on play entry / editor exit, not while dragging in the editor.
+- Props are procedural stand-ins until a CC0 kit is dropped into `models/env/`.
+- Imps are still capsules. The player is Scoriath (`chr_scoriath.glb`, 2.3 m, UAL rig and
+  clips). There is still one run clip: strafes come from leg yaw plus spine twist, and the
+  backpedal is the run reversed. The old KayKit body (`chr_pyre_keeper.glb`) is no longer
+  loaded but stays until the owner signs off.
+- No root motion or foot IK: run playback follows speed, but feet can slide a little at
+  very low or very high speeds.
+- No music yet (menu / arena slots exist); Imp death / wind-up are still the Zapsplat
+  placeholders. Settings, including volumes, are not saved between runs.
 
 ---
 

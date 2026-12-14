@@ -11,8 +11,11 @@
 
 #include <imgui.h>
 
+#include <chrono>
+#include <ctime>
 #include <filesystem>
 #include <stdexcept>
+#include <string>
 
 namespace nu {
 
@@ -56,6 +59,7 @@ void Application::initSystems() {
     character_ = std::make_unique<CharacterController>();
     CharacterDesc characterDesc;
     characterDesc.initialPosition = {0.0f, 2.0f, 0.0f};
+    configureCharacter(characterDesc);
     character_->init(*physics_, characterDesc);
 
     scene_ = std::make_unique<SceneWorld>();
@@ -120,6 +124,36 @@ void Application::processEvents() {
 
     if (input_->consumeKeyPressed(Key::Escape)) {
         onEscapePressed();
+    }
+    if (input_->consumeKeyPressed(Key::F12) && !renderer_->screenshotPending()) {
+        const std::time_t now = std::chrono::system_clock::to_time_t(std::chrono::system_clock::now());
+        std::tm local{};
+        localtime_s(&local, &now);
+        char name[64];
+        std::strftime(name, sizeof(name), "nine_under_%Y%m%d_%H%M%S.png", &local);
+        renderer_->requestScreenshot(std::filesystem::path("screenshots") / name);
+    }
+}
+
+std::optional<std::string> Application::argValue(std::string_view name) const {
+    for (size_t i = 0; i + 1 < args_.size(); ++i) {
+        if (args_[i] == name) {
+            return args_[i + 1];
+        }
+    }
+    return std::nullopt;
+}
+
+void Application::updateScreenshots(float frameDt) {
+    if (!autoShotPath_) {
+        return;
+    }
+    elapsed_ += frameDt;
+    if (!autoShotRequested_ && elapsed_ >= autoShotAfter_) {
+        renderer_->requestScreenshot(*autoShotPath_);
+        autoShotRequested_ = true;
+    } else if (autoShotRequested_ && !renderer_->screenshotPending()) {
+        requestQuit();
     }
 }
 
@@ -195,7 +229,21 @@ void Application::onRender(float) {
     renderer_->endFrame([this](VkCommandBuffer cmd) { imgui_->endFrame(cmd); });
 }
 
-int Application::run() {
+int Application::run(int argc, char** argv) {
+    for (int i = 1; i < argc; ++i) {
+        args_.emplace_back(argv[i]);
+    }
+    if (auto path = argValue("--screenshot")) {
+        autoShotPath_ = std::filesystem::path(*path);
+    }
+    if (auto after = argValue("--screenshot-after")) {
+        try {
+            autoShotAfter_ = std::stof(*after);
+        } catch (const std::exception&) {
+            // Keep the default delay on malformed input.
+        }
+    }
+
     try {
         initSystems();
     } catch (const std::exception& ex) {
@@ -229,6 +277,7 @@ int Application::run() {
         onVariableUpdate(frameDt);
         const float alpha = accumulator / kFixedDt;
         onRender(alpha);
+        updateScreenshots(frameDt);
     }
 
     shutdownSystems();

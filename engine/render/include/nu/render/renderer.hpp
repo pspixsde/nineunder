@@ -8,13 +8,22 @@
 #include "nu/render/vulkan_device.hpp"
 
 #include <array>
+#include <filesystem>
 #include <functional>
 #include <memory>
+#include <optional>
+#include <span>
 #include <vector>
 
 struct SDL_Window;
 
 namespace nu {
+
+enum class BlendMode : uint8_t {
+    Opaque,   ///< Depth write, lit.
+    Alpha,    ///< Depth test only, lit, blended by baseColor.a; sorted back-to-front.
+    Additive, ///< Depth test only, unlit glow (albedo + emissive) * alpha; sorted back-to-front.
+};
 
 struct DrawItem {
     const GpuMesh* mesh = nullptr;
@@ -22,21 +31,72 @@ struct DrawItem {
     MaterialGpu material{};
     /// Optional material texture set (set=1). Null uses the renderer default (white/flat).
     VkDescriptorSet materialSet = VK_NULL_HANDLE;
+    BlendMode blend = BlendMode::Opaque;
+    /// Opaque draws only: render into the directional shadow map.
+    bool castShadow = true;
+    /// Skinned meshes: one matrix per joint (global * inverseBind), alive until drawScene returns.
+    /// Empty = draw the mesh in its bind pose with the static pipeline.
+    std::span<const Mat4> skinPalette{};
+};
+
+struct PointLight {
+    Vec3 position{0.0f};
+    float radius = 6.0f; ///< Light reaches zero at this distance.
+    Vec3 color{1.0f};
+    float intensity = 4.0f;
+};
+
+/// Single directional shadow map fitted to a fixed sphere (the arena), so it never shimmers.
+struct ShadowSettings {
+    bool enabled = true;
+    Vec3 center{0.0f};
+    float radius = 40.0f;
+    float strength = 1.0f;     ///< 0 = no darkening, 1 = full shadow.
+    float depthBias = 0.0015f; ///< In light NDC depth.
+    float normalOffset = 0.06f;
+};
+
+/// HDR post chain: bloom -> exposure -> ACES -> grade -> vignette -> grain -> sRGB.
+struct PostSettings {
+    float exposure = 1.0f;
+    bool bloom = true;
+    float bloomIntensity = 0.6f;
+    float bloomThreshold = 1.0f;
+    float bloomKnee = 0.5f;
+    float bloomRadius = 1.0f;
+    float vignette = 0.3f;
+    float grain = 0.025f;
+    float saturation = 1.0f;
+    float contrast = 1.0f;
+    Vec3 lift{0.0f};
+    Vec3 gain{1.0f};
 };
 
 struct RenderScene {
     std::vector<DrawItem> draws;
+    std::vector<PointLight> pointLights; ///< First kMaxPointLights are used.
     Vec3 lightDir{-0.35f, -0.85f, -0.25f};
     Vec3 lightColor{1.4f, 1.15f, 0.85f}; // dawn
-    Vec3 ambientColor{0.12f, 0.13f, 0.18f};
+    float lightWrap = 0.15f;              ///< Diffuse wrap (0 = Lambert).
+    Vec3 ambientColor{0.12f, 0.13f, 0.18f};       ///< Sky (upward-facing) ambient.
+    Vec3 ambientGroundColor{0.12f, 0.13f, 0.18f}; ///< Ground (downward-facing) ambient.
     Vec3 fogColor{0.35f, 0.38f, 0.42f};
     float fogDensity = 0.035f;
-    Vec4 clearColor{0.22f, 0.24f, 0.28f, 1.0f}; // stagnant dawn
+    float fogHeightDensity = 0.0f; ///< Extra fog that thickens below fogBaseHeight.
+    float fogHeightFalloff = 0.5f;
+    float fogBaseHeight = 0.0f;
+    float fogMax = 1.0f;
+    Vec4 clearColor{0.22f, 0.24f, 0.28f, 1.0f}; // stagnant dawn (linear HDR)
+    float time = 0.0f;                          ///< Seconds; animates film grain.
+    ShadowSettings shadow{};
+    PostSettings post{};
 };
 
 class Renderer {
 public:
     static constexpr int kFramesInFlight = 2;
+    /// Joint matrices per frame shared by every skinned draw (64 B each).
+    static constexpr uint32_t kMaxSkinJoints = 4096;
 
     Renderer() = default;
     ~Renderer();
@@ -68,6 +128,10 @@ public:
     }
     [[nodiscard]] bool ready() const { return ready_; }
 
+    /// Capture the next presented frame (scene + UI) to a PNG at `path`.
+    void requestScreenshot(std::filesystem::path path);
+    [[nodiscard]] bool screenshotPending() const { return pendingScreenshot_.has_value(); }
+
     /// For ImGui Vulkan init.
     [[nodiscard]] VkRenderPass imguiCompatFormat() const { return VK_NULL_HANDLE; } // dynamic rendering
     [[nodiscard]] VkFormat swapchainFormat() const { return swapchain_.format(); }
@@ -80,6 +144,7 @@ private:
         VkSemaphore imageAvailable = VK_NULL_HANDLE;
         VkFence inFlight = VK_NULL_HANDLE;
         AllocatedBuffer frameUbo{};
+        AllocatedBuffer jointBuffer{}; ///< kMaxSkinJoints Mat4, set 0 binding 2.
     };
 
     void createPipelines();
@@ -92,7 +157,26 @@ private:
     void destroySwapchainSync();
     void createMaterialResources();
     void destroyMaterialResources();
+    void createShadowResources();
+    void destroyShadowResources();
+    void createPostResources();
+    void destroyPostResources();
+    void createTargets();
+    void destroyTargets();
+    void writePostDescriptors();
     bool ensureShaders();
+    VkPipeline createMeshPipeline(BlendMode mode, bool skinned = false);
+    VkPipeline createShadowPipeline(bool skinned = false);
+    /// Copies this frame's skin palettes into the joint buffer; fills skinOffsets_ per draw.
+    void uploadSkinPalettes(const RenderScene& scene);
+    [[nodiscard]] int32_t skinOffset(const RenderScene& scene, const DrawItem& item) const;
+    VkPipeline createFullscreenPipeline(VkShaderModule frag, VkFormat format, bool additive);
+    void recordShadowPass(VkCommandBuffer cmd, const RenderScene& scene);
+    void recordMainPass(VkCommandBuffer cmd, const Camera& camera, const RenderScene& scene);
+    void recordBloom(VkCommandBuffer cmd, const PostSettings& post);
+    void recordComposite(VkCommandBuffer cmd, const RenderScene& scene);
+    void recordScreenshotCopy(VkCommandBuffer cmd);
+    void writeScreenshot();
 
     VulkanDevice device_;
     Swapchain swapchain_;
@@ -126,8 +210,53 @@ private:
     bool framebufferResized_ = false;
     bool frameActive_ = false;
 
+    std::optional<std::filesystem::path> pendingScreenshot_;
+    AllocatedBuffer screenshotBuffer_{};
+    VkExtent2D screenshotExtent_{};
+    bool screenshotRecorded_ = false;
+
     VkShaderModule vertModule_ = VK_NULL_HANDLE;
     VkShaderModule fragModule_ = VK_NULL_HANDLE;
+    VkShaderModule shadowVertModule_ = VK_NULL_HANDLE;
+    VkShaderModule skinnedVertModule_ = VK_NULL_HANDLE;
+    VkShaderModule skinnedShadowVertModule_ = VK_NULL_HANDLE;
+    VkShaderModule postVertModule_ = VK_NULL_HANDLE;
+    VkShaderModule bloomDownModule_ = VK_NULL_HANDLE;
+    VkShaderModule bloomUpModule_ = VK_NULL_HANDLE;
+    VkShaderModule compositeModule_ = VK_NULL_HANDLE;
+
+    // Scene pipelines (HDR target) + shadow.
+    VkPipeline alphaPipeline_ = VK_NULL_HANDLE;
+    VkPipeline additivePipeline_ = VK_NULL_HANDLE;
+    VkPipeline shadowPipeline_ = VK_NULL_HANDLE;
+    VkPipeline skinnedPipeline_ = VK_NULL_HANDLE;
+    VkPipeline skinnedAlphaPipeline_ = VK_NULL_HANDLE;
+    VkPipeline skinnedAdditivePipeline_ = VK_NULL_HANDLE;
+    VkPipeline skinnedShadowPipeline_ = VK_NULL_HANDLE;
+    /// Per draw (index into RenderScene::draws): joint offset, or -1 for a static draw.
+    std::vector<int32_t> skinOffsets_;
+    bool skinOverflowWarned_ = false;
+
+    static constexpr VkFormat kHdrFormat = VK_FORMAT_R16G16B16A16_SFLOAT;
+    static constexpr uint32_t kShadowMapSize = 2048;
+    static constexpr int kBloomLevels = 5;
+
+    AllocatedImage hdrImage_{};
+    std::array<AllocatedImage, kBloomLevels> bloomImages_{};
+    AllocatedImage shadowImage_{};
+    VkSampler shadowSampler_ = VK_NULL_HANDLE;
+
+    // Post (bloom + composite): set 0 = {source, bloom} combined samplers.
+    VkSampler postSampler_ = VK_NULL_HANDLE;
+    VkDescriptorSetLayout postSetLayout_ = VK_NULL_HANDLE;
+    VkDescriptorPool postPool_ = VK_NULL_HANDLE;
+    VkPipelineLayout postLayout_ = VK_NULL_HANDLE;
+    std::array<VkDescriptorSet, kBloomLevels> bloomDownSets_{};
+    std::array<VkDescriptorSet, kBloomLevels> bloomUpSets_{}; // [i] reads level i+1 (last unused)
+    VkDescriptorSet compositeSet_ = VK_NULL_HANDLE;
+    VkPipeline bloomDownPipeline_ = VK_NULL_HANDLE;
+    VkPipeline bloomUpPipeline_ = VK_NULL_HANDLE;
+    VkPipeline compositePipeline_ = VK_NULL_HANDLE;
 };
 
 } // namespace nu

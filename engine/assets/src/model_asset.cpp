@@ -17,6 +17,7 @@ ModelAsset::~ModelAsset() {
 ModelAsset::ModelAsset(ModelAsset&& other) noexcept
     : meshes_(std::move(other.meshes_)), images_(std::move(other.images_)),
       collisions_(std::move(other.collisions_)), prefabs_(std::move(other.prefabs_)),
+      skeleton_(std::move(other.skeleton_)), animations_(std::move(other.animations_)),
       sourcePath_(std::move(other.sourcePath_)), renderer_(other.renderer_) {
     other.renderer_ = nullptr;
 }
@@ -30,6 +31,8 @@ ModelAsset& ModelAsset::operator=(ModelAsset&& other) noexcept {
         images_ = std::move(other.images_);
         collisions_ = std::move(other.collisions_);
         prefabs_ = std::move(other.prefabs_);
+        skeleton_ = std::move(other.skeleton_);
+        animations_ = std::move(other.animations_);
         sourcePath_ = std::move(other.sourcePath_);
         renderer_ = other.renderer_;
         other.renderer_ = nullptr;
@@ -52,6 +55,8 @@ void ModelAsset::destroy(Renderer& renderer) {
     images_.clear();
     collisions_.clear();
     prefabs_.clear();
+    skeleton_ = {};
+    animations_.clear();
     renderer_ = nullptr;
 }
 
@@ -65,6 +70,8 @@ std::optional<ModelAsset> ModelAsset::load(Renderer& renderer, const std::filesy
     model.renderer_ = &renderer;
     model.sourcePath_ = path;
     model.prefabs_ = scene->prefabs;
+    model.skeleton_ = std::move(scene->skeleton);
+    model.animations_ = std::move(scene->animations);
 
     for (const GltfCollisionNode& c : scene->collisions) {
         ModelCollision mc;
@@ -102,7 +109,9 @@ std::optional<ModelAsset> ModelAsset::load(Renderer& renderer, const std::filesy
         ModelLodMesh lod;
         lod.name = meshData.name;
         lod.lod = meshData.lod;
-        lod.mesh = renderer.meshes().create(meshData.vertices, meshData.indices);
+        lod.mesh = meshData.skin.empty() ? renderer.meshes().create(meshData.vertices, meshData.indices)
+                                         : renderer.meshes().createSkinned(meshData.vertices, meshData.skin,
+                                                                           meshData.indices);
 
         MaterialGpu mat{};
         int baseIdx = -1;
@@ -130,11 +139,22 @@ std::optional<ModelAsset> ModelAsset::load(Renderer& renderer, const std::filesy
         return std::nullopt;
     }
 
-    NU_LOG_INFO("ModelAsset ready: {} ({} meshes)", path.string(), model.meshes_.size());
+    NU_LOG_INFO("ModelAsset ready: {} ({} meshes, {} joints, {} clips)", path.string(), model.meshes_.size(),
+                model.skeleton_.joints.size(), model.animations_.size());
     return model;
 }
 
-void ModelAsset::appendDraws(std::vector<DrawItem>& draws, const Mat4& transform, int lod) const {
+const AnimationClip* ModelAsset::findAnimation(std::string_view name) const {
+    for (const AnimationClip& clip : animations_) {
+        if (clip.name == name) {
+            return &clip;
+        }
+    }
+    return nullptr;
+}
+
+void ModelAsset::appendDraws(std::vector<DrawItem>& draws, const Mat4& transform, int lod,
+                             std::span<const Mat4> skinPalette) const {
     bool any = false;
     for (const ModelLodMesh& m : meshes_) {
         if (m.lod == lod) {
@@ -143,6 +163,9 @@ void ModelAsset::appendDraws(std::vector<DrawItem>& draws, const Mat4& transform
             item.transform = transform;
             item.material = m.material;
             item.materialSet = m.materialSet;
+            if (m.mesh.skinned()) {
+                item.skinPalette = skinPalette;
+            }
             draws.push_back(item);
             any = true;
         }
@@ -162,6 +185,9 @@ void ModelAsset::appendDraws(std::vector<DrawItem>& draws, const Mat4& transform
             item.transform = transform;
             item.material = m.material;
             item.materialSet = m.materialSet;
+            if (m.mesh.skinned()) {
+                item.skinPalette = skinPalette;
+            }
             draws.push_back(item);
         }
     }

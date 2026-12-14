@@ -1,5 +1,6 @@
 #pragma once
 
+#include "nu/assets/skinning.hpp"
 #include "nu/math/math.hpp"
 #include "nu/render/material.hpp"
 #include "nu/render/mesh.hpp"
@@ -33,6 +34,8 @@ struct GltfMeshData {
     std::string name;
     std::vector<Vertex> vertices;
     std::vector<uint32_t> indices;
+    /// One entry per vertex when the primitive is skinned (or rigidly attached to a joint).
+    std::vector<VertexSkin> skin;
     int materialIndex = -1;
     int lod = 0; // parsed from _LOD# suffix
 };
@@ -65,8 +68,14 @@ struct GltfSceneData {
     std::vector<GltfTextureData> textures;
     std::vector<GltfCollisionNode> collisions;
     std::vector<GltfPrefabNode> prefabs;
+    /// First skin of the file (empty when the file has none) and the clips that drive it.
+    Skeleton skeleton;
+    std::vector<AnimationClip> animations;
 };
 
+/// Static files: every mesh is read as-is (node transforms ignored, as existing props expect).
+/// Files with a skin: meshes come from the node tree; skinned primitives keep JOINTS_0/WEIGHTS_0,
+/// and meshes parented under a joint (hats, capes, held items) become single-joint skins.
 [[nodiscard]] std::optional<GltfSceneData> loadGltf(const std::filesystem::path& path);
 
 } // namespace nu

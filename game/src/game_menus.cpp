@@ -116,8 +116,9 @@ void GameApp::drawDeathMenu() {
 }
 
 void GameApp::drawSettingsMenu() {
+    const ui::ControlsView controlsView{capturingAction_, controlsNotice_.c_str()};
     const ui::SettingsResult result =
-        ui::drawSettingsMenu(settings_, settingsTab_, gui(), settingsReturn_ == AppScreen::Paused);
+        ui::drawSettingsMenu(settings_, settingsTab_, gui(), settingsReturn_ == AppScreen::Paused, controlsView);
     if (result.volumeChanged) {
         applyVolumes();
     }
@@ -130,9 +131,70 @@ void GameApp::drawSettingsMenu() {
     if (result.fullscreenChanged) {
         window().setFullscreen(settings_.fullscreen);
     }
-    if (result.back) {
+    // While a capture waits, clicks on the list (or Space / Enter through keyboard nav) are the
+    // press being captured, not a new request.
+    if (capturingAction_ < 0 && result.bindAction >= 0) {
+        capturingAction_ = result.bindAction;
+        captureArmed_ = false;
+        controlsNotice_.clear();
+        input().clearLastPress();
+    }
+    if (result.resetControls && capturingAction_ < 0) {
+        settings_.controls = defaultInputBindings();
+        applyControls();
+        controlsNotice_ = "Controls reset to defaults.";
+    }
+    updateControlCapture();
+    if (result.back && capturingAction_ < 0) {
         closeSettings();
     }
+}
+
+void GameApp::cancelControlCapture() {
+    capturingAction_ = -1;
+    captureArmed_ = false;
+    input().clearLastPress();
+}
+
+void GameApp::updateControlCapture() {
+    if (capturingAction_ < 0) {
+        return;
+    }
+    if (screen_ != AppScreen::Settings || settingsTab_ != SettingsTab::Controls) {
+        cancelControlCapture();
+        return;
+    }
+    if (!captureArmed_) {
+        // Ignore the click that opened the capture: arm once every mouse button is up.
+        for (uint8_t b = 0; b < static_cast<uint8_t>(nu::MouseButton::Count); ++b) {
+            if (input().mouseDown(static_cast<nu::MouseButton>(b))) {
+                return;
+            }
+        }
+        captureArmed_ = true;
+        input().clearLastPress();
+        return;
+    }
+    const std::optional<nu::InputBinding> press = input().takeLastPress();
+    if (!press) {
+        return;
+    }
+    if (*press == nu::InputBinding::key(nu::Key::Escape)) {
+        cancelControlCapture();
+        return;
+    }
+    if (isReservedBinding(*press)) {
+        controlsNotice_ = std::string(nu::inputBindingName(*press)) + " is reserved. Press another key.";
+        return; // keep waiting
+    }
+    const auto action = static_cast<Action>(capturingAction_);
+    settings_.controls[action] = *press;
+    applyControls();
+    capturingAction_ = -1;
+    const std::vector<Action> clash = conflictsWith(settings_.controls, action);
+    controlsNotice_ = clash.empty() ? std::string{}
+                                    : std::string(nu::inputBindingName(*press)) + " is also bound to " +
+                                          actionName(clash.front()) + ".";
 }
 
 ui::HudModel GameApp::buildHudModel() {

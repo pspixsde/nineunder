@@ -76,6 +76,9 @@ void GameApp::onInit() {
             enterMapEditor();
         } else if (*start == "settings") {
             openSettings(AppScreen::MainMenu);
+        } else if (*start == "controls") {
+            openSettings(AppScreen::MainMenu);
+            settingsTab_ = SettingsTab::Controls;
         } else if (*start == "credits") {
             openSettings(AppScreen::MainMenu);
             settingsTab_ = SettingsTab::Credits;
@@ -581,6 +584,10 @@ void GameApp::onEscapePressed() {
         return;
     }
     if (screen_ == AppScreen::Settings) {
+        if (capturingAction_ >= 0) { // Esc cancels a rebind, it does not close Settings
+            cancelControlCapture();
+            return;
+        }
         closeSettings();
         return;
     }

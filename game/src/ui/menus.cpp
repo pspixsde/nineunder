@@ -5,6 +5,8 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <iterator>
+#include <vector>
 
 namespace nine::ui {
 namespace {
@@ -192,7 +194,8 @@ DeathAction drawDeathMenu(float s, float elapsed) {
     return action;
 }
 
-SettingsResult drawSettingsMenu(GameSettings& settings, SettingsTab& tab, float s, bool overScene) {
+SettingsResult drawSettingsMenu(GameSettings& settings, SettingsTab& tab, float s, bool overScene,
+                                const ControlsView& controls) {
     SettingsResult result;
     const Screen sc = screen();
     dimBackdrop(ImGui::GetBackgroundDrawList(), sc, overScene ? 0.6f : 0.45f);
@@ -212,11 +215,14 @@ SettingsResult drawSettingsMenu(GameSettings& settings, SettingsTab& tab, float 
         const char* label;
         SettingsTab value;
     };
-    const TabDef tabs[3] = {{"GENERAL", SettingsTab::General}, {"AUDIO", SettingsTab::Audio},
-                            {"CREDITS", SettingsTab::Credits}};
-    const float tabW = 140.0f * s;
-    const float tabsX = cx - tabW * 1.5f;
-    for (int i = 0; i < 3; ++i) {
+    const TabDef tabs[] = {{"GENERAL", SettingsTab::General},
+                           {"AUDIO", SettingsTab::Audio},
+                           {"CONTROLS", SettingsTab::Controls},
+                           {"CREDITS", SettingsTab::Credits}};
+    constexpr int kTabCount = static_cast<int>(std::size(tabs));
+    const float tabW = 128.0f * s;
+    const float tabsX = cx - tabW * static_cast<float>(kTabCount) * 0.5f;
+    for (int i = 0; i < kTabCount; ++i) {
         ImGui::SetCursorScreenPos(ImVec2{tabsX + static_cast<float>(i) * tabW, min.y + 92.0f * s});
         const bool selected = tab == tabs[i].value;
         if (selected) {
@@ -266,6 +272,69 @@ SettingsResult drawSettingsMenu(GameSettings& settings, SettingsTab& tab, float 
         row("Music");
         result.volumeChanged |= ImGui::SliderFloat("##mus", &settings.musicVolume, 0.0f, 1.0f, "%.2f");
         break;
+    case SettingsTab::Controls: {
+        // Scrolls like Credits; stops above the BACK button.
+        const float listH = std::max(40.0f * s, max.y - 84.0f * s - ImGui::GetCursorScreenPos().y);
+        ImGui::SetCursorScreenPos(ImVec2{contentX, ImGui::GetCursorScreenPos().y});
+        ImGui::BeginChild("##controls", ImVec2{contentW, listH}, ImGuiChildFlags_None, ImGuiWindowFlags_NoBackground);
+        const float buttonW = contentW - labelW - ImGui::GetStyle().ScrollbarSize - 8.0f * s;
+        ImGui::PushFont(fonts().serif, 0.0f);
+        ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(col::kBoneDim),
+                           "Click a binding, then press a key or mouse button. Esc cancels.");
+        ImGui::PopFont();
+        ImGui::Spacing();
+        // Compact rows so most of the list shows without scrolling.
+        ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2{ImGui::GetStyle().FramePadding.x, 2.0f * s});
+        ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2{ImGui::GetStyle().ItemSpacing.x, 4.0f * s});
+        for (size_t i = 0; i < kActionCount; ++i) {
+            const auto action = static_cast<Action>(i);
+            const nu::InputBinding binding = settings.controls[action];
+            const std::vector<Action> clash = conflictsWith(settings.controls, action);
+            const bool capturing = controls.capturing == static_cast<int>(i);
+
+            ImGui::PushID(static_cast<int>(i));
+            ImGui::AlignTextToFramePadding();
+            ImGui::PushFont(fonts().heading, 0.0f);
+            ImGui::TextUnformatted(actionName(action));
+            ImGui::PopFont();
+            ImGui::SameLine(labelW);
+
+            char label[96];
+            if (capturing) {
+                std::snprintf(label, sizeof(label), "Press a key...");
+            } else if (!clash.empty()) {
+                std::snprintf(label, sizeof(label), "%s   (also %s)", nu::inputBindingName(binding),
+                              actionName(clash.front()));
+            } else {
+                std::snprintf(label, sizeof(label), "%s", nu::inputBindingName(binding));
+            }
+            const bool tinted = capturing || !clash.empty();
+            if (tinted) {
+                ImGui::PushStyleColor(ImGuiCol_Text, capturing ? col::kEmber : col::kBloodBright);
+            }
+            ImGui::PushFont(fonts().serif, ImGui::GetStyle().FontSizeBase * 1.12f);
+            if (ImGui::Button(label, ImVec2{buttonW, 0.0f})) {
+                result.bindAction = static_cast<int>(i);
+            }
+            ImGui::PopFont();
+            if (tinted) {
+                ImGui::PopStyleColor();
+            }
+            ImGui::PopID();
+        }
+        ImGui::PopStyleVar(2);
+        ImGui::Spacing();
+        if (controls.notice != nullptr && controls.notice[0] != '\0') {
+            ImGui::PushFont(fonts().serif, 0.0f);
+            ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(col::kEmber), "%s", controls.notice);
+            ImGui::PopFont();
+        }
+        if (menuButton("RESET TO DEFAULTS", 15.0f * s, buttonW + labelW, s, false)) {
+            result.resetControls = true;
+        }
+        ImGui::EndChild();
+        break;
+    }
     case SettingsTab::Credits: {
         // Scrolls if the list outgrows the panel (it stops above the BACK button).
         const float creditsH = std::max(40.0f * s, max.y - 84.0f * s - ImGui::GetCursorScreenPos().y);

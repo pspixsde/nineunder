@@ -253,6 +253,9 @@ private:
     void drawPauseMenu();
     void drawDeathMenu();
     void drawSettingsMenu();
+    /// Controls tab: waits for the press that becomes the new binding (see capturingAction_).
+    void updateControlCapture();
+    void cancelControlCapture();
     void drawMapEditorUi();
     void drawGameplayHud();
     [[nodiscard]] ui::HudModel buildHudModel();
@@ -328,6 +331,9 @@ private:
 
     std::array<UiIcon, 4> abilityIcons_{};
     std::array<std::string, kActionCount> actionKeyLabels_{}; ///< Upper-case HUD badges, from the bindings.
+    int capturingAction_ = -1;  ///< Settings → Controls: action waiting for a new key, or -1.
+    bool captureArmed_ = false; ///< False until the click that started the capture is released.
+    std::string controlsNotice_;
 
     std::vector<Enemy> enemies_{};
     Tuning tuning_{};

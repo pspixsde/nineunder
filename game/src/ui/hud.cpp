@@ -302,7 +302,7 @@ void Hud::drawCurrencies(ImDrawList* dl, const HudModel& m, float s) {
     // Skill tree hint.
     const float hintY = vp->WorkPos.y + pad + chipH + 10.0f * s;
     const float hintX = vp->WorkPos.x + pad;
-    const char* key = "TAB";
+    const char* key = m.skillTreeKey;
     ImFont* kf = fonts().semibold;
     const ImVec2 ks = textSize(kf, 11.0f * s, key);
     keyBadge(dl, ImVec2{hintX + ks.x * 0.5f + 5.0f * s, hintY}, key, s);

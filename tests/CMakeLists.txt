@@ -5,6 +5,7 @@ add_executable(nu_tests
     src/test_math.cpp
     src/test_skinning.cpp
     src/test_time.cpp
+    src/test_bindings.cpp
     src/test_tuning.cpp
 )
 

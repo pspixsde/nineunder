@@ -154,24 +154,24 @@ ui::HudModel GameApp::buildHudModel() {
         }
     };
     ui::AbilitySlot& melee = m.abilities[0];
-    melee.key = "Q";
+    melee.key = actionKeyLabels_[static_cast<size_t>(Action::Melee)].c_str();
     melee.cooldown = player_.meleeCooldown;
     melee.cooldownMax = tuning_.abilities.melee.cooldown;
     icon(0, melee);
     ui::AbilitySlot& dash = m.abilities[1];
-    dash.key = "SHIFT";
+    dash.key = actionKeyLabels_[static_cast<size_t>(Action::Dash)].c_str();
     dash.cooldown = player_.dashCooldown;
     dash.cooldownMax = tuning_.abilities.dash.cooldown;
     icon(1, dash);
     ui::AbilitySlot& barrier = m.abilities[2];
-    barrier.key = "E";
+    barrier.key = actionKeyLabels_[static_cast<size_t>(Action::Barrier)].c_str();
     barrier.cooldown = player_.barrierCooldown;
     barrier.cooldownMax = tuning_.abilities.barrier.cooldown;
     barrier.active = barrierActive() ? player_.barrierTimer : 0.0f;
     barrier.activeMax = tuning_.abilities.barrier.duration;
     icon(2, barrier);
     ui::AbilitySlot& ult = m.abilities[3];
-    ult.key = "SPACE";
+    ult.key = actionKeyLabels_[static_cast<size_t>(Action::Ultimate)].c_str();
     ult.cooldown = player_.ultCooldown;
     ult.cooldownMax = tuning_.abilities.ultimate.cooldown;
     ult.active = player_.ultTimer;
@@ -181,6 +181,7 @@ ui::HudModel GameApp::buildHudModel() {
     m.nox = nox_;
     m.pureNox = pureNox_;
     m.skillTreeOpen = skillTreeOpen_;
+    m.skillTreeKey = actionKeyLabels_[static_cast<size_t>(Action::SkillTree)].c_str();
     const float interval = currentFireInterval();
     m.fireSpread = interval > 0.0f ? std::clamp(player_.fireCooldown / interval, 0.0f, 1.0f) : 0.0f;
     m.hitMarker = std::clamp(hitMarker_, 0.0f, 1.0f);

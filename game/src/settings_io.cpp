@@ -36,6 +36,19 @@ void readBool(const nu::KeyValues& kv, const char* key, bool& out) {
     }
 }
 
+void readBindings(const nu::KeyValues& kv, InputBindings& controls) {
+    for (size_t i = 0; i < kActionCount; ++i) {
+        const auto action = static_cast<Action>(i);
+        const auto v = nu::findValue(kv, actionSettingsKey(action));
+        nu::InputBinding binding;
+        if (v && nu::parseInputBinding(*v, binding) && !isReservedBinding(binding)) {
+            controls[action] = binding;
+        } else if (v) {
+            NU_LOG_WARN("Settings: ignoring {} = {} (unknown or reserved key)", actionSettingsKey(action), *v);
+        }
+    }
+}
+
 std::string formatFloat(float f) {
     char buf[32];
     const auto [end, ec] = std::to_chars(buf, buf + sizeof(buf), f);
@@ -62,12 +75,13 @@ bool loadSettings(GameSettings& settings) {
     readFloat(kv, "music_volume", settings.musicVolume, 0.0f, 1.0f);
     readFloat(kv, "gui_scale", settings.guiScale, 0.75f, 2.5f);
     readBool(kv, "fullscreen", settings.fullscreen);
+    readBindings(kv, settings.controls);
     NU_LOG_INFO("Settings loaded from {}", path.string());
     return true;
 }
 
 void saveSettings(const GameSettings& settings) {
-    const nu::KeyValues kv{
+    nu::KeyValues kv{
         {"mouse_sensitivity", formatFloat(settings.mouseSensitivity)},
         {"damage_numbers", settings.showDamageNumbers ? "1" : "0"},
         {"master_volume", formatFloat(settings.masterVolume)},
@@ -77,6 +91,10 @@ void saveSettings(const GameSettings& settings) {
         {"gui_scale", formatFloat(settings.guiScale)},
         {"fullscreen", settings.fullscreen ? "1" : "0"},
     };
+    for (size_t i = 0; i < kActionCount; ++i) {
+        const auto action = static_cast<Action>(i);
+        kv.emplace_back(actionSettingsKey(action), nu::inputBindingId(settings.controls[action]));
+    }
     const std::string text = "# Nine Under settings (written by the game)\n" + nu::formatKeyValues(kv);
     const auto path = settingsPath();
     if (!nu::writeBinaryFile(path, text.data(), text.size())) {

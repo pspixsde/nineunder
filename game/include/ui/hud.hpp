@@ -45,6 +45,7 @@ struct HudModel {
     int nox = 0;
     int pureNox = 0;
     bool skillTreeOpen = false;
+    const char* skillTreeKey = "TAB";
     int enemiesAlive = 0;
     int wave = 1;      // 1-based encounter wave
     int waveCount = 1;

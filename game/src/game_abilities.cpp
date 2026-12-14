@@ -290,28 +290,28 @@ void GameApp::updateCombat(float dt) {
         abilityInputLockout_ = std::max(0.0f, abilityInputLockout_ - dt);
         return;
     }
-    if (requireFireRelease_ && !input().mouseDown(nu::MouseButton::Left)) {
+    if (requireFireRelease_ && !actionDown(Action::Fire)) {
         requireFireRelease_ = false;
     }
-    if (input().mouseDown(nu::MouseButton::Left) && !requireFireRelease_) {
+    if (actionDown(Action::Fire) && !requireFireRelease_) {
         tryFireProjectile();
     }
-    if (input().mousePressed(nu::MouseButton::Left) && player_.reloading) {
+    if (consumeActionPressed(Action::Fire) && player_.reloading) {
         sounds_.play(Sfx::EmptyClick);
     }
-    if (input().keyPressed(nu::Key::Q)) {
+    if (consumeActionPressed(Action::Melee)) {
         tryMeleeAttack();
     }
-    if (input().keyPressed(nu::Key::LeftShift)) {
+    if (consumeActionPressed(Action::Dash)) {
         tryDash();
     }
-    if (input().keyPressed(nu::Key::E)) {
+    if (consumeActionPressed(Action::Barrier)) {
         tryBarrier();
     }
-    if (input().keyPressed(nu::Key::Space)) {
+    if (consumeActionPressed(Action::Ultimate)) {
         tryUltimate();
     }
-    if (input().keyPressed(nu::Key::R)) {
+    if (consumeActionPressed(Action::Reload)) {
         tryReload();
     }
 }

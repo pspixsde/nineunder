@@ -1,10 +1,13 @@
 #pragma once
 
+#include "input_actions.hpp"
+
 namespace nine {
 
 enum class SettingsTab {
     General,
     Audio,
+    Controls,
     Credits
 };
 
@@ -17,6 +20,7 @@ struct GameSettings {
     float musicVolume = 0.6f;
     float guiScale = 1.5f;
     bool fullscreen = false; // borderless, desktop resolution
+    InputBindings controls = defaultInputBindings();
 };
 
 /// Reads `settings.ini` from the user data folder into `settings`; missing or bad values keep

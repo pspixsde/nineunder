@@ -1,5 +1,6 @@
 # Game logic with no GPU / window dependency, shared with nu_tests.
 add_library(NineUnderLogic STATIC
+    src/input_actions.cpp
     src/tuning.cpp
 )
 target_include_directories(NineUnderLogic PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)

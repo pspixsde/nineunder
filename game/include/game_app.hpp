@@ -165,6 +165,11 @@ private:
     void loadAbilityIcons();
     void destroyAbilityIcons();
     void applySettings();
+    /// Pushes settings_.controls to the engine (move keys) and rebuilds the HUD key labels.
+    void applyControls();
+    [[nodiscard]] bool actionDown(Action action);
+    [[nodiscard]] bool actionPressed(Action action);
+    [[nodiscard]] bool consumeActionPressed(Action action);
     void applyVolumes();
     // Audio (sound events, loops, listener, footsteps)
     [[nodiscard]] std::filesystem::path audioRoot() const;
@@ -322,6 +327,7 @@ private:
     float hurtSoundCooldown_ = 0.0f;
 
     std::array<UiIcon, 4> abilityIcons_{};
+    std::array<std::string, kActionCount> actionKeyLabels_{}; ///< Upper-case HUD badges, from the bindings.
 
     std::vector<Enemy> enemies_{};
     Tuning tuning_{};

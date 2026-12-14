@@ -20,6 +20,7 @@
 #include <imgui_internal.h> // ImGui::GetHoveredID (menu hover sound)
 
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <cstdio>
 #include <filesystem>
@@ -323,7 +324,32 @@ void GameApp::applySettings() {
     window().setFullscreen(settings_.fullscreen);
     input().setLookSensitivity(settings_.mouseSensitivity);
     applyVolumes();
+    applyControls();
     ui::applyStyle(gui());
+}
+
+void GameApp::applyControls() {
+    const InputBindings& b = settings_.controls;
+    input().setMoveBindings(b[Action::MoveForward], b[Action::MoveBack], b[Action::MoveLeft], b[Action::MoveRight]);
+    for (size_t i = 0; i < kActionCount; ++i) {
+        std::string label = nu::inputBindingLabel(b.bind[i]);
+        for (char& c : label) {
+            c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+        }
+        actionKeyLabels_[i] = std::move(label);
+    }
+}
+
+bool GameApp::actionDown(Action action) {
+    return input().bindingDown(settings_.controls[action]);
+}
+
+bool GameApp::actionPressed(Action action) {
+    return input().bindingPressed(settings_.controls[action]);
+}
+
+bool GameApp::consumeActionPressed(Action action) {
+    return input().consumeBindingPressed(settings_.controls[action]);
 }
 
 bool GameApp::isSimulating() const {
@@ -452,10 +478,10 @@ void GameApp::updateIntro(float dt) {
 
 void GameApp::pollIntroSkip() {
     // Consume the press either way, so a key hit during the first moment can't carry over.
-    bool pressed = false;
-    for (const nu::Key key : {nu::Key::Space, nu::Key::E, nu::Key::Enter}) {
-        pressed |= input().consumeKeyPressed(key);
-    }
+    // Enter, or the Ultimate / Barrier keys (Space / E by default).
+    bool pressed = input().consumeKeyPressed(nu::Key::Enter);
+    pressed |= consumeActionPressed(Action::Ultimate);
+    pressed |= consumeActionPressed(Action::Barrier);
     if (pressed && introTime_ > kIntroSkipDelay) {
         finishIntro();
     }
@@ -597,7 +623,7 @@ void GameApp::onFixedUpdate(float dt) {
         window().setFullscreen(settings_.fullscreen);
         saveSettings(settings_);
     }
-    if (screen_ == AppScreen::Playing && input().consumeKeyPressed(nu::Key::Tab)) {
+    if (screen_ == AppScreen::Playing && consumeActionPressed(Action::SkillTree)) {
         toggleSkillTree();
     }
 

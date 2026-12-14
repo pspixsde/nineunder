@@ -5,6 +5,7 @@
 #include "arena_terrain.hpp"
 #include "enemy.hpp"
 #include "map_data.hpp"
+#include "navigation.hpp"
 #include "player_animator.hpp"
 #include "player_body.hpp"
 #include "props.hpp"
@@ -189,6 +190,20 @@ private:
     void bakeNavGrid();
     /// Enemies: move by `delta` (x, z) where the nav grid allows, sliding along walls; feet on the surface.
     void moveEnemy(Enemy& enemy, const nu::Vec3& delta);
+    // Enemy navigation (game_enemy_ai.cpp)
+    /// Points the enemy's path at `goal`: a straight line when it is walkable, else A* (within
+    /// this tick's budget). Keeps the current path while it is fresh and the goal hasn't moved.
+    void steerTo(Enemy& enemy, const nu::Vec3& goal);
+    /// Walks the current path at `speed`, pushed apart from other enemies. False once it has
+    /// arrived (or has no path).
+    bool followPath(Enemy& enemy, float speed, float dt);
+    /// Push away from nearby enemies (x, z), 0 when nobody is close.
+    [[nodiscard]] nu::Vec3 separationPush(const Enemy& enemy) const;
+    /// Bodies that overlap are moved apart (after the AI step).
+    void separateEnemies();
+    void faceToward(Enemy& enemy, const nu::Vec3& dir, float dt);
+    /// Dev overlay (`--aidebug`): paths and AI state markers.
+    void drawAiDebug(nu::RenderScene& scene);
     void tryLoadUrns();
     void loadEnvModels();
     [[nodiscard]] SceneryMeshes sceneryMeshes() const;
@@ -362,6 +377,9 @@ private:
     TerrainMeshes terrainMeshes_{};
     ArenaGround ground_{};
     NavGrid nav_{};
+    NavPathfinder pathfinder_;
+    int aiPathBudget_ = 0;   ///< A* searches left this tick.
+    bool aiDebug_ = false;   ///< `--aidebug`: draw enemy paths and states.
     std::vector<NavObstacle> navObstacles_;
     std::vector<nu::PhysicsBodyId> terrainBodies_;
     bool meshesReady_ = false;

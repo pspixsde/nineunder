@@ -91,7 +91,7 @@ fixed, and save/load (#22) while a run is one arena long.
 | `v0.7.0` | Scoriath on the shore *(cut today)* | — | — | ✅ | — |
 | `v0.7.1` | First-impression fixes | #1 #3 #4 #6 #8 #11 #15 (font, credits) #20, PROMPTS.md (#7) | M | ✅ | [x] |
 | `v0.8.0` | Foundations + controls | #15 (controls), prep for #5 #7 #22 #24 | L | ✅ | [x] |
-| `v0.9.0` | A bigger world with high ground | #2, #5a | L | ✅ | [ ] |
+| `v0.9.0` | A bigger world with high ground | #2, #5a | L | ✅ | [x] |
 | `v0.10.0` | Enemies that think | #5b, #7 | L | ⬜ | [ ] |
 | `v0.11.0` | Kit and numbers | #13, #16a, #24 | M–L | ⬜ | [ ] |
 | `v0.12.0` | Progression | #17, #18, #19 | L | ⬜ | [ ] |

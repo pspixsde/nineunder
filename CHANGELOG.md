@@ -6,6 +6,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- **Enemies find their way** (PLAYTEST #5b): an enemy that can't walk straight at Scoriath
+  follows a path over the navigation grid: around terraces and columns, up ramps and
+  stairs. An Imp below the west terrace now takes the stairs instead of stopping at the
+  wall. If he stands somewhere it can't reach, it goes as close as it can.
+- **Packs spread out**: enemies push apart instead of stacking on one spot.
+
 ## [0.9.0] — 2026-12-14 — "High ground"
 
 ### Added

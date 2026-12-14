@@ -341,6 +341,9 @@ void GameApp::onRender(float) {
         drawScorchZones(scene);
         drawImpacts(scene);
         drawEncounterFx(scene);
+        if (aiDebug_) {
+            drawAiDebug(scene);
+        }
         for (const Enemy& imp : enemies_) {
             if (!imp.alive) {
                 continue;

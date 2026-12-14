@@ -1,4 +1,4 @@
-// Enemies: spawning from the map, roam / aggro AI, wind-up, spit, death.
+// Enemies: spawning from the map, wind-up, spit, death. Decisions and movement: game_enemy_ai.cpp.
 #include "game_app.hpp"
 
 #include "game_constants.hpp"
@@ -111,93 +111,18 @@ void GameApp::spawnEnemySpit(Enemy& enemy) {
     const EnemyArchetype& arch = archetype(enemy);
     const nu::Vec3 start = enemy.position + nu::Vec3{0.0f, 1.25f, 0.0f};
     const nu::Vec3 target = character().position() + nu::Vec3{0.0f, 0.3f, 0.0f}; // his chest
-    const nu::Vec3 delta = target - start;
-    const float horiz = std::sqrt(delta.x * delta.x + delta.z * delta.z);
-    float t = std::max(0.25f, horiz / std::max(1.0f, arch.projectileSpeed * 0.9f));
-    t = std::min(t, 1.25f);
+    const ShotArc arc = launchArc(start, target, arch.projectileSpeed, arch.projectileGravity);
 
     Projectile spit;
     spit.position = start;
-    spit.velocity = {delta.x / t, (delta.y + 0.5f * arch.projectileGravity * t * t) / t, delta.z / t};
-    spit.lifetime = t + 0.6f;
+    spit.velocity = arc.velocity;
+    spit.lifetime = arc.time + 0.6f;
     spit.radius = arch.projectileRadius;
     spit.damage = arch.attackDamage;
     spit.gravity = arch.projectileGravity;
     spit.owner = ProjectileOwner::Enemy;
     projectiles_.push_back(spit);
     sounds_.playAt(arch.attackSfx, start);
-}
-
-void GameApp::updateEnemyAiOne(Enemy& enemy, float dt) {
-    if (!enemy.alive) {
-        return;
-    }
-
-    if (enemy.hitFlashTimer > 0.0f) {
-        enemy.hitFlashTimer = std::max(0.0f, enemy.hitFlashTimer - dt);
-    }
-    if (enemy.windupFlashTimer > 0.0f) {
-        enemy.windupFlashTimer = std::max(0.0f, enemy.windupFlashTimer - dt);
-    }
-    if (enemy.riseTimer > 0.0f) {
-        enemy.riseTimer = std::max(0.0f, enemy.riseTimer - dt);
-        return; // still climbing out of the ink
-    }
-    if (enemy.attackCooldown > 0.0f) {
-        enemy.attackCooldown = std::max(0.0f, enemy.attackCooldown - dt);
-    }
-
-    const EnemyArchetype& arch = archetype(enemy);
-    const nu::Vec3 playerPos = character().position();
-    const float dist = flatDistance(enemy.position, playerPos);
-    const float moveMul = enemyMoveMultiplier(enemy);
-
-    if (!enemy.aggroed && dist <= enemy.aggroRadius) {
-        enemy.aggroed = true;
-        enemy.ai = EnemyAiState::Aggro;
-    }
-
-    if (enemy.windingUp) {
-        enemy.windupTimer -= dt;
-        if (enemy.windupTimer <= 0.0f) {
-            enemy.windingUp = false;
-            enemy.windupTimer = 0.0f;
-            switch (arch.attack) {
-            case EnemyAttack::RangedSpit:
-                spawnEnemySpit(enemy);
-                break;
-            }
-            enemy.attackCooldown = arch.attackInterval;
-        }
-        return;
-    }
-
-    if (enemy.ai == EnemyAiState::Roam) {
-        enemy.roamRetargetTimer -= dt;
-        if (enemy.roamRetargetTimer <= 0.0f || flatDistance(enemy.position, enemy.roamTarget) < 0.4f) {
-            pickEnemyRoamTarget(enemy);
-        }
-        moveEnemy(enemy, flatDir(enemy.position, enemy.roamTarget) * (arch.roamSpeed * moveMul * dt));
-        return;
-    }
-
-    const float rangeError = dist - arch.desiredRange;
-    if (std::abs(rangeError) > 0.35f) {
-        const nu::Vec3 toward = flatDir(enemy.position, playerPos);
-        const nu::Vec3 moveDir = rangeError > 0.0f ? toward : -toward;
-        const float speed = rangeError > 0.0f ? arch.chaseSpeed : arch.retreatSpeed;
-        moveEnemy(enemy, moveDir * (speed * moveMul * dt));
-    }
-
-    if (dist <= arch.attackRange && enemy.attackCooldown <= 0.0f) {
-        beginEnemyWindup(enemy);
-    }
-}
-
-void GameApp::updateEnemyAi(float dt) {
-    for (Enemy& enemy : enemies_) {
-        updateEnemyAiOne(enemy, dt);
-    }
 }
 
 } // namespace nine

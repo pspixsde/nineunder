@@ -93,6 +93,14 @@ struct Enemy {
     EnemyAiState ai = EnemyAiState::Roam;
     float riseTimer = 0.0f; ///< > 0 while climbing out of an ink pool (inactive, untouchable)
     std::vector<float> burnStacks{};
+
+    // Navigation (navigation.hpp): the path being walked and where it leads.
+    std::vector<nu::Vec2> path{};
+    size_t pathIndex = 0;
+    nu::Vec2 pathGoal{};
+    bool pathReached = false; ///< The path ends at the goal (false: only as close as it gets).
+    float repathTimer = 0.0f;
+    float yaw = 0.0f;         ///< Facing, radians about +Y (0 faces +Z).
 };
 
 } // namespace nine

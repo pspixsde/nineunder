@@ -2,6 +2,7 @@
 add_library(NineUnderLogic STATIC
     src/input_actions.cpp
     src/map_data.cpp
+    src/navigation.cpp
     src/terrain.cpp
     src/tuning.cpp
 )
@@ -18,6 +19,7 @@ add_executable(NineUnder
     src/game_combat.cpp
     src/game_editor.cpp
     src/game_enemies.cpp
+    src/game_enemy_ai.cpp
     src/game_menus.cpp
     src/game_render.cpp
     src/game_skills.cpp

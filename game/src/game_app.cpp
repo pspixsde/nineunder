@@ -98,7 +98,8 @@ void GameApp::onInit() {
     }
     // Dev/automation: `--at x,z[,yaw[,pitch]]` puts Scoriath there (on the surface); `--cam
     // x,y,z,yaw,pitch` places the editor camera; `--nav 1` shows the nav grid in the editor;
-    // `--autofire secs` holds Fire that long in play (scripted impact checks).
+    // `--autofire secs` holds Fire that long in play (scripted impact checks); `--aidebug 1`
+    // draws enemy paths and AI states.
     const auto floats = [](const std::string& text) {
         std::vector<float> v;
         size_t at = 0;
@@ -129,6 +130,9 @@ void GameApp::onInit() {
     }
     if (const auto fire = argValue("--autofire")) {
         devAutoFire_ = std::strtof(fire->c_str(), nullptr);
+    }
+    if (argValue("--aidebug")) {
+        aiDebug_ = true;
     }
     if (argValue("--nav") && screen_ == AppScreen::MapEditor) {
         editorShowNav_ = true;

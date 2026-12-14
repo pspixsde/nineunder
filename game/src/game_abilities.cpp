@@ -1,0 +1,318 @@
+// Scoriath's kit: fire, Q, dash, barrier, ultimate, reload; cooldowns and ability input.
+#include "game_app.hpp"
+
+#include "game_constants.hpp"
+#include "game_math.hpp"
+#include "arena_dressing.hpp"
+#include "arena_greybox.hpp"
+#include "procgen.hpp"
+#include "props.hpp"
+#include "ui/menus.hpp"
+#include "ui/theme.hpp"
+#include "nu/assets/texture_loader.hpp"
+#include "nu/core/log.hpp"
+#include "nu/core/paths.hpp"
+
+#include <imgui.h>
+#include <imgui_impl_vulkan.h>
+#include <imgui_internal.h> // ImGui::GetHoveredID (menu hover sound)
+
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <filesystem>
+#include <iterator>
+#include <limits>
+#include <optional>
+
+namespace nine {
+
+bool GameApp::barrierActive() const {
+    return player_.barrierTimer > 0.0f && player_.barrierHp > 0.0f;
+}
+
+bool GameApp::ultActive() const {
+    return player_.ultTimer > 0.0f;
+}
+
+float GameApp::currentFireInterval() const {
+    return ultActive() ? kUltFireInterval : player_.fireInterval;
+}
+
+float GameApp::currentReloadDuration() const {
+    return ultActive() ? kUltReloadDuration : player_.reloadDuration;
+}
+
+float GameApp::currentFireDamage() const {
+    return ultActive() ? kUltFireDamage : 60.0f;
+}
+
+void GameApp::updatePlayerMoveSpeed() {
+    float mul = 1.0f;
+    if (playerInInkPool()) {
+        mul *= 0.5f;
+    }
+    if (player_.dashSpeedTimer > 0.0f) {
+        mul *= kDashSpeedBuffMul;
+    }
+    character().setMoveSpeedMultiplier(mul);
+}
+
+void GameApp::tryFireProjectile() {
+    if (player_.fireCooldown > 0.0f || player_.reloading) {
+        return;
+    }
+
+    // Over-the-shoulder camera: fire from the shoulder toward what the crosshair is on, not
+    // parallel to the camera ray.
+    const nu::Vec3 camFwd = camera().forward();
+    if (glm::dot(camFwd, camFwd) < 1.0e-6f) {
+        return;
+    }
+    const nu::Vec3 aimPoint = crosshairAimPoint();
+    const nu::Vec3 shoulder = character().position() + nu::Vec3{0.0f, kPlayerShoulderAboveCenter, 0.0f};
+    nu::Vec3 dir = aimPoint - shoulder;
+    if (glm::dot(dir, dir) < 1.0e-4f) {
+        dir = camFwd;
+    }
+    dir = glm::normalize(dir);
+
+    Projectile proj;
+    proj.position = shoulder + dir * 0.8f;
+    proj.velocity = dir * kFireballSpeed;
+    proj.lifetime = kFireballLifetime;
+    proj.damage = currentFireDamage();
+    proj.owner = ProjectileOwner::Player;
+    proj.appliesBurn = ultActive();
+    projectiles_.push_back(proj);
+
+    player_.fireCooldown = currentFireInterval();
+    sounds_.play(Sfx::FireballCast);
+    playerAnim_.trigger(PlayerAction::Cast);
+    ++player_.shotsInClip;
+    if (player_.shotsInClip >= player_.clipSize) {
+        player_.reloading = true;
+        player_.reloadTimer = currentReloadDuration();
+        player_.shotsInClip = 0;
+        sounds_.play(Sfx::Reload);
+        playerAnim_.trigger(PlayerAction::Reload, nu::Vec3{0.0f}, player_.reloadTimer);
+    }
+}
+
+void GameApp::tryMeleeAttack() {
+    if (player_.meleeCooldown > 0.0f) {
+        return;
+    }
+    player_.meleeCooldown = player_.meleeCooldownDuration;
+
+    const nu::Vec3 origin = character().position() + nu::Vec3{0.0f, 0.45f, 0.0f}; // chest height
+    const nu::Vec3 forward = playerFlatForward();
+
+    MeleeSlashVfx slash;
+    slash.position = origin + forward * 1.1f;
+    slash.forward = forward;
+    meleeVfx_.push_back(slash);
+    sounds_.play(Sfx::SlashSwing);
+    playerAnim_.trigger(PlayerAction::Slash);
+    bool hitSoundPlayed = false;
+
+    for (ImpEnemy& imp : imps_) {
+        if (!imp.alive || imp.riseTimer > 0.0f) {
+            continue;
+        }
+        const float dist = flatDistance(origin, imp.position);
+        if (dist > kMeleeRange || dist < 1.0e-3f) {
+            continue;
+        }
+        const nu::Vec3 toFlat = flatDir(origin, imp.position);
+        if (glm::dot(forward, toFlat) < kMeleeHalfAngleCos) {
+            continue;
+        }
+        damageImp(imp, kMeleeDamage, imp.position + nu::Vec3{0.0f, 1.2f, 0.0f}, ultActive());
+        triggerHitFeel(true);
+        if (imp.alive) {
+            imp.position += toFlat * kMeleeKnockback;
+        }
+        if (!hitSoundPlayed) {
+            sounds_.playAt(Sfx::SlashHit, imp.position + nu::Vec3{0.0f, 1.0f, 0.0f});
+            hitSoundPlayed = true;
+        }
+    }
+}
+
+void GameApp::tryDash() {
+    if (player_.dashCooldown > 0.0f) {
+        return;
+    }
+    player_.dashCooldown = player_.dashCooldownDuration;
+
+    const nu::Vec3 dir = skills_.minorDashSteer ? playerFlatMoveDir() : playerFlatForward();
+    const nu::Vec3 start = character().position();
+    const nu::Vec3 end = dashDestination(start, dir);
+    character().setPosition(end);
+    lastStepPos_ = end; // no footstep burst from the teleport
+    sounds_.play(Sfx::Dash);
+    playerAnim_.trigger(PlayerAction::Dash, dir);
+
+    if (skills_.majorDashSpeed) {
+        player_.dashSpeedTimer = kDashSpeedBuffDuration;
+    }
+
+    constexpr int kSegments = 8;
+    for (int i = 0; i <= kSegments; ++i) {
+        const float t = static_cast<float>(i) / static_cast<float>(kSegments);
+        ScorchZone zone;
+        zone.position = start + (end - start) * t;
+        zone.position.y = 0.02f;
+        zone.remaining = kScorchDuration;
+        scorchZones_.push_back(zone);
+    }
+}
+
+void GameApp::tryBarrier() {
+    if (player_.barrierCooldown > 0.0f || barrierActive()) {
+        return;
+    }
+    player_.barrierCooldown = player_.barrierCooldownDuration;
+    player_.barrierTimer = kBarrierDuration;
+    player_.barrierHp = player_.maxHp * 0.5f;
+    sounds_.play(Sfx::BarrierUp);
+    playerAnim_.trigger(PlayerAction::Barrier);
+}
+
+void GameApp::tryUltimate() {
+    if (player_.ultCooldown > 0.0f || ultActive()) {
+        return;
+    }
+    player_.ultCooldown = player_.ultCooldownDuration;
+    player_.ultTimer = kUltDuration;
+    NU_GAME_INFO("Ultimate started");
+    sounds_.play(Sfx::UltStart);
+    playerAnim_.trigger(PlayerAction::Ult);
+    player_.reloading = false;
+    player_.reloadTimer = 0.0f;
+    player_.shotsInClip = 0;
+}
+
+void GameApp::tryReload() {
+    if (player_.reloading || player_.shotsInClip <= 0) {
+        return;
+    }
+    player_.reloading = true;
+    player_.reloadTimer = currentReloadDuration();
+    player_.shotsInClip = 0;
+    sounds_.play(Sfx::Reload);
+    playerAnim_.trigger(PlayerAction::Reload, nu::Vec3{0.0f}, player_.reloadTimer);
+}
+
+void GameApp::onBarrierExpired() {
+    if (skills_.minorBarrierReload) {
+        player_.reloading = false;
+        player_.reloadTimer = 0.0f;
+        player_.shotsInClip = 0;
+    }
+    if (skills_.majorBarrierNova) {
+        triggerBarrierNova();
+    }
+}
+
+void GameApp::triggerBarrierNova() {
+    const nu::Vec3 origin = character().position();
+    for (ImpEnemy& imp : imps_) {
+        if (!imp.alive || imp.riseTimer > 0.0f) {
+            continue;
+        }
+        if (flatDistance(origin, imp.position) > kBarrierNovaRadius) {
+            continue;
+        }
+        const nu::Vec3 push = flatDir(origin, imp.position);
+        damageImp(imp, kBarrierNovaDamage, imp.position + nu::Vec3{0.0f, 1.0f, 0.0f}, false);
+        if (imp.alive) {
+            imp.position += push * kBarrierNovaKnockback;
+        }
+    }
+    triggerHitFeel(true);
+    sounds_.play(Sfx::BarrierNova);
+}
+
+void GameApp::updateCombat(float dt) {
+    if (player_.fireCooldown > 0.0f) {
+        player_.fireCooldown = std::max(0.0f, player_.fireCooldown - dt);
+    }
+    if (player_.meleeCooldown > 0.0f) {
+        player_.meleeCooldown = std::max(0.0f, player_.meleeCooldown - dt);
+    }
+    if (player_.dashCooldown > 0.0f) {
+        player_.dashCooldown = std::max(0.0f, player_.dashCooldown - dt);
+    }
+    if (player_.barrierCooldown > 0.0f) {
+        player_.barrierCooldown = std::max(0.0f, player_.barrierCooldown - dt);
+    }
+    if (player_.ultCooldown > 0.0f) {
+        player_.ultCooldown = std::max(0.0f, player_.ultCooldown - dt);
+    }
+    if (player_.dashSpeedTimer > 0.0f) {
+        player_.dashSpeedTimer = std::max(0.0f, player_.dashSpeedTimer - dt);
+    }
+    if (player_.barrierTimer > 0.0f) {
+        const bool wasActive = barrierActive();
+        player_.barrierTimer = std::max(0.0f, player_.barrierTimer - dt);
+        if (wasActive && (player_.barrierTimer <= 0.0f || player_.barrierHp <= 0.0f)) {
+            sounds_.play(Sfx::BarrierBreak, player_.barrierHp <= 0.0f ? 1.0f : 0.45f); // softer when it just runs out
+            player_.barrierTimer = 0.0f;
+            player_.barrierHp = 0.0f;
+            onBarrierExpired();
+        }
+    }
+    if (player_.ultTimer > 0.0f) {
+        player_.ultTimer = std::max(0.0f, player_.ultTimer - dt);
+    }
+    if (player_.damageFlash > 0.0f) {
+        player_.damageFlash = std::max(0.0f, player_.damageFlash - dt);
+    }
+    hurtSoundCooldown_ = std::max(0.0f, hurtSoundCooldown_ - dt);
+
+    if (player_.reloading) {
+        player_.reloadTimer -= dt;
+        if (player_.reloadTimer <= 0.0f) {
+            player_.reloading = false;
+            player_.reloadTimer = 0.0f;
+            sounds_.play(Sfx::ReloadDone);
+        }
+    }
+
+    if (freeCameraMode_) {
+        return;
+    }
+
+    if (abilityInputLockout_ > 0.0f) {
+        abilityInputLockout_ = std::max(0.0f, abilityInputLockout_ - dt);
+        return;
+    }
+    if (requireFireRelease_ && !input().mouseDown(nu::MouseButton::Left)) {
+        requireFireRelease_ = false;
+    }
+    if (input().mouseDown(nu::MouseButton::Left) && !requireFireRelease_) {
+        tryFireProjectile();
+    }
+    if (input().mousePressed(nu::MouseButton::Left) && player_.reloading) {
+        sounds_.play(Sfx::EmptyClick);
+    }
+    if (input().keyPressed(nu::Key::Q)) {
+        tryMeleeAttack();
+    }
+    if (input().keyPressed(nu::Key::LeftShift)) {
+        tryDash();
+    }
+    if (input().keyPressed(nu::Key::E)) {
+        tryBarrier();
+    }
+    if (input().keyPressed(nu::Key::Space)) {
+        tryUltimate();
+    }
+    if (input().keyPressed(nu::Key::R)) {
+        tryReload();
+    }
+}
+
+} // namespace nine

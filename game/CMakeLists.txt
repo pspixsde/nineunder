@@ -1,6 +1,13 @@
 add_executable(NineUnder
     src/main.cpp
     src/game_app.cpp
+    src/game_abilities.cpp
+    src/game_combat.cpp
+    src/game_editor.cpp
+    src/game_enemies.cpp
+    src/game_menus.cpp
+    src/game_render.cpp
+    src/game_skills.cpp
     src/arena_dressing.cpp
     src/arena_greybox.cpp
     src/map_data.cpp

@@ -1,0 +1,283 @@
+// Menus and HUD glue: main / pause / death / settings, intro overlay, UI sounds, menu camera.
+#include "game_app.hpp"
+
+#include "game_constants.hpp"
+#include "game_math.hpp"
+#include "arena_dressing.hpp"
+#include "arena_greybox.hpp"
+#include "procgen.hpp"
+#include "props.hpp"
+#include "ui/menus.hpp"
+#include "ui/theme.hpp"
+#include "nu/assets/texture_loader.hpp"
+#include "nu/core/log.hpp"
+#include "nu/core/paths.hpp"
+
+#include <imgui.h>
+#include <imgui_impl_vulkan.h>
+#include <imgui_internal.h> // ImGui::GetHoveredID (menu hover sound)
+
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <filesystem>
+#include <iterator>
+#include <limits>
+#include <optional>
+
+namespace nine {
+
+float GameApp::gui() const {
+    return std::clamp(settings_.guiScale, 0.75f, 2.5f);
+}
+
+void GameApp::playUiBack() {
+    sounds_.play(Sfx::UiBack);
+    uiBackPlayed_ = true; // the click that pressed BACK doesn't also confirm
+}
+
+void GameApp::updateUiSounds() {
+    // Hover: when the pointer moves onto another widget (menus, settings, skill tree, editor).
+    const ImGuiID hovered = ImGui::IsAnyItemHovered() ? ImGui::GetHoveredID() : 0;
+    uiHoverCooldown_ = std::max(0.0f, uiHoverCooldown_ - ImGui::GetIO().DeltaTime);
+    if (hovered != 0 && hovered != uiHoveredId_ && uiHoverCooldown_ <= 0.0f) {
+        sounds_.play(Sfx::UiHover);
+        uiHoverCooldown_ = 0.06f;
+    }
+    uiHoveredId_ = hovered;
+    if (!uiBackPlayed_ && ImGui::IsMouseClicked(ImGuiMouseButton_Left) && ImGui::IsAnyItemHovered()) {
+        sounds_.play(Sfx::UiConfirm);
+    }
+    uiBackPlayed_ = false;
+}
+
+void GameApp::drawIntroOverlay() {
+    ImDrawList* dl = ImGui::GetForegroundDrawList();
+    const ImVec2 size = ImGui::GetIO().DisplaySize;
+    // Letterbox bars slide away as control nears.
+    const float bars = 1.0f - std::clamp((introTime_ - (kIntroDuration - 1.2f)) / 1.0f, 0.0f, 1.0f);
+    const float barH = size.y * 0.09f * bars;
+    dl->AddRectFilled({0.0f, 0.0f}, {size.x, barH}, IM_COL32(0, 0, 0, 255));
+    dl->AddRectFilled({0.0f, size.y - barH}, {size.x, size.y}, IM_COL32(0, 0, 0, 255));
+    const float hint = std::clamp((introTime_ - 1.0f) / 0.8f, 0.0f, 1.0f) * bars;
+    if (hint > 0.0f) {
+        const float px = std::max(14.0f, size.y * 0.017f);
+        ui::textCentered(dl, ui::fonts().semibold, px, size.x * 0.5f, size.y - barH * 0.5f - px * 0.5f,
+                         IM_COL32(200, 190, 170, static_cast<int>(150.0f * hint)), "SPACE  -  skip");
+    }
+}
+
+void GameApp::drawMainMenu() {
+    switch (ui::drawMainMenu(gui(), menuTime_)) {
+    case ui::MainMenuAction::Play:
+        startIntro(); // a new run opens on the shore; death -> retry goes straight back in
+        break;
+    case ui::MainMenuAction::Settings:
+        openSettings(AppScreen::MainMenu);
+        break;
+    case ui::MainMenuAction::MapEditor:
+        enterMapEditor();
+        break;
+    case ui::MainMenuAction::Quit:
+        requestQuit();
+        break;
+    case ui::MainMenuAction::None:
+        break;
+    }
+}
+
+void GameApp::drawPauseMenu() {
+    switch (ui::drawPauseMenu(gui())) {
+    case ui::PauseAction::Resume:
+        resumeGame();
+        break;
+    case ui::PauseAction::Settings:
+        openSettings(AppScreen::Paused);
+        break;
+    case ui::PauseAction::MainMenu:
+        enterMainMenu();
+        break;
+    case ui::PauseAction::None:
+        break;
+    }
+}
+
+void GameApp::drawDeathMenu() {
+    switch (ui::drawDeathMenu(gui(), screenTime_)) {
+    case ui::DeathAction::Retry:
+        startPlay();
+        break;
+    case ui::DeathAction::MainMenu:
+        enterMainMenu();
+        break;
+    case ui::DeathAction::None:
+        break;
+    }
+}
+
+void GameApp::drawSettingsMenu() {
+    const ui::SettingsResult result =
+        ui::drawSettingsMenu(settings_, settingsTab_, gui(), settingsReturn_ == AppScreen::Paused);
+    if (result.volumeChanged) {
+        applyVolumes();
+    }
+    if (result.sensitivityChanged) {
+        input().setLookSensitivity(settings_.mouseSensitivity);
+    }
+    if (result.scaleChanged) {
+        ui::applyStyle(gui());
+    }
+    if (result.fullscreenChanged) {
+        window().setFullscreen(settings_.fullscreen);
+    }
+    if (result.back) {
+        closeSettings();
+    }
+}
+
+ui::HudModel GameApp::buildHudModel() {
+    ui::HudModel m;
+    m.hp = player_.hp;
+    m.maxHp = player_.maxHp;
+    m.barrierPct = barrierActive() ? player_.barrierHp / (player_.maxHp * 0.5f) : 0.0f;
+    m.clipSize = player_.clipSize;
+    m.shotsLeft = player_.clipSize - player_.shotsInClip;
+    m.reloading = player_.reloading;
+    m.reloadProgress = player_.reloading
+                           ? 1.0f - std::clamp(player_.reloadTimer / currentReloadDuration(), 0.0f, 1.0f)
+                           : 0.0f;
+
+    const auto icon = [&](size_t i, ui::AbilitySlot& slot) {
+        if (abilityIcons_[i].descriptor) {
+            slot.icon = texRef(abilityIcons_[i].descriptor);
+            slot.hasIcon = true;
+        }
+    };
+    ui::AbilitySlot& melee = m.abilities[0];
+    melee.key = "Q";
+    melee.cooldown = player_.meleeCooldown;
+    melee.cooldownMax = player_.meleeCooldownDuration;
+    icon(0, melee);
+    ui::AbilitySlot& dash = m.abilities[1];
+    dash.key = "SHIFT";
+    dash.cooldown = player_.dashCooldown;
+    dash.cooldownMax = player_.dashCooldownDuration;
+    icon(1, dash);
+    ui::AbilitySlot& barrier = m.abilities[2];
+    barrier.key = "E";
+    barrier.cooldown = player_.barrierCooldown;
+    barrier.cooldownMax = player_.barrierCooldownDuration;
+    barrier.active = barrierActive() ? player_.barrierTimer : 0.0f;
+    barrier.activeMax = kBarrierDuration;
+    icon(2, barrier);
+    ui::AbilitySlot& ult = m.abilities[3];
+    ult.key = "SPACE";
+    ult.cooldown = player_.ultCooldown;
+    ult.cooldownMax = player_.ultCooldownDuration;
+    ult.active = player_.ultTimer;
+    ult.activeMax = kUltDuration;
+    icon(3, ult);
+
+    m.nox = nox_;
+    m.pureNox = pureNox_;
+    m.skillTreeOpen = skillTreeOpen_;
+    const float interval = currentFireInterval();
+    m.fireSpread = interval > 0.0f ? std::clamp(player_.fireCooldown / interval, 0.0f, 1.0f) : 0.0f;
+    m.hitMarker = std::clamp(hitMarker_, 0.0f, 1.0f);
+    m.damageFlash = std::clamp(player_.damageFlash / 0.45f, 0.0f, 1.0f);
+    m.slowed = screen_ == AppScreen::Playing && playerInInkPool();
+    m.fps = fps();
+    m.wave = encounter_.wave + 1;
+    m.waveCount = waveCount();
+    m.inkStirring = encounter_.phase == EncounterPhase::InkStirring;
+    m.arenaCleared = encounter_.phase == EncounterPhase::Cleared;
+    if (encounter_.bannerTimer > 0.0f && encounter_.banner != nullptr) {
+        m.banner = encounter_.banner;
+        m.bannerSub = encounter_.bannerSub;
+        const float shown = encounter_.bannerDuration - encounter_.bannerTimer;
+        m.bannerAlpha = std::clamp(std::min(shown / 0.4f, encounter_.bannerTimer / 0.8f), 0.0f, 1.0f);
+    }
+
+    const ImGuiViewport* viewport = ImGui::GetMainViewport();
+    for (const ImpEnemy& imp : imps_) {
+        if (!imp.alive) {
+            continue;
+        }
+        ++m.enemiesAlive;
+        if (imp.riseTimer > 0.0f) {
+            continue; // no bar until it is out of the ink
+        }
+        nu::Vec2 screen{};
+        if (!projectWorldToScreen(camera(), imp.position + nu::Vec3{0.0f, 2.05f, 0.0f}, viewport->Size.x,
+                                  viewport->Size.y, screen)) {
+            continue;
+        }
+        ui::EnemyMarker marker;
+        marker.screen = ImVec2{screen.x + viewport->Pos.x, screen.y + viewport->Pos.y};
+        marker.hpPct = imp.maxHp > 0.0f ? imp.hp / imp.maxHp : 0.0f;
+        marker.aggroed = imp.aggroed;
+        marker.windingUp = imp.windingUp;
+        m.enemies.push_back(marker);
+    }
+    if (settings_.showDamageNumbers) {
+        for (const DamageNumber& dn : damageNumbers_) {
+            nu::Vec2 screen{};
+            if (!projectWorldToScreen(camera(), dn.worldPos, viewport->Size.x, viewport->Size.y, screen)) {
+                continue;
+            }
+            ui::DamagePopup popup;
+            popup.screen = ImVec2{screen.x + viewport->Pos.x, screen.y + viewport->Pos.y};
+            popup.amount = dn.amount;
+            popup.age = dn.age;
+            popup.lifetime = dn.lifetime;
+            m.popups.push_back(popup);
+        }
+    }
+    return m;
+}
+
+void GameApp::drawGameplayHud() {
+    hud_.draw(buildHudModel(), gui());
+    drawSkillTreePanel();
+}
+
+void GameApp::updateMenuCamera(float dt) {
+    const bool menuBackdrop =
+        screen_ == AppScreen::MainMenu || (screen_ == AppScreen::Settings && settingsReturn_ == AppScreen::MainMenu);
+    if (!menuBackdrop) {
+        return;
+    }
+    // Slow orbit around the arena centre as a living backdrop.
+    const float angle = menuTime_ * 0.06f + 0.9f;
+    const nu::Vec3 focus{0.0f, 1.0f, 0.0f};
+    const nu::Vec3 eye{focus.x + std::cos(angle) * 27.0f, 12.0f, focus.z + std::sin(angle) * 27.0f};
+    const nu::Vec3 dir = glm::normalize(focus - eye);
+    camera().setMode(nu::CameraMode::Free);
+    camera().setPosition(eye);
+    camera().yaw = glm::degrees(std::atan2(dir.z, dir.x));
+    camera().pitch = glm::degrees(std::asin(dir.y));
+    camera().update();
+    (void)dt;
+}
+
+void GameApp::updateScreenTransition() {
+    if (screen_ == lastScreen_) {
+        return;
+    }
+    const auto isMenuLike = [](AppScreen sc) { return sc == AppScreen::MainMenu || sc == AppScreen::MapEditor; };
+    // Fade on scene changes (menu <-> play/editor, death -> retry); overlays like pause/settings pop in instantly.
+    if (isMenuLike(screen_) || isMenuLike(lastScreen_) ||
+        (lastScreen_ == AppScreen::Death && screen_ == AppScreen::Playing)) {
+        if (!(lastScreen_ == AppScreen::MainMenu && screen_ == AppScreen::Settings) &&
+            !(lastScreen_ == AppScreen::Settings && screen_ == AppScreen::MainMenu)) {
+            screenFade_ = 1.0f;
+        }
+    }
+    if (screen_ == AppScreen::Playing && lastScreen_ != AppScreen::Paused && lastScreen_ != AppScreen::Settings) {
+        hud_.reset();
+    }
+    screenTime_ = 0.0f;
+    lastScreen_ = screen_;
+}
+
+} // namespace nine

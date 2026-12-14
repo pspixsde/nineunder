@@ -1,0 +1,388 @@
+// Frame render: scene draws (map objects, auras, zones), scene mood, UI pass.
+#include "game_app.hpp"
+
+#include "game_constants.hpp"
+#include "game_math.hpp"
+#include "arena_dressing.hpp"
+#include "arena_greybox.hpp"
+#include "procgen.hpp"
+#include "props.hpp"
+#include "ui/menus.hpp"
+#include "ui/theme.hpp"
+#include "nu/assets/texture_loader.hpp"
+#include "nu/core/log.hpp"
+#include "nu/core/paths.hpp"
+
+#include <imgui.h>
+#include <imgui_impl_vulkan.h>
+#include <imgui_internal.h> // ImGui::GetHoveredID (menu hover sound)
+
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <filesystem>
+#include <iterator>
+#include <limits>
+#include <optional>
+
+namespace nine {
+
+void GameApp::drawBarrierAura(nu::RenderScene& scene) {
+    if (!barrierActive()) {
+        return;
+    }
+    nu::DrawItem shell;
+    shell.mesh = &playerMesh_;
+    shell.transform = glm::translate(nu::Mat4{1.0f}, character().position()) *
+                      glm::scale(nu::Mat4{1.0f}, nu::Vec3{1.35f, 1.35f, 1.35f});
+    const float pulse = 0.55f + 0.25f * std::sin(static_cast<float>(ImGui::GetTime()) * 8.0f);
+    shell.material.baseColor = {0.95f, 0.45f, 0.12f, 0.35f};
+    shell.material.emissive = {pulse * 1.4f, pulse * 0.45f, 0.08f, 1.0f};
+    shell.material.roughness = 0.2f;
+    shell.material.rim = {0.0f, 0.0f, 0.0f, 1.0f}; // edge-only glow (dome outline)
+    shell.blend = nu::BlendMode::Additive;
+    shell.castShadow = false;
+    scene.draws.push_back(shell);
+    scene.pointLights.push_back({character().position() + nu::Vec3{0.0f, 0.8f, 0.0f}, 5.0f,
+                                 {1.0f, 0.5f, 0.15f}, 3.0f * pulse});
+}
+
+void GameApp::drawScorchZones(nu::RenderScene& scene) {
+    int index = 0;
+    for (const ScorchZone& z : scorchZones_) {
+        const float t = std::clamp(z.remaining / kScorchDuration, 0.0f, 1.0f);
+        nu::DrawItem patch;
+        patch.mesh = &projectileMesh_;
+        patch.transform = glm::translate(nu::Mat4{1.0f}, z.position) *
+                          glm::scale(nu::Mat4{1.0f}, nu::Vec3{z.radius * 1.6f, 0.05f, z.radius * 1.6f});
+        patch.material.baseColor = {0.35f, 0.08f, 0.04f, 1.0f};
+        patch.material.emissive = {2.6f * t, 0.7f * t, 0.12f * t, 1.0f};
+        patch.castShadow = false;
+        scene.draws.push_back(patch);
+        if (index++ % 3 == 0) { // a dash leaves 9 patches; light every third to save the light budget
+            scene.pointLights.push_back({z.position + nu::Vec3{0.0f, 0.6f, 0.0f}, z.radius * 3.5f,
+                                         {1.0f, 0.42f, 0.12f}, 3.5f * t});
+        }
+    }
+}
+
+void GameApp::drawMapObjects(nu::RenderScene& scene, bool editorView) {
+    const SceneryMeshes scenery = sceneryMeshes();
+    const float time = static_cast<float>(ImGui::GetTime());
+    for (size_t i = 0; i < arenaMap_.objects.size(); ++i) {
+        const MapObject& obj = arenaMap_.objects[i];
+        const bool selected = editorView && editorSelection_ == static_cast<int>(i);
+        if (obj.kind == MapObjectKind::InkPool) {
+            // A sunken stone basin (as in the Arena I reference): a broken curb of dressed blocks
+            // around still ink that sits above the paving.
+            nu::DrawItem pool;
+            pool.mesh = &cylinderMesh_;
+            pool.transform = glm::translate(nu::Mat4{1.0f}, nu::Vec3{obj.position.x, 0.1f, obj.position.z}) *
+                             glm::scale(nu::Mat4{1.0f}, nu::Vec3{obj.radius * 2.0f, 0.1f, obj.radius * 2.0f});
+            const int seed = procgen::seedFrom(obj.position);
+            const float curbRadius = obj.radius + 0.22f;
+            const int blocks = std::max(10, static_cast<int>(curbRadius * 6.2831853f / 0.9f));
+            for (int b = 0; b < blocks; ++b) {
+                if (procgen::hash01(seed + b, 71) < 0.1f) {
+                    continue; // a block has gone
+                }
+                const float a = (static_cast<float>(b) + 0.5f) / static_cast<float>(blocks) * 6.2831853f;
+                const float chord = 2.0f * curbRadius * std::sin(3.14159265f / static_cast<float>(blocks));
+                const float height = procgen::range(seed + b, 72, 0.22f, 0.32f);
+                nu::DrawItem curb;
+                curb.mesh = &cubeMesh_;
+                curb.transform = glm::translate(nu::Mat4{1.0f}, nu::Vec3{obj.position.x + std::cos(a) * curbRadius,
+                                                                         height * 0.5f - 0.02f,
+                                                                         obj.position.z + std::sin(a) * curbRadius}) *
+                                 glm::rotate(nu::Mat4{1.0f}, -a + procgen::range(seed + b, 73, -0.06f, 0.06f),
+                                             nu::Vec3{0.0f, 1.0f, 0.0f}) *
+                                 glm::rotate(nu::Mat4{1.0f}, procgen::range(seed + b, 74, -0.05f, 0.05f),
+                                             nu::Vec3{0.0f, 0.0f, 1.0f}) *
+                                 glm::scale(nu::Mat4{1.0f}, nu::Vec3{0.42f, height, chord * 1.02f});
+                const float tone = procgen::range(seed + b, 75, 0.16f, 0.23f);
+                curb.material.baseColor = {tone, tone * 0.98f, tone * 0.96f, 1.0f};
+                curb.material.roughness = 0.75f;
+                if (selected) {
+                    curb.material.emissive = {0.55f, 0.42f, 0.15f, 1.0f};
+                }
+                scene.draws.push_back(curb);
+            }
+            const float glow = 0.8f + 0.2f * std::sin(static_cast<float>(ImGui::GetTime()) * 1.3f +
+                                                       static_cast<float>(i));
+            // Ink: still, near-black, with a cold oily sheen; no light of its own.
+            pool.material.baseColor = {0.006f, 0.007f, 0.009f, 1.0f};
+            pool.material.roughness = 0.06f;
+            pool.material.metallic = 0.6f;
+            pool.material.mapFlags = nu::kMapWater;
+            pool.material.emissive = selected ? nu::Vec4{0.6f, 0.4f, 0.2f, 1.0f}
+                                              : nu::Vec4{0.004f * glow, 0.006f * glow, 0.009f * glow, 1.0f};
+            pool.castShadow = false;
+            scene.draws.push_back(pool);
+        } else if (isPropKind(obj.kind)) {
+            appendPropDraws(obj, scenery, time, selected, scene.draws, scene.pointLights);
+        } else if (obj.kind == MapObjectKind::Imp && editorView) {
+            nu::DrawItem enemy;
+            enemy.mesh = &impMesh_;
+            enemy.transform = glm::translate(nu::Mat4{1.0f}, obj.position + nu::Vec3{0.0f, 0.9f, 0.0f});
+            enemy.material.baseColor = selected ? nu::Vec4{0.9f, 0.35f, 0.2f, 1.0f} : nu::Vec4{0.55f, 0.18f, 0.22f, 1.0f};
+            enemy.material.emissive = selected ? nu::Vec4{0.5f, 0.15f, 0.05f, 1.0f} : nu::Vec4{0.0f};
+            scene.draws.push_back(enemy);
+        }
+    }
+
+    // Compulsory markers (the spawn capsule is an editor aid; hidden in play)
+    if (editorView) {
+        nu::DrawItem spawn;
+        spawn.mesh = &playerMesh_;
+        spawn.transform = glm::translate(nu::Mat4{1.0f}, arenaMap_.spawnPoint) *
+                          glm::scale(nu::Mat4{1.0f}, nu::Vec3{0.85f, 0.85f, 0.85f});
+        const bool sel = editorView && editorSelection_ == -2;
+        spawn.material.baseColor = {0.25f, 0.75f, 0.35f, 1.0f};
+        spawn.material.emissive = sel ? nu::Vec4{0.2f, 0.8f, 0.3f, 1.0f} : nu::Vec4{0.05f, 0.25f, 0.08f, 1.0f};
+        scene.draws.push_back(spawn);
+    }
+    // Exit: always shown in the editor; in play only once the gate has opened.
+    if (editorView || exitOpen()) {
+        nu::DrawItem next;
+        next.mesh = &cubeMesh_;
+        next.transform = glm::translate(nu::Mat4{1.0f}, arenaMap_.nextLevelPoint) *
+                         glm::scale(nu::Mat4{1.0f}, nu::Vec3{2.2f, 0.15f, 2.2f});
+        const bool sel = editorView && editorSelection_ == -1;
+        const float pulse = 0.75f + 0.25f * std::sin(time * 3.0f);
+        next.material.baseColor = {0.3f, 0.2f, 0.6f, 1.0f};
+        next.material.emissive = sel ? nu::Vec4{0.6f, 1.1f, 2.4f, 1.0f}
+                                     : nu::Vec4{0.9f * pulse, 0.45f * pulse, 2.2f * pulse, 1.0f};
+        next.castShadow = false;
+        scene.draws.push_back(next);
+        if (!editorView) {
+            scene.pointLights.push_back({arenaMap_.nextLevelPoint + nu::Vec3{0.0f, 1.0f, 0.0f}, 6.0f,
+                                         {0.55f, 0.3f, 1.0f}, 3.0f * pulse});
+        }
+    }
+}
+
+void GameApp::drawAggroRadii(nu::RenderScene& scene) {
+    for (size_t i = 0; i < arenaMap_.objects.size(); ++i) {
+        const MapObject& obj = arenaMap_.objects[i];
+        if (obj.kind != MapObjectKind::Imp) {
+            continue;
+        }
+        const bool selected = editorSelection_ == static_cast<int>(i);
+        constexpr int kSeg = 24;
+        for (int s = 0; s < kSeg; ++s) {
+            const float a0 = (static_cast<float>(s) / static_cast<float>(kSeg)) * 6.2831853f;
+            const float a1 = (static_cast<float>(s + 1) / static_cast<float>(kSeg)) * 6.2831853f;
+            const nu::Vec3 p0{obj.position.x + std::cos(a0) * obj.aggroRadius, 0.16f,
+                              obj.position.z + std::sin(a0) * obj.aggroRadius};
+            const nu::Vec3 mid = (p0 + nu::Vec3{obj.position.x + std::cos(a1) * obj.aggroRadius, 0.16f,
+                                                obj.position.z + std::sin(a1) * obj.aggroRadius}) *
+                                 0.5f;
+            nu::DrawItem seg;
+            seg.mesh = &projectileMesh_;
+            seg.transform = glm::translate(nu::Mat4{1.0f}, mid) *
+                            glm::scale(nu::Mat4{1.0f}, nu::Vec3{0.35f, 0.05f, 0.35f});
+            seg.material.baseColor = {0.9f, 0.25f, 0.2f, 1.0f};
+            seg.material.emissive = selected ? nu::Vec4{1.0f, 0.3f, 0.15f, 1.0f} : nu::Vec4{0.4f, 0.08f, 0.05f, 1.0f};
+            scene.draws.push_back(seg);
+        }
+    }
+}
+
+void GameApp::applySceneMood(nu::RenderScene& scene) const {
+    // Arena I, after the reference: a stagnant blue-grey dawn. The low sun never clears the wall
+    // (it backlights it from the vale side), mist swallows every edge of the world; warmth comes
+    // only from fire, embers and Scoriath himself.
+    scene.time = static_cast<float>(ImGui::GetTime());
+    constexpr nu::Vec3 kMist{0.085f, 0.1f, 0.118f};
+    scene.clearColor = {kMist, 1.0f};
+    scene.lightDir = {-0.38f, -0.42f, 0.82f};
+    scene.lightColor = {0.78f, 0.74f, 0.66f};
+    scene.lightWrap = 0.25f;
+    scene.ambientColor = {0.12f, 0.14f, 0.17f};
+    scene.ambientGroundColor = {0.05f, 0.05f, 0.055f};
+    scene.fogColor = kMist;
+    scene.fogDensity = 0.011f;
+    scene.fogHeightDensity = 0.035f;
+    scene.fogHeightFalloff = 0.5f;
+    scene.fogBaseHeight = 0.0f;
+    scene.fogMax = 1.0f;
+
+    scene.shadow.center = {0.0f, 0.0f, -2.0f};
+    scene.shadow.radius = 34.0f;
+    scene.shadow.strength = 0.85f;
+
+    scene.post.exposure = 1.05f;
+    scene.post.bloomIntensity = 0.7f;
+    scene.post.bloomThreshold = 1.0f;
+    scene.post.vignette = 0.3f;
+    scene.post.grain = 0.03f;
+    scene.post.saturation = 0.82f;
+    scene.post.contrast = 1.06f;
+    scene.post.lift = {0.004f, 0.006f, 0.009f}; // cold shadows
+    scene.post.gain = {1.0f, 1.0f, 1.02f};
+
+    // Static lights: vale windows, gate runes, the ink shore and the ink fall.
+    scene.pointLights.insert(scene.pointLights.end(), arena_.lights.begin(), arena_.lights.end());
+}
+
+void GameApp::onRender(float) {
+    nu::RenderScene scene;
+    applySceneMood(scene);
+    scene.draws = arena_.draws;
+    {
+        // The gate sinks into the ground once the arena is cleared; its runes flare as it goes.
+        const float t = encounter_.gateOpen;
+        const float eased = t * t * (3.0f - 2.0f * t);
+        const nu::Mat4 sink = glm::translate(nu::Mat4{1.0f}, nu::Vec3{0.0f, -(arena_.gateHalfExtents.y * 2.0f + 0.2f) * eased, 0.0f});
+        nu::DrawItem gate = arena_.gate;
+        gate.transform = sink * gate.transform;
+        scene.draws.push_back(gate);
+        nu::DrawItem runes = arena_.gateRunes;
+        runes.transform = sink * runes.transform;
+        const float flare = 1.0f + 2.5f * std::sin(3.14159265f * t);
+        runes.material.emissive = runes.material.emissive * flare;
+        scene.draws.push_back(runes);
+    }
+
+    const bool editorView = screen_ == AppScreen::MapEditor;
+    drawMapObjects(scene, editorView || screen_ == AppScreen::MainMenu);
+    if (editorView) {
+        drawAggroRadii(scene);
+    }
+
+    if (!editorView) {
+        drawScorchZones(scene);
+        drawEncounterFx(scene);
+        for (const ImpEnemy& imp : imps_) {
+            if (!imp.alive) {
+                continue;
+            }
+            nu::DrawItem impDraw;
+            impDraw.mesh = &impMesh_;
+            const float rising = imp.riseTimer > 0.0f ? std::pow(imp.riseTimer / 0.7f, 1.5f) : 0.0f;
+            impDraw.transform =
+                glm::translate(nu::Mat4{1.0f}, imp.position + nu::Vec3{0.0f, 0.9f - 1.9f * rising, 0.0f});
+            if (imp.windupFlashTimer > 0.0f) {
+                const float flash = imp.windupFlashTimer / kImpWindupFlashDuration;
+                impDraw.material.baseColor = {0.95f, 0.88f, 0.20f + 0.15f * flash, 1.0f};
+                impDraw.material.emissive = {4.0f * flash, 3.4f * flash, 0.4f * flash, 1.0f};
+            } else if (imp.hitFlashTimer > 0.0f) {
+                const float flash = imp.hitFlashTimer / kHitFlashDuration;
+                impDraw.material.baseColor = {0.95f, 0.55f + 0.35f * flash, 0.45f, 1.0f};
+                impDraw.material.emissive = {3.0f * flash, 1.0f * flash, 0.4f * flash, 1.0f};
+            } else if (!imp.burnStacks.empty()) {
+                impDraw.material.baseColor = {0.7f, 0.22f, 0.12f, 1.0f};
+                impDraw.material.emissive = {0.55f, 0.18f, 0.04f, 1.0f};
+            } else if (imp.aggroed) {
+                impDraw.material.baseColor = {0.42f, 0.08f, 0.12f, 1.0f};
+                impDraw.material.emissive = {0.3f, 0.03f, 0.05f, 1.0f};
+            } else {
+                impDraw.material.baseColor = {0.34f, 0.09f, 0.14f, 1.0f};
+            }
+            impDraw.material.roughness = 0.65f;
+            impDraw.material.rim = {0.55f, 0.62f, 0.7f, 0.45f}; // cold ink-wet silhouette
+            scene.draws.push_back(impDraw);
+        }
+
+        for (const Projectile& proj : projectiles_) {
+            nu::DrawItem shot;
+            shot.mesh = &projectileMesh_;
+            const float scale = proj.owner == ProjectileOwner::Player ? 0.22f : 0.26f;
+            shot.transform =
+                glm::translate(nu::Mat4{1.0f}, proj.position) * glm::scale(nu::Mat4{1.0f}, nu::Vec3{scale});
+            if (proj.owner == ProjectileOwner::Player) {
+                shot.material.baseColor = {1.0f, 0.55f, 0.15f, 1.0f};
+                shot.material.emissive = {6.0f, 2.2f, 0.4f, 1.0f};
+                scene.pointLights.push_back({proj.position, 7.0f, {1.0f, 0.5f, 0.15f}, 5.0f});
+            } else {
+                shot.material.baseColor = {0.35f, 0.85f, 0.28f, 1.0f};
+                shot.material.emissive = {0.8f, 3.5f, 0.6f, 1.0f};
+                scene.pointLights.push_back({proj.position, 5.0f, {0.35f, 1.0f, 0.3f}, 3.0f});
+            }
+            shot.castShadow = false;
+            scene.draws.push_back(shot);
+        }
+
+        for (const TrailParticle& p : trailParticles_) {
+            const float t = std::clamp(p.age / p.lifetime, 0.0f, 1.0f);
+            const float sc = p.scale * (1.0f - t * 0.7f);
+            nu::DrawItem spark;
+            spark.mesh = &projectileMesh_;
+            spark.transform = glm::translate(nu::Mat4{1.0f}, p.position) * glm::scale(nu::Mat4{1.0f}, nu::Vec3{sc});
+            spark.material.baseColor = {1.0f, 0.45f + 0.3f * (1.0f - t), 0.08f, 1.0f - t};
+            spark.material.emissive = {(1.0f - t) * 3.5f, (1.0f - t) * 1.0f, 0.1f, 1.0f};
+            spark.blend = nu::BlendMode::Additive;
+            spark.castShadow = false;
+            scene.draws.push_back(spark);
+        }
+
+        for (const MeleeSlashVfx& slash : meleeVfx_) {
+            const float t = slash.age / slash.lifetime;
+            const nu::Vec3 right = glm::normalize(glm::cross(slash.forward, nu::Vec3{0.0f, 1.0f, 0.0f}));
+            nu::Mat4 basis{1.0f};
+            basis[0] = nu::Vec4{right * (1.9f * (1.0f - t * 0.35f)), 0.0f};
+            basis[1] = nu::Vec4{0.0f, 0.28f, 0.0f, 0.0f};
+            basis[2] = nu::Vec4{slash.forward * 0.22f, 0.0f};
+            nu::DrawItem arc;
+            arc.mesh = &projectileMesh_;
+            arc.transform = glm::translate(nu::Mat4{1.0f}, slash.position) * basis;
+            arc.material.baseColor = {0.95f, 0.85f, 0.55f, 1.0f - t};
+            arc.material.emissive = {(1.0f - t) * 3.0f, (1.0f - t) * 2.2f, (1.0f - t) * 0.8f, 1.0f};
+            arc.blend = nu::BlendMode::Additive;
+            arc.castShadow = false;
+            scene.draws.push_back(arc);
+        }
+    }
+
+    motes_.appendDraws(projectileMesh_, scene.draws);
+
+    if (screen_ == AppScreen::Playing || screen_ == AppScreen::Paused || screen_ == AppScreen::Death ||
+        screen_ == AppScreen::Intro || (screen_ == AppScreen::Settings && settingsReturn_ == AppScreen::Paused)) {
+        drawPlayer(scene);
+        if (ultActive()) {
+            scene.pointLights.push_back({character().position() + nu::Vec3{0.0f, 1.0f, 0.0f}, 8.0f,
+                                         {1.0f, 0.45f, 0.12f}, 6.0f});
+        }
+        drawBarrierAura(scene);
+    }
+
+    renderer().beginFrame();
+    renderer().drawScene(camera(), scene);
+
+    imgui().beginFrame();
+    updateScreenTransition();
+    switch (screen_) {
+    case AppScreen::MainMenu:
+        drawMainMenu();
+        break;
+    case AppScreen::Intro:
+        drawIntroOverlay();
+        break;
+    case AppScreen::Playing:
+        drawGameplayHud();
+        break;
+    case AppScreen::Paused:
+        drawGameplayHud();
+        drawPauseMenu();
+        break;
+    case AppScreen::Death:
+        drawGameplayHud();
+        drawDeathMenu();
+        break;
+    case AppScreen::Settings:
+        if (settingsReturn_ == AppScreen::Paused) {
+            drawGameplayHud();
+        }
+        drawSettingsMenu();
+        break;
+    case AppScreen::MapEditor:
+        drawMapEditorUi();
+        break;
+    }
+    updateUiSounds();
+    ui::drawScreenFade(screenFade_);
+
+    renderer().endFrame([this](VkCommandBuffer cmd) { imgui().endFrame(cmd); });
+}
+
+} // namespace nine

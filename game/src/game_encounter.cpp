@@ -14,6 +14,7 @@ namespace {
 
 constexpr float kPlayerBodyRadius = kPlayerCapsuleRadius;
 constexpr int kDashSteps = 12;
+constexpr float kDashMaxClimb = 0.5f; ///< A dash climbs steps and ramps, not terrace walls.
 
 // Short UI line; Vareth's lore lives in LORE.md.
 constexpr const char* kGateLine = "\"Go on, exile. I counted every one.\"";
@@ -46,6 +47,7 @@ void GameApp::setGateClosed(bool closed) {
         encounter_.gateOpen = 0.0f;
         if (!gateBody_.valid) {
             gateBody_ = physics().addBox(arena_.gateHalfExtents, arena_.gateCenter, true);
+            physics().setUserData(gateBody_, surfaceUserData(Surface::Wood));
         }
     } else {
         physics().removeBody(gateBody_);
@@ -130,7 +132,7 @@ void GameApp::scheduleInkRises() {
             // No pools authored: rise in the courtyard instead.
             at = arena_.island.clampInside({unit(rng_) * 10.0f, 0.0f, -3.0f + unit(rng_) * 8.0f}, 1.5f);
         }
-        at.y = 0.0f;
+        at.y = terrain_.surfaceHeight(at);
         const float delay = tuning_.encounter.riseTelegraph + static_cast<float>(i) * tuning_.encounter.riseStagger;
         e.rising.push_back({at, delay, delay});
     }
@@ -155,9 +157,49 @@ void GameApp::spawnRisenEnemy(EnemyType type, const nu::Vec3& position) {
     sounds_.playAt(Sfx::InkRise, position + nu::Vec3{0.0f, 0.5f, 0.0f});
 }
 
+void GameApp::moveEnemy(Enemy& enemy, const nu::Vec3& delta) {
+    // Walk in short steps so a big shove (knockback) cannot hop a wall or a basin rim.
+    const float length = glm::length(nu::Vec2{delta.x, delta.z});
+    const int steps = std::max(1, static_cast<int>(std::ceil(length / 0.25f)));
+    const nu::Vec3 step{delta.x / static_cast<float>(steps), 0.0f, delta.z / static_cast<float>(steps)};
+    for (int i = 0; i < steps; ++i) {
+        const nu::Vec3 from = enemy.position;
+        const nu::Vec2 fromXZ{from.x, from.z};
+        const bool fromWalkable = !nav_.valid() || nav_.isWalkable(fromXZ);
+        const float fromHeight = terrain_.surfaceHeight(fromXZ);
+        // From a walkable cell, only onto walkable cells; from anywhere, never up or down a wall.
+        const auto allowed = [&](const nu::Vec3& p) {
+            const nu::Vec2 xz{p.x, p.z};
+            if (fromWalkable && nav_.valid() && !nav_.isWalkable(xz)) {
+                return false;
+            }
+            return std::abs(terrain_.surfaceHeight(xz) - fromHeight) <= kNavMaxStep;
+        };
+        nu::Vec3 to = from + step;
+        if (!allowed(to)) { // slide along a wall on whichever axis is still open
+            const nu::Vec3 alongX = from + nu::Vec3{step.x, 0.0f, 0.0f};
+            const nu::Vec3 alongZ = from + nu::Vec3{0.0f, 0.0f, step.z};
+            if (std::abs(step.x) > 1.0e-5f && allowed(alongX)) {
+                to = alongX;
+            } else if (std::abs(step.z) > 1.0e-5f && allowed(alongZ)) {
+                to = alongZ;
+            } else {
+                to = from;
+            }
+        }
+        enemy.position = to;
+        keepEnemyOnGround(enemy);
+    }
+}
+
 void GameApp::keepEnemyOnGround(Enemy& imp) {
+    const nu::Vec3 before = imp.position;
+    const float beforeHeight = terrain_.surfaceHeight(before);
     const float bodyRadius = archetype(imp).bodyRadius;
     for (const Obstacle& o : obstacles_) {
+        if (o.top < beforeHeight + 0.1f || o.bottom > beforeHeight + 1.8f) {
+            continue; // a prop on a terrace above, or below a ledge
+        }
         const nu::Vec2 d{imp.position.x - o.center.x, imp.position.z - o.center.y};
         const float dist = glm::length(d);
         const float minDist = o.radius + bodyRadius;
@@ -168,26 +210,37 @@ void GameApp::keepEnemyOnGround(Enemy& imp) {
         }
     }
     imp.position = arena_.island.clampInside(imp.position, 0.8f);
-    imp.position.y = 0.0f;
+    if (std::abs(terrain_.surfaceHeight(imp.position) - beforeHeight) > kNavMaxStep) {
+        imp.position = before; // pushed off an edge: stay
+    }
+    imp.position.y = terrain_.surfaceHeight(imp.position);
 }
 
 nu::Vec3 GameApp::dashDestination(const nu::Vec3& start, const nu::Vec3& dir) const {
     // Walk the dash in steps and stop before leaving the island, the open path, or hitting a prop.
+    // Up gentle slopes and steps with the ground; over a drop he keeps his height and falls after.
     const bool pathOpen = exitOpen();
     nu::Vec3 best = start;
+    float feet = start.y - kPlayerFootOffset;
     for (int i = 1; i <= kDashSteps; ++i) {
         const float along = tuning_.abilities.dash.distance * static_cast<float>(i) / static_cast<float>(kDashSteps);
         const nu::Vec3 p = start + dir * along;
         if (!arena_.island.walkable({p.x, p.z}, 0.5f, pathOpen)) {
             break;
         }
+        const float ground = terrain_.surfaceHeight(p);
+        if (ground > feet + kDashMaxClimb) {
+            break; // a wall
+        }
+        feet = std::max(feet, ground);
         const bool blocked = std::any_of(obstacles_.begin(), obstacles_.end(), [&](const Obstacle& o) {
-            return glm::length(nu::Vec2{p.x, p.z} - o.center) < o.radius + kPlayerBodyRadius * 0.8f;
+            return o.top > feet + 0.1f && o.bottom < feet + kPlayerHeight &&
+                   glm::length(nu::Vec2{p.x, p.z} - o.center) < o.radius + kPlayerBodyRadius * 0.8f;
         });
         if (blocked) {
             break;
         }
-        best = p;
+        best = {p.x, feet + kPlayerFootOffset, p.z};
     }
     return best;
 }

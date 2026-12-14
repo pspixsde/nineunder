@@ -21,7 +21,8 @@ inline constexpr float kIntroSkipDelay = 0.6f;      // a key still held from the
 inline constexpr float kIntroAbilityLockout = 0.4f; // after the intro: no ability from the skip key
 inline constexpr float kIntroStartDistance = 15.0f;
 inline constexpr float kIntroStartPitch = -1.5f; // low over the water
-inline constexpr float kAimMaxDistance = 60.0f;
-inline constexpr float kSpawnGroundClearance = kSpawnLandingTop * kArenaScaleV2 + 0.005f; // on the landing slab's collider
+inline constexpr float kAimMaxDistance = 80.0f;
+/// Melee and the barrier nova reach enemies at most this far above or below his feet.
+inline constexpr float kReachHeight = 1.6f;
 
 } // namespace nine

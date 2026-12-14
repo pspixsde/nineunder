@@ -2,6 +2,7 @@
 
 #include "ambient_fx.hpp"
 #include "arena_greybox.hpp"
+#include "arena_terrain.hpp"
 #include "enemy.hpp"
 #include "map_data.hpp"
 #include "player_animator.hpp"
@@ -10,6 +11,8 @@
 #include "run_state.hpp"
 #include "settings.hpp"
 #include "sound_bank.hpp"
+#include "surface.hpp"
+#include "terrain.hpp"
 #include "tuning.hpp"
 #include "ui/hud.hpp"
 #include "nu/application.hpp"
@@ -144,7 +147,17 @@ protected:
 
 private:
     void buildArenaOne();
+    /// Everything that follows the map's terrain: surface, ground meshes, colliders, objects
+    /// snapped onto the surface, prop colliders, navigation grid. On play entry / editor exit.
+    void rebuildWorld();
+    /// Map editor: only what is drawn (ground and pieces), cheap enough while dragging.
+    void rebuildTerrainVisuals();
+    /// Sets every placed object's y to the surface under it.
+    void snapMapToTerrain();
     void rebuildMapCollisions();
+    void bakeNavGrid();
+    /// Enemies: move by `delta` (x, z) where the nav grid allows, sliding along walls; feet on the surface.
+    void moveEnemy(Enemy& enemy, const nu::Vec3& delta);
     void tryLoadUrns();
     void loadEnvModels();
     [[nodiscard]] SceneryMeshes sceneryMeshes() const;
@@ -223,6 +236,8 @@ private:
     void beginEnemyWindup(Enemy& imp);
     void triggerHitFeel(bool heavy);
     void updateHitFeel(float dt);
+    /// Pulls the third-person camera in front of walls, terraces and columns behind Scoriath.
+    void updateCameraCollision(float dt);
     void updatePlayerMoveSpeed();
     void toggleSkillTree();
     void closeSkillTree();
@@ -273,7 +288,11 @@ private:
     [[nodiscard]] nu::Vec3 playerFlatForward();
     [[nodiscard]] nu::Vec3 playerFlatMoveDir();
     [[nodiscard]] std::filesystem::path arenaMapPath() const;
-    [[nodiscard]] bool screenToGround(float screenX, float screenY, nu::Vec3& out);
+    /// World ray through a screen point (map editor).
+    void screenRay(float screenX, float screenY, nu::Vec3& origin, nu::Vec3& dir);
+    /// Map editor: rebuilds the nav overlay mesh from nav_.
+    void rebuildNavOverlay();
+    void drawEditorTerrainHighlight(nu::RenderScene& scene);
 
     AppScreen screen_ = AppScreen::MainMenu;
     AppScreen settingsReturn_ = AppScreen::MainMenu;
@@ -283,6 +302,13 @@ private:
     ArenaMap arenaMap_{};
     int editorSelection_ = -3; // -2 spawn, -1 nextLevel, >=0 object, -3 none
     bool editorDragging_ = false;
+    nu::Vec2 editorDragOffset_{};  ///< Selection position minus the grab point (x, z).
+    float editorDragPlaneY_ = 0.0f; ///< Height of the plane the grab point moves on.
+    bool editorTerrainDirty_ = false;
+    float editorRebuildTimer_ = 0.0f;
+    bool editorSnap_ = true;
+    bool editorShowNav_ = false;
+    nu::GpuMesh navOverlayMesh_{};
     MapObjectKind editorPlaceKind_ = MapObjectKind::Imp;
 
     ArenaMeshes arenaMeshes_{};
@@ -295,6 +321,12 @@ private:
     nu::GpuMesh impMesh_{};
     nu::GpuMesh projectileMesh_{};
     ArenaGreybox arena_{};
+    Terrain terrain_{};
+    TerrainMeshes terrainMeshes_{};
+    ArenaGround ground_{};
+    NavGrid nav_{};
+    std::vector<NavObstacle> navObstacles_;
+    std::vector<nu::PhysicsBodyId> terrainBodies_;
     bool meshesReady_ = false;
 
     std::optional<nu::ModelAsset> urnProp_;
@@ -331,6 +363,7 @@ private:
     RunState run_{}; ///< What the run carries (HP, Nox, skills, wave); reset on death.
     float hitstopTimer_ = 0.0f;
     float cameraKickPitch_ = 0.0f;
+    float cameraReach_ = 1.0e6f; ///< Current camera distance limit from collision (eases back out).
     std::vector<Projectile> projectiles_;
     std::vector<ScorchZone> scorchZones_;
     std::vector<TrailParticle> trailParticles_;

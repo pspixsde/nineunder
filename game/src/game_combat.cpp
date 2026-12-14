@@ -110,11 +110,12 @@ nu::Vec3 GameApp::crosshairAimPoint() {
     // Ignore anything between the camera and Scoriath (a column behind him, the camera inside a prop).
     const float nearT = std::max(0.0f, glm::dot(shoulder - origin, dir));
     float bestT = kAimMaxDistance;
-    if (const auto hit = physics().raycast(origin + dir * nearT, dir, kAimMaxDistance - nearT)) {
+    if (const auto hit = physics().raycast(origin + dir * nearT, dir, kAimMaxDistance - nearT, blocksShots)) {
         bestT = std::min(bestT, nearT + hit->distance);
     }
+    const float water = kInkWaterLevel * kArenaScaleV2;
     if (dir.y < -1.0e-3f) {
-        bestT = std::min(bestT, std::max(nearT, -origin.y / dir.y)); // ground beyond the collider
+        bestT = std::min(bestT, std::max(nearT, (water - origin.y) / dir.y)); // Inkin, beyond the island
     }
     for (const Enemy& imp : enemies_) {
         if (!imp.alive || imp.riseTimer > 0.0f) {

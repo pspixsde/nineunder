@@ -53,7 +53,7 @@ void GameApp::onInit() {
     loadEnvModels();
     playerAnim_.load(renderer(), nu::Paths::resolveData("models/character/chr_scoriath.glb"));
     setupHotReload();
-    motes_.init({-29.0f, 0.0f, -26.0f}, {29.0f, 10.0f, 34.0f}, 200);
+    motes_.init({-39.0f, -2.0f, -34.0f}, {39.0f, 12.0f, 43.0f}, 320);
     loadAbilityIcons();
     camera().setFovY(kCameraFov);
     camera().setDistance(kCameraDistance);
@@ -96,6 +96,39 @@ void GameApp::onInit() {
             devClearArena();
         }
     }
+    // Dev/automation: `--at x,z[,yaw]` puts Scoriath there (on the surface); `--cam
+    // x,y,z,yaw,pitch` places the editor camera; `--nav 1` shows the nav grid in the editor.
+    const auto floats = [](const std::string& text) {
+        std::vector<float> v;
+        size_t at = 0;
+        while (at < text.size()) {
+            const size_t comma = text.find(',', at);
+            v.push_back(std::strtof(text.substr(at, comma - at).c_str(), nullptr));
+            at = comma == std::string::npos ? text.size() : comma + 1;
+        }
+        return v;
+    };
+    if (const auto at = argValue("--at"); at && screen_ == AppScreen::Playing) {
+        if (const auto v = floats(*at); v.size() >= 2) {
+            const nu::Vec3 p{v[0], 0.0f, v[1]};
+            character().setPosition({p.x, terrain_.surfaceHeight(p) + kPlayerFootOffset + 0.05f, p.z});
+            camera().yaw = v.size() >= 3 ? v[2] : camera().yaw;
+            camera().setTarget(character().position());
+            camera().update();
+        }
+    }
+    if (const auto cam = argValue("--cam"); cam && screen_ == AppScreen::MapEditor) {
+        if (const auto v = floats(*cam); v.size() >= 5) {
+            camera().setPosition({v[0], v[1], v[2]});
+            camera().yaw = v[3];
+            camera().pitch = v[4];
+            camera().update();
+        }
+    }
+    if (argValue("--nav") && screen_ == AppScreen::MapEditor) {
+        editorShowNav_ = true;
+        rebuildNavOverlay();
+    }
 }
 
 void GameApp::onShutdown() {
@@ -116,6 +149,10 @@ void GameApp::onShutdown() {
         return;
     }
     arenaMeshes_.destroy(renderer().meshes());
+    terrainMeshes_.destroy(renderer().meshes());
+    if (navOverlayMesh_.indexCount > 0) {
+        renderer().meshes().destroy(navOverlayMesh_);
+    }
     renderer().meshes().destroy(flutedMesh_);
     renderer().meshes().destroy(cubeMesh_);
     renderer().meshes().destroy(cylinderMesh_);
@@ -151,10 +188,45 @@ void GameApp::buildArenaOne() {
     projectileMesh_ = factory.createCube(1.0f);
     meshesReady_ = true;
 
-    arena_ = buildArenaOneGreybox(factory, physics(), arenaMeshes_, sceneryMeshes(),
-                                  nu::Vec2{arenaMap_.spawnPoint.x, arenaMap_.spawnPoint.z});
-    rebuildMapCollisions();
+    arena_ = buildArenaOneGreybox(factory, physics(), arenaMeshes_, sceneryMeshes());
+    rebuildWorld();
     NU_GAME_INFO("Arena I ready ({} static draw items)", arena_.draws.size());
+}
+
+void GameApp::snapMapToTerrain() {
+    for (MapObject& obj : arenaMap_.objects) {
+        if (!isTerrainKind(obj.kind)) {
+            obj.position.y = terrain_.surfaceHeight(obj.position);
+        }
+    }
+}
+
+void GameApp::rebuildTerrainVisuals() {
+    terrain_.build(arenaMap_);
+    snapMapToTerrain();
+    renderer().waitIdle(); // the old meshes may still be in flight
+    terrainMeshes_.destroy(renderer().meshes());
+    ground_ = buildArenaGround(renderer().meshes(), terrainMeshes_, arena_.island, terrain_,
+                               nu::Vec2{arenaMap_.spawnPoint.x, arenaMap_.spawnPoint.z});
+}
+
+void GameApp::rebuildWorld() {
+    rebuildTerrainVisuals();
+    for (nu::PhysicsBodyId& id : terrainBodies_) {
+        physics().removeBody(id);
+    }
+    terrainBodies_.clear();
+    const nu::PhysicsBodyId groundBody = physics().addMesh(ground_.collisionVertices, ground_.collisionIndices);
+    physics().setUserData(groundBody, surfaceUserData(Surface::Stone));
+    terrainBodies_.push_back(groundBody);
+    for (const TerrainBox& box : ground_.colliders) {
+        terrainBodies_.push_back(physics().addBox(box.halfExtents, box.center, box.rotation, true));
+        physics().setUserData(terrainBodies_.back(), surfaceUserData(Surface::Stone));
+    }
+    ground_.collisionVertices.clear();
+    ground_.collisionIndices.clear();
+    rebuildMapCollisions();
+    bakeNavGrid();
 }
 
 void GameApp::rebuildMapCollisions() {
@@ -164,14 +236,29 @@ void GameApp::rebuildMapCollisions() {
     }
     mapBodies_.clear();
     obstacles_.clear();
-    std::vector<PropCollider> colliders;
+    navObstacles_.clear();
     for (const MapObject& obj : arenaMap_.objects) {
+        std::vector<PropCollider> colliders;
         appendPropColliders(obj, colliders);
+        for (const PropCollider& c : colliders) {
+            mapBodies_.push_back(physics().addBox(c.halfExtents, c.center, procgen::yawQuat(c.yaw), true));
+            physics().setUserData(mapBodies_.back(), surfaceUserData(propSurface(obj.kind)));
+            const float bottom = c.center.y - c.halfExtents.y;
+            const float top = c.center.y + c.halfExtents.y;
+            obstacles_.push_back({{c.center.x, c.center.z}, std::max(c.halfExtents.x, c.halfExtents.z) * 0.95f, bottom, top});
+            navObstacles_.push_back({{c.center.x, c.center.z}, {c.halfExtents.x, c.halfExtents.z}, c.yaw, bottom, top});
+        }
     }
-    for (const PropCollider& c : colliders) {
-        mapBodies_.push_back(physics().addBox(c.halfExtents, c.center, procgen::yawQuat(c.yaw), true));
-        obstacles_.push_back({{c.center.x, c.center.z}, std::max(c.halfExtents.x, c.halfExtents.z) * 0.95f});
-    }
+}
+
+void GameApp::bakeNavGrid() {
+    nu::Vec2 lo;
+    nu::Vec2 hi;
+    arena_.island.bounds(lo, hi);
+    const IslandShape& island = arena_.island;
+    nav_ = nine::bakeNavGrid(terrain_, navObstacles_, lo, hi,
+                             [&island](nu::Vec2 p) { return island.walkable(p, 0.8f, false); });
+    NU_GAME_INFO("Nav grid baked: {} x {} cells, {} walkable", nav_.width, nav_.depth, nav_.walkableCount());
 }
 
 SceneryMeshes GameApp::sceneryMeshes() const {
@@ -365,7 +452,8 @@ bool GameApp::playerInInkPool() {
         if (obj.kind != MapObjectKind::InkPool) {
             continue;
         }
-        if (flatDistance(p, obj.position) <= obj.radius * 1.6f) {
+        if (flatDistance(p, obj.position) <= obj.radius * 1.6f &&
+            std::abs(p.y - kPlayerFootOffset - obj.position.y) < 0.6f) {
             return true;
         }
     }
@@ -430,7 +518,7 @@ void GameApp::startPlay() {
     if (std::filesystem::exists(arenaMapPath())) {
         loadArenaMap(arenaMapPath(), arenaMap_);
     }
-    rebuildMapCollisions();
+    rebuildWorld();
     rescanSounds(); // dev: pick up sound files dropped in since the last run
     restartWorldLoops();
     resetEncounter();
@@ -542,6 +630,8 @@ void GameApp::resetEncounter() {
     character().setPosition(spawnPosition());
     camera().yaw = -90.0f; // face the gate from the shore spawn
     camera().pitch = kCameraPitch;
+    cameraReach_ = 1.0e6f;
+    camera().setMaxDistance(cameraReach_);
     camera().setTarget(character().position());
     camera().update();
     playerAnim_.reset(playerAnimInput());
@@ -551,8 +641,9 @@ void GameApp::resetEncounter() {
 
 nu::Vec3 GameApp::spawnPosition() const {
     // The map's spawn y is an editor marker height, not the ground: stand the capsule on the
-    // landing slab so he wakes on the stone instead of dropping onto it.
-    return {arenaMap_.spawnPoint.x, kPlayerFootOffset + kSpawnGroundClearance, arenaMap_.spawnPoint.z};
+    // surface (on the landing slab, if there is one) so he wakes on stone instead of dropping onto it.
+    const float feet = terrain_.surfaceHeight(arenaMap_.spawnPoint) + ground_.landingTop + 0.005f;
+    return {arenaMap_.spawnPoint.x, feet + kPlayerFootOffset, arenaMap_.spawnPoint.z};
 }
 
 void GameApp::killPlayer() {
@@ -614,9 +705,36 @@ void GameApp::updateNextLevelTrigger() {
         character().setPosition(spawnPosition());
     }
     if (exitOpen() && flatDistance(character().position(), arenaMap_.nextLevelPoint) <= kNextLevelRadius) {
-        NU_GAME_INFO("Reached next-level marker â€” returning to main menu");
+        NU_GAME_INFO("Reached next-level marker Ã¢â‚¬â€ returning to main menu");
         enterMainMenu();
     }
+}
+
+void GameApp::updateCameraCollision(float dt) {
+    if (camera().mode() != nu::CameraMode::ThirdPerson) {
+        return;
+    }
+    // Cast from the orbit pivot back to where the camera wants to be; stop short of a hit.
+    constexpr float kClearance = 0.35f;
+    const nu::Vec3 pivot = camera().pivot();
+    const float wanted = camera().distance();
+    const nu::Vec3 back = -camera().forward();
+    float reach = 1.0e6f;
+    if (const auto hit = physics().raycast(pivot, back, wanted + kClearance, blocksShots)) {
+        reach = std::max(0.6f, hit->distance - kClearance);
+    }
+    if (reach < cameraReach_) {
+        cameraReach_ = reach; // pull in at once (never show the inside of a wall)
+    } else {
+        const float target = std::min(reach, wanted);
+        cameraReach_ = std::min(target, std::min(cameraReach_, wanted) + (target - std::min(cameraReach_, wanted)) *
+                                                                              std::min(1.0f, dt * 5.0f));
+        if (reach > wanted && cameraReach_ >= wanted - 0.01f) {
+            cameraReach_ = 1.0e6f;
+        }
+    }
+    camera().setMaxDistance(cameraReach_);
+    camera().update();
 }
 
 void GameApp::onFixedUpdate(float dt) {
@@ -657,10 +775,12 @@ void GameApp::onFixedUpdate(float dt) {
 
     if (hitstopTimer_ > 0.0f) {
         Application::onFixedUpdate(dt);
+        updateCameraCollision(dt);
         return;
     }
 
     Application::onFixedUpdate(dt);
+    updateCameraCollision(dt);
     updateCombat(dt);
     updateFootsteps();
     updateEnemyAi(dt);

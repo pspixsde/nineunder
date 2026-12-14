@@ -33,7 +33,7 @@ const EnemyArchetype& GameApp::archetype(EnemyType type) const {
 
 float GameApp::enemyMoveMultiplier(const Enemy& enemy) const {
     for (const ScorchZone& z : scorchZones_) {
-        if (flatDistance(enemy.position, z.position) <= z.radius) {
+        if (flatDistance(enemy.position, z.position) <= z.radius && std::abs(enemy.position.y - z.position.y) < 1.0f) {
             return tuning_.abilities.scorch.enemySlow;
         }
     }
@@ -62,8 +62,17 @@ void GameApp::syncEnemiesFromMap() {
 }
 
 void GameApp::pickEnemyRoamTarget(Enemy& enemy) {
+    // A walkable spot near home on the same level (a few tries; else stay put for a while).
     std::uniform_real_distribution<float> dist(-6.0f, 6.0f);
-    enemy.roamTarget = arena_.island.clampInside(enemy.spawnPosition + nu::Vec3{dist(rng_), 0.0f, dist(rng_)}, 1.0f);
+    enemy.roamTarget = enemy.position;
+    for (int attempt = 0; attempt < 8; ++attempt) {
+        const nu::Vec3 p = arena_.island.clampInside(enemy.spawnPosition + nu::Vec3{dist(rng_), 0.0f, dist(rng_)}, 1.0f);
+        if ((!nav_.valid() || nav_.isWalkable({p.x, p.z})) &&
+            std::abs(terrain_.surfaceHeight(p) - terrain_.surfaceHeight(enemy.spawnPosition)) < 0.5f) {
+            enemy.roamTarget = p;
+            break;
+        }
+    }
     enemy.roamRetargetTimer = std::uniform_real_distribution<float>(2.5f, 4.5f)(rng_);
 }
 
@@ -168,8 +177,7 @@ void GameApp::updateEnemyAiOne(Enemy& enemy, float dt) {
         if (enemy.roamRetargetTimer <= 0.0f || flatDistance(enemy.position, enemy.roamTarget) < 0.4f) {
             pickEnemyRoamTarget(enemy);
         }
-        enemy.position += flatDir(enemy.position, enemy.roamTarget) * (arch.roamSpeed * moveMul * dt);
-        keepEnemyOnGround(enemy);
+        moveEnemy(enemy, flatDir(enemy.position, enemy.roamTarget) * (arch.roamSpeed * moveMul * dt));
         return;
     }
 
@@ -178,8 +186,7 @@ void GameApp::updateEnemyAiOne(Enemy& enemy, float dt) {
         const nu::Vec3 toward = flatDir(enemy.position, playerPos);
         const nu::Vec3 moveDir = rangeError > 0.0f ? toward : -toward;
         const float speed = rangeError > 0.0f ? arch.chaseSpeed : arch.retreatSpeed;
-        enemy.position += moveDir * (speed * moveMul * dt);
-        keepEnemyOnGround(enemy);
+        moveEnemy(enemy, moveDir * (speed * moveMul * dt));
     }
 
     if (dist <= arch.attackRange && enemy.attackCooldown <= 0.0f) {

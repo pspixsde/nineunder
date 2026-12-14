@@ -28,6 +28,11 @@ public:
     void setTarget(const Vec3& target) { target_ = target; }
     void setDistance(float distance) { distance_ = std::max(1.0f, distance); }
     [[nodiscard]] float distance() const { return distance_; }
+    /// Third-person: never sit farther than this from the pivot (set each frame by the game's
+    /// camera collision); the wanted distance() is kept for when the way clears.
+    void setMaxDistance(float distance) { maxDistance_ = std::max(0.3f, distance); }
+    /// Pivot the third-person camera orbits (target + height + shoulder offset).
+    [[nodiscard]] Vec3 pivot() const;
     /// Orbit pivot relative to the target: `height` up, `shoulder` to the camera's right
     /// (over-the-shoulder framing). The eye sits `lift` above the orbit sphere.
     void setPivot(float height, float shoulder, float lift) {
@@ -55,6 +60,7 @@ private:
     Vec3 position_{0.0f, 2.0f, 6.0f};
     Vec3 target_{0.0f, 1.0f, 0.0f};
     float distance_ = 6.0f;
+    float maxDistance_ = 1.0e6f;
     float pivotHeight_ = 1.0f;
     float shoulder_ = 0.0f;
     float lift_ = 0.2f;

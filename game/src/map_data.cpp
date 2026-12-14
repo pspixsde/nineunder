@@ -53,9 +53,10 @@ bool parseVec3(const std::string& s, size_t& i, nu::Vec3& out) {
 } // namespace
 
 ArenaMap makeDefaultArenaMap() {
+    // A bare fallback (authored in v1 units); the real layout is assets/maps/arena_i.json.
     ArenaMap map;
-    map.spawnPoint = {0.0f, 2.0f, 0.0f};
-    map.nextLevelPoint = {0.0f, 0.05f, -36.0f};
+    map.spawnPoint = {0.0f, 2.0f, 27.7f};
+    map.nextLevelPoint = {0.0f, 0.05f, -31.9f};
     map.objects = {
         {MapObjectKind::Imp, {18.0f, 0.0f, 14.0f}, 16.0f, 1.5f},
         {MapObjectKind::InkPool, {4.0f, 0.05f, 4.0f}, 16.0f, 1.5f},

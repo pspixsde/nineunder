@@ -9,19 +9,31 @@
 
 namespace nine {
 
+/// Arena I's island in v1 units (before kArenaScaleV2): an ellipse of these radii around
+/// `IslandShape::center`, cut flat in the north by the wall. v0.9 (PLAYTEST #2): ~1.7x the
+/// area of v0.8's 21 x 23.5.
+inline constexpr float kIslandRadiusX = 28.0f;
+inline constexpr float kIslandRadiusZ = 30.0f;
+inline constexpr float kIslandWallZ = -25.0f;
+inline constexpr float kIslandPathLength = 8.6f; ///< Behind the gate, to the ink fall.
+
 /// Walkable footprint of Arena I in the XZ plane: an irregular island whose north edge is cut
 /// flat by the wall, plus the narrow path behind the gate.
 struct IslandShape {
     std::vector<nu::Vec2> outline; ///< (x, z) points of the island edge, closed loop.
     nu::Vec2 center{0.0f, 1.0f};
-    float wallZ = -19.0f;
-    nu::Vec2 pathMin{-1.9f, -27.6f}; ///< Path behind the gate (x, z).
-    nu::Vec2 pathMax{1.9f, -19.0f};
+    float wallZ = kIslandWallZ;
+    nu::Vec2 pathMin{-1.9f, kIslandWallZ - kIslandPathLength}; ///< Path behind the gate (x, z).
+    nu::Vec2 pathMax{1.9f, kIslandWallZ};
 
     /// Inside the island at least `margin` from the edge, or on the path when `includePath`.
     [[nodiscard]] bool walkable(nu::Vec2 p, float margin, bool includePath) const;
     /// `p` if walkable, otherwise the nearest walkable point toward the island centre.
     [[nodiscard]] nu::Vec3 clampInside(const nu::Vec3& p, float margin) const;
+    /// Corners of the outline's bounding box (x, z).
+    void bounds(nu::Vec2& outMin, nu::Vec2& outMax) const;
+    /// The same shape scaled by `s` about the origin.
+    [[nodiscard]] IslandShape scaled(float s) const;
 };
 
 /// Procedural Arena I — The Grey Threshold: island, cliff skirt, wall + gate, path, shore.
@@ -36,18 +48,17 @@ struct ArenaGreybox {
 };
 
 /// GPU meshes built for the arena (owned by the caller; draws point into it, so it must not move).
+/// The ground itself is rebuilt with the terrain (arena_terrain.hpp).
 struct ArenaMeshes {
-    nu::GpuMesh island;
+    nu::GpuMesh inkin;
     nu::GpuMesh outskirts;
-    nu::GpuMesh paving;
-    nu::GpuMesh puddles;
     nu::GpuMesh shoreStone;
     nu::GpuMesh shoreWood;
     nu::GpuMesh distant;
     nu::GpuMesh gate;
 
     void destroy(nu::MeshFactory& factory) {
-        for (nu::GpuMesh* m : {&island, &outskirts, &paving, &puddles, &shoreStone, &shoreWood, &distant, &gate}) {
+        for (nu::GpuMesh* m : {&inkin, &outskirts, &shoreStone, &shoreWood, &distant, &gate}) {
             if (m->indexCount > 0) {
                 factory.destroy(*m);
             }
@@ -56,10 +67,10 @@ struct ArenaMeshes {
     }
 };
 
-/// Builds the arena, its static colliders, and its meshes (written to `meshesOut`).
-/// `spawnXZ` (world units) gets a flat, unbroken landing slab so the wake-up reads on stone.
+/// Builds the parts of the arena the map does not change (edge, wall, gate, path, shore,
+/// outskirts), their colliders, and their meshes (written to `meshesOut`). The island ground,
+/// paving and terrain pieces are built by buildArenaGround (arena_terrain.hpp).
 [[nodiscard]] ArenaGreybox buildArenaOneGreybox(nu::MeshFactory& meshes, nu::PhysicsWorld& physics,
-                                                ArenaMeshes& meshesOut, const SceneryMeshes& scenery,
-                                                nu::Vec2 spawnXZ);
+                                                ArenaMeshes& meshesOut, const SceneryMeshes& scenery);
 
 } // namespace nine

@@ -22,9 +22,9 @@ const nu::Vec3 kBone{0.55f, 0.5f, 0.42f};
     return glm::radians(obj.yaw);
 }
 
-/// Object-to-world: ground position (y ignored), yaw, uniform scale.
+/// Object-to-world: position (y = the surface it stands on), yaw, uniform scale.
 [[nodiscard]] nu::Mat4 objectTransform(const MapObject& obj) {
-    return trs({obj.position.x, 0.0f, obj.position.z}, yawRadians(obj), nu::Vec3{std::max(0.1f, obj.scale)});
+    return trs(obj.position, yawRadians(obj), nu::Vec3{std::max(0.1f, obj.scale)});
 }
 
 [[nodiscard]] nu::Vec3 stoneTone(int seed) {
@@ -119,7 +119,11 @@ void bonesAt(PartWriter& w, const SceneryMeshes& m, const nu::Vec3& center, floa
 } // namespace
 
 nu::Vec3 brazierFirePosition(const MapObject& obj) {
-    return {obj.position.x, 1.35f * std::max(0.1f, obj.scale), obj.position.z};
+    return {obj.position.x, obj.position.y + 1.35f * std::max(0.1f, obj.scale), obj.position.z};
+}
+
+Surface propSurface(MapObjectKind kind) {
+    return kind == MapObjectKind::Cage || kind == MapObjectKind::Brazier ? Surface::Iron : Surface::Stone;
 }
 
 void appendPropDraws(const MapObject& obj, const SceneryMeshes& m, float time, bool highlight,
@@ -212,9 +216,7 @@ void appendPropDraws(const MapObject& obj, const SceneryMeshes& m, float time, b
         }
         break;
     }
-    case MapObjectKind::Imp:
-    case MapObjectKind::InkPool:
-    case MapObjectKind::Count:
+    default: // Imps, ink pools and terrain are not props
         break;
     }
 }
@@ -222,7 +224,7 @@ void appendPropDraws(const MapObject& obj, const SceneryMeshes& m, float time, b
 void appendPropColliders(const MapObject& obj, std::vector<PropCollider>& out) {
     const float yaw = yawRadians(obj);
     const float s = std::max(0.1f, obj.scale);
-    const nu::Vec3 ground{obj.position.x, 0.0f, obj.position.z};
+    const nu::Vec3 ground = obj.position;
     const auto add = [&](const nu::Vec3& local, const nu::Vec3& half) {
         const nu::Vec3 rotated = procgen::yawQuat(yaw) * (local * s);
         out.push_back({ground + rotated, half * s, yaw});
@@ -261,10 +263,7 @@ void appendPropColliders(const MapObject& obj, std::vector<PropCollider>& out) {
     case MapObjectKind::Cage:
         add({0.0f, 1.2f, 0.0f}, {0.85f, 1.2f, 0.85f});
         break;
-    case MapObjectKind::Bones:
-    case MapObjectKind::Imp:
-    case MapObjectKind::InkPool:
-    case MapObjectKind::Count:
+    default: // bones (no collider), Imps, ink pools, terrain
         break;
     }
 }

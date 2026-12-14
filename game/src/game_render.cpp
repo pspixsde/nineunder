@@ -77,7 +77,7 @@ void GameApp::drawMapObjects(nu::RenderScene& scene, bool editorView) {
             // around still ink that sits above the paving.
             nu::DrawItem pool;
             pool.mesh = &cylinderMesh_;
-            pool.transform = glm::translate(nu::Mat4{1.0f}, nu::Vec3{obj.position.x, 0.1f, obj.position.z}) *
+            pool.transform = glm::translate(nu::Mat4{1.0f}, obj.position + nu::Vec3{0.0f, 0.1f, 0.0f}) *
                              glm::scale(nu::Mat4{1.0f}, nu::Vec3{obj.radius * 2.0f, 0.1f, obj.radius * 2.0f});
             const int seed = procgen::seedFrom(obj.position);
             const float curbRadius = obj.radius + 0.22f;
@@ -92,7 +92,7 @@ void GameApp::drawMapObjects(nu::RenderScene& scene, bool editorView) {
                 nu::DrawItem curb;
                 curb.mesh = &cubeMesh_;
                 curb.transform = glm::translate(nu::Mat4{1.0f}, nu::Vec3{obj.position.x + std::cos(a) * curbRadius,
-                                                                         height * 0.5f - 0.02f,
+                                                                         obj.position.y + height * 0.5f - 0.02f,
                                                                          obj.position.z + std::sin(a) * curbRadius}) *
                                  glm::rotate(nu::Mat4{1.0f}, -a + procgen::range(seed + b, 73, -0.06f, 0.06f),
                                              nu::Vec3{0.0f, 1.0f, 0.0f}) *
@@ -172,11 +172,12 @@ void GameApp::drawAggroRadii(nu::RenderScene& scene) {
         for (int s = 0; s < kSeg; ++s) {
             const float a0 = (static_cast<float>(s) / static_cast<float>(kSeg)) * 6.2831853f;
             const float a1 = (static_cast<float>(s + 1) / static_cast<float>(kSeg)) * 6.2831853f;
-            const nu::Vec3 p0{obj.position.x + std::cos(a0) * obj.aggroRadius, 0.16f,
+            const nu::Vec3 p0{obj.position.x + std::cos(a0) * obj.aggroRadius, 0.0f,
                               obj.position.z + std::sin(a0) * obj.aggroRadius};
-            const nu::Vec3 mid = (p0 + nu::Vec3{obj.position.x + std::cos(a1) * obj.aggroRadius, 0.16f,
-                                                obj.position.z + std::sin(a1) * obj.aggroRadius}) *
-                                 0.5f;
+            nu::Vec3 mid = (p0 + nu::Vec3{obj.position.x + std::cos(a1) * obj.aggroRadius, 0.0f,
+                                          obj.position.z + std::sin(a1) * obj.aggroRadius}) *
+                           0.5f;
+            mid.y = terrain_.surfaceHeight(mid) + 0.16f;
             nu::DrawItem seg;
             seg.mesh = &projectileMesh_;
             seg.transform = glm::translate(nu::Mat4{1.0f}, mid) *
@@ -207,8 +208,8 @@ void GameApp::applySceneMood(nu::RenderScene& scene) const {
     scene.fogBaseHeight = 0.0f;
     scene.fogMax = 1.0f;
 
-    scene.shadow.center = {0.0f, 0.0f, -2.0f};
-    scene.shadow.radius = 34.0f;
+    scene.shadow.center = {0.0f, 0.0f, 2.0f};
+    scene.shadow.radius = 46.0f;
     scene.shadow.strength = 0.85f;
 
     scene.post.exposure = 1.05f;
@@ -229,6 +230,7 @@ void GameApp::onRender(float) {
     nu::RenderScene scene;
     applySceneMood(scene);
     scene.draws = arena_.draws;
+    scene.draws.insert(scene.draws.end(), ground_.draws.begin(), ground_.draws.end());
     {
         // The gate sinks into the ground once the arena is cleared; its runes flare as it goes.
         const float t = encounter_.gateOpen;
@@ -248,6 +250,16 @@ void GameApp::onRender(float) {
     drawMapObjects(scene, editorView || screen_ == AppScreen::MainMenu);
     if (editorView) {
         drawAggroRadii(scene);
+        drawEditorTerrainHighlight(scene);
+        if (editorShowNav_ && navOverlayMesh_.indexCount > 0) {
+            nu::DrawItem nav;
+            nav.mesh = &navOverlayMesh_;
+            nav.material.baseColor = {1.0f, 1.0f, 1.0f, 0.45f};
+            nav.material.emissive = {0.25f, 0.25f, 0.25f, 1.0f};
+            nav.blend = nu::BlendMode::Alpha;
+            nav.castShadow = false;
+            scene.draws.push_back(nav);
+        }
     }
 
     if (!editorView) {

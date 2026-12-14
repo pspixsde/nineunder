@@ -3,6 +3,7 @@
 #include "nu/math/math.hpp"
 
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <vector>
@@ -19,7 +20,11 @@ struct RayHit {
     Vec3 position{0.0f};
     Vec3 normal{0.0f, 1.0f, 0.0f};
     float distance = 0.0f;
+    uint64_t userData = 0; ///< The hit body's user data (setUserData).
 };
+
+/// Raycast filter: return false to let the ray pass through a body with this user data.
+using RayBodyFilter = std::function<bool(uint64_t userData)>;
 
 class PhysicsWorld {
 public:
@@ -39,12 +44,20 @@ public:
     /// Remove and destroy a body; `id` is invalidated. Safe on an already-invalid id.
     void removeBody(PhysicsBodyId& id);
     PhysicsBodyId addPlane(const Vec3& position, float size = 100.0f);
+    /// Static triangle mesh (e.g. terrain); triangles are `indices` triples into `vertices`.
+    /// Returns an invalid id if the mesh is empty or cannot be built.
+    PhysicsBodyId addMesh(const std::vector<Vec3>& vertices, const std::vector<uint32_t>& indices);
+
+    /// Application data carried by a body and reported by raycasts (e.g. a surface material).
+    void setUserData(PhysicsBodyId id, uint64_t userData);
 
     [[nodiscard]] Vec3 getBodyPosition(PhysicsBodyId id) const;
 
     /// Closest body hit along `origin + dir * t` for t in [0, maxDistance] (`dir` need not be
-    /// normalised). Bodies the ray starts inside are not reported.
-    [[nodiscard]] std::optional<RayHit> raycast(const Vec3& origin, const Vec3& dir, float maxDistance) const;
+    /// normalised). Bodies the ray starts inside are not reported; bodies `filter` rejects are
+    /// passed through.
+    [[nodiscard]] std::optional<RayHit> raycast(const Vec3& origin, const Vec3& dir, float maxDistance,
+                                                const RayBodyFilter& filter = {}) const;
 
 private:
     struct Impl;

@@ -23,6 +23,7 @@ add_executable(NineUnder
     src/game_skills.cpp
     src/arena_dressing.cpp
     src/arena_greybox.cpp
+    src/arena_terrain.cpp
     src/props.cpp
     src/ambient_fx.cpp
     src/game_encounter.cpp

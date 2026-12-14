@@ -3,6 +3,7 @@
 #include "nu/render/mesh.hpp"
 #include "nu/render/renderer.hpp"
 
+#include <functional>
 #include <vector>
 
 namespace nine {
@@ -37,12 +38,20 @@ void buildOutskirts(MeshBuilder& out, const IslandShape& island);
 inline constexpr nu::Vec2 kSpawnLandingHalf{1.3f, 1.1f};
 inline constexpr float kSpawnLandingTop = 0.03f;
 
+/// The ground the dressing lies on (v1 units, like the builders).
+struct GroundQuery {
+    std::function<float(nu::Vec2)> height;          ///< Ground height at a point.
+    std::function<bool(nu::Vec2, float)> keepClear; ///< Nothing may lie here (within a margin): under a terrain piece, on a basin rim.
+};
+
 /// Broken flagstone paving over the walkable ground, with mud gaps (the reference's courtyard).
-/// `landing` (v1 units) gets one large flat slab with no gaps around it: the spawn.
-void buildPaving(MeshBuilder& out, const IslandShape& island, nu::Vec2 landing);
+/// `landing` (v1 units) gets one large flat slab with no gaps around it: the spawn (skipped
+/// when `withLanding` is false).
+void buildPaving(MeshBuilder& out, const IslandShape& island, nu::Vec2 landing, bool withLanding,
+                 const GroundQuery& ground);
 
 /// Shallow puddles of rain-dark water lying in the paving gaps.
-void buildPuddles(MeshBuilder& out, const IslandShape& island);
+void buildPuddles(MeshBuilder& out, const IslandShape& island, const GroundQuery& ground);
 
 /// Shore dressing: steps into Inkin at the spawn, a collapsed slab pier, mooring posts.
 void buildShore(MeshBuilder& stone, MeshBuilder& wood, const IslandShape& island);

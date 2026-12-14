@@ -10,7 +10,9 @@
 #include <Jolt/Physics/Body/BodyLock.h>
 #include <Jolt/Physics/Collision/CastResult.h>
 #include <Jolt/Physics/Collision/RayCast.h>
+#include <Jolt/Physics/Body/BodyFilter.h>
 #include <Jolt/Physics/Collision/Shape/BoxShape.h>
+#include <Jolt/Physics/Collision/Shape/MeshShape.h>
 #include <Jolt/Physics/PhysicsSystem.h>
 #include <Jolt/RegisterTypes.h>
 
@@ -187,6 +189,48 @@ PhysicsBodyId PhysicsWorld::addPlane(const Vec3& position, float size) {
     return addBox(Vec3{size * 0.5f, 0.25f, size * 0.5f}, position - Vec3{0.0f, 0.25f, 0.0f}, true);
 }
 
+PhysicsBodyId PhysicsWorld::addMesh(const std::vector<Vec3>& vertices, const std::vector<uint32_t>& indices) {
+    if (vertices.empty() || indices.size() < 3 || !impl_->bodyInterface) {
+        return {};
+    }
+    JPH::VertexList verts;
+    verts.reserve(vertices.size());
+    for (const Vec3& v : vertices) {
+        verts.push_back(JPH::Float3(v.x, v.y, v.z));
+    }
+    JPH::IndexedTriangleList tris;
+    tris.reserve(indices.size() / 3);
+    for (size_t i = 0; i + 2 < indices.size(); i += 3) {
+        tris.push_back(JPH::IndexedTriangle(indices[i], indices[i + 1], indices[i + 2]));
+    }
+    JPH::MeshShapeSettings shapeSettings(std::move(verts), std::move(tris));
+    shapeSettings.SetEmbedded();
+    JPH::ShapeSettings::ShapeResult shapeResult = shapeSettings.Create();
+    if (shapeResult.HasError()) {
+        NU_LOG_WARN("Physics mesh not built: {}", shapeResult.GetError().c_str());
+        return {};
+    }
+    JPH::BodyCreationSettings settings(shapeResult.Get(), JPH::RVec3::sZero(), JPH::Quat::sIdentity(),
+                                       JPH::EMotionType::Static, 0);
+    JPH::Body* body = impl_->bodyInterface->CreateBody(settings);
+    if (body == nullptr) {
+        return {};
+    }
+    impl_->bodyInterface->AddBody(body->GetID(), JPH::EActivation::DontActivate);
+    PhysicsBodyId id{};
+    id.index = static_cast<uint32_t>(impl_->bodies.size());
+    id.valid = true;
+    impl_->bodies.push_back({body->GetID(), true});
+    return id;
+}
+
+void PhysicsWorld::setUserData(PhysicsBodyId id, uint64_t userData) {
+    if (!id.valid || !impl_->bodyInterface || id.index >= impl_->bodies.size() || !impl_->bodies[id.index].alive) {
+        return;
+    }
+    impl_->bodyInterface->SetUserData(impl_->bodies[id.index].id, userData);
+}
+
 Vec3 PhysicsWorld::getBodyPosition(PhysicsBodyId id) const {
     if (!id.valid || id.index >= impl_->bodies.size() || !impl_->bodies[id.index].alive) {
         return {};
@@ -195,7 +239,22 @@ Vec3 PhysicsWorld::getBodyPosition(PhysicsBodyId id) const {
     return {static_cast<float>(p.GetX()), static_cast<float>(p.GetY()), static_cast<float>(p.GetZ())};
 }
 
-std::optional<RayHit> PhysicsWorld::raycast(const Vec3& origin, const Vec3& dir, float maxDistance) const {
+namespace {
+
+/// Lets the ray through bodies whose user data the caller's filter rejects.
+class UserDataBodyFilter final : public JPH::BodyFilter {
+public:
+    explicit UserDataBodyFilter(const RayBodyFilter& filter) : filter_(filter) {}
+    bool ShouldCollideLocked(const JPH::Body& body) const override { return !filter_ || filter_(body.GetUserData()); }
+
+private:
+    const RayBodyFilter& filter_;
+};
+
+} // namespace
+
+std::optional<RayHit> PhysicsWorld::raycast(const Vec3& origin, const Vec3& dir, float maxDistance,
+                                            const RayBodyFilter& filter) const {
     const float len = glm::length(dir);
     if (!impl_->registered || len < 1.0e-6f || maxDistance <= 0.0f) {
         return std::nullopt;
@@ -203,7 +262,8 @@ std::optional<RayHit> PhysicsWorld::raycast(const Vec3& origin, const Vec3& dir,
     const Vec3 d = dir / len * maxDistance;
     const JPH::RRayCast ray{JPH::RVec3{origin.x, origin.y, origin.z}, JPH::Vec3{d.x, d.y, d.z}};
     JPH::RayCastResult result;
-    if (!impl_->physicsSystem.GetNarrowPhaseQuery().CastRay(ray, result)) {
+    const UserDataBodyFilter bodyFilter(filter);
+    if (!impl_->physicsSystem.GetNarrowPhaseQuery().CastRay(ray, result, {}, {}, bodyFilter)) {
         return std::nullopt;
     }
     const JPH::RVec3 p = ray.GetPointOnRay(result.mFraction);
@@ -214,6 +274,7 @@ std::optional<RayHit> PhysicsWorld::raycast(const Vec3& origin, const Vec3& dir,
     if (lock.Succeeded()) {
         const JPH::Vec3 n = lock.GetBody().GetWorldSpaceSurfaceNormal(result.mSubShapeID2, p);
         hit.normal = {n.GetX(), n.GetY(), n.GetZ()};
+        hit.userData = lock.GetBody().GetUserData();
     }
     return hit;
 }

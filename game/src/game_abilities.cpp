@@ -121,8 +121,9 @@ void GameApp::tryMeleeAttack() {
             continue;
         }
         const float dist = flatDistance(origin, imp.position);
-        if (dist > tuning_.abilities.melee.range || dist < 1.0e-3f) {
-            continue;
+        if (dist > tuning_.abilities.melee.range || dist < 1.0e-3f ||
+            std::abs(imp.position.y - (character().position().y - kPlayerFootOffset)) > kReachHeight) {
+            continue; // out of reach, or on another level
         }
         const nu::Vec3 toFlat = flatDir(origin, imp.position);
         if (glm::dot(forward, toFlat) < tuning_.abilities.melee.coneCos) {
@@ -131,7 +132,7 @@ void GameApp::tryMeleeAttack() {
         damageEnemy(imp, tuning_.abilities.melee.damage, imp.position + nu::Vec3{0.0f, 1.2f, 0.0f}, ultActive());
         triggerHitFeel(true);
         if (imp.alive) {
-            imp.position += toFlat * tuning_.abilities.melee.knockback;
+            moveEnemy(imp, toFlat * tuning_.abilities.melee.knockback);
         }
         if (!hitSoundPlayed) {
             sounds_.playAt(Sfx::SlashHit, imp.position + nu::Vec3{0.0f, 1.0f, 0.0f});
@@ -163,7 +164,7 @@ void GameApp::tryDash() {
         const float t = static_cast<float>(i) / static_cast<float>(kSegments);
         ScorchZone zone;
         zone.position = start + (end - start) * t;
-        zone.position.y = 0.02f;
+        zone.position.y = terrain_.surfaceHeight(zone.position) + 0.02f;
         zone.radius = tuning_.abilities.scorch.radius;
         zone.remaining = tuning_.abilities.scorch.duration;
         scorchZones_.push_back(zone);
@@ -223,13 +224,14 @@ void GameApp::triggerBarrierNova() {
         if (!imp.alive || imp.riseTimer > 0.0f) {
             continue;
         }
-        if (flatDistance(origin, imp.position) > tuning_.abilities.barrier.novaRadius) {
+        if (flatDistance(origin, imp.position) > tuning_.abilities.barrier.novaRadius ||
+            std::abs(imp.position.y - (origin.y - kPlayerFootOffset)) > kReachHeight) {
             continue;
         }
         const nu::Vec3 push = flatDir(origin, imp.position);
         damageEnemy(imp, tuning_.abilities.barrier.novaDamage, imp.position + nu::Vec3{0.0f, 1.0f, 0.0f}, false);
         if (imp.alive) {
-            imp.position += push * tuning_.abilities.barrier.novaKnockback;
+            moveEnemy(imp, push * tuning_.abilities.barrier.novaKnockback);
         }
     }
     triggerHitFeel(true);

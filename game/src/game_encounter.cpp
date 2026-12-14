@@ -150,7 +150,7 @@ void GameApp::spawnRisenEnemy(EnemyType type, const nu::Vec3& position) {
     enemy.hp = enemy.maxHp;
     enemy.aggroRadius = 40.0f;
     enemy.aggroed = true; // they come out of the ink already hunting
-    enemy.ai = EnemyAiState::Aggro;
+    enemy.ai = EnemyAiState::Chase;
     enemy.attackCooldown = arch.risenAttackDelay;
     enemy.riseTimer = arch.riseDuration;
     enemies_.push_back(enemy);

@@ -81,6 +81,7 @@ Units: seconds, metres, m/s, HP. `Key` is the path in `tuning.json`.
 | Retreat speed | `enemies.imp.retreatSpeed` | 2.1 | keep < chase | |
 | Desired range (m) | `enemies.imp.desiredRange` | 7.5 | | |
 | Attack range (m) | `enemies.imp.attackRange` | 11 | | |
+| Reposition delay (s) | `enemies.imp.repositionDelay` | 0.5 | | Without a clear shot this long, it moves to a spot that has one |
 | Attack interval (s) | `enemies.imp.attackInterval` | 1.35 | 1.2–1.5 | After windup completes |
 | Windup duration (s) | `enemies.imp.windupDuration` | 0.45 | 0.35–0.55 | Yellow flash + `imp_windup.wav` |
 | Windup flash (s) | `enemies.imp.windupFlashDuration` | 0.45 | | |

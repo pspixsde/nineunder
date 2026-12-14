@@ -13,6 +13,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   stairs. An Imp below the west terrace now takes the stairs instead of stopping at the
   wall. If he stands somewhere it can't reach, it goes as close as it can.
 - **Packs spread out**: enemies push apart instead of stacking on one spot.
+- **Imps look before they spit** (PLAYTEST #5b): an Imp only starts its spit when the arc
+  would reach Scoriath. After half a second with no clear shot (`enemies.imp.repositionDelay`)
+  it walks to a spot that has one: around the column, to the other side of the ruin, or up
+  onto high ground, which it prefers. Imps pick spots apart from each other, so a pack
+  spreads around cover instead of queuing behind it. A spit already wound up still flies:
+  if he ducks behind cover during the wind-up, the cover takes it. While holding range,
+  Imps sidestep now and then.
 
 ## [0.9.0] — 2026-12-14 — "High ground"
 

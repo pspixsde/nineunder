@@ -65,6 +65,7 @@
       "retreatSpeed": 2.1,
       "desiredRange": 7.5,
       "attackRange": 11,
+      "repositionDelay": 0.5,
       "attackInterval": 1.35,
       "windupDuration": 0.45,
       "windupFlashDuration": 0.45,

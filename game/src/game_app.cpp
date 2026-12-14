@@ -99,7 +99,7 @@ void GameApp::onInit() {
     // Dev/automation: `--at x,z[,yaw[,pitch]]` puts Scoriath there (on the surface); `--cam
     // x,y,z,yaw,pitch` places the editor camera; `--nav 1` shows the nav grid in the editor;
     // `--autofire secs` holds Fire that long in play (scripted impact checks); `--aidebug 1`
-    // draws enemy paths and AI states.
+    // draws enemy paths and AI states; `--wave N` starts at wave N.
     const auto floats = [](const std::string& text) {
         std::vector<float> v;
         size_t at = 0;
@@ -133,6 +133,17 @@ void GameApp::onInit() {
     }
     if (argValue("--aidebug")) {
         aiDebug_ = true;
+    }
+    if (const auto wave = argValue("--wave"); wave && screen_ == AppScreen::Playing) {
+        // Skip to wave N (1-based): the placed enemies are gone and wave N rises from the ink.
+        const int n = std::clamp(std::atoi(wave->c_str()), 1, waveCount());
+        if (n > 1) {
+            for (Enemy& enemy : enemies_) {
+                enemy.alive = false;
+            }
+            run_.wave = n - 2;
+            encounter_.phase = EncounterPhase::Fighting;
+        }
     }
     if (argValue("--nav") && screen_ == AppScreen::MapEditor) {
         editorShowNav_ = true;

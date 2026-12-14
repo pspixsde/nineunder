@@ -26,8 +26,10 @@ enum class EnemyAttack : uint8_t {
 };
 
 enum class EnemyAiState {
-    Roam,
-    Aggro
+    Roam,       ///< Wandering near home, not yet aware of him.
+    Chase,      ///< Closing in along a path.
+    Engage,     ///< In range: holding distance and attacking when it can.
+    Reposition  ///< In range but blocked (no shot): walking to a spot that has one.
 };
 
 struct EnemyArchetype {
@@ -45,6 +47,7 @@ struct EnemyArchetype {
     float retreatSpeed = 2.1f;
     float desiredRange = 7.5f;
     float attackRange = 11.0f;
+    float repositionDelay = 0.5f; ///< Ranged: seconds without a clear shot before it moves for one.
 
     float attackInterval = 1.35f;  ///< After the wind-up completes.
     float windupDuration = 0.45f;
@@ -101,6 +104,18 @@ struct Enemy {
     bool pathReached = false; ///< The path ends at the goal (false: only as close as it gets).
     float repathTimer = 0.0f;
     float yaw = 0.0f;         ///< Facing, radians about +Y (0 faces +Z).
+
+    // Line of sight (ranged): can its shot reach him from here? Checked a few times a second.
+    bool hasShot = false;
+    float losTimer = 0.0f;
+    float noShotTime = 0.0f;
+    // Repositioning: a spot with a clear shot that it is walking to.
+    bool hasVantage = false;
+    nu::Vec2 vantage{};
+    nu::Vec3 vantageFor{};    ///< His position when the spot was picked.
+    float vantageRetry = 0.0f;
+    float strafeTimer = 0.0f;
+    float strafeSign = 0.0f;  ///< -1 / 0 / +1: sidestep while holding range.
 };
 
 } // namespace nine

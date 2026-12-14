@@ -202,6 +202,14 @@ private:
     /// Bodies that overlap are moved apart (after the AI step).
     void separateEnemies();
     void faceToward(Enemy& enemy, const nu::Vec3& dir, float dt);
+    /// Would a spit from an enemy standing at `feet` reach his chest (the arc is clear of walls,
+    /// columns, terrain and props)?
+    [[nodiscard]] bool spitArcClear(const Enemy& enemy, const nu::Vec3& feet);
+    /// Ranged enemies: hold range and spit when there is a shot, otherwise move to get one.
+    void updateRangedAi(Enemy& enemy, float dt);
+    /// Picks a spot near him from which the enemy has a clear shot and that it can walk to
+    /// (sets the path). False if none was found.
+    bool pickVantage(Enemy& enemy);
     /// Dev overlay (`--aidebug`): paths and AI state markers.
     void drawAiDebug(nu::RenderScene& scene);
     void tryLoadUrns();
@@ -379,6 +387,7 @@ private:
     NavGrid nav_{};
     NavPathfinder pathfinder_;
     int aiPathBudget_ = 0;   ///< A* searches left this tick.
+    int aiVantageBudget_ = 0; ///< Vantage searches left this tick.
     bool aiDebug_ = false;   ///< `--aidebug`: draw enemy paths and states.
     std::vector<NavObstacle> navObstacles_;
     std::vector<nu::PhysicsBodyId> terrainBodies_;

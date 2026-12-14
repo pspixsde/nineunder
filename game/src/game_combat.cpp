@@ -73,7 +73,7 @@ void GameApp::damageEnemy(Enemy& imp, float amount, const nu::Vec3& hitPos, bool
     // Damage always aggroes, even outside aggro radius.
     if (!imp.aggroed) {
         imp.aggroed = true;
-        imp.ai = EnemyAiState::Aggro;
+        imp.ai = EnemyAiState::Chase;
     }
 
     if (imp.hp <= 0.0f) {

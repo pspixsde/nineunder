@@ -130,6 +130,9 @@ std::vector<TuningField> tuningFields(Tuning& t) {
         add(k + "retreatSpeed", e.retreatSpeed);
         add(k + "desiredRange", e.desiredRange);
         add(k + "attackRange", e.attackRange);
+        if (e.attack == EnemyAttack::RangedSpit) {
+            add(k + "repositionDelay", e.repositionDelay);
+        }
         add(k + "attackInterval", e.attackInterval);
         add(k + "windupDuration", e.windupDuration);
         add(k + "windupFlashDuration", e.windupFlashDuration);
@@ -137,9 +140,11 @@ std::vector<TuningField> tuningFields(Tuning& t) {
         add(k + "risenAttackDelay", e.risenAttackDelay);
         add(k + "riseDuration", e.riseDuration);
         add(k + "attackDamage", e.attackDamage);
-        add(k + "projectileSpeed", e.projectileSpeed);
-        add(k + "projectileGravity", e.projectileGravity);
-        add(k + "projectileRadius", e.projectileRadius);
+        if (e.attack == EnemyAttack::RangedSpit) {
+            add(k + "projectileSpeed", e.projectileSpeed);
+            add(k + "projectileGravity", e.projectileGravity);
+            add(k + "projectileRadius", e.projectileRadius);
+        }
     }
 
     EncounterTuning& w = t.encounter;

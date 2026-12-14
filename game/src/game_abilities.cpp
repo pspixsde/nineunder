@@ -295,7 +295,8 @@ void GameApp::updateCombat(float dt) {
     if (requireFireRelease_ && !actionDown(Action::Fire)) {
         requireFireRelease_ = false;
     }
-    if (actionDown(Action::Fire) && !requireFireRelease_) {
+    devAutoFire_ = std::max(0.0f, devAutoFire_ - dt);
+    if ((actionDown(Action::Fire) || devAutoFire_ > 0.0f) && !requireFireRelease_) {
         tryFireProjectile();
     }
     if (consumeActionPressed(Action::Fire) && player_.reloading) {

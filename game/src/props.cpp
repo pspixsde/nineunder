@@ -238,9 +238,16 @@ void appendPropColliders(const MapObject& obj, std::vector<PropCollider>& out) {
         }
         break;
     case MapObjectKind::Pillar: {
-        const float h = kPlinthHeight + 0.16f +
-                        (obj.variant == 0 ? kPillarShaft + kCapitalHeight : (obj.variant == 1 ? kBrokenShaft : kStubShaft));
-        add({0.0f, h * 0.5f, 0.0f}, {kPlinthHalf, h * 0.5f, kPlinthHalf});
+        // Plinth, then the shaft at its own width (so shots and their scorch marks land on the
+        // stone you see, not on air around it), then the capital.
+        const float base = kPlinthHeight + 0.16f;
+        const float shaft = obj.variant == 0 ? kPillarShaft : (obj.variant == 1 ? kBrokenShaft : kStubShaft);
+        add({0.0f, base * 0.5f, 0.0f}, {kPlinthHalf, base * 0.5f, kPlinthHalf});
+        add({0.0f, base + shaft * 0.5f, 0.0f}, {kShaftDiameter * 0.5f, shaft * 0.5f, kShaftDiameter * 0.5f});
+        out.back().round = true;
+        if (obj.variant == 0) {
+            add({0.0f, base + shaft + kCapitalHeight * 0.5f, 0.0f}, {0.7f, kCapitalHeight * 0.5f, 0.7f});
+        }
         if (obj.variant == 1) {
             add({1.9f, 0.48f, 0.5f}, {0.8f, 0.48f, 0.48f});
         }

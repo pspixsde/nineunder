@@ -66,6 +66,81 @@ void GameApp::drawScorchZones(nu::RenderScene& scene) {
     }
 }
 
+void GameApp::drawImpacts(nu::RenderScene& scene) {
+    // Marks first (they sit on surfaces), then the burst, then the flash lights. Flashes go to
+    // the front of the light list so a busy frame never drops them past kMaxPointLights.
+    for (const ImpactDecal& d : impactDecals_) {
+        const float t = d.age / d.lifetime;
+        const float fade = 1.0f - std::clamp((t - 0.6f) / 0.4f, 0.0f, 1.0f);
+        const float glow = std::pow(std::max(0.0f, 1.0f - d.age / (d.ink ? 0.5f : 0.9f)), 2.0f);
+        const nu::Vec3 n = d.normal;
+        const nu::Vec3 ref = std::abs(n.y) < 0.9f ? nu::Vec3{0.0f, 1.0f, 0.0f} : nu::Vec3{1.0f, 0.0f, 0.0f};
+        nu::Vec3 tx = glm::normalize(glm::cross(ref, n));
+        nu::Vec3 tz = glm::cross(tx, n);
+        const float c = std::cos(d.spin);
+        const float sn = std::sin(d.spin);
+        const nu::Vec3 rx = tx * c + tz * sn;
+        const nu::Vec3 rz = glm::cross(rx, n);
+        const float size = d.radius * 2.0f * (d.ink ? 1.0f : 0.85f + 0.15f * std::min(1.0f, d.age * 8.0f));
+        nu::Mat4 basis{1.0f};
+        basis[0] = nu::Vec4{rx * size, 0.0f};
+        basis[1] = nu::Vec4{n * 0.02f, 0.0f};
+        basis[2] = nu::Vec4{rz * size * (d.ink ? 0.8f : 1.0f), 0.0f};
+        basis[3] = nu::Vec4{d.position, 1.0f};
+        nu::DrawItem mark;
+        mark.mesh = &cylinderMesh_;
+        mark.transform = basis;
+        if (d.ink) {
+            mark.material.baseColor = {0.03f, 0.07f, 0.04f, 0.85f * fade};
+            mark.material.emissive = {0.08f * glow, 0.45f * glow, 0.1f * glow, 1.0f};
+            mark.material.roughness = 0.15f; // wet
+        } else {
+            mark.material.baseColor = {0.03f, 0.022f, 0.018f, 0.8f * fade};
+            mark.material.emissive = {1.3f * glow, 0.35f * glow, 0.05f * glow, 1.0f};
+            mark.material.roughness = 0.95f;
+        }
+        mark.blend = nu::BlendMode::Alpha;
+        mark.castShadow = false;
+        // A wider, fainter halo just behind the core softens the edge of the disc.
+        nu::DrawItem halo = mark;
+        halo.transform[0] *= 1.6f;
+        halo.transform[2] *= 1.6f;
+        halo.transform[3] = nu::Vec4{d.position - n * 0.006f, 1.0f};
+        halo.material.baseColor.a *= 0.35f;
+        halo.material.emissive = {mark.material.emissive.x * 0.3f, mark.material.emissive.y * 0.3f,
+                                  mark.material.emissive.z * 0.3f, 1.0f};
+        scene.draws.push_back(halo);
+        scene.draws.push_back(mark);
+    }
+
+    for (const ImpactParticle& p : impactParticles_) {
+        const float t = std::clamp(p.age / p.lifetime, 0.0f, 1.0f);
+        nu::DrawItem bit;
+        bit.mesh = &projectileMesh_;
+        bit.transform = glm::translate(nu::Mat4{1.0f}, p.position) *
+                        glm::scale(nu::Mat4{1.0f}, nu::Vec3{p.scale * (1.0f - t * 0.6f)});
+        if (p.ink) {
+            bit.material.baseColor = {0.04f, 0.1f, 0.05f, 1.0f - t * t};
+            bit.material.emissive = {0.05f, 0.35f * (1.0f - t), 0.08f, 1.0f};
+            bit.material.roughness = 0.2f;
+            bit.blend = nu::BlendMode::Alpha;
+        } else {
+            bit.material.baseColor = {1.0f, 0.5f + 0.35f * (1.0f - t), 0.1f, 1.0f - t};
+            bit.material.emissive = {(1.0f - t) * 4.5f, (1.0f - t) * 1.6f, 0.15f, 1.0f};
+            bit.blend = nu::BlendMode::Additive;
+        }
+        bit.castShadow = false;
+        scene.draws.push_back(bit);
+    }
+
+    std::vector<nu::PointLight> flashes;
+    for (const ImpactFlash& f : impactFlashes_) {
+        const float t = std::clamp(f.age / f.lifetime, 0.0f, 1.0f);
+        flashes.push_back({f.position, f.radius, f.color, f.intensity * (1.0f - t) * (1.0f - t)});
+    }
+    scene.pointLights.insert(scene.pointLights.begin(), flashes.begin(), flashes.end());
+}
+
 void GameApp::drawMapObjects(nu::RenderScene& scene, bool editorView) {
     const SceneryMeshes scenery = sceneryMeshes();
     const float time = static_cast<float>(ImGui::GetTime());
@@ -264,6 +339,7 @@ void GameApp::onRender(float) {
 
     if (!editorView) {
         drawScorchZones(scene);
+        drawImpacts(scene);
         drawEncounterFx(scene);
         for (const Enemy& imp : enemies_) {
             if (!imp.alive) {

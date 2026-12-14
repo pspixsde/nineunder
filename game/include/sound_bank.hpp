@@ -36,6 +36,11 @@ enum class Sfx : std::uint8_t {
     InkRise,
     WaveStir,
     GateOpen,
+    ImpactStone, ///< a shot hits stone (columns, walls, terrain, ground)
+    ImpactWood,  ///< a shot hits wood (the gate)
+    ImpactIron,  ///< a shot hits iron (cages, braziers)
+    ImpactBone,  ///< a shot hits a bone pile
+    InkSplat,    ///< Imp spit or a shot lands in ink
     UiHover,   ///< pointer moves onto a menu widget
     UiConfirm, ///< any menu / editor / skill-tree widget click
     UiBack,    ///< leaving a menu (BACK, Esc)

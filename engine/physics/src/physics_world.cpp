@@ -12,6 +12,7 @@
 #include <Jolt/Physics/Collision/RayCast.h>
 #include <Jolt/Physics/Body/BodyFilter.h>
 #include <Jolt/Physics/Collision/Shape/BoxShape.h>
+#include <Jolt/Physics/Collision/Shape/CylinderShape.h>
 #include <Jolt/Physics/Collision/Shape/MeshShape.h>
 #include <Jolt/Physics/PhysicsSystem.h>
 #include <Jolt/RegisterTypes.h>
@@ -166,6 +167,26 @@ PhysicsBodyId PhysicsWorld::addBox(const Vec3& halfExtents, const Vec3& position
         shape, JPH::RVec3(position.x, position.y, position.z),
         JPH::Quat(rotation.x, rotation.y, rotation.z, rotation.w).Normalized(),
         staticBody ? JPH::EMotionType::Static : JPH::EMotionType::Dynamic, 0);
+    JPH::Body* body = impl_->bodyInterface->CreateBody(settings);
+    impl_->bodyInterface->AddBody(body->GetID(), JPH::EActivation::DontActivate);
+
+    PhysicsBodyId id{};
+    id.index = static_cast<uint32_t>(impl_->bodies.size());
+    id.valid = true;
+    impl_->bodies.push_back({body->GetID(), true});
+    return id;
+}
+
+PhysicsBodyId PhysicsWorld::addCylinder(float halfHeight, float radius, const Vec3& position) {
+    JPH::CylinderShapeSettings shapeSettings(halfHeight, radius, std::min(0.05f, radius * 0.5f));
+    shapeSettings.SetEmbedded();
+    JPH::ShapeSettings::ShapeResult shapeResult = shapeSettings.Create();
+    if (shapeResult.HasError()) {
+        NU_LOG_ERROR("PhysicsWorld::addCylinder failed: {}", shapeResult.GetError().c_str());
+        return {};
+    }
+    JPH::BodyCreationSettings settings(shapeResult.Get(), JPH::RVec3(position.x, position.y, position.z),
+                                       JPH::Quat::sIdentity(), JPH::EMotionType::Static, 0);
     JPH::Body* body = impl_->bodyInterface->CreateBody(settings);
     impl_->bodyInterface->AddBody(body->GetID(), JPH::EActivation::DontActivate);
 

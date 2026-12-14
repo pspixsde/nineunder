@@ -32,6 +32,7 @@ struct PropCollider {
     nu::Vec3 center{};
     nu::Vec3 halfExtents{};
     float yaw = 0.0f; ///< Radians about +Y.
+    bool round = false; ///< An upright cylinder of radius halfExtents.x (column shafts).
 };
 
 /// Footprint circle Imps steer around (x, z, radius), between two heights.

@@ -130,16 +130,45 @@ nu::Vec3 GameApp::crosshairAimPoint() {
 }
 
 void GameApp::updateProjectiles(float dt) {
+    const float water = kInkWaterLevel * kArenaScaleV2;
+    constexpr nu::Vec3 kUp{0.0f, 1.0f, 0.0f};
     for (Projectile& proj : projectiles_) {
         if (proj.lifetime <= 0.0f) {
             continue;
         }
 
+        const nu::Vec3 from = proj.position;
         if (proj.gravity > 0.0f) {
             proj.velocity.y -= proj.gravity * dt;
         }
         proj.position += proj.velocity * dt;
         proj.lifetime -= dt;
+        const nu::Vec3 step = proj.position - from;
+        const float len = glm::length(step);
+        if (len < 1.0e-5f) {
+            continue;
+        }
+        const nu::Vec3 dir = step / len;
+
+        // Sweep this tick's path: the nearest of the world (walls, columns, terrain, props, the
+        // ground), Inkin past the shore, and the bodies the shot can hit (PLAYTEST #5a).
+        float worldT = std::numeric_limits<float>::infinity();
+        nu::Vec3 worldNormal = kUp;
+        Surface worldSurface = Surface::Stone;
+        if (const auto hit = physics().raycast(from, dir, len, blocksShots)) {
+            worldT = hit->distance;
+            worldNormal = hit->normal;
+            worldSurface = shotSurfaceAt(hit->position, hit->normal, surfaceFromUserData(hit->userData));
+        }
+        if (dir.y < -1.0e-4f && from.y >= water && proj.position.y < water) {
+            const float t = (water - from.y) / dir.y;
+            const nu::Vec3 p = from + dir * t;
+            if (t < worldT && !arena_.island.walkable({p.x, p.z}, 0.0f, true)) {
+                worldT = t;
+                worldNormal = kUp;
+                worldSurface = Surface::Ink;
+            }
+        }
 
         if (proj.owner == ProjectileOwner::Player) {
             proj.trailEmitTimer -= dt;
@@ -150,46 +179,171 @@ void GameApp::updateProjectiles(float dt) {
                 trailParticles_.push_back(p);
                 proj.trailEmitTimer = 0.028f;
             }
+            Enemy* target = nullptr;
+            float targetT = std::min(worldT, len);
             for (Enemy& imp : enemies_) {
                 if (!imp.alive || imp.riseTimer > 0.0f) {
                     continue;
                 }
-                if (pointHitsCapsule(proj.position, imp.position, archetype(imp).bodyRadius, archetype(imp).halfHeight,
-                                     proj.radius)) {
-                    damageEnemy(imp, proj.damage, proj.position, proj.appliesBurn);
-                    triggerHitFeel(proj.appliesBurn);
-                    // Hit confirm: non-positional so it never fades out with camera distance.
-                    sounds_.play(Sfx::FireballHit);
-                    proj.lifetime = 0.0f;
-                    break;
+                const EnemyArchetype& arch = archetype(imp);
+                const nu::Vec3 feet = imp.position - nu::Vec3{0.0f, proj.radius, 0.0f};
+                if (const auto t = rayHitsCapsule(from, dir, feet, arch.bodyRadius + proj.radius, arch.halfHeight + proj.radius);
+                    t && *t <= targetT) {
+                    target = &imp;
+                    targetT = *t;
                 }
             }
-        } else if (pointHitsCapsule(proj.position, character().position() - nu::Vec3{0.0f, kPlayerFootOffset, 0.0f},
-                                    kPlayerCapsuleRadius * 0.9f, kPlayerFootOffset, proj.radius)) {
-            if (barrierActive()) {
-                player_.barrierHp -= proj.damage;
-                if (player_.barrierHp <= 0.0f) {
-                    player_.barrierHp = 0.0f;
-                    player_.barrierTimer = 0.0f;
-                    sounds_.play(Sfx::BarrierBreak);
-                    onBarrierExpired();
+            if (target != nullptr) {
+                damageEnemy(*target, proj.damage, from + dir * targetT, proj.appliesBurn);
+                triggerHitFeel(proj.appliesBurn);
+                // Hit confirm: non-positional so it never fades out with camera distance.
+                sounds_.play(Sfx::FireballHit);
+                proj.lifetime = 0.0f;
+                continue;
+            }
+        } else {
+            const nu::Vec3 feet = character().position() - nu::Vec3{0.0f, kPlayerFootOffset + proj.radius, 0.0f};
+            const auto t = rayHitsCapsule(from, dir, feet, kPlayerCapsuleRadius * 0.9f + proj.radius,
+                                          kPlayerFootOffset + proj.radius);
+            if (t && *t <= std::min(worldT, len)) {
+                if (barrierActive()) {
+                    player_.barrierHp -= proj.damage;
+                    if (player_.barrierHp <= 0.0f) {
+                        player_.barrierHp = 0.0f;
+                        player_.barrierTimer = 0.0f;
+                        sounds_.play(Sfx::BarrierBreak);
+                        onBarrierExpired();
+                    } else {
+                        sounds_.play(Sfx::BarrierHit);
+                    }
                 } else {
-                    sounds_.play(Sfx::BarrierHit);
+                    damagePlayer(proj.damage, from + dir * *t);
                 }
-            } else {
-                damagePlayer(proj.damage, proj.position);
+                proj.lifetime = 0.0f;
+                continue;
             }
-            proj.lifetime = 0.0f;
         }
 
-        if (proj.position.y < -1.0f) {
+        if (worldT <= len) {
+            proj.position = from + dir * worldT;
+            spawnImpact(proj.position, worldNormal, worldSurface, proj.owner);
             proj.lifetime = 0.0f;
+        } else if (proj.position.y < water - 6.0f) {
+            proj.lifetime = 0.0f; // fell out of the world without hitting anything
         }
     }
 
     projectiles_.erase(std::remove_if(projectiles_.begin(), projectiles_.end(),
                                       [](const Projectile& p) { return p.lifetime <= 0.0f; }),
                        projectiles_.end());
+}
+
+Surface GameApp::shotSurfaceAt(const nu::Vec3& position, const nu::Vec3& normal, Surface bodySurface) const {
+    if (bodySurface != Surface::Stone || normal.y < 0.5f) {
+        return bodySurface;
+    }
+    // Ink pools and bone piles have no bodies of their own: the shot hit the ground under them.
+    for (const MapObject& obj : arenaMap_.objects) {
+        if (std::abs(position.y - obj.position.y) > 0.5f) {
+            continue;
+        }
+        const float d = flatDistance(position, obj.position);
+        if (obj.kind == MapObjectKind::InkPool && d <= obj.radius * 1.3f) {
+            return Surface::Ink;
+        }
+        if (obj.kind == MapObjectKind::Bones && d <= 1.0f * std::max(0.3f, obj.scale)) {
+            return Surface::Bone;
+        }
+    }
+    return bodySurface;
+}
+
+void GameApp::spawnImpact(const nu::Vec3& position, const nu::Vec3& normal, Surface surface, ProjectileOwner owner) {
+    constexpr size_t kMaxParticles = 400;
+    constexpr size_t kMaxDecals = 64;
+    constexpr size_t kMaxFlashes = 6;
+    std::uniform_real_distribution<float> unit(0.0f, 1.0f);
+    const bool fire = owner == ProjectileOwner::Player;
+    const bool inkSurface = surface == Surface::Ink;
+    const nu::Vec3 n = glm::length(normal) > 1.0e-4f ? glm::normalize(normal) : nu::Vec3{0.0f, 1.0f, 0.0f};
+
+    // Burst: embers from a fireball, black-green droplets from spit or anything landing in ink.
+    const int count = fire ? (inkSurface ? 8 : 16) : 12;
+    for (int i = 0; i < count && impactParticles_.size() < kMaxParticles; ++i) {
+        const nu::Vec3 spread{unit(rng_) * 2.0f - 1.0f, unit(rng_) * 2.0f - 1.0f, unit(rng_) * 2.0f - 1.0f};
+        ImpactParticle p;
+        p.position = position + n * 0.05f;
+        p.ink = !fire || (inkSurface && i % 2 == 0);
+        const float speed = p.ink ? 1.5f + 2.5f * unit(rng_) : 2.5f + 4.5f * unit(rng_);
+        p.velocity = glm::normalize(n * 1.2f + spread) * speed;
+        p.lifetime = p.ink ? 0.45f + 0.35f * unit(rng_) : 0.35f + 0.45f * unit(rng_);
+        p.scale = p.ink ? 0.07f + 0.06f * unit(rng_) : 0.05f + 0.05f * unit(rng_);
+        impactParticles_.push_back(p);
+    }
+
+    // Mark: a scorch on whatever the fireball hit (ink swallows it), an ink splat from spit.
+    // Marks are flat discs, so they stay small on walls and columns (which may be curved).
+    if (!(fire && inkSurface)) {
+        const nu::Vec3 at = position + n * 0.02f;
+        auto same = std::find_if(impactDecals_.begin(), impactDecals_.end(), [&](const ImpactDecal& d) {
+            return d.ink == !fire && glm::dot(d.normal, n) > 0.9f && glm::length(d.position - at) < 0.25f;
+        });
+        if (same != impactDecals_.end()) {
+            same->age = 0.0f; // a second hit on the same spot refreshes the mark instead of stacking
+        } else {
+            if (impactDecals_.size() >= kMaxDecals) {
+                impactDecals_.erase(impactDecals_.begin());
+            }
+            const float base = n.y > 0.7f ? 0.45f : 0.28f;
+            ImpactDecal d;
+            d.position = at;
+            d.normal = n;
+            d.radius = base + 0.15f * unit(rng_);
+            d.spin = unit(rng_) * 6.2831853f;
+            d.lifetime = fire ? 7.0f : 6.0f;
+            d.ink = !fire;
+            impactDecals_.push_back(d);
+        }
+    }
+
+    // Flash: hot orange for fire, a dim sick green for spit.
+    if (impactFlashes_.size() >= kMaxFlashes) {
+        impactFlashes_.erase(impactFlashes_.begin());
+    }
+    ImpactFlash f;
+    f.position = position + n * 0.4f;
+    f.color = fire ? nu::Vec3{1.0f, 0.5f, 0.15f} : nu::Vec3{0.35f, 1.0f, 0.3f};
+    f.radius = fire ? 6.5f : 4.0f;
+    f.intensity = fire ? 7.0f : 2.5f;
+    f.lifetime = fire ? 0.16f : 0.14f;
+    impactFlashes_.push_back(f);
+
+    // Sound by what was hit; spit always splats, and knocks quietly on hard surfaces.
+    Sfx material = Sfx::ImpactStone;
+    switch (surface) {
+    case Surface::Wood:
+        material = Sfx::ImpactWood;
+        break;
+    case Surface::Iron:
+        material = Sfx::ImpactIron;
+        break;
+    case Surface::Bone:
+        material = Sfx::ImpactBone;
+        break;
+    case Surface::Ink:
+        material = Sfx::InkSplat;
+        break;
+    default:
+        break;
+    }
+    if (fire) {
+        sounds_.playAt(material, position);
+    } else {
+        sounds_.playAt(Sfx::InkSplat, position);
+        if (!inkSurface) {
+            sounds_.playAt(material, position, 0.45f);
+        }
+    }
 }
 
 void GameApp::updateZonesAndBurns(float dt) {
@@ -245,6 +399,28 @@ void GameApp::updateVfx(float dt) {
     trailParticles_.erase(std::remove_if(trailParticles_.begin(), trailParticles_.end(),
                                          [](const TrailParticle& p) { return p.age >= p.lifetime; }),
                           trailParticles_.end());
+
+    for (ImpactParticle& p : impactParticles_) {
+        p.age += dt;
+        p.velocity.y -= (p.ink ? 11.0f : 6.0f) * dt; // embers float a little, ink drops
+        p.velocity *= std::max(0.0f, 1.0f - 1.8f * dt);
+        p.position += p.velocity * dt;
+    }
+    impactParticles_.erase(std::remove_if(impactParticles_.begin(), impactParticles_.end(),
+                                          [](const ImpactParticle& p) { return p.age >= p.lifetime; }),
+                           impactParticles_.end());
+    for (ImpactDecal& d : impactDecals_) {
+        d.age += dt;
+    }
+    impactDecals_.erase(std::remove_if(impactDecals_.begin(), impactDecals_.end(),
+                                       [](const ImpactDecal& d) { return d.age >= d.lifetime; }),
+                        impactDecals_.end());
+    for (ImpactFlash& f : impactFlashes_) {
+        f.age += dt;
+    }
+    impactFlashes_.erase(std::remove_if(impactFlashes_.begin(), impactFlashes_.end(),
+                                        [](const ImpactFlash& f) { return f.age >= f.lifetime; }),
+                         impactFlashes_.end());
 
     for (MeleeSlashVfx& s : meleeVfx_) {
         s.age += dt;

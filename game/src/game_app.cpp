@@ -96,8 +96,9 @@ void GameApp::onInit() {
             devClearArena();
         }
     }
-    // Dev/automation: `--at x,z[,yaw]` puts Scoriath there (on the surface); `--cam
-    // x,y,z,yaw,pitch` places the editor camera; `--nav 1` shows the nav grid in the editor.
+    // Dev/automation: `--at x,z[,yaw[,pitch]]` puts Scoriath there (on the surface); `--cam
+    // x,y,z,yaw,pitch` places the editor camera; `--nav 1` shows the nav grid in the editor;
+    // `--autofire secs` holds Fire that long in play (scripted impact checks).
     const auto floats = [](const std::string& text) {
         std::vector<float> v;
         size_t at = 0;
@@ -113,6 +114,7 @@ void GameApp::onInit() {
             const nu::Vec3 p{v[0], 0.0f, v[1]};
             character().setPosition({p.x, terrain_.surfaceHeight(p) + kPlayerFootOffset + 0.05f, p.z});
             camera().yaw = v.size() >= 3 ? v[2] : camera().yaw;
+            camera().pitch = v.size() >= 4 ? v[3] : camera().pitch;
             camera().setTarget(character().position());
             camera().update();
         }
@@ -124,6 +126,9 @@ void GameApp::onInit() {
             camera().pitch = v[4];
             camera().update();
         }
+    }
+    if (const auto fire = argValue("--autofire")) {
+        devAutoFire_ = std::strtof(fire->c_str(), nullptr);
     }
     if (argValue("--nav") && screen_ == AppScreen::MapEditor) {
         editorShowNav_ = true;
@@ -241,7 +246,8 @@ void GameApp::rebuildMapCollisions() {
         std::vector<PropCollider> colliders;
         appendPropColliders(obj, colliders);
         for (const PropCollider& c : colliders) {
-            mapBodies_.push_back(physics().addBox(c.halfExtents, c.center, procgen::yawQuat(c.yaw), true));
+            mapBodies_.push_back(c.round ? physics().addCylinder(c.halfExtents.y, c.halfExtents.x, c.center)
+                                         : physics().addBox(c.halfExtents, c.center, procgen::yawQuat(c.yaw), true));
             physics().setUserData(mapBodies_.back(), surfaceUserData(propSurface(obj.kind)));
             const float bottom = c.center.y - c.halfExtents.y;
             const float top = c.center.y + c.halfExtents.y;
@@ -622,6 +628,9 @@ void GameApp::resetEncounter() {
     projectiles_.clear();
     scorchZones_.clear();
     trailParticles_.clear();
+    impactParticles_.clear();
+    impactDecals_.clear();
+    impactFlashes_.clear();
     meleeVfx_.clear();
     damageNumbers_.clear();
     hitstopTimer_ = 0.0f;

@@ -94,6 +94,37 @@ struct TrailParticle {
     float scale = 0.14f;
 };
 
+/// Embers or ink thrown off where a shot hits the world (PLAYTEST #5a).
+struct ImpactParticle {
+    nu::Vec3 position{};
+    nu::Vec3 velocity{};
+    float age = 0.0f;
+    float lifetime = 0.5f;
+    float scale = 0.08f;
+    bool ink = false;
+};
+
+/// A scorch mark or ink splat left on the surface a shot hit; fades out.
+struct ImpactDecal {
+    nu::Vec3 position{};
+    nu::Vec3 normal{0.0f, 1.0f, 0.0f};
+    float radius = 0.5f;
+    float spin = 0.0f; ///< Radians about the normal, so marks do not line up.
+    float age = 0.0f;
+    float lifetime = 7.0f;
+    bool ink = false;
+};
+
+/// A short point-light flash at an impact.
+struct ImpactFlash {
+    nu::Vec3 position{};
+    nu::Vec3 color{1.0f};
+    float radius = 6.0f;
+    float intensity = 6.0f;
+    float age = 0.0f;
+    float lifetime = 0.15f;
+};
+
 struct MeleeSlashVfx {
     nu::Vec3 position{};
     nu::Vec3 forward{};
@@ -246,6 +277,11 @@ private:
     void updateEnemyAi(float dt);
     void updateEnemyAiOne(Enemy& imp, float dt);
     void updateProjectiles(float dt);
+    /// Embers / ink, a decal, a light flash and a sound by material where a shot hits the world.
+    void spawnImpact(const nu::Vec3& position, const nu::Vec3& normal, Surface surface, ProjectileOwner owner);
+    /// What a shot that hit a body with `bodySurface` at `position` actually struck: the ground
+    /// inside an ink pool is Ink, next to a bone pile is Bone.
+    [[nodiscard]] Surface shotSurfaceAt(const nu::Vec3& position, const nu::Vec3& normal, Surface bodySurface) const;
     void updateZonesAndBurns(float dt);
     void updateVfx(float dt);
     void updateDamageNumbers(float dt);
@@ -270,6 +306,7 @@ private:
     void updateScreenTransition();
     void drawBarrierAura(nu::RenderScene& scene);
     void drawScorchZones(nu::RenderScene& scene);
+    void drawImpacts(nu::RenderScene& scene);
     void drawMapObjects(nu::RenderScene& scene, bool editorView);
     void drawAggroRadii(nu::RenderScene& scene);
     void applySceneMood(nu::RenderScene& scene) const;
@@ -367,6 +404,9 @@ private:
     std::vector<Projectile> projectiles_;
     std::vector<ScorchZone> scorchZones_;
     std::vector<TrailParticle> trailParticles_;
+    std::vector<ImpactParticle> impactParticles_;
+    std::vector<ImpactDecal> impactDecals_;
+    std::vector<ImpactFlash> impactFlashes_;
     std::vector<MeleeSlashVfx> meleeVfx_;
     std::vector<DamageNumber> damageNumbers_;
     std::mt19937 rng_{std::random_device{}()};
@@ -379,6 +419,7 @@ private:
     float introTime_ = 0.0f;
     float abilityInputLockout_ = 0.0f; ///< > 0: ability / fire input ignored (just after the intro)
     bool requireFireRelease_ = false;
+    float devAutoFire_ = 0.0f; ///< `--autofire secs` (dev): hold Fire this long, for scripted impact checks.
     ImGuiID uiHoveredId_ = 0;
     float uiHoverCooldown_ = 0.0f;
     bool uiBackPlayed_ = false;   ///< fire waits until LMB is released (the click that skipped)

@@ -15,7 +15,7 @@ How sound is wired, where files go, and where each sound comes from.
 - `.ogg`, `.wav`, `.flac` and `.mp3` all work. Prefer `.ogg` (small) for anything over a second.
 - Dev builds read straight from `assets/audio/`; files are picked up when you press Play (no
   rebuild). The build also copies them into `data/audio/` for release.
-- The log line `Sound bank: N/25 sound events, M/6 loops have their own files` shows coverage.
+- The log line `Sound bank: N/32 sound events, M/6 loops have their own files` shows coverage.
 - Every file that is not ours gets a row in `assets/THIRD_PARTY.md`.
 
 Code: event table in `game/src/sound_bank.cpp`, hooks in `game/src/game_app.cpp`,
@@ -51,6 +51,11 @@ Fallback = what plays if the event's own files are removed (a pitch-shifted othe
 | `ink_rise` | Imp climbs out of the ink | at pool | `imp_windup` ×0.77 | ElevenLabs |
 | `wave_stir` | next wave starts bubbling | global | `imp_windup` ×0.55 | ElevenLabs |
 | `gate_open` | arena cleared | global | `fireball_hit` ×0.45 | ElevenLabs |
+| `impact_stone` (3 variants) | a fireball or spit hits stone: ground, terraces, walls, columns, ruins | at impact | `fireball_hit` ×0.7 | CC0 (Kenney), layered |
+| `impact_wood` (3) | a shot hits the gate | at impact | `impact_stone` ×0.85 | CC0 (Kenney), layered |
+| `impact_iron` (3) | a shot hits a cage or a brazier | at impact | `impact_stone` ×1.2 | CC0 (Kenney), layered |
+| `impact_bone` (3) | a shot lands on a bone pile | at impact | `impact_stone` ×1.3 | CC0 (Kenney), layered |
+| `ink_splat` (3) | Imp spit hits anything but Scoriath; any shot lands in ink | at impact | `step_ink` ×0.8 | CC0 (Kenney), layered |
 | `ui_hover` (3 variants) | pointer moves onto a menu / editor / skill-tree widget | UI | — | CC0 (Kenney), layered |
 | `ui_confirm` | any menu / editor / skill-tree widget click | UI | — | CC0 (Kenney) + own sizzle, layered |
 | `ui_back` | BACK, Esc out of a menu | UI | `ui_confirm` ×0.8 | CC0 (Kenney), layered |
@@ -67,7 +72,7 @@ Fallback = what plays if the event's own files are removed (a pitch-shifted othe
 
 ## Status (2026-12-13)
 
-All 25 events and 4 of 6 loops have files (music is optional and not made yet). Levels were
+All 32 events (5 added in v0.9.0) and 4 of 6 loops have files (music is optional and not made yet). Levels were
 matched with a static gain per file: one-shots about −24 dB mean, `loop_ult` −26 dB, beds
 −30 dB (very transient sounds are peak-capped at −1 dB, so they sit lower). Old Zapsplat
 `fireball_hit.wav` moved to `assets/source/audio/zapsplat/` (it was ~20 dB louder than the rest).
@@ -94,6 +99,12 @@ Full packs (with `License.txt`) are in `assets/source/audio/kenney/<pack>/`:
   −20 dB.
 - **Impact Sounds** → `impactPunch_heavy_000–002` + `impactSoft_heavy_000/002/004` layered
   into `fireball_hit_01..03`
+- **World impacts (v0.9.0)** — `assets/source/audio/impact_sounds_mix.py`, three variants each:
+  `impact_stone` = `impactMining_000/002/004` ×0.8 + `impactPunch_heavy_000..002` ×0.7;
+  `impact_wood` = `impactWood_heavy` + `impactPlank_medium` ×0.9; `impact_iron` =
+  `impactMetal_heavy` ×0.85 + `impactMetal_medium`; `impact_bone` = `impactWood_light` ×1.4 +
+  `impactPlate_light` ×1.2; `ink_splat` = `impactSoft_heavy` ×0.7 + `impactSoft_medium` ×0.85.
+  Levels: loudest 50 ms at −16 to −18 dB. Spit plays `ink_splat` plus the surface sound at 45 %.
 
 ## ElevenLabs (generated 2026-12-13)
 

@@ -7,6 +7,9 @@
 #include <Jolt/Core/JobSystemThreadPool.h>
 #include <Jolt/Core/TempAllocator.h>
 #include <Jolt/Physics/Body/BodyCreationSettings.h>
+#include <Jolt/Physics/Body/BodyLock.h>
+#include <Jolt/Physics/Collision/CastResult.h>
+#include <Jolt/Physics/Collision/RayCast.h>
 #include <Jolt/Physics/Collision/Shape/BoxShape.h>
 #include <Jolt/Physics/PhysicsSystem.h>
 #include <Jolt/RegisterTypes.h>
@@ -190,6 +193,29 @@ Vec3 PhysicsWorld::getBodyPosition(PhysicsBodyId id) const {
     }
     const JPH::RVec3 p = impl_->bodyInterface->GetCenterOfMassPosition(impl_->bodies[id.index].id);
     return {static_cast<float>(p.GetX()), static_cast<float>(p.GetY()), static_cast<float>(p.GetZ())};
+}
+
+std::optional<RayHit> PhysicsWorld::raycast(const Vec3& origin, const Vec3& dir, float maxDistance) const {
+    const float len = glm::length(dir);
+    if (!impl_->registered || len < 1.0e-6f || maxDistance <= 0.0f) {
+        return std::nullopt;
+    }
+    const Vec3 d = dir / len * maxDistance;
+    const JPH::RRayCast ray{JPH::RVec3{origin.x, origin.y, origin.z}, JPH::Vec3{d.x, d.y, d.z}};
+    JPH::RayCastResult result;
+    if (!impl_->physicsSystem.GetNarrowPhaseQuery().CastRay(ray, result)) {
+        return std::nullopt;
+    }
+    const JPH::RVec3 p = ray.GetPointOnRay(result.mFraction);
+    RayHit hit;
+    hit.position = {static_cast<float>(p.GetX()), static_cast<float>(p.GetY()), static_cast<float>(p.GetZ())};
+    hit.distance = result.mFraction * maxDistance;
+    JPH::BodyLockRead lock(impl_->physicsSystem.GetBodyLockInterface(), result.mBodyID);
+    if (lock.Succeeded()) {
+        const JPH::Vec3 n = lock.GetBody().GetWorldSpaceSurfaceNormal(result.mSubShapeID2, p);
+        hit.normal = {n.GetX(), n.GetY(), n.GetZ()};
+    }
+    return hit;
 }
 
 } // namespace nu

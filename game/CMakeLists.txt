@@ -11,6 +11,7 @@ add_executable(NineUnder
     src/game_player.cpp
     src/player_animator.cpp
     src/sound_bank.cpp
+    src/settings_io.cpp
     src/ui/theme.cpp
     src/ui/hud.cpp
     src/ui/menus.cpp

@@ -5,8 +5,8 @@ or when the tech / content footprint changes in a meaningful way.
 
 | Field | Value |
 |-------|--------|
-| **Game version** | `v0.7.0` |
-| **Codename / slice** | "Scoriath on the shore" — Arena I encounter loop, lit and voiced |
+| **Game version** | `v0.7.1` |
+| **Codename / slice** | "First-impression fixes" — Arena I encounter loop, lit and voiced |
 | **Last updated** | 2026-12-14 |
 | **Primary platform** | Windows (MSVC / x64) |
 | **Engine** | Custom C++20 + Vulkan 1.3 (`nu_engine`) |
@@ -26,13 +26,15 @@ slow, real skill-tree effects, expanded floor. Still graybox art / Stage 1 feel.
 
 ---
 
-## What works today (v0.7.0)
+## What works today (v0.7.1)
 
 ### Engine / tooling
 
 - CMake presets + vcpkg; latched key presses; character move-speed multiplier.
 - GUI scale (ImGui font global scale + menu/HUD sizing).
 - Free-cam look with RMB when cursor is visible (map editor).
+- Settings persist (`%APPDATA%/NineUnder/NineUnder/settings.ini`); borderless fullscreen (F11);
+  `PhysicsWorld::raycast` (crosshair aim; reused for projectile-vs-world in v0.9).
 - Dark-gothic UI theme (`game/src/ui/`: theme, HUD,
   menus) with OFL fonts; screenshot capture (F12, `--screenshot`); `--start <state>` dev flag.
   Before/after shots in `docs/screenshots/`.
@@ -93,7 +95,7 @@ See `README.md`. Short path: VS Developer shell → `cmake --preset dev` →
 - No root motion or foot IK: run playback follows speed, but feet can slide a little at
   very low or very high speeds.
 - No music yet (menu / arena slots exist); Imp death / wind-up are still the Zapsplat
-  placeholders. Settings, including volumes, are not saved between runs.
+  placeholders.
 
 ---
 
@@ -109,3 +111,4 @@ See `README.md`. Short path: VS Developer shell → `cmake --preset dev` →
 | **v0.5** | Telegraph, hit feel, input reliability, HUD/economy stubs. |
 | **v0.6** | Map editor, skill effects, ink slow, expanded arena. |
 | **v0.7.0** | HDR/fog look, Arena I encounter loop (waves, gate), audio, GPU skinning, Scoriath, intro. |
+| **v0.7.1** | Spawn on a landing slab, reliable intro skip, crosshair-true aim, fullscreen + saved settings, menu sounds / fonts, version label. |

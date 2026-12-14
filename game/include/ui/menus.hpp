@@ -13,6 +13,7 @@ struct SettingsResult {
     bool sensitivityChanged = false;
     bool volumeChanged = false;
     bool scaleChanged = false;
+    bool fullscreenChanged = false;
 };
 
 /// `time` drives ambient animation (drifting embers). The 3D arena renders behind it.

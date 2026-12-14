@@ -160,7 +160,7 @@ nu::Vec3 IslandShape::clampInside(const nu::Vec3& p, float margin) const {
 }
 
 ArenaGreybox buildArenaOneGreybox(nu::MeshFactory& meshes, nu::PhysicsWorld& physics, ArenaMeshes& meshesOut,
-                                  const SceneryMeshes& scenery) {
+                                  const SceneryMeshes& scenery, nu::Vec2 spawnXZ) {
     ArenaGreybox arena;
     ScaledPhysics phys{physics, kArenaScaleV2};
     IslandShape& island = arena.island;
@@ -416,7 +416,12 @@ ArenaGreybox buildArenaOneGreybox(nu::MeshFactory& meshes, nu::PhysicsWorld& phy
         buildOutskirts(outskirts, island);
         merged(outskirts, meshesOut.outskirts, 0.95f, 0.0f, false);
         MeshBuilder paving;
-        buildPaving(paving, island);
+        const nu::Vec2 landing = spawnXZ / kArenaScaleV2; // the build is in v1 units
+        buildPaving(paving, island, landing);
+        if (island.walkable(landing, 0.0f, false)) {
+            phys.addBox({kSpawnLandingHalf.x, kSpawnLandingTop * 0.5f, kSpawnLandingHalf.y},
+                        {landing.x, kSpawnLandingTop * 0.5f, landing.y}, true);
+        }
         merged(paving, meshesOut.paving, 0.55f, 0.0f, false); // damp stone
         MeshBuilder puddles;
         buildPuddles(puddles, island);

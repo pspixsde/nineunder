@@ -37,6 +37,11 @@ public:
     void requestClose() { shouldClose_ = true; }
     void onResize(int w, int h);
 
+    /// Borderless fullscreen on the current display (desktop resolution), or back to a window.
+    /// The resize arrives as a normal window event.
+    void setFullscreen(bool fullscreen);
+    [[nodiscard]] bool isFullscreen() const;
+
     /// Poll SDL events into this window + input. Returns false if quit requested.
     bool pumpEvents();
 

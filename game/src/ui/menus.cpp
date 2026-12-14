@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 
 namespace nine::ui {
 namespace {
@@ -109,6 +110,14 @@ MainMenuAction drawMainMenu(float s, float time) {
         action = MainMenuAction::MapEditor;
     }
     ImGui::End();
+
+    // Build version, bottom right, so every playtest note can name its build.
+    char version[32];
+    std::snprintf(version, sizeof(version), "v%d.%d.%d", NU_VERSION_MAJOR, NU_VERSION_MINOR, NU_VERSION_PATCH);
+    const float versionPx = 13.0f * s;
+    const ImVec2 versionDim = textSize(fonts().semibold, versionPx, version);
+    text(bg, fonts().semibold, versionPx,
+         ImVec2{sc.max.x - versionDim.x - 18.0f * s, sc.max.y - versionDim.y - 16.0f * s}, col::kAsh, version);
     return action;
 }
 
@@ -228,12 +237,16 @@ SettingsResult drawSettingsMenu(GameSettings& settings, SettingsTab& tab, float 
     const auto row = [&](const char* label) {
         ImGui::SetCursorScreenPos(ImVec2{contentX, ImGui::GetCursorScreenPos().y});
         ImGui::AlignTextToFramePadding();
+        ImGui::PushFont(fonts().heading, 0.0f);
         ImGui::TextUnformatted(label);
+        ImGui::PopFont();
         ImGui::SameLine(labelW);
         ImGui::SetNextItemWidth(contentW - labelW);
     };
     switch (tab) {
     case SettingsTab::General:
+        row("Fullscreen  (F11)");
+        result.fullscreenChanged = ImGui::Checkbox("##fullscreen", &settings.fullscreen);
         row("Mouse sensitivity");
         result.sensitivityChanged = ImGui::SliderFloat("##sens", &settings.mouseSensitivity, 0.2f, 2.5f, "%.2f");
         row("Interface scale");
@@ -254,6 +267,10 @@ SettingsResult drawSettingsMenu(GameSettings& settings, SettingsTab& tab, float 
         result.volumeChanged |= ImGui::SliderFloat("##mus", &settings.musicVolume, 0.0f, 1.0f, "%.2f");
         break;
     case SettingsTab::Credits: {
+        // Scrolls if the list outgrows the panel (it stops above the BACK button).
+        const float creditsH = std::max(40.0f * s, max.y - 84.0f * s - ImGui::GetCursorScreenPos().y);
+        ImGui::SetCursorScreenPos(ImVec2{contentX, ImGui::GetCursorScreenPos().y});
+        ImGui::BeginChild("##credits", ImVec2{contentW, creditsH}, ImGuiChildFlags_None, ImGuiWindowFlags_NoBackground);
         const auto heading = [&](const char* h) {
             ImGui::SetCursorScreenPos(ImVec2{contentX, ImGui::GetCursorScreenPos().y + 4.0f * s});
             ImGui::PushFont(fonts().heading, 0.0f);
@@ -262,13 +279,18 @@ SettingsResult drawSettingsMenu(GameSettings& settings, SettingsTab& tab, float 
         };
         const auto line = [&](const char* l) {
             ImGui::SetCursorScreenPos(ImVec2{contentX, ImGui::GetCursorScreenPos().y});
-            ImGui::PushTextWrapPos(contentX + contentW);
-            ImGui::TextWrapped("%s", l);
+            // Wrap position is window-local, not screen space (screen x wrapped past the panel);
+            // keep clear of the scrollbar.
+            ImGui::PushTextWrapPos(contentX + contentW - ImGui::GetStyle().ScrollbarSize - 10.0f * s -
+                                   ImGui::GetWindowPos().x);
+            ImGui::PushFont(fonts().serif, ImGui::GetStyle().FontSizeBase * 1.12f);
+            ImGui::TextUnformatted(l);
+            ImGui::PopFont();
             ImGui::PopTextWrapPos();
         };
         heading("AUDIO");
         line("Sound effects courtesy of Zapsplat (www.zapsplat.com).");
-        line("Footsteps, UI and impact sounds by Kenney (kenney.nl) - CC0.");
+        line("Footsteps, menu and impact sounds built from Kenney packs (kenney.nl) - CC0.");
         line("Additional sound effects generated with ElevenLabs.");
         heading("MODELS");
         line("Scoriath's animations: Universal Animation Library 1 & 2 by Quaternius (quaternius.com) - CC0, "
@@ -276,6 +298,8 @@ SettingsResult drawSettingsMenu(GameSettings& settings, SettingsTab& tab, float 
         heading("FONTS");
         line("Cinzel & Cinzel Decorative by Natanael Gama - SIL Open Font License 1.1");
         line("Inter by Rasmus Andersson - SIL Open Font License 1.1");
+        line("EB Garamond by Georg Duffner & Octavio Pardo - SIL Open Font License 1.1");
+        ImGui::EndChild();
         break;
     }
     }

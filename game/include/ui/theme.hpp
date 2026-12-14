@@ -34,6 +34,7 @@ struct Fonts {
     ImFont* bold = nullptr;     // Inter Bold
     ImFont* heading = nullptr;  // Cinzel
     ImFont* title = nullptr;    // Cinzel Decorative Bold
+    ImFont* serif = nullptr;    // EB Garamond: longer menu text (credits, descriptions)
 };
 
 /// Load theme fonts (from data/fonts) and apply the style. Call once after ImGui init.

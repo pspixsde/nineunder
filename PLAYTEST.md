@@ -25,8 +25,10 @@ phase · **XL** split before starting.
 
 > One line: the first thing to do when you sit down next time.
 
-- Review the Roadmap below: edit, answer the *Open questions*, tick **Approved** on
-  `v0.7.1` (and further phases if you like them).
+- Play `v0.7.1` (version is on the main menu) and run the hand checks in the session log
+  below; put anything new in the Inbox. Then review `v0.8.0` and tick **Approved**.
+- Generate the reference images in `docs/PROMPTS.md` when you have time (Hellhound first;
+  it is needed in `v0.10`).
 
 ---
 
@@ -85,7 +87,7 @@ fixed, and save/load (#22) while a run is one arena long.
 | Version | Phase | Notes covered | Size | Status | Approved |
 |---------|-------|---------------|------|--------|----------|
 | `v0.7.0` | Scoriath on the shore *(cut today)* | — | — | ✅ | — |
-| `v0.7.1` | First-impression fixes | #1 #3 #4 #6 #8 #11 #15 (font, credits) #20 #21, PROMPTS.md (#7) | M | ⬜ | [ ] |
+| `v0.7.1` | First-impression fixes | #1 #3 #4 #6 #8 #11 #15 (font, credits) #20, PROMPTS.md (#7) | M | ✅ | [x] |
 | `v0.8.0` | Foundations + controls | #15 (controls), prep for #5 #7 #22 #24 | L | ⬜ | [ ] |
 | `v0.9.0` | A bigger world with high ground | #2, #5a | L | ⬜ | [ ] |
 | `v0.10.0` | Enemies that think | #5b, #7 | L | ⬜ | [ ] |
@@ -93,12 +95,13 @@ fixed, and save/load (#22) while a run is one arena long.
 | `v0.12.0` | Progression | #17, #18, #19 | L | ⬜ | [ ] |
 | `v0.13.0` | Scoriath, reforged | #9, #10, #12, #16b | XL → may split | ⬜ | [ ] |
 | `v0.14.0` | Music and the gate | #14, #23 | M–L | ⬜ | [ ] |
-| `v0.15.0` | Save and continue | #22 | M | ⬜ | [ ] |
+| `v0.15.0` | Arena II | Q3 | L | ⬜ | [ ] |
+| `v0.16.0` | Save and continue | #22 | M | ⬜ | [ ] |
 
 Each phase ends playable. After each one: you play, write notes in the Inbox, and the
 fixes go out as patch versions (`v0.8.1` …) before the next phase starts.
 
-### `v0.7.1` — First-impression fixes · M · ⬜
+### `v0.7.1` — First-impression fixes · M · ✅ shipped 2026-12-14
 
 **Goal:** the first five minutes stop feeling broken. Small, independent fixes.
 
@@ -112,20 +115,19 @@ fixes go out as patch versions (`v0.8.1` …) before the next phase starts.
   (the shot leaves the shoulder, so it must aim at the point the camera ray hits).
 - **#8 — fireball speed** 28 → ~36 m/s (tunable).
 - **#3 — fullscreen** option (borderless fullscreen / windowed) in Settings → General.
-- **Settings are saved** (`settings.json` next to the save data): volumes, sensitivity, GUI
+- **Settings are saved** (`settings.ini` in `%APPDATA%\NineUnder`): volumes, sensitivity, GUI
   scale, fullscreen.
 - **#4 — menu sound:** new hover / click / back sounds in the game's register (stone,
-  ember, low metal) instead of the muted click.
-- **#15 (font, credits) — settings text:** body text in the theme font, Credits text wraps instead of
+  ember, low metal) instead of the muted click. CC0 sources, layered.
+- **#15 (font, credits) — settings text:** labels in Cinzel, longer text in EB Garamond, Credits text wraps instead of
   clipping.
-- **#21 — always start in the main menu.** See open question Q1.
 - **Version on the main menu** (bottom corner) so every note names its build.
 - **`docs/PROMPTS.md`** (part of #7): image prompts for Imp and Hellhound reference images,
   split into *Pending* and *Generated & used*. Early, so you have the images by the time
   the models are needed. I'll add Scoriath's redesign prompt to it too.
 - **Hand checks:** 3-wave clear, 3× death → retry, intro skip.
 
-**Done when:** a fresh launch opens the menu; New Run → Scoriath wakes on solid ground;
+**Done when:** New Run → Scoriath wakes on solid ground;
 skipping can't trigger the ult; shots hit the crosshair; settings survive a restart.
 
 ### `v0.8.0` — Foundations + controls · L · ⬜
@@ -172,7 +174,7 @@ every impact is seen and heard.
 - **#5b — AI uses line of sight.** An Imp that can't see you moves to a spot where it can
   (around cover, or up to high ground), and stops shooting into walls. Packs spread out
   instead of stacking.
-- **#7 — Hellhound:** melee, faster than the Imp, sees farther and wider (see Q6),
+- **#7 — Hellhound:** melee, faster than the Imp, longer aggro range (Q6),
   different HP / damage; lunge attack with a readable wind-up. Placeholder model until
   the reference images (from `docs/PROMPTS.md`) are modelled. Waves mix Imps and
   Hellhounds.
@@ -203,7 +205,7 @@ intended number of hits; `BALANCE.md` explains every number.
 
 - **#18 — XP and levels:** enemies drop XP; levels give Nox. The curve is planned on paper
   first (target: a level every 1–2 waves early, slowing later) and shown in `BALANCE.md`.
-  Pure Nox gets its real rule here.
+  Pure Nox gets its real rule here. Level, XP and Nox reset every run (Q7).
 - **#17 — new skill tree:** major and minor nodes, branching from the centre in 3–4
   directions, each branch with a theme (e.g. Fire damage, Molten body / HP, Ash speed,
   Barrier). Minors are small number bumps; majors change how an ability works and look
@@ -237,43 +239,42 @@ three animations read in a real fight.
 ### `v0.14.0` — Music and the gate · M–L · ⬜
 
 - **#14 — dynamic music:** a calm exploration layer and a combat layer that crossfade by
-  combat state (enemies aggroed, wave active); a sting when the gate opens. See Q5.
+  combat state (enemies aggroed, wave active); a sting when the gate opens. Tracks must be
+  free for commercial use (CC0 / CC-BY); no paid generation (Q5).
 - **#23 — gate cutscene:** the gate opens, the vale's mirage dissolves into bare ground, the
   camera follows the long path to the ink fall (as written in `LORE.md`). Skippable.
 
-### `v0.15.0` — Save and continue · M · ⬜
+### `v0.15.0` — Arena II · L · ⬜
+
+- The arena behind the ink fall (`LORE.md` → Arena II — Obsession and Madness). Scope to
+  be written once `v0.14` ships; it is where the gate cutscene and the arena autosave lead.
+
+### `v0.16.0` — Save and continue · M · ⬜
 
 - **#22:** Continue / New Run on the main menu. Saves on quit and when crossing to a new
   arena. Death deletes the save — no going back. One save slot.
 
 ### Parked (not scheduled)
 
-- **Arena II and a boss** (north star in `FUTURE_CHANGES.md`) — see Q3.
-- **3 playable characters, inventory of 9 items** (owner To-Do in `FUTURE_CHANGES.md`) —
-  see Q4.
+- **A boss** (north star in `FUTURE_CHANGES.md`).
+- **Characters 2–3, inventory of 9 items** (owner To-Do in `FUTURE_CHANGES.md`) — after
+  `1.0.0`; the MVP is Scoriath only (Q4).
 
 ---
 
 ## Open questions (owner)
 
-- **Q1 (#21):** a plain `.\scripts\run.ps1` already opens the main menu. `--start play` is
-  a developer shortcut that skips it; I use it for automatic screenshots. My proposal:
-  take it out of the README and the run script's examples so you never hit it, and keep
-  it for automation only. Or do you want it to stop working entirely?
-- **Q2 (#2):** how should height be built? **(a, recommended)** terrain pieces —
-  terraces, ramps, stairs, ledges — that the map editor places like props: cheap, fits the
-  ruined-courtyard look, easy for AI. **(b)** a sculpted heightmap: smoother hills, but
-  needs a sculpt tool in the editor and costs more.
-- **Q3:** should Arena II get its own phase after `v0.14`, so the cutscene and autosave
-  lead somewhere?
-- **Q4:** the north star is a demo with one character; the To-Do list says the MVP has
-  3 characters and items. Which is the target for `1.0.0`? I'd keep the demo to Scoriath
-  and do characters 2–3 after it.
-- **Q5 (#14):** music source — generated with ElevenLabs (available here), CC0 tracks, or
-  you bring your own?
-- **Q6 (#7):** "better vision" for the Hellhound — I'd read it as a longer aggro range,
-  sees all around (no blind back), and hears your shots nearby. OK?
-- **Q7 (#18):** levels and XP reset every run (roguelite, death ends everything) — correct?
+None open. Answered 2026-12-14:
+
+- **Q1 (#21):** drop it — no change.
+- **Q2 (#2):** terrain pieces (terraces, ramps, stairs) placed in the editor; revisit later.
+- **Q3:** yes — Arena II gets its own phase (`v0.15.0`).
+- **Q4:** Scoriath is the MVP focus; more characters after it.
+- **Q5 (#14):** music free for commercial use; no ElevenLabs (too expensive).
+- **Q6 (#7):** "better vision" = longer aggro range.
+- **Q7 (#18):** level / XP / Nox reset every run.
+- **Menu sounds (#4):** CC0 packs, layered. **Menu font (#15):** Cinzel labels, EB Garamond
+  body.
 
 ---
 
@@ -309,6 +310,33 @@ three animations read in a real fight.
 ---
 
 ## Session log
+
+### 2026-12-14 — `v0.7.1` First-impression fixes
+
+- #1 / #6: Scoriath now starts on a large level slab at the spawn, which has its own
+  collider, so he no longer drops 0.85 m. Paving tops are lowered to 1.5–4 cm (they were
+  4–8.5 cm, because the arena's ×1.3 scale also stretched the slab heights).
+  Shots: `docs/screenshots/v0.7.1/` (intro_wake, spawn_landing).
+- #11: the skip was read after the press latches had already been cleared, so it only
+  worked on some frames, and the uncleared Space then fired the ult. It is now read in the
+  sim step, the key is used up, abilities are locked for 0.4 s, and fire waits for LMB to be
+  released.
+- #20: shots aim at the first thing on the crosshair ray (an Imp's capsule, a physics hit, or
+  the ground). Before, they aimed at the ground behind the target and missed by parallax.
+- #8: fireball 36 m/s. #3: fullscreen checkbox + F11; settings saved to
+  `%APPDATA%\NineUnder\NineUnder\settings.ini`. Checked: a hand-written file loads, goes
+  fullscreen at 2560×1600 and applies the scale.
+- #4: menu hover / confirm / back sounds (CC0 Kenney, layered). #15: Cinzel labels,
+  EB Garamond credits that wrap and scroll. The version shows on the main menu.
+  `docs/PROMPTS.md` is written.
+- **Not yet checked by hand:**
+  - intro skip with Space / E / Enter / click / Esc, with no ult or fireball afterwards
+  - shots landing on the crosshair, near (≤ 5 m) and far
+  - the settings file being *written* by the game (BACK out of Settings, or F11), then a
+    restart
+  - how the three menu sounds sound
+  - walking off the landing slab (a 4 cm step down)
+  - a full 3-wave clear; 3× death → retry
 
 ### 2026-12-14 — Top-6 pass (v0.6.0 baseline list)
 

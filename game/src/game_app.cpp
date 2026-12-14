@@ -14,17 +14,20 @@
 
 #include <imgui.h>
 #include <imgui_impl_vulkan.h>
+#include <imgui_internal.h> // ImGui::GetHoveredID (menu hover sound)
 
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <filesystem>
 #include <iterator>
+#include <limits>
+#include <optional>
 
 namespace nine {
 namespace {
 
-constexpr float kFireballSpeed = 28.0f;
+constexpr float kFireballSpeed = 36.0f; // was 28: read as sluggish (PLAYTEST #8)
 constexpr float kFireballLifetime = 3.0f;
 constexpr float kImpRadius = 0.55f;
 constexpr float kImpHalfHeight = 0.9f;
@@ -75,10 +78,12 @@ constexpr float kCameraShoulder = 0.55f;
 constexpr float kIntroDuration = 8.0f;
 constexpr float kIntroLieTime = 2.8f; // he lies still this long, then gets up (wake clip at 0.6x)
 constexpr float kIntroCameraTime = 6.8f;
-constexpr float kIntroSkipDelay = 0.4f;
+constexpr float kIntroSkipDelay = 0.6f;      // a key still held from the menu can't skip
+constexpr float kIntroAbilityLockout = 0.4f; // after the intro: no ability from the skip key
 constexpr float kIntroStartDistance = 15.0f;
 constexpr float kIntroStartPitch = -1.5f; // low over the water
 constexpr float kAimMaxDistance = 60.0f;
+constexpr float kSpawnGroundClearance = kSpawnLandingTop * kArenaScaleV2 + 0.005f; // on the landing slab's collider
 constexpr int kMajorSkillCost = 5;
 
 [[nodiscard]] bool projectWorldToScreen(const nu::Camera& camera, const nu::Vec3& world, float fbWidth,
@@ -106,6 +111,48 @@ constexpr int kMajorSkillCost = 5;
         return false;
     }
     return std::abs(delta.y) <= (halfHeight + projRadius);
+}
+
+/// Ray `origin + dir * t` (dir normalised) against the same upright hit volume pointHitsCapsule
+/// uses (a cylinder from `feet` up 2 * halfHeight). Returns the entry t, if any.
+[[nodiscard]] std::optional<float> rayHitsCapsule(const nu::Vec3& origin, const nu::Vec3& dir, const nu::Vec3& feet,
+                                                  float radius, float halfHeight) {
+    const float bottom = feet.y;
+    const float top = feet.y + 2.0f * halfHeight;
+    const float ox = origin.x - feet.x;
+    const float oz = origin.z - feet.z;
+    const float a = dir.x * dir.x + dir.z * dir.z;
+    float t0 = -std::numeric_limits<float>::infinity();
+    float t1 = std::numeric_limits<float>::infinity();
+    if (a > 1.0e-8f) {
+        const float b = ox * dir.x + oz * dir.z;
+        const float c = ox * ox + oz * oz - radius * radius;
+        const float disc = b * b - a * c;
+        if (disc < 0.0f) {
+            return std::nullopt;
+        }
+        const float sq = std::sqrt(disc);
+        t0 = (-b - sq) / a;
+        t1 = (-b + sq) / a;
+    } else if (ox * ox + oz * oz > radius * radius) {
+        return std::nullopt; // vertical ray outside the circle
+    }
+    // Clip the slab between bottom and top.
+    if (std::abs(dir.y) > 1.0e-8f) {
+        float ya = (bottom - origin.y) / dir.y;
+        float yb = (top - origin.y) / dir.y;
+        if (ya > yb) {
+            std::swap(ya, yb);
+        }
+        t0 = std::max(t0, ya);
+        t1 = std::min(t1, yb);
+    } else if (origin.y < bottom || origin.y > top) {
+        return std::nullopt;
+    }
+    if (t0 > t1 || t1 < 0.0f) {
+        return std::nullopt;
+    }
+    return std::max(t0, 0.0f);
 }
 
 [[nodiscard]] float flatDistance(const nu::Vec3& a, const nu::Vec3& b) {
@@ -137,7 +184,8 @@ void GameApp::configureCharacter(nu::CharacterDesc& desc) {
 }
 
 void GameApp::onInit() {
-    NU_GAME_INFO("Game init â€” Arena I (The Grey Threshold) v0.6");
+    NU_GAME_INFO("Game init - Arena I (The Grey Threshold) v{}.{}.{}", NU_VERSION_MAJOR, NU_VERSION_MINOR,
+                 NU_VERSION_PATCH);
     arenaMap_ = makeDefaultArenaMap();
     const auto mapPath = arenaMapPath();
     if (std::filesystem::exists(mapPath)) {
@@ -155,6 +203,7 @@ void GameApp::onInit() {
     camera().setFovY(kCameraFov);
     camera().setDistance(kCameraDistance);
     camera().setPivot(kPlayerShoulderAboveCenter + 0.25f, kCameraShoulder, 0.15f);
+    loadSettings(settings_);
     ui::initTheme(imgui(), gui());
     applySettings();
     rescanSounds();
@@ -172,6 +221,9 @@ void GameApp::onInit() {
             enterMapEditor();
         } else if (*start == "settings") {
             openSettings(AppScreen::MainMenu);
+        } else if (*start == "credits") {
+            openSettings(AppScreen::MainMenu);
+            settingsTab_ = SettingsTab::Credits;
         } else if (*start == "pause") {
             startPlay();
             pauseGame();
@@ -241,7 +293,8 @@ void GameApp::buildArenaOne() {
     projectileMesh_ = factory.createCube(1.0f);
     meshesReady_ = true;
 
-    arena_ = buildArenaOneGreybox(factory, physics(), arenaMeshes_, sceneryMeshes());
+    arena_ = buildArenaOneGreybox(factory, physics(), arenaMeshes_, sceneryMeshes(),
+                                  nu::Vec2{arenaMap_.spawnPoint.x, arenaMap_.spawnPoint.z});
     rebuildMapCollisions();
     NU_GAME_INFO("Arena I ready ({} static draw items)", arena_.draws.size());
 }
@@ -368,6 +421,7 @@ void GameApp::destroyAbilityIcons() {
 }
 
 void GameApp::applySettings() {
+    window().setFullscreen(settings_.fullscreen);
     input().setLookSensitivity(settings_.mouseSensitivity);
     applyVolumes();
     ui::applyStyle(gui());
@@ -484,6 +538,26 @@ void GameApp::leaveMapEditor(bool save) {
     enterMainMenu();
 }
 
+void GameApp::playUiBack() {
+    sounds_.play(Sfx::UiBack);
+    uiBackPlayed_ = true; // the click that pressed BACK doesn't also confirm
+}
+
+void GameApp::updateUiSounds() {
+    // Hover: when the pointer moves onto another widget (menus, settings, skill tree, editor).
+    const ImGuiID hovered = ImGui::IsAnyItemHovered() ? ImGui::GetHoveredID() : 0;
+    uiHoverCooldown_ = std::max(0.0f, uiHoverCooldown_ - ImGui::GetIO().DeltaTime);
+    if (hovered != 0 && hovered != uiHoveredId_ && uiHoverCooldown_ <= 0.0f) {
+        sounds_.play(Sfx::UiHover);
+        uiHoverCooldown_ = 0.06f;
+    }
+    uiHoveredId_ = hovered;
+    if (!uiBackPlayed_ && ImGui::IsMouseClicked(ImGuiMouseButton_Left) && ImGui::IsAnyItemHovered()) {
+        sounds_.play(Sfx::UiConfirm);
+    }
+    uiBackPlayed_ = false;
+}
+
 void GameApp::openSettings(AppScreen returnScreen) {
     closeSkillTree();
     settingsReturn_ = returnScreen;
@@ -494,7 +568,9 @@ void GameApp::openSettings(AppScreen returnScreen) {
 }
 
 void GameApp::closeSettings() {
+    playUiBack();
     applySettings();
+    saveSettings(settings_);
     if (settingsReturn_ == AppScreen::Paused) {
         screen_ = AppScreen::Paused;
         return;
@@ -538,9 +614,9 @@ void GameApp::updateIntro(float dt) {
         return;
     }
     introTime_ += dt;
-    const bool skip = introTime_ > kIntroSkipDelay &&
-                      (input().keyPressed(nu::Key::Space) || input().keyPressed(nu::Key::E) ||
-                       input().mousePressed(nu::MouseButton::Left));
+    // Keys are skipped from the fixed step (pollIntroSkip), where press latches live; the mouse
+    // edge is per frame, so it is read here.
+    const bool skip = introTime_ > kIntroSkipDelay && input().mousePressed(nu::MouseButton::Left);
     if (skip || introTime_ >= kIntroDuration) {
         finishIntro();
         return;
@@ -555,6 +631,17 @@ void GameApp::updateIntro(float dt) {
     camera().update();
 }
 
+void GameApp::pollIntroSkip() {
+    // Consume the press either way, so a key hit during the first moment can't carry over.
+    bool pressed = false;
+    for (const nu::Key key : {nu::Key::Space, nu::Key::E, nu::Key::Enter}) {
+        pressed |= input().consumeKeyPressed(key);
+    }
+    if (pressed && introTime_ > kIntroSkipDelay) {
+        finishIntro();
+    }
+}
+
 void GameApp::finishIntro() {
     if (screen_ != AppScreen::Intro) {
         return;
@@ -565,6 +652,11 @@ void GameApp::finishIntro() {
     camera().pitch = kCameraPitch;
     camera().setDistance(kCameraDistance);
     playerAnim_.reset(playerAnimInput());
+    // The key or click that skipped must not also cast: drop every latched press, ignore
+    // abilities for a moment, and don't fire until the mouse button has been let go.
+    input().clearPressedLatches();
+    abilityInputLockout_ = kIntroAbilityLockout;
+    requireFireRelease_ = true;
     NU_GAME_INFO("Intro finished after {:.1f}s", introTime_);
 }
 
@@ -634,7 +726,7 @@ void GameApp::resetEncounter() {
     hitstopTimer_ = 0.0f;
     cameraKickPitch_ = 0.0f;
     skillTreeOpen_ = false;
-    character().setPosition(arenaMap_.spawnPoint);
+    character().setPosition(spawnPosition());
     camera().yaw = -90.0f; // face the gate from the shore spawn
     camera().pitch = kCameraPitch;
     camera().setTarget(character().position());
@@ -642,6 +734,12 @@ void GameApp::resetEncounter() {
     playerAnim_.reset(playerAnimInput());
     syncImpsFromMap();
     resetEncounterState();
+}
+
+nu::Vec3 GameApp::spawnPosition() const {
+    // The map's spawn y is an editor marker height, not the ground: stand the capsule on the
+    // landing slab so he wakes on the stone instead of dropping onto it.
+    return {arenaMap_.spawnPoint.x, kPlayerFootOffset + kSpawnGroundClearance, arenaMap_.spawnPoint.z};
 }
 
 void GameApp::pickImpRoamTarget(ImpEnemy& imp) {
@@ -685,6 +783,7 @@ void GameApp::killPlayer() {
 
 void GameApp::onEscapePressed() {
     if (skillTreeOpen_) {
+        playUiBack();
         closeSkillTree();
         return;
     }
@@ -705,6 +804,7 @@ void GameApp::onEscapePressed() {
         return;
     }
     if (screen_ == AppScreen::Paused) {
+        playUiBack();
         resumeGame();
         return;
     }
@@ -865,17 +965,13 @@ void GameApp::tryFireProjectile() {
         return;
     }
 
-    // Over-the-shoulder camera: fire from the shoulder toward what the crosshair is on (the
-    // ground under it, or a far point), not parallel to the camera ray.
+    // Over-the-shoulder camera: fire from the shoulder toward what the crosshair is on, not
+    // parallel to the camera ray.
     const nu::Vec3 camFwd = camera().forward();
     if (glm::dot(camFwd, camFwd) < 1.0e-6f) {
         return;
     }
-    float aimT = kAimMaxDistance;
-    if (camFwd.y < -1.0e-3f) {
-        aimT = std::min(aimT, -camera().position().y / camFwd.y);
-    }
-    const nu::Vec3 aimPoint = camera().position() + glm::normalize(camFwd) * aimT;
+    const nu::Vec3 aimPoint = crosshairAimPoint();
     const nu::Vec3 shoulder = character().position() + nu::Vec3{0.0f, kPlayerShoulderAboveCenter, 0.0f};
     nu::Vec3 dir = aimPoint - shoulder;
     if (glm::dot(dir, dir) < 1.0e-4f) {
@@ -903,6 +999,32 @@ void GameApp::tryFireProjectile() {
         sounds_.play(Sfx::Reload);
         playerAnim_.trigger(PlayerAction::Reload, nu::Vec3{0.0f}, player_.reloadTimer);
     }
+}
+
+nu::Vec3 GameApp::crosshairAimPoint() {
+    // The first thing under the crosshair: an enemy, a prop / wall / the ground (physics), or a
+    // far point. The shot leaves the shoulder, so aiming at anything else misses by parallax.
+    const nu::Vec3 origin = camera().position();
+    const nu::Vec3 dir = glm::normalize(camera().forward());
+    const nu::Vec3 shoulder = character().position() + nu::Vec3{0.0f, kPlayerShoulderAboveCenter, 0.0f};
+    // Ignore anything between the camera and Scoriath (a column behind him, the camera inside a prop).
+    const float nearT = std::max(0.0f, glm::dot(shoulder - origin, dir));
+    float bestT = kAimMaxDistance;
+    if (const auto hit = physics().raycast(origin + dir * nearT, dir, kAimMaxDistance - nearT)) {
+        bestT = std::min(bestT, nearT + hit->distance);
+    }
+    if (dir.y < -1.0e-3f) {
+        bestT = std::min(bestT, std::max(nearT, -origin.y / dir.y)); // ground beyond the collider
+    }
+    for (const ImpEnemy& imp : imps_) {
+        if (!imp.alive || imp.riseTimer > 0.0f) {
+            continue;
+        }
+        if (const auto t = rayHitsCapsule(origin, dir, imp.position, kImpRadius, kImpHalfHeight); t && *t >= nearT) {
+            bestT = std::min(bestT, *t);
+        }
+    }
+    return origin + dir * bestT;
 }
 
 void GameApp::tryMeleeAttack() {
@@ -992,6 +1114,7 @@ void GameApp::tryUltimate() {
     }
     player_.ultCooldown = player_.ultCooldownDuration;
     player_.ultTimer = kUltDuration;
+    NU_GAME_INFO("Ultimate started");
     sounds_.play(Sfx::UltStart);
     playerAnim_.trigger(PlayerAction::Ult);
     player_.reloading = false;
@@ -1189,7 +1312,14 @@ void GameApp::updateCombat(float dt) {
         return;
     }
 
-    if (input().mouseDown(nu::MouseButton::Left)) {
+    if (abilityInputLockout_ > 0.0f) {
+        abilityInputLockout_ = std::max(0.0f, abilityInputLockout_ - dt);
+        return;
+    }
+    if (requireFireRelease_ && !input().mouseDown(nu::MouseButton::Left)) {
+        requireFireRelease_ = false;
+    }
+    if (input().mouseDown(nu::MouseButton::Left) && !requireFireRelease_) {
         tryFireProjectile();
     }
     if (input().mousePressed(nu::MouseButton::Left) && player_.reloading) {
@@ -1349,7 +1479,7 @@ void GameApp::updateDamageNumbers(float dt) {
 void GameApp::updateNextLevelTrigger() {
     if (character().position().y < -6.0f) {
         // Safety net: never strand the player under the island.
-        character().setPosition(arenaMap_.spawnPoint);
+        character().setPosition(spawnPosition());
     }
     if (exitOpen() && flatDistance(character().position(), arenaMap_.nextLevelPoint) <= kNextLevelRadius) {
         NU_GAME_INFO("Reached next-level marker â€” returning to main menu");
@@ -1443,6 +1573,11 @@ void GameApp::updateMapEditor(float dt) {
 void GameApp::onFixedUpdate(float dt) {
     updateHitFeel(dt);
 
+    if (input().consumeKeyPressed(nu::Key::F11)) {
+        settings_.fullscreen = !settings_.fullscreen;
+        window().setFullscreen(settings_.fullscreen);
+        saveSettings(settings_);
+    }
     if (screen_ == AppScreen::Playing && input().consumeKeyPressed(nu::Key::Tab)) {
         toggleSkillTree();
     }
@@ -1460,6 +1595,7 @@ void GameApp::onFixedUpdate(float dt) {
         Application::onFixedUpdate(dt);
         if (screen_ == AppScreen::Intro) {
             character().update(dt, nu::Vec3{0.0f}, false); // settle onto the shore (no input)
+            pollIntroSkip();
         }
         if (screen_ == AppScreen::Death || screen_ == AppScreen::Intro) {
             updatePlayerAnimation(dt); // the fall plays out behind the death screen; the wake-up in the intro
@@ -1565,6 +1701,9 @@ void GameApp::drawSettingsMenu() {
     }
     if (result.scaleChanged) {
         ui::applyStyle(gui());
+    }
+    if (result.fullscreenChanged) {
+        window().setFullscreen(settings_.fullscreen);
     }
     if (result.back) {
         closeSettings();
@@ -2312,10 +2451,7 @@ void GameApp::onRender(float) {
         drawMapEditorUi();
         break;
     }
-    // Any ImGui widget click (menus, settings, skill tree, editor) ticks.
-    if (ImGui::IsMouseClicked(ImGuiMouseButton_Left) && ImGui::IsAnyItemHovered()) {
-        sounds_.play(Sfx::UiClick);
-    }
+    updateUiSounds();
     ui::drawScreenFade(screenFade_);
 
     renderer().endFrame([this](VkCommandBuffer cmd) { imgui().endFrame(cmd); });

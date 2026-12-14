@@ -51,7 +51,9 @@ Fallback = what plays if the event's own files are removed (a pitch-shifted othe
 | `ink_rise` | Imp climbs out of the ink | at pool | `imp_windup` ×0.77 | ElevenLabs |
 | `wave_stir` | next wave starts bubbling | global | `imp_windup` ×0.55 | ElevenLabs |
 | `gate_open` | arena cleared | global | `fireball_hit` ×0.45 | ElevenLabs |
-| `ui_click` | any menu / editor / skill-tree widget click | UI | — | CC0 (Kenney) |
+| `ui_hover` (3 variants) | pointer moves onto a menu / editor / skill-tree widget | UI | — | CC0 (Kenney), layered |
+| `ui_confirm` | any menu / editor / skill-tree widget click | UI | — | CC0 (Kenney) + own sizzle, layered |
+| `ui_back` | BACK, Esc out of a menu | UI | `ui_confirm` ×0.8 | CC0 (Kenney), layered |
 | `skill_unlock` | skill bought | UI | — | ElevenLabs |
 
 | Loop | Folder | Where | Source |
@@ -83,7 +85,13 @@ Full packs (with `License.txt`) are in `assets/source/audio/kenney/<pack>/`:
 
 - **RPG Audio** → `footstep00–09` = `step_ash_01..10`, `metalClick` = `empty_click`,
   `metalLatch` = `reload_done`
-- **Interface Sounds** → `click_001` = `ui_click`
+- **Interface Sounds** → `click_001` was `ui_click` (replaced in v0.7.1: too muted)
+- **Menu sounds (v0.7.1)** — `assets/source/audio/ui_sounds_mix.py` (numpy + ffmpeg):
+  `ui_hover_01..03` = Impact `impactMining_000..002` ×0.72, 160 ms (stone chip);
+  `ui_confirm` = RPG `metalLatch` ×0.8 + Impact `impactPunch_heavy_001` ×0.6 (low thump) +
+  the `fireball_hit_sizzle` tail band-passed (ember hiss); `ui_back` = RPG `metalClick` ×0.62
+  + Impact `impactSoft_medium_002` ×0.7, low-passed. Levels: loudest 50 ms at −27 / −15 /
+  −20 dB.
 - **Impact Sounds** → `impactPunch_heavy_000–002` + `impactSoft_heavy_000/002/004` layered
   into `fireball_hit_01..03`
 

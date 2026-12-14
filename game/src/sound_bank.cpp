@@ -50,7 +50,9 @@ constexpr std::array<SfxDef, static_cast<size_t>(Sfx::Count)> kSfxDefs{{
     {"ink_rise", 0.90f, 0.95f, 1.05f, kSfx, 5.0f, 45.0f, "imp_windup", 0.77f},
     {"wave_stir", 1.00f, 1.00f, 1.00f, kSfx, 4.0f, 40.0f, "imp_windup", 0.55f},
     {"gate_open", 1.00f, 1.00f, 1.00f, kSfx, 4.0f, 40.0f, "fireball_hit", 0.45f},
-    {"ui_click", 0.50f, 0.97f, 1.03f, kUi, 4.0f, 40.0f, nullptr, 1.0f},
+    {"ui_hover", 0.60f, 0.94f, 1.06f, kUi, 4.0f, 40.0f, nullptr, 1.0f},
+    {"ui_confirm", 0.80f, 0.97f, 1.03f, kUi, 4.0f, 40.0f, nullptr, 1.0f},
+    {"ui_back", 0.75f, 0.97f, 1.03f, kUi, 4.0f, 40.0f, "ui_confirm", 0.8f},
     {"skill_unlock", 0.80f, 1.00f, 1.00f, kUi, 4.0f, 40.0f, nullptr, 1.0f},
 }};
 

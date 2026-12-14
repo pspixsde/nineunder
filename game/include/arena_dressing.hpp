@@ -32,8 +32,14 @@ inline constexpr float kInkWaterLevel = -0.35f;
 /// north; a stony bank sinking under Inkin on the south. Hides that the arena is an island.
 void buildOutskirts(MeshBuilder& out, const IslandShape& island);
 
+/// The flat slab the spawn stands on (v1 units): half size in x / z and top height. The slab
+/// has a collider of this size, so the capsule rests on its top.
+inline constexpr nu::Vec2 kSpawnLandingHalf{1.3f, 1.1f};
+inline constexpr float kSpawnLandingTop = 0.03f;
+
 /// Broken flagstone paving over the walkable ground, with mud gaps (the reference's courtyard).
-void buildPaving(MeshBuilder& out, const IslandShape& island);
+/// `landing` (v1 units) gets one large flat slab with no gaps around it: the spawn.
+void buildPaving(MeshBuilder& out, const IslandShape& island, nu::Vec2 landing);
 
 /// Shallow puddles of rain-dark water lying in the paving gaps.
 void buildPuddles(MeshBuilder& out, const IslandShape& island);

@@ -57,7 +57,9 @@ struct ArenaMeshes {
 };
 
 /// Builds the arena, its static colliders, and its meshes (written to `meshesOut`).
+/// `spawnXZ` (world units) gets a flat, unbroken landing slab so the wake-up reads on stone.
 [[nodiscard]] ArenaGreybox buildArenaOneGreybox(nu::MeshFactory& meshes, nu::PhysicsWorld& physics,
-                                                ArenaMeshes& meshesOut, const SceneryMeshes& scenery);
+                                                ArenaMeshes& meshesOut, const SceneryMeshes& scenery,
+                                                nu::Vec2 spawnXZ);
 
 } // namespace nine

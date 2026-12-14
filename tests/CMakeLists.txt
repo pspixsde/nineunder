@@ -1,6 +1,7 @@
 add_executable(nu_tests
     src/main.cpp
     src/test_handles.cpp
+    src/test_keyvalues.cpp
     src/test_math.cpp
     src/test_skinning.cpp
     src/test_time.cpp

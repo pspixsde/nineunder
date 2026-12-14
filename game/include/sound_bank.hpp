@@ -36,7 +36,9 @@ enum class Sfx : std::uint8_t {
     InkRise,
     WaveStir,
     GateOpen,
-    UiClick,
+    UiHover,   ///< pointer moves onto a menu widget
+    UiConfirm, ///< any menu / editor / skill-tree widget click
+    UiBack,    ///< leaving a menu (BACK, Esc)
     SkillUnlock,
     Count
 };

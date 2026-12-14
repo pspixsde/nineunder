@@ -1,6 +1,7 @@
 # Characters — rigging, animation, and engine skinning
 
-Pipeline overview: [`ASSET_PIPELINE.md`](ASSET_PIPELINE.md).
+Pipeline overview: [`ASSET_PIPELINE.md`](ASSET_PIPELINE.md). Reference-image prompts (pending and
+used): [`PROMPTS.md`](PROMPTS.md).
 
 ## `nu_humanoid` skeleton standard
 

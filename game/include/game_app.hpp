@@ -210,6 +210,12 @@ private:
     void startPlay();
     void startIntro();
     void updateIntro(float dt);
+    /// World point under the crosshair (enemy, prop, ground or far point) that shots aim at.
+    [[nodiscard]] nu::Vec3 crosshairAimPoint();
+    void playUiBack();
+    /// Menu hover / confirm sounds from ImGui's hovered widget; call once per frame after the UI.
+    void updateUiSounds();
+    void pollIntroSkip(); ///< fixed step: Space / E / Enter skip the intro (latched presses)
     void finishIntro();
     void drawIntroOverlay();
     /// Ember-crack brightness for Scoriath (multiplies his emissive map): breathing, flares, low-HP dim.
@@ -233,6 +239,8 @@ private:
     [[nodiscard]] bool exitOpen() const;
     [[nodiscard]] nu::Vec3 dashDestination(const nu::Vec3& start, const nu::Vec3& dir) const;
     void killImp(ImpEnemy& imp);
+    /// Capsule centre for a fresh start / retry: on the ground under the map's spawn marker.
+    [[nodiscard]] nu::Vec3 spawnPosition() const;
     void pickImpRoamTarget(ImpEnemy& imp);
     void tryFireProjectile();
     void tryMeleeAttack();
@@ -358,6 +366,11 @@ private:
     float menuTime_ = 0.0f;
     float screenTime_ = 0.0f;
     float introTime_ = 0.0f;
+    float abilityInputLockout_ = 0.0f; ///< > 0: ability / fire input ignored (just after the intro)
+    bool requireFireRelease_ = false;
+    ImGuiID uiHoveredId_ = 0;
+    float uiHoverCooldown_ = 0.0f;
+    bool uiBackPlayed_ = false;   ///< fire waits until LMB is released (the click that skipped)
     float screenFade_ = 0.0f;
     AppScreen lastScreen_ = AppScreen::MainMenu;
 };

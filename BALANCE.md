@@ -24,7 +24,7 @@ Do not treat this file as lore; keep narrative in `LORE.md`.
 | Fire interval (s) | 0.35 | 0.30–0.35 | |
 | Clip size | 6 | 6 | |
 | Reload duration (s) | 1.75 | 1.4–1.6 | Manual **R** reload mid-clip (v0.5) |
-| Projectile speed | 28 | 28–32 | |
+| Projectile speed | 36 | 34–38 | |
 | Projectile lifetime (s) | 3.0 | 3.0 | |
 
 ---

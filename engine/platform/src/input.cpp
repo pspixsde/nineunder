@@ -216,6 +216,11 @@ Key Input::mapScancode(SDL_Scancode sc) {
         return Key::Tab;
     case SDL_SCANCODE_F12:
         return Key::F12;
+    case SDL_SCANCODE_F11:
+        return Key::F11;
+    case SDL_SCANCODE_RETURN:
+    case SDL_SCANCODE_KP_ENTER:
+        return Key::Enter;
     default:
         return Key::Unknown;
     }

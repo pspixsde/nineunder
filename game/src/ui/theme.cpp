@@ -73,6 +73,7 @@ void initTheme(nu::ImGuiLayer& layer, float scale) {
     g_fonts.bold = layer.addFont("bold", fontPath("Inter-Bold.ttf"));
     g_fonts.heading = layer.addFont("heading", fontPath("Cinzel-Variable.ttf"));
     g_fonts.title = layer.addFont("title", fontPath("CinzelDecorative-Bold.ttf"));
+    g_fonts.serif = layer.addFont("serif", fontPath("EBGaramond-Variable.ttf"));
 
     // Missing files fall back down the chain so the UI still renders (with the ImGui default last).
     ImFont* fallback = g_fonts.body ? g_fonts.body : ImGui::GetIO().Fonts->AddFontDefault();
@@ -87,6 +88,9 @@ void initTheme(nu::ImGuiLayer& layer, float scale) {
     }
     if (!g_fonts.heading) {
         g_fonts.heading = g_fonts.semibold;
+    }
+    if (!g_fonts.serif) {
+        g_fonts.serif = g_fonts.body;
     }
     if (!g_fonts.title) {
         g_fonts.title = g_fonts.heading;

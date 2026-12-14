@@ -6,6 +6,40 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.7.1] — 2026-12-14 — "First-impression fixes"
+
+### Added
+
+- **Fullscreen** (borderless, desktop resolution): Settings → General checkbox, or **F11**
+  anywhere.
+- **Settings are saved** to `%APPDATA%\NineUnder\NineUnder\settings.ini` and restored at
+  start: fullscreen, mouse sensitivity, interface scale, damage numbers, all volumes.
+- Menu sounds: a stone-chip tick when the pointer moves onto a widget, an iron latch with
+  a low thump and an ember hiss on click, a duller latch on BACK / Esc (CC0, layered;
+  `assets/source/audio/ui_sounds_mix.py`). Replaces the muted click.
+- The build version shows in the main menu's bottom-right corner and in the log.
+- `docs/PROMPTS.md`: image prompts for reference art (Scoriath redesign, Imp, Hellhound),
+  split into pending and used.
+- Engine: `PhysicsWorld::raycast`, `Window::setFullscreen`, `nu::userDataDir`, key/value
+  file helpers (`parseKeyValues` / `formatKeyValues`); `Key::F11`, `Key::Enter`.
+- Dev flag `--start credits`.
+
+### Changed
+
+- Fireball speed 28 → 36 m/s.
+- Shots fly to what the crosshair covers (the first enemy, prop, wall or ground along the
+  camera ray), not to the ground behind it, so they no longer pass beside close targets.
+- A new run starts with Scoriath lying on a large, level stone slab at the spawn. He no
+  longer drops about 0.85 m onto the shore at the start, or after the fall-out safety net.
+- The paving slabs sit lower (tops ~1.5–4 cm above the walking surface instead of 4–8.5 cm),
+  so feet no longer sink into them.
+- Intro skip: Space, E and Enter skip reliably. The key that skips is used up, ability
+  input is ignored for 0.4 s afterwards, and fire waits for the mouse button to be released,
+  so skipping can no longer fire the ultimate (or a fireball). The skip opens after 0.6 s
+  (was 0.4).
+- Settings: row labels in Cinzel. The Credits text is in EB Garamond, wraps inside the panel
+  (it was clipped on the right) and scrolls when it is longer than the panel.
+
 ## [0.7.0] — 2026-12-14 — "Scoriath on the shore"
 
 Cut retroactively: everything built between 0.6.0 and the first versioning rules

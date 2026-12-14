@@ -4,6 +4,7 @@
 
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <vector>
 
 namespace nu {
@@ -11,6 +12,13 @@ namespace nu {
 struct PhysicsBodyId {
     uint32_t index = 0;
     bool valid = false;
+};
+
+/// Closest hit of PhysicsWorld::raycast.
+struct RayHit {
+    Vec3 position{0.0f};
+    Vec3 normal{0.0f, 1.0f, 0.0f};
+    float distance = 0.0f;
 };
 
 class PhysicsWorld {
@@ -33,6 +41,10 @@ public:
     PhysicsBodyId addPlane(const Vec3& position, float size = 100.0f);
 
     [[nodiscard]] Vec3 getBodyPosition(PhysicsBodyId id) const;
+
+    /// Closest body hit along `origin + dir * t` for t in [0, maxDistance] (`dir` need not be
+    /// normalised). Bodies the ray starts inside are not reported.
+    [[nodiscard]] std::optional<RayHit> raycast(const Vec3& origin, const Vec3& dir, float maxDistance) const;
 
 private:
     struct Impl;

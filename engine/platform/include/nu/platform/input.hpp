@@ -27,6 +27,8 @@ enum class Key : uint16_t {
     F2,
     Tab,
     F12,
+    F11,
+    Enter,
     Count
 };
 

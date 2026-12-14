@@ -323,7 +323,7 @@ void Hud::drawObjective(ImDrawList* dl, const HudModel& m, float s) {
         std::snprintf(label, sizeof(label), "WAVE %d/%d  \xC2\xB7  THE INK STIRS", m.wave, m.waveCount);
         color = col::kInk;
     } else {
-        std::snprintf(label, sizeof(label), "WAVE %d/%d  \xC2\xB7  IMPS %d", m.wave, m.waveCount, m.enemiesAlive);
+        std::snprintf(label, sizeof(label), "WAVE %d/%d  \xC2\xB7  ENEMIES %d", m.wave, m.waveCount, m.enemiesAlive);
     }
     textCentered(dl, fonts().heading, 17.0f * s, cx, y, color, label, 1.5f);
     ornamentRule(dl, ImVec2{cx, y + 28.0f * s}, 220.0f * s, withAlpha(col::kBronze, 0.85f), s);

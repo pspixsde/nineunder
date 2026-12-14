@@ -6,6 +6,29 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- **The Hellhound** (PLAYTEST #7): a fast melee hunter. It notices Scoriath from much
+  farther than an Imp (26 m against 16), runs at 6.4 m/s (he runs at 7, so you can outrun it
+  but not stand still and shoot), and while still far it comes at him from the side, so
+  two hounds arrive from two directions. Close and on his level, it crouches, its cracks
+  glow red and it growls (0.55 s), then it leaps 5 m and bites once for 55. It tracks him
+  for most of the wind-up; the last part is the moment to sidestep or dash. After a leap it
+  stands still for 0.7 s, the moment to hit back. 280 HP (5 fireballs). If he stands
+  where it can't climb, it waits at the foot. The barrier absorbs bites like spit.
+  Placeholder look (boxes) until its reference image is modelled. Numbers in `tuning.json`
+  → `enemies.hellhound`, explained in `BALANCE.md`.
+- **Hellhound sounds**: growl, leap-and-snap and death, 3 variants each, mixed from sounds
+  already in the game (`assets/source/audio/hellhound_sounds_mix.py`).
+- **Mixed waves**: waves name how many Imps and Hellhounds rise from the ink. Arena I:
+  wave 1 is the four placed Imps; wave 2 is 2 Imps + 2 Hellhounds; wave 3 is 3 Imps + 2
+  Hellhounds. The banner says when hounds are among them. The HUD counts **enemies**.
+- **Map editor**: place a Hellhound; each ink wave has an Imp and a Hellhound count. Map
+  files are v4 (old files load, their waves as Imps only).
+- **Hellhound lore** in `LORE.md` (a proposal).
+- Dev: `--aidebug 1` draws enemy paths, a clear-shot marker over each Imp and the spot it
+  is walking to; `--wave N` starts a run at wave N.
+
 ### Changed
 
 - **Enemies find their way** (PLAYTEST #5b): an enemy that can't walk straight at Scoriath

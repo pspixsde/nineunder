@@ -38,6 +38,12 @@ constexpr float kVantageRepick = 1.0f;     ///< Earliest re-pick after a spot wa
 constexpr float kVantageRetry = 0.6f;      ///< ... and after none was.
 constexpr float kStrafeFraction = 0.55f;   ///< Sidestep speed, of the retreat speed.
 
+// Melee enemies (PLAYTEST #7).
+constexpr float kFlankRange = 6.0f;        ///< Farther than this, it runs at a point beside him.
+constexpr float kFlankOffset = 3.0f;
+constexpr float kLungeLockFraction = 0.3f; ///< The wind-up's last 30 %: the direction is locked.
+constexpr float kLungeMaxRise = 1.0f;      ///< Lunges only at him on about its own level.
+
 [[nodiscard]] nu::Vec2 xz(const nu::Vec3& p) {
     return {p.x, p.z};
 }
@@ -189,18 +195,46 @@ void GameApp::updateEnemyAiOne(Enemy& enemy, float dt) {
         enemy.ai = EnemyAiState::Chase;
     }
 
+    if (enemy.ai == EnemyAiState::Lunge) {
+        updateLunge(enemy, dt);
+        return;
+    }
+    if (enemy.ai == EnemyAiState::Recover) {
+        enemy.recoverTimer -= dt;
+        faceToward(enemy, flatDir(enemy.position, playerPos), dt * 0.4f);
+        if (enemy.recoverTimer <= 0.0f) {
+            enemy.ai = EnemyAiState::Chase;
+        }
+        return;
+    }
+
     if (enemy.windingUp) {
-        faceToward(enemy, flatDir(enemy.position, playerPos), dt);
         enemy.windupTimer -= dt;
+        if (arch.attack == EnemyAttack::MeleeLunge) {
+            // Tracks him, then commits: the last 30 % is the window to sidestep or dash.
+            if (enemy.windupTimer > arch.windupDuration * kLungeLockFraction) {
+                enemy.lungeDir = flatDir(enemy.position, playerPos);
+            }
+            faceToward(enemy, enemy.lungeDir, dt * 2.0f);
+        } else {
+            faceToward(enemy, flatDir(enemy.position, playerPos), dt);
+        }
         if (enemy.windupTimer <= 0.0f) {
             enemy.windingUp = false;
             enemy.windupTimer = 0.0f;
             switch (arch.attack) {
             case EnemyAttack::RangedSpit:
                 spawnEnemySpit(enemy);
+                enemy.attackCooldown = arch.attackInterval;
+                break;
+            case EnemyAttack::MeleeLunge:
+                enemy.ai = EnemyAiState::Lunge;
+                enemy.lungeTimer = arch.lungeDuration;
+                enemy.lungeHit = false;
+                enemy.attackCooldown = arch.lungeDuration + arch.lungeRecover + arch.attackInterval;
+                sounds_.playAt(arch.attackSfx, enemy.position + nu::Vec3{0.0f, 0.7f, 0.0f});
                 break;
             }
-            enemy.attackCooldown = arch.attackInterval;
         }
         return;
     }
@@ -220,6 +254,86 @@ void GameApp::updateEnemyAiOne(Enemy& enemy, float dt) {
     case EnemyAttack::RangedSpit:
         updateRangedAi(enemy, dt);
         break;
+    case EnemyAttack::MeleeLunge:
+        updateMeleeAi(enemy, dt);
+        break;
+    }
+}
+
+void GameApp::updateMeleeAi(Enemy& enemy, float dt) {
+    const EnemyArchetype& arch = archetype(enemy);
+    const nu::Vec3 playerPos = character().position();
+    const float playerFeet = playerPos.y - kPlayerFootOffset;
+    const float dist = flatDistance(enemy.position, playerPos);
+    const nu::Vec3 toPlayer = flatDir(enemy.position, playerPos);
+    enemy.ai = EnemyAiState::Chase;
+
+    if (enemy.flankAngle == 0.0f) {
+        // Its own side to come from, so a pair arrives from two directions.
+        const float side = std::uniform_int_distribution<int>(0, 1)(rng_) == 0 ? -1.0f : 1.0f;
+        enemy.flankAngle = side * std::uniform_real_distribution<float>(0.35f, 0.8f)(rng_);
+    }
+
+    nu::Vec3 goal = playerPos;
+    if (dist > kFlankRange) {
+        // Aim at a point beside him, rotated off the straight line by flankAngle.
+        const nu::Vec3 fromPlayer = -toPlayer;
+        const float c = std::cos(enemy.flankAngle);
+        const float s = std::sin(enemy.flankAngle);
+        const nu::Vec3 rotated{fromPlayer.x * c - fromPlayer.z * s, 0.0f, fromPlayer.x * s + fromPlayer.z * c};
+        const nu::Vec2 flank{playerPos.x + rotated.x * kFlankOffset, playerPos.z + rotated.z * kFlankOffset};
+        if (const std::optional<nu::Vec2> open = nearestWalkable(nav_, flank, 1.5f)) {
+            goal = {open->x, playerPos.y, open->y};
+        }
+    }
+    steerTo(enemy, goal);
+    const bool stuck = !enemy.pathReached && enemy.pathIndex >= enemy.path.size();
+    if (dist > 1.2f && !stuck) {
+        followPath(enemy, arch.chaseSpeed * enemyMoveMultiplier(enemy), dt);
+    } else {
+        faceToward(enemy, toPlayer, dt); // at his feet, or as close as it can get: watch him
+    }
+
+    // Close, on his level and nothing in the way: wind up.
+    const nu::Vec2 reach = xz(enemy.position + toPlayer * std::max(0.0f, dist - 1.0f));
+    if (dist <= arch.attackRange && std::abs(playerFeet - enemy.position.y) < kLungeMaxRise &&
+        enemy.attackCooldown <= 0.0f && (!nav_.valid() || walkableLine(nav_, xz(enemy.position), reach))) {
+        enemy.lungeDir = toPlayer;
+        beginEnemyWindup(enemy);
+        if (aiDebug_) {
+            NU_GAME_INFO("{} winds up at {:.1f} m", arch.name, dist);
+        }
+    }
+}
+
+void GameApp::updateLunge(Enemy& enemy, float dt) {
+    const EnemyArchetype& arch = archetype(enemy);
+    const float speed = arch.lungeDistance / std::max(0.05f, arch.lungeDuration);
+    const nu::Vec3 before = enemy.position;
+    moveEnemy(enemy, enemy.lungeDir * (speed * dt));
+    enemy.lungeTimer -= dt;
+
+    if (!enemy.lungeHit) {
+        const nu::Vec3 playerPos = character().position();
+        const nu::Vec3 head = enemy.position + enemy.lungeDir * (arch.bodyRadius + 0.35f);
+        const float playerFeet = playerPos.y - kPlayerFootOffset;
+        if (flatDistance(head, playerPos) <= arch.biteRadius + kPlayerCapsuleRadius * 0.5f &&
+            std::abs(playerFeet - enemy.position.y) < kLungeMaxRise + 0.2f) {
+            enemy.lungeHit = true;
+            hitPlayer(arch.attackDamage, head + nu::Vec3{0.0f, 0.8f, 0.0f});
+            if (aiDebug_) {
+                NU_GAME_INFO("{} bit Scoriath for {} (HP {})", arch.name, arch.attackDamage, run_.hp);
+            }
+        }
+    }
+
+    const bool blocked = flatDistance(before, enemy.position) < speed * dt * 0.25f; // a wall or a ledge
+    if (enemy.lungeTimer <= 0.0f || blocked) {
+        if (aiDebug_ && !enemy.lungeHit) {
+            NU_GAME_INFO("{} lunged and missed", arch.name);
+        }
+        enemy.ai = EnemyAiState::Recover;
+        enemy.recoverTimer = arch.lungeRecover;
     }
 }
 

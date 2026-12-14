@@ -1,4 +1,4 @@
-// Arena encounter loop: waves of Imps rising from the ink, the gate, and keeping bodies on the island.
+// Arena encounter loop: waves of Imps and Hellhounds rising from the ink, the gate, and keeping bodies on the island.
 #include "game_app.hpp"
 
 #include "nu/core/log.hpp"
@@ -69,8 +69,10 @@ void GameApp::updateEncounter(float dt) {
             e.phase = EncounterPhase::InkStirring;
             e.phaseTimer = tuning_.encounter.waveBreather;
             e.rising.clear();
-            char sub[48];
-            std::snprintf(sub, sizeof(sub), "Wave %d of %d", run_.wave + 1, waveCount());
+            char sub[64];
+            const bool hounds = arenaMap_.waves[static_cast<size_t>(run_.wave - 1)].hellhounds > 0;
+            std::snprintf(sub, sizeof(sub), "Wave %d of %d%s", run_.wave + 1, waveCount(),
+                          hounds ? "  \xC2\xB7  Hellhounds among them" : "");
             showBanner("THE INK STIRS", sub, 2.8f);
         } else {
             e.phase = EncounterPhase::Cleared;
@@ -115,7 +117,18 @@ void GameApp::updateEncounter(float dt) {
 
 void GameApp::scheduleInkRises() {
     EncounterState& e = encounter_;
-    const int count = arenaMap_.waves[static_cast<size_t>(run_.wave - 1)];
+    const WaveSpec& wave = arenaMap_.waves[static_cast<size_t>(run_.wave - 1)];
+    // Spread the kinds through the wave: Imp, hound, Imp, hound ... then whatever is left.
+    std::vector<EnemyType> order;
+    for (int i = 0; i < std::max(wave.imps, wave.hellhounds); ++i) {
+        if (i < wave.imps) {
+            order.push_back(EnemyType::Imp);
+        }
+        if (i < wave.hellhounds) {
+            order.push_back(EnemyType::Hellhound);
+        }
+    }
+    const int count = static_cast<int>(order.size());
     std::vector<const MapObject*> pools;
     for (const MapObject& obj : arenaMap_.objects) {
         if (obj.kind == MapObjectKind::InkPool) {
@@ -134,7 +147,7 @@ void GameApp::scheduleInkRises() {
         }
         at.y = terrain_.surfaceHeight(at);
         const float delay = tuning_.encounter.riseTelegraph + static_cast<float>(i) * tuning_.encounter.riseStagger;
-        e.rising.push_back({at, delay, delay});
+        e.rising.push_back({at, delay, delay, order[static_cast<size_t>(i)]});
     }
     sounds_.play(Sfx::WaveStir);
 }

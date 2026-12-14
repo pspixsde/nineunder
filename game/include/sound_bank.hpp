@@ -33,6 +33,9 @@ enum class Sfx : std::uint8_t {
     ImpWindup,
     ImpSpit,
     ImpDeath,
+    HellhoundGrowl, ///< Hellhound wind-up
+    HellhoundLunge, ///< Hellhound leaps and snaps
+    HellhoundDeath,
     InkRise,
     WaveStir,
     GateOpen,

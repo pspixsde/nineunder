@@ -2,6 +2,7 @@
 
 #include "nu/core/log.hpp"
 
+#include <algorithm>
 #include <cstdlib>
 #include <cstdio>
 #include <fstream>
@@ -101,6 +102,8 @@ const char* mapObjectKindName(MapObjectKind kind) {
         return "stairs";
     case MapObjectKind::Basin:
         return "basin";
+    case MapObjectKind::Hellhound:
+        return "hellhound";
     case MapObjectKind::Count:
         break;
     }
@@ -119,8 +122,12 @@ bool mapObjectKindFromName(const std::string& name, MapObjectKind& out) {
 }
 
 bool isPropKind(MapObjectKind kind) {
-    return kind != MapObjectKind::Imp && kind != MapObjectKind::InkPool && kind != MapObjectKind::Count &&
+    return !isEnemyKind(kind) && kind != MapObjectKind::InkPool && kind != MapObjectKind::Count &&
            !isTerrainKind(kind);
+}
+
+bool isEnemyKind(MapObjectKind kind) {
+    return kind == MapObjectKind::Imp || kind == MapObjectKind::Hellhound;
 }
 
 bool isTerrainKind(MapObjectKind kind) {
@@ -177,7 +184,8 @@ bool saveArenaMap(const std::filesystem::path& path, const ArenaMap& map) {
     }
     out << "  ],\n  \"waves\": [";
     for (size_t i = 0; i < map.waves.size(); ++i) {
-        out << (i > 0 ? ", " : "") << map.waves[i];
+        out << (i > 0 ? ", " : "") << "{\"imp\": " << map.waves[i].imps << ", \"hellhound\": " << map.waves[i].hellhounds
+            << '}';
     }
     out << "]\n}\n";
     NU_LOG_INFO("Saved arena map {}", path.string());
@@ -285,18 +293,36 @@ bool loadArenaMap(const std::filesystem::path& path, ArenaMap& outMap) {
         }
     }
 
-    // Optional wave list; older maps keep the default.
+    // Optional wave list; older maps keep the default. v4: [{"imp": 2, "hellhound": 1}, ...];
+    // before: [3, 4] (Imps only).
     if (size_t i = findKey("waves"); i != std::string::npos) {
         const size_t open = text.find('[', i);
         const size_t close = open == std::string::npos ? open : text.find(']', open);
         if (close != std::string::npos) {
             map.waves.clear();
-            std::istringstream list(text.substr(open + 1, close - open - 1));
-            std::string item;
-            while (std::getline(list, item, ',')) {
-                const int count = std::atoi(item.c_str());
-                if (count > 0) {
-                    map.waves.push_back(count);
+            const std::string list = text.substr(open + 1, close - open - 1);
+            const auto countAfter = [](const std::string& chunk, const char* key) {
+                const size_t k = chunk.find(key);
+                const size_t colon = k == std::string::npos ? k : chunk.find(':', k);
+                return colon == std::string::npos ? 0 : std::max(0, std::atoi(chunk.c_str() + colon + 1));
+            };
+            if (list.find('{') != std::string::npos) {
+                for (size_t at = list.find('{'); at != std::string::npos; at = list.find('{', at + 1)) {
+                    const size_t end = list.find('}', at);
+                    const std::string chunk = list.substr(at, end == std::string::npos ? std::string::npos : end - at);
+                    const WaveSpec wave{countAfter(chunk, "\"imp\""), countAfter(chunk, "\"hellhound\"")};
+                    if (wave.total() > 0) {
+                        map.waves.push_back(wave);
+                    }
+                }
+            } else {
+                std::istringstream items(list);
+                std::string item;
+                while (std::getline(items, item, ',')) {
+                    const int count = std::atoi(item.c_str());
+                    if (count > 0) {
+                        map.waves.push_back({count, 0});
+                    }
                 }
             }
         }

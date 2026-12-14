@@ -271,7 +271,7 @@ ui::HudModel GameApp::buildHudModel() {
             continue; // no bar until it is out of the ink
         }
         nu::Vec2 screen{};
-        if (!projectWorldToScreen(camera(), imp.position + nu::Vec3{0.0f, 2.05f, 0.0f}, viewport->Size.x,
+        if (!projectWorldToScreen(camera(), imp.position + nu::Vec3{0.0f, 2.0f * archetype(imp).halfHeight + 0.25f, 0.0f}, viewport->Size.x,
                                   viewport->Size.y, screen)) {
             continue;
         }

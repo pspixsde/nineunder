@@ -289,7 +289,7 @@ void GameApp::drawMapEditorUi() {
         {"Pillar", MapObjectKind::Pillar},   {"Arch", MapObjectKind::Arch},        {"Brazier", MapObjectKind::Brazier},
         {"Bones", MapObjectKind::Bones},     {"Urn", MapObjectKind::Urn},          {"Cage", MapObjectKind::Cage},
         {"Terrace", MapObjectKind::Terrace}, {"Ramp", MapObjectKind::Ramp},        {"Stairs", MapObjectKind::Stairs},
-        {"Basin", MapObjectKind::Basin},
+        {"Basin", MapObjectKind::Basin},     {"Hellhound", MapObjectKind::Hellhound},
     };
     ImGui::TextDisabled("Add at the centre of the view");
     const float cellW = (ImGui::GetContentRegionAvail().x - ImGui::GetStyle().ItemSpacing.x * 2.0f) / 3.0f;
@@ -348,7 +348,7 @@ void GameApp::drawMapEditorUi() {
         MapObject& obj = arenaMap_.objects[static_cast<size_t>(editorSelection_)];
         ImGui::Text("Selected: %s  (%.1f, %.1f, %.1f)", mapObjectKindName(obj.kind), obj.position.x, obj.position.y,
                     obj.position.z);
-        if (obj.kind == MapObjectKind::Imp) {
+        if (isEnemyKind(obj.kind)) {
             ImGui::SliderFloat("Aggro radius", &obj.aggroRadius, 4.0f, 40.0f, "%.1f");
         }
         if (obj.kind == MapObjectKind::InkPool) {
@@ -408,15 +408,21 @@ void GameApp::drawMapEditorUi() {
     }
 
     ImGui::Dummy(ImVec2{0.0f, 8.0f * s});
-    ImGui::TextDisabled("Ink waves (after the placed Imps)");
+    ImGui::TextDisabled("Ink waves (after the placed enemies)");
     for (size_t i = 0; i < arenaMap_.waves.size(); ++i) {
-        char label[24];
+        WaveSpec& wave = arenaMap_.waves[i];
+        char label[32];
         std::snprintf(label, sizeof(label), "Wave %zu Imps", i + 2);
-        ImGui::SliderInt(label, &arenaMap_.waves[i], 1, 8);
+        ImGui::SliderInt(label, &wave.imps, 0, 8);
+        std::snprintf(label, sizeof(label), "Wave %zu Hellhounds", i + 2);
+        ImGui::SliderInt(label, &wave.hellhounds, 0, 6);
+        if (wave.total() == 0) {
+            wave.imps = 1; // a wave needs someone in it
+        }
     }
     const float half = (ImGui::GetContentRegionAvail().x - ImGui::GetStyle().ItemSpacing.x) * 0.5f;
     if (ImGui::Button("+ Wave", ImVec2{half, 0.0f}) && arenaMap_.waves.size() < 6) {
-        arenaMap_.waves.push_back(3);
+        arenaMap_.waves.push_back({3, 0});
     }
     ImGui::SameLine();
     if (ImGui::Button("- Wave", ImVec2{half, 0.0f}) && !arenaMap_.waves.empty()) {

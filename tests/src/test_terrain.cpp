@@ -5,6 +5,7 @@
 
 #include <deque>
 #include <filesystem>
+#include <fstream>
 
 namespace {
 
@@ -181,4 +182,60 @@ TEST_CASE("map v3: terrain pieces and heights survive a save and load") {
     CHECK(back.objects[2].position.y == doctest::Approx(2.4f));
     CHECK(nine::isPropKind(nine::MapObjectKind::Brazier));
     CHECK_FALSE(nine::isPropKind(nine::MapObjectKind::Terrace));
+}
+
+TEST_CASE("map v4: mixed waves and placed Hellhounds survive a save and load") {
+    nine::ArenaMap map;
+    nine::MapObject hound{};
+    hound.kind = nine::MapObjectKind::Hellhound;
+    hound.position = {4.0f, 0.0f, -6.0f};
+    hound.aggroRadius = 26.0f;
+    map.objects = {hound};
+    map.waves = {{2, 2}, {0, 3}, {5, 0}};
+
+    const auto path = std::filesystem::temp_directory_path() / "nine_under_test_map_v4.json";
+    REQUIRE(nine::saveArenaMap(path, map));
+    nine::ArenaMap back;
+    REQUIRE(nine::loadArenaMap(path, back));
+    std::filesystem::remove(path);
+
+    REQUIRE(back.objects.size() == 1);
+    CHECK(back.objects[0].kind == nine::MapObjectKind::Hellhound);
+    CHECK(back.objects[0].aggroRadius == doctest::Approx(26.0f));
+    CHECK(nine::isEnemyKind(nine::MapObjectKind::Hellhound));
+    CHECK(nine::isEnemyKind(nine::MapObjectKind::Imp));
+    CHECK_FALSE(nine::isPropKind(nine::MapObjectKind::Hellhound));
+    REQUIRE(back.waves.size() == 3);
+    CHECK(back.waves[0] == nine::WaveSpec{2, 2});
+    CHECK(back.waves[1] == nine::WaveSpec{0, 3});
+    CHECK(back.waves[2] == nine::WaveSpec{5, 0});
+}
+
+TEST_CASE("map v3: plain wave numbers load as Imp-only waves") {
+    const auto path = std::filesystem::temp_directory_path() / "nine_under_test_map_v3_waves.json";
+    {
+        std::ofstream out(path);
+        out << "{\n  \"version\": 3,\n  \"spawn\": [0, 0, 0],\n  \"nextLevel\": [0, 0, -10],\n"
+               "  \"objects\": [\n    {\"type\": \"imp\", \"pos\": [1, 0, 2], \"aggroRadius\": 12, \"radius\": 1.5}\n  ],\n"
+               "  \"waves\": [3, 4]\n}\n";
+    }
+    nine::ArenaMap back;
+    REQUIRE(nine::loadArenaMap(path, back));
+    std::filesystem::remove(path);
+    REQUIRE(back.waves.size() == 2);
+    CHECK(back.waves[0] == nine::WaveSpec{3, 0});
+    CHECK(back.waves[1] == nine::WaveSpec{4, 0});
+}
+
+TEST_CASE("shipped Arena I: wave 1 is Imps only, later waves mix in Hellhounds") {
+    nine::ArenaMap map;
+    REQUIRE(nine::loadArenaMap(std::filesystem::path(NU_TEST_SOURCE_DIR) / "assets/maps/arena_i.json", map));
+    bool placedHound = false;
+    for (const nine::MapObject& o : map.objects) {
+        placedHound = placedHound || o.kind == nine::MapObjectKind::Hellhound;
+    }
+    CHECK_FALSE(placedHound);
+    REQUIRE(map.waves.size() == 2);
+    CHECK(map.waves[0].hellhounds > 0);
+    CHECK(map.waves[1].hellhounds > 0);
 }

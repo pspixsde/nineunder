@@ -81,6 +81,22 @@ void GameApp::damageEnemy(Enemy& imp, float amount, const nu::Vec3& hitPos, bool
     }
 }
 
+void GameApp::hitPlayer(float amount, const nu::Vec3& hitPos) {
+    if (!barrierActive()) {
+        damagePlayer(amount, hitPos);
+        return;
+    }
+    player_.barrierHp -= amount;
+    if (player_.barrierHp <= 0.0f) {
+        player_.barrierHp = 0.0f;
+        player_.barrierTimer = 0.0f;
+        sounds_.play(Sfx::BarrierBreak);
+        onBarrierExpired();
+    } else {
+        sounds_.play(Sfx::BarrierHit);
+    }
+}
+
 void GameApp::damagePlayer(float amount, const nu::Vec3& hitPos) {
     if (!isSimulating()) {
         return;
@@ -206,19 +222,7 @@ void GameApp::updateProjectiles(float dt) {
             const auto t = rayHitsCapsule(from, dir, feet, kPlayerCapsuleRadius * 0.9f + proj.radius,
                                           kPlayerFootOffset + proj.radius);
             if (t && *t <= std::min(worldT, len)) {
-                if (barrierActive()) {
-                    player_.barrierHp -= proj.damage;
-                    if (player_.barrierHp <= 0.0f) {
-                        player_.barrierHp = 0.0f;
-                        player_.barrierTimer = 0.0f;
-                        sounds_.play(Sfx::BarrierBreak);
-                        onBarrierExpired();
-                    } else {
-                        sounds_.play(Sfx::BarrierHit);
-                    }
-                } else {
-                    damagePlayer(proj.damage, from + dir * *t);
-                }
+                hitPlayer(proj.damage, from + dir * *t);
                 proj.lifetime = 0.0f;
                 continue;
             }

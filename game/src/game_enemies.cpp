@@ -43,12 +43,13 @@ float GameApp::enemyMoveMultiplier(const Enemy& enemy) const {
 void GameApp::syncEnemiesFromMap() {
     enemies_.clear();
     for (const MapObject& obj : arenaMap_.objects) {
-        if (obj.kind != MapObjectKind::Imp) {
+        if (!isEnemyKind(obj.kind)) {
             continue;
         }
-        const EnemyArchetype& arch = archetype(EnemyType::Imp);
+        const EnemyType type = obj.kind == MapObjectKind::Hellhound ? EnemyType::Hellhound : EnemyType::Imp;
+        const EnemyArchetype& arch = archetype(type);
         Enemy enemy{};
-        enemy.type = EnemyType::Imp;
+        enemy.type = type;
         enemy.spawnPosition = obj.position;
         enemy.position = obj.position;
         enemy.roamTarget = obj.position;
@@ -104,7 +105,7 @@ void GameApp::beginEnemyWindup(Enemy& enemy) {
     enemy.windingUp = true;
     enemy.windupTimer = arch.windupDuration;
     enemy.windupFlashTimer = arch.windupFlashDuration;
-    sounds_.playAt(arch.windupSfx, enemy.position + nu::Vec3{0.0f, 1.2f, 0.0f});
+    sounds_.playAt(arch.windupSfx, enemy.position + nu::Vec3{0.0f, 2.0f * arch.halfHeight - 0.4f, 0.0f});
 }
 
 void GameApp::spawnEnemySpit(Enemy& enemy) {

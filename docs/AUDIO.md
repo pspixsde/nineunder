@@ -48,6 +48,9 @@ Fallback = what plays if the event's own files are removed (a pitch-shifted othe
 | `imp_windup` | Imp starts its spit | at Imp | — | Zapsplat |
 | `imp_spit` | Imp spits | at Imp | — | ElevenLabs |
 | `imp_death` | Imp dies | at Imp | — | Zapsplat |
+| `hellhound_growl` (3) | Hellhound starts its lunge wind-up | at hound | `imp_windup` ×0.55 | Own mix (synth growl + `imp_windup`) |
+| `hellhound_lunge` (3) | Hellhound leaps (snap at 0.16 s) | at hound | `slash_swing` ×1.2 | Own mix (`slash_swing` + CC0 Kenney) |
+| `hellhound_death` (3) | Hellhound dies | at hound | `imp_death` ×0.6 | Own mix (`imp_death` + synth + CC0 Kenney) |
 | `ink_rise` | Imp climbs out of the ink | at pool | `imp_windup` ×0.77 | ElevenLabs |
 | `wave_stir` | next wave starts bubbling | global | `imp_windup` ×0.55 | ElevenLabs |
 | `gate_open` | arena cleared | global | `fireball_hit` ×0.45 | ElevenLabs |
@@ -105,6 +108,13 @@ Full packs (with `License.txt`) are in `assets/source/audio/kenney/<pack>/`:
   `impactMetal_heavy` ×0.85 + `impactMetal_medium`; `impact_bone` = `impactWood_light` ×1.4 +
   `impactPlate_light` ×1.2; `ink_splat` = `impactSoft_heavy` ×0.7 + `impactSoft_medium` ×0.85.
   Levels: loudest 50 ms at −16 to −18 dB. Spit plays `ink_splat` plus the surface sound at 45 %.
+- **Hellhound (v0.10.0)** — `assets/source/audio/hellhound_sounds_mix.py`, three variants each,
+  no new recordings or generation. `hellhound_growl` = a synthesised growl (noise through
+  two throat formants at 230 / 640 Hz, pulsed at 26–31 Hz like vocal fry, swelling over the
+  wind-up) + `imp_windup` ×0.5 low-passed; `hellhound_lunge` = `slash_swing` ×1.2 + a jaw snap
+  (`impactPunch_medium` ×1.3 + `impactWood_light` ×1.7) at 0.16 s; `hellhound_death` =
+  `imp_death` ×0.6 + a falling growl (30 → 11 Hz) + `impactSoft_heavy` ×0.6 as the body lands.
+  Levels: loudest 50 ms at −15 to −17 dB.
 
 ## ElevenLabs (generated 2026-12-13)
 

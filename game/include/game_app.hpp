@@ -210,6 +210,10 @@ private:
     /// Picks a spot near him from which the enemy has a clear shot and that it can walk to
     /// (sets the path). False if none was found.
     bool pickVantage(Enemy& enemy);
+    /// Melee enemies: run him down (from a flank while far), wind up when close, lunge.
+    void updateMeleeAi(Enemy& enemy, float dt);
+    void updateLunge(Enemy& enemy, float dt);
+    void drawEnemy(nu::RenderScene& scene, const Enemy& enemy);
     /// Dev overlay (`--aidebug`): paths and AI state markers.
     void drawAiDebug(nu::RenderScene& scene);
     void tryLoadUrns();
@@ -312,6 +316,8 @@ private:
     void updateMapEditor(float dt);
     void damageEnemy(Enemy& imp, float amount, const nu::Vec3& hitPos, bool applyBurn = false);
     void damagePlayer(float amount, const nu::Vec3& hitPos);
+    /// An enemy attack reaches him: the barrier takes it while it is up, else damagePlayer.
+    void hitPlayer(float amount, const nu::Vec3& hitPos);
     void spawnEnemySpit(Enemy& imp);
     void spawnDamageNumber(const nu::Vec3& worldPos, float amount);
     void drawMainMenu();

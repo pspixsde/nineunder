@@ -195,6 +195,14 @@ void GameApp::drawMapObjects(nu::RenderScene& scene, bool editorView) {
             scene.draws.push_back(pool);
         } else if (isPropKind(obj.kind)) {
             appendPropDraws(obj, scenery, time, selected, scene.draws, scene.pointLights);
+        } else if (obj.kind == MapObjectKind::Hellhound && editorView) {
+            nu::DrawItem enemy; // a low, long block
+            enemy.mesh = &cubeMesh_;
+            enemy.transform = glm::translate(nu::Mat4{1.0f}, obj.position + nu::Vec3{0.0f, 0.55f, 0.0f}) *
+                              glm::scale(nu::Mat4{1.0f}, nu::Vec3{0.55f, 1.1f, 1.8f});
+            enemy.material.baseColor = selected ? nu::Vec4{0.9f, 0.35f, 0.2f, 1.0f} : nu::Vec4{0.12f, 0.07f, 0.06f, 1.0f};
+            enemy.material.emissive = selected ? nu::Vec4{0.5f, 0.15f, 0.05f, 1.0f} : nu::Vec4{0.3f, 0.06f, 0.02f, 1.0f};
+            scene.draws.push_back(enemy);
         } else if (obj.kind == MapObjectKind::Imp && editorView) {
             nu::DrawItem enemy;
             enemy.mesh = &impMesh_;
@@ -239,7 +247,7 @@ void GameApp::drawMapObjects(nu::RenderScene& scene, bool editorView) {
 void GameApp::drawAggroRadii(nu::RenderScene& scene) {
     for (size_t i = 0; i < arenaMap_.objects.size(); ++i) {
         const MapObject& obj = arenaMap_.objects[i];
-        if (obj.kind != MapObjectKind::Imp) {
+        if (!isEnemyKind(obj.kind)) {
             continue;
         }
         const bool selected = editorSelection_ == static_cast<int>(i);
@@ -301,6 +309,88 @@ void GameApp::applySceneMood(nu::RenderScene& scene) const {
     scene.pointLights.insert(scene.pointLights.end(), arena_.lights.begin(), arena_.lights.end());
 }
 
+void GameApp::drawEnemy(nu::RenderScene& scene, const Enemy& enemy) {
+    const EnemyArchetype& arch = archetype(enemy);
+    if (enemy.type == EnemyType::Hellhound) {
+        // Placeholder until the reference image is modelled (docs/PROMPTS.md): a long, low
+        // charred body on four thin legs, head low and forward. Its embers stay dimmer than
+        // Scoriath's. Crouches and glows red in the wind-up, stretches in the leap.
+        const float rising = enemy.riseTimer > 0.0f ? std::pow(enemy.riseTimer / arch.riseDuration, 1.5f) : 0.0f;
+        const float windup = enemy.windingUp ? 1.0f - enemy.windupTimer / std::max(0.01f, arch.windupDuration) : 0.0f;
+        const bool leaping = enemy.ai == EnemyAiState::Lunge;
+        const float crouch = 1.0f - 0.25f * windup;
+        const float stretch = leaping ? 1.25f : 1.0f;
+        const float lift = leaping ? 0.25f : 0.0f;
+        const nu::Mat4 root = glm::translate(nu::Mat4{1.0f}, enemy.position + nu::Vec3{0.0f, lift - 1.3f * rising, 0.0f}) *
+                              glm::rotate(nu::Mat4{1.0f}, enemy.yaw, nu::Vec3{0.0f, 1.0f, 0.0f});
+
+        nu::Vec4 base{0.012f, 0.01f, 0.01f, 1.0f};
+        nu::Vec4 glow{0.1f, 0.018f, 0.004f, 1.0f};
+        if (enemy.windingUp) {
+            glow = {0.15f + 2.6f * windup, 0.03f + 0.3f * windup, 0.01f, 1.0f};
+        } else if (enemy.hitFlashTimer > 0.0f) {
+            const float flash = enemy.hitFlashTimer / tuning_.feel.hitFlash;
+            base = {0.6f, 0.35f + 0.25f * flash, 0.3f, 1.0f};
+            glow = {2.0f * flash, 0.7f * flash, 0.3f * flash, 1.0f};
+        } else if (!enemy.burnStacks.empty()) {
+            base = {0.4f, 0.12f, 0.06f, 1.0f};
+            glow = {0.6f, 0.18f, 0.04f, 1.0f};
+        }
+        const auto part = [&](const nu::Vec3& at, const nu::Vec3& size, float pitch, bool emissive) {
+            nu::DrawItem d;
+            d.mesh = &cubeMesh_;
+            d.transform = root * glm::translate(nu::Mat4{1.0f}, at) *
+                          glm::rotate(nu::Mat4{1.0f}, pitch, nu::Vec3{1.0f, 0.0f, 0.0f}) * glm::scale(nu::Mat4{1.0f}, size);
+            d.material.baseColor = base;
+            d.material.emissive = emissive ? glow : nu::Vec4{glow.x * 0.15f, glow.y * 0.15f, glow.z * 0.15f, 1.0f};
+            d.material.roughness = 0.9f;
+            d.material.rim = {0.45f, 0.5f, 0.58f, 0.2f}; // just enough to read against dark stone
+            scene.draws.push_back(d);
+        };
+        const float bodyY = 0.78f * crouch;
+        part({0.0f, bodyY, -0.05f}, {0.42f, 0.38f, 1.35f * stretch}, 0.0f, true);               // ribcage and flank
+        part({0.0f, bodyY + 0.1f, 0.45f * stretch}, {0.5f, 0.46f, 0.5f}, 0.0f, false);           // deep chest
+        part({0.0f, bodyY + 0.05f, 0.95f * stretch}, {0.26f, 0.26f, 0.42f}, -0.5f * (1.0f - windup), false); // neck
+        part({0.0f, bodyY - 0.05f - 0.15f * windup, 1.25f * stretch}, {0.28f, 0.26f, 0.55f}, 0.15f, true);   // long skull
+        part({0.0f, bodyY + 0.1f, -0.95f * stretch}, {0.07f, 0.07f, 0.7f}, 0.5f, false);         // whip tail
+        const float stride = leaping ? 0.0f : std::sin(static_cast<float>(ImGui::GetTime()) * 11.0f + enemy.position.x) *
+                                                  (enemy.windingUp || enemy.ai == EnemyAiState::Recover ? 0.0f : 0.35f);
+        for (int leg = 0; leg < 4; ++leg) {
+            const float x = (leg % 2 == 0) ? -0.17f : 0.17f;
+            const float z = (leg < 2 ? 0.45f : -0.5f) * stretch;
+            const float swing = ((leg == 0 || leg == 3) ? stride : -stride) + (leaping ? (leg < 2 ? -0.9f : 0.9f) : 0.0f);
+            part({x, bodyY * 0.5f, z}, {0.09f, bodyY, 0.1f}, swing, false);
+        }
+        return;
+    }
+
+    nu::DrawItem impDraw;
+    impDraw.mesh = &impMesh_;
+    const float rising = enemy.riseTimer > 0.0f ? std::pow(enemy.riseTimer / archetype(enemy).riseDuration, 1.5f) : 0.0f;
+    impDraw.transform =
+        glm::translate(nu::Mat4{1.0f}, enemy.position + nu::Vec3{0.0f, 0.9f - 1.9f * rising, 0.0f});
+    if (enemy.windupFlashTimer > 0.0f) {
+        const float flash = enemy.windupFlashTimer / archetype(enemy).windupFlashDuration;
+        impDraw.material.baseColor = {0.95f, 0.88f, 0.20f + 0.15f * flash, 1.0f};
+        impDraw.material.emissive = {4.0f * flash, 3.4f * flash, 0.4f * flash, 1.0f};
+    } else if (enemy.hitFlashTimer > 0.0f) {
+        const float flash = enemy.hitFlashTimer / tuning_.feel.hitFlash;
+        impDraw.material.baseColor = {0.95f, 0.55f + 0.35f * flash, 0.45f, 1.0f};
+        impDraw.material.emissive = {3.0f * flash, 1.0f * flash, 0.4f * flash, 1.0f};
+    } else if (!enemy.burnStacks.empty()) {
+        impDraw.material.baseColor = {0.7f, 0.22f, 0.12f, 1.0f};
+        impDraw.material.emissive = {0.55f, 0.18f, 0.04f, 1.0f};
+    } else if (enemy.aggroed) {
+        impDraw.material.baseColor = {0.42f, 0.08f, 0.12f, 1.0f};
+        impDraw.material.emissive = {0.3f, 0.03f, 0.05f, 1.0f};
+    } else {
+        impDraw.material.baseColor = {0.34f, 0.09f, 0.14f, 1.0f};
+    }
+    impDraw.material.roughness = 0.65f;
+    impDraw.material.rim = {0.55f, 0.62f, 0.7f, 0.45f}; // cold ink-wet silhouette
+    scene.draws.push_back(impDraw);
+}
+
 void GameApp::onRender(float) {
     nu::RenderScene scene;
     applySceneMood(scene);
@@ -344,35 +434,10 @@ void GameApp::onRender(float) {
         if (aiDebug_) {
             drawAiDebug(scene);
         }
-        for (const Enemy& imp : enemies_) {
-            if (!imp.alive) {
-                continue;
+        for (const Enemy& enemy : enemies_) {
+            if (enemy.alive) {
+                drawEnemy(scene, enemy);
             }
-            nu::DrawItem impDraw;
-            impDraw.mesh = &impMesh_;
-            const float rising = imp.riseTimer > 0.0f ? std::pow(imp.riseTimer / archetype(imp).riseDuration, 1.5f) : 0.0f;
-            impDraw.transform =
-                glm::translate(nu::Mat4{1.0f}, imp.position + nu::Vec3{0.0f, 0.9f - 1.9f * rising, 0.0f});
-            if (imp.windupFlashTimer > 0.0f) {
-                const float flash = imp.windupFlashTimer / archetype(imp).windupFlashDuration;
-                impDraw.material.baseColor = {0.95f, 0.88f, 0.20f + 0.15f * flash, 1.0f};
-                impDraw.material.emissive = {4.0f * flash, 3.4f * flash, 0.4f * flash, 1.0f};
-            } else if (imp.hitFlashTimer > 0.0f) {
-                const float flash = imp.hitFlashTimer / tuning_.feel.hitFlash;
-                impDraw.material.baseColor = {0.95f, 0.55f + 0.35f * flash, 0.45f, 1.0f};
-                impDraw.material.emissive = {3.0f * flash, 1.0f * flash, 0.4f * flash, 1.0f};
-            } else if (!imp.burnStacks.empty()) {
-                impDraw.material.baseColor = {0.7f, 0.22f, 0.12f, 1.0f};
-                impDraw.material.emissive = {0.55f, 0.18f, 0.04f, 1.0f};
-            } else if (imp.aggroed) {
-                impDraw.material.baseColor = {0.42f, 0.08f, 0.12f, 1.0f};
-                impDraw.material.emissive = {0.3f, 0.03f, 0.05f, 1.0f};
-            } else {
-                impDraw.material.baseColor = {0.34f, 0.09f, 0.14f, 1.0f};
-            }
-            impDraw.material.roughness = 0.65f;
-            impDraw.material.rim = {0.55f, 0.62f, 0.7f, 0.45f}; // cold ink-wet silhouette
-            scene.draws.push_back(impDraw);
         }
 
         for (const Projectile& proj : projectiles_) {

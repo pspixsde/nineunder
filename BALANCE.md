@@ -97,6 +97,37 @@ Units: seconds, metres, m/s, HP. `Key` is the path in `tuning.json`.
 
 ---
 
+## Hellhound
+
+Fast melee hunter (PLAYTEST #7). First numbers, chosen against the Imp and Scoriath; the
+real stat pass is `v0.11` (#24). Intent: 5 fireballs to kill (Imp: 6); slower than Scoriath
+(7 m/s) so running away works but standing still to shoot does not; the lunge is dodged by
+moving sideways late in the wind-up (the direction locks at 70 %); the 0.7 s landing is the
+moment to hit back.
+
+| Stat | Key | Current | Suggested | Notes |
+|------|-----|---------|-----------|-------|
+| Max HP | `enemies.hellhound.maxHp` | 280 | | 5 fireballs |
+| Aggro radius (m) | `enemies.hellhound.aggroRadius` | 26 | | "Better vision" = longer aggro range (Q6) |
+| Roam speed | `enemies.hellhound.roamSpeed` | 2.6 | | |
+| Chase speed | `enemies.hellhound.chaseSpeed` | 6.4 | keep < 7 | Scoriath runs 7 |
+| Wind-up range (m) | `enemies.hellhound.attackRange` | 4 | | Starts the wind-up when this close with a clear run |
+| Attack interval (s) | `enemies.hellhound.attackInterval` | 1.4 | | From landing to the next wind-up |
+| Windup duration (s) | `enemies.hellhound.windupDuration` | 0.55 | | Crouch + ember-red glow + `hellhound_growl` |
+| Windup flash (s) | `enemies.hellhound.windupFlashDuration` | 0.55 | | |
+| First attack delay (s) | `enemies.hellhound.firstAttackDelay` | 0.8 | | Placed in the map |
+| Risen attack delay (s) | `enemies.hellhound.risenAttackDelay` | 1 | | Risen from the ink |
+| Rise duration (s) | `enemies.hellhound.riseDuration` | 0.7 | | Untouchable while climbing out |
+| Bite damage | `enemies.hellhound.attackDamage` | 55 | | Once per lunge |
+| Lunge distance (m) | `enemies.hellhound.lungeDistance` | 5 | | |
+| Lunge duration (s) | `enemies.hellhound.lungeDuration` | 0.28 | | |
+| Lunge recovery (s) | `enemies.hellhound.lungeRecover` | 0.7 | | Stands still after landing |
+| Bite radius (m) | `enemies.hellhound.biteRadius` | 1 | | From its head |
+| Body radius (m) | `enemies.hellhound.bodyRadius` | 0.6 | | Hit volume |
+| Body half-height (m) | `enemies.hellhound.halfHeight` | 0.6 | | Hit volume (1.2 m tall) |
+
+---
+
 ## Encounter
 
 | Stat | Key | Current | Suggested | Notes |

@@ -1,5 +1,5 @@
 {
-  "version": 3,
+  "version": 4,
   "spawn": [0, 2, 36],
   "nextLevel": [0, 0.05, -41.5],
   "objects": [
@@ -61,5 +61,5 @@
     {"type": "bones", "pos": [16, 0, -18], "aggroRadius": 16, "radius": 1, "yaw": 70, "scale": 1, "variant": 0},
     {"type": "bones", "pos": [-2, 0, -8], "aggroRadius": 16, "radius": 1, "yaw": 0, "scale": 0.8, "variant": 0}
   ],
-  "waves": [3, 4]
+  "waves": [{"imp": 2, "hellhound": 2}, {"imp": 3, "hellhound": 2}]
 }

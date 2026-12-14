@@ -76,6 +76,26 @@
       "projectileSpeed": 24,
       "projectileGravity": 16,
       "projectileRadius": 0.22
+    },
+    "hellhound": {
+      "maxHp": 280,
+      "bodyRadius": 0.6,
+      "halfHeight": 0.6,
+      "aggroRadius": 26,
+      "roamSpeed": 2.6,
+      "chaseSpeed": 6.4,
+      "attackRange": 4,
+      "attackInterval": 1.4,
+      "windupDuration": 0.55,
+      "windupFlashDuration": 0.55,
+      "firstAttackDelay": 0.8,
+      "risenAttackDelay": 1,
+      "riseDuration": 0.7,
+      "attackDamage": 55,
+      "lungeDistance": 5,
+      "lungeDuration": 0.28,
+      "lungeRecover": 0.7,
+      "biteRadius": 1
     }
   },
   "encounter": {

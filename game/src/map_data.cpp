@@ -92,6 +92,14 @@ const char* mapObjectKindName(MapObjectKind kind) {
         return "urn";
     case MapObjectKind::Cage:
         return "cage";
+    case MapObjectKind::Terrace:
+        return "terrace";
+    case MapObjectKind::Ramp:
+        return "ramp";
+    case MapObjectKind::Stairs:
+        return "stairs";
+    case MapObjectKind::Basin:
+        return "basin";
     case MapObjectKind::Count:
         break;
     }
@@ -110,7 +118,13 @@ bool mapObjectKindFromName(const std::string& name, MapObjectKind& out) {
 }
 
 bool isPropKind(MapObjectKind kind) {
-    return kind != MapObjectKind::Imp && kind != MapObjectKind::InkPool && kind != MapObjectKind::Count;
+    return kind != MapObjectKind::Imp && kind != MapObjectKind::InkPool && kind != MapObjectKind::Count &&
+           !isTerrainKind(kind);
+}
+
+bool isTerrainKind(MapObjectKind kind) {
+    return kind == MapObjectKind::Terrace || kind == MapObjectKind::Ramp || kind == MapObjectKind::Stairs ||
+           kind == MapObjectKind::Basin;
 }
 
 void scaleArenaMap(ArenaMap& map, float factor) {
@@ -150,6 +164,9 @@ bool saveArenaMap(const std::filesystem::path& path, const ArenaMap& map) {
         out << ", \"aggroRadius\": " << o.aggroRadius << ", \"radius\": " << o.radius;
         if (isPropKind(o.kind)) {
             out << ", \"yaw\": " << o.yaw << ", \"scale\": " << o.scale << ", \"variant\": " << o.variant;
+        } else if (isTerrainKind(o.kind)) {
+            out << ", \"yaw\": " << o.yaw << ", \"variant\": " << o.variant << ", \"size\": ";
+            writeVec3(out, o.size);
         }
         out << '}';
         if (i + 1 < map.objects.size()) {
@@ -247,6 +264,13 @@ bool loadArenaMap(const std::filesystem::path& path, ArenaMap& outMap) {
                         dst = std::strtof(chunk.c_str() + static_cast<long>(p + 1), nullptr);
                     }
                 };
+                if (const size_t sizeKey = chunk.find("\"size\""); sizeKey != std::string::npos) {
+                    size_t at = sizeKey;
+                    while (at < chunk.size() && chunk[at] != '[') {
+                        ++at;
+                    }
+                    parseVec3(chunk, at, obj.size);
+                }
                 readFloatAfter("\"aggroRadius\"", obj.aggroRadius);
                 readFloatAfter("\"radius\"", obj.radius);
                 readFloatAfter("\"yaw\"", obj.yaw);

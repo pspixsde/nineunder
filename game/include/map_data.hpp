@@ -19,6 +19,11 @@ enum class MapObjectKind {
     Bones,
     Urn,
     Cage,
+    // Terrain pieces (terrain.hpp): raised and sunken ground, placed in the editor.
+    Terrace, ///< Raised platform; `size` = width, height, depth.
+    Ramp,    ///< Slope rising toward local +Z; `size` = width, rise, run.
+    Stairs,  ///< Broken flight of steps, like a ramp.
+    Basin,   ///< Sunken court cut into the ground; `size.y` = depth.
     Count
 };
 
@@ -30,11 +35,15 @@ struct MapObject {
     float yaw = 0.0f;   ///< Degrees about +Y (set dressing).
     float scale = 1.0f; ///< Uniform scale (set dressing).
     int variant = 0;    ///< Shape variant (e.g. whole / broken pillar).
+    /// Terrain pieces: width (local x), height / rise / depth (y), length (local z).
+    /// Their `position.y` is the height they stand on.
+    nu::Vec3 size{6.0f, 1.8f, 6.0f};
 };
 
 /// Map file version. v2: Arena I footprint scaled x1.3 around Scoriath's 2.3 m body
-/// (docs/LEVELS.md); v1 files are migrated on load and saved back as v2.
-inline constexpr int kArenaMapVersion = 2;
+/// (docs/LEVELS.md); v1 files are migrated on load and saved back as v2. v3: terrain pieces
+/// (`size`) and heights: every object's `pos` y is the surface it stands on.
+inline constexpr int kArenaMapVersion = 3;
 inline constexpr float kArenaScaleV2 = 1.3f;
 
 struct ArenaMap {
@@ -45,8 +54,10 @@ struct ArenaMap {
     std::vector<int> waves{3, 4};
 };
 
-/// True for kinds that are pure set dressing (not Imps or ink pools).
+/// True for kinds that are pure set dressing (not Imps, ink pools or terrain).
 [[nodiscard]] bool isPropKind(MapObjectKind kind);
+/// Terraces, ramps, stairs and basins.
+[[nodiscard]] bool isTerrainKind(MapObjectKind kind);
 [[nodiscard]] bool mapObjectKindFromName(const std::string& name, MapObjectKind& out);
 
 [[nodiscard]] ArenaMap makeDefaultArenaMap();

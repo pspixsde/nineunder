@@ -1,6 +1,8 @@
 # Game logic with no GPU / window dependency, shared with nu_tests.
 add_library(NineUnderLogic STATIC
     src/input_actions.cpp
+    src/map_data.cpp
+    src/terrain.cpp
     src/tuning.cpp
 )
 target_include_directories(NineUnderLogic PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
@@ -21,7 +23,6 @@ add_executable(NineUnder
     src/game_skills.cpp
     src/arena_dressing.cpp
     src/arena_greybox.cpp
-    src/map_data.cpp
     src/props.cpp
     src/ambient_fx.cpp
     src/game_encounter.cpp

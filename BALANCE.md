@@ -216,6 +216,8 @@ outright. The 0.7 s landing is the moment to hit back.
 | Camera pitch kick light (°) | `feel.cameraKickLight` | 0.55 | | Recovers quickly |
 | Camera pitch kick heavy (°) | `feel.cameraKickHeavy` | 1.1 | | |
 | Hit flash (s) | `feel.hitFlash` | 0.18 | | Damage flash (red-ish) |
+| Footfall camera dip (°) | `feel.footfallKick` | 0.35 | tune by feel | Each of his steps (v0.13 heavier body; was 0.18) |
+| Footfall ash motes | `feel.footfallAsh` | 9 | | Puffed at the planted foot (was 5, under the capsule) |
 | HUD scale default | — | 1.5 | 1.25–1.75 | Settings → General (not in tuning.json) |
 
 ---

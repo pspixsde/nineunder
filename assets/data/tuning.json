@@ -146,6 +146,8 @@
     "hitstopHeavy": 0.055,
     "cameraKickLight": 0.55,
     "cameraKickHeavy": 1.1,
-    "hitFlash": 0.18
+    "hitFlash": 0.18,
+    "footfallKick": 0.35,
+    "footfallAsh": 9
   }
 }

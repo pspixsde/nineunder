@@ -10,7 +10,6 @@ namespace {
 
 constexpr float kStepStride = 2.1f;    // metres between footsteps on ash
 constexpr float kStepStrideInk = 1.5f; // shorter, dragging steps in ink
-constexpr float kFootfallKick = 0.18f; // degrees the camera dips on each heavy step
 constexpr float kMusicFade = 2.0f;
 
 } // namespace
@@ -107,10 +106,11 @@ void GameApp::updateFootsteps() {
         if (playerAnim_.consumeFootfall()) {
             sounds_.play(inInk ? Sfx::StepInk : Sfx::Step);
             if (!inInk) {
-                motes_.puffAsh(pos - nu::Vec3{0.0f, kPlayerFootOffset, 0.0f}, 5);
+                motes_.puffAsh(playerAnim_.footfallPosition(), tuning_.feel.footfallAsh);
             }
-            camera().pitch = std::clamp(camera().pitch - kFootfallKick, -89.0f, 89.0f);
-            cameraKickPitch_ += kFootfallKick;
+            const float kick = tuning_.feel.footfallKick;
+            camera().pitch = std::clamp(camera().pitch - kick, -89.0f, 89.0f);
+            cameraKickPitch_ += kick;
         }
         return;
     }

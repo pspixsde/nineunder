@@ -42,7 +42,8 @@ Fallback = what plays if the event's own files are removed (a pitch-shifted othe
 | `reload` | reload starts (auto or R) | player | — | ElevenLabs |
 | `reload_done` | reload finished | player | — | CC0 (Kenney) |
 | `empty_click` | LMB pressed while reloading | player | — | CC0 (Kenney) |
-| `step_ash` | footstep every ~2.1 m | player | — | CC0 (Kenney) |
+| `step_heavy` (6) | each foot plant of his run (v0.13.0) | player | `step_ash` ×0.85 | Own mix (`step_ash` + `impact_stone` + synth) |
+| `step_ash` (10) | source for `step_heavy`; the `step_ink` placeholder | — | — | CC0 (Kenney) |
 | `step_ink` | footstep in an ink pool | player | `step_ash` ×0.8 | ElevenLabs |
 | `player_hurt` | hit (max ~3/s) | player | — | ElevenLabs |
 | `player_death` | death | player | — | ElevenLabs |
@@ -126,6 +127,11 @@ Full packs (with `License.txt`) are in `assets/source/audio/kenney/<pack>/`:
   or generation. `level_up` = a low swell (`ult_start` ×0.7, low-passed) + a struck low-metal
   chord rising A2 → E3 → A3 (synthesised bell partials) + `skill_unlock` ×0.85 under the last
   step + an ember crackle. 1.6 s; loudest 50 ms at −16 dB.
+- **Heavy footsteps (v0.13.0)** — `assets/source/audio/footstep_heavy_mix.py`, six variants,
+  no new recordings or generation. `step_heavy` = a sub thump (48–58 Hz sine dropping in
+  pitch, 90 ms decay) + `impact_stone` ×0.6, low-passed at 900 Hz + `step_ash` ×0.8 for the
+  crunch. 0.45 s; peak −1 dB. Its energy sits ~10 dB above `step_ash`, so the bank plays it at
+  0.16 (`step_ash` was 0.35).
 
 ## ElevenLabs (generated 2026-12-13)
 

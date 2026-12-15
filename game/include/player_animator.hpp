@@ -5,6 +5,7 @@
 #include "nu/math/math.hpp"
 #include "nu/render/renderer.hpp"
 
+#include <array>
 #include <filesystem>
 #include <optional>
 #include <vector>
@@ -50,6 +51,8 @@ public:
     [[nodiscard]] float castFlash() const { return castFlash_; }
     /// True once per foot plant of the run cycle (cleared by the call): heavy-step feedback.
     [[nodiscard]] bool consumeFootfall();
+    /// Ground point under the foot of the last footfall (the model's feet height).
+    [[nodiscard]] nu::Vec3 footfallPosition() const;
 
 private:
     struct ActionLayer {
@@ -67,8 +70,9 @@ private:
                     float startTime, bool hold, float strength);
     static void updateLayer(ActionLayer& layer, float dt);
     void sampleLocomotion(nu::Pose& out);
-    /// Rotates the spine about model-space up by `angle` (radians), spread over its joints.
-    void twistSpine(float angle);
+    /// Rotates the spine about a model-space `axis` by `angle` (radians), spread over its joints:
+    /// up = the counter-twist, horizontal axes = the weight-shift lean.
+    void bendSpine(const nu::Vec3& axis, float angle);
     [[nodiscard]] nu::Quat modelRotation(int joint) const;
 
     std::optional<nu::ModelAsset> model_;
@@ -77,6 +81,7 @@ private:
     std::vector<float> upperMask_; ///< 1 upper body, 0 legs/hips (per joint).
     std::vector<float> actionMask_; ///< upperMask_ with the legs joining in when standing still.
     int castHand_ = -1;
+    std::array<int, 2> feet_{-1, -1}; ///< foot_l, foot_r
     std::vector<std::pair<int, float>> spineTwist_; ///< (joint, share of the counter-twist)
 
     ActionLayer upper_;
@@ -91,6 +96,9 @@ private:
     float dashYaw_ = 0.0f;    ///< He faces his dash while the dash clip plays.
     float wakeHold_ = 0.0f;   ///< Intro: seconds left lying down before the wake-up plays.
     bool footfall_ = false;
+    int footfallFoot_ = 0; ///< 0 left, 1 right
+    nu::Vec3 lastVelocity_{0.0f};
+    nu::Vec3 accel_{0.0f}; ///< Smoothed ground acceleration (weight shift).
     float castFlash_ = 0.0f;
     bool dead_ = false;
     nu::Vec3 lastPosition_{0.0f};

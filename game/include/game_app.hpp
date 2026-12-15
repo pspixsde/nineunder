@@ -539,6 +539,9 @@ private:
     std::vector<DevAbilityUse> devAbilityPlan_; ///< `--autoability` (dev): scripted ability checks.
     float devPlayTime_ = 0.0f;
     float devSteer_ = 0.0f; ///< -1 / +1: the scripted dash steers as if A / D were held.
+    float devWalkTimer_ = 0.0f; ///< `walk` / `walkturn` items: seconds of scripted walking left.
+    float devWalkTurn_ = 0.0f;  ///< Radians per second the scripted walk curves (walkturn).
+    nu::Vec3 devWalkDir_{0.0f};
     ImGuiID uiHoveredId_ = 0;
     float uiHoverCooldown_ = 0.0f;
     bool uiBackPlayed_ = false;   ///< fire waits until LMB is released (the click that skipped)

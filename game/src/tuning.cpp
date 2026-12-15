@@ -193,6 +193,8 @@ std::vector<TuningField> tuningFields(Tuning& t) {
     add("feel.cameraKickLight", fe.cameraKickLight);
     add("feel.cameraKickHeavy", fe.cameraKickHeavy);
     add("feel.hitFlash", fe.hitFlash);
+    add("feel.footfallKick", fe.footfallKick);
+    addInt("feel.footfallAsh", fe.footfallAsh);
     return f;
 }
 

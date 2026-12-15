@@ -327,7 +327,9 @@ void GameApp::endDash(const char* why) {
 
 void GameApp::updateDash(float dt) {
     if (!dashActive()) {
-        moveOverride_.reset();
+        if (devWalkTimer_ <= 0.0f) { // a scripted walk (`--autoability walk`) drives it instead
+            moveOverride_.reset();
+        }
         return;
     }
     const DashTuning& d = tuning_.abilities.dash;
@@ -467,6 +469,17 @@ void GameApp::runDevAbilityPlan(float dt) {
     if (!dashActive()) {
         devSteer_ = 0.0f;
     }
+    // Scripted walking (checks the heavy-body lean, turns and footfalls without a hand on the keys).
+    if (devWalkTimer_ > 0.0f && !dashActive()) {
+        devWalkTimer_ -= dt;
+        const float c = std::cos(devWalkTurn_ * dt);
+        const float s = std::sin(devWalkTurn_ * dt);
+        devWalkDir_ = nu::Vec3{devWalkDir_.x * c - devWalkDir_.z * s, 0.0f, devWalkDir_.x * s + devWalkDir_.z * c};
+        moveOverride_ = devWalkDir_;
+        if (devWalkTimer_ <= 0.0f) {
+            moveOverride_.reset();
+        }
+    }
     for (auto it = devAbilityPlan_.begin(); it != devAbilityPlan_.end();) {
         if (it->at > devPlayTime_) {
             ++it;
@@ -482,6 +495,18 @@ void GameApp::runDevAbilityPlan(float dt) {
             tryBarrier();
         } else if (it->ability == "ult") {
             tryUltimate();
+        } else if (it->ability == "shot") {
+            // A screenshot at an exact play time, next to the `--screenshot` file: <stem>_<t><ext>.
+            if (const auto path = argValue("--screenshot")) {
+                const std::filesystem::path p{*path};
+                char suffix[32];
+                std::snprintf(suffix, sizeof(suffix), "_%.2f", it->at);
+                renderer().requestScreenshot(p.parent_path() / (p.stem().string() + suffix + p.extension().string()));
+            }
+        } else if (it->ability == "walk" || it->ability == "walkturn") {
+            devWalkTimer_ = 1.6f;
+            devWalkTurn_ = it->ability == "walkturn" ? 1.6f : 0.0f; // ~90 deg a second
+            devWalkDir_ = playerFlatForward();
         }
         it = devAbilityPlan_.erase(it);
     }

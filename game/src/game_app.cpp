@@ -103,7 +103,9 @@ void GameApp::onInit() {
     // `--autofire secs` holds Fire that long in play (scripted impact checks); `--aidebug 1`
     // draws enemy paths and AI states; `--wave N` starts at wave N; `--autoability
     // q@1.5,dash@3,dashleft@5` uses abilities at those seconds into play (dashleft / dashright
-    // steer the dash as if A / D were held; also barrier, ult); `--level N` starts at level N;
+    // steer the dash as if A / D were held; also barrier, ult; walk / walkturn walk 1.6 s straight
+    // or curving; shot takes a screenshot at that play time next to `--screenshot`, which itself
+    // fires later and quits); `--level N` starts at level N;
     // `--skills id,id` owns those skill tree nodes.
     const auto floats = [](const std::string& text) {
         std::vector<float> v;

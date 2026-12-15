@@ -16,9 +16,14 @@ constexpr float kPi = 3.14159265f;
 constexpr float kModelScale = 1.0f;    // chr_scoriath is authored at 2.3 m
 constexpr float kFootOffset = kPlayerFootOffset;
 // Measured by rig_and_export.py (assets/source/character/chr_scoriath/clips.json).
-constexpr float kRunClipSpeed = 6.94f;              // run_fwd ground speed at 1x, m/s
-constexpr std::array<float, 2> kRunPlants{0.071f, 0.571f}; // foot plants, phase of run_fwd
-constexpr float kTurnRate = 10.0f;     // facing catch-up (1/s, exponential): a heavy body
+constexpr float kRunClipSpeed = 6.97f;              // run_fwd ground speed at 1x, m/s
+constexpr std::array<float, 2> kRunPlants{0.107f, 0.607f}; // left, right foot plants, phase of run_fwd
+constexpr float kTurnRate = 6.0f;      // facing catch-up (1/s, exponential): a heavy body (v0.13: was 10)
+// Weight shift (v0.13, PLAYTEST #10): the chest leans toward his ground acceleration: forward
+// as he sets off, back as he stops, into a turn.
+constexpr float kLeanPerAccel = 0.0065f; // radians per m/s^2
+constexpr float kMaxLean = 0.2f;         // ~11 deg
+constexpr float kAccelSmoothing = 7.0f;  // 1/s: the acceleration is noisy at 60 Hz
 constexpr float kLegTurnRate = 8.0f;   // legs swinging toward the move direction
 constexpr float kMaxLegYaw = 1.22f;    // 70 deg: legs never turn further from the aim than this
 constexpr float kMaxBackLegYaw = 0.7f; // 40 deg while backpedalling
@@ -37,7 +42,8 @@ constexpr MaskEntry kUpperBody[] = {
     {"clavicle_", 1.0f}, {"upperarm_", 1.0f}, {"lowerarm_", 1.0f}, {"hand_", 1.0f},
     {"thumb_", 1.0f}, {"index_", 1.0f}, {"middle_", 1.0f}, {"ring_", 1.0f}, {"pinky_", 1.0f},
 };
-/// The counter-twist that keeps his chest on the aim while his legs run elsewhere.
+/// The counter-twist that keeps his chest on the aim while his legs run elsewhere (also the
+/// weight-shift lean).
 constexpr MaskEntry kSpineTwist[] = {{"spine_01", 0.3f}, {"spine_02", 0.3f}, {"spine_03", 0.4f}};
 
 float wrapAngle(float a) {
@@ -93,6 +99,7 @@ bool PlayerAnimator::load(nu::Renderer& renderer, const std::filesystem::path& p
     }
     actionMask_ = upperMask_;
     castHand_ = skeleton.find("hand_l"); // Spell_Simple_Shoot thrusts the left palm
+    feet_ = {skeleton.find("foot_l"), skeleton.find("foot_r")};
     return true;
 }
 
@@ -123,6 +130,9 @@ void PlayerAnimator::reset(const PlayerAnimInput& input) {
     backBlend_ = 0.0f;
     wakeHold_ = 0.0f;
     footfall_ = false;
+    footfallFoot_ = 0;
+    lastVelocity_ = nu::Vec3{0.0f};
+    accel_ = nu::Vec3{0.0f};
     yaw_ = std::atan2(input.aimForward.x, input.aimForward.z);
     lastPosition_ = input.position;
     update(0.0f, input);
@@ -251,7 +261,7 @@ nu::Quat PlayerAnimator::modelRotation(int joint) const {
     return q;
 }
 
-void PlayerAnimator::twistSpine(float angle) {
+void PlayerAnimator::bendSpine(const nu::Vec3& axis, float angle) {
     if (std::abs(angle) < 1.0e-4f) {
         return;
     }
@@ -259,7 +269,7 @@ void PlayerAnimator::twistSpine(float angle) {
     for (const auto& [joint, share] : spineTwist_) {
         const int parent = skeleton.joints[static_cast<size_t>(joint)].parent;
         const nu::Quat parentRot = parent >= 0 ? modelRotation(parent) : nu::Quat{1.0f, 0.0f, 0.0f, 0.0f};
-        const nu::Quat twist = glm::angleAxis(angle * share, nu::Vec3{0.0f, 1.0f, 0.0f});
+        const nu::Quat twist = glm::angleAxis(angle * share, axis);
         nu::JointPose& jp = pose_[static_cast<size_t>(joint)];
         jp.rotation = glm::normalize(glm::inverse(parentRot) * twist * parentRot * jp.rotation);
     }
@@ -297,6 +307,10 @@ void PlayerAnimator::update(float dt, const PlayerAnimInput& input) {
         velocity = delta / dt;
     }
     const float speed = glm::length(velocity);
+    if (dt > 0.0f) {
+        accel_ = glm::mix(accel_, (velocity - lastVelocity_) / dt, 1.0f - std::exp(-kAccelSmoothing * dt));
+        lastVelocity_ = velocity;
+    }
     const nu::Vec3 fwd{std::sin(yaw_), 0.0f, std::cos(yaw_)};
     const nu::Vec3 right{-fwd.z, 0.0f, fwd.x};
 
@@ -322,11 +336,12 @@ void PlayerAnimator::update(float dt, const PlayerAnimInput& input) {
     const float lastPhase = runPhase_;
     runPhase_ = std::fmod(runPhase_ + dt * rate / runFwd_->duration, 1.0f);
     if (moveBlend_ > 0.5f && full_.weight < 0.5f) {
-        for (const float plant : kRunPlants) {
-            const float p = backBlend_ > 0.5f ? 1.0f - plant : plant;
+        for (size_t foot = 0; foot < kRunPlants.size(); ++foot) {
+            const float p = backBlend_ > 0.5f ? 1.0f - kRunPlants[foot] : kRunPlants[foot];
             const bool wrapped = runPhase_ < lastPhase;
             if ((!wrapped && lastPhase < p && p <= runPhase_) || (wrapped && (p > lastPhase || p <= runPhase_))) {
                 footfall_ = true;
+                footfallFoot_ = static_cast<int>(foot);
             }
         }
     }
@@ -353,7 +368,17 @@ void PlayerAnimator::update(float dt, const PlayerAnimInput& input) {
     }
     // The legs carry the whole model round by legYaw_; the spine turns the chest back to the aim.
     // (Model yaw is measured the other way round from the move angle: +yaw turns toward -x.)
-    twistSpine(legYaw_);
+    bendSpine(nu::Vec3{0.0f, 1.0f, 0.0f}, legYaw_);
+    // Weight shift: lean the chest toward the acceleration, in the frame the model is drawn in.
+    if (!dead_) {
+        const float modelYaw = yaw_ - legYaw_;
+        const nu::Vec3 modelFwd{std::sin(modelYaw), 0.0f, std::cos(modelYaw)};
+        const nu::Vec3 modelLeft{std::cos(modelYaw), 0.0f, -std::sin(modelYaw)}; // model +X
+        const float pitch = std::clamp(glm::dot(accel_, modelFwd) * kLeanPerAccel, -kMaxLean, kMaxLean);
+        const float roll = std::clamp(glm::dot(accel_, modelLeft) * kLeanPerAccel, -kMaxLean, kMaxLean);
+        bendSpine(nu::Vec3{1.0f, 0.0f, 0.0f}, pitch); // +X: the top tips toward +Z (forward)
+        bendSpine(nu::Vec3{0.0f, 0.0f, 1.0f}, -roll); // -Z: the top tips toward +X
+    }
     if (full_.weight > 0.0f) {
         full_.player.evaluate(skeleton, scratch_);
         nu::blendPoses(pose_, scratch_, full_.weight, pose_);
@@ -380,6 +405,17 @@ void PlayerAnimator::appendDraws(std::vector<nu::DrawItem>& draws, const nu::Vec
         draws[i].material.emissive.z += emissive.z;
         draws[i].material.emissiveMapScale *= emberScale;
     }
+}
+
+nu::Vec3 PlayerAnimator::footfallPosition() const {
+    const int joint = feet_[static_cast<size_t>(std::clamp(footfallFoot_, 0, 1))];
+    nu::Vec3 p = nu::Vec3{modelTransform_[3]};
+    if (joint >= 0 && static_cast<size_t>(joint) < globals_.size()) {
+        const nu::Vec3 foot{modelTransform_ * globals_[static_cast<size_t>(joint)][3]};
+        p.x = foot.x;
+        p.z = foot.z;
+    }
+    return p; // on the ground under the planted foot
 }
 
 nu::Vec3 PlayerAnimator::castHandPosition() const {

@@ -16,6 +16,16 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   hottest on the chest, forearms and knuckles, an X across the back, and lava dripping from
   the forearms. Every existing animation plays on the new body; the arms swing a little
   wider (11° instead of 7°) to clear it. Same rig, same clips, same hitbox.
+- **He moves like something heavy** (PLAYTEST #10): his body turns toward the aim more
+  slowly (turn rate 10 → 6; your aim and shots are unchanged, they follow the camera); his
+  chest leans into his acceleration: forward as he sets off, back as he stops, into a turn
+  (up to ~11°); every step lands harder: a new step sound (`step_heavy`, six variants mixed
+  from sounds already in the game, `assets/source/audio/footstep_heavy_mix.py`), a bigger
+  ash puff at the planted foot (9 motes, was 5 under his centre) and a deeper camera dip
+  (0.35°, was 0.18°). The last two are `feel.footfallAsh` / `feel.footfallKick` in
+  `tuning.json`. Move speed, the dash and the run cycle are unchanged.
+- Dev: `--autoability` takes `walk@t` / `walkturn@t` (1.6 s of scripted walking, straight or
+  curving) and `shot@t` (a screenshot at that play time, saved next to `--screenshot`).
 
 ## [0.12.0] — 2026-12-15 — "Progression"
 

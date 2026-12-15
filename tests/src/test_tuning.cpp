@@ -66,7 +66,7 @@ TEST_CASE("tuning parse: wrong types and unknown keys warn and are skipped") {
     REQUIRE(nine::parseTuning(
         R"({"_note": "comment", "player": {"maxHp": "lots", "clipSize": 6.5, "bogus": 1}, "enemies": {"imp": {"maxHp": 200}}})",
         t, warnings, error));
-    CHECK(t.player.maxHp == 500.0f);
+    CHECK(t.player.maxHp == 620.0f);
     CHECK(t.player.clipSize == 6);
     CHECK(t.enemies[0].maxHp == 200.0f);
     CHECK(warnings.size() == 3); // maxHp type, clipSize type, bogus
@@ -86,8 +86,8 @@ TEST_CASE("formatTuning round-trips and writes short decimals") {
     nine::Tuning a;
     a.abilities.lavaWave.knockback = 2.75f;
     const std::string text = nine::formatTuning(a);
-    CHECK(text.find("0.35") != std::string::npos);
-    CHECK(text.find("0.3499") == std::string::npos);
+    CHECK(text.find("0.32") != std::string::npos);
+    CHECK(text.find("0.3199") == std::string::npos);
 
     nine::Tuning b;
     std::vector<std::string> warnings;

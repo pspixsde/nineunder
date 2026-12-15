@@ -8,6 +8,20 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- **Stat pass** (PLAYTEST #24): the numbers now come from one model, written up with the
+  reasoning in `BALANCE.md` → *Stat model* and checked by `nu_tests`.
+  - **Damage is counted in fireballs.** A fireball does 34 (was 60), 0.32 s apart (was
+    0.35), reload 1.5 s (was 1.75). Q and the barrier nova do 2 fireballs' worth (68), an
+    ult fireball 46 plus burn (was 80), and scorch and burn 12/s (were 10).
+  - **Enemy HP is a number of fireballs.** Imp: 130 HP, 4 fireballs (was 360 / 6), or Q +
+    2. Hellhound: 200 HP, 6 fireballs, exactly one clip (was 280 / 5), or Q + 4.
+  - **Enemy damage is a share of his HP.** Scoriath has 620 HP (was 500). Imp spit 46
+    (7.4 %, 14 to kill him; was 40); Hellhound bite 84 (13.5 %, 8 to kill him; was 55).
+    The barrier still absorbs half his HP (now 310).
+  - Q cooldown 7 s (the cone was 3 s; the wave hits a whole line and breaks attacks).
+    Dash cooldown 5 s (was 6).
+- Dev: with `--aidebug 1` every hit on an enemy is logged with its HP left.
+
 - **Q is a lava wave** (PLAYTEST #16a): instead of a 3 m melee cone, Scoriath sends a wave
   of molten rock rolling forward along his aim. Two flows start at his hands and meet in
   front of him, and the crest rolls on for 9 m at 15 m/s, widening from 2.4 m to 5 m. It

@@ -1,13 +1,24 @@
 #include "kit_math.hpp"
+#include "tuning.hpp"
 
 #include <doctest/doctest.h>
 
 #include <cmath>
+#include <filesystem>
 
 namespace {
 
 float yawOf(const nu::Vec3& v) {
     return std::atan2(v.x, v.z);
+}
+
+nine::Tuning shippedTuning() {
+    nine::Tuning t;
+    std::vector<std::string> warnings;
+    std::string error;
+    REQUIRE(nine::loadTuning(std::filesystem::path{NU_TEST_SOURCE_DIR} / "assets/data/tuning.json", t, warnings,
+                             error));
+    return t;
 }
 
 } // namespace
@@ -67,4 +78,36 @@ TEST_CASE("hitsToKill") {
     CHECK(nine::hitsToKill(136.0f, 34.0f) == 4); // exactly four
     CHECK(nine::hitsToKill(137.0f, 34.0f) == 5);
     CHECK(nine::hitsToKill(10.0f, 0.0f) == 0);
+}
+
+// The stat model's targets (BALANCE.md -> Stat model). If a tuning change breaks one of these,
+// either the change is wrong or the model (and BALANCE.md) should change with it.
+TEST_CASE("stat model: hits to kill with the shipped tuning.json") {
+    const nine::Tuning t = shippedTuning();
+    const float d = t.player.fireball.damage;
+    const float q = t.abilities.lavaWave.damage;
+    const float ult = t.abilities.ultimate.fireballDamage;
+    const nine::EnemyArchetype& imp = t.enemies[static_cast<size_t>(nine::EnemyType::Imp)];
+    const nine::EnemyArchetype& hound = t.enemies[static_cast<size_t>(nine::EnemyType::Hellhound)];
+
+    SUBCASE("fireballs") {
+        CHECK(nine::hitsToKill(imp.maxHp, d) == 4);   // fodder
+        CHECK(nine::hitsToKill(hound.maxHp, d) == 6); // hunter
+    }
+    SUBCASE("a lava wave and fireballs") {
+        CHECK(nine::hitsToKill(imp.maxHp - q, d) == 2);
+        CHECK(nine::hitsToKill(hound.maxHp - q, d) == 4);
+        CHECK(q < imp.maxHp); // Q softens, it doesn't kill on its own
+    }
+    SUBCASE("the ultimate") {
+        CHECK(nine::hitsToKill(imp.maxHp, ult) == 3);
+        CHECK(nine::hitsToKill(hound.maxHp, ult) == 5);
+    }
+    SUBCASE("enemy hits to kill Scoriath") {
+        CHECK(nine::hitsToKill(t.player.maxHp, imp.attackDamage) == 14);
+        CHECK(nine::hitsToKill(t.player.maxHp, hound.attackDamage) == 8);
+    }
+    SUBCASE("one clip of fireballs kills a Hellhound with nothing to spare") {
+        CHECK(static_cast<float>(t.player.clipSize) * d >= hound.maxHp);
+    }
 }

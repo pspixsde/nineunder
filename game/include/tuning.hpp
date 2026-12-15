@@ -1,8 +1,9 @@
 #pragma once
 
 // Gameplay numbers, loaded from assets/data/tuning.json (hot-reloaded in dev builds).
-// The defaults below are the values the game shipped with before the file existed, so a
-// missing file or key plays like v0.7.1. BALANCE.md's *Current* column mirrors the file
+// The defaults below are the values tuning.json ships with (a test checks), so a missing file
+// or key plays like the shipped game. The reasoning behind every number (the stat model of
+// v0.11.0, PLAYTEST #24) is in BALANCE.md, whose *Current* column mirrors the file
 // (scripts/sync_balance.ps1).
 
 #include "enemy.hpp"
@@ -15,23 +16,23 @@
 namespace nine {
 
 struct FireballTuning {
-    float damage = 60.0f;
-    float interval = 0.35f; ///< Seconds between shots.
+    float damage = 34.0f;   ///< D, the stat model's unit of damage (BALANCE.md).
+    float interval = 0.32f; ///< Seconds between shots.
     float speed = 36.0f;    ///< m/s (was 28 before PLAYTEST #8).
     float lifetime = 3.0f;
 };
 
 struct PlayerTuning {
-    float maxHp = 500.0f;
+    float maxHp = 620.0f;
     int clipSize = 6;
-    float reloadDuration = 1.75f;
+    float reloadDuration = 1.5f;
     float inkPoolSlow = 0.5f; ///< Move speed multiplier while standing in ink.
     FireballTuning fireball{};
 };
 
 struct LavaWaveTuning { ///< Q: a wave of molten rock rolling forward (PLAYTEST #16a).
-    float damage = 100.0f;
-    float cooldown = 3.0f;
+    float damage = 68.0f;    ///< 2 D.
+    float cooldown = 7.0f;
     float range = 9.0f;      ///< Metres it rolls (less if a wall or the shore stops it).
     float speed = 15.0f;     ///< m/s of the front.
     float startWidth = 2.4f; ///< Metres across where it starts...
@@ -41,7 +42,7 @@ struct LavaWaveTuning { ///< Q: a wave of molten rock rolling forward (PLAYTEST 
 };
 
 struct DashTuning { ///< Shift: a short sprint he can see and steer (PLAYTEST #13), not a blink.
-    float cooldown = 6.0f;
+    float cooldown = 5.0f;
     float speed = 16.0f;    ///< m/s at full burst (he runs 7).
     float duration = 0.45f; ///< Seconds; eases out over the last 30 %.
     float turnRate = 150.0f; ///< Degrees per second he can steer while dashing.
@@ -52,7 +53,7 @@ struct DashTuning { ///< Shift: a short sprint he can see and steer (PLAYTEST #1
 struct ScorchTuning { ///< Trail left by the dash.
     float duration = 3.0f;
     float radius = 1.1f;
-    float dps = 10.0f;
+    float dps = 12.0f;
     float tickInterval = 0.5f;
     float enemySlow = 0.5f; ///< Enemy move speed multiplier inside a zone.
 };
@@ -61,7 +62,7 @@ struct BarrierTuning { ///< E
     float cooldown = 16.0f;
     float duration = 4.0f;
     float absorbFraction = 0.5f; ///< Of the player's max HP.
-    float novaDamage = 50.0f;    ///< Major skill "barrier nova".
+    float novaDamage = 68.0f;    ///< Major skill "barrier nova" (2 D).
     float novaRadius = 4.6f;
     float novaKnockback = 4.0f;
 };
@@ -71,12 +72,12 @@ struct UltimateTuning { ///< Space
     float duration = 10.0f;
     float fireInterval = 0.12f;
     float reloadDuration = 0.65f;
-    float fireballDamage = 80.0f;
+    float fireballDamage = 46.0f; ///< 1.35 D, plus a burn stack.
 };
 
 struct BurnTuning { ///< Stacks applied by ult fireballs and ult melee.
     float duration = 2.0f;
-    float dps = 10.0f;
+    float dps = 12.0f;
     float tickInterval = 0.5f;
 };
 

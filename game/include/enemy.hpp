@@ -41,7 +41,7 @@ struct EnemyArchetype {
     const char* name = "Imp";   ///< Shown to the player.
     EnemyAttack attack = EnemyAttack::RangedSpit;
 
-    float maxHp = 360.0f;
+    float maxHp = 130.0f;       ///< Fodder: 4 fireballs (BALANCE.md stat model).
     float bodyRadius = 0.55f;   ///< Hit volume and prop separation.
     float halfHeight = 0.9f;    ///< Hit volume is 2 * halfHeight tall from the feet.
     float aggroRadius = 16.0f;  ///< Default; a map object can override it.
@@ -60,7 +60,7 @@ struct EnemyArchetype {
     float risenAttackDelay = 1.2f; ///< Risen from the ink.
     float riseDuration = 0.7f;     ///< Climbing out of an ink pool (untouchable).
 
-    float attackDamage = 40.0f;
+    float attackDamage = 46.0f; ///< Spit: 7.4 % of his HP, 14 to kill him.
     // RangedSpit
     float projectileSpeed = 24.0f;
     float projectileGravity = 16.0f;
@@ -83,13 +83,13 @@ using EnemyArchetypes = std::array<EnemyArchetype, static_cast<size_t>(EnemyType
     EnemyArchetypes a{};
     a[static_cast<size_t>(EnemyType::Imp)] = EnemyArchetype{};
 
-    // Fast melee hunter with a long reach of awareness (PLAYTEST #7, Q6). First numbers; the
-    // stat pass is v0.11 (#24).
+    // Fast melee hunter with a long reach of awareness (PLAYTEST #7, Q6). Hunter tier in the
+    // stat model (BALANCE.md, v0.11 #24): 6 fireballs; a bite is 13.5 % of his HP.
     EnemyArchetype& h = a[static_cast<size_t>(EnemyType::Hellhound)];
     h.id = "hellhound";
     h.name = "Hellhound";
     h.attack = EnemyAttack::MeleeLunge;
-    h.maxHp = 280.0f;
+    h.maxHp = 200.0f;
     h.bodyRadius = 0.6f;
     h.halfHeight = 0.6f; // shoulder ~1.1 m
     h.aggroRadius = 26.0f;
@@ -102,7 +102,7 @@ using EnemyArchetypes = std::array<EnemyArchetype, static_cast<size_t>(EnemyType
     h.firstAttackDelay = 0.8f;
     h.risenAttackDelay = 1.0f;
     h.riseDuration = 0.7f;
-    h.attackDamage = 55.0f;
+    h.attackDamage = 84.0f;
     h.windupSfx = Sfx::HellhoundGrowl;
     h.attackSfx = Sfx::HellhoundLunge;
     h.deathSfx = Sfx::HellhoundDeath;
@@ -114,8 +114,8 @@ struct Enemy {
     nu::Vec3 position{18.0f, 0.0f, 14.0f};
     nu::Vec3 spawnPosition{18.0f, 0.0f, 14.0f};
     nu::Vec3 roamTarget{18.0f, 0.0f, 14.0f};
-    float hp = 360.0f;
-    float maxHp = 360.0f;
+    float hp = 130.0f;
+    float maxHp = 130.0f;
     float aggroRadius = 16.0f;
     bool alive = true;
     bool aggroed = false;

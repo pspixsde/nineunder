@@ -64,6 +64,9 @@ void GameApp::damageEnemy(Enemy& imp, float amount, const nu::Vec3& hitPos, bool
     }
     imp.hp = std::max(0.0f, imp.hp - amount);
     imp.hitFlashTimer = tuning_.feel.hitFlash;
+    if (aiDebug_) {
+        NU_GAME_INFO("{} took {:.0f} (HP {:.0f})", archetype(imp).name, amount, imp.hp);
+    }
     spawnDamageNumber(hitPos + nu::Vec3{0.0f, 0.35f, 0.0f}, amount);
 
     if (applyBurn) {

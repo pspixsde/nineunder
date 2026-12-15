@@ -6,6 +6,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.11.0] — 2026-12-15 — "Kit and numbers"
+
 ### Changed
 
 - **Stat pass** (PLAYTEST #24): the numbers now come from one model, written up with the

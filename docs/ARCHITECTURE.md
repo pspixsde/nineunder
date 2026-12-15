@@ -79,11 +79,11 @@ Frame graph-lite: passes declare resource reads/writes; barriers via sync2.
 | File | Holds |
 |------|-------|
 | `game_app.cpp` | Init / shutdown, asset loading, hot reload, settings + controls apply, screen transitions, intro, fixed / variable update |
-| `game_abilities.cpp` | Fire, Q, dash, barrier, ultimate, reload; cooldowns; reads the input actions |
+| `game_abilities.cpp` | Fire, Q (the lava wave and its hits), the sprint-dash (steering, `moveOverride_`), barrier, ultimate, reload; cooldowns; reads the input actions; `--autoability` |
 | `game_combat.cpp` | Damage, hit feel, projectiles (swept against the world and bodies), impacts, scorch / burn ticks, VFX, damage numbers, crosshair aim |
 | `game_enemies.cpp` | Enemy spawning from the map, wind-up, spit, death |
 | `game_enemy_ai.cpp` | Enemy decisions and movement: roam, chase along nav paths, separation; Imps check their spit arc and reposition for a clear shot; Hellhounds flank, wind up and lunge; `--aidebug` overlay |
-| `game_encounter.cpp` | Waves rising from the ink, the gate, keeping bodies on the island and on walkable ground (`moveEnemy`), dash path |
+| `game_encounter.cpp` | Waves rising from the ink, the gate, keeping bodies on the island and on walkable ground (`moveEnemy`), how far the lava wave rolls (`groundReach`) |
 | `game_skills.cpp` | Skill tree state and panel |
 | `game_menus.cpp` | Menus, Settings (incl. rebinding capture), HUD model, menu camera |
 | `game_editor.cpp` | Map editor (props and terrain pieces, live rebuild, nav overlay) |
@@ -111,7 +111,7 @@ Data the game is built around:
 - **`run_state.hpp`** — `RunState`: what a run carries (HP, Nox, skills, wave). Reset on
   death; the thing a save file will hold.
 
-`NineUnderLogic` (static library: tuning, input actions, map data, terrain + nav grid, navigation) has no GPU / window code and is
+`NineUnderLogic` (static library: tuning, input actions, map data, terrain + nav grid, navigation, kit math) has no GPU / window code and is
 linked by both the game and `nu_tests`.
 
 ## Naming & includes

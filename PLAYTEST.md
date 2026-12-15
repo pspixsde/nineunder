@@ -25,10 +25,12 @@ phase · **XL** split before starting.
 
 > One line: the first thing to do when you sit down next time.
 
-- Play `v0.10.0` (version is on the main menu): hide behind a column and watch the Imps walk
-  round it, fight wave 2 and 3 with Hellhounds in them and try to sidestep or dash a lunge
-  late in its growl. Run the hand checks in the `v0.10.0` session log (and the unchecked
-  `v0.9.0` ones); put anything new in the Inbox. Then review `v0.11.0` and tick **Approved**.
+- Play `v0.11.0` (version is on the main menu): Q a line of Imps, Q a Hellhound in its growl,
+  dash and steer it round a column (keys and mouse), and count the hits an Imp and a hound
+  take. Run the hand checks in the `v0.11.0` session log; put anything new in the Inbox,
+  especially numbers that feel off (they are one edit in `tuning.json`). Then tick `v0.11.0`
+  **Approved** and review `v0.12.0` (Progression: I'll put the skill-tree node list here
+  first).
 - Generate the Hellhound reference image in `docs/PROMPTS.md` when you have time; the hound
   is a box placeholder until then.
 
@@ -93,7 +95,7 @@ fixed, and save/load (#22) while a run is one arena long.
 | `v0.8.0` | Foundations + controls | #15 (controls), prep for #5 #7 #22 #24 | L | ✅ | [x] |
 | `v0.9.0` | A bigger world with high ground | #2, #5a | L | ✅ | [x] |
 | `v0.10.0` | Enemies that think | #5b, #7 | L | ✅ | [x] |
-| `v0.11.0` | Kit and numbers | #13, #16a, #24 | M–L | ⬜ | [ ] |
+| `v0.11.0` | Kit and numbers | #13, #16a, #24 | M–L | ✅ | [ ] |
 | `v0.12.0` | Progression | #17, #18, #19 | L | ⬜ | [ ] |
 | `v0.13.0` | Scoriath, reforged | #9, #10, #12, #16b | XL → may split | ⬜ | [ ] |
 | `v0.14.0` | Music and the gate | #14, #23 | M–L | ⬜ | [ ] |
@@ -185,7 +187,7 @@ every impact is seen and heard.
 **Done when:** standing behind cover makes Imps reposition; Hellhounds force you to move;
 a mixed wave feels different from an Imp-only one.
 
-### `v0.11.0` — Kit and numbers · M–L · ⬜
+### `v0.11.0` — Kit and numbers · M–L · ✅ shipped 2026-12-15
 
 **Goal:** every ability is the final version of itself, and the numbers feel designed.
 
@@ -312,6 +314,52 @@ None open. Answered 2026-12-14:
 ---
 
 ## Session log
+
+### 2026-12-15 — `v0.11.0` Kit and numbers
+
+- #16a: **Q is a lava wave.** Two flows leave his hands and meet ~2.5 m ahead; the crest
+  rolls on to 9 m at 15 m/s, widening from 2.4 to 5 m. It climbs steps and ramps, flows
+  down drops, and stops at walls, terrace edges and the shore; columns and props don't stop
+  it. Each enemy on its level is hit once, carried 2.8 m along and staggered 0.8 s: an Imp's
+  spit wind-up is cancelled, a hound's growl or lunge is broken. During the ult it burns.
+  Graybox: glowing humps for the crest, a path that cools over 1.5 s, scorch marks. It still
+  plays the old slash animation (the real one is `v0.13`, #16b). New sound mixed from sounds
+  already in the game (`assets/source/audio/lava_wave_mix.py`); the binding keeps your
+  setting and is called *Lava Wave* in Controls.
+- #13: **Shift is a sprint-dash.** 16 m/s for 0.45 s (about 6.5 m), easing back to a run;
+  hold a direction key or turn the camera to steer it (up to 150 °/s). It moves through the
+  character controller now, so walls and columns stop it and it stops at the shore. Scorch is
+  laid where he runs; embers at his heels. No invulnerability. *Directional Dash* = the dash
+  starts the way you move. (Small engine change: `Application::moveOverride_`.)
+- #24: **stat pass.** One model in `BALANCE.md` → *Stat model*: a fireball is the unit
+  (34); enemy HP is "fireballs to kill" (Imp 130 = 4, Hellhound 200 = 6, one clip); enemy
+  damage is a share of his HP (620: spit 46 = 7.4 %, bite 84 = 13.5 %). Q and nova = 2
+  fireballs, ult shot 46 + burn, scorch / burn 12/s. Every row's note says which rule set
+  it. Q cooldown 7 s, dash 5 s. Open questions at the end of `BALANCE.md`.
+- Checked by the agent: clean build (only the old map save/load warnings), 41 test cases
+  pass (new: dash steering, the wave's sweep and width, and the hits-to-kill targets read
+  from the shipped `tuning.json`). Scripted runs with the new `--autoability`
+  (`docs/screenshots/v0.11.0/`):
+  - dash from the spawn: 6.4 m; steered left: curves left, 6.2 m (`dash_curve_left`);
+    into the east terrace: stops at the wall after 4.5 m (`dash_stopped_by_wall`); toward
+    Inkin from the spawn: stops at the shore after 3.2 m
+  - wave on open ground: 8.2 m (`wave_rolling`); up the court's east ramp: full length
+    (`wave_up_the_ramp`); into the east terrace: stops at 6.2 m (`wave_stopped_by_terrace`)
+  - waves at an Imp: one hit per wave, two of three broke its wind-up (`wave_hits_imp`);
+    wave 2: one wave hit a Hellhound and an Imp in line, another broke a hound's attack
+  - an Imp died to exactly 4 fireballs; Q + 2 fireballs killed an Imp (log, `--aidebug`)
+  - `tuning.json` edited while running: wave range 9 → 5 rolled 4.2 m, back to 9 rolled 8.2 m
+- The **Approved** box for `v0.11.0` is unticked: you said go ahead in chat; the box is
+  yours to tick.
+- **Not yet checked by hand:**
+  - the dash's feel and speed with real input; steering with keys vs with the mouse;
+    whether 5 s cooldown and no invulnerability feel fair against a hound lunge
+  - whether the wave reads (two flows joining, the crest, the cooling path) and how its
+    sound sits in the mix; whether 7 s cooldown makes you use it or save it
+  - Q on a hound in its growl and mid-lunge in a real fight
+  - whether 4 fireballs per Imp and 6 per hound feel right, and how hard waves 2 and 3
+    are now (bites hurt more, Imps die faster)
+  - a full 3-wave clear; 3× death → retry
 
 ### 2026-12-14 — `v0.10.0` Enemies that think
 

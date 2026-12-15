@@ -5,9 +5,9 @@ or when the tech / content footprint changes in a meaningful way.
 
 | Field | Value |
 |-------|--------|
-| **Game version** | `v0.10.0` |
-| **Codename / slice** | "Enemies that think" — enemies path over the nav grid; Imps reposition for a clear shot; the Hellhound (fast melee, lunge); mixed waves |
-| **Last updated** | 2026-12-14 |
+| **Game version** | `v0.11.0` |
+| **Codename / slice** | "Kit and numbers" — Q is a lava wave, Shift a steerable sprint-dash; every number comes from one stat model |
+| **Last updated** | 2026-12-15 |
 | **Primary platform** | Windows (MSVC / x64) |
 | **Engine** | Custom C++20 + Vulkan 1.3 (`nu_engine`) |
 | **Genre / camera** | Action-roguelite, third person |
@@ -25,12 +25,14 @@ Related docs: [`README.md`](README.md) (build), [`docs/ARCHITECTURE.md`](docs/AR
 bigger, with terraces, a high ledge, stairs, ramps and a sunken court, all placed in the map
 editor. Fireballs and Imp spit hit the world. Enemies find paths over the baked nav grid;
 Imps only spit with a clear arc and otherwise move to a spot that has one; Hellhounds run
-him down and lunge. Waves mix both. On v0.8.0's foundations (rebindable controls,
+him down and lunge. Waves mix both. Scoriath's kit is final in mechanics (graybox VFX): Q
+rolls a lava wave that breaks attacks, Shift is a sprint he can steer, and the numbers come
+from one stat model (`BALANCE.md`). On v0.8.0's foundations (rebindable controls,
 `tuning.json`, `Enemy` archetypes, `RunState`). Still graybox art / Stage 1 feel.
 
 ---
 
-## What works today (v0.10.0)
+## What works today (v0.11.0)
 
 ### Engine / tooling
 
@@ -99,7 +101,17 @@ him down and lunge. Waves mix both. On v0.8.0's foundations (rebindable controls
   `Enemy` with an `EnemyArchetype` (`enemy.hpp`): the Imp (ranged spit) and the Hellhound
   (melee lunge, placeholder box model, own growl / lunge / death sounds).
 - `RunState` (`run_state.hpp`): HP, Nox, Pure Nox, skills, wave — reset on a new run or retry.
-- Kit: Q / Shift / E / Space, R reload, Nox + Pure Nox economy stub.
+- Kit (`game_abilities.cpp`, geometry in `kit_math.hpp`): fire (LMB); **Q lava wave**: two
+  flows join into a crest that rolls 9 m over the terrain (`groundReach`: climbs steps and
+  ramps, stops at walls and the shore), hits each enemy on its level once, knocks it back and
+  breaks a wind-up or lunge; graybox crest, cooling path and scorch marks, own mixed sound.
+  **Shift sprint-dash**: 16 m/s for 0.45 s through the character controller (engine
+  `Application::moveOverride_`), steered by the move keys or the camera, stops at walls and
+  the shore, lays scorch as it goes. E barrier, Space ultimate, R reload; Nox + Pure Nox
+  economy stub. `--autoability` scripts ability use for checks.
+- Stat model (`BALANCE.md`): D = a fireball (34); enemy HP = fireballs to kill (Imp 4,
+  Hellhound 6); enemy damage = share of his 620 HP (spit 7.4 %, bite 13.5 %). `nu_tests`
+  checks the hits-to-kill targets against the shipped `tuning.json`.
 
 ### Lore / design docs
 
@@ -117,7 +129,9 @@ See `README.md`. Short path: VS Developer shell → `cmake --preset dev` →
 ## Known gaps / limitations (honest)
 
 - Still graybox; multi-enemy AI packs / full Stage 2 arena rules unfinished.
-- Pure Nox still a stub (+1 per Imp kill) — economy not final.
+- Pure Nox still a stub (+1 per kill) — economy not final (`v0.12`).
+- Q still plays the old slash animation and the wave is graybox boxes and cones; the
+  hands-to-the-ground animation and the real look are `v0.13` (#16b).
 - Prop colliders are rebuilt on play entry / editor exit, not while dragging in the editor
   (terrain is rebuilt live).
 - Enemy AI is per-enemy (no shared squad plan): spreading comes from separation and from
@@ -153,3 +167,4 @@ See `README.md`. Short path: VS Developer shell → `cmake --preset dev` →
 | **v0.8.0** | Rebindable controls; tuning.json with dev hot reload; game code split by system; general enemy archetypes; RunState. Plays like v0.7.1. |
 | **v0.9.0** | Arena I ~1.7× bigger with terraces, high ledge, stairs, ramps, sunken court (editor terrain pieces, map v3); shots hit the world with embers / ink, marks, flashes and material sounds; nav grid; camera collision. |
 | **v0.10.0** | Enemies path over the nav grid and spread out; Imps reposition for a clear spit arc (around cover, onto high ground); the Hellhound (fast melee lunge, 26 m aggro); mixed waves (map v4); Hellhound lore. |
+| **v0.11.0** | Q is a lava wave (rolls 9 m over the terrain, hits a line, breaks attacks); Shift is a steerable sprint-dash (no blink); stat pass: one model for damage, enemy HP and enemy hits (Imp 4 fireballs, Hellhound 6). |

@@ -339,15 +339,54 @@ void Hud::drawCurrencies(ImDrawList* dl, const HudModel& m, float s) {
              entries[i].label);
     }
 
-    // Skill tree hint.
+    // Skill tree hint. It glows when a node can be bought (PLAYTEST #19): a slow ember breath
+    // for a minor, a faster gold pulse with a ring and "MAJOR" when a major is in reach.
     const float hintY = vp->WorkPos.y + pad + chipH + 10.0f * s;
     const float hintX = vp->WorkPos.x + pad;
     const char* key = m.skillTreeKey;
     ImFont* kf = fonts().semibold;
     const ImVec2 ks = textSize(kf, 11.0f * s, key);
-    keyBadge(dl, ImVec2{hintX + ks.x * 0.5f + 5.0f * s, hintY}, key, s);
-    text(dl, fonts().heading, 12.0f * s, ImVec2{hintX + ks.x + 18.0f * s, hintY + 1.0f * s},
-         m.skillTreeOpen ? col::kEmber : col::kBoneDim, "SKILLS");
+    const bool major = m.majorsAffordable > 0 && !m.skillTreeOpen;
+    const bool minor = m.skillsAffordable > 0 && !m.skillTreeOpen;
+    char label[32];
+    if (major) {
+        std::snprintf(label, sizeof(label), "SKILLS  \xC2\xB7  MAJOR");
+    } else if (minor) {
+        std::snprintf(label, sizeof(label), "SKILLS  +%d", m.skillsAffordable);
+    } else {
+        std::snprintf(label, sizeof(label), "SKILLS");
+    }
+    const float labelSize = 12.0f * s;
+    const ImVec2 labelPos{hintX + ks.x + 18.0f * s, hintY + 1.0f * s};
+    const ImVec2 ls = textSize(fonts().heading, labelSize, label);
+    const ImVec2 badgeC{hintX + ks.x * 0.5f + 5.0f * s, hintY + ks.y * 0.5f + 1.5f * s};
+    ImU32 labelColor = m.skillTreeOpen ? col::kEmber : col::kBoneDim;
+    if (major || minor) {
+        const float p = major ? pulse(time_, 5.5f) : pulse(time_, 2.2f);
+        const ImU32 glow = major ? col::kGold : col::kEmber;
+        // A low glow along the whole hint (a row of small blots, so it doesn't wash over the chips).
+        const float glowR = 13.0f * s;
+        const ImU32 band = withAlpha(major ? IM_COL32(150, 92, 20, 255) : col::kEmberDeep, (major ? 0.30f : 0.12f) + (major ? 0.2f : 0.12f) * p);
+        int seed = 530;
+        for (float x = hintX + glowR * 0.5f; x <= labelPos.x + ls.x - glowR * 0.5f; x += glowR * 0.9f) {
+            softBlot(dl, ImVec2{x, badgeC.y}, glowR, seed++, band, 2);
+        }
+        softBlot(dl, badgeC, (major ? 17.0f : 13.0f) * s, 521, withAlpha(glow, (major ? 0.22f : 0.12f) + 0.2f * p), 3);
+        if (major) {
+            // A ring breathing out from the key, so a major in reach reads from the corner of the eye.
+            const float ringT = std::fmod(time_ * 0.9f, 1.0f);
+            dl->AddCircle(badgeC, (12.0f + 14.0f * ringT) * s, withAlpha(col::kGold, 0.55f * (1.0f - ringT)), 32,
+                          std::max(1.0f, 1.6f * s));
+        }
+        labelColor = major ? lerpColor(col::kGold, IM_COL32(255, 244, 214, 255), 0.5f * p)
+                           : lerpColor(col::kEmber, col::kBone, 0.15f * p);
+    }
+    keyBadge(dl, ImVec2{badgeC.x, hintY}, key, s);
+    if (major) {
+        glowText(dl, fonts().heading, labelSize, labelPos, labelColor, withAlpha(col::kGold, 0.35f), 3.0f * s, label);
+    } else {
+        text(dl, fonts().heading, labelSize, labelPos, labelColor, label);
+    }
 }
 
 void Hud::drawObjective(ImDrawList* dl, const HudModel& m, float s) {

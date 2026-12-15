@@ -255,6 +255,12 @@ ui::HudModel GameApp::buildHudModel() {
     }
     m.skillTreeOpen = skillTreeOpen_;
     m.skillTreeKey = actionKeyLabels_[static_cast<size_t>(Action::SkillTree)].c_str();
+    for (size_t i = 0; i < skillTree_.nodes.size(); ++i) {
+        if (checkSkillUnlock(skillTree_, static_cast<int>(i), run_, tuning_.economy) == SkillUnlock::Ok) {
+            ++m.skillsAffordable;
+            m.majorsAffordable += skillTree_.nodes[i].kind == SkillNodeKind::Major ? 1 : 0;
+        }
+    }
     const float interval = currentFireInterval();
     m.fireSpread = interval > 0.0f ? std::clamp(player_.fireCooldown / interval, 0.0f, 1.0f) : 0.0f;
     m.hitMarker = std::clamp(hitMarker_, 0.0f, 1.0f);

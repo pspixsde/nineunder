@@ -55,6 +55,8 @@ struct HudModel {
     float levelToastAge = 0.0f;      // seconds since it appeared
     bool skillTreeOpen = false;
     const char* skillTreeKey = "TAB";
+    int skillsAffordable = 0; // nodes you can buy now (PLAYTEST #19: the SKILLS hint glows)
+    int majorsAffordable = 0; // of those, majors (a stronger, gold glow)
     int enemiesAlive = 0;
     int wave = 1;      // 1-based encounter wave
     int waveCount = 1;

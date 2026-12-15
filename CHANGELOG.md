@@ -38,6 +38,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   - *Returning Fire* (Ward): spit the barrier absorbs flies back at the Imp that spat it
     (a fireball's damage); a Hellhound that bites the barrier is set burning and
     staggered.
+- **Skill indicator** (PLAYTEST #19): the SKILLS key hint under the currencies glows when
+  a node can be bought. A minor in reach: a slow ember breath and "SKILLS +n" (how many
+  you can buy). A major in reach: a faster gold pulse, a ring breathing out from the key
+  and "SKILLS · MAJOR". The level-up toast ends with "TAB TO SPEND", using the bound key.
 
 ### Changed
 

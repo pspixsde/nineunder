@@ -1,0 +1,124 @@
+#pragma once
+
+// The skill tree (PLAYTEST #17): nodes, links and effects come from assets/data/skill_tree.json
+// (hot-reloaded in dev). Minor nodes change tuning numbers (a % on a key, or a flat add); majors
+// (and a few minors) switch on a behaviour, a `SkillFlag`, that the game code checks. A node can
+// be bought when it is linked to one you own (the origin counts as owned) and you can pay for it.
+// The node list and the reasoning behind each number: PLAYTEST.md -> v0.12.0, BALANCE.md -> Skills.
+
+#include "run_state.hpp"
+#include "tuning.hpp"
+
+#include "nu/math/math.hpp"
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <filesystem>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace nine {
+
+/// Behaviours a node switches on. Names (skill_tree.json "flag") in skill_tree.cpp.
+enum class SkillFlag : uint8_t {
+    DirectionalDash, ///< Ash: the dash starts the way he moves.
+    Momentum,        ///< Ash major: faster for a moment after a dash.
+    CinderRush,      ///< Ash major: the dash hits and staggers what it passes through.
+    BarrierReload,   ///< Ward: the clip refills when the barrier ends.
+    BarrierNova,     ///< Ward major: the barrier erupts when it ends.
+    ReturningFire,   ///< Ward major: spit the barrier absorbs flies back; biters burn.
+    Kindling,        ///< Pyre major: every fireball applies a burn stack.
+    Pyroclasm,       ///< Pyre major: the last shot of a clip is heavy and bursts.
+    MoltenWake,      ///< Magma major: the lava wave's path stays molten (scorch).
+    TwinFlow,        ///< Magma major: the lava wave holds two charges.
+    Count
+};
+inline constexpr size_t kSkillFlagCount = static_cast<size_t>(SkillFlag::Count);
+using SkillFlags = std::array<bool, kSkillFlagCount>;
+
+[[nodiscard]] const char* skillFlagName(SkillFlag flag);
+[[nodiscard]] bool skillFlagFromName(std::string_view name, SkillFlag& out);
+
+enum class SkillNodeKind : uint8_t {
+    Origin,
+    Minor,
+    Major
+};
+
+/// One thing a node does: a tuning change (`key` with `pct` and / or `add`) or a flag.
+struct SkillEffect {
+    std::string key;   ///< Tuning key ("player.fireball.damage"); empty for a flag.
+    std::string label; ///< Shown in the tooltip next to before -> after ("Fireball damage").
+    float pct = 0.0f;  ///< Percent of the base value; several on one key add up.
+    float add = 0.0f;  ///< Flat amount added after the percentages.
+    bool isFlag = false;
+    SkillFlag flag = SkillFlag::Count;
+};
+
+struct SkillBranch {
+    std::string id;
+    std::string name;
+    std::array<int, 3> color{255, 146, 52}; ///< RGB 0..255.
+};
+
+struct SkillNode {
+    std::string id;
+    std::string name;
+    std::string branch; ///< SkillBranch id ("" for the origin and bridges' own colour).
+    std::string desc;   ///< May hold {tuning.key} placeholders (describeSkill).
+    SkillNodeKind kind = SkillNodeKind::Minor;
+    nu::Vec2 pos{};     ///< Tree space, +y up; the origin at 0,0.
+    std::vector<std::string> links; ///< As written in the file (one direction is enough).
+    std::vector<int> neighbours;    ///< Resolved, both directions.
+    std::vector<SkillEffect> effects;
+};
+
+struct SkillTree {
+    std::vector<SkillBranch> branches;
+    std::vector<SkillNode> nodes;
+    int origin = -1;
+
+    [[nodiscard]] int find(std::string_view id) const;
+    [[nodiscard]] const SkillBranch* branch(std::string_view id) const;
+};
+
+/// Parses skill_tree.json. Broken links, unknown tuning keys or flags, duplicate ids and nodes
+/// that can't be reached from the origin are reported in `warnings` (and dropped where they
+/// can't work). False (and `tree` untouched) if the text is not valid JSON or has no origin.
+bool parseSkillTree(std::string_view text, SkillTree& tree, std::vector<std::string>& warnings, std::string& error);
+bool loadSkillTree(const std::filesystem::path& path, SkillTree& tree, std::vector<std::string>& warnings,
+                   std::string& error);
+
+[[nodiscard]] bool ownsSkill(const SkillTreeState& state, std::string_view id);
+
+enum class SkillUnlock : uint8_t {
+    Ok,
+    Owned,
+    NotLinked, ///< No owned node (or the origin) next to it.
+    NoNox,
+    NoPureNox,
+    NotANode   ///< The origin or an index out of range.
+};
+
+/// Can `node` be bought now?
+[[nodiscard]] SkillUnlock checkSkillUnlock(const SkillTree& tree, int node, const RunState& run,
+                                           const EconomyTuning& economy);
+/// Buys `node` if checkSkillUnlock is Ok (pays and marks it owned).
+SkillUnlock unlockSkill(const SkillTree& tree, int node, RunState& run, const EconomyTuning& economy);
+
+/// The flags the owned nodes switch on.
+[[nodiscard]] SkillFlags skillFlags(const SkillTree& tree, const SkillTreeState& state);
+
+/// `base` with the owned nodes' tuning effects applied: value = base * (1 + sum of pct / 100) +
+/// sum of add, per key; whole-number keys are rounded. Ids missing from the tree are ignored.
+[[nodiscard]] Tuning applySkillEffects(const Tuning& base, const SkillTree& tree, const SkillTreeState& state);
+
+/// A tuning value by key (formatted shortest, e.g. "0.5", "34"); "?" if unknown.
+[[nodiscard]] std::string formatTuningValue(const Tuning& tuning, std::string_view key);
+
+/// The node's description with every {tuning.key} replaced by its value in `tuning`.
+[[nodiscard]] std::string describeSkill(const SkillNode& node, const Tuning& tuning);
+
+} // namespace nine

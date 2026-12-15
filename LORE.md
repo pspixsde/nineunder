@@ -136,7 +136,7 @@ He did not dissolve. He **raged**. His fury ran so hot that he **began to melt**
 ## Enemy types
 
 - **Imp** — The oldest and weakest residents of the Dread Pit. Once ordinary mortal souls, they have been tortured and corrupted for so many eons that absolutely nothing human remains. Their inner anatomy is completely ruined; despite the Pit’s unnatural power to preserve a soul’s shape for continuous torment, their entrails have dissolved into a black, abstract sludge resembling rotten blood. Their mental state is completely severed — so warped that they can no longer comprehend the purpose or consequence of their existence. Now reduced to mindless bottom-feeders, they aimlessly roam the wastes, violently vomiting their corrosive insides at any passersby.
-- **Hellhound** — (To expand: origin, how they relate to cursed beasts or the Pit.)
+- **Hellhound** *(proposal, edit freely)* — Not every soul that sinks through Inkin was a person. A beast that dies with a **curse** still in it (the kind of thing the Undead Hunter met in the black boar) is too heavy for the river to carry anywhere, and it settles on the bottom of the Pit. The Pit does not waste what falls to it. It strips the beast to hide, rib and appetite, lets the curse smoulder under the charred skin as a dull ember, and keeps it as a **hunter**. In Arena I the hounds run down whatever tries to crawl **back out of the river**, which is why they came for Scoriath the moment he woke on the shore, and why they seem to know his scent. Where the Imps have forgotten everything, the hounds remember **one thing: the chase**. They circle, they wait for the moment their quarry stops moving, and then they leap.
 
 ---
 

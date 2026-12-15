@@ -27,6 +27,7 @@
       "features": ["crash-handler"]
     },
     "spdlog",
+    "nlohmann-json",
     "doctest"
   ]
 }

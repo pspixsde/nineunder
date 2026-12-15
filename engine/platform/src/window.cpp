@@ -56,6 +56,24 @@ void Window::onResize(int w, int h) {
     }
 }
 
+void Window::setFullscreen(bool fullscreen) {
+    if (fullscreen == isFullscreen()) {
+        return;
+    }
+    if (fullscreen) {
+        SDL_SetWindowFullscreenMode(window_, nullptr); // nullptr = borderless desktop mode
+    }
+    if (!SDL_SetWindowFullscreen(window_, fullscreen)) {
+        NU_LOG_WARN("SDL_SetWindowFullscreen({}) failed: {}", fullscreen, SDL_GetError());
+        return;
+    }
+    NU_LOG_INFO("Window {}", fullscreen ? "fullscreen" : "windowed");
+}
+
+bool Window::isFullscreen() const {
+    return (SDL_GetWindowFlags(window_) & SDL_WINDOW_FULLSCREEN) != 0;
+}
+
 bool Window::pumpEvents() {
     // Events are handled by Application with Input; this method kept for simple apps.
     SDL_Event e;

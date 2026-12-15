@@ -72,6 +72,9 @@ protected:
     bool freeCameraMode_ = false;
     /// When false, character/camera gameplay input is skipped (e.g. main menu).
     bool gameplayActive_ = true;
+    /// When set, the third-person character moves along this (x, z) wish this tick instead of
+    /// the move input (e.g. a dash). Length is clamped to 1; speed comes from the controller.
+    std::optional<Vec3> moveOverride_;
 
 private:
     void initSystems();

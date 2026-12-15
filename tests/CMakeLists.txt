@@ -1,10 +1,20 @@
 add_executable(nu_tests
     src/main.cpp
     src/test_handles.cpp
+    src/test_keyvalues.cpp
     src/test_math.cpp
     src/test_skinning.cpp
     src/test_time.cpp
+    src/test_bindings.cpp
+    src/test_tuning.cpp
+    src/test_terrain.cpp
+    src/test_navigation.cpp
+    src/test_kit.cpp
+    src/test_progression.cpp
+    src/test_skill_tree.cpp
 )
 
-target_link_libraries(nu_tests PRIVATE nu::engine doctest::doctest)
+target_link_libraries(nu_tests PRIVATE nu::engine NineUnderLogic doctest::doctest)
+# Tests read shipped data files (tuning.json, BALANCE.md) from the source tree.
+target_compile_definitions(nu_tests PRIVATE NU_TEST_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
 add_test(NAME nu_tests COMMAND nu_tests)

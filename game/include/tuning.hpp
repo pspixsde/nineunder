@@ -1,0 +1,186 @@
+#pragma once
+
+// Gameplay numbers, loaded from assets/data/tuning.json (hot-reloaded in dev builds).
+// The defaults below are the values tuning.json ships with (a test checks), so a missing file
+// or key plays like the shipped game. The reasoning behind every number (the stat model of
+// v0.11.0, PLAYTEST #24) is in BALANCE.md, whose *Current* column mirrors the file
+// (scripts/sync_balance.ps1).
+
+#include "enemy.hpp"
+
+#include <filesystem>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace nine {
+
+struct FireballTuning {
+    float damage = 34.0f;   ///< D, the stat model's unit of damage (BALANCE.md).
+    float interval = 0.32f; ///< Seconds between shots.
+    float speed = 36.0f;    ///< m/s (was 28 before PLAYTEST #8).
+    float lifetime = 3.0f;
+};
+
+struct PlayerTuning {
+    float maxHp = 620.0f;
+    int clipSize = 6;
+    float reloadDuration = 1.5f;
+    float inkPoolSlow = 0.5f; ///< Move speed multiplier while standing in ink.
+    FireballTuning fireball{};
+};
+
+struct LavaWaveTuning { ///< Q: a wave of molten rock rolling forward (PLAYTEST #16a).
+    float damage = 68.0f;    ///< 2 D.
+    float cooldown = 7.0f;
+    float range = 9.0f;      ///< Metres it rolls (less if a wall or the shore stops it).
+    float speed = 15.0f;     ///< m/s of the front.
+    float startWidth = 2.4f; ///< Metres across where it starts...
+    float endWidth = 5.0f;   ///< ...and at full range.
+    float knockback = 2.8f;  ///< Metres an enemy is carried along the wave.
+    float stagger = 0.8f;    ///< Seconds a hit enemy can't attack (a wind-up or lunge is broken).
+};
+
+struct DashTuning { ///< Shift: a short sprint he can see and steer (PLAYTEST #13), not a blink.
+    float cooldown = 5.0f;
+    float speed = 16.0f;    ///< m/s at full burst (he runs 7).
+    float duration = 0.45f; ///< Seconds; eases out over the last 30 %.
+    float turnRate = 150.0f; ///< Degrees per second he can steer while dashing.
+    float speedBuffDuration = 2.0f; ///< Major skill "dash momentum".
+    float speedBuffMul = 1.5f;
+};
+
+struct ScorchTuning { ///< Trail left by the dash.
+    float duration = 3.0f;
+    float radius = 1.1f;
+    float dps = 12.0f;
+    float tickInterval = 0.5f;
+    float enemySlow = 0.5f; ///< Enemy move speed multiplier inside a zone.
+};
+
+struct BarrierTuning { ///< E
+    float cooldown = 16.0f;
+    float duration = 4.0f;
+    float absorbFraction = 0.5f; ///< Of the player's max HP.
+    float novaDamage = 68.0f;    ///< Major skill "barrier nova" (2 D).
+    float novaRadius = 4.6f;
+    float novaKnockback = 4.0f;
+};
+
+struct UltimateTuning { ///< Space
+    float cooldown = 45.0f;
+    float duration = 10.0f;
+    float fireInterval = 0.12f;
+    float reloadDuration = 0.65f;
+    float fireballDamage = 46.0f; ///< 1.35 D, plus a burn stack.
+};
+
+struct BurnTuning { ///< Stacks applied by ult fireballs and ult melee.
+    float duration = 2.0f;
+    float dps = 12.0f;
+    float tickInterval = 0.5f;
+};
+
+struct AbilityTuning {
+    LavaWaveTuning lavaWave{};
+    DashTuning dash{};
+    ScorchTuning scorch{};
+    BarrierTuning barrier{};
+    UltimateTuning ultimate{};
+    BurnTuning burn{};
+};
+
+// Major skills (PLAYTEST #17; skill_tree.hpp). Damage is in fireballs (D), so it follows the
+// fireball's damage and its minors.
+struct PyroclasmTuning { ///< The last shot of a clip is heavy and bursts.
+    float damageMul = 2.0f;   ///< Of a fireball, on the enemy it hits.
+    float blastMul = 1.0f;    ///< Of a fireball, to everything else in the blast.
+    float blastRadius = 2.5f; ///< Metres.
+};
+
+struct MoltenWakeTuning { ///< The lava wave's path stays molten.
+    float duration = 3.0f; ///< Seconds the molten patches burn (scorch DPS and slow).
+};
+
+struct TwinFlowTuning { ///< The lava wave holds charges.
+    int charges = 2;
+};
+
+struct CinderRushTuning { ///< The dash hits what it passes through.
+    float damageMul = 1.0f; ///< Of a fireball, once per enemy per dash.
+    float stagger = 0.5f;   ///< Seconds; breaks a wind-up or a lunge.
+    float reach = 0.6f;     ///< Metres beyond his and the enemy's bodies.
+};
+
+struct ReturningFireTuning { ///< Spit the barrier absorbs flies back; biters burn.
+    float damageMul = 1.0f; ///< Of a fireball, the returned shot.
+    float stagger = 0.6f;   ///< Seconds a Hellhound that bit the barrier can't attack.
+};
+
+struct SkillTuning {
+    PyroclasmTuning pyroclasm{};
+    MoltenWakeTuning moltenWake{};
+    TwinFlowTuning twinFlow{};
+    CinderRushTuning cinderRush{};
+    ReturningFireTuning returningFire{};
+};
+
+struct EncounterTuning {
+    float waveBreather = 2.2f;  ///< Quiet beat after a wave dies.
+    float riseTelegraph = 1.9f; ///< Ink bubbles before the first enemy emerges.
+    float riseStagger = 0.45f;  ///< Between enemies of one wave.
+    float gateOpenSeconds = 3.0f;
+};
+
+/// XP, levels and Nox (PLAYTEST #18; BALANCE.md -> Progression). Kills give XP (enemies.<id>.xp),
+/// levels give Nox.
+struct EconomyTuning {
+    int xpFirstLevel = 40;      ///< XP from level 1 to 2 (Arena I's wave 1).
+    int xpLevelStep = 10;       ///< Each further level needs this much more.
+    int noxPerLevel = 2;
+    int pureNoxEveryLevels = 3; ///< A Pure Nox at levels 3, 6, 9 ...
+    int minorSkillCost = 1;     ///< Nox.
+    int majorSkillCost = 1;     ///< Pure Nox.
+};
+
+struct FeelTuning {
+    float hitstopLight = 0.035f; ///< Fireball hit.
+    float hitstopHeavy = 0.055f; ///< Melee / ult hit.
+    float cameraKickLight = 0.55f; ///< Degrees of pitch.
+    float cameraKickHeavy = 1.1f;
+    float hitFlash = 0.18f; ///< Enemy hit flash, seconds.
+};
+
+struct Tuning {
+    PlayerTuning player{};
+    AbilityTuning abilities{};
+    SkillTuning skills{};
+    EnemyArchetypes enemies = defaultEnemyArchetypes();
+    EncounterTuning encounter{};
+    EconomyTuning economy{};
+    FeelTuning feel{};
+};
+
+/// One tunable number and its key in tuning.json ("player.fireball.speed").
+struct TuningField {
+    std::string key;
+    float* f = nullptr;
+    int* i = nullptr;
+};
+
+/// Every tunable number in `tuning`, in file order. Pointers refer into `tuning`.
+[[nodiscard]] std::vector<TuningField> tuningFields(Tuning& tuning);
+
+/// Parses tuning.json text into `tuning`. Keys that are missing keep the value `tuning` already
+/// has. Unknown keys and values of the wrong type are reported in `warnings` and skipped. If the
+/// text is not valid JSON, `tuning` is left untouched, the error is in `error`, and it returns false.
+bool parseTuning(std::string_view text, Tuning& tuning, std::vector<std::string>& warnings, std::string& error);
+
+/// Reads the file and calls parseTuning.
+bool loadTuning(const std::filesystem::path& path, Tuning& tuning, std::vector<std::string>& warnings,
+                std::string& error);
+
+/// tuning.json text for `tuning` (two-space indent, keys in file order).
+[[nodiscard]] std::string formatTuning(const Tuning& tuning);
+
+} // namespace nine

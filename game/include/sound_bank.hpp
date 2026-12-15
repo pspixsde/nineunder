@@ -17,6 +17,7 @@ enum class Sfx : std::uint8_t {
     FireballHit,
     SlashSwing,
     SlashHit,
+    LavaWave, ///< Q: the ground cracks and molten rock surges forward
     Dash,
     BarrierUp,
     BarrierHit,
@@ -33,11 +34,22 @@ enum class Sfx : std::uint8_t {
     ImpWindup,
     ImpSpit,
     ImpDeath,
+    HellhoundGrowl, ///< Hellhound wind-up
+    HellhoundLunge, ///< Hellhound leaps and snaps
+    HellhoundDeath,
     InkRise,
     WaveStir,
     GateOpen,
-    UiClick,
+    ImpactStone, ///< a shot hits stone (columns, walls, terrain, ground)
+    ImpactWood,  ///< a shot hits wood (the gate)
+    ImpactIron,  ///< a shot hits iron (cages, braziers)
+    ImpactBone,  ///< a shot hits a bone pile
+    InkSplat,    ///< Imp spit or a shot lands in ink
+    UiHover,   ///< pointer moves onto a menu widget
+    UiConfirm, ///< any menu / editor / skill-tree widget click
+    UiBack,    ///< leaving a menu (BACK, Esc)
     SkillUnlock,
+    LevelUp, ///< XP filled a level (PLAYTEST #18)
     Count
 };
 

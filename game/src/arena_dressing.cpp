@@ -20,8 +20,8 @@ using procgen::hash01;
 using procgen::range;
 
 constexpr float kPi = 3.14159265f;
-constexpr float kIslandRx = 21.0f; // keep in step with arena_greybox.cpp
-constexpr float kIslandRz = 23.5f;
+constexpr float kIslandRx = kIslandRadiusX;
+constexpr float kIslandRz = kIslandRadiusZ;
 
 [[nodiscard]] float smooth(float e0, float e1, float x) {
     const float t = std::clamp((x - e0) / (e1 - e0), 0.0f, 1.0f);
@@ -251,8 +251,24 @@ void buildOutskirts(MeshBuilder& out, const IslandShape& island) {
     }
 }
 
-void buildPaving(MeshBuilder& out, const IslandShape& island) {
+void buildPaving(MeshBuilder& out, const IslandShape& island, nu::Vec2 landing, bool withLanding,
+                 const GroundQuery& ground) {
     constexpr float kGap = 0.07f;
+    // The spawn landing: one big level slab with a clear margin of whole slabs around it. It has
+    // its own collider (buildArenaOneGreybox), so he stands on it, not in it. Its top is above
+    // the puddle film, so no puddle shows through it.
+    constexpr nu::Vec2 kLandingHalf = kSpawnLandingHalf;
+    constexpr nu::Vec2 kLandingClear{1.9f, 1.7f};
+    const auto inLandingClear = [&](nu::Vec2 c, nu::Vec2 half) {
+        return std::abs(c.x - landing.x) < kLandingClear.x + half.x && std::abs(c.y - landing.y) < kLandingClear.y + half.y;
+    };
+    withLanding = withLanding && island.walkable(landing, 0.0f, false);
+    if (withLanding) {
+        const float y = ground.height(landing);
+        const nu::Mat4 m = glm::translate(nu::Mat4{1.0f}, nu::Vec3{landing.x, y + kSpawnLandingTop - 0.08f, landing.y}) *
+                           glm::scale(nu::Mat4{1.0f}, nu::Vec3{kLandingHalf.x * 2.0f, 0.16f, kLandingHalf.y * 2.0f});
+        out.box(m, nu::Vec3{0.15f, 0.155f, 0.16f});
+    }
     int row = 0;
     for (float z = island.wallZ + 0.6f; z < island.center.y + kIslandRz; ++row) {
         const float depth = range(row, 101, 0.75f, 1.3f);
@@ -267,13 +283,24 @@ void buildPaving(MeshBuilder& out, const IslandShape& island) {
             if (!island.walkable(c, 0.9f, false)) {
                 continue;
             }
-            const float mud = wave(c.x * 0.9f, c.y * 0.9f, 3.0f);
-            if (mud > 0.68f || hash01(id, 104) < 0.05f) {
+            const nu::Vec2 half{width * 0.5f, depth * 0.5f};
+            if (withLanding && std::abs(c.x - landing.x) < kLandingHalf.x + half.x &&
+                std::abs(c.y - landing.y) < kLandingHalf.y + half.y) {
+                continue; // under the landing slab
+            }
+            if (ground.keepClear(c, std::max(half.x, half.y))) {
+                continue; // under a terrace / ramp, or on a basin rim
+            }
+            const bool nearLanding = withLanding && inLandingClear(c, half);
+            const float mud = nearLanding ? 0.0f : wave(c.x * 0.9f, c.y * 0.9f, 3.0f);
+            if (!nearLanding && (mud > 0.68f || hash01(id, 104) < 0.05f)) {
                 continue; // broken paving: mud shows through
             }
             // Waterlogged hollows: slabs sink below the puddle film so the water reads on top.
+            // Tops stay low (the walking surface is y = 0) so feet don't visibly sink into them, but
+            // high enough that the slab edges still read.
             const float sunk = smooth(0.42f, 0.5f, mud);
-            const float top = 0.03f + range(id, 105, 0.0f, 0.035f) - 0.045f * sunk;
+            const float top = ground.height(c) + 0.012f + range(id, 105, 0.0f, 0.02f) - 0.045f * sunk;
             const nu::Mat4 m = glm::translate(nu::Mat4{1.0f}, nu::Vec3{c.x, top - 0.08f, c.y}) *
                                glm::rotate(nu::Mat4{1.0f}, range(id, 106, -0.04f, 0.04f), nu::Vec3{0, 1, 0}) *
                                glm::rotate(nu::Mat4{1.0f}, range(id, 107, -0.035f, 0.035f), nu::Vec3{1, 0, 0}) *
@@ -283,26 +310,32 @@ void buildPaving(MeshBuilder& out, const IslandShape& island) {
             if (hash01(id, 110) < 0.2f) {
                 tone *= 0.72f; // stained slab
             }
-            tone *= 1.0f - 0.25f * smooth(12.0f, 22.0f, c.y) - 0.2f * smooth(0.5f, 0.68f, mud); // wetter near the shore
+            const float shore = smooth(island.center.y + 0.5f * kIslandRz, island.center.y + 0.95f * kIslandRz, c.y);
+            const float sunken = smooth(-0.1f, -1.0f, ground.height(c)); // basin floors: ink-stained
+            tone *= (1.0f - 0.25f * shore - 0.2f * smooth(0.5f, 0.68f, mud)) * (1.0f - 0.35f * sunken); // wetter near the shore
             out.box(m, nu::Vec3{tone * 0.96f, tone * 0.99f, tone});
         }
         z += depth;
     }
 }
 
-void buildPuddles(MeshBuilder& out, const IslandShape& island) {
+void buildPuddles(MeshBuilder& out, const IslandShape& island, const GroundQuery& ground) {
     int placed = 0;
-    for (int k = 0; k < 200 && placed < 26; ++k) {
-        const nu::Vec2 p{range(k, 121, -18.0f, 18.0f), range(k, 122, island.wallZ + 2.0f, 22.0f)};
+    for (int k = 0; k < 400 && placed < 44; ++k) {
+        const nu::Vec2 p{range(k, 121, -kIslandRx * 0.86f, kIslandRx * 0.86f),
+                         range(k, 122, island.wallZ + 2.0f, island.center.y + kIslandRz * 0.9f)};
         if (!island.walkable(p, 1.5f, false) || wave(p.x * 0.9f, p.y * 0.9f, 3.0f) < 0.45f) {
             continue;
         }
-        ++placed;
         const float rx = range(k, 123, 0.5f, 1.7f);
+        if (ground.keepClear(p, rx * 1.2f)) {
+            continue;
+        }
+        ++placed;
         const float rz = rx * range(k, 124, 0.45f, 0.9f);
         const float yaw = range(k, 125, 0.0f, kPi);
         constexpr int kSides = 12;
-        const nu::Vec3 centre{p.x, 0.035f, p.y};
+        const nu::Vec3 centre{p.x, ground.height(p) + 0.024f, p.y}; // over the sunken slabs, under the landing slab
         for (int s = 0; s < kSides; ++s) {
             const auto rim = [&](int i) {
                 const float a = 2.0f * kPi * static_cast<float>(i) / kSides;
@@ -354,8 +387,8 @@ void buildShore(MeshBuilder& stone, MeshBuilder& wood, const IslandShape& island
         stone.box(m, nu::Vec3{tone * 0.96f, tone, tone * 1.02f});
     }
     // Mooring posts: the Ferryman's landing, rotting in the water.
-    for (int k = 0; k < 11; ++k) {
-        const float x = range(k, 151, -15.0f, 15.0f);
+    for (int k = 0; k < 15; ++k) {
+        const float x = range(k, 151, -kIslandRx * 0.65f, kIslandRx * 0.65f);
         const float z = edgeZ(x) + range(k, 152, 1.2f, 9.0f);
         const float h = range(k, 153, 1.4f, 2.8f);
         const nu::Vec3 brown{0.055f, 0.042f, 0.034f};
@@ -370,7 +403,7 @@ void buildDistantRuins(MeshBuilder& out, const IslandShape& island) {
     for (int g = 0; g < 9; ++g) {
         const float side = g % 2 == 0 ? -1.0f : 1.0f;
         const float a = range(g, 161, -0.55f, 0.75f);
-        const float dist = range(g, 162, 30.0f, 52.0f);
+        const float dist = range(g, 162, kIslandRx + 10.0f, kIslandRx + 32.0f);
         const nu::Vec2 dir{side * std::cos(a), std::sin(a)};
         const nu::Vec2 c = island.center + dir * dist;
         const float ground = outskirtsHeight(c, glm::normalize(dir), outsideDistance(c, island));

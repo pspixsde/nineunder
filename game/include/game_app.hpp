@@ -2,12 +2,21 @@
 
 #include "ambient_fx.hpp"
 #include "arena_greybox.hpp"
+#include "arena_terrain.hpp"
+#include "enemy.hpp"
 #include "map_data.hpp"
+#include "navigation.hpp"
 #include "player_animator.hpp"
 #include "player_body.hpp"
+#include "progression.hpp"
 #include "props.hpp"
+#include "run_state.hpp"
 #include "settings.hpp"
+#include "skill_tree.hpp"
 #include "sound_bank.hpp"
+#include "surface.hpp"
+#include "terrain.hpp"
+#include "tuning.hpp"
 #include "ui/hud.hpp"
 #include "nu/application.hpp"
 #include "nu/assets/asset_hot_reload.hpp"
@@ -35,34 +44,7 @@ enum class AppScreen {
 
 enum class ProjectileOwner {
     Player,
-    Imp
-};
-
-enum class ImpAiState {
-    Roam,
-    Aggro
-};
-
-struct ImpEnemy {
-    nu::Vec3 position{18.0f, 0.0f, 14.0f};
-    nu::Vec3 spawnPosition{18.0f, 0.0f, 14.0f};
-    nu::Vec3 roamTarget{18.0f, 0.0f, 14.0f};
-    float hp = 360.0f;
-    float maxHp = 360.0f;
-    float aggroRadius = 16.0f;
-    bool alive = true;
-    bool aggroed = false;
-    float hitFlashTimer = 0.0f;
-    float windupFlashTimer = 0.0f;
-    float windupTimer = 0.0f;
-    bool windingUp = false;
-    float attackCooldown = 0.0f;
-    float roamRetargetTimer = 0.0f;
-    float scorchDpsAccum = 0.0f;
-    float burnDpsAccum = 0.0f;
-    ImpAiState ai = ImpAiState::Roam;
-    float riseTimer = 0.0f; ///< > 0 while climbing out of an ink pool (inactive, untouchable)
-    std::vector<float> burnStacks{};
+    Enemy
 };
 
 enum class EncounterPhase {
@@ -71,16 +53,16 @@ enum class EncounterPhase {
     Cleared      ///< All waves dead; the gate sinks and the path opens
 };
 
-/// One Imp about to climb out of an ink pool.
+/// One enemy about to climb out of an ink pool.
 struct InkRise {
     nu::Vec3 position{};
-    float delay = 0.0f; ///< Until the Imp emerges
+    float delay = 0.0f; ///< Until the enemy emerges
     float total = 0.0f; ///< Full telegraph length (drives the VFX)
+    EnemyType type = EnemyType::Imp;
 };
 
 struct EncounterState {
     EncounterPhase phase = EncounterPhase::Fighting;
-    int wave = 0; ///< 0-based; wave 0 is the Imps placed in the map
     float phaseTimer = 0.0f;
     std::vector<InkRise> rising;
     float gateOpen = 0.0f; ///< 0 closed .. 1 fully sunk
@@ -100,12 +82,17 @@ struct Projectile {
     ProjectileOwner owner = ProjectileOwner::Player;
     float trailEmitTimer = 0.0f;
     bool appliesBurn = false;
+    bool heavy = false;     ///< Pyroclasm: the last shot of a clip; bursts on impact.
+    bool heavyFeel = false; ///< Heavy hitstop / camera kick on a hit (ult shots, heavy shots).
+    int source = -1;        ///< Enemy shots: enemies_ index of the shooter (Returning Fire).
 };
 
 struct ScorchZone {
     nu::Vec3 position{};
     float radius = 1.1f;
     float remaining = 3.0f;
+    float duration = 3.0f; ///< Starting `remaining` (for the fade).
+    bool molten = false;   ///< Laid by the lava wave (Molten Wake), not the dash.
 };
 
 struct TrailParticle {
@@ -115,11 +102,50 @@ struct TrailParticle {
     float scale = 0.14f;
 };
 
-struct MeleeSlashVfx {
+/// Embers or ink thrown off where a shot hits the world (PLAYTEST #5a).
+struct ImpactParticle {
     nu::Vec3 position{};
-    nu::Vec3 forward{};
+    nu::Vec3 velocity{};
     float age = 0.0f;
-    float lifetime = 0.22f;
+    float lifetime = 0.5f;
+    float scale = 0.08f;
+    bool ink = false;
+};
+
+/// A scorch mark or ink splat left on the surface a shot hit; fades out.
+struct ImpactDecal {
+    nu::Vec3 position{};
+    nu::Vec3 normal{0.0f, 1.0f, 0.0f};
+    float radius = 0.5f;
+    float spin = 0.0f; ///< Radians about the normal, so marks do not line up.
+    float age = 0.0f;
+    float lifetime = 7.0f;
+    bool ink = false;
+};
+
+/// A short point-light flash at an impact.
+struct ImpactFlash {
+    nu::Vec3 position{};
+    nu::Vec3 color{1.0f};
+    float radius = 6.0f;
+    float intensity = 6.0f;
+    float age = 0.0f;
+    float lifetime = 0.15f;
+};
+
+/// Q: a wave of molten rock rolling forward over the ground (PLAYTEST #16a). Two flows start at
+/// his hands and meet in front of him; the crest hits each enemy once as it passes.
+struct LavaWave {
+    nu::Vec3 origin{};              ///< On the ground in front of him.
+    nu::Vec3 dir{0.0f, 0.0f, 1.0f}; ///< Flat.
+    float front = 0.0f;             ///< Metres the crest has rolled.
+    float reach = 0.0f;             ///< Where it stops (range, or a wall / the shore).
+    float age = 0.0f;
+    float settled = 0.0f;           ///< Seconds since the crest stopped (it sinks, the path cools).
+    float nextMark = 0.0f;          ///< Distance of the next scorch mark left behind.
+    bool burns = false;             ///< Cast during the ultimate: hits apply burn.
+    bool felt = false;              ///< Hit feel and hit sound already played.
+    std::vector<size_t> hit;        ///< enemies_ indices already struck.
 };
 
 struct DamageNumber {
@@ -129,38 +155,33 @@ struct DamageNumber {
     float lifetime = 0.85f;
 };
 
+/// Moment-to-moment player combat state. Durations, sizes and damage come from `Tuning`.
 struct PlayerCombat {
-    float hp = 500.0f;
-    float maxHp = 500.0f;
     int shotsInClip = 0;
-    int clipSize = 6;
     float fireCooldown = 0.0f;
-    float fireInterval = 0.35f;
     float reloadTimer = 0.0f;
-    float reloadDuration = 1.75f;
     bool reloading = false;
 
-    float meleeCooldown = 0.0f;
-    float meleeCooldownDuration = 3.0f;
+    float meleeCooldown = 0.0f; ///< Lava wave: until the next charge.
+    int waveCharges = 1;        ///< Lava wave charges ready (Twin Flow holds more than one).
     float dashCooldown = 0.0f;
-    float dashCooldownDuration = 6.0f;
     float barrierCooldown = 0.0f;
-    float barrierCooldownDuration = 16.0f;
     float barrierTimer = 0.0f;
     float barrierHp = 0.0f;
     float ultCooldown = 0.0f;
-    float ultCooldownDuration = 45.0f;
     float ultTimer = 0.0f;
     float dashSpeedTimer = 0.0f;
+    // The sprint-dash in progress (PLAYTEST #13).
+    float dashTimer = 0.0f;          ///< > 0 while dashing.
+    nu::Vec3 dashDir{0.0f, 0.0f, 1.0f}; ///< Flat; steered toward input / aim while dashing.
+    nu::Vec3 dashStart{0.0f};
+    nu::Vec3 dashLastPos{0.0f};      ///< Where he was last tick (to tell when a wall stops him).
+    float dashExpected = 0.0f;       ///< Metres he should have covered since last tick.
+    int dashBlockedTicks = 0;
+    float dashScorchDistance = 0.0f; ///< Metres since the last scorch patch.
+    std::vector<size_t> dashHits;    ///< Cinder Rush: enemies_ indices this dash already struck.
 
     float damageFlash = 0.0f;
-};
-
-struct SkillTreeState {
-    bool minorDashSteer = false;
-    bool minorBarrierReload = false;
-    bool majorDashSpeed = false;
-    bool majorBarrierNova = false;
 };
 
 struct UiIcon {
@@ -183,14 +204,73 @@ protected:
 
 private:
     void buildArenaOne();
+    /// Everything that follows the map's terrain: surface, ground meshes, colliders, objects
+    /// snapped onto the surface, prop colliders, navigation grid. On play entry / editor exit.
+    void rebuildWorld();
+    /// Map editor: only what is drawn (ground and pieces), cheap enough while dragging.
+    void rebuildTerrainVisuals();
+    /// Sets every placed object's y to the surface under it.
+    void snapMapToTerrain();
     void rebuildMapCollisions();
+    void bakeNavGrid();
+    /// Enemies: move by `delta` (x, z) where the nav grid allows, sliding along walls; feet on the surface.
+    void moveEnemy(Enemy& enemy, const nu::Vec3& delta);
+    // Enemy navigation (game_enemy_ai.cpp)
+    /// Points the enemy's path at `goal`: a straight line when it is walkable, else A* (within
+    /// this tick's budget). Keeps the current path while it is fresh and the goal hasn't moved.
+    void steerTo(Enemy& enemy, const nu::Vec3& goal);
+    /// Walks the current path at `speed`, pushed apart from other enemies. False once it has
+    /// arrived (or has no path).
+    bool followPath(Enemy& enemy, float speed, float dt);
+    /// Push away from nearby enemies (x, z), 0 when nobody is close.
+    [[nodiscard]] nu::Vec3 separationPush(const Enemy& enemy) const;
+    /// Bodies that overlap are moved apart (after the AI step).
+    void separateEnemies();
+    void faceToward(Enemy& enemy, const nu::Vec3& dir, float dt);
+    /// Would a spit from an enemy standing at `feet` reach his chest (the arc is clear of walls,
+    /// columns, terrain and props)?
+    [[nodiscard]] bool spitArcClear(const Enemy& enemy, const nu::Vec3& feet);
+    /// Ranged enemies: hold range and spit when there is a shot, otherwise move to get one.
+    void updateRangedAi(Enemy& enemy, float dt);
+    /// Picks a spot near him from which the enemy has a clear shot and that it can walk to
+    /// (sets the path). False if none was found.
+    bool pickVantage(Enemy& enemy);
+    /// Melee enemies: run him down (from a flank while far), wind up when close, lunge.
+    void updateMeleeAi(Enemy& enemy, float dt);
+    void updateLunge(Enemy& enemy, float dt);
+    void drawEnemy(nu::RenderScene& scene, const Enemy& enemy);
+    /// Dev overlay (`--aidebug`): paths and AI state markers.
+    void drawAiDebug(nu::RenderScene& scene);
     void tryLoadUrns();
     void loadEnvModels();
     [[nodiscard]] SceneryMeshes sceneryMeshes() const;
     void setupHotReload();
+    /// tuning.json: the source tree in dev builds (so edits need no build), else data/.
+    [[nodiscard]] std::filesystem::path tuningPath() const;
+    /// Loads tuning.json into tuningBase_; on a reload also applies it to the running game.
+    void loadTuningFile(bool reload);
+    /// skill_tree.json, found like tuning.json.
+    [[nodiscard]] std::filesystem::path skillTreePath() const;
+    void loadSkillTreeFile(bool reload);
+    /// Rebuilds tuning_ (tuningBase_ plus the owned nodes' effects) and the skill flags, and
+    /// applies a changed max HP / clip to the running game. `keepHpFraction`: a tuning reload
+    /// keeps the bar's fraction; an unlock adds the extra max HP to his HP.
+    void refreshSkills(bool keepHpFraction);
+    [[nodiscard]] bool hasSkill(SkillFlag flag) const { return skillFlags_[static_cast<size_t>(flag)]; }
+    /// Lava wave charges he can hold (2 with Twin Flow).
+    [[nodiscard]] int waveMaxCharges() const;
+    /// Pyroclasm: the heavy shot bursts at `center`; `skip` (the enemy it hit) takes no blast.
+    void pyroclasmBlast(const nu::Vec3& center, const Enemy* skip);
+    /// Cinder Rush: hits enemies the dash is passing through (once each per dash).
+    void updateCinderRush();
     void loadAbilityIcons();
     void destroyAbilityIcons();
     void applySettings();
+    /// Pushes settings_.controls to the engine (move keys) and rebuilds the HUD key labels.
+    void applyControls();
+    [[nodiscard]] bool actionDown(Action action);
+    [[nodiscard]] bool actionPressed(Action action);
+    [[nodiscard]] bool consumeActionPressed(Action action);
     void applyVolumes();
     // Audio (sound events, loops, listener, footsteps)
     [[nodiscard]] std::filesystem::path audioRoot() const;
@@ -210,6 +290,12 @@ private:
     void startPlay();
     void startIntro();
     void updateIntro(float dt);
+    /// World point under the crosshair (enemy, prop, ground or far point) that shots aim at.
+    [[nodiscard]] nu::Vec3 crosshairAimPoint();
+    void playUiBack();
+    /// Menu hover / confirm sounds from ImGui's hovered widget; call once per frame after the UI.
+    void updateUiSounds();
+    void pollIntroSkip(); ///< fixed step: Space / E / Enter skip the intro (latched presses)
     void finishIntro();
     void drawIntroOverlay();
     /// Ember-crack brightness for Scoriath (multiplies his emissive map): breathing, flares, low-HP dim.
@@ -218,54 +304,93 @@ private:
     void resumeGame();
     void killPlayer();
     void resetEncounter();
-    void syncImpsFromMap();
+    void syncEnemiesFromMap();
     // Encounter (game_encounter.cpp)
     void resetEncounterState();
     void updateEncounter(float dt);
     void scheduleInkRises();
-    void spawnRisenImp(const nu::Vec3& position);
+    void spawnRisenEnemy(EnemyType type, const nu::Vec3& position);
     void setGateClosed(bool closed);
     void showBanner(const char* title, const char* sub, float seconds);
-    void keepImpOnGround(ImpEnemy& imp);
+    void keepEnemyOnGround(Enemy& imp);
     void devClearArena();
     void drawEncounterFx(nu::RenderScene& scene);
     [[nodiscard]] int waveCount() const;
     [[nodiscard]] bool exitOpen() const;
-    [[nodiscard]] nu::Vec3 dashDestination(const nu::Vec3& start, const nu::Vec3& dir) const;
-    void killImp(ImpEnemy& imp);
-    void pickImpRoamTarget(ImpEnemy& imp);
+    /// How far (m, up to `maxDistance`) something hugging the ground gets from `start` along the
+    /// flat `dir`: it climbs steps and ramps, flows down drops, and stops at walls, terrace edges
+    /// and the island's edge (props do not stop it).
+    [[nodiscard]] float groundReach(const nu::Vec3& start, const nu::Vec3& dir, float maxDistance) const;
+    void killEnemy(Enemy& imp);
+    /// Sound, toast and embers for the levels `gain` crossed (the wallet is already paid).
+    void onLevelUp(const ProgressionGain& gain);
+    /// Capsule centre for a fresh start / retry: on the ground under the map's spawn marker.
+    [[nodiscard]] nu::Vec3 spawnPosition() const;
+    void pickEnemyRoamTarget(Enemy& imp);
     void tryFireProjectile();
-    void tryMeleeAttack();
+    void tryLavaWave();
+    void updateLavaWaves(float dt);
+    void drawLavaWaves(nu::RenderScene& scene);
+    /// The enemy can't attack for `seconds`: a wind-up is cancelled, a lunge cut short. True if
+    /// it was winding up or lunging.
+    bool staggerEnemy(Enemy& enemy, float seconds);
+    /// A scorch mark on flat ground (the lava wave's path); same pool as shot marks.
+    void addScorchMark(const nu::Vec3& position, float radius);
     void tryDash();
+    /// `--autoability`: uses the abilities whose time has come.
+    void runDevAbilityPlan(float dt);
+    /// Steers and drives the sprint-dash (before the character moves); ends it at a wall or the shore.
+    void updateDash(float dt);
+    void endDash(const char* why);
+    [[nodiscard]] bool dashActive() const { return player_.dashTimer > 0.0f; }
+    /// Dash speed now: full burst, easing back to a run over the last 30 %.
+    [[nodiscard]] float dashSpeedNow() const;
+    /// A scorch patch (burns and slows enemies). `duration` < 0: the scorch trail's. `molten`:
+    /// laid by the lava wave (Molten Wake).
+    void layScorch(const nu::Vec3& at, float duration = -1.0f, bool molten = false);
     void tryBarrier();
     void tryUltimate();
     void tryReload();
     void onBarrierExpired();
     void triggerBarrierNova();
-    void beginImpWindup(ImpEnemy& imp);
+    void beginEnemyWindup(Enemy& imp);
     void triggerHitFeel(bool heavy);
     void updateHitFeel(float dt);
+    /// Pulls the third-person camera in front of walls, terraces and columns behind Scoriath.
+    void updateCameraCollision(float dt);
     void updatePlayerMoveSpeed();
     void toggleSkillTree();
     void closeSkillTree();
-    void tryUnlockSkill(int nodeId);
+    /// Buys skillTree_.nodes[node] if it can be bought (skill_tree.hpp).
+    void tryUnlockSkill(int node);
     void updateCombat(float dt);
-    void updateImpAi(float dt);
-    void updateImpAiOne(ImpEnemy& imp, float dt);
+    void updateEnemyAi(float dt);
+    void updateEnemyAiOne(Enemy& imp, float dt);
     void updateProjectiles(float dt);
+    /// Embers / ink, a decal, a light flash and a sound by material where a shot hits the world.
+    void spawnImpact(const nu::Vec3& position, const nu::Vec3& normal, Surface surface, ProjectileOwner owner);
+    /// What a shot that hit a body with `bodySurface` at `position` actually struck: the ground
+    /// inside an ink pool is Ink, next to a bone pile is Bone.
+    [[nodiscard]] Surface shotSurfaceAt(const nu::Vec3& position, const nu::Vec3& normal, Surface bodySurface) const;
     void updateZonesAndBurns(float dt);
     void updateVfx(float dt);
     void updateDamageNumbers(float dt);
     void updateNextLevelTrigger();
     void updateMapEditor(float dt);
-    void damageImp(ImpEnemy& imp, float amount, const nu::Vec3& hitPos, bool applyBurn = false);
+    void damageEnemy(Enemy& imp, float amount, const nu::Vec3& hitPos, bool applyBurn = false);
     void damagePlayer(float amount, const nu::Vec3& hitPos);
-    void spawnImpSpit(ImpEnemy& imp);
+    /// An enemy attack reaches him: the barrier takes it while it is up, else damagePlayer.
+    /// `source`: enemies_ index of the attacker, or -1 (Returning Fire answers it).
+    void hitPlayer(float amount, const nu::Vec3& hitPos, int source = -1);
+    void spawnEnemySpit(Enemy& imp);
     void spawnDamageNumber(const nu::Vec3& worldPos, float amount);
     void drawMainMenu();
     void drawPauseMenu();
     void drawDeathMenu();
     void drawSettingsMenu();
+    /// Controls tab: waits for the press that becomes the new binding (see capturingAction_).
+    void updateControlCapture();
+    void cancelControlCapture();
     void drawMapEditorUi();
     void drawGameplayHud();
     [[nodiscard]] ui::HudModel buildHudModel();
@@ -274,6 +399,7 @@ private:
     void updateScreenTransition();
     void drawBarrierAura(nu::RenderScene& scene);
     void drawScorchZones(nu::RenderScene& scene);
+    void drawImpacts(nu::RenderScene& scene);
     void drawMapObjects(nu::RenderScene& scene, bool editorView);
     void drawAggroRadii(nu::RenderScene& scene);
     void applySceneMood(nu::RenderScene& scene) const;
@@ -286,21 +412,33 @@ private:
     [[nodiscard]] float currentReloadDuration() const;
     [[nodiscard]] float currentFireDamage() const;
     [[nodiscard]] float gui() const;
-    [[nodiscard]] float impMoveMultiplier(const ImpEnemy& imp) const;
+    [[nodiscard]] float enemyMoveMultiplier(const Enemy& imp) const;
+    [[nodiscard]] const EnemyArchetype& archetype(EnemyType type) const;
+    [[nodiscard]] const EnemyArchetype& archetype(const Enemy& enemy) const { return archetype(enemy.type); }
     [[nodiscard]] nu::Vec3 playerFlatForward();
     [[nodiscard]] nu::Vec3 playerFlatMoveDir();
     [[nodiscard]] std::filesystem::path arenaMapPath() const;
-    [[nodiscard]] bool screenToGround(float screenX, float screenY, nu::Vec3& out);
+    /// World ray through a screen point (map editor).
+    void screenRay(float screenX, float screenY, nu::Vec3& origin, nu::Vec3& dir);
+    /// Map editor: rebuilds the nav overlay mesh from nav_.
+    void rebuildNavOverlay();
+    void drawEditorTerrainHighlight(nu::RenderScene& scene);
 
     AppScreen screen_ = AppScreen::MainMenu;
     AppScreen settingsReturn_ = AppScreen::MainMenu;
     SettingsTab settingsTab_ = SettingsTab::General;
     GameSettings settings_{};
     bool skillTreeOpen_ = false;
-    SkillTreeState skills_{};
     ArenaMap arenaMap_{};
     int editorSelection_ = -3; // -2 spawn, -1 nextLevel, >=0 object, -3 none
     bool editorDragging_ = false;
+    nu::Vec2 editorDragOffset_{};  ///< Selection position minus the grab point (x, z).
+    float editorDragPlaneY_ = 0.0f; ///< Height of the plane the grab point moves on.
+    bool editorTerrainDirty_ = false;
+    float editorRebuildTimer_ = 0.0f;
+    bool editorSnap_ = true;
+    bool editorShowNav_ = false;
+    nu::GpuMesh navOverlayMesh_{};
     MapObjectKind editorPlaceKind_ = MapObjectKind::Imp;
 
     ArenaMeshes arenaMeshes_{};
@@ -313,6 +451,16 @@ private:
     nu::GpuMesh impMesh_{};
     nu::GpuMesh projectileMesh_{};
     ArenaGreybox arena_{};
+    Terrain terrain_{};
+    TerrainMeshes terrainMeshes_{};
+    ArenaGround ground_{};
+    NavGrid nav_{};
+    NavPathfinder pathfinder_;
+    int aiPathBudget_ = 0;   ///< A* searches left this tick.
+    int aiVantageBudget_ = 0; ///< Vantage searches left this tick.
+    bool aiDebug_ = false;   ///< `--aidebug`: draw enemy paths and states.
+    std::vector<NavObstacle> navObstacles_;
+    std::vector<nu::PhysicsBodyId> terrainBodies_;
     bool meshesReady_ = false;
 
     std::optional<nu::ModelAsset> urnProp_;
@@ -338,26 +486,62 @@ private:
     float hurtSoundCooldown_ = 0.0f;
 
     std::array<UiIcon, 4> abilityIcons_{};
+    std::array<std::string, kActionCount> actionKeyLabels_{}; ///< Upper-case HUD badges, from the bindings.
+    int capturingAction_ = -1;  ///< Settings → Controls: action waiting for a new key, or -1.
+    bool captureArmed_ = false; ///< False until the click that started the capture is released.
+    std::string controlsNotice_;
 
-    std::vector<ImpEnemy> imps_{};
+    std::vector<Enemy> enemies_{};
+    Tuning tuningBase_{}; ///< As loaded from tuning.json.
+    Tuning tuning_{};     ///< What plays: tuningBase_ with the owned skills applied (refreshSkills).
+    SkillTree skillTree_{};
+    SkillFlags skillFlags_{};
+    // Skill tree view (PLAYTEST #17): pan in pixels from the centre, zoom 0.6..1.8.
+    nu::Vec2 skillPan_{0.0f, 0.0f};
+    float skillZoom_ = 1.0f;
+    bool skillDragging_ = false;
+    int skillHoverNode_ = -1;
+    int skillForceHover_ = -1; ///< Dev (--skillview): show this node's tooltip without a pointer.
+    int skillBurstNode_ = -1; ///< Node just bought: a ring bursts from it.
+    float skillBurstTime_ = 0.0f;
     PlayerCombat player_{};
-    int nox_ = 0;
-    int pureNox_ = 0;
+    RunState run_{}; ///< What the run carries (HP, Nox, skills, wave); reset on death.
     float hitstopTimer_ = 0.0f;
     float cameraKickPitch_ = 0.0f;
+    float cameraReach_ = 1.0e6f; ///< Current camera distance limit from collision (eases back out).
     std::vector<Projectile> projectiles_;
+    std::vector<Projectile> pendingProjectiles_; ///< Spawned during updateProjectiles; added after it.
     std::vector<ScorchZone> scorchZones_;
     std::vector<TrailParticle> trailParticles_;
-    std::vector<MeleeSlashVfx> meleeVfx_;
+    std::vector<ImpactParticle> impactParticles_;
+    std::vector<ImpactDecal> impactDecals_;
+    std::vector<ImpactFlash> impactFlashes_;
+    std::vector<LavaWave> lavaWaves_;
     std::vector<DamageNumber> damageNumbers_;
     std::mt19937 rng_{std::random_device{}()};
 
     // Presentation-only state (UI animation, transitions, menu camera).
     ui::Hud hud_;
     float hitMarker_ = 0.0f;
+    float levelToastTimer_ = 0.0f; ///< > 0 while "LEVEL n" shows (onLevelUp).
+    int levelToastLevel_ = 0;
+    char levelToastSub_[96]{};
     float menuTime_ = 0.0f;
     float screenTime_ = 0.0f;
     float introTime_ = 0.0f;
+    float abilityInputLockout_ = 0.0f; ///< > 0: ability / fire input ignored (just after the intro)
+    bool requireFireRelease_ = false;
+    float devAutoFire_ = 0.0f; ///< `--autofire secs` (dev): hold Fire this long, for scripted impact checks.
+    struct DevAbilityUse {
+        std::string ability; ///< q, dash, dashleft, dashright, barrier, ult
+        float at = 0.0f;     ///< Seconds of play.
+    };
+    std::vector<DevAbilityUse> devAbilityPlan_; ///< `--autoability` (dev): scripted ability checks.
+    float devPlayTime_ = 0.0f;
+    float devSteer_ = 0.0f; ///< -1 / +1: the scripted dash steers as if A / D were held.
+    ImGuiID uiHoveredId_ = 0;
+    float uiHoverCooldown_ = 0.0f;
+    bool uiBackPlayed_ = false;   ///< fire waits until LMB is released (the click that skipped)
     float screenFade_ = 0.0f;
     AppScreen lastScreen_ = AppScreen::MainMenu;
 };

@@ -1,0 +1,582 @@
+// Scoriath's kit: fire, Q, dash, barrier, ultimate, reload; cooldowns and ability input.
+#include "game_app.hpp"
+
+#include "game_constants.hpp"
+#include "game_math.hpp"
+#include "kit_math.hpp"
+#include "arena_dressing.hpp"
+#include "arena_greybox.hpp"
+#include "procgen.hpp"
+#include "props.hpp"
+#include "ui/menus.hpp"
+#include "ui/theme.hpp"
+#include "nu/assets/texture_loader.hpp"
+#include "nu/core/log.hpp"
+#include "nu/core/paths.hpp"
+
+#include <imgui.h>
+#include <imgui_impl_vulkan.h>
+#include <imgui_internal.h> // ImGui::GetHoveredID (menu hover sound)
+
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <filesystem>
+#include <iterator>
+#include <limits>
+#include <optional>
+
+namespace nine {
+
+bool GameApp::barrierActive() const {
+    return player_.barrierTimer > 0.0f && player_.barrierHp > 0.0f;
+}
+
+bool GameApp::ultActive() const {
+    return player_.ultTimer > 0.0f;
+}
+
+float GameApp::currentFireInterval() const {
+    return ultActive() ? tuning_.abilities.ultimate.fireInterval : tuning_.player.fireball.interval;
+}
+
+float GameApp::currentReloadDuration() const {
+    return ultActive() ? tuning_.abilities.ultimate.reloadDuration : tuning_.player.reloadDuration;
+}
+
+float GameApp::currentFireDamage() const {
+    return ultActive() ? tuning_.abilities.ultimate.fireballDamage : tuning_.player.fireball.damage;
+}
+
+void GameApp::updatePlayerMoveSpeed() {
+    if (dashActive()) {
+        character().setMoveSpeedMultiplier(dashSpeedNow() / kPlayerRunSpeed); // ink does not slow a dash
+        return;
+    }
+    float mul = 1.0f;
+    if (playerInInkPool()) {
+        mul *= tuning_.player.inkPoolSlow;
+    }
+    if (player_.dashSpeedTimer > 0.0f) {
+        mul *= tuning_.abilities.dash.speedBuffMul;
+    }
+    character().setMoveSpeedMultiplier(mul);
+}
+
+void GameApp::tryFireProjectile() {
+    if (player_.fireCooldown > 0.0f || player_.reloading) {
+        return;
+    }
+
+    // Over-the-shoulder camera: fire from the shoulder toward what the crosshair is on, not
+    // parallel to the camera ray.
+    const nu::Vec3 camFwd = camera().forward();
+    if (glm::dot(camFwd, camFwd) < 1.0e-6f) {
+        return;
+    }
+    const nu::Vec3 aimPoint = crosshairAimPoint();
+    const nu::Vec3 shoulder = character().position() + nu::Vec3{0.0f, kPlayerShoulderAboveCenter, 0.0f};
+    nu::Vec3 dir = aimPoint - shoulder;
+    if (glm::dot(dir, dir) < 1.0e-4f) {
+        dir = camFwd;
+    }
+    dir = glm::normalize(dir);
+
+    // Pyroclasm: the shot that empties the clip is heavy (not during the ult, which never reloads
+    // from an empty clip the same way).
+    const bool heavy = hasSkill(SkillFlag::Pyroclasm) && !ultActive() &&
+                       player_.shotsInClip + 1 >= tuning_.player.clipSize;
+    Projectile proj;
+    proj.position = shoulder + dir * 0.8f;
+    proj.velocity = dir * tuning_.player.fireball.speed;
+    proj.lifetime = tuning_.player.fireball.lifetime;
+    proj.damage = currentFireDamage() * (heavy ? tuning_.skills.pyroclasm.damageMul : 1.0f);
+    proj.owner = ProjectileOwner::Player;
+    proj.appliesBurn = ultActive() || hasSkill(SkillFlag::Kindling);
+    proj.heavy = heavy;
+    proj.heavyFeel = ultActive() || heavy;
+    if (heavy) {
+        proj.radius = 0.3f;
+    }
+    projectiles_.push_back(proj);
+
+    player_.fireCooldown = currentFireInterval();
+    sounds_.play(Sfx::FireballCast, heavy ? 1.25f : 1.0f);
+    playerAnim_.trigger(PlayerAction::Cast);
+    ++player_.shotsInClip;
+    if (player_.shotsInClip >= tuning_.player.clipSize) {
+        player_.reloading = true;
+        player_.reloadTimer = currentReloadDuration();
+        player_.shotsInClip = 0;
+        sounds_.play(Sfx::Reload);
+        playerAnim_.trigger(PlayerAction::Reload, nu::Vec3{0.0f}, player_.reloadTimer);
+    }
+}
+
+int GameApp::waveMaxCharges() const {
+    return hasSkill(SkillFlag::TwinFlow) ? std::max(1, tuning_.skills.twinFlow.charges) : 1;
+}
+
+void GameApp::tryLavaWave() {
+    if (player_.waveCharges <= 0) {
+        return;
+    }
+    const LavaWaveTuning& w = tuning_.abilities.lavaWave;
+    if (player_.waveCharges >= waveMaxCharges()) {
+        player_.meleeCooldown = w.cooldown; // the recharge starts with the first charge spent
+    }
+    --player_.waveCharges;
+
+    // The wave starts on the ground just in front of him and rolls along his aim; walls,
+    // terrace edges and the shore stop it, steps and ramps don't (groundReach).
+    LavaWave wave;
+    wave.dir = playerFlatForward();
+    const nu::Vec3 feet = character().position() - nu::Vec3{0.0f, kPlayerFootOffset, 0.0f};
+    wave.origin = feet + wave.dir * kLavaWaveStart;
+    wave.origin.y = terrain_.surfaceHeight(wave.origin);
+    wave.reach = groundReach(wave.origin, wave.dir, std::max(0.5f, w.range - kLavaWaveStart));
+    wave.burns = ultActive();
+    wave.nextMark = 1.0f;
+    lavaWaves_.push_back(wave);
+
+    sounds_.playAt(Sfx::LavaWave, wave.origin + wave.dir * 1.5f + nu::Vec3{0.0f, 0.5f, 0.0f});
+    playerAnim_.trigger(PlayerAction::Slash); // until the hands-to-the-ground animation (v0.13, #16b)
+    NU_GAME_INFO("Lava wave: rolls {:.1f} m ({} of {} charges left)", wave.reach, player_.waveCharges,
+                 waveMaxCharges());
+}
+
+void GameApp::updateLavaWaves(float dt) {
+    const LavaWaveTuning& w = tuning_.abilities.lavaWave;
+    std::uniform_real_distribution<float> unit(-1.0f, 1.0f);
+    for (LavaWave& wave : lavaWaves_) {
+        wave.age += dt;
+        if (wave.front >= wave.reach) {
+            wave.settled += dt;
+            continue;
+        }
+        const float front0 = wave.front;
+        wave.front = std::min(wave.reach, front0 + std::max(0.1f, w.speed) * dt);
+        const float half = waveHalfWidth((wave.front + kLavaWaveStart) / std::max(0.5f, w.range), w.startWidth,
+                                         w.endWidth);
+        const nu::Vec3 crest = wave.origin + wave.dir * wave.front;
+        const float crestGround = terrain_.surfaceHeight(crest);
+
+        // Molten rock spits off the crest; scorch marks stay on the path.
+        const nu::Vec3 side = glm::cross(wave.dir, nu::Vec3{0.0f, 1.0f, 0.0f});
+        for (int i = 0; i < 4 && impactParticles_.size() < 400; ++i) {
+            ImpactParticle p;
+            p.position = nu::Vec3{crest.x, crestGround + 0.4f, crest.z} + side * (unit(rng_) * half);
+            p.velocity = nu::Vec3{0.0f, 3.0f + 2.0f * (unit(rng_) + 1.0f), 0.0f} + wave.dir * (2.0f + unit(rng_)) +
+                         side * unit(rng_);
+            p.lifetime = 0.45f + 0.2f * unit(rng_);
+            p.scale = 0.07f + 0.03f * unit(rng_);
+            impactParticles_.push_back(p);
+        }
+        while (wave.nextMark <= wave.front) {
+            const nu::Vec3 at = wave.origin + wave.dir * wave.nextMark + side * (0.6f * unit(rng_));
+            addScorchMark({at.x, terrain_.surfaceHeight(at), at.z}, 0.55f + 0.2f * (unit(rng_) + 1.0f));
+            if (hasSkill(SkillFlag::MoltenWake)) {
+                // A row of molten patches across the wave's width: burn and slow like the scorch trail.
+                const float markHalf = waveHalfWidth((wave.nextMark + kLavaWaveStart) / std::max(0.5f, w.range),
+                                                     w.startWidth, w.endWidth);
+                const float r = tuning_.abilities.scorch.radius;
+                const int count = std::max(1, static_cast<int>(std::ceil(2.0f * markHalf / (1.6f * r))));
+                for (int k = 0; k < count; ++k) {
+                    const float off = count == 1 ? 0.0f
+                                                 : -markHalf + r * 0.8f +
+                                                       (2.0f * markHalf - 1.6f * r) * static_cast<float>(k) /
+                                                           static_cast<float>(count - 1);
+                    const nu::Vec3 p = wave.origin + wave.dir * wave.nextMark + side * off;
+                    layScorch(p, tuning_.skills.moltenWake.duration, true);
+                }
+            }
+            wave.nextMark += 1.2f;
+        }
+
+        for (size_t i = 0; i < enemies_.size(); ++i) {
+            Enemy& enemy = enemies_[i];
+            if (!enemy.alive || enemy.riseTimer > 0.0f ||
+                std::find(wave.hit.begin(), wave.hit.end(), i) != wave.hit.end()) {
+                continue;
+            }
+            const EnemyArchetype& arch = archetype(enemy);
+            if (!waveSweepHits(wave.origin, wave.dir, front0, wave.front, half, enemy.position, arch.bodyRadius)) {
+                continue;
+            }
+            // Only what stands on the wave's level (not up on a terrace beside it).
+            const float along = std::clamp(glm::dot(enemy.position - wave.origin, wave.dir), 0.0f, wave.reach);
+            const float ground = terrain_.surfaceHeight(wave.origin + wave.dir * along);
+            if (std::abs(enemy.position.y - ground) > kReachHeight) {
+                continue;
+            }
+            wave.hit.push_back(i);
+            damageEnemy(enemy, w.damage, enemy.position + nu::Vec3{0.0f, 1.2f, 0.0f}, wave.burns);
+            if (!wave.felt) {
+                wave.felt = true;
+                triggerHitFeel(true);
+                sounds_.playAt(Sfx::SlashHit, enemy.position + nu::Vec3{0.0f, 1.0f, 0.0f});
+            }
+            bool broke = false;
+            if (enemy.alive) {
+                broke = staggerEnemy(enemy, w.stagger);
+                moveEnemy(enemy, wave.dir * w.knockback);
+            }
+            NU_GAME_INFO("Lava wave hit {} for {} (HP {:.0f}{})", arch.name, w.damage, enemy.hp,
+                         broke ? ", broke its attack" : "");
+        }
+    }
+    lavaWaves_.erase(std::remove_if(lavaWaves_.begin(), lavaWaves_.end(),
+                                    [](const LavaWave& wave) { return wave.settled >= kLavaWaveCool; }),
+                     lavaWaves_.end());
+}
+
+bool GameApp::staggerEnemy(Enemy& enemy, float seconds) {
+    const bool interrupted = enemy.windingUp || enemy.ai == EnemyAiState::Lunge;
+    enemy.windingUp = false;
+    enemy.windupTimer = 0.0f;
+    enemy.windupFlashTimer = 0.0f;
+    enemy.attackCooldown = std::max(enemy.attackCooldown, seconds);
+    if (archetype(enemy).attack == EnemyAttack::MeleeLunge) {
+        enemy.ai = EnemyAiState::Recover; // knocked off its feet: stands still, then chases again
+        enemy.recoverTimer = std::max(enemy.recoverTimer, seconds);
+    }
+    return interrupted;
+}
+
+void GameApp::tryDash() {
+    if (player_.dashCooldown > 0.0f) {
+        return;
+    }
+    const DashTuning& d = tuning_.abilities.dash;
+    player_.dashCooldown = d.cooldown;
+
+    // A sprint, not a blink (PLAYTEST #13): updateDash drives him for d.duration seconds. He
+    // starts toward his aim (or, with Directional Dash, the way he is moving) and can steer.
+    const nu::Vec3 start = character().position();
+    player_.dashDir = hasSkill(SkillFlag::DirectionalDash) ? playerFlatMoveDir() : playerFlatForward();
+    player_.dashHits.clear();
+    player_.dashTimer = std::max(0.05f, d.duration);
+    player_.dashStart = start;
+    player_.dashLastPos = start;
+    player_.dashExpected = 0.0f;
+    player_.dashBlockedTicks = 0;
+    player_.dashScorchDistance = 0.0f;
+    layScorch(start);
+    sounds_.play(Sfx::Dash);
+    playerAnim_.trigger(PlayerAction::Dash, player_.dashDir, player_.dashTimer);
+
+    if (hasSkill(SkillFlag::Momentum)) {
+        player_.dashSpeedTimer = d.speedBuffDuration;
+    }
+}
+
+void GameApp::updateCinderRush() {
+    const CinderRushTuning& c = tuning_.skills.cinderRush;
+    const nu::Vec3 pos = character().position();
+    const float feet = pos.y - kPlayerFootOffset;
+    for (size_t i = 0; i < enemies_.size(); ++i) {
+        Enemy& enemy = enemies_[i];
+        if (!enemy.alive || enemy.riseTimer > 0.0f ||
+            std::find(player_.dashHits.begin(), player_.dashHits.end(), i) != player_.dashHits.end()) {
+            continue;
+        }
+        const EnemyArchetype& arch = archetype(enemy);
+        if (flatDistance(pos, enemy.position) > kPlayerCapsuleRadius + arch.bodyRadius + c.reach ||
+            std::abs(enemy.position.y - feet) > kReachHeight) {
+            continue;
+        }
+        player_.dashHits.push_back(i);
+        damageEnemy(enemy, tuning_.player.fireball.damage * c.damageMul, enemy.position + nu::Vec3{0.0f, 1.0f, 0.0f});
+        bool broke = false;
+        if (enemy.alive) {
+            broke = staggerEnemy(enemy, c.stagger);
+        }
+        triggerHitFeel(true);
+        sounds_.playAt(Sfx::SlashHit, enemy.position + nu::Vec3{0.0f, 1.0f, 0.0f});
+        NU_GAME_INFO("Cinder Rush hit {} (HP {:.0f}{})", arch.name, enemy.hp, broke ? ", broke its attack" : "");
+    }
+}
+
+float GameApp::dashSpeedNow() const {
+    const DashTuning& d = tuning_.abilities.dash;
+    const float progress = 1.0f - player_.dashTimer / std::max(0.05f, d.duration);
+    constexpr float kEaseFrom = 0.7f;
+    const float ease = std::clamp((progress - kEaseFrom) / (1.0f - kEaseFrom), 0.0f, 1.0f);
+    return d.speed + (kPlayerRunSpeed - d.speed) * ease;
+}
+
+void GameApp::layScorch(const nu::Vec3& at, float duration, bool molten) {
+    ScorchZone zone;
+    zone.position = at;
+    zone.position.y = terrain_.surfaceHeight(at) + 0.02f;
+    zone.radius = tuning_.abilities.scorch.radius;
+    zone.duration = duration >= 0.0f ? duration : tuning_.abilities.scorch.duration;
+    zone.remaining = zone.duration;
+    zone.molten = molten;
+    scorchZones_.push_back(zone);
+}
+
+void GameApp::endDash(const char* why) {
+    const nu::Vec3 pos = character().position();
+    NU_GAME_INFO("Dash ended ({}) after {:.1f} m", why,
+                 glm::length(nu::Vec2{pos.x - player_.dashStart.x, pos.z - player_.dashStart.z}));
+    player_.dashTimer = 0.0f;
+    player_.dashBlockedTicks = 0;
+    moveOverride_.reset();
+}
+
+void GameApp::updateDash(float dt) {
+    if (!dashActive()) {
+        moveOverride_.reset();
+        return;
+    }
+    const DashTuning& d = tuning_.abilities.dash;
+    const nu::Vec3 pos = character().position();
+    const float moved = glm::length(nu::Vec2{pos.x - player_.dashLastPos.x, pos.z - player_.dashLastPos.z});
+
+    // A wall (or a column) stopped him: he covered far less than the dash should have.
+    if (player_.dashExpected > 0.0f && moved < 0.35f * player_.dashExpected) {
+        if (++player_.dashBlockedTicks >= 2) {
+            endDash("blocked");
+            return;
+        }
+    } else {
+        player_.dashBlockedTicks = 0;
+    }
+
+    if (hasSkill(SkillFlag::CinderRush)) {
+        updateCinderRush();
+    }
+
+    // Scorch where he passed (PLAYTEST #13 keeps the trail), embers at his heels.
+    constexpr float kScorchSpacing = 0.8f;
+    player_.dashScorchDistance += moved;
+    if (player_.dashScorchDistance >= kScorchSpacing) {
+        player_.dashScorchDistance -= kScorchSpacing;
+        layScorch(pos);
+    }
+    std::uniform_real_distribution<float> unit(-1.0f, 1.0f);
+    const nu::Vec3 feet = pos - nu::Vec3{0.0f, kPlayerFootOffset - 0.15f, 0.0f};
+    for (int i = 0; i < 2; ++i) {
+        TrailParticle p;
+        p.position = feet + nu::Vec3{unit(rng_) * 0.35f, 0.2f + 0.3f * (unit(rng_) + 1.0f), unit(rng_) * 0.35f};
+        p.lifetime = 0.35f + 0.15f * unit(rng_);
+        p.scale = 0.1f + 0.04f * unit(rng_);
+        trailParticles_.push_back(p);
+    }
+
+    player_.dashTimer = std::max(0.0f, player_.dashTimer - dt);
+    if (player_.dashTimer <= 0.0f) {
+        endDash("done");
+        return;
+    }
+
+    // Steer: toward the move keys if held, else toward where the camera looks; capped turn rate.
+    const bool steering = glm::length(input().moveAxis()) >= 0.15f;
+    nu::Vec3 want = steering ? playerFlatMoveDir() : playerFlatForward();
+    if (devSteer_ != 0.0f) { // `--autoability dashleft / dashright`
+        const nu::Vec3 fwd = playerFlatForward();
+        want = glm::normalize(fwd + devSteer_ * glm::normalize(glm::cross(fwd, nu::Vec3{0.0f, 1.0f, 0.0f})));
+    }
+    player_.dashDir = rotateToward(player_.dashDir, want, glm::radians(d.turnRate) * dt);
+
+    // Stop at the shore (Inkin) or the cliff instead of running off the island.
+    const nu::Vec3 ahead = pos + player_.dashDir * 0.6f;
+    if (!arena_.island.walkable({ahead.x, ahead.z}, 0.5f, exitOpen())) {
+        endDash("shore");
+        return;
+    }
+
+    moveOverride_ = player_.dashDir;
+    player_.dashLastPos = pos;
+    player_.dashExpected = dashSpeedNow() * dt;
+}
+
+void GameApp::tryBarrier() {
+    if (player_.barrierCooldown > 0.0f || barrierActive()) {
+        return;
+    }
+    player_.barrierCooldown = tuning_.abilities.barrier.cooldown;
+    player_.barrierTimer = tuning_.abilities.barrier.duration;
+    player_.barrierHp = run_.maxHp * tuning_.abilities.barrier.absorbFraction;
+    sounds_.play(Sfx::BarrierUp);
+    playerAnim_.trigger(PlayerAction::Barrier);
+}
+
+void GameApp::tryUltimate() {
+    if (player_.ultCooldown > 0.0f || ultActive()) {
+        return;
+    }
+    player_.ultCooldown = tuning_.abilities.ultimate.cooldown;
+    player_.ultTimer = tuning_.abilities.ultimate.duration;
+    NU_GAME_INFO("Ultimate started");
+    sounds_.play(Sfx::UltStart);
+    playerAnim_.trigger(PlayerAction::Ult);
+    player_.reloading = false;
+    player_.reloadTimer = 0.0f;
+    player_.shotsInClip = 0;
+}
+
+void GameApp::tryReload() {
+    if (player_.reloading || player_.shotsInClip <= 0) {
+        return;
+    }
+    player_.reloading = true;
+    player_.reloadTimer = currentReloadDuration();
+    player_.shotsInClip = 0;
+    sounds_.play(Sfx::Reload);
+    playerAnim_.trigger(PlayerAction::Reload, nu::Vec3{0.0f}, player_.reloadTimer);
+}
+
+void GameApp::onBarrierExpired() {
+    if (hasSkill(SkillFlag::BarrierReload)) {
+        player_.reloading = false;
+        player_.reloadTimer = 0.0f;
+        player_.shotsInClip = 0;
+    }
+    if (hasSkill(SkillFlag::BarrierNova)) {
+        triggerBarrierNova();
+    }
+}
+
+void GameApp::triggerBarrierNova() {
+    const nu::Vec3 origin = character().position();
+    for (Enemy& imp : enemies_) {
+        if (!imp.alive || imp.riseTimer > 0.0f) {
+            continue;
+        }
+        if (flatDistance(origin, imp.position) > tuning_.abilities.barrier.novaRadius ||
+            std::abs(imp.position.y - (origin.y - kPlayerFootOffset)) > kReachHeight) {
+            continue;
+        }
+        const nu::Vec3 push = flatDir(origin, imp.position);
+        damageEnemy(imp, tuning_.abilities.barrier.novaDamage, imp.position + nu::Vec3{0.0f, 1.0f, 0.0f}, false);
+        if (imp.alive) {
+            moveEnemy(imp, push * tuning_.abilities.barrier.novaKnockback);
+        }
+    }
+    triggerHitFeel(true);
+    sounds_.play(Sfx::BarrierNova);
+}
+
+void GameApp::runDevAbilityPlan(float dt) {
+    if (devAbilityPlan_.empty()) {
+        return;
+    }
+    devPlayTime_ += dt;
+    if (!dashActive()) {
+        devSteer_ = 0.0f;
+    }
+    for (auto it = devAbilityPlan_.begin(); it != devAbilityPlan_.end();) {
+        if (it->at > devPlayTime_) {
+            ++it;
+            continue;
+        }
+        NU_GAME_INFO("autoability: {} at {:.2f}s", it->ability, devPlayTime_);
+        if (it->ability == "q") {
+            tryLavaWave();
+        } else if (it->ability == "dash" || it->ability == "dashleft" || it->ability == "dashright") {
+            tryDash();
+            devSteer_ = it->ability == "dashleft" ? -1.0f : it->ability == "dashright" ? 1.0f : 0.0f;
+        } else if (it->ability == "barrier") {
+            tryBarrier();
+        } else if (it->ability == "ult") {
+            tryUltimate();
+        }
+        it = devAbilityPlan_.erase(it);
+    }
+}
+
+void GameApp::updateCombat(float dt) {
+    if (player_.fireCooldown > 0.0f) {
+        player_.fireCooldown = std::max(0.0f, player_.fireCooldown - dt);
+    }
+    // Lava wave charges recharge one at a time (Twin Flow holds two).
+    if (player_.waveCharges >= waveMaxCharges()) {
+        player_.meleeCooldown = 0.0f;
+    } else {
+        if (player_.meleeCooldown <= 0.0f) {
+            player_.meleeCooldown = tuning_.abilities.lavaWave.cooldown;
+        }
+        player_.meleeCooldown = std::max(0.0f, player_.meleeCooldown - dt);
+        if (player_.meleeCooldown <= 0.0f) {
+            ++player_.waveCharges;
+            player_.meleeCooldown = player_.waveCharges < waveMaxCharges() ? tuning_.abilities.lavaWave.cooldown : 0.0f;
+        }
+    }
+    if (player_.dashCooldown > 0.0f) {
+        player_.dashCooldown = std::max(0.0f, player_.dashCooldown - dt);
+    }
+    if (player_.barrierCooldown > 0.0f) {
+        player_.barrierCooldown = std::max(0.0f, player_.barrierCooldown - dt);
+    }
+    if (player_.ultCooldown > 0.0f) {
+        player_.ultCooldown = std::max(0.0f, player_.ultCooldown - dt);
+    }
+    if (player_.dashSpeedTimer > 0.0f) {
+        player_.dashSpeedTimer = std::max(0.0f, player_.dashSpeedTimer - dt);
+    }
+    if (player_.barrierTimer > 0.0f) {
+        const bool wasActive = barrierActive();
+        player_.barrierTimer = std::max(0.0f, player_.barrierTimer - dt);
+        if (wasActive && (player_.barrierTimer <= 0.0f || player_.barrierHp <= 0.0f)) {
+            sounds_.play(Sfx::BarrierBreak, player_.barrierHp <= 0.0f ? 1.0f : 0.45f); // softer when it just runs out
+            player_.barrierTimer = 0.0f;
+            player_.barrierHp = 0.0f;
+            onBarrierExpired();
+        }
+    }
+    if (player_.ultTimer > 0.0f) {
+        player_.ultTimer = std::max(0.0f, player_.ultTimer - dt);
+    }
+    if (player_.damageFlash > 0.0f) {
+        player_.damageFlash = std::max(0.0f, player_.damageFlash - dt);
+    }
+    hurtSoundCooldown_ = std::max(0.0f, hurtSoundCooldown_ - dt);
+
+    if (player_.reloading) {
+        player_.reloadTimer -= dt;
+        if (player_.reloadTimer <= 0.0f) {
+            player_.reloading = false;
+            player_.reloadTimer = 0.0f;
+            sounds_.play(Sfx::ReloadDone);
+        }
+    }
+
+    if (freeCameraMode_) {
+        return;
+    }
+
+    if (abilityInputLockout_ > 0.0f) {
+        abilityInputLockout_ = std::max(0.0f, abilityInputLockout_ - dt);
+        return;
+    }
+    if (requireFireRelease_ && !actionDown(Action::Fire)) {
+        requireFireRelease_ = false;
+    }
+    devAutoFire_ = std::max(0.0f, devAutoFire_ - dt);
+    runDevAbilityPlan(dt);
+    if ((actionDown(Action::Fire) || devAutoFire_ > 0.0f) && !requireFireRelease_) {
+        tryFireProjectile();
+    }
+    if (consumeActionPressed(Action::Fire) && player_.reloading) {
+        sounds_.play(Sfx::EmptyClick);
+    }
+    if (consumeActionPressed(Action::Melee)) {
+        tryLavaWave();
+    }
+    if (consumeActionPressed(Action::Dash)) {
+        tryDash();
+    }
+    if (consumeActionPressed(Action::Barrier)) {
+        tryBarrier();
+    }
+    if (consumeActionPressed(Action::Ultimate)) {
+        tryUltimate();
+    }
+    if (consumeActionPressed(Action::Reload)) {
+        tryReload();
+    }
+}
+
+} // namespace nine

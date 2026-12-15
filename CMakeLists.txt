@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.28)
 
 project(NineUnder
-    VERSION 0.6.0
+    VERSION 0.12.0
     DESCRIPTION "Nine Under — 3D action-roguelite"
     LANGUAGES CXX C
 )
@@ -60,6 +60,7 @@ find_package(meshoptimizer CONFIG REQUIRED)
 find_package(Jolt CONFIG REQUIRED)
 find_package(imgui CONFIG REQUIRED)
 find_package(spdlog CONFIG REQUIRED)
+find_package(nlohmann_json CONFIG REQUIRED) # game data files (tuning.json)
 
 # miniaudio is header-only in current vcpkg (no CONFIG package)
 find_path(MINIAUDIO_INCLUDE_DIRS "miniaudio.h" REQUIRED)

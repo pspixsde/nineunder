@@ -3,6 +3,7 @@
 #include "map_data.hpp"
 #include "arena_dressing.hpp"
 #include "procgen.hpp"
+#include "surface.hpp"
 
 #include "nu/core/log.hpp"
 
@@ -18,31 +19,10 @@ using procgen::range;
 using procgen::trs;
 
 constexpr float kPi = 3.14159265f;
-constexpr int kOutlinePoints = 96;
-constexpr int kGroundRings = 10;
-constexpr float kRadiusX = 21.0f;
-constexpr float kRadiusZ = 23.5f;
+constexpr int kOutlinePoints = 128;
 
 [[nodiscard]] nu::Vec3 lerp3(const nu::Vec3& a, const nu::Vec3& b, float t) {
     return a + (b - a) * std::clamp(t, 0.0f, 1.0f);
-}
-
-[[nodiscard]] float smooth(float e0, float e1, float x) {
-    const float t = std::clamp((x - e0) / (e1 - e0), 0.0f, 1.0f);
-    return t * t * (3.0f - 2.0f * t);
-}
-
-/// Ash ground colour: scorched patches, pale dust, ink-stained toward the southern shore.
-[[nodiscard]] nu::Vec3 groundColor(float x, float z) {
-    const int cell = static_cast<int>(std::floor(x * 1.7f)) * 7919 + static_cast<int>(std::floor(z * 1.7f));
-    const float n = 0.5f + 0.25f * std::sin(x * 0.31f + z * 0.17f) + 0.2f * std::sin(x * 0.11f - z * 0.29f + 1.3f) +
-                    0.15f * (hash01(cell, 3) - 0.5f);
-    const nu::Vec3 scorched{0.07f, 0.072f, 0.075f}; // wet dark stone
-    const nu::Vec3 ash{0.15f, 0.155f, 0.155f};
-    const nu::Vec3 dust{0.22f, 0.22f, 0.21f};
-    nu::Vec3 c = lerp3(scorched, ash, smooth(0.25f, 0.5f, n));
-    c = lerp3(c, dust, smooth(0.72f, 0.95f, n));
-    return lerp3(c, nu::Vec3{0.05f, 0.055f, 0.06f}, smooth(15.0f, 23.0f, z)); // ink-wet toward the shore
 }
 
 [[nodiscard]] float distanceToSegment(nu::Vec2 p, nu::Vec2 a, nu::Vec2 b) {
@@ -50,18 +30,6 @@ constexpr float kRadiusZ = 23.5f;
     const float len2 = glm::dot(ab, ab);
     const float t = len2 > 1.0e-6f ? std::clamp(glm::dot(p - a, ab) / len2, 0.0f, 1.0f) : 0.0f;
     return glm::length(p - (a + ab * t));
-}
-
-/// Appends a triangle wound counter-clockwise as seen from the `outward` side.
-void addTri(const std::vector<nu::Vertex>& v, std::vector<uint32_t>& idx, uint32_t a, uint32_t b, uint32_t c,
-            const nu::Vec3& outward) {
-    const nu::Vec3 face = glm::cross(v[b].position - v[a].position, v[c].position - v[a].position);
-    if (glm::dot(face, outward) < 0.0f) {
-        std::swap(b, c);
-    }
-    idx.push_back(a);
-    idx.push_back(b);
-    idx.push_back(c);
 }
 
 nu::DrawItem box(const nu::GpuMesh& cube, const nu::Vec3& center, float yaw, const nu::Vec3& size, const nu::Vec3& color,
@@ -79,11 +47,13 @@ nu::DrawItem box(const nu::GpuMesh& cube, const nu::Vec3& center, float yaw, con
 struct ScaledPhysics {
     nu::PhysicsWorld& world;
     float s;
-    void addBox(const nu::Vec3& half, const nu::Vec3& at, bool isStatic) { world.addBox(half * s, at * s, isStatic); }
-    void addBox(const nu::Vec3& half, const nu::Vec3& at, const nu::Quat& q, bool isStatic) {
-        world.addBox(half * s, at * s, q, isStatic);
+    Surface surface = Surface::Stone; ///< Given to the bodies added next.
+    void addBox(const nu::Vec3& half, const nu::Vec3& at, bool isStatic) {
+        world.setUserData(world.addBox(half * s, at * s, isStatic), surfaceUserData(surface));
     }
-    void addPlane(const nu::Vec3& at, float size) { world.addPlane(at * s, size * s); }
+    void addBox(const nu::Vec3& half, const nu::Vec3& at, const nu::Quat& q, bool isStatic) {
+        world.setUserData(world.addBox(half * s, at * s, q, isStatic), surfaceUserData(surface));
+    }
 };
 
 void scaleArena(ArenaGreybox& arena, float s) {
@@ -110,6 +80,27 @@ void scaleArena(ArenaGreybox& arena, float s) {
 }
 
 } // namespace
+
+void IslandShape::bounds(nu::Vec2& outMin, nu::Vec2& outMax) const {
+    outMin = nu::Vec2{1.0e9f};
+    outMax = nu::Vec2{-1.0e9f};
+    for (const nu::Vec2& o : outline) {
+        outMin = glm::min(outMin, o);
+        outMax = glm::max(outMax, o);
+    }
+}
+
+IslandShape IslandShape::scaled(float s) const {
+    IslandShape out = *this;
+    for (nu::Vec2& o : out.outline) {
+        o *= s;
+    }
+    out.center *= s;
+    out.wallZ *= s;
+    out.pathMin *= s;
+    out.pathMax *= s;
+    return out;
+}
 
 bool IslandShape::walkable(nu::Vec2 p, float margin, bool includePath) const {
     if (includePath && p.x >= pathMin.x + margin && p.x <= pathMax.x - margin && p.y >= pathMin.y + margin &&
@@ -173,56 +164,10 @@ ArenaGreybox buildArenaOneGreybox(nu::MeshFactory& meshes, nu::PhysicsWorld& phy
         const float a = static_cast<float>(i) / static_cast<float>(kOutlinePoints) * 2.0f * kPi;
         const float r = 1.0f + 0.05f * std::sin(3.0f * a + 0.7f) + 0.035f * std::sin(7.0f * a + 2.1f) +
                         0.04f * (hash01(i, 11) - 0.5f);
-        const float x = island.center.x + std::cos(a) * kRadiusX * r;
-        const float z = std::max(wallZ, island.center.y + std::sin(a) * kRadiusZ * r);
+        const float x = island.center.x + std::cos(a) * kIslandRadiusX * r;
+        const float z = std::max(wallZ, island.center.y + std::sin(a) * kIslandRadiusZ * r);
         island.outline.emplace_back(x, z);
     }
-
-    // ---- Island mesh: ground rings + cliff skirt into the mist --------------------------------
-    std::vector<nu::Vertex> verts;
-    std::vector<uint32_t> idx;
-    const nu::Vec3 up{0.0f, 1.0f, 0.0f};
-    const auto groundVertex = [&](float x, float z, float edge) {
-        nu::Vertex v{};
-        v.position = {x, 0.0f, z};
-        v.normal = up;
-        v.uv = {x * 0.25f, z * 0.25f};
-        const nu::Vec3 c = groundColor(x, z) * (1.0f - 0.3f * smooth(0.85f, 1.0f, edge));
-        v.color = {c, 1.0f};
-        verts.push_back(v);
-    };
-    groundVertex(island.center.x, island.center.y, 0.0f);
-    for (int k = 1; k <= kGroundRings; ++k) {
-        const float t = static_cast<float>(k) / static_cast<float>(kGroundRings);
-        for (const nu::Vec2& o : island.outline) {
-            const nu::Vec2 p = island.center + (o - island.center) * t;
-            groundVertex(p.x, p.y, t);
-        }
-    }
-    const auto ringIndex = [](int ring, int i) {
-        return static_cast<uint32_t>(1 + (ring - 1) * kOutlinePoints + ((i + kOutlinePoints) % kOutlinePoints));
-    };
-    for (int i = 0; i < kOutlinePoints; ++i) {
-        addTri(verts, idx, 0, ringIndex(1, i), ringIndex(1, i + 1), up);
-    }
-    for (int k = 1; k < kGroundRings; ++k) {
-        for (int i = 0; i < kOutlinePoints; ++i) {
-            addTri(verts, idx, ringIndex(k, i), ringIndex(k + 1, i), ringIndex(k + 1, i + 1), up);
-            addTri(verts, idx, ringIndex(k, i), ringIndex(k + 1, i + 1), ringIndex(k, i + 1), up);
-        }
-    }
-
-    meshesOut.island = meshes.create(verts, idx);
-
-    nu::DrawItem ground;
-    ground.mesh = &meshesOut.island;
-    ground.material.baseColor = {1.0f, 1.0f, 1.0f, 1.0f};
-    ground.material.roughness = 0.95f;
-    ground.castShadow = false;
-    arena.draws.push_back(ground);
-
-    // Physics floor (walls of colliders keep the player on the island).
-    phys.addPlane({0.0f, 0.0f, -2.0f}, 80.0f);
 
     // ---- Edge: invisible fence + broken rubble ---------------------------------------------
     for (int i = 0; i < kOutlinePoints; ++i) {
@@ -244,7 +189,9 @@ ArenaGreybox buildArenaOneGreybox(nu::MeshFactory& meshes, nu::PhysicsWorld& phy
         }
         const nu::Vec2 c = mid + n * 0.3f;
         const float yaw = std::atan2(-d.y, d.x);
+        phys.surface = Surface::Invisible;
         phys.addBox({len * 0.5f + 0.15f, 2.0f, 0.3f}, {c.x, 2.0f, c.y}, procgen::yawQuat(yaw), true);
+        phys.surface = Surface::Stone;
 
         const bool atSteps = std::abs(a.x) < 5.5f && a.y > island.center.y; // keep the landing clear
         if (i % 2 == 0 && !atSteps) {
@@ -257,54 +204,24 @@ ArenaGreybox buildArenaOneGreybox(nu::MeshFactory& meshes, nu::PhysicsWorld& phy
         }
     }
 
-    // ---- Ink veins seeping in from the shore, and scattered pebbles --------------------------
-    for (int v = 0; v < 8; ++v) {
-        const int start = (kOutlinePoints / 8) + static_cast<int>(hash01(v, 41) * (kOutlinePoints / 3));
-        nu::Vec2 p = island.outline[static_cast<size_t>(start % kOutlinePoints)];
-        nu::Vec2 dir = glm::normalize(island.center - p);
-        float ang = std::atan2(dir.y, dir.x);
-        for (int s = 0; s < 7; ++s) {
-            ang += (hash01(v * 16 + s, 42) - 0.5f) * 1.1f;
-            const float len = range(v * 16 + s, 43, 1.1f, 2.2f);
-            const nu::Vec2 q = p + nu::Vec2{std::cos(ang), std::sin(ang)} * len;
-            const nu::Vec2 m = (p + q) * 0.5f;
-            const float width = range(v * 16 + s, 44, 0.08f, 0.16f) * (1.0f - static_cast<float>(s) * 0.09f);
-            nu::DrawItem vein = box(cube, {m.x, 0.012f, m.y}, std::atan2(-(q.y - p.y), q.x - p.x),
-                                    {len + width, 0.02f, width}, {0.012f, 0.013f, 0.016f}, 0.12f);
-            vein.material.emissive = {0.0f, 0.0f, 0.0f, 1.0f}; // a wet seep: dark, glossy, unlit
-            vein.castShadow = false;
-            arena.draws.push_back(vein);
-            p = q;
-        }
-    }
-    for (int k = 0; k < 60; ++k) {
-        const nu::Vec2 p{range(k, 51, -18.0f, 18.0f), range(k, 52, -17.0f, 22.0f)};
-        const bool spawnLane = std::abs(p.x) < 4.0f && p.y > 16.0f; // the opening camera sits here
-        if (spawnLane || !island.walkable(p, 1.0f, false)) {
-            continue;
-        }
-        const float s = range(k, 53, 0.08f, 0.28f);
-        const float tone = range(k, 54, 0.09f, 0.2f);
-        nu::DrawItem pebble = box(cube, {p.x, s * 0.35f, p.y}, range(k, 55, 0.0f, kPi), {s, s * 0.7f, s * 1.2f},
-                                  {tone, tone * 0.95f, tone * 0.92f});
-        pebble.castShadow = false;
-        arena.draws.push_back(pebble);
-    }
-
     // ---- Wall toward Sun-Glint Vale: cobble, brick and bone, barred windows ------------------
     const float wallFace = wallZ - 0.35f; // wall centre line
     const nu::Vec3 stone{0.24f, 0.22f, 0.21f};
     const nu::Vec3 bone{0.42f, 0.38f, 0.31f};
+    // Where the wall meets the island's edge (the ellipse at the wall line).
+    const float wallRel = (wallZ - island.center.y) / kIslandRadiusZ;
+    const float islandHalfSpan = kIslandRadiusX * std::sqrt(std::max(0.0f, 1.0f - wallRel * wallRel));
     // The wall runs on past the island in both directions until the mist takes it.
-    for (int i = -44; i <= 44; ++i) {
+    for (int i = -54; i <= 54; ++i) {
         if (std::abs(i) <= 1) {
             continue; // gate opening
         }
         const float x = static_cast<float>(i) * 1.45f;
         const float h = range(i + 60, 61, 6.0f, 7.6f);
-        const float base = std::abs(i) > 11 ? -4.0f : 0.0f; // beyond the island the ground falls and rises
+        const bool beyond = std::abs(x) > islandHalfSpan + 2.0f;
+        const float base = beyond ? -4.0f : 0.0f; // beyond the island the ground falls and rises
         const nu::Vec3 tint = lerp3(stone, bone, hash01(i + 60, 62) < 0.3f ? 0.6f : range(i + 60, 63, 0.0f, 0.2f));
-        const bool window = i == -8 || i == -5 || i == 5 || i == 8 || (std::abs(i) > 11 && std::abs(i) % 5 == 0);
+        const bool window = i == -8 || i == -5 || i == 5 || i == 8 || (beyond && std::abs(i) % 5 == 0);
         if (window) {
             constexpr float kSill = 2.0f;
             constexpr float kLintel = 3.4f;
@@ -339,8 +256,9 @@ ArenaGreybox buildArenaOneGreybox(nu::MeshFactory& meshes, nu::PhysicsWorld& phy
             phys.addBox({0.55f, (h + 0.6f) * 0.5f, 0.55f}, {x, (h + 0.6f) * 0.5f, wallFace + 0.45f}, true);
         }
     }
-    phys.addBox({7.4f, 3.5f, 0.35f}, {-2.2f - 7.4f, 3.5f, wallFace}, true);
-    phys.addBox({7.4f, 3.5f, 0.35f}, {2.2f + 7.4f, 3.5f, wallFace}, true);
+    const float wallHalf = (islandHalfSpan + 3.0f - 2.2f) * 0.5f; // from the gate posts past the island edge
+    phys.addBox({wallHalf, 3.5f, 0.35f}, {-2.2f - wallHalf, 3.5f, wallFace}, true);
+    phys.addBox({wallHalf, 3.5f, 0.35f}, {2.2f + wallHalf, 3.5f, wallFace}, true);
     arena.lights.push_back({{-9.5f, 2.7f, wallZ + 1.2f}, 7.0f, {1.0f, 0.9f, 0.55f}, 2.2f});
     arena.lights.push_back({{9.5f, 2.7f, wallZ + 1.2f}, 7.0f, {1.0f, 0.9f, 0.55f}, 2.2f});
 
@@ -378,6 +296,7 @@ ArenaGreybox buildArenaOneGreybox(nu::MeshFactory& meshes, nu::PhysicsWorld& phy
     const float pathLen = wallZ - island.pathMin.y;
     arena.draws.push_back(box(cube, {0.0f, -0.25f, (wallZ + island.pathMin.y) * 0.5f}, 0.0f,
                               {island.pathMax.x * 2.0f + 0.4f, 0.5f, pathLen + 1.0f}, {0.12f, 0.11f, 0.12f}));
+    phys.surface = Surface::Invisible; // the path's edges and its end hold him in, nothing else
     for (int side = -1; side <= 1; side += 2) {
         const float x = static_cast<float>(side) * (island.pathMax.x + 0.35f);
         phys.addBox({0.25f, 1.5f, pathLen * 0.5f + 0.5f}, {x, 1.5f, (wallZ + island.pathMin.y) * 0.5f}, true);
@@ -389,6 +308,7 @@ ArenaGreybox buildArenaOneGreybox(nu::MeshFactory& meshes, nu::PhysicsWorld& phy
         }
     }
     phys.addBox({2.6f, 2.0f, 0.3f}, {0.0f, 2.0f, island.pathMin.y - 0.4f}, true);
+    phys.surface = Surface::Stone;
     nu::DrawItem inkFall = box(cube, {0.0f, -4.0f, island.pathMin.y - 1.0f}, 0.0f, {9.0f, 14.0f, 0.4f},
                                {0.01f, 0.011f, 0.014f}, 0.1f);
     inkFall.material.emissive = {0.01f, 0.012f, 0.016f, 1.0f};
@@ -415,15 +335,13 @@ ArenaGreybox buildArenaOneGreybox(nu::MeshFactory& meshes, nu::PhysicsWorld& phy
         MeshBuilder outskirts;
         buildOutskirts(outskirts, island);
         merged(outskirts, meshesOut.outskirts, 0.95f, 0.0f, false);
-        MeshBuilder paving;
-        buildPaving(paving, island);
-        merged(paving, meshesOut.paving, 0.55f, 0.0f, false); // damp stone
-        MeshBuilder puddles;
-        buildPuddles(puddles, island);
-        merged(puddles, meshesOut.puddles, 0.05f, 0.7f, false);
-        if (!puddles.empty()) {
-            arena.draws.back().material.mapFlags = nu::kMapWater;
+        // Shots that fly past the edge land on the outskirts instead of passing through the hills.
+        std::vector<nu::Vec3> collision;
+        collision.reserve(outskirts.verts.size());
+        for (const nu::Vertex& v : outskirts.verts) {
+            collision.push_back(v.position * kArenaScaleV2);
         }
+        physics.setUserData(physics.addMesh(collision, outskirts.indices), surfaceUserData(Surface::Stone));
         MeshBuilder shoreRock;
         MeshBuilder shoreTimber;
         buildShore(shoreRock, shoreTimber, island);
@@ -433,13 +351,34 @@ ArenaGreybox buildArenaOneGreybox(nu::MeshFactory& meshes, nu::PhysicsWorld& phy
         buildDistantRuins(ruins, island);
         merged(ruins, meshesOut.distant, 0.9f, 0.0f, false);
     }
-    // Inkin: one still, black sheet to the horizon (the land above it hides it inland).
-    nu::DrawItem river = box(cube, {0.0f, kInkWaterLevel - 0.2f, 40.0f}, 0.0f, {700.0f, 0.4f, 700.0f},
-                             {0.006f, 0.007f, 0.009f}, 0.05f);
-    river.material.metallic = 0.6f;
-    river.material.mapFlags = nu::kMapWater;
-    river.castShadow = false;
-    arena.draws.push_back(river);
+    // Inkin: one still, black sheet to the horizon. It starts at the island's edge (the land
+    // above it hides it inland), so it never fills a sunken court.
+    {
+        MeshBuilder inkin;
+        const nu::Vec3 ink{0.006f, 0.007f, 0.009f};
+        const size_t n = island.outline.size();
+        for (size_t i = 0; i < n; ++i) {
+            const nu::Vec2 a = island.outline[i];
+            const nu::Vec2 b = island.outline[(i + 1) % n];
+            const nu::Vec2 farA = island.center + glm::normalize(a - island.center) * 330.0f;
+            const nu::Vec2 farB = island.center + glm::normalize(b - island.center) * 330.0f;
+            const float y = kInkWaterLevel;
+            inkin.quad({a.x, y, a.y}, {farA.x, y, farA.y}, {farB.x, y, farB.y}, {b.x, y, b.y}, ink);
+        }
+        // Face up whichever way the outline runs.
+        for (size_t k = 0; k + 3 < inkin.verts.size(); k += 4) {
+            if (inkin.verts[k].normal.y < 0.0f) {
+                for (size_t c = k; c < k + 4; ++c) {
+                    inkin.verts[c].normal = -inkin.verts[c].normal;
+                }
+                const size_t tri = k / 4 * 6;
+                std::swap(inkin.indices[tri + 1], inkin.indices[tri + 2]);
+                std::swap(inkin.indices[tri + 4], inkin.indices[tri + 5]);
+            }
+        }
+        merged(inkin, meshesOut.inkin, 0.05f, 0.6f, false);
+        arena.draws.back().material.mapFlags = nu::kMapWater;
+    }
 
     scaleArena(arena, kArenaScaleV2);
     NU_LOG_INFO("Arena I: island ({} outline pts), wall + gate, path, shore; {} static draws", island.outline.size(),

@@ -1,4 +1,4 @@
-// Arena encounter loop: waves of Imps rising from the ink, the gate, and keeping bodies on the island.
+// Arena encounter loop: waves of Imps and Hellhounds rising from the ink, the gate, and keeping bodies on the island.
 #include "game_app.hpp"
 
 #include "nu/core/log.hpp"
@@ -12,15 +12,8 @@
 namespace nine {
 namespace {
 
-constexpr float kWaveBreather = 2.2f;   // quiet beat after a wave dies
-constexpr float kRiseTelegraph = 1.9f;  // ink bubbles before the first Imp emerges
-constexpr float kRiseStagger = 0.45f;   // between Imps of one wave
-constexpr float kImpRiseDuration = 0.7f;
-constexpr float kGateOpenSeconds = 3.0f;
-constexpr float kImpBodyRadius = 0.55f;
-constexpr float kPlayerBodyRadius = kPlayerCapsuleRadius;
-constexpr float kDashDistance = 6.9f; // keep equal to game_app.cpp
-constexpr int kDashSteps = 12;
+constexpr float kGroundStep = 0.25f;     ///< groundReach sample spacing (m).
+constexpr float kGroundMaxClimb = 0.5f; ///< groundReach climbs steps and ramps, not terrace walls.
 
 // Short UI line; Vareth's lore lives in LORE.md.
 constexpr const char* kGateLine = "\"Go on, exile. I counted every one.\"";
@@ -53,6 +46,7 @@ void GameApp::setGateClosed(bool closed) {
         encounter_.gateOpen = 0.0f;
         if (!gateBody_.valid) {
             gateBody_ = physics().addBox(arena_.gateHalfExtents, arena_.gateCenter, true);
+            physics().setUserData(gateBody_, surfaceUserData(Surface::Wood));
         }
     } else {
         physics().removeBody(gateBody_);
@@ -65,17 +59,19 @@ void GameApp::updateEncounter(float dt) {
 
     switch (e.phase) {
     case EncounterPhase::Fighting: {
-        const bool anyAlive = std::any_of(imps_.begin(), imps_.end(), [](const ImpEnemy& imp) { return imp.alive; });
+        const bool anyAlive = std::any_of(enemies_.begin(), enemies_.end(), [](const Enemy& enemy) { return enemy.alive; });
         if (anyAlive) {
             break;
         }
-        if (e.wave + 1 < waveCount()) {
-            ++e.wave;
+        if (run_.wave + 1 < waveCount()) {
+            ++run_.wave;
             e.phase = EncounterPhase::InkStirring;
-            e.phaseTimer = kWaveBreather;
+            e.phaseTimer = tuning_.encounter.waveBreather;
             e.rising.clear();
-            char sub[48];
-            std::snprintf(sub, sizeof(sub), "Wave %d of %d", e.wave + 1, waveCount());
+            char sub[64];
+            const bool hounds = arenaMap_.waves[static_cast<size_t>(run_.wave - 1)].hellhounds > 0;
+            std::snprintf(sub, sizeof(sub), "Wave %d of %d%s", run_.wave + 1, waveCount(),
+                          hounds ? "  \xC2\xB7  Hellhounds among them" : "");
             showBanner("THE INK STIRS", sub, 2.8f);
         } else {
             e.phase = EncounterPhase::Cleared;
@@ -101,7 +97,7 @@ void GameApp::updateEncounter(float dt) {
             }
             rise.delay -= dt;
             if (rise.delay <= 0.0f) {
-                spawnRisenImp(rise.position);
+                spawnRisenEnemy(rise.type, rise.position);
             } else {
                 pending = true;
             }
@@ -113,14 +109,25 @@ void GameApp::updateEncounter(float dt) {
         break;
     }
     case EncounterPhase::Cleared:
-        e.gateOpen = std::min(1.0f, e.gateOpen + dt / kGateOpenSeconds);
+        e.gateOpen = std::min(1.0f, e.gateOpen + dt / tuning_.encounter.gateOpenSeconds);
         break;
     }
 }
 
 void GameApp::scheduleInkRises() {
     EncounterState& e = encounter_;
-    const int count = arenaMap_.waves[static_cast<size_t>(e.wave - 1)];
+    const WaveSpec& wave = arenaMap_.waves[static_cast<size_t>(run_.wave - 1)];
+    // Spread the kinds through the wave: Imp, hound, Imp, hound ... then whatever is left.
+    std::vector<EnemyType> order;
+    for (int i = 0; i < std::max(wave.imps, wave.hellhounds); ++i) {
+        if (i < wave.imps) {
+            order.push_back(EnemyType::Imp);
+        }
+        if (i < wave.hellhounds) {
+            order.push_back(EnemyType::Hellhound);
+        }
+    }
+    const int count = static_cast<int>(order.size());
     std::vector<const MapObject*> pools;
     for (const MapObject& obj : arenaMap_.objects) {
         if (obj.kind == MapObjectKind::InkPool) {
@@ -131,38 +138,83 @@ void GameApp::scheduleInkRises() {
     for (int i = 0; i < count; ++i) {
         nu::Vec3 at{};
         if (!pools.empty()) {
-            const MapObject& pool = *pools[static_cast<size_t>(i + e.wave) % pools.size()];
+            const MapObject& pool = *pools[static_cast<size_t>(i + run_.wave) % pools.size()];
             at = pool.position + nu::Vec3{unit(rng_), 0.0f, unit(rng_)} * (pool.radius * 0.5f);
         } else {
             // No pools authored: rise in the courtyard instead.
             at = arena_.island.clampInside({unit(rng_) * 10.0f, 0.0f, -3.0f + unit(rng_) * 8.0f}, 1.5f);
         }
-        at.y = 0.0f;
-        const float delay = kRiseTelegraph + static_cast<float>(i) * kRiseStagger;
-        e.rising.push_back({at, delay, delay});
+        at.y = terrain_.surfaceHeight(at);
+        const float delay = tuning_.encounter.riseTelegraph + static_cast<float>(i) * tuning_.encounter.riseStagger;
+        e.rising.push_back({at, delay, delay, order[static_cast<size_t>(i)]});
     }
     sounds_.play(Sfx::WaveStir);
 }
 
-void GameApp::spawnRisenImp(const nu::Vec3& position) {
-    ImpEnemy imp{};
-    imp.spawnPosition = position;
-    imp.position = position;
-    imp.roamTarget = position;
-    imp.aggroRadius = 40.0f;
-    imp.aggroed = true; // they come out of the ink already hunting
-    imp.ai = ImpAiState::Aggro;
-    imp.attackCooldown = 1.2f;
-    imp.riseTimer = kImpRiseDuration;
-    imps_.push_back(imp);
+void GameApp::spawnRisenEnemy(EnemyType type, const nu::Vec3& position) {
+    const EnemyArchetype& arch = archetype(type);
+    Enemy enemy{};
+    enemy.type = type;
+    enemy.spawnPosition = position;
+    enemy.position = position;
+    enemy.roamTarget = position;
+    enemy.maxHp = arch.maxHp;
+    enemy.hp = enemy.maxHp;
+    enemy.aggroRadius = 40.0f;
+    enemy.aggroed = true; // they come out of the ink already hunting
+    enemy.ai = EnemyAiState::Chase;
+    enemy.attackCooldown = arch.risenAttackDelay;
+    enemy.riseTimer = arch.riseDuration;
+    enemies_.push_back(enemy);
     sounds_.playAt(Sfx::InkRise, position + nu::Vec3{0.0f, 0.5f, 0.0f});
 }
 
-void GameApp::keepImpOnGround(ImpEnemy& imp) {
+void GameApp::moveEnemy(Enemy& enemy, const nu::Vec3& delta) {
+    // Walk in short steps so a big shove (knockback) cannot hop a wall or a basin rim.
+    const float length = glm::length(nu::Vec2{delta.x, delta.z});
+    const int steps = std::max(1, static_cast<int>(std::ceil(length / 0.25f)));
+    const nu::Vec3 step{delta.x / static_cast<float>(steps), 0.0f, delta.z / static_cast<float>(steps)};
+    for (int i = 0; i < steps; ++i) {
+        const nu::Vec3 from = enemy.position;
+        const nu::Vec2 fromXZ{from.x, from.z};
+        const bool fromWalkable = !nav_.valid() || nav_.isWalkable(fromXZ);
+        const float fromHeight = terrain_.surfaceHeight(fromXZ);
+        // From a walkable cell, only onto walkable cells; from anywhere, never up or down a wall.
+        const auto allowed = [&](const nu::Vec3& p) {
+            const nu::Vec2 xz{p.x, p.z};
+            if (fromWalkable && nav_.valid() && !nav_.isWalkable(xz)) {
+                return false;
+            }
+            return std::abs(terrain_.surfaceHeight(xz) - fromHeight) <= kNavMaxStep;
+        };
+        nu::Vec3 to = from + step;
+        if (!allowed(to)) { // slide along a wall on whichever axis is still open
+            const nu::Vec3 alongX = from + nu::Vec3{step.x, 0.0f, 0.0f};
+            const nu::Vec3 alongZ = from + nu::Vec3{0.0f, 0.0f, step.z};
+            if (std::abs(step.x) > 1.0e-5f && allowed(alongX)) {
+                to = alongX;
+            } else if (std::abs(step.z) > 1.0e-5f && allowed(alongZ)) {
+                to = alongZ;
+            } else {
+                to = from;
+            }
+        }
+        enemy.position = to;
+        keepEnemyOnGround(enemy);
+    }
+}
+
+void GameApp::keepEnemyOnGround(Enemy& imp) {
+    const nu::Vec3 before = imp.position;
+    const float beforeHeight = terrain_.surfaceHeight(before);
+    const float bodyRadius = archetype(imp).bodyRadius;
     for (const Obstacle& o : obstacles_) {
+        if (o.top < beforeHeight + 0.1f || o.bottom > beforeHeight + 1.8f) {
+            continue; // a prop on a terrace above, or below a ledge
+        }
         const nu::Vec2 d{imp.position.x - o.center.x, imp.position.z - o.center.y};
         const float dist = glm::length(d);
-        const float minDist = o.radius + kImpBodyRadius;
+        const float minDist = o.radius + bodyRadius;
         if (dist < minDist) {
             const nu::Vec2 push = dist > 1.0e-4f ? d / dist : nu::Vec2{1.0f, 0.0f};
             imp.position.x = o.center.x + push.x * minDist;
@@ -170,35 +222,39 @@ void GameApp::keepImpOnGround(ImpEnemy& imp) {
         }
     }
     imp.position = arena_.island.clampInside(imp.position, 0.8f);
-    imp.position.y = 0.0f;
+    if (std::abs(terrain_.surfaceHeight(imp.position) - beforeHeight) > kNavMaxStep) {
+        imp.position = before; // pushed off an edge: stay
+    }
+    imp.position.y = terrain_.surfaceHeight(imp.position);
 }
 
-nu::Vec3 GameApp::dashDestination(const nu::Vec3& start, const nu::Vec3& dir) const {
-    // Walk the dash in steps and stop before leaving the island, the open path, or hitting a prop.
+float GameApp::groundReach(const nu::Vec3& start, const nu::Vec3& dir, float maxDistance) const {
+    // Walk along the ground in short steps: up steps and ramps, down any drop; stop at a wall
+    // (a rise of more than kGroundMaxClimb) or where the island (or the open path) ends.
     const bool pathOpen = exitOpen();
-    nu::Vec3 best = start;
-    for (int i = 1; i <= kDashSteps; ++i) {
-        const nu::Vec3 p = start + dir * (kDashDistance * static_cast<float>(i) / static_cast<float>(kDashSteps));
-        if (!arena_.island.walkable({p.x, p.z}, 0.5f, pathOpen)) {
+    float ground = terrain_.surfaceHeight(start);
+    float reached = 0.0f;
+    for (float along = kGroundStep; along <= maxDistance + 1.0e-3f; along += kGroundStep) {
+        const nu::Vec3 p = start + dir * along;
+        if (!arena_.island.walkable({p.x, p.z}, 0.3f, pathOpen)) {
             break;
         }
-        const bool blocked = std::any_of(obstacles_.begin(), obstacles_.end(), [&](const Obstacle& o) {
-            return glm::length(nu::Vec2{p.x, p.z} - o.center) < o.radius + kPlayerBodyRadius * 0.8f;
-        });
-        if (blocked) {
-            break;
+        const float next = terrain_.surfaceHeight(p);
+        if (next > ground + kGroundMaxClimb) {
+            break; // a wall
         }
-        best = p;
+        ground = next;
+        reached = along;
     }
-    return best;
+    return reached;
 }
 
 void GameApp::devClearArena() {
-    for (ImpEnemy& imp : imps_) {
+    for (Enemy& imp : enemies_) {
         imp.alive = false;
         imp.hp = 0.0f;
     }
-    encounter_.wave = waveCount() - 1;
+    run_.wave = waveCount() - 1;
     encounter_.phase = EncounterPhase::Fighting; // next tick resolves to Cleared
 }
 

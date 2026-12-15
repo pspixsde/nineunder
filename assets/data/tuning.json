@@ -1,0 +1,151 @@
+{
+  "_about": "Gameplay numbers. Dev builds reload this file while the game runs. Keys starting with _ are comments. After a change, run scripts/sync_balance.ps1 so BALANCE.md shows the new Current values.",
+  "player": {
+    "maxHp": 620,
+    "clipSize": 6,
+    "reloadDuration": 1.5,
+    "inkPoolSlow": 0.5,
+    "fireball": {
+      "damage": 34,
+      "interval": 0.32,
+      "speed": 36,
+      "lifetime": 3
+    }
+  },
+  "abilities": {
+    "lavaWave": {
+      "damage": 68,
+      "cooldown": 7,
+      "range": 9,
+      "speed": 15,
+      "startWidth": 2.4,
+      "endWidth": 5,
+      "knockback": 2.8,
+      "stagger": 0.8
+    },
+    "dash": {
+      "cooldown": 5,
+      "speed": 16,
+      "duration": 0.45,
+      "turnRate": 150,
+      "speedBuffDuration": 2,
+      "speedBuffMul": 1.5
+    },
+    "scorch": {
+      "duration": 3,
+      "radius": 1.1,
+      "dps": 12,
+      "tickInterval": 0.5,
+      "enemySlow": 0.5
+    },
+    "barrier": {
+      "cooldown": 16,
+      "duration": 4,
+      "absorbFraction": 0.5,
+      "novaDamage": 68,
+      "novaRadius": 4.6,
+      "novaKnockback": 4
+    },
+    "ultimate": {
+      "cooldown": 45,
+      "duration": 10,
+      "fireInterval": 0.12,
+      "reloadDuration": 0.65,
+      "fireballDamage": 46
+    },
+    "burn": {
+      "duration": 2,
+      "dps": 12,
+      "tickInterval": 0.5
+    }
+  },
+  "skills": {
+    "pyroclasm": {
+      "damageMul": 2,
+      "blastMul": 1,
+      "blastRadius": 2.5
+    },
+    "moltenWake": {
+      "duration": 3
+    },
+    "twinFlow": {
+      "charges": 2
+    },
+    "cinderRush": {
+      "damageMul": 1,
+      "stagger": 0.5,
+      "reach": 0.6
+    },
+    "returningFire": {
+      "damageMul": 1,
+      "stagger": 0.6
+    }
+  },
+  "enemies": {
+    "imp": {
+      "maxHp": 130,
+      "bodyRadius": 0.55,
+      "halfHeight": 0.9,
+      "aggroRadius": 16,
+      "roamSpeed": 1.7,
+      "chaseSpeed": 4.6,
+      "retreatSpeed": 2.1,
+      "desiredRange": 7.5,
+      "attackRange": 11,
+      "repositionDelay": 0.5,
+      "attackInterval": 1.35,
+      "windupDuration": 0.45,
+      "windupFlashDuration": 0.45,
+      "firstAttackDelay": 0.6,
+      "risenAttackDelay": 1.2,
+      "riseDuration": 0.7,
+      "attackDamage": 46,
+      "xp": 10,
+      "projectileSpeed": 24,
+      "projectileGravity": 16,
+      "projectileRadius": 0.22
+    },
+    "hellhound": {
+      "maxHp": 200,
+      "bodyRadius": 0.6,
+      "halfHeight": 0.6,
+      "aggroRadius": 26,
+      "roamSpeed": 2.6,
+      "chaseSpeed": 6.4,
+      "attackRange": 4,
+      "attackInterval": 1.4,
+      "windupDuration": 0.55,
+      "windupFlashDuration": 0.55,
+      "firstAttackDelay": 0.8,
+      "risenAttackDelay": 1,
+      "riseDuration": 0.7,
+      "attackDamage": 84,
+      "xp": 15,
+      "lungeDistance": 5,
+      "lungeDuration": 0.28,
+      "lungeRecover": 0.7,
+      "biteRadius": 1
+    }
+  },
+  "encounter": {
+    "waveBreather": 2.2,
+    "riseTelegraph": 1.9,
+    "riseStagger": 0.45,
+    "gateOpenSeconds": 3
+  },
+  "economy": {
+    "xpFirstLevel": 40,
+    "xpLevelStep": 10,
+    "noxPerLevel": 2,
+    "pureNoxEveryLevels": 3,
+    "minorSkillCost": 1,
+    "majorSkillCost": 1
+  },
+  "feel": {
+    "hitstopLight": 0.035,
+    "hitstopHeavy": 0.055,
+    "cameraKickLight": 0.55,
+    "cameraKickHeavy": 1.1,
+    "hitFlash": 0.18
+  }
+}

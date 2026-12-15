@@ -1,0 +1,534 @@
+// Damage, hit feel, projectiles, scorch / burn ticks, VFX and damage numbers.
+#include "game_app.hpp"
+
+#include "game_constants.hpp"
+#include "game_math.hpp"
+#include "arena_dressing.hpp"
+#include "arena_greybox.hpp"
+#include "procgen.hpp"
+#include "props.hpp"
+#include "ui/menus.hpp"
+#include "ui/theme.hpp"
+#include "nu/assets/texture_loader.hpp"
+#include "nu/core/log.hpp"
+#include "nu/core/paths.hpp"
+
+#include <imgui.h>
+#include <imgui_impl_vulkan.h>
+#include <imgui_internal.h> // ImGui::GetHoveredID (menu hover sound)
+
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <filesystem>
+#include <iterator>
+#include <limits>
+#include <optional>
+
+namespace nine {
+
+void GameApp::spawnDamageNumber(const nu::Vec3& worldPos, float amount) {
+    if (!settings_.showDamageNumbers) {
+        return;
+    }
+    DamageNumber dn;
+    dn.worldPos = worldPos;
+    dn.amount = amount;
+    damageNumbers_.push_back(dn);
+}
+
+void GameApp::triggerHitFeel(bool heavy) {
+    hitMarker_ = 1.0f;
+    hitstopTimer_ = std::max(hitstopTimer_, heavy ? tuning_.feel.hitstopHeavy : tuning_.feel.hitstopLight);
+    const float kick = heavy ? tuning_.feel.cameraKickHeavy : tuning_.feel.cameraKickLight;
+    camera().pitch = std::clamp(camera().pitch - kick, -89.0f, 89.0f);
+    cameraKickPitch_ = kick;
+    camera().update();
+}
+
+void GameApp::updateHitFeel(float dt) {
+    if (hitstopTimer_ > 0.0f) {
+        hitstopTimer_ = std::max(0.0f, hitstopTimer_ - dt);
+    }
+    if (cameraKickPitch_ > 0.001f) {
+        const float recover = std::min(cameraKickPitch_, cameraKickPitch_ * dt * 14.0f + dt * 2.0f);
+        camera().pitch = std::clamp(camera().pitch + recover, -89.0f, 89.0f);
+        cameraKickPitch_ = std::max(0.0f, cameraKickPitch_ - recover);
+        camera().update();
+    }
+}
+
+void GameApp::damageEnemy(Enemy& imp, float amount, const nu::Vec3& hitPos, bool applyBurn) {
+    if (!imp.alive || imp.riseTimer > 0.0f) {
+        return;
+    }
+    imp.hp = std::max(0.0f, imp.hp - amount);
+    imp.hitFlashTimer = tuning_.feel.hitFlash;
+    if (aiDebug_) {
+        NU_GAME_INFO("{} took {:.0f} (HP {:.0f})", archetype(imp).name, amount, imp.hp);
+    }
+    spawnDamageNumber(hitPos + nu::Vec3{0.0f, 0.35f, 0.0f}, amount);
+
+    if (applyBurn) {
+        imp.burnStacks.push_back(tuning_.abilities.burn.duration);
+    }
+
+    // Damage always aggroes, even outside aggro radius.
+    if (!imp.aggroed) {
+        imp.aggroed = true;
+        imp.ai = EnemyAiState::Chase;
+    }
+
+    if (imp.hp <= 0.0f) {
+        killEnemy(imp);
+    }
+}
+
+void GameApp::hitPlayer(float amount, const nu::Vec3& hitPos, int source) {
+    if (!barrierActive()) {
+        damagePlayer(amount, hitPos);
+        return;
+    }
+    // Returning Fire: spit flies back at the Imp that spat it; a biter is set burning.
+    if (hasSkill(SkillFlag::ReturningFire) && source >= 0 && static_cast<size_t>(source) < enemies_.size()) {
+        Enemy& attacker = enemies_[static_cast<size_t>(source)];
+        const EnemyArchetype& arch = archetype(attacker);
+        if (attacker.alive && arch.attack == EnemyAttack::RangedSpit) {
+            const nu::Vec3 chest = character().position() + nu::Vec3{0.0f, 0.3f, 0.0f};
+            const nu::Vec3 aim = attacker.position + nu::Vec3{0.0f, arch.halfHeight, 0.0f};
+            nu::Vec3 dir = aim - chest;
+            dir = glm::dot(dir, dir) > 1.0e-4f ? glm::normalize(dir) : playerFlatForward();
+            Projectile back;
+            back.position = chest + dir * 0.9f;
+            back.velocity = dir * tuning_.player.fireball.speed;
+            back.lifetime = tuning_.player.fireball.lifetime;
+            back.damage = tuning_.player.fireball.damage * tuning_.skills.returningFire.damageMul;
+            back.owner = ProjectileOwner::Player;
+            pendingProjectiles_.push_back(back); // hitPlayer runs inside the projectile loop
+            sounds_.play(Sfx::FireballCast, 0.8f);
+            NU_GAME_INFO("Returning Fire: spit thrown back at {}", arch.name);
+        } else if (attacker.alive && arch.attack == EnemyAttack::MeleeLunge) {
+            attacker.burnStacks.push_back(tuning_.abilities.burn.duration);
+            staggerEnemy(attacker, tuning_.skills.returningFire.stagger);
+            NU_GAME_INFO("Returning Fire: {} bit the barrier, burning and staggered", arch.name);
+        }
+    }
+    player_.barrierHp -= amount;
+    if (player_.barrierHp <= 0.0f) {
+        player_.barrierHp = 0.0f;
+        player_.barrierTimer = 0.0f;
+        sounds_.play(Sfx::BarrierBreak);
+        onBarrierExpired();
+    } else {
+        sounds_.play(Sfx::BarrierHit);
+    }
+}
+
+void GameApp::damagePlayer(float amount, const nu::Vec3& hitPos) {
+    if (!isSimulating()) {
+        return;
+    }
+    run_.hp = std::max(0.0f, run_.hp - amount);
+    player_.damageFlash = std::max(player_.damageFlash, 0.45f);
+    spawnDamageNumber(hitPos + nu::Vec3{0.0f, 0.5f, 0.0f}, amount);
+    if (run_.hp > 0.0f && hurtSoundCooldown_ <= 0.0f) {
+        sounds_.play(Sfx::PlayerHurt);
+        hurtSoundCooldown_ = 0.3f;
+    }
+    if (run_.hp > 0.0f) {
+        playerAnim_.trigger(PlayerAction::Hit);
+    }
+
+    if (run_.hp <= 0.0f) {
+        killPlayer();
+    }
+}
+
+void GameApp::pyroclasmBlast(const nu::Vec3& center, const Enemy* skip) {
+    const PyroclasmTuning& p = tuning_.skills.pyroclasm;
+    const float damage = tuning_.player.fireball.damage * p.blastMul;
+    int hits = 0;
+    for (Enemy& enemy : enemies_) {
+        if (!enemy.alive || enemy.riseTimer > 0.0f || &enemy == skip) {
+            continue;
+        }
+        const EnemyArchetype& arch = archetype(enemy);
+        const float mid = enemy.position.y + arch.halfHeight;
+        if (flatDistance(center, enemy.position) > p.blastRadius + arch.bodyRadius ||
+            std::abs(center.y - mid) > p.blastRadius + arch.halfHeight) {
+            continue;
+        }
+        damageEnemy(enemy, damage, enemy.position + nu::Vec3{0.0f, 1.0f, 0.0f});
+        ++hits;
+    }
+
+    // A burst of embers, a big flash, a boom.
+    std::uniform_real_distribution<float> unit(-1.0f, 1.0f);
+    for (int i = 0; i < 40 && impactParticles_.size() < 400; ++i) {
+        ImpactParticle part;
+        part.position = center;
+        const nu::Vec3 spread{unit(rng_), 0.4f + 0.6f * (unit(rng_) + 1.0f) * 0.5f, unit(rng_)};
+        part.velocity = glm::normalize(spread) * (4.0f + 3.0f * (unit(rng_) + 1.0f));
+        part.lifetime = 0.5f + 0.2f * unit(rng_);
+        part.scale = 0.09f + 0.03f * unit(rng_);
+        impactParticles_.push_back(part);
+    }
+    if (impactFlashes_.size() >= 6) {
+        impactFlashes_.erase(impactFlashes_.begin());
+    }
+    ImpactFlash flash;
+    flash.position = center + nu::Vec3{0.0f, 0.3f, 0.0f};
+    flash.color = {1.0f, 0.55f, 0.18f};
+    flash.radius = 4.0f * p.blastRadius;
+    flash.intensity = 14.0f;
+    flash.lifetime = 0.22f;
+    impactFlashes_.push_back(flash);
+    sounds_.playAt(Sfx::BarrierNova, center, 0.8f);
+    triggerHitFeel(true);
+    NU_GAME_INFO("Pyroclasm: the heavy shot burst, {} more enemies hit", hits);
+}
+
+nu::Vec3 GameApp::crosshairAimPoint() {
+    // The first thing under the crosshair: an enemy, a prop / wall / the ground (physics), or a
+    // far point. The shot leaves the shoulder, so aiming at anything else misses by parallax.
+    const nu::Vec3 origin = camera().position();
+    const nu::Vec3 dir = glm::normalize(camera().forward());
+    const nu::Vec3 shoulder = character().position() + nu::Vec3{0.0f, kPlayerShoulderAboveCenter, 0.0f};
+    // Ignore anything between the camera and Scoriath (a column behind him, the camera inside a prop).
+    const float nearT = std::max(0.0f, glm::dot(shoulder - origin, dir));
+    float bestT = kAimMaxDistance;
+    if (const auto hit = physics().raycast(origin + dir * nearT, dir, kAimMaxDistance - nearT, blocksShots)) {
+        bestT = std::min(bestT, nearT + hit->distance);
+    }
+    const float water = kInkWaterLevel * kArenaScaleV2;
+    if (dir.y < -1.0e-3f) {
+        bestT = std::min(bestT, std::max(nearT, (water - origin.y) / dir.y)); // Inkin, beyond the island
+    }
+    for (const Enemy& imp : enemies_) {
+        if (!imp.alive || imp.riseTimer > 0.0f) {
+            continue;
+        }
+        const EnemyArchetype& arch = archetype(imp);
+        if (const auto t = rayHitsCapsule(origin, dir, imp.position, arch.bodyRadius, arch.halfHeight); t && *t >= nearT) {
+            bestT = std::min(bestT, *t);
+        }
+    }
+    return origin + dir * bestT;
+}
+
+void GameApp::updateProjectiles(float dt) {
+    const float water = kInkWaterLevel * kArenaScaleV2;
+    constexpr nu::Vec3 kUp{0.0f, 1.0f, 0.0f};
+    for (Projectile& proj : projectiles_) {
+        if (proj.lifetime <= 0.0f) {
+            continue;
+        }
+
+        const nu::Vec3 from = proj.position;
+        if (proj.gravity > 0.0f) {
+            proj.velocity.y -= proj.gravity * dt;
+        }
+        proj.position += proj.velocity * dt;
+        proj.lifetime -= dt;
+        const nu::Vec3 step = proj.position - from;
+        const float len = glm::length(step);
+        if (len < 1.0e-5f) {
+            continue;
+        }
+        const nu::Vec3 dir = step / len;
+
+        // Sweep this tick's path: the nearest of the world (walls, columns, terrain, props, the
+        // ground), Inkin past the shore, and the bodies the shot can hit (PLAYTEST #5a).
+        float worldT = std::numeric_limits<float>::infinity();
+        nu::Vec3 worldNormal = kUp;
+        Surface worldSurface = Surface::Stone;
+        if (const auto hit = physics().raycast(from, dir, len, blocksShots)) {
+            worldT = hit->distance;
+            worldNormal = hit->normal;
+            worldSurface = shotSurfaceAt(hit->position, hit->normal, surfaceFromUserData(hit->userData));
+        }
+        if (dir.y < -1.0e-4f && from.y >= water && proj.position.y < water) {
+            const float t = (water - from.y) / dir.y;
+            const nu::Vec3 p = from + dir * t;
+            if (t < worldT && !arena_.island.walkable({p.x, p.z}, 0.0f, true)) {
+                worldT = t;
+                worldNormal = kUp;
+                worldSurface = Surface::Ink;
+            }
+        }
+
+        if (proj.owner == ProjectileOwner::Player) {
+            proj.trailEmitTimer -= dt;
+            if (proj.trailEmitTimer <= 0.0f) {
+                TrailParticle p;
+                p.position = proj.position;
+                p.scale = 0.12f + 0.06f * std::uniform_real_distribution<float>(0.0f, 1.0f)(rng_);
+                trailParticles_.push_back(p);
+                proj.trailEmitTimer = 0.028f;
+            }
+            Enemy* target = nullptr;
+            float targetT = std::min(worldT, len);
+            for (Enemy& imp : enemies_) {
+                if (!imp.alive || imp.riseTimer > 0.0f) {
+                    continue;
+                }
+                const EnemyArchetype& arch = archetype(imp);
+                const nu::Vec3 feet = imp.position - nu::Vec3{0.0f, proj.radius, 0.0f};
+                if (const auto t = rayHitsCapsule(from, dir, feet, arch.bodyRadius + proj.radius, arch.halfHeight + proj.radius);
+                    t && *t <= targetT) {
+                    target = &imp;
+                    targetT = *t;
+                }
+            }
+            if (target != nullptr) {
+                const nu::Vec3 hitAt = from + dir * targetT;
+                damageEnemy(*target, proj.damage, hitAt, proj.appliesBurn);
+                triggerHitFeel(proj.heavyFeel);
+                // Hit confirm: non-positional so it never fades out with camera distance.
+                sounds_.play(Sfx::FireballHit);
+                if (proj.heavy) {
+                    pyroclasmBlast(hitAt, target);
+                }
+                proj.lifetime = 0.0f;
+                continue;
+            }
+        } else {
+            const nu::Vec3 feet = character().position() - nu::Vec3{0.0f, kPlayerFootOffset + proj.radius, 0.0f};
+            const auto t = rayHitsCapsule(from, dir, feet, kPlayerCapsuleRadius * 0.9f + proj.radius,
+                                          kPlayerFootOffset + proj.radius);
+            if (t && *t <= std::min(worldT, len)) {
+                hitPlayer(proj.damage, from + dir * *t, proj.source);
+                proj.lifetime = 0.0f;
+                continue;
+            }
+        }
+
+        if (worldT <= len) {
+            proj.position = from + dir * worldT;
+            spawnImpact(proj.position, worldNormal, worldSurface, proj.owner);
+            if (proj.heavy) {
+                pyroclasmBlast(proj.position + worldNormal * 0.2f, nullptr);
+            }
+            proj.lifetime = 0.0f;
+        } else if (proj.position.y < water - 6.0f) {
+            proj.lifetime = 0.0f; // fell out of the world without hitting anything
+        }
+    }
+
+    projectiles_.erase(std::remove_if(projectiles_.begin(), projectiles_.end(),
+                                      [](const Projectile& p) { return p.lifetime <= 0.0f; }),
+                       projectiles_.end());
+    projectiles_.insert(projectiles_.end(), pendingProjectiles_.begin(), pendingProjectiles_.end());
+    pendingProjectiles_.clear();
+}
+
+Surface GameApp::shotSurfaceAt(const nu::Vec3& position, const nu::Vec3& normal, Surface bodySurface) const {
+    if (bodySurface != Surface::Stone || normal.y < 0.5f) {
+        return bodySurface;
+    }
+    // Ink pools and bone piles have no bodies of their own: the shot hit the ground under them.
+    for (const MapObject& obj : arenaMap_.objects) {
+        if (std::abs(position.y - obj.position.y) > 0.5f) {
+            continue;
+        }
+        const float d = flatDistance(position, obj.position);
+        if (obj.kind == MapObjectKind::InkPool && d <= obj.radius * 1.3f) {
+            return Surface::Ink;
+        }
+        if (obj.kind == MapObjectKind::Bones && d <= 1.0f * std::max(0.3f, obj.scale)) {
+            return Surface::Bone;
+        }
+    }
+    return bodySurface;
+}
+
+void GameApp::spawnImpact(const nu::Vec3& position, const nu::Vec3& normal, Surface surface, ProjectileOwner owner) {
+    constexpr size_t kMaxParticles = 400;
+    constexpr size_t kMaxDecals = 64;
+    constexpr size_t kMaxFlashes = 6;
+    std::uniform_real_distribution<float> unit(0.0f, 1.0f);
+    const bool fire = owner == ProjectileOwner::Player;
+    const bool inkSurface = surface == Surface::Ink;
+    const nu::Vec3 n = glm::length(normal) > 1.0e-4f ? glm::normalize(normal) : nu::Vec3{0.0f, 1.0f, 0.0f};
+
+    // Burst: embers from a fireball, black-green droplets from spit or anything landing in ink.
+    const int count = fire ? (inkSurface ? 8 : 16) : 12;
+    for (int i = 0; i < count && impactParticles_.size() < kMaxParticles; ++i) {
+        const nu::Vec3 spread{unit(rng_) * 2.0f - 1.0f, unit(rng_) * 2.0f - 1.0f, unit(rng_) * 2.0f - 1.0f};
+        ImpactParticle p;
+        p.position = position + n * 0.05f;
+        p.ink = !fire || (inkSurface && i % 2 == 0);
+        const float speed = p.ink ? 1.5f + 2.5f * unit(rng_) : 2.5f + 4.5f * unit(rng_);
+        p.velocity = glm::normalize(n * 1.2f + spread) * speed;
+        p.lifetime = p.ink ? 0.45f + 0.35f * unit(rng_) : 0.35f + 0.45f * unit(rng_);
+        p.scale = p.ink ? 0.07f + 0.06f * unit(rng_) : 0.05f + 0.05f * unit(rng_);
+        impactParticles_.push_back(p);
+    }
+
+    // Mark: a scorch on whatever the fireball hit (ink swallows it), an ink splat from spit.
+    // Marks are flat discs, so they stay small on walls and columns (which may be curved).
+    if (!(fire && inkSurface)) {
+        const nu::Vec3 at = position + n * 0.02f;
+        auto same = std::find_if(impactDecals_.begin(), impactDecals_.end(), [&](const ImpactDecal& d) {
+            return d.ink == !fire && glm::dot(d.normal, n) > 0.9f && glm::length(d.position - at) < 0.25f;
+        });
+        if (same != impactDecals_.end()) {
+            same->age = 0.0f; // a second hit on the same spot refreshes the mark instead of stacking
+        } else {
+            if (impactDecals_.size() >= kMaxDecals) {
+                impactDecals_.erase(impactDecals_.begin());
+            }
+            const float base = n.y > 0.7f ? 0.45f : 0.28f;
+            ImpactDecal d;
+            d.position = at;
+            d.normal = n;
+            d.radius = base + 0.15f * unit(rng_);
+            d.spin = unit(rng_) * 6.2831853f;
+            d.lifetime = fire ? 7.0f : 6.0f;
+            d.ink = !fire;
+            impactDecals_.push_back(d);
+        }
+    }
+
+    // Flash: hot orange for fire, a dim sick green for spit.
+    if (impactFlashes_.size() >= kMaxFlashes) {
+        impactFlashes_.erase(impactFlashes_.begin());
+    }
+    ImpactFlash f;
+    f.position = position + n * 0.4f;
+    f.color = fire ? nu::Vec3{1.0f, 0.5f, 0.15f} : nu::Vec3{0.35f, 1.0f, 0.3f};
+    f.radius = fire ? 6.5f : 4.0f;
+    f.intensity = fire ? 7.0f : 2.5f;
+    f.lifetime = fire ? 0.16f : 0.14f;
+    impactFlashes_.push_back(f);
+
+    // Sound by what was hit; spit always splats, and knocks quietly on hard surfaces.
+    Sfx material = Sfx::ImpactStone;
+    switch (surface) {
+    case Surface::Wood:
+        material = Sfx::ImpactWood;
+        break;
+    case Surface::Iron:
+        material = Sfx::ImpactIron;
+        break;
+    case Surface::Bone:
+        material = Sfx::ImpactBone;
+        break;
+    case Surface::Ink:
+        material = Sfx::InkSplat;
+        break;
+    default:
+        break;
+    }
+    if (fire) {
+        sounds_.playAt(material, position);
+    } else {
+        sounds_.playAt(Sfx::InkSplat, position);
+        if (!inkSurface) {
+            sounds_.playAt(material, position, 0.45f);
+        }
+    }
+}
+
+void GameApp::updateZonesAndBurns(float dt) {
+    for (ScorchZone& z : scorchZones_) {
+        z.remaining -= dt;
+    }
+    scorchZones_.erase(std::remove_if(scorchZones_.begin(), scorchZones_.end(),
+                                      [](const ScorchZone& z) { return z.remaining <= 0.0f; }),
+                       scorchZones_.end());
+
+    for (Enemy& imp : enemies_) {
+        if (!imp.alive || imp.riseTimer > 0.0f) {
+            continue;
+        }
+        if (enemyMoveMultiplier(imp) < 1.0f) {
+            imp.scorchDpsAccum += dt;
+            if (imp.scorchDpsAccum >= tuning_.abilities.scorch.tickInterval) {
+                const float ticks = std::floor(imp.scorchDpsAccum / tuning_.abilities.scorch.tickInterval);
+                imp.scorchDpsAccum -= ticks * tuning_.abilities.scorch.tickInterval;
+                damageEnemy(imp, ticks * tuning_.abilities.scorch.dps * tuning_.abilities.scorch.tickInterval, imp.position + nu::Vec3{0.0f, 1.0f, 0.0f});
+            }
+        } else {
+            imp.scorchDpsAccum = 0.0f;
+        }
+
+        if (!imp.burnStacks.empty()) {
+            float burnDamage = 0.0f;
+            for (float& stack : imp.burnStacks) {
+                burnDamage += tuning_.abilities.burn.dps * dt;
+                stack -= dt;
+            }
+            imp.burnStacks.erase(std::remove_if(imp.burnStacks.begin(), imp.burnStacks.end(),
+                                                [](float t) { return t <= 0.0f; }),
+                                 imp.burnStacks.end());
+            imp.burnDpsAccum += burnDamage;
+            const float tickDamage = tuning_.abilities.burn.dps * tuning_.abilities.burn.tickInterval;
+            if (imp.burnDpsAccum >= tickDamage) {
+                const float ticks = std::floor(imp.burnDpsAccum / tickDamage);
+                imp.burnDpsAccum -= ticks * tickDamage;
+                damageEnemy(imp, ticks * tickDamage, imp.position + nu::Vec3{0.0f, 1.4f, 0.0f});
+            }
+        } else {
+            imp.burnDpsAccum = 0.0f;
+        }
+    }
+}
+
+void GameApp::updateVfx(float dt) {
+    for (TrailParticle& p : trailParticles_) {
+        p.age += dt;
+        p.position.y += 0.35f * dt;
+    }
+    trailParticles_.erase(std::remove_if(trailParticles_.begin(), trailParticles_.end(),
+                                         [](const TrailParticle& p) { return p.age >= p.lifetime; }),
+                          trailParticles_.end());
+
+    for (ImpactParticle& p : impactParticles_) {
+        p.age += dt;
+        p.velocity.y -= (p.ink ? 11.0f : 6.0f) * dt; // embers float a little, ink drops
+        p.velocity *= std::max(0.0f, 1.0f - 1.8f * dt);
+        p.position += p.velocity * dt;
+    }
+    impactParticles_.erase(std::remove_if(impactParticles_.begin(), impactParticles_.end(),
+                                          [](const ImpactParticle& p) { return p.age >= p.lifetime; }),
+                           impactParticles_.end());
+    for (ImpactDecal& d : impactDecals_) {
+        d.age += dt;
+    }
+    impactDecals_.erase(std::remove_if(impactDecals_.begin(), impactDecals_.end(),
+                                       [](const ImpactDecal& d) { return d.age >= d.lifetime; }),
+                        impactDecals_.end());
+    for (ImpactFlash& f : impactFlashes_) {
+        f.age += dt;
+    }
+    impactFlashes_.erase(std::remove_if(impactFlashes_.begin(), impactFlashes_.end(),
+                                        [](const ImpactFlash& f) { return f.age >= f.lifetime; }),
+                         impactFlashes_.end());
+
+}
+
+void GameApp::addScorchMark(const nu::Vec3& position, float radius) {
+    constexpr size_t kMaxDecals = 64; // as spawnImpact
+    if (impactDecals_.size() >= kMaxDecals) {
+        impactDecals_.erase(impactDecals_.begin());
+    }
+    ImpactDecal d;
+    d.position = position + nu::Vec3{0.0f, 0.02f, 0.0f};
+    d.radius = radius;
+    d.spin = std::uniform_real_distribution<float>(0.0f, 6.2831853f)(rng_);
+    d.lifetime = 7.0f;
+    impactDecals_.push_back(d);
+}
+
+void GameApp::updateDamageNumbers(float dt) {
+    for (DamageNumber& dn : damageNumbers_) {
+        dn.age += dt;
+        dn.worldPos.y += 1.2f * dt;
+    }
+    damageNumbers_.erase(std::remove_if(damageNumbers_.begin(), damageNumbers_.end(),
+                                        [](const DamageNumber& d) { return d.age >= d.lifetime; }),
+                         damageNumbers_.end());
+}
+
+} // namespace nine

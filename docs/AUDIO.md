@@ -15,7 +15,7 @@ How sound is wired, where files go, and where each sound comes from.
 - `.ogg`, `.wav`, `.flac` and `.mp3` all work. Prefer `.ogg` (small) for anything over a second.
 - Dev builds read straight from `assets/audio/`; files are picked up when you press Play (no
   rebuild). The build also copies them into `data/audio/` for release.
-- The log line `Sound bank: N/25 sound events, M/6 loops have their own files` shows coverage.
+- The log line `Sound bank: N/32 sound events, M/6 loops have their own files` shows coverage.
 - Every file that is not ours gets a row in `assets/THIRD_PARTY.md`.
 
 Code: event table in `game/src/sound_bank.cpp`, hooks in `game/src/game_app.cpp`,
@@ -30,8 +30,9 @@ Fallback = what plays if the event's own files are removed (a pitch-shifted othe
 |------|------|-------|-------------|----------------|
 | `fireball_cast` | each fireball (LMB) | player | — | ElevenLabs |
 | `fireball_hit` | fireball hits an Imp (`_01..03`) | global (hit confirm) | — | Kenney + ElevenLabs mix |
-| `slash_swing` | Q swing | player | — | ElevenLabs |
-| `slash_hit` | Q connects (once per swing) | at Imp | `fireball_hit` ×0.82 | ElevenLabs |
+| `slash_swing` | (no longer played by Q since v0.11; a source for mixes) | player | — | ElevenLabs |
+| `slash_hit` | the lava wave (Q) first connects | at the enemy | `fireball_hit` ×0.82 | ElevenLabs |
+| `ability_lava_wave` (3) | Q: the ground cracks, molten rock surges | where the wave starts | `slash_swing` ×0.7 | Own mix (`ult_start` + CC0 Kenney + synth) |
 | `dash` | Shift | player | — | ElevenLabs |
 | `barrier_up` | E | player | — | ElevenLabs |
 | `barrier_hit` | spit absorbed by the barrier | player | — | ElevenLabs |
@@ -48,11 +49,22 @@ Fallback = what plays if the event's own files are removed (a pitch-shifted othe
 | `imp_windup` | Imp starts its spit | at Imp | — | Zapsplat |
 | `imp_spit` | Imp spits | at Imp | — | ElevenLabs |
 | `imp_death` | Imp dies | at Imp | — | Zapsplat |
+| `hellhound_growl` (3) | Hellhound starts its lunge wind-up | at hound | `imp_windup` ×0.55 | Own mix (synth growl + `imp_windup`) |
+| `hellhound_lunge` (3) | Hellhound leaps (snap at 0.16 s) | at hound | `slash_swing` ×1.2 | Own mix (`slash_swing` + CC0 Kenney) |
+| `hellhound_death` (3) | Hellhound dies | at hound | `imp_death` ×0.6 | Own mix (`imp_death` + synth + CC0 Kenney) |
 | `ink_rise` | Imp climbs out of the ink | at pool | `imp_windup` ×0.77 | ElevenLabs |
 | `wave_stir` | next wave starts bubbling | global | `imp_windup` ×0.55 | ElevenLabs |
 | `gate_open` | arena cleared | global | `fireball_hit` ×0.45 | ElevenLabs |
-| `ui_click` | any menu / editor / skill-tree widget click | UI | — | CC0 (Kenney) |
+| `impact_stone` (3 variants) | a fireball or spit hits stone: ground, terraces, walls, columns, ruins | at impact | `fireball_hit` ×0.7 | CC0 (Kenney), layered |
+| `impact_wood` (3) | a shot hits the gate | at impact | `impact_stone` ×0.85 | CC0 (Kenney), layered |
+| `impact_iron` (3) | a shot hits a cage or a brazier | at impact | `impact_stone` ×1.2 | CC0 (Kenney), layered |
+| `impact_bone` (3) | a shot lands on a bone pile | at impact | `impact_stone` ×1.3 | CC0 (Kenney), layered |
+| `ink_splat` (3) | Imp spit hits anything but Scoriath; any shot lands in ink | at impact | `step_ink` ×0.8 | CC0 (Kenney), layered |
+| `ui_hover` (3 variants) | pointer moves onto a menu / editor / skill-tree widget | UI | — | CC0 (Kenney), layered |
+| `ui_confirm` | any menu / editor / skill-tree widget click | UI | — | CC0 (Kenney) + own sizzle, layered |
+| `ui_back` | BACK, Esc out of a menu | UI | `ui_confirm` ×0.8 | CC0 (Kenney), layered |
 | `skill_unlock` | skill bought | UI | — | ElevenLabs |
+| `level_up` | XP fills a level (v0.12.0) | UI | `skill_unlock` ×0.75 | Own mix (`ult_start` + `skill_unlock` + synth) |
 
 | Loop | Folder | Where | Source |
 |------|--------|-------|----------------|
@@ -65,7 +77,7 @@ Fallback = what plays if the event's own files are removed (a pitch-shifted othe
 
 ## Status (2026-12-13)
 
-All 25 events and 4 of 6 loops have files (music is optional and not made yet). Levels were
+All 32 events (5 added in v0.9.0) and 4 of 6 loops have files (music is optional and not made yet). Levels were
 matched with a static gain per file: one-shots about −24 dB mean, `loop_ult` −26 dB, beds
 −30 dB (very transient sounds are peak-capped at −1 dB, so they sit lower). Old Zapsplat
 `fireball_hit.wav` moved to `assets/source/audio/zapsplat/` (it was ~20 dB louder than the rest).
@@ -83,9 +95,37 @@ Full packs (with `License.txt`) are in `assets/source/audio/kenney/<pack>/`:
 
 - **RPG Audio** → `footstep00–09` = `step_ash_01..10`, `metalClick` = `empty_click`,
   `metalLatch` = `reload_done`
-- **Interface Sounds** → `click_001` = `ui_click`
+- **Interface Sounds** → `click_001` was `ui_click` (replaced in v0.7.1: too muted)
+- **Menu sounds (v0.7.1)** — `assets/source/audio/ui_sounds_mix.py` (numpy + ffmpeg):
+  `ui_hover_01..03` = Impact `impactMining_000..002` ×0.72, 160 ms (stone chip);
+  `ui_confirm` = RPG `metalLatch` ×0.8 + Impact `impactPunch_heavy_001` ×0.6 (low thump) +
+  the `fireball_hit_sizzle` tail band-passed (ember hiss); `ui_back` = RPG `metalClick` ×0.62
+  + Impact `impactSoft_medium_002` ×0.7, low-passed. Levels: loudest 50 ms at −27 / −15 /
+  −20 dB.
 - **Impact Sounds** → `impactPunch_heavy_000–002` + `impactSoft_heavy_000/002/004` layered
   into `fireball_hit_01..03`
+- **World impacts (v0.9.0)** — `assets/source/audio/impact_sounds_mix.py`, three variants each:
+  `impact_stone` = `impactMining_000/002/004` ×0.8 + `impactPunch_heavy_000..002` ×0.7;
+  `impact_wood` = `impactWood_heavy` + `impactPlank_medium` ×0.9; `impact_iron` =
+  `impactMetal_heavy` ×0.85 + `impactMetal_medium`; `impact_bone` = `impactWood_light` ×1.4 +
+  `impactPlate_light` ×1.2; `ink_splat` = `impactSoft_heavy` ×0.7 + `impactSoft_medium` ×0.85.
+  Levels: loudest 50 ms at −16 to −18 dB. Spit plays `ink_splat` plus the surface sound at 45 %.
+- **Hellhound (v0.10.0)** — `assets/source/audio/hellhound_sounds_mix.py`, three variants each,
+  no new recordings or generation. `hellhound_growl` = a synthesised growl (noise through
+  two throat formants at 230 / 640 Hz, pulsed at 26–31 Hz like vocal fry, swelling over the
+  wind-up) + `imp_windup` ×0.5 low-passed; `hellhound_lunge` = `slash_swing` ×1.2 + a jaw snap
+  (`impactPunch_medium` ×1.3 + `impactWood_light` ×1.7) at 0.16 s; `hellhound_death` =
+  `imp_death` ×0.6 + a falling growl (30 → 11 Hz) + `impactSoft_heavy` ×0.6 as the body lands.
+  Levels: loudest 50 ms at −15 to −17 dB.
+- **Lava wave (v0.11.0)** — `assets/source/audio/lava_wave_mix.py`, three variants, no new
+  recordings or generation. `ability_lava_wave` = the ground cracking (`impactPlate_heavy`
+  ×0.55 + `impactMining` ×0.5, low-passed) + the surge (`ult_start` ×0.8, low-passed) + a
+  synthesised rolling rumble (brown noise, 40–160 Hz) + a sparse lava crackle. 1.1 s;
+  loudest 50 ms at −14 dB.
+- **Level up (v0.12.0)** — `assets/source/audio/level_up_mix.py`, one file, no new recordings
+  or generation. `level_up` = a low swell (`ult_start` ×0.7, low-passed) + a struck low-metal
+  chord rising A2 → E3 → A3 (synthesised bell partials) + `skill_unlock` ×0.85 under the last
+  step + an ember crackle. 1.6 s; loudest 50 ms at −16 dB.
 
 ## ElevenLabs (generated 2026-12-13)
 

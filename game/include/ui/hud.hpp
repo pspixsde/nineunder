@@ -16,6 +16,8 @@ struct AbilitySlot {
     float cooldownMax = 0.0f; // full duration
     float active = 0.0f;      // remaining active time (barrier / ult), 0 when inactive
     float activeMax = 0.0f;
+    int charges = 0;          // ready charges, when chargesMax > 1 (Twin Flow)
+    int chargesMax = 0;
 };
 
 struct EnemyMarker {
@@ -44,7 +46,17 @@ struct HudModel {
     std::array<AbilitySlot, 4> abilities{}; // Q, SHIFT, E, SPACE (ult)
     int nox = 0;
     int pureNox = 0;
+    int level = 1;
+    int xp = 0;     // into the current level
+    int xpNext = 1; // to the next level
+    int levelToast = 0;              // level just reached (0 = no toast)
+    const char* levelToastSub = nullptr;
+    float levelToastAlpha = 0.0f;
+    float levelToastAge = 0.0f;      // seconds since it appeared
     bool skillTreeOpen = false;
+    const char* skillTreeKey = "TAB";
+    int skillsAffordable = 0; // nodes you can buy now (PLAYTEST #19: the SKILLS hint glows)
+    int majorsAffordable = 0; // of those, majors (a stronger, gold glow)
     int enemiesAlive = 0;
     int wave = 1;      // 1-based encounter wave
     int waveCount = 1;
@@ -74,6 +86,7 @@ private:
     void drawCurrencies(ImDrawList* dl, const HudModel& m, float s);
     void drawObjective(ImDrawList* dl, const HudModel& m, float s);
     void drawBanner(ImDrawList* dl, const HudModel& m, float s);
+    void drawLevelToast(ImDrawList* dl, const HudModel& m, float s);
     void drawCrosshair(ImDrawList* dl, const HudModel& m, float s);
     void drawEnemies(ImDrawList* dl, const HudModel& m, float s);
     void drawPopups(ImDrawList* dl, const HudModel& m, float s);

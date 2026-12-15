@@ -11,6 +11,8 @@ inline constexpr float kPlayerCapsuleRadius = 0.5f;
 inline constexpr float kPlayerCapsuleHalfHeight = kPlayerHeight * 0.5f - kPlayerCapsuleRadius;
 /// character().position() is the capsule centre; the feet are this far below it.
 inline constexpr float kPlayerFootOffset = kPlayerHeight * 0.5f;
+/// Run speed (m/s); the character controller's base move speed.
+inline constexpr float kPlayerRunSpeed = 7.0f;
 /// Height of the shoulders above the capsule centre (casts, camera pivot).
 inline constexpr float kPlayerShoulderAboveCenter = 0.72f;
 

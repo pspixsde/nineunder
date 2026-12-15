@@ -13,6 +13,15 @@ struct SettingsResult {
     bool sensitivityChanged = false;
     bool volumeChanged = false;
     bool scaleChanged = false;
+    bool fullscreenChanged = false;
+    int bindAction = -1;       ///< Controls tab: index of the Action whose binding button was clicked.
+    bool resetControls = false; ///< Controls tab: RESET TO DEFAULTS clicked.
+};
+
+/// What the Controls tab shows besides the bindings themselves.
+struct ControlsView {
+    int capturing = -1;      ///< Action waiting for a key ("Press a key..."), or -1.
+    const char* notice = ""; ///< One line under the list (reserved key, reset, conflict).
 };
 
 /// `time` drives ambient animation (drifting embers). The 3D arena renders behind it.
@@ -21,7 +30,8 @@ struct SettingsResult {
 /// `elapsed` = seconds since death; used to stage the fade-in.
 [[nodiscard]] DeathAction drawDeathMenu(float scale, float elapsed);
 /// `overScene` darkens the backdrop more (opened from pause rather than the main menu).
-[[nodiscard]] SettingsResult drawSettingsMenu(GameSettings& settings, SettingsTab& tab, float scale, bool overScene);
+[[nodiscard]] SettingsResult drawSettingsMenu(GameSettings& settings, SettingsTab& tab, float scale, bool overScene,
+                                             const ControlsView& controls);
 /// Full-screen black fade used for screen transitions (alpha 0..1).
 void drawScreenFade(float alpha);
 

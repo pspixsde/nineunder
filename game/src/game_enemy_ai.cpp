@@ -1,0 +1,571 @@
+// Enemy decisions and movement: roam, chase along nav paths, keep range, spread out (PLAYTEST #5b).
+#include "game_app.hpp"
+
+#include "game_constants.hpp"
+#include "game_math.hpp"
+#include "surface.hpp"
+
+#include "nu/core/log.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <iterator>
+#include <optional>
+
+namespace nine {
+namespace {
+
+constexpr int kPathBudgetPerTick = 3;   ///< A* searches per fixed step (60 Hz).
+constexpr float kRepathMin = 0.35f;     ///< Seconds a path is kept before it may be refreshed.
+constexpr float kRepathMax = 0.6f;
+constexpr float kGoalMoveRepath = 1.5f; ///< Refresh at once when the goal moved this far.
+constexpr float kWaypointReach = 0.3f;
+constexpr float kSeparationMargin = 0.7f; ///< Enemies start to push apart this far beyond touching.
+constexpr float kSeparationWeight = 1.2f;
+constexpr float kTurnRate = 10.0f;        ///< Facing catch-up, 1/s.
+
+// Ranged enemies (PLAYTEST #5b).
+constexpr float kSpitLaunchHeight = 1.25f; ///< Same as spawnEnemySpit.
+constexpr int kArcSegments = 6;
+constexpr float kLosInterval = 0.2f;       ///< Seconds between "do I have a shot?" checks.
+constexpr int kVantageBudgetPerTick = 2;
+constexpr int kVantageTries = 6;           ///< Clear-shot candidates checked for a path.
+constexpr float kHighGroundBonus = 2.5f;   ///< Metres of walk a spot level with him or higher is worth.
+constexpr float kCrowdRadius = 3.5f;
+constexpr float kCrowdWeight = 2.5f;
+constexpr float kVantageStale = 4.0f;      ///< Re-pick when he has moved this far.
+constexpr float kVantageRepick = 1.0f;     ///< Earliest re-pick after a spot was found.
+constexpr float kVantageRetry = 0.6f;      ///< ... and after none was.
+constexpr float kStrafeFraction = 0.55f;   ///< Sidestep speed, of the retreat speed.
+
+// Melee enemies (PLAYTEST #7).
+constexpr float kFlankRange = 6.0f;        ///< Farther than this, it runs at a point beside him.
+constexpr float kFlankOffset = 3.0f;
+constexpr float kLungeLockFraction = 0.3f; ///< The wind-up's last 30 %: the direction is locked.
+constexpr float kLungeMaxRise = 1.0f;      ///< Lunges only at him on about its own level.
+
+[[nodiscard]] nu::Vec2 xz(const nu::Vec3& p) {
+    return {p.x, p.z};
+}
+
+} // namespace
+
+void GameApp::steerTo(Enemy& enemy, const nu::Vec3& goal) {
+    const nu::Vec2 to = xz(goal);
+    const bool fresh = enemy.repathTimer > 0.0f && glm::length(to - enemy.pathGoal) < kGoalMoveRepath &&
+                       enemy.pathIndex < enemy.path.size();
+    if (fresh) {
+        return;
+    }
+    const nu::Vec2 from = xz(enemy.position);
+    // In the open a straight line is enough, and costs no search.
+    if (!nav_.valid() || walkableLine(nav_, from, to)) {
+        enemy.path.assign(1, to);
+        enemy.pathReached = true;
+    } else if (aiPathBudget_ > 0) {
+        --aiPathBudget_;
+        NavPath p = pathfinder_.find(nav_, from, to);
+        enemy.path = std::move(p.points);
+        enemy.pathReached = p.reached;
+    } else if (enemy.pathIndex < enemy.path.size()) {
+        return; // out of budget: keep walking the old path, try again next tick
+    } else {
+        enemy.path.clear();
+        enemy.pathReached = false;
+        return;
+    }
+    enemy.pathIndex = 0;
+    enemy.pathGoal = to;
+    enemy.repathTimer = std::uniform_real_distribution<float>(kRepathMin, kRepathMax)(rng_);
+}
+
+nu::Vec3 GameApp::separationPush(const Enemy& enemy) const {
+    nu::Vec3 push{0.0f};
+    const float radius = archetype(enemy).bodyRadius;
+    for (const Enemy& other : enemies_) {
+        if (&other == &enemy || !other.alive || other.riseTimer > 0.0f ||
+            std::abs(other.position.y - enemy.position.y) > 1.5f) {
+            continue;
+        }
+        const float minDist = radius + archetype(other).bodyRadius + kSeparationMargin;
+        const nu::Vec3 d{enemy.position.x - other.position.x, 0.0f, enemy.position.z - other.position.z};
+        const float dist = glm::length(d);
+        if (dist >= minDist) {
+            continue;
+        }
+        const nu::Vec3 away = dist > 1.0e-3f ? d / dist : nu::Vec3{std::cos(enemy.yaw), 0.0f, std::sin(enemy.yaw)};
+        push += away * (1.0f - dist / minDist);
+    }
+    return push;
+}
+
+void GameApp::faceToward(Enemy& enemy, const nu::Vec3& dir, float dt) {
+    if (dir.x * dir.x + dir.z * dir.z < 1.0e-6f) {
+        return;
+    }
+    const float target = std::atan2(dir.x, dir.z);
+    float delta = target - enemy.yaw;
+    while (delta > 3.14159265f) {
+        delta -= 6.2831853f;
+    }
+    while (delta < -3.14159265f) {
+        delta += 6.2831853f;
+    }
+    enemy.yaw += delta * std::min(1.0f, dt * kTurnRate);
+}
+
+bool GameApp::followPath(Enemy& enemy, float speed, float dt) {
+    while (enemy.pathIndex < enemy.path.size()) {
+        const nu::Vec2 wp = enemy.path[enemy.pathIndex];
+        const bool last = enemy.pathIndex + 1 == enemy.path.size();
+        const float reach = last ? kWaypointReach : kWaypointReach + speed * dt;
+        if (glm::length(wp - xz(enemy.position)) > reach) {
+            break;
+        }
+        ++enemy.pathIndex;
+    }
+    if (enemy.pathIndex >= enemy.path.size()) {
+        return false;
+    }
+    const nu::Vec2 wp = enemy.path[enemy.pathIndex];
+    nu::Vec3 dir = flatDir(enemy.position, {wp.x, enemy.position.y, wp.y});
+    dir += separationPush(enemy) * kSeparationWeight;
+    const float len = glm::length(dir);
+    if (len < 1.0e-4f) {
+        return true;
+    }
+    dir /= len;
+    moveEnemy(enemy, dir * (speed * dt));
+    faceToward(enemy, dir, dt);
+    return true;
+}
+
+void GameApp::separateEnemies() {
+    for (size_t i = 0; i < enemies_.size(); ++i) {
+        Enemy& a = enemies_[i];
+        if (!a.alive || a.riseTimer > 0.0f) {
+            continue;
+        }
+        for (size_t j = i + 1; j < enemies_.size(); ++j) {
+            Enemy& b = enemies_[j];
+            if (!b.alive || b.riseTimer > 0.0f || std::abs(a.position.y - b.position.y) > 1.5f) {
+                continue;
+            }
+            const float minDist = archetype(a).bodyRadius + archetype(b).bodyRadius;
+            nu::Vec3 d{a.position.x - b.position.x, 0.0f, a.position.z - b.position.z};
+            const float dist = glm::length(d);
+            if (dist >= minDist) {
+                continue;
+            }
+            d = dist > 1.0e-3f ? d / dist : nu::Vec3{1.0f, 0.0f, 0.0f};
+            const float half = (minDist - dist) * 0.5f;
+            moveEnemy(a, d * half);
+            moveEnemy(b, -d * half);
+        }
+    }
+}
+
+void GameApp::updateEnemyAiOne(Enemy& enemy, float dt) {
+    if (!enemy.alive) {
+        return;
+    }
+
+    if (enemy.hitFlashTimer > 0.0f) {
+        enemy.hitFlashTimer = std::max(0.0f, enemy.hitFlashTimer - dt);
+    }
+    if (enemy.windupFlashTimer > 0.0f) {
+        enemy.windupFlashTimer = std::max(0.0f, enemy.windupFlashTimer - dt);
+    }
+    if (enemy.riseTimer > 0.0f) {
+        enemy.riseTimer = std::max(0.0f, enemy.riseTimer - dt);
+        return; // still climbing out of the ink
+    }
+    if (enemy.attackCooldown > 0.0f) {
+        enemy.attackCooldown = std::max(0.0f, enemy.attackCooldown - dt);
+    }
+    enemy.repathTimer -= dt;
+
+    const EnemyArchetype& arch = archetype(enemy);
+    const nu::Vec3 playerPos = character().position();
+    const float dist = flatDistance(enemy.position, playerPos);
+    const float moveMul = enemyMoveMultiplier(enemy);
+
+    if (!enemy.aggroed && dist <= enemy.aggroRadius) {
+        enemy.aggroed = true;
+        enemy.ai = EnemyAiState::Chase;
+    }
+
+    if (enemy.ai == EnemyAiState::Lunge) {
+        updateLunge(enemy, dt);
+        return;
+    }
+    if (enemy.ai == EnemyAiState::Recover) {
+        enemy.recoverTimer -= dt;
+        faceToward(enemy, flatDir(enemy.position, playerPos), dt * 0.4f);
+        if (enemy.recoverTimer <= 0.0f) {
+            enemy.ai = EnemyAiState::Chase;
+        }
+        return;
+    }
+
+    if (enemy.windingUp) {
+        enemy.windupTimer -= dt;
+        if (arch.attack == EnemyAttack::MeleeLunge) {
+            // Tracks him, then commits: the last 30 % is the window to sidestep or dash.
+            if (enemy.windupTimer > arch.windupDuration * kLungeLockFraction) {
+                enemy.lungeDir = flatDir(enemy.position, playerPos);
+            }
+            faceToward(enemy, enemy.lungeDir, dt * 2.0f);
+        } else {
+            faceToward(enemy, flatDir(enemy.position, playerPos), dt);
+        }
+        if (enemy.windupTimer <= 0.0f) {
+            enemy.windingUp = false;
+            enemy.windupTimer = 0.0f;
+            switch (arch.attack) {
+            case EnemyAttack::RangedSpit:
+                spawnEnemySpit(enemy);
+                enemy.attackCooldown = arch.attackInterval;
+                break;
+            case EnemyAttack::MeleeLunge:
+                enemy.ai = EnemyAiState::Lunge;
+                enemy.lungeTimer = arch.lungeDuration;
+                enemy.lungeHit = false;
+                enemy.attackCooldown = arch.lungeDuration + arch.lungeRecover + arch.attackInterval;
+                sounds_.playAt(arch.attackSfx, enemy.position + nu::Vec3{0.0f, 0.7f, 0.0f});
+                break;
+            }
+        }
+        return;
+    }
+
+    if (enemy.ai == EnemyAiState::Roam) {
+        enemy.roamRetargetTimer -= dt;
+        if (enemy.roamRetargetTimer <= 0.0f || flatDistance(enemy.position, enemy.roamTarget) < 0.4f) {
+            pickEnemyRoamTarget(enemy);
+        }
+        const nu::Vec3 dir = flatDir(enemy.position, enemy.roamTarget);
+        moveEnemy(enemy, dir * (arch.roamSpeed * moveMul * dt));
+        faceToward(enemy, dir, dt);
+        return;
+    }
+
+    switch (arch.attack) {
+    case EnemyAttack::RangedSpit:
+        updateRangedAi(enemy, dt);
+        break;
+    case EnemyAttack::MeleeLunge:
+        updateMeleeAi(enemy, dt);
+        break;
+    }
+}
+
+void GameApp::updateMeleeAi(Enemy& enemy, float dt) {
+    const EnemyArchetype& arch = archetype(enemy);
+    const nu::Vec3 playerPos = character().position();
+    const float playerFeet = playerPos.y - kPlayerFootOffset;
+    const float dist = flatDistance(enemy.position, playerPos);
+    const nu::Vec3 toPlayer = flatDir(enemy.position, playerPos);
+    enemy.ai = EnemyAiState::Chase;
+
+    if (enemy.flankAngle == 0.0f) {
+        // Its own side to come from, so a pair arrives from two directions.
+        const float side = std::uniform_int_distribution<int>(0, 1)(rng_) == 0 ? -1.0f : 1.0f;
+        enemy.flankAngle = side * std::uniform_real_distribution<float>(0.35f, 0.8f)(rng_);
+    }
+
+    nu::Vec3 goal = playerPos;
+    if (dist > kFlankRange) {
+        // Aim at a point beside him, rotated off the straight line by flankAngle.
+        const nu::Vec3 fromPlayer = -toPlayer;
+        const float c = std::cos(enemy.flankAngle);
+        const float s = std::sin(enemy.flankAngle);
+        const nu::Vec3 rotated{fromPlayer.x * c - fromPlayer.z * s, 0.0f, fromPlayer.x * s + fromPlayer.z * c};
+        const nu::Vec2 flank{playerPos.x + rotated.x * kFlankOffset, playerPos.z + rotated.z * kFlankOffset};
+        if (const std::optional<nu::Vec2> open = nearestWalkable(nav_, flank, 1.5f)) {
+            goal = {open->x, playerPos.y, open->y};
+        }
+    }
+    steerTo(enemy, goal);
+    const bool stuck = !enemy.pathReached && enemy.pathIndex >= enemy.path.size();
+    if (dist > 1.2f && !stuck) {
+        followPath(enemy, arch.chaseSpeed * enemyMoveMultiplier(enemy), dt);
+    } else {
+        faceToward(enemy, toPlayer, dt); // at his feet, or as close as it can get: watch him
+    }
+
+    // Close, on his level and nothing in the way: wind up.
+    const nu::Vec2 reach = xz(enemy.position + toPlayer * std::max(0.0f, dist - 1.0f));
+    if (dist <= arch.attackRange && std::abs(playerFeet - enemy.position.y) < kLungeMaxRise &&
+        enemy.attackCooldown <= 0.0f && (!nav_.valid() || walkableLine(nav_, xz(enemy.position), reach))) {
+        enemy.lungeDir = toPlayer;
+        beginEnemyWindup(enemy);
+        if (aiDebug_) {
+            NU_GAME_INFO("{} winds up at {:.1f} m", arch.name, dist);
+        }
+    }
+}
+
+void GameApp::updateLunge(Enemy& enemy, float dt) {
+    const EnemyArchetype& arch = archetype(enemy);
+    const float speed = arch.lungeDistance / std::max(0.05f, arch.lungeDuration);
+    const nu::Vec3 before = enemy.position;
+    moveEnemy(enemy, enemy.lungeDir * (speed * dt));
+    enemy.lungeTimer -= dt;
+
+    if (!enemy.lungeHit) {
+        const nu::Vec3 playerPos = character().position();
+        const nu::Vec3 head = enemy.position + enemy.lungeDir * (arch.bodyRadius + 0.35f);
+        const float playerFeet = playerPos.y - kPlayerFootOffset;
+        if (flatDistance(head, playerPos) <= arch.biteRadius + kPlayerCapsuleRadius * 0.5f &&
+            std::abs(playerFeet - enemy.position.y) < kLungeMaxRise + 0.2f) {
+            enemy.lungeHit = true;
+            hitPlayer(arch.attackDamage, head + nu::Vec3{0.0f, 0.8f, 0.0f}, static_cast<int>(&enemy - enemies_.data()));
+            if (aiDebug_) {
+                NU_GAME_INFO("{} bit Scoriath for {} (HP {})", arch.name, arch.attackDamage, run_.hp);
+            }
+        }
+    }
+
+    const bool blocked = flatDistance(before, enemy.position) < speed * dt * 0.25f; // a wall or a ledge
+    if (enemy.lungeTimer <= 0.0f || blocked) {
+        if (aiDebug_ && !enemy.lungeHit) {
+            NU_GAME_INFO("{} lunged and missed", arch.name);
+        }
+        enemy.ai = EnemyAiState::Recover;
+        enemy.recoverTimer = arch.lungeRecover;
+    }
+}
+
+bool GameApp::spitArcClear(const Enemy& enemy, const nu::Vec3& feet) {
+    const EnemyArchetype& arch = archetype(enemy);
+    const nu::Vec3 start = feet + nu::Vec3{0.0f, kSpitLaunchHeight, 0.0f};
+    const nu::Vec3 target = character().position() + nu::Vec3{0.0f, 0.3f, 0.0f}; // his chest, as spawnEnemySpit
+    const ShotArc arc = launchArc(start, target, arch.projectileSpeed, arch.projectileGravity);
+    return !arcBlocked(arc, kArcSegments, 0.97f, [this](const nu::Vec3& a, const nu::Vec3& b) {
+        const nu::Vec3 d = b - a;
+        const float len = glm::length(d);
+        return len > 1.0e-4f && physics().raycast(a, d / len, len, blocksShots).has_value();
+    });
+}
+
+bool GameApp::pickVantage(Enemy& enemy) {
+    const EnemyArchetype& arch = archetype(enemy);
+    const nu::Vec3 player = character().position();
+    const float playerFeet = player.y - kPlayerFootOffset;
+    const float rings[] = {arch.desiredRange * 0.75f, arch.desiredRange,
+                           std::min(arch.desiredRange * 1.3f, arch.attackRange * 0.9f)};
+    constexpr int kAngles = 10;
+    const float spin = std::uniform_real_distribution<float>(0.0f, 6.2831853f)(rng_);
+
+    struct Candidate {
+        nu::Vec2 at;
+        float cost;
+    };
+    std::vector<Candidate> candidates;
+    candidates.reserve(std::size(rings) * kAngles);
+    for (const float r : rings) {
+        for (int a = 0; a < kAngles; ++a) {
+            const float angle = spin + 6.2831853f * static_cast<float>(a) / static_cast<float>(kAngles);
+            const nu::Vec2 ideal{player.x + std::cos(angle) * r, player.z + std::sin(angle) * r};
+            const std::optional<nu::Vec2> cell = nearestWalkable(nav_, ideal, 0.75f);
+            if (!cell) {
+                continue;
+            }
+            float cost = glm::length(*cell - xz(enemy.position)); // the walk, roughly
+            if (terrain_.surfaceHeight(*cell) >= playerFeet - 0.3f) {
+                cost -= kHighGroundBonus; // level with him or above: spit flies flat and true
+            }
+            for (const Enemy& other : enemies_) {
+                if (&other == &enemy || !other.alive) {
+                    continue;
+                }
+                // Keep clear of the others and of the spots they are already walking to.
+                const nu::Vec2 claimed = other.hasVantage ? other.vantage : xz(other.position);
+                const float d = glm::length(*cell - claimed);
+                if (d < kCrowdRadius) {
+                    cost += (kCrowdRadius - d) * kCrowdWeight;
+                }
+            }
+            candidates.push_back({*cell, cost});
+        }
+    }
+    std::sort(candidates.begin(), candidates.end(), [](const Candidate& a, const Candidate& b) { return a.cost < b.cost; });
+
+    int tried = 0;
+    for (const Candidate& c : candidates) {
+        if (tried >= kVantageTries) {
+            break;
+        }
+        const nu::Vec3 feet{c.at.x, terrain_.surfaceHeight(c.at), c.at.y};
+        if (!spitArcClear(enemy, feet)) {
+            continue;
+        }
+        ++tried;
+        const nu::Vec2 from = xz(enemy.position);
+        if (walkableLine(nav_, from, c.at)) {
+            enemy.path.assign(1, c.at);
+        } else {
+            if (aiPathBudget_ <= 0) {
+                return false; // try again next tick
+            }
+            --aiPathBudget_;
+            NavPath p = pathfinder_.find(nav_, from, c.at);
+            if (!p.reached) {
+                continue; // a ledge it can't climb to
+            }
+            enemy.path = std::move(p.points);
+        }
+        enemy.pathIndex = 0;
+        enemy.pathGoal = c.at;
+        enemy.pathReached = true;
+        enemy.repathTimer = kRepathMax;
+        enemy.hasVantage = true;
+        enemy.vantage = c.at;
+        enemy.vantageFor = player;
+        if (aiDebug_) {
+            NU_GAME_INFO("{} at ({:.1f}, {:.1f}) has no shot: moving to ({:.1f}, {:.1f})", arch.name, enemy.position.x,
+                         enemy.position.z, c.at.x, c.at.y);
+        }
+        return true;
+    }
+    return false;
+}
+
+void GameApp::updateRangedAi(Enemy& enemy, float dt) {
+    const EnemyArchetype& arch = archetype(enemy);
+    const nu::Vec3 playerPos = character().position();
+    const float dist = flatDistance(enemy.position, playerPos);
+    const float moveMul = enemyMoveMultiplier(enemy);
+    const nu::Vec3 toPlayer = flatDir(enemy.position, playerPos);
+
+    enemy.losTimer -= dt;
+    if (enemy.losTimer <= 0.0f) {
+        enemy.losTimer = std::uniform_real_distribution<float>(kLosInterval, kLosInterval * 1.3f)(rng_);
+        enemy.hasShot = spitArcClear(enemy, enemy.position);
+    }
+    enemy.noShotTime = enemy.hasShot ? 0.0f : enemy.noShotTime + dt;
+    enemy.vantageRetry -= dt;
+    const bool inRange = dist <= arch.attackRange;
+
+    if (!inRange) {
+        enemy.ai = EnemyAiState::Chase;
+        enemy.hasVantage = false;
+        steerTo(enemy, playerPos); // around walls and up ramps, not straight into them
+        followPath(enemy, arch.chaseSpeed * moveMul, dt);
+        return;
+    }
+
+    if (!enemy.hasShot && enemy.noShotTime >= arch.repositionDelay) {
+        // Blocked: walk to a spot that has a shot, around the cover or up to high ground.
+        enemy.ai = EnemyAiState::Reposition;
+        const bool arrived = enemy.hasVantage && enemy.pathIndex >= enemy.path.size();
+        const bool stale = !enemy.hasVantage || flatDistance(enemy.vantageFor, playerPos) > kVantageStale || arrived;
+        if (stale && enemy.vantageRetry <= 0.0f && aiVantageBudget_ > 0) {
+            --aiVantageBudget_;
+            enemy.hasVantage = false;
+            enemy.vantageRetry = pickVantage(enemy) ? kVantageRepick : kVantageRetry;
+        }
+        if (enemy.hasVantage) {
+            followPath(enemy, arch.chaseSpeed * moveMul, dt);
+        } else if (dist > arch.desiredRange * 0.6f) {
+            steerTo(enemy, playerPos); // nothing better found: closer usually opens a line
+            followPath(enemy, arch.chaseSpeed * moveMul, dt);
+        } else {
+            faceToward(enemy, toPlayer, dt);
+        }
+        return;
+    }
+
+    // In range: hold distance, sidestep now and then, spit when the shot is clear.
+    enemy.ai = EnemyAiState::Engage;
+    enemy.hasVantage = false;
+    enemy.strafeTimer -= dt;
+    if (enemy.strafeTimer <= 0.0f) {
+        enemy.strafeTimer = std::uniform_real_distribution<float>(1.2f, 2.6f)(rng_);
+        enemy.strafeSign = static_cast<float>(std::uniform_int_distribution<int>(-1, 1)(rng_));
+    }
+    const float rangeError = dist - arch.desiredRange;
+    if (rangeError > 0.35f) {
+        steerTo(enemy, playerPos);
+        followPath(enemy, arch.chaseSpeed * moveMul, dt);
+    } else {
+        const nu::Vec3 side{-toPlayer.z, 0.0f, toPlayer.x};
+        nu::Vec3 move = side * (enemy.strafeSign * kStrafeFraction) + separationPush(enemy) * kSeparationWeight;
+        if (rangeError < -0.35f) {
+            move -= toPlayer;
+        }
+        const float len = glm::length(move);
+        if (len > 1.0e-3f) {
+            moveEnemy(enemy, move / std::max(1.0f, len) * (arch.retreatSpeed * moveMul * dt));
+        }
+        faceToward(enemy, toPlayer, dt);
+    }
+
+    if (enemy.hasShot && enemy.attackCooldown <= 0.0f) {
+        beginEnemyWindup(enemy);
+    }
+}
+
+void GameApp::updateEnemyAi(float dt) {
+    aiPathBudget_ = kPathBudgetPerTick;
+    aiVantageBudget_ = kVantageBudgetPerTick;
+    for (Enemy& enemy : enemies_) {
+        updateEnemyAiOne(enemy, dt);
+    }
+    separateEnemies();
+}
+
+void GameApp::drawAiDebug(nu::RenderScene& scene) {
+    for (const Enemy& enemy : enemies_) {
+        if (!enemy.alive || enemy.riseTimer > 0.0f) {
+            continue;
+        }
+        // The path: a dotted line of small beads on the ground, cyan if it reaches the goal.
+        nu::Vec2 from = xz(enemy.position);
+        for (size_t i = enemy.pathIndex; i < enemy.path.size(); ++i) {
+            const nu::Vec2 to = enemy.path[i];
+            const float len = glm::length(to - from);
+            const int beads = std::max(1, static_cast<int>(len / 0.6f));
+            for (int b = 1; b <= beads; ++b) {
+                const nu::Vec2 p = from + (to - from) * (static_cast<float>(b) / static_cast<float>(beads));
+                nu::DrawItem bead;
+                bead.mesh = &projectileMesh_;
+                bead.transform = glm::translate(nu::Mat4{1.0f}, nu::Vec3{p.x, terrain_.surfaceHeight(p) + 0.15f, p.y}) *
+                                 glm::scale(nu::Mat4{1.0f}, nu::Vec3{0.12f});
+                bead.material.baseColor = enemy.pathReached ? nu::Vec4{0.2f, 0.9f, 1.0f, 1.0f}
+                                                            : nu::Vec4{1.0f, 0.6f, 0.1f, 1.0f};
+                bead.material.emissive = {bead.material.baseColor.x * 2.0f, bead.material.baseColor.y * 2.0f, bead.material.baseColor.z * 2.0f, 1.0f};
+                bead.castShadow = false;
+                scene.draws.push_back(bead);
+            }
+            from = to;
+        }
+        if (archetype(enemy).attack == EnemyAttack::RangedSpit && enemy.aggroed) {
+            // Above its head: green with a clear shot, red without.
+            nu::DrawItem mark;
+            mark.mesh = &projectileMesh_;
+            mark.transform = glm::translate(nu::Mat4{1.0f}, enemy.position + nu::Vec3{0.0f, 2.45f, 0.0f}) *
+                             glm::scale(nu::Mat4{1.0f}, nu::Vec3{0.22f});
+            mark.material.baseColor = enemy.hasShot ? nu::Vec4{0.2f, 1.0f, 0.3f, 1.0f} : nu::Vec4{1.0f, 0.15f, 0.1f, 1.0f};
+            mark.material.emissive = {mark.material.baseColor.x * 3.0f, mark.material.baseColor.y * 3.0f,
+                                      mark.material.baseColor.z * 3.0f, 1.0f};
+            mark.castShadow = false;
+            scene.draws.push_back(mark);
+        }
+        if (enemy.hasVantage) {
+            nu::DrawItem spot;
+            spot.mesh = &cylinderMesh_;
+            spot.transform = glm::translate(nu::Mat4{1.0f}, nu::Vec3{enemy.vantage.x,
+                                                                     terrain_.surfaceHeight(enemy.vantage) + 0.05f,
+                                                                     enemy.vantage.y}) *
+                             glm::scale(nu::Mat4{1.0f}, nu::Vec3{0.7f, 0.05f, 0.7f});
+            spot.material.baseColor = {1.0f, 0.85f, 0.2f, 1.0f};
+            spot.material.emissive = {2.0f, 1.6f, 0.3f, 1.0f};
+            spot.castShadow = false;
+            scene.draws.push_back(spot);
+        }
+    }
+}
+
+} // namespace nine

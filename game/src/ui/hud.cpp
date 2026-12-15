@@ -90,6 +90,7 @@ void Hud::draw(const HudModel& m, float s) {
     if (!m.skillTreeOpen) {
         drawObjective(dl, m, s); // the skill tree panel occupies the top centre
         drawBanner(dl, m, s);
+        drawLevelToast(dl, m, s);
     }
     drawCurrencies(dl, m, s);
     drawVitals(dl, m, s);
@@ -129,6 +130,29 @@ void Hud::drawVitals(ImDrawList* dl, const HudModel& m, float s) {
         roughPanel(dl, ImVec2{bMin.x - 2.0f, bMin.y - 2.0f}, ImVec2{bMax.x + 2.0f, bMax.y + 2.0f}, 14, 0.6f * s, s,
                    withAlpha(col::kEmber, 0.25f), withAlpha(col::kEmber, 0.25f));
         roughPanel(dl, bMin, bMax, 13, 0.4f * s, s, col::kGold, col::kEmber);
+    }
+
+    // XP: a thin ember seam under the HP bar, the level at its right end (PLAYTEST #18).
+    {
+        const float xh = 5.0f * s;
+        const ImVec2 xMin{barMin.x, barMax.y + 8.0f * s};
+        const ImVec2 xMax{barMax.x, xMin.y + xh};
+        const float pct = m.xpNext > 0 ? std::clamp(static_cast<float>(m.xp) / static_cast<float>(m.xpNext), 0.0f, 1.0f)
+                                       : 0.0f;
+        roughPanel(dl, xMin, xMax, 17, 0.4f * s, s, IM_COL32(14, 10, 9, 230), IM_COL32(14, 10, 9, 230),
+                   withAlpha(col::kBorderDim, 0.8f), std::max(1.0f, 0.8f * s));
+        if (pct > 0.0f) {
+            const ImVec2 fMax{xMin.x + (xMax.x - xMin.x) * pct, xMax.y};
+            const float fresh = m.levelToast > 0 ? 1.0f - std::min(1.0f, m.levelToastAge / 1.2f) : 0.0f;
+            roughPanel(dl, xMin, fMax, 18, 0.3f * s, s, lerpColor(col::kGold, IM_COL32(255, 240, 200, 255), fresh),
+                       col::kEmberDeep);
+        }
+        char lv[16];
+        std::snprintf(lv, sizeof(lv), "LV %d", m.level);
+        const float lvSize = 13.0f * s;
+        const ImVec2 ls = textSize(fonts().heading, lvSize, lv);
+        text(dl, fonts().heading, lvSize, ImVec2{xMax.x + 8.0f * s, (xMin.y + xMax.y - ls.y) * 0.5f},
+             m.levelToast > 0 ? lerpColor(col::kGold, col::kBone, pulse(time_, 6.0f)) : col::kBoneDim, lv);
     }
 
     // Label row: "VITAE" left, numbers right.
@@ -264,6 +288,22 @@ void Hud::drawAbilities(ImDrawList* dl, const HudModel& m, float s) {
         roughPolyline(dl, shard.Data, shard.Size, true, seed, 0.9f * s, 6.0f * s, border,
                       std::max(1.0f, (ult ? 2.0f : 1.5f) * s));
         keyBadge(dl, ImVec2{(min.x + max.x) * 0.5f, max.y + 4.0f * s}, slot.key, s);
+
+        // Charges (Twin Flow): coals along the top edge, lit for each ready charge.
+        if (slot.chargesMax > 1) {
+            const float r = 4.5f * s;
+            const float gapC = 12.0f * s;
+            const float x0 = (min.x + max.x) * 0.5f - gapC * 0.5f * static_cast<float>(slot.chargesMax - 1);
+            for (int k = 0; k < slot.chargesMax; ++k) {
+                const ImVec2 cc{x0 + gapC * static_cast<float>(k), min.y - 7.0f * s};
+                const bool lit = k < slot.charges;
+                if (lit) {
+                    softBlot(dl, cc, r * 2.0f, seed + k, withAlpha(col::kEmberDeep, 0.5f), 3);
+                }
+                inkBlot(dl, cc, r, seed + 7 + k, lit ? col::kEmber : IM_COL32(20, 14, 12, 230), 0.22f, false,
+                        lit ? col::kGold : col::kAsh, std::max(1.0f, s));
+            }
+        }
     }
 }
 
@@ -299,15 +339,54 @@ void Hud::drawCurrencies(ImDrawList* dl, const HudModel& m, float s) {
              entries[i].label);
     }
 
-    // Skill tree hint.
+    // Skill tree hint. It glows when a node can be bought (PLAYTEST #19): a slow ember breath
+    // for a minor, a faster gold pulse with a ring and "MAJOR" when a major is in reach.
     const float hintY = vp->WorkPos.y + pad + chipH + 10.0f * s;
     const float hintX = vp->WorkPos.x + pad;
-    const char* key = "TAB";
+    const char* key = m.skillTreeKey;
     ImFont* kf = fonts().semibold;
     const ImVec2 ks = textSize(kf, 11.0f * s, key);
-    keyBadge(dl, ImVec2{hintX + ks.x * 0.5f + 5.0f * s, hintY}, key, s);
-    text(dl, fonts().heading, 12.0f * s, ImVec2{hintX + ks.x + 18.0f * s, hintY + 1.0f * s},
-         m.skillTreeOpen ? col::kEmber : col::kBoneDim, "SKILLS");
+    const bool major = m.majorsAffordable > 0 && !m.skillTreeOpen;
+    const bool minor = m.skillsAffordable > 0 && !m.skillTreeOpen;
+    char label[32];
+    if (major) {
+        std::snprintf(label, sizeof(label), "SKILLS  \xC2\xB7  MAJOR");
+    } else if (minor) {
+        std::snprintf(label, sizeof(label), "SKILLS  +%d", m.skillsAffordable);
+    } else {
+        std::snprintf(label, sizeof(label), "SKILLS");
+    }
+    const float labelSize = 12.0f * s;
+    const ImVec2 labelPos{hintX + ks.x + 18.0f * s, hintY + 1.0f * s};
+    const ImVec2 ls = textSize(fonts().heading, labelSize, label);
+    const ImVec2 badgeC{hintX + ks.x * 0.5f + 5.0f * s, hintY + ks.y * 0.5f + 1.5f * s};
+    ImU32 labelColor = m.skillTreeOpen ? col::kEmber : col::kBoneDim;
+    if (major || minor) {
+        const float p = major ? pulse(time_, 5.5f) : pulse(time_, 2.2f);
+        const ImU32 glow = major ? col::kGold : col::kEmber;
+        // A low glow along the whole hint (a row of small blots, so it doesn't wash over the chips).
+        const float glowR = 13.0f * s;
+        const ImU32 band = withAlpha(major ? IM_COL32(150, 92, 20, 255) : col::kEmberDeep, (major ? 0.30f : 0.12f) + (major ? 0.2f : 0.12f) * p);
+        int seed = 530;
+        for (float x = hintX + glowR * 0.5f; x <= labelPos.x + ls.x - glowR * 0.5f; x += glowR * 0.9f) {
+            softBlot(dl, ImVec2{x, badgeC.y}, glowR, seed++, band, 2);
+        }
+        softBlot(dl, badgeC, (major ? 17.0f : 13.0f) * s, 521, withAlpha(glow, (major ? 0.22f : 0.12f) + 0.2f * p), 3);
+        if (major) {
+            // A ring breathing out from the key, so a major in reach reads from the corner of the eye.
+            const float ringT = std::fmod(time_ * 0.9f, 1.0f);
+            dl->AddCircle(badgeC, (12.0f + 14.0f * ringT) * s, withAlpha(col::kGold, 0.55f * (1.0f - ringT)), 32,
+                          std::max(1.0f, 1.6f * s));
+        }
+        labelColor = major ? lerpColor(col::kGold, IM_COL32(255, 244, 214, 255), 0.5f * p)
+                           : lerpColor(col::kEmber, col::kBone, 0.15f * p);
+    }
+    keyBadge(dl, ImVec2{badgeC.x, hintY}, key, s);
+    if (major) {
+        glowText(dl, fonts().heading, labelSize, labelPos, labelColor, withAlpha(col::kGold, 0.35f), 3.0f * s, label);
+    } else {
+        text(dl, fonts().heading, labelSize, labelPos, labelColor, label);
+    }
 }
 
 void Hud::drawObjective(ImDrawList* dl, const HudModel& m, float s) {
@@ -323,7 +402,7 @@ void Hud::drawObjective(ImDrawList* dl, const HudModel& m, float s) {
         std::snprintf(label, sizeof(label), "WAVE %d/%d  \xC2\xB7  THE INK STIRS", m.wave, m.waveCount);
         color = col::kInk;
     } else {
-        std::snprintf(label, sizeof(label), "WAVE %d/%d  \xC2\xB7  IMPS %d", m.wave, m.waveCount, m.enemiesAlive);
+        std::snprintf(label, sizeof(label), "WAVE %d/%d  \xC2\xB7  ENEMIES %d", m.wave, m.waveCount, m.enemiesAlive);
     }
     textCentered(dl, fonts().heading, 17.0f * s, cx, y, color, label, 1.5f);
     ornamentRule(dl, ImVec2{cx, y + 28.0f * s}, 220.0f * s, withAlpha(col::kBronze, 0.85f), s);
@@ -347,6 +426,32 @@ void Hud::drawBanner(ImDrawList* dl, const HudModel& m, float s) {
     if (m.bannerSub != nullptr && m.bannerSub[0] != '\0') {
         textCentered(dl, fonts().heading, 19.0f * s, cx, y + ts.y + 26.0f * s, withAlpha(col::kBoneDim, a),
                      m.bannerSub, 1.5f);
+    }
+}
+
+void Hud::drawLevelToast(ImDrawList* dl, const HudModel& m, float s) {
+    // Bottom centre (below his feet, between the vitals and the abilities), apart from the wave
+    // banner: the kill that ends a wave is often the one that fills a level, so both show at once.
+    if (m.levelToast <= 0 || m.levelToastAlpha <= 0.01f) {
+        return;
+    }
+    const ImGuiViewport* vp = ImGui::GetMainViewport();
+    const float cx = vp->WorkPos.x + vp->WorkSize.x * 0.5f;
+    const float y = vp->WorkPos.y + vp->WorkSize.y - 118.0f * s;
+    const float a = std::clamp(m.levelToastAlpha, 0.0f, 1.0f);
+    const float pop = 1.0f + 0.18f * (1.0f - std::min(1.0f, m.levelToastAge / 0.18f));
+
+    softBlot(dl, ImVec2{cx, y + 30.0f * s}, 230.0f * s, 91, withAlpha(col::kVoid, 0.55f * a), 6);
+    char title[24];
+    std::snprintf(title, sizeof(title), "LEVEL %d", m.levelToast);
+    const float size = 34.0f * s * pop;
+    const ImVec2 ts = textSize(fonts().title, size, title);
+    glowText(dl, fonts().title, size, ImVec2{cx - ts.x * 0.5f, y}, withAlpha(col::kGold, a),
+             withAlpha(col::kEmberDeep, 0.6f * a), 7.0f * s, title);
+    ornamentRule(dl, ImVec2{cx, y + ts.y + 8.0f * s}, 260.0f * s, withAlpha(col::kEmber, 0.9f * a), s);
+    if (m.levelToastSub != nullptr) {
+        textCentered(dl, fonts().heading, 15.0f * s, cx, y + ts.y + 20.0f * s, withAlpha(col::kBone, a), m.levelToastSub,
+                     1.5f);
     }
 }
 

@@ -6,6 +6,279 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.12.0] — 2026-12-15 — "Progression"
+
+### Added
+
+- **XP and levels** (PLAYTEST #18): kills give XP; levels give Nox. An Imp gives 10 XP, a
+  Hellhound 15 (2.5 per fireball it takes to kill). XP to the next level is 40, then 10
+  more each level (40, 50, 60 …), so Arena I's three waves give one level each. Each level
+  pays **2 Nox**; every 3rd level (3, 6, 9 …) also pays **1 Pure Nox**. Level, XP and Nox
+  reset every run. An XP bar with "LV n" sits under the HP bar; a level-up shows a toast
+  ("LEVEL 3 · +2 NOX · +1 PURE NOX"), bursts embers round Scoriath and plays a new sound
+  (`assets/source/audio/level_up_mix.py`). Curve and reasoning: `BALANCE.md` →
+  *Progression*. Dev: `--level N` starts at level N.
+- **A new skill tree** (PLAYTEST #17): 28 nodes in four branches out of the centre (Pyre
+  up, Magma right, Ash down, Ward left), 20 minors and 8 majors, with four bridge minors
+  between neighbouring branches. A minor costs 1 Nox, a major 1 Pure Nox; you can buy a
+  node linked to one you own. Minors are small number bumps that never move a
+  hits-to-kill breakpoint; majors change how an ability plays. Node list: PLAYTEST.md →
+  `v0.12.0`; every number: `BALANCE.md` → *Skills*. The tree is data
+  (`assets/data/skill_tree.json`, hot-reloaded in dev) and its descriptions show the live
+  numbers. Dev: `--skills id,id` starts with nodes owned; `--skillview zoom,x,y[,node]`
+  frames the tree for screenshots.
+- **Six new majors:**
+  - *Kindling* (Pyre): every fireball sets its target burning, as ult shots do.
+  - *Pyroclasm* (Pyre): the last fireball of each clip is a heavy shot, bigger and
+    brighter: 2× a fireball on the enemy it hits, and a 2.5 m burst of 1× on impact.
+  - *Molten Wake* (Magma): the lava wave's path stays molten for 3 s; enemies standing in
+    it burn at scorch DPS and are slowed.
+  - *Twin Flow* (Magma): Q holds 2 charges, recharged one at a time; pips above the Q
+    slot show them.
+  - *Cinder Rush* (Ash): the dash goes through enemies; each one passed takes a
+    fireball's damage and is staggered 0.5 s, which breaks a wind-up or a lunge.
+  - *Returning Fire* (Ward): spit the barrier absorbs flies back at the Imp that spat it
+    (a fireball's damage); a Hellhound that bites the barrier is set burning and
+    staggered.
+- **Skill indicator** (PLAYTEST #19): the SKILLS key hint under the currencies glows when
+  a node can be bought. A minor in reach: a slow ember breath and "SKILLS +n" (how many
+  you can buy). A major in reach: a faster gold pulse, a ring breathing out from the key
+  and "SKILLS · MAJOR". The level-up toast ends with "TAB TO SPEND", using the bound key.
+
+### Changed
+
+- **Kills no longer give Nox or Pure Nox directly**; levels do (see above). Pure Nox now
+  has a real rule: one every 3rd level.
+- **The skill screen is a constellation**: full screen, pannable (drag empty space with
+  the left button, or anywhere with the right) and zoomable toward the cursor (wheel,
+  0.6–1.8×); Home or a double-click recentres. Owned paths glow, buyable nodes are lit,
+  the rest is cold. The header shows level, XP and both currencies; the tooltip shows each
+  number before → after. A click buys; there are no refunds within a run.
+- The four v0.10 skills are now nodes of the tree: *Directional Dash* and *Momentum* in
+  Ash, *Barrier Reload* and *Barrier Nova* in Ward. Minors cost 1 Nox (was 2) and majors
+  1 Pure Nox (was 5).
+
+## [0.11.0] — 2026-12-15 — "Kit and numbers"
+
+### Changed
+
+- **Stat pass** (PLAYTEST #24): the numbers now come from one model, written up with the
+  reasoning in `BALANCE.md` → *Stat model* and checked by `nu_tests`.
+  - **Damage is counted in fireballs.** A fireball does 34 (was 60), 0.32 s apart (was
+    0.35), reload 1.5 s (was 1.75). Q and the barrier nova do 2 fireballs' worth (68), an
+    ult fireball 46 plus burn (was 80), and scorch and burn 12/s (were 10).
+  - **Enemy HP is a number of fireballs.** Imp: 130 HP, 4 fireballs (was 360 / 6), or Q +
+    2. Hellhound: 200 HP, 6 fireballs, exactly one clip (was 280 / 5), or Q + 4.
+  - **Enemy damage is a share of his HP.** Scoriath has 620 HP (was 500). Imp spit 46
+    (7.4 %, 14 to kill him; was 40); Hellhound bite 84 (13.5 %, 8 to kill him; was 55).
+    The barrier still absorbs half his HP (now 310).
+  - Q cooldown 7 s (the cone was 3 s; the wave hits a whole line and breaks attacks).
+    Dash cooldown 5 s (was 6).
+- Dev: with `--aidebug 1` every hit on an enemy is logged with its HP left.
+
+- **Q is a lava wave** (PLAYTEST #16a): instead of a 3 m melee cone, Scoriath sends a wave
+  of molten rock rolling forward along his aim. Two flows start at his hands and meet in
+  front of him, and the crest rolls on for 9 m at 15 m/s, widening from 2.4 m to 5 m. It
+  climbs steps and ramps and flows down drops. Walls, terrace edges and the shore stop it;
+  columns and props don't. Every enemy it passes on its level is hit **once**, carried
+  2.8 m along the wave and **staggered** for 0.8 s: an Imp's spit wind-up is cancelled, and
+  a Hellhound's growl or a lunge in flight is broken off. That is its job: hit a line of
+  enemies and answer a lunging hound. Cast during the ultimate, it burns. The path glows
+  and cools for 1.5 s and leaves scorch marks. Graybox look; the hands-to-the-ground
+  animation is `v0.13` (#16b). New sound, mixed from sounds already in the game
+  (`assets/source/audio/lava_wave_mix.py`). `tuning.json`: `abilities.lavaWave` (was
+  `abilities.melee`). The Q binding keeps its saved setting; Controls calls it *Lava Wave*.
+- **Shift is a sprint-dash** (PLAYTEST #13): instead of a 6.9 m blink, Scoriath bursts
+  forward at 16 m/s for 0.45 s (about 6.5 m), easing back into a run at the end. You can
+  see it and **steer** it: hold a direction key and the dash bends toward it, or turn the
+  camera (up to 150 °/s). It stops at walls, columns and the shore instead of passing
+  through. The scorch trail is laid where he actually runs, and embers kick up at his
+  heels. *Directional Dash* now means the dash *starts* the way you are moving. There are
+  no invulnerability frames: a hound's lunge is dodged by being somewhere else.
+  `tuning.json`: `abilities.dash.speed`, `duration`, `turnRate` (`distance` is gone).
+- Dev: `--autoability q@1.5,dash@3,dashleft@5` uses abilities at set times in play
+  (`dashleft` / `dashright` steer the dash) for scripted checks.
+
+## [0.10.0] — 2026-12-14 — "Enemies that think"
+
+### Added
+
+- **The Hellhound** (PLAYTEST #7): a fast melee hunter. It notices Scoriath from much
+  farther than an Imp (26 m against 16), runs at 6.4 m/s (he runs at 7, so you can outrun it
+  but not stand still and shoot), and while still far it comes at him from the side, so
+  two hounds arrive from two directions. Close and on his level, it crouches, its cracks
+  glow red and it growls (0.55 s), then it leaps 5 m and bites once for 55. It tracks him
+  for most of the wind-up; the last part is the moment to sidestep or dash. After a leap it
+  stands still for 0.7 s, the moment to hit back. 280 HP (5 fireballs). If he stands
+  where it can't climb, it waits at the foot. The barrier absorbs bites like spit.
+  Placeholder look (boxes) until its reference image is modelled. Numbers in `tuning.json`
+  → `enemies.hellhound`, explained in `BALANCE.md`.
+- **Hellhound sounds**: growl, leap-and-snap and death, 3 variants each, mixed from sounds
+  already in the game (`assets/source/audio/hellhound_sounds_mix.py`).
+- **Mixed waves**: waves name how many Imps and Hellhounds rise from the ink. Arena I:
+  wave 1 is the four placed Imps; wave 2 is 2 Imps + 2 Hellhounds; wave 3 is 3 Imps + 2
+  Hellhounds. The banner says when hounds are among them. The HUD counts **enemies**.
+- **Map editor**: place a Hellhound; each ink wave has an Imp and a Hellhound count. Map
+  files are v4 (old files load, their waves as Imps only).
+- **Hellhound lore** in `LORE.md` (a proposal).
+- Dev: `--aidebug 1` draws enemy paths, a clear-shot marker over each Imp and the spot it
+  is walking to; `--wave N` starts a run at wave N.
+
+### Changed
+
+- **Enemies find their way** (PLAYTEST #5b): an enemy that can't walk straight at Scoriath
+  follows a path over the navigation grid: around terraces and columns, up ramps and
+  stairs. An Imp below the west terrace now takes the stairs instead of stopping at the
+  wall. If he stands somewhere it can't reach, it goes as close as it can.
+- **Packs spread out**: enemies push apart instead of stacking on one spot.
+- **Imps look before they spit** (PLAYTEST #5b): an Imp only starts its spit when the arc
+  would reach Scoriath. After half a second with no clear shot (`enemies.imp.repositionDelay`)
+  it walks to a spot that has one: around the column, to the other side of the ruin, or up
+  onto high ground, which it prefers. Imps pick spots apart from each other, so a pack
+  spreads around cover instead of queuing behind it. A spit already wound up still flies:
+  if he ducks behind cover during the wind-up, the cover takes it. While holding range,
+  Imps sidestep now and then.
+
+## [0.9.0] — 2026-12-14 — "High ground"
+
+### Added
+
+- **A bigger Arena I with high ground** (PLAYTEST #2): about 1.7× the old area (some
+  73 × 73 m). In the middle, a **sunken court** with two ink pools, reached by stairs from
+  the south, broken stairs from the north and a ramp from the east. On the west, a long
+  **terrace** with a ramp, broken stairs and a **high ledge** above it. On the east, a
+  broken terrace where an Imp waits. Two **ledges** stand either side of the gate, one
+  reached by stairs and one by a ramp. Scoriath walks up ramps and stairs (steps up to
+  0.4 m, slopes up to 50°).
+- **Terrain pieces in the map editor**: Terrace, Ramp, Stairs and Basin (a sunken court). Add them
+  from the panel, drag them (0.5 m / 15° snap, can be turned off), and set width, length,
+  height, the height they stand at, yaw and a broken variant. The panel shows a ramp's
+  slope. The arena rebuilds live while you drag. **Stand on the ground under it** drops a
+  piece onto whatever is below it. **Show where enemies can walk** overlays the
+  navigation grid.
+- **Shots hit the world** (PLAYTEST #5a): fireballs and Imp spit stop at walls, columns,
+  terrain, props, the gate and the ground, and splash into Inkin past the shore. Every hit
+  throws embers (fire) or black-green ink (spit), leaves a scorch or ink mark that fades
+  over 6–7 s, and gives a short light flash. **Standing behind a column blocks Imp spit.**
+- **Impact sounds by material**, 3 variants each: stone (ground, terraces, walls,
+  columns, ruins), wood (the gate), iron (cages, braziers), bone (bone piles) and an ink
+  splat (spit, or any shot landing in ink). Spit plays the splat plus a quieter
+  material knock. CC0, layered from Kenney Impact Sounds.
+- **Navigation grid** (0.5 m cells) baked from the map: where an Imp can stand and which
+  neighbouring cells it can step to. Wall feet and props are blocked.
+- **Camera collision**: the camera moves in front of walls and terraces instead of
+  looking through them, then eases back out.
+- Dev flags: `--at x,z[,yaw[,pitch]]` (place Scoriath), `--cam x,y,z,yaw,pitch` and
+  `--nav 1` (editor camera, nav overlay), `--autofire secs`.
+
+### Changed
+
+- Imps move on uneven ground. They stay on walkable cells, step up at most 0.45 m, don't
+  walk off ledges or into terrace walls, and pick roam points on their own level. They
+  slide along walls instead of stopping.
+- The Q melee and the barrier nova only hit Imps within 1.6 m of Scoriath's height.
+  Knockback can't push Imps through walls or off ledges.
+- Dash climbs steps and ramps (up to 0.5 m) but not terrace walls, and keeps its height
+  when it crosses a drop.
+- Ink rises, scorch patches, ink pools, props and aggro rings sit on the ground at their
+  height. Ink slow only applies at the pool's own height.
+- Fireballs hit Imps by a swept test, so a fast shot at point-blank range can't pass
+  through one. Imp spit hits Scoriath the same way.
+- Columns collide as round shafts on a square plinth (was one wide box): Scoriath slides
+  around them, and shots land on the stone, not in the air next to it.
+- Spawn moved to the south end; the gate and next-level point moved north with the wall.
+  The main-menu camera orbits wider and the shadow range covers the larger arena.
+- Map files are **v3**: terrain pieces with `size`, and heights on everything. v1 and v2
+  maps still load.
+
+### Internal
+
+- `terrain.hpp/.cpp` (in `NineUnderLogic`): terrain pieces, surface height, terrain
+  raycast, nav grid bake. `arena_terrain.cpp`: the ground grid mesh and piece meshes.
+  `surface.hpp`: a body's material in its physics user data.
+- Engine: `PhysicsWorld::addMesh`, `addCylinder`, `setUserData`, raycast body filter,
+  `RayHit::userData`; `Camera::setMaxDistance`, `pivot()`.
+- `map_data.cpp` moved into `NineUnderLogic`. New tests: terrain, ramps, stairs, basins,
+  terrain raycast, nav grid, map v3 round trip (28 test cases).
+
+## [0.8.0] — 2026-12-14 — "Foundations + controls"
+
+### Added
+
+- **Rebindable controls** (PLAYTEST #15): Settings → **Controls** lists every action (move,
+  fire, reload, Q, dash, barrier, ultimate, skill tree). Click one, then press a key or mouse
+  button (Mouse 4 / 5 included); Esc cancels. Two actions on the same key are marked red
+  with the other action's name. Esc, F1, F2, F11 and F12 can't be bound. **Reset to
+  defaults**. Bindings are saved with the other settings (`bind_<action>` in
+  `settings.ini`).
+- HUD key badges (Q / Shift / E / Space, Tab for skills) show the current bindings.
+- **`assets/data/tuning.json`**: every gameplay number in one file (player, abilities,
+  Imp, wave timings, Nox and skill costs, hit feel). In a `dev` build the running game
+  reloads it on save; a bad value or broken file is reported in the log and the previous
+  values stay. Changing max HP keeps the current HP fraction.
+- `scripts/sync_balance.ps1` writes `BALANCE.md`'s *Current* column from `tuning.json`;
+  `nu_tests` fails if they disagree.
+- Engine: the whole keyboard in `nu::Key`, `MouseButton::X1` / `X2`, latched mouse presses,
+  `nu::InputBinding` (down / pressed / consume, names, settings ids), `Input::takeLastPress`,
+  `Input::setMoveBindings`.
+- Dev flag `--start controls`.
+
+### Changed
+
+- Defaults are unchanged: WASD, LMB, R, Q, Left Shift, E, Space, Tab. Intro skip is Enter
+  or the Ultimate / Barrier key (Space / E by default) or a click.
+- `BALANCE.md` lists one number per row with its `tuning.json` key. Two old rows were
+  wrong and are now the real values: dash distance 6.9 m (said 6) and Q range 3.0 m (said 2.6).
+
+### Internal
+
+- `game_app.cpp` (2,300 lines) split by system into `game_abilities / combat / enemies /
+  skills / menus / editor / render .cpp`.
+- General enemy: `Enemy` + `EnemyArchetype` (`enemy.hpp`); the Imp is the first archetype.
+  Map files unchanged.
+- `RunState` holds HP, Nox, Pure Nox, skills and the wave; reset as one on a new run or retry.
+- New dependency: `nlohmann-json` (vcpkg). New `NineUnderLogic` library shared with the tests.
+
+## [0.7.1] — 2026-12-14 — "First-impression fixes"
+
+### Added
+
+- **Fullscreen** (borderless, desktop resolution): Settings → General checkbox, or **F11**
+  anywhere.
+- **Settings are saved** to `%APPDATA%\NineUnder\NineUnder\settings.ini` and restored at
+  start: fullscreen, mouse sensitivity, interface scale, damage numbers, all volumes.
+- Menu sounds: a stone-chip tick when the pointer moves onto a widget, an iron latch with
+  a low thump and an ember hiss on click, a duller latch on BACK / Esc (CC0, layered;
+  `assets/source/audio/ui_sounds_mix.py`). Replaces the muted click.
+- The build version shows in the main menu's bottom-right corner and in the log.
+- `docs/PROMPTS.md`: image prompts for reference art (Scoriath redesign, Imp, Hellhound),
+  split into pending and used.
+- Engine: `PhysicsWorld::raycast`, `Window::setFullscreen`, `nu::userDataDir`, key/value
+  file helpers (`parseKeyValues` / `formatKeyValues`); `Key::F11`, `Key::Enter`.
+- Dev flag `--start credits`.
+
+### Changed
+
+- Fireball speed 28 → 36 m/s.
+- Shots fly to what the crosshair covers (the first enemy, prop, wall or ground along the
+  camera ray), not to the ground behind it, so they no longer pass beside close targets.
+- A new run starts with Scoriath lying on a large, level stone slab at the spawn. He no
+  longer drops about 0.85 m onto the shore at the start, or after the fall-out safety net.
+- The paving slabs sit lower (tops ~1.5–4 cm above the walking surface instead of 4–8.5 cm),
+  so feet no longer sink into them.
+- Intro skip: Space, E and Enter skip reliably. The key that skips is used up, ability
+  input is ignored for 0.4 s afterwards, and fire waits for the mouse button to be released,
+  so skipping can no longer fire the ultimate (or a fireball). The skip opens after 0.6 s
+  (was 0.4).
+- Settings: row labels in Cinzel. The Credits text is in EB Garamond, wraps inside the panel
+  (it was clipped on the right) and scrolls when it is longer than the panel.
+
+## [0.7.0] — 2026-12-14 — "Scoriath on the shore"
+
+Cut retroactively: everything built between 0.6.0 and the first versioning rules
+(`AGENTS.md` → Versioning). Visual overhaul, Arena I encounter loop, audio, GPU skinning,
+Scoriath.
+
 ### Added
 
 - One command builds and starts the game: `.\scripts\run.ps1` (enters the VS x64 dev shell

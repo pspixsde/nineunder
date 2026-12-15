@@ -29,12 +29,29 @@ The world is sized so that neither he nor the arena looks small:
 | Former humans (Imps, the Hunter) | 1.7–1.8 m | he towers over them |
 | Human-scale details | real-world: steps 0.18 m, urns 0.9 m, brazier bowls 1.1 m, cages 2.3 m | these are what make his size readable |
 | Architecture | monumental: columns about 7.5 m (1 m shaft), arches 6 m, wall 8–10 m, gate about 6.8 m | he stays small against the ruins |
-| Arena I footprint | about 55 × 57 m walkable; outskirts and Inkin run on into the fog | no visible world edge |
+| Arena I footprint | about 73 × 73 m walkable (v0.9.0; was 55 × 57); outskirts and Inkin run on into the fog | no visible world edge |
+| Terrain heights | terraces 1.8–3 m, the high ledge 4 m, sunken court 1.6 m deep; stair risers about 0.32 m; ramps 13–23° | Scoriath steps 0.4 m and walks slopes up to 50°; Imps step 0.45 m |
 
 Arena I is authored in v1 units and scaled by `kArenaScaleV2 = 1.3` at the end of the build
-(`game/src/arena_greybox.cpp`). Map JSON carries `"version": 2`; maps without it are scaled by
-1.3 (x / z and pool radii) on load (`game/src/map_data.cpp`). Props (`game/src/props.cpp`)
+(`game/src/arena_greybox.cpp`). Map JSON is in world units and carries `"version": 3`; maps
+without a version are scaled by 1.3 (x / z and pool radii) on load (`game/src/map_data.cpp`). Props (`game/src/props.cpp`)
 are authored directly at final scale and are not scaled again.
+
+### Terrain pieces (map v3)
+
+Height comes from terrain pieces in the map, placed in the map editor (`game/src/terrain.cpp`):
+
+| Piece | What it is | `pos.y` / `size` |
+|-------|------------|------------------|
+| `terrace` | Raised block with a paved top | `pos` is the centre of its footprint and the height it stands on; `size` = width, height, length |
+| `ramp` | Slope rising toward its local +Z | low end at `pos.y`; `size.y` = rise, `size.z` = run |
+| `stairs` | Steps of about 0.32 m rising toward local +Z; variant 1 is broken | as the ramp |
+| `basin` | Sunken court cut into the ground (always at ground level) | `size.y` = depth |
+
+`yaw` turns a piece about +Y. Ramps and stairs that end at a terrace or basin rim open
+the rim. Everything else (Imps, pools, props) stands on the surface under it: its `pos.y`
+is the surface height, which the editor sets. The nav grid is baked from the pieces and
+props; check it with **Show where enemies can walk**.
 
 The camera sits near eye level behind his shoulder (pitch −12°, 6 m, FOV 55°). A higher,
 steeper camera makes the whole arena read as a diorama: keep it low when tuning.

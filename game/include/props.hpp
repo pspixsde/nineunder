@@ -1,6 +1,7 @@
 #pragma once
 
 #include "map_data.hpp"
+#include "surface.hpp"
 
 #include "nu/math/math.hpp"
 #include "nu/render/renderer.hpp"
@@ -31,12 +32,15 @@ struct PropCollider {
     nu::Vec3 center{};
     nu::Vec3 halfExtents{};
     float yaw = 0.0f; ///< Radians about +Y.
+    bool round = false; ///< An upright cylinder of radius halfExtents.x (column shafts).
 };
 
-/// Footprint circle Imps steer around (x, z, radius).
+/// Footprint circle Imps steer around (x, z, radius), between two heights.
 struct Obstacle {
     nu::Vec2 center{};
     float radius = 0.0f;
+    float bottom = 0.0f;
+    float top = 0.0f;
 };
 
 /// Appends the draws (and lights, e.g. brazier fire) for a set-dressing object.
@@ -46,6 +50,9 @@ void appendPropDraws(const MapObject& obj, const SceneryMeshes& meshes, float ti
 
 /// Collision boxes for a set-dressing object (none for bones).
 void appendPropColliders(const MapObject& obj, std::vector<PropCollider>& out);
+
+/// What a prop is made of (iron cages and braziers, stone otherwise); see surface.hpp.
+[[nodiscard]] Surface propSurface(MapObjectKind kind);
 
 /// World position of a brazier's fire (embers rise from here).
 [[nodiscard]] nu::Vec3 brazierFirePosition(const MapObject& obj);

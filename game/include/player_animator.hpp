@@ -17,6 +17,8 @@ enum class PlayerAction : std::uint8_t { Cast, Slash, Dash, Barrier, Ult, Reload
 struct PlayerAnimInput {
     nu::Vec3 position{0.0f}; ///< Character capsule centre (velocity comes from its change).
     nu::Vec3 aimForward{0.0f, 0.0f, 1.0f}; ///< Flat, normalised: the model turns to face it.
+    bool dashing = false;                  ///< He faces dashDir instead of the aim.
+    nu::Vec3 dashDir{0.0f};
 };
 
 /// Scoriath's skinned model (models/character/chr_scoriath.glb, Quaternius UAL rig): idle and a

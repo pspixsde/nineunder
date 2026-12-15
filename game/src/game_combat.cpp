@@ -426,12 +426,19 @@ void GameApp::updateVfx(float dt) {
                                         [](const ImpactFlash& f) { return f.age >= f.lifetime; }),
                          impactFlashes_.end());
 
-    for (MeleeSlashVfx& s : meleeVfx_) {
-        s.age += dt;
+}
+
+void GameApp::addScorchMark(const nu::Vec3& position, float radius) {
+    constexpr size_t kMaxDecals = 64; // as spawnImpact
+    if (impactDecals_.size() >= kMaxDecals) {
+        impactDecals_.erase(impactDecals_.begin());
     }
-    meleeVfx_.erase(std::remove_if(meleeVfx_.begin(), meleeVfx_.end(),
-                                   [](const MeleeSlashVfx& s) { return s.age >= s.lifetime; }),
-                    meleeVfx_.end());
+    ImpactDecal d;
+    d.position = position + nu::Vec3{0.0f, 0.02f, 0.0f};
+    d.radius = radius;
+    d.spin = std::uniform_real_distribution<float>(0.0f, 6.2831853f)(rng_);
+    d.lifetime = 7.0f;
+    impactDecals_.push_back(d);
 }
 
 void GameApp::updateDamageNumbers(float dt) {

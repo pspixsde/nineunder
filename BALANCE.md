@@ -39,11 +39,14 @@ Units: seconds, metres, m/s, HP. `Key` is the path in `tuning.json`.
 
 | Ability | Key | Current | Suggested | Notes |
 |---------|-----|---------|-----------|-------|
-| Melee (Q) damage | `abilities.melee.damage` | 100 | | |
-| Melee cooldown (s) | `abilities.melee.cooldown` | 3 | 2.5–3.0 | |
-| Melee range (m) | `abilities.melee.range` | 3 | | Reach of a 2.3 m body |
-| Melee cone (cos) | `abilities.melee.coneCos` | 0.25 | | Hit if dot(forward, to enemy) ≥ this |
-| Melee knockback (m) | `abilities.melee.knockback` | 3.2 | | |
+| Lava wave (Q) damage | `abilities.lavaWave.damage` | 100 | | |
+| Lava wave cooldown (s) | `abilities.lavaWave.cooldown` | 3 | | |
+| Lava wave range (m) | `abilities.lavaWave.range` | 9 | | |
+| Lava wave speed (m/s) | `abilities.lavaWave.speed` | 15 | | |
+| Lava wave start width (m) | `abilities.lavaWave.startWidth` | 2.4 | | |
+| Lava wave end width (m) | `abilities.lavaWave.endWidth` | 5 | | |
+| Lava wave knockback (m) | `abilities.lavaWave.knockback` | 2.8 | | |
+| Lava wave stagger (s) | `abilities.lavaWave.stagger` | 0.8 | | |
 | Dash (Shift) cooldown (s) | `abilities.dash.cooldown` | 6 | 5–6 | |
 | Dash speed (m/s) | `abilities.dash.speed` | 16 | | |
 | Dash duration (s) | `abilities.dash.duration` | 0.45 | | |

@@ -29,12 +29,15 @@ struct PlayerTuning {
     FireballTuning fireball{};
 };
 
-struct MeleeTuning { ///< Q
+struct LavaWaveTuning { ///< Q: a wave of molten rock rolling forward (PLAYTEST #16a).
     float damage = 100.0f;
     float cooldown = 3.0f;
-    float range = 3.0f;     ///< Reach of a 2.3 m body.
-    float coneCos = 0.25f;  ///< Hit if dot(forward, toEnemy) >= this.
-    float knockback = 3.2f;
+    float range = 9.0f;      ///< Metres it rolls (less if a wall or the shore stops it).
+    float speed = 15.0f;     ///< m/s of the front.
+    float startWidth = 2.4f; ///< Metres across where it starts...
+    float endWidth = 5.0f;   ///< ...and at full range.
+    float knockback = 2.8f;  ///< Metres an enemy is carried along the wave.
+    float stagger = 0.8f;    ///< Seconds a hit enemy can't attack (a wind-up or lunge is broken).
 };
 
 struct DashTuning { ///< Shift: a short sprint he can see and steer (PLAYTEST #13), not a blink.
@@ -78,7 +81,7 @@ struct BurnTuning { ///< Stacks applied by ult fireballs and ult melee.
 };
 
 struct AbilityTuning {
-    MeleeTuning melee{};
+    LavaWaveTuning lavaWave{};
     DashTuning dash{};
     ScorchTuning scorch{};
     BarrierTuning barrier{};

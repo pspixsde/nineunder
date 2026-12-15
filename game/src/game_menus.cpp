@@ -218,7 +218,7 @@ ui::HudModel GameApp::buildHudModel() {
     ui::AbilitySlot& melee = m.abilities[0];
     melee.key = actionKeyLabels_[static_cast<size_t>(Action::Melee)].c_str();
     melee.cooldown = player_.meleeCooldown;
-    melee.cooldownMax = tuning_.abilities.melee.cooldown;
+    melee.cooldownMax = tuning_.abilities.lavaWave.cooldown;
     icon(0, melee);
     ui::AbilitySlot& dash = m.abilities[1];
     dash.key = actionKeyLabels_[static_cast<size_t>(Action::Dash)].c_str();

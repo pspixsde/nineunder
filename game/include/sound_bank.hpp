@@ -17,6 +17,7 @@ enum class Sfx : std::uint8_t {
     FireballHit,
     SlashSwing,
     SlashHit,
+    LavaWave, ///< Q: the ground cracks and molten rock surges forward
     Dash,
     BarrierUp,
     BarrierHit,

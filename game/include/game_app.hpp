@@ -126,11 +126,19 @@ struct ImpactFlash {
     float lifetime = 0.15f;
 };
 
-struct MeleeSlashVfx {
-    nu::Vec3 position{};
-    nu::Vec3 forward{};
+/// Q: a wave of molten rock rolling forward over the ground (PLAYTEST #16a). Two flows start at
+/// his hands and meet in front of him; the crest hits each enemy once as it passes.
+struct LavaWave {
+    nu::Vec3 origin{};              ///< On the ground in front of him.
+    nu::Vec3 dir{0.0f, 0.0f, 1.0f}; ///< Flat.
+    float front = 0.0f;             ///< Metres the crest has rolled.
+    float reach = 0.0f;             ///< Where it stops (range, or a wall / the shore).
     float age = 0.0f;
-    float lifetime = 0.22f;
+    float settled = 0.0f;           ///< Seconds since the crest stopped (it sinks, the path cools).
+    float nextMark = 0.0f;          ///< Distance of the next scorch mark left behind.
+    bool burns = false;             ///< Cast during the ultimate: hits apply burn.
+    bool felt = false;              ///< Hit feel and hit sound already played.
+    std::vector<size_t> hit;        ///< enemies_ indices already struck.
 };
 
 struct DamageNumber {
@@ -295,7 +303,14 @@ private:
     [[nodiscard]] nu::Vec3 spawnPosition() const;
     void pickEnemyRoamTarget(Enemy& imp);
     void tryFireProjectile();
-    void tryMeleeAttack();
+    void tryLavaWave();
+    void updateLavaWaves(float dt);
+    void drawLavaWaves(nu::RenderScene& scene);
+    /// The enemy can't attack for `seconds`: a wind-up is cancelled, a lunge cut short. True if
+    /// it was winding up or lunging.
+    bool staggerEnemy(Enemy& enemy, float seconds);
+    /// A scorch mark on flat ground (the lava wave's path); same pool as shot marks.
+    void addScorchMark(const nu::Vec3& position, float radius);
     void tryDash();
     /// `--autoability`: uses the abilities whose time has come.
     void runDevAbilityPlan(float dt);
@@ -460,7 +475,7 @@ private:
     std::vector<ImpactParticle> impactParticles_;
     std::vector<ImpactDecal> impactDecals_;
     std::vector<ImpactFlash> impactFlashes_;
-    std::vector<MeleeSlashVfx> meleeVfx_;
+    std::vector<LavaWave> lavaWaves_;
     std::vector<DamageNumber> damageNumbers_;
     std::mt19937 rng_{std::random_device{}()};
 

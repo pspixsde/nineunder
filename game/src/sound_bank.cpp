@@ -31,6 +31,7 @@ constexpr std::array<SfxDef, static_cast<size_t>(Sfx::Count)> kSfxDefs{{
     {"fireball_hit", 1.00f, 0.94f, 1.06f, kSfx, 5.0f, 45.0f, nullptr, 1.0f},
     {"slash_swing", 0.80f, 0.93f, 1.07f, kSfx, 4.0f, 40.0f, nullptr, 1.0f},
     {"slash_hit", 0.90f, 0.95f, 1.05f, kSfx, 5.0f, 40.0f, "fireball_hit", 0.82f},
+    {"ability_lava_wave", 0.95f, 0.95f, 1.05f, kSfx, 6.0f, 50.0f, "slash_swing", 0.7f},
     {"dash", 0.80f, 0.95f, 1.05f, kSfx, 4.0f, 40.0f, nullptr, 1.0f},
     {"barrier_up", 0.80f, 0.97f, 1.03f, kSfx, 4.0f, 40.0f, nullptr, 1.0f},
     {"barrier_hit", 0.70f, 0.90f, 1.10f, kSfx, 4.0f, 40.0f, nullptr, 1.0f},

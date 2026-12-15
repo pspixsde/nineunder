@@ -104,46 +104,111 @@ void GameApp::tryFireProjectile() {
     }
 }
 
-void GameApp::tryMeleeAttack() {
+void GameApp::tryLavaWave() {
     if (player_.meleeCooldown > 0.0f) {
         return;
     }
-    player_.meleeCooldown = tuning_.abilities.melee.cooldown;
+    const LavaWaveTuning& w = tuning_.abilities.lavaWave;
+    player_.meleeCooldown = w.cooldown;
 
-    const nu::Vec3 origin = character().position() + nu::Vec3{0.0f, 0.45f, 0.0f}; // chest height
-    const nu::Vec3 forward = playerFlatForward();
+    // The wave starts on the ground just in front of him and rolls along his aim; walls,
+    // terrace edges and the shore stop it, steps and ramps don't (groundReach).
+    LavaWave wave;
+    wave.dir = playerFlatForward();
+    const nu::Vec3 feet = character().position() - nu::Vec3{0.0f, kPlayerFootOffset, 0.0f};
+    wave.origin = feet + wave.dir * kLavaWaveStart;
+    wave.origin.y = terrain_.surfaceHeight(wave.origin);
+    wave.reach = groundReach(wave.origin, wave.dir, std::max(0.5f, w.range - kLavaWaveStart));
+    wave.burns = ultActive();
+    wave.nextMark = 1.0f;
+    lavaWaves_.push_back(wave);
 
-    MeleeSlashVfx slash;
-    slash.position = origin + forward * 1.1f;
-    slash.forward = forward;
-    meleeVfx_.push_back(slash);
-    sounds_.play(Sfx::SlashSwing);
-    playerAnim_.trigger(PlayerAction::Slash);
-    bool hitSoundPlayed = false;
+    sounds_.playAt(Sfx::LavaWave, wave.origin + wave.dir * 1.5f + nu::Vec3{0.0f, 0.5f, 0.0f});
+    playerAnim_.trigger(PlayerAction::Slash); // until the hands-to-the-ground animation (v0.13, #16b)
+    NU_GAME_INFO("Lava wave: rolls {:.1f} m", wave.reach);
+}
 
-    for (Enemy& imp : enemies_) {
-        if (!imp.alive || imp.riseTimer > 0.0f) {
+void GameApp::updateLavaWaves(float dt) {
+    const LavaWaveTuning& w = tuning_.abilities.lavaWave;
+    std::uniform_real_distribution<float> unit(-1.0f, 1.0f);
+    for (LavaWave& wave : lavaWaves_) {
+        wave.age += dt;
+        if (wave.front >= wave.reach) {
+            wave.settled += dt;
             continue;
         }
-        const float dist = flatDistance(origin, imp.position);
-        if (dist > tuning_.abilities.melee.range || dist < 1.0e-3f ||
-            std::abs(imp.position.y - (character().position().y - kPlayerFootOffset)) > kReachHeight) {
-            continue; // out of reach, or on another level
+        const float front0 = wave.front;
+        wave.front = std::min(wave.reach, front0 + std::max(0.1f, w.speed) * dt);
+        const float half = waveHalfWidth((wave.front + kLavaWaveStart) / std::max(0.5f, w.range), w.startWidth,
+                                         w.endWidth);
+        const nu::Vec3 crest = wave.origin + wave.dir * wave.front;
+        const float crestGround = terrain_.surfaceHeight(crest);
+
+        // Molten rock spits off the crest; scorch marks stay on the path.
+        const nu::Vec3 side = glm::cross(wave.dir, nu::Vec3{0.0f, 1.0f, 0.0f});
+        for (int i = 0; i < 4 && impactParticles_.size() < 400; ++i) {
+            ImpactParticle p;
+            p.position = nu::Vec3{crest.x, crestGround + 0.4f, crest.z} + side * (unit(rng_) * half);
+            p.velocity = nu::Vec3{0.0f, 3.0f + 2.0f * (unit(rng_) + 1.0f), 0.0f} + wave.dir * (2.0f + unit(rng_)) +
+                         side * unit(rng_);
+            p.lifetime = 0.45f + 0.2f * unit(rng_);
+            p.scale = 0.07f + 0.03f * unit(rng_);
+            impactParticles_.push_back(p);
         }
-        const nu::Vec3 toFlat = flatDir(origin, imp.position);
-        if (glm::dot(forward, toFlat) < tuning_.abilities.melee.coneCos) {
-            continue;
+        while (wave.nextMark <= wave.front) {
+            const nu::Vec3 at = wave.origin + wave.dir * wave.nextMark + side * (0.6f * unit(rng_));
+            addScorchMark({at.x, terrain_.surfaceHeight(at), at.z}, 0.55f + 0.2f * (unit(rng_) + 1.0f));
+            wave.nextMark += 1.2f;
         }
-        damageEnemy(imp, tuning_.abilities.melee.damage, imp.position + nu::Vec3{0.0f, 1.2f, 0.0f}, ultActive());
-        triggerHitFeel(true);
-        if (imp.alive) {
-            moveEnemy(imp, toFlat * tuning_.abilities.melee.knockback);
-        }
-        if (!hitSoundPlayed) {
-            sounds_.playAt(Sfx::SlashHit, imp.position + nu::Vec3{0.0f, 1.0f, 0.0f});
-            hitSoundPlayed = true;
+
+        for (size_t i = 0; i < enemies_.size(); ++i) {
+            Enemy& enemy = enemies_[i];
+            if (!enemy.alive || enemy.riseTimer > 0.0f ||
+                std::find(wave.hit.begin(), wave.hit.end(), i) != wave.hit.end()) {
+                continue;
+            }
+            const EnemyArchetype& arch = archetype(enemy);
+            if (!waveSweepHits(wave.origin, wave.dir, front0, wave.front, half, enemy.position, arch.bodyRadius)) {
+                continue;
+            }
+            // Only what stands on the wave's level (not up on a terrace beside it).
+            const float along = std::clamp(glm::dot(enemy.position - wave.origin, wave.dir), 0.0f, wave.reach);
+            const float ground = terrain_.surfaceHeight(wave.origin + wave.dir * along);
+            if (std::abs(enemy.position.y - ground) > kReachHeight) {
+                continue;
+            }
+            wave.hit.push_back(i);
+            damageEnemy(enemy, w.damage, enemy.position + nu::Vec3{0.0f, 1.2f, 0.0f}, wave.burns);
+            if (!wave.felt) {
+                wave.felt = true;
+                triggerHitFeel(true);
+                sounds_.playAt(Sfx::SlashHit, enemy.position + nu::Vec3{0.0f, 1.0f, 0.0f});
+            }
+            bool broke = false;
+            if (enemy.alive) {
+                broke = staggerEnemy(enemy, w.stagger);
+                moveEnemy(enemy, wave.dir * w.knockback);
+            }
+            NU_GAME_INFO("Lava wave hit {} for {} (HP {:.0f}{})", arch.name, w.damage, enemy.hp,
+                         broke ? ", broke its attack" : "");
         }
     }
+    lavaWaves_.erase(std::remove_if(lavaWaves_.begin(), lavaWaves_.end(),
+                                    [](const LavaWave& wave) { return wave.settled >= kLavaWaveCool; }),
+                     lavaWaves_.end());
+}
+
+bool GameApp::staggerEnemy(Enemy& enemy, float seconds) {
+    const bool interrupted = enemy.windingUp || enemy.ai == EnemyAiState::Lunge;
+    enemy.windingUp = false;
+    enemy.windupTimer = 0.0f;
+    enemy.windupFlashTimer = 0.0f;
+    enemy.attackCooldown = std::max(enemy.attackCooldown, seconds);
+    if (archetype(enemy).attack == EnemyAttack::MeleeLunge) {
+        enemy.ai = EnemyAiState::Recover; // knocked off its feet: stands still, then chases again
+        enemy.recoverTimer = std::max(enemy.recoverTimer, seconds);
+    }
+    return interrupted;
 }
 
 void GameApp::tryDash() {
@@ -343,7 +408,7 @@ void GameApp::runDevAbilityPlan(float dt) {
         }
         NU_GAME_INFO("autoability: {} at {:.2f}s", it->ability, devPlayTime_);
         if (it->ability == "q") {
-            tryMeleeAttack();
+            tryLavaWave();
         } else if (it->ability == "dash" || it->ability == "dashleft" || it->ability == "dashright") {
             tryDash();
             devSteer_ = it->ability == "dashleft" ? -1.0f : it->ability == "dashright" ? 1.0f : 0.0f;
@@ -422,7 +487,7 @@ void GameApp::updateCombat(float dt) {
         sounds_.play(Sfx::EmptyClick);
     }
     if (consumeActionPressed(Action::Melee)) {
-        tryMeleeAttack();
+        tryLavaWave();
     }
     if (consumeActionPressed(Action::Dash)) {
         tryDash();

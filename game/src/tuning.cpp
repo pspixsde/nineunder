@@ -90,11 +90,14 @@ std::vector<TuningField> tuningFields(Tuning& t) {
     add("player.fireball.lifetime", p.fireball.lifetime);
 
     AbilityTuning& a = t.abilities;
-    add("abilities.melee.damage", a.melee.damage);
-    add("abilities.melee.cooldown", a.melee.cooldown);
-    add("abilities.melee.range", a.melee.range);
-    add("abilities.melee.coneCos", a.melee.coneCos);
-    add("abilities.melee.knockback", a.melee.knockback);
+    add("abilities.lavaWave.damage", a.lavaWave.damage);
+    add("abilities.lavaWave.cooldown", a.lavaWave.cooldown);
+    add("abilities.lavaWave.range", a.lavaWave.range);
+    add("abilities.lavaWave.speed", a.lavaWave.speed);
+    add("abilities.lavaWave.startWidth", a.lavaWave.startWidth);
+    add("abilities.lavaWave.endWidth", a.lavaWave.endWidth);
+    add("abilities.lavaWave.knockback", a.lavaWave.knockback);
+    add("abilities.lavaWave.stagger", a.lavaWave.stagger);
     add("abilities.dash.cooldown", a.dash.cooldown);
     add("abilities.dash.speed", a.dash.speed);
     add("abilities.dash.duration", a.dash.duration);

@@ -30,8 +30,9 @@ Fallback = what plays if the event's own files are removed (a pitch-shifted othe
 |------|------|-------|-------------|----------------|
 | `fireball_cast` | each fireball (LMB) | player | — | ElevenLabs |
 | `fireball_hit` | fireball hits an Imp (`_01..03`) | global (hit confirm) | — | Kenney + ElevenLabs mix |
-| `slash_swing` | Q swing | player | — | ElevenLabs |
-| `slash_hit` | Q connects (once per swing) | at Imp | `fireball_hit` ×0.82 | ElevenLabs |
+| `slash_swing` | (no longer played by Q since v0.11; a source for mixes) | player | — | ElevenLabs |
+| `slash_hit` | the lava wave (Q) first connects | at the enemy | `fireball_hit` ×0.82 | ElevenLabs |
+| `ability_lava_wave` (3) | Q: the ground cracks, molten rock surges | where the wave starts | `slash_swing` ×0.7 | Own mix (`ult_start` + CC0 Kenney + synth) |
 | `dash` | Shift | player | — | ElevenLabs |
 | `barrier_up` | E | player | — | ElevenLabs |
 | `barrier_hit` | spit absorbed by the barrier | player | — | ElevenLabs |
@@ -115,6 +116,11 @@ Full packs (with `License.txt`) are in `assets/source/audio/kenney/<pack>/`:
   (`impactPunch_medium` ×1.3 + `impactWood_light` ×1.7) at 0.16 s; `hellhound_death` =
   `imp_death` ×0.6 + a falling growl (30 → 11 Hz) + `impactSoft_heavy` ×0.6 as the body lands.
   Levels: loudest 50 ms at −15 to −17 dB.
+- **Lava wave (v0.11.0)** — `assets/source/audio/lava_wave_mix.py`, three variants, no new
+  recordings or generation. `ability_lava_wave` = the ground cracking (`impactPlate_heavy`
+  ×0.55 + `impactMining` ×0.5, low-passed) + the surge (`ult_start` ×0.8, low-passed) + a
+  synthesised rolling rumble (brown noise, 40–160 Hz) + a sparse lava crackle. 1.1 s;
+  loudest 50 ms at −14 dB.
 
 ## ElevenLabs (generated 2026-12-13)
 

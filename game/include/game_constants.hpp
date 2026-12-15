@@ -22,7 +22,12 @@ inline constexpr float kIntroAbilityLockout = 0.4f; // after the intro: no abili
 inline constexpr float kIntroStartDistance = 15.0f;
 inline constexpr float kIntroStartPitch = -1.5f; // low over the water
 inline constexpr float kAimMaxDistance = 80.0f;
-/// Melee and the barrier nova reach enemies at most this far above or below his feet.
+/// The lava wave and the barrier nova reach enemies at most this far above or below the ground
+/// they roll over / his feet.
 inline constexpr float kReachHeight = 1.6f;
+/// The lava wave starts this far in front of his feet (where his hands meet the ground).
+inline constexpr float kLavaWaveStart = 0.6f;
+/// Seconds the lava wave's path glows after the crest stops.
+inline constexpr float kLavaWaveCool = 1.5f;
 
 } // namespace nine

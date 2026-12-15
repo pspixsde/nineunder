@@ -662,7 +662,7 @@ void GameApp::resetEncounter() {
     impactParticles_.clear();
     impactDecals_.clear();
     impactFlashes_.clear();
-    meleeVfx_.clear();
+    lavaWaves_.clear();
     damageNumbers_.clear();
     hitstopTimer_ = 0.0f;
     cameraKickPitch_ = 0.0f;
@@ -827,6 +827,7 @@ void GameApp::onFixedUpdate(float dt) {
     updateEnemyAi(dt);
     updateEncounter(dt);
     updateProjectiles(dt);
+    updateLavaWaves(dt);
     updateZonesAndBurns(dt);
     updateVfx(dt);
     updateDamageNumbers(dt);

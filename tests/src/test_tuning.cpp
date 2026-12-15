@@ -84,7 +84,7 @@ TEST_CASE("tuning parse: invalid JSON leaves the tuning untouched") {
 
 TEST_CASE("formatTuning round-trips and writes short decimals") {
     nine::Tuning a;
-    a.abilities.melee.knockback = 2.75f;
+    a.abilities.lavaWave.knockback = 2.75f;
     const std::string text = nine::formatTuning(a);
     CHECK(text.find("0.35") != std::string::npos);
     CHECK(text.find("0.3499") == std::string::npos);

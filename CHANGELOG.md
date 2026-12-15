@@ -8,6 +8,18 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- **Q is a lava wave** (PLAYTEST #16a): instead of a 3 m melee cone, Scoriath sends a wave
+  of molten rock rolling forward along his aim. Two flows start at his hands and meet in
+  front of him, and the crest rolls on for 9 m at 15 m/s, widening from 2.4 m to 5 m. It
+  climbs steps and ramps and flows down drops. Walls, terrace edges and the shore stop it;
+  columns and props don't. Every enemy it passes on its level is hit **once**, carried
+  2.8 m along the wave and **staggered** for 0.8 s: an Imp's spit wind-up is cancelled, and
+  a Hellhound's growl or a lunge in flight is broken off. That is its job: hit a line of
+  enemies and answer a lunging hound. Cast during the ultimate, it burns. The path glows
+  and cools for 1.5 s and leaves scorch marks. Graybox look; the hands-to-the-ground
+  animation is `v0.13` (#16b). New sound, mixed from sounds already in the game
+  (`assets/source/audio/lava_wave_mix.py`). `tuning.json`: `abilities.lavaWave` (was
+  `abilities.melee`). The Q binding keeps its saved setting; Controls calls it *Lava Wave*.
 - **Shift is a sprint-dash** (PLAYTEST #13): instead of a 6.9 m blink, Scoriath bursts
   forward at 16 m/s for 0.45 s (about 6.5 m), easing back into a run at the end. You can
   see it and **steer** it: hold a direction key and the dash bends toward it, or turn the

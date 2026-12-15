@@ -13,12 +13,15 @@
     }
   },
   "abilities": {
-    "melee": {
+    "lavaWave": {
       "damage": 100,
       "cooldown": 3,
-      "range": 3,
-      "coneCos": 0.25,
-      "knockback": 3.2
+      "range": 9,
+      "speed": 15,
+      "startWidth": 2.4,
+      "endWidth": 5,
+      "knockback": 2.8,
+      "stagger": 0.8
     },
     "dash": {
       "cooldown": 6,

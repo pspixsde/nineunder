@@ -20,7 +20,7 @@ constexpr std::array<ActionInfo, kActionCount> kActions{{
     {"Move right", "bind_move_right", InputBinding::key(Key::D)},
     {"Fire", "bind_fire", InputBinding::mouse(MouseButton::Left)},
     {"Reload", "bind_reload", InputBinding::key(Key::R)},
-    {"Melee", "bind_melee", InputBinding::key(Key::Q)},
+    {"Lava Wave", "bind_melee", InputBinding::key(Key::Q)},
     {"Dash", "bind_dash", InputBinding::key(Key::LeftShift)},
     {"Barrier", "bind_barrier", InputBinding::key(Key::E)},
     {"Ultimate", "bind_ultimate", InputBinding::key(Key::Space)},

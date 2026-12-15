@@ -25,8 +25,13 @@ phase · **XL** split before starting.
 
 > One line: the first thing to do when you sit down next time.
 
-- Nothing to play yet: `v0.13.0` (Scoriath, reforged) is being built. When it ships, this
-  line says what to look at.
+- Play `v0.13.0` (version on the main menu) as one Arena I run and judge the new Scoriath:
+  does he read as rock and magma, not an athlete in a costume (#10)? Watch him from the
+  intro, run in circles to feel the slower turns and the lean, listen to the new heavier
+  steps in a long fight. Run the hand checks in the `v0.13.0` session log; put anything new
+  in the Inbox (proportions are numbers in `scoriath_body.py`, the glow in
+  `scoriath_surface.py`, footfalls in `tuning.json` → `feel`). Then tick `v0.13.0`
+  **Approved**; next is `v0.14.0` (reload, shield and Q animations on this body).
 
 ---
 
@@ -91,7 +96,7 @@ fixed, and save/load (#22) while a run is one arena long.
 | `v0.10.0` | Enemies that think | #5b, #7 | L | ✅ | [x] |
 | `v0.11.0` | Kit and numbers | #13, #16a, #24 | M–L | ✅ | [x] |
 | `v0.12.0` | Progression | #17, #18, #19 | L | ✅ | [x] |
-| `v0.13.0` | Scoriath, reforged | #10 | L | 🔄 | [x] |
+| `v0.13.0` | Scoriath, reforged | #10 | L | ✅ | [ ] |
 | `v0.14.0` | Scoriath's hands | #9, #12, #16b | M–L | ⬜ | [ ] |
 | `v0.15.0` | Creatures of the Pit | Imp + Hellhound models (#7) | L | ⬜ | [ ] |
 | `v0.16.0` | Music and the gate | #14, #23 | M–L | ⬜ | [ ] |
@@ -256,7 +261,7 @@ and 8 majors (1 Pure Nox each). Minors never move a hits-to-kill breakpoint, eve
 | Ash–Ward | Restless Embers | bridge | Dash cooldown −0.5 s, barrier cooldown −1 s |
 | Ward–Pyre | Kiln Breath | bridge | Ultimate cooldown −5 s (45 → 40) |
 
-### `v0.13.0` — Scoriath, reforged · L · 🔄
+### `v0.13.0` — Scoriath, reforged · L · ✅ shipped 2026-12-15
 
 **Goal:** he looks like a creature of rock and magma, not an athlete in a costume, and he
 moves like something heavy.
@@ -377,6 +382,50 @@ None open. Answered 2026-12-14:
 ---
 
 ## Session log
+
+### 2026-12-15 — `v0.13.0` Scoriath, reforged
+
+- **Split first.** The old XL phase is three now (you chose *body first*): `v0.13.0` the body,
+  `v0.14.0` his reload / shield / Q animations (#9, #12, #16b), `v0.15.0` the Imp and
+  Hellhound models from your new reference images. Music, Arena II and Save moved to
+  `v0.16`–`v0.18`.
+- #10: **the new body**, built from `references/scoriath_SECOND_REFERENCE.jpeg` through the
+  same Blender scripts. Still 2.3 m and the same rig, so every clip still plays. Top-heavy:
+  shoulders ~25 % wider, the head low and forward between the traps, longer arms, forearms
+  thicker than the upper arms, hands 1.6× (they hang near the knees), thick legs. Big basalt
+  slabs (12.5 cm, were 8.5) with wider lava seams; the glow is hottest on the sternum,
+  forearms and knuckles, the whole upper body runs hot, an X across the back, legs cooler.
+  Bigger shoulder spikes, forearm blades, elbow spurs, knee / shin / calf shards, a spine
+  ridge, lava drips under the forearms. The image draws abs; the belly is slabs instead (the
+  prompt's *Avoid* list). Arms spread 11° (was 7°) to clear the bigger body.
+- #10: **heavier movement.** His body turns toward the aim more slowly (rate 10 → 6; the aim
+  itself is unchanged). The chest leans into his acceleration: forward as he sets off, back
+  as he stops, into turns (up to ~11°). Each step: a new heavy step sound (mixed from
+  sounds already in the game, `footstep_heavy_mix.py`), an ash puff at the planted foot and a
+  deeper camera dip (both in `tuning.json` → `feel`).
+- Checked by the agent: export check (1 skin, 22.6k tris, 2.30 m, all 12 clips); contact
+  sheets of every clip on the new body (no arm through the torso found at review size);
+  clean build (only the old map save/load warnings); 53 test cases pass. Scripted runs with
+  the new `--autoability walk / walkturn / shot` (`docs/screenshots/v0.13.0/`):
+  - side by side with `v0.12` at the same moments: idle, run, barrier, lava wave, ult
+    (`compare_*`); front and back of both models (`compare_model`)
+  - the lean: forward 0.2 s after setting off, back 0.15 s after stopping, a roll into a
+    curving walk
+  - the intro wake-up and the idle on the new body
+- **Not done on purpose:** a longer, slower stride. The run is the UAL jog; playing it slower
+  than his ground speed would make his feet slide (there is no foot IK).
+- **Known, left for `v0.14`:** his wider arms reach out of the barrier's pill shell (the real
+  shield is #12); reload is still the old "Consume" clip and sound (#9).
+- The **Approved** box for `v0.13.0` is unticked: you said go ahead in chat; the box is yours.
+- **Not yet checked by hand:**
+  - whether he reads as rock and magma in a real fight, from the usual camera (the phase's
+    "done when")
+  - the slower turn with a real mouse: does the body lag the aim too much when you flick
+  - the heavy step sound: I could not listen to it; its level in the mix (bank volume 0.16)
+    and whether it gets tiring over a long fight
+  - the camera dip per step (0.35°): noticeable or seasick
+  - clipping in motion at full size (the contact sheets are small), and the lava drips swinging
+    with the arms
 
 ### 2026-12-15 — `v0.12.0` Progression
 

@@ -6,6 +6,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.13.0] — 2026-12-15 — "Scoriath, reforged"
+
 ### Changed
 
 - **Scoriath, reforged** (PLAYTEST #10): a new body after

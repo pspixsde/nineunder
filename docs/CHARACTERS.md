@@ -76,7 +76,8 @@ targets, no root motion.
 ### Scoriath (`chr_scoriath`) — in progress
 
 The protagonist (lore: `LORE.md`): a 2.3 m horned basalt demon with glowing magma cracks,
-modelled from `references/character 1 ref image.png` by headless Blender scripts in
+modelled from `references/scoriath_SECOND_REFERENCE.jpeg` (v0.13 redesign, PLAYTEST #10;
+v0.7–v0.12 used `references/character 1 ref image.png`) by headless Blender scripts in
 `assets/source/character/chr_scoriath/`, so the model is rebuilt by editing numbers:
 
 ```
@@ -86,9 +87,9 @@ blender -b assets/source/character/chr_scoriath/chr_scoriath_model.blend -P asse
 
 | Script | Does |
 |--------|------|
-| `scoriath_body.py` | Proportions and joint table (2.3 m, about 7.5 heads), metaball muscle block-out, skull, clawed hands and feet |
-| `scoriath_surface.py` | Voronoi plating: recessed cracks, faceted plates, the ember heat map (hot on sternum, abdomen, inner arms, knees; cool on the back), albedo / emissive / roughness |
-| `scoriath_parts.py` | Hard parts on the surface: ram horns, crown ridge, teeth, claws, shoulder / forearm / knee / shin shards, back ridge |
+| `scoriath_body.py` | Proportions and joint table (2.3 m; top-heavy: wide shoulders, head low and forward, long arms), metaball block-out (no six-pack: belly slabs; forearms thicker than the upper arms), skull, clawed hands and feet. `HAND_SCALE`, `FOOT_SCALE`, `HEAD_SCALE`; `hand_chains()` is the one finger layout the mesh and the rig share |
+| `scoriath_surface.py` | Voronoi plating (`BIG_CELL` 12.5 cm slabs, `SMALL_CELL` 5 cm on head / hands / feet / joints): recessed cracks, faceted slabs, the ember heat map (hottest on the sternum, forearms and knuckles; the whole upper body runs hot; an X across the shoulder blades; legs cooler), albedo / emissive / roughness |
+| `scoriath_parts.py` | Hard parts on the surface: ram horns, crown ridge, teeth, claws, big shoulder spikes, forearm blades, elbow spur, knee / shin / calf shards, spine ridge, lava drips under the forearms |
 | `build_model.py` | Voxel remesh, plating, parts; `--bake` decimates to the game mesh (about 22k tris), bakes and saves `chr_scoriath_model.blend` + `skeleton.json` |
 | `bake_textures.py` | Cycles high → low bake: 2048² albedo, emissive (HDR ÷ 8), ORM, normal |
 | `render_review.py` | EEVEE review renders (front, three-quarter, back, face) |
@@ -102,8 +103,9 @@ hurt / ult, dimmer below 35 % HP, near-dark at the start of the intro.
 Animation Library 1 + 2 (CC0; `root`, `pelvis`, `spine_01..03`, `neck_01`, `Head`,
 `clavicle_l`, `upperarm_l`, … plus fingers), refitted to Scoriath's joints with the bone rolls
 kept. Clips are retargeted as world-space rotations from the UAL mannequin (scaled ×1.236 so
-the pelvis heights match), baked at 30 fps. Only the pelvis keeps translation, so there is no
-root motion. The upper arms are spread 7° so the swing clears his bulk. The body uses bone-heat
+the pelvis heights match; ×1.204 since v0.13), baked at 30 fps. Only the pelvis keeps
+translation, so there is no root motion. The upper arms are spread 11° so the swing clears his
+bulk (7° before v0.13). The body uses bone-heat
 weights. Horns, claws, shards and teeth are mesh islands weighted rigidly to their nearest
 bone. The script checks for one skin, ≤ 30k tris, 2.30 ± 0.02 m and every clip, then writes
 `clips.json` with the measured run speed and foot-contact phases.
@@ -120,7 +122,7 @@ clip for review.
 | Clip id | UAL source | Used for |
 |---------|-----------|----------|
 | `idle` | Idle_Loop | standing |
-| `run_fwd` | Jog_Fwd_Loop (6.94 m/s at 1×, plants at 0.07 / 0.57) | run; reversed for backpedalling |
+| `run_fwd` | Jog_Fwd_Loop (6.97 m/s at 1×, plants at 0.11 / 0.61) | run; reversed for backpedalling |
 | `sprint` | Sprint_Loop | spare |
 | `cast` | Spell_Simple_Shoot | fireball, left-palm thrust (upper body) |
 | `slash` | Melee_Hook + Melee_Hook_Rec | ember slash |

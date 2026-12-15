@@ -160,6 +160,7 @@ def build_parts(ob_body: bpy.types.Object, j, jn) -> bpy.types.Object:
     parts_mod.build_teeth(p, j)
     parts_mod.build_shards(p, j)
     parts_mod.build_claws(p, build_body.claws)
+    parts_mod.build_drips(p, j)
     bm = p.bm
     bm.verts.ensure_lookup_table()
     info = [p.vert_info[id(v)] for v in bm.verts]
@@ -179,7 +180,7 @@ def build_parts(ob_body: bpy.types.Object, j, jn) -> bpy.types.Object:
     kinds = np.array([i[1] for i in info])
     t = np.array([i[2] for i in info])
     for poly in me.polygons:
-        poly.use_smooth = bool(np.all(kinds[list(poly.vertices)] == parts_mod.HORN))
+        poly.use_smooth = bool(np.all(np.isin(kinds[list(poly.vertices)], (parts_mod.HORN, parts_mod.DRIP))))
     co, _ = mesh_arrays(me)
     heat = surface.heat_map(co, np.zeros_like(co), jn)
     albedo = np.tile([0.055, 0.05, 0.048], (len(info), 1))
@@ -198,6 +199,10 @@ def build_parts(ob_body: bpy.types.Object, j, jn) -> bpy.types.Object:
     tooth = kinds == parts_mod.TOOTH
     albedo[tooth] = [0.3, 0.12, 0.03]
     emis[tooth] = surface.ORANGE * 0.8 + surface.YELLOW * 0.2
+    drip = kinds == parts_mod.DRIP  # molten: hotter toward the bead
+    albedo[drip] = [0.35, 0.1, 0.02]
+    rough[drip] = 0.3
+    emis[drip] = surface.ORANGE * (1.0 - t[drip, None]) * 0.7 + surface.YELLOW * t[drip, None]
     set_point_colour(me, "albedo", albedo)
     set_point_colour(me, "emissive", emis)
     set_orm(me, rough)
@@ -224,7 +229,7 @@ def render_views(out_dir: Path, tag: str = "") -> None:
     scene.world = scene.world or bpy.data.worlds.new("w")
     cam_data = bpy.data.cameras.new("cam")
     cam_data.type = "ORTHO"
-    cam_data.ortho_scale = 2.6
+    cam_data.ortho_scale = 3.0
     cam = bpy.data.objects.new("cam", cam_data)
     scene.collection.objects.link(cam)
     scene.camera = cam

@@ -38,7 +38,7 @@ UAL2 = UAL_DIR / "ual2" / "UAL2_Standard.glb"
 OUT = REPO / "assets" / "models" / "character" / "chr_scoriath.glb"
 
 FPS = 30                    # UAL's authoring rate: frame ranges are whole numbers at 30
-ARM_SPREAD_DEG = 7.0        # outward roll of the upper arms (clears the torso)
+ARM_SPREAD_DEG = 11.0       # outward roll of the upper arms (clears the torso; v0.13: wider body, was 7)
 EMISSIVE_STRENGTH = 8.0     # emissive map stores glow / 8 (scoriath_surface.py)
 PART_ISLAND_MAX = 1500      # mesh islands smaller than this are rigid hard parts
 TARGET_RUN_SPEED = 7.0      # m/s: the player's base move speed (CharacterDesc::moveSpeed)
@@ -124,22 +124,14 @@ def target_bones() -> dict[str, tuple[Vector, Vector]]:
         b[f"clavicle_{s}"] = (J[f"clavicle_{tag}"], J[f"shoulder_{tag}"])
         b[f"upperarm_{s}"] = (J[f"shoulder_{tag}"], J[f"elbow_{tag}"])
         b[f"lowerarm_{s}"] = (J[f"elbow_{tag}"], J[f"wrist_{tag}"])
-        wr, d, n, w = body.hand_frame(j0, tag)
-        b[f"hand_{s}"] = (wr * k, (wr + d * 0.155) * k)
-        for fi, finger in enumerate(("index", "middle", "ring", "pinky")):
-            off, length, _r, curl = body.FINGERS[fi]
-            pts = [p * k for p in body.finger_chain(wr + d * 0.155 + w * off, d, n, length, curl)]
+        chains = {name: [p * k for p in pts] for name, pts in body.hand_chains(j0, tag).items()}
+        b[f"hand_{s}"] = (chains["palm"][0], chains["palm"][1])
+        for finger in (*body.FINGER_NAMES, "thumb"):
+            pts = chains[finger]
             for seg in range(3):
                 b[f"{finger}_0{seg + 1}_{s}"] = (pts[seg], pts[seg + 1])
             tip = (pts[3] - pts[2]).normalized()
             b[f"{finger}_04_leaf_{s}"] = (pts[3], pts[3] + tip * 0.03)
-        tb = wr + d * 0.05 + w * 0.05 + n * 0.01
-        td = (d * 0.5 + w * 0.7 + n * 0.3).normalized()
-        pts = [p * k for p in body.finger_chain(tb, td, n, 0.11, 0.35)]
-        for seg in range(3):
-            b[f"thumb_0{seg + 1}_{s}"] = (pts[seg], pts[seg + 1])
-        tip = (pts[3] - pts[2]).normalized()
-        b[f"thumb_04_leaf_{s}"] = (pts[3], pts[3] + tip * 0.03)
         b[f"thigh_{s}"] = (J[f"hip_{tag}"], J[f"knee_{tag}"])
         b[f"calf_{s}"] = (J[f"knee_{tag}"], J[f"ankle_{tag}"])
         b[f"foot_{s}"] = (J[f"ankle_{tag}"], J[f"ball_{tag}"])

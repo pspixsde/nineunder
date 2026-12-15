@@ -3,6 +3,7 @@
 Usage: blender -b assets/source/character/chr_scoriath/chr_scoriath_model.blend \
            -P assets/source/character/chr_scoriath/render_review.py -- OUT_DIR
 """
+import json
 import sys
 from pathlib import Path
 
@@ -35,10 +36,11 @@ cam = bpy.data.objects.new("cam", cam_data)
 scene.collection.objects.link(cam)
 scene.camera = cam
 target = Vector((0, 0, 1.15))
+head = Vector(json.loads((Path(__file__).resolve().parent / "skeleton.json").read_text())["joints"]["head"])
 for tag, d in (("front", Vector((0, -1, 0.05))), ("three_q", Vector((0.75, -1, 0.15))), ("back", Vector((0.3, 1, 0.1))), ("face", None)):
     if d is None:
-        cam.location = Vector((0.25, -1.1, 2.05))
-        cam.rotation_euler = (Vector((0, 0, 2.02)) - cam.location).to_track_quat("-Z", "Y").to_euler()
+        cam.location = head + Vector((0.25, -1.1, 0.05))
+        cam.rotation_euler = (head - cam.location).to_track_quat("-Z", "Y").to_euler()
     else:
         cam.location = target + d.normalized() * 6.2
         cam.rotation_euler = (target - cam.location).to_track_quat("-Z", "Y").to_euler()

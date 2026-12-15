@@ -6,6 +6,17 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- **Scoriath, reforged** (PLAYTEST #10): a new body after
+  `references/scoriath_SECOND_REFERENCE.jpeg`. Still 2.3 m, but top-heavy: wide shoulders
+  with big spikes, the head low and forward between them, forearms thicker than the upper
+  arms with blades along the outer edge, huge clawed hands that hang near the knees, thick
+  legs. The rock *is* the body: big basalt slabs (not small tiles) with lava in the seams,
+  hottest on the chest, forearms and knuckles, an X across the back, and lava dripping from
+  the forearms. Every existing animation plays on the new body; the arms swing a little
+  wider (11° instead of 7°) to clear it. Same rig, same clips, same hitbox.
+
 ## [0.12.0] — 2026-12-15 — "Progression"
 
 ### Added

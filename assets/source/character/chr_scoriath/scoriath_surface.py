@@ -10,9 +10,11 @@ from __future__ import annotations
 
 import numpy as np
 
-CRACK_WIDTH = 0.0095   # m, half-width of a crack's dark/glowing core
-CRACK_DEPTH = 0.009    # m
-PLATE_BULGE = 0.006    # m
+CRACK_WIDTH = 0.012    # m, half-width of a crack's dark/glowing core (v0.13: wider seams)
+CRACK_DEPTH = 0.012    # m
+PLATE_BULGE = 0.008    # m
+BIG_CELL = 0.125       # m, slab size on the big masses (v0.13: slabs, not tiles; was 0.085)
+SMALL_CELL = 0.05      # m, slab size on the head, hands, feet and joints (was 0.038)
 SEED = 1337
 
 ORANGE = np.array([1.0, 0.33, 0.04])
@@ -83,19 +85,28 @@ def fine_region(p: np.ndarray, j: dict) -> np.ndarray:
 def heat_map(p: np.ndarray, n: np.ndarray, j: dict) -> np.ndarray:
     """How hot the cracks run: sternum, abdomen, inner limbs and joints burn; the back smoulders."""
     front = np.clip(-n[:, 1], 0.0, 1.0)
-    h = 0.05 + 0.25 * front
+    h = 0.1 + 0.3 * front
+    h += 0.3 * gauss(p, (0.0, 0.0, 1.62), (0.45, 0.3, 0.3))            # v0.13: the whole upper body runs hot
     h += 0.65 * gauss(p, (0.0, -0.1, 1.62), (0.07, 0.2, 0.22))         # sternum line
     h += 0.45 * gauss(p, (0.0, -0.1, 1.38), (0.12, 0.2, 0.14))         # abdomen
     h += 0.35 * gauss(p, (0.0, -0.1, 1.75), (0.22, 0.2, 0.08))         # under the collarbones
+    back = np.clip(n[:, 1], 0.0, 1.0)
     for t in ("L", "R"):
         side = 1.0 if t == "L" else -1.0
         inward = np.clip(-side * n[:, 0], 0.0, 1.0)
-        arm = gauss(p, (j[f"shoulder_{t}"] + j[f"wrist_{t}"]) * 0.5, (0.35, 0.2, 0.35))
-        h += 0.35 * arm * (0.4 + inward)
-        h += 0.5 * gauss(p, j[f"elbow_{t}"], (0.08, 0.08, 0.08))
-        h += 0.5 * gauss(p, j[f"knee_{t}"], (0.1, 0.1, 0.1))
-        h += 0.25 * gauss(p, (j[f"hip_{t}"] + j[f"knee_{t}"]) * 0.5, (0.15, 0.15, 0.25)) * front
-        h += 0.3 * gauss(p, (j[f"knee_{t}"] + j[f"ankle_{t}"]) * 0.5, (0.1, 0.12, 0.25)) * front
+        arm = gauss(p, (j[f"shoulder_{t}"] + j[f"elbow_{t}"]) * 0.5, (0.3, 0.2, 0.3))
+        h += 0.3 * arm * (0.4 + inward)
+        # v0.13: the forearms and knuckles are the hottest seams after the sternum.
+        h += 0.7 * gauss(p, (j[f"elbow_{t}"] + j[f"wrist_{t}"]) * 0.5, (0.2, 0.2, 0.2))
+        h += 0.6 * gauss(p, j[f"wrist_{t}"] + (j[f"wrist_{t}"] - j[f"elbow_{t}"]) * 0.35, (0.12, 0.12, 0.12))
+        h += 0.45 * gauss(p, j[f"elbow_{t}"], (0.09, 0.09, 0.09))
+        h += 0.4 * gauss(p, j[f"knee_{t}"], (0.1, 0.1, 0.1))
+        h += 0.15 * gauss(p, (j[f"hip_{t}"] + j[f"knee_{t}"]) * 0.5, (0.15, 0.15, 0.25)) * front
+        h += 0.2 * gauss(p, (j[f"knee_{t}"] + j[f"ankle_{t}"]) * 0.5, (0.1, 0.12, 0.25)) * front
+        # The X across the shoulder blades (back view of the reference).
+        for f in np.linspace(0.0, 1.0, 6):
+            c = np.array([side * (0.32 - 0.3 * f), 0.15, 1.82 - 0.36 * f])
+            h += 0.4 * gauss(p, c, (0.06, 0.25, 0.06)) * back
     # Low-frequency variation: some seams run hot, neighbours have gone dark.
     x, y, z = p[:, 0], p[:, 1], p[:, 2]
     wobble = np.sin(9.1 * x + 1.3) * np.sin(7.3 * y + 0.7) * np.sin(8.7 * z + 2.1)
@@ -107,8 +118,8 @@ def heat_map(p: np.ndarray, n: np.ndarray, j: dict) -> np.ndarray:
 def plate_surface(co: np.ndarray, no: np.ndarray, j: dict, fine_override=None):
     """`j`: joint name -> np.array. Returns (displaced positions, crack mask 0..1, crack core 0..1, cell random 0..1)."""
     fine = fine_region(co, j) if fine_override is None else fine_override
-    big = voronoi(co, 0.085, salt=1)
-    small = voronoi(co, 0.038, salt=2)
+    big = voronoi(co, BIG_CELL, salt=1)
+    small = voronoi(co, SMALL_CELL, salt=2)
     edge = (big[1] - big[0]) * (1.0 - fine) + (small[1] - small[0]) * fine
     rnd = _hash3(big[2], 7)[:, 0] * (1.0 - fine) + _hash3(small[2], 8)[:, 0] * fine
 
@@ -116,13 +127,13 @@ def plate_surface(co: np.ndarray, no: np.ndarray, j: dict, fine_override=None):
     def slab(v, cell, salt):
         centre = (v[2] + 0.5 + (_hash3(v[2], 0) - 0.5) * 0.85) * cell
         tilt = (_hash3(v[2], salt) - 0.5) * 2.0
-        return np.clip(np.sum((co - centre) * tilt, axis=1) * 0.2, -0.009, 0.009)
+        return np.clip(np.sum((co - centre) * tilt, axis=1) * 0.22, -0.014, 0.014)
 
-    facet = slab(big, 0.085, 11) * (1.0 - fine) + slab(small, 0.038, 12) * fine
+    facet = slab(big, BIG_CELL, 11) * (1.0 - fine) + slab(small, SMALL_CELL, 12) * fine
 
     crack = 1.0 - smoothstep(0.0, CRACK_WIDTH, edge)
     core = 1.0 - smoothstep(0.0, CRACK_WIDTH * 0.45, edge)
-    cell_r = 0.085 * (1.0 - fine) + 0.038 * fine
+    cell_r = BIG_CELL * (1.0 - fine) + SMALL_CELL * fine
     rim = np.clip(edge / (cell_r * 0.12), 0.0, 1.0)  # bevel into the crack
     disp = (PLATE_BULGE * (0.4 + 0.9 * rnd) + facet) * rim - CRACK_DEPTH * crack
     return co + no * disp[:, None], crack, core, rnd

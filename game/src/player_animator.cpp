@@ -16,8 +16,8 @@ constexpr float kPi = 3.14159265f;
 constexpr float kModelScale = 1.0f;    // chr_scoriath is authored at 2.3 m
 constexpr float kFootOffset = kPlayerFootOffset;
 // Measured by rig_and_export.py (assets/source/character/chr_scoriath/clips.json).
-constexpr float kRunClipSpeed = 6.97f;              // run_fwd ground speed at 1x, m/s
-constexpr std::array<float, 2> kRunPlants{0.107f, 0.607f}; // left, right foot plants, phase of run_fwd
+constexpr float kRunClipSpeed = 6.52f;              // run_fwd ground speed at 1x, m/s (v0.13.1 body)
+constexpr std::array<float, 2> kRunPlants{0.107f, 0.571f}; // left, right foot plants, phase of run_fwd
 constexpr float kTurnRate = 6.0f;      // facing catch-up (1/s, exponential): a heavy body (v0.13: was 10)
 // Weight shift (v0.13, PLAYTEST #10): the chest leans toward his ground acceleration: forward
 // as he sets off, back as he stops, into a turn.

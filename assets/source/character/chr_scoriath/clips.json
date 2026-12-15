@@ -1,10 +1,10 @@
 {
  "fps": 30,
  "run_clip": "jog",
- "run_speed": 6.967,
+ "run_speed": 6.517,
  "run_contacts": [
   0.107,
-  0.607
+  0.571
  ],
  "clips": {
   "idle": 2.5,

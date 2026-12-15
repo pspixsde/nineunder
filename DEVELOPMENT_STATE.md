@@ -5,9 +5,9 @@ or when the tech / content footprint changes in a meaningful way.
 
 | Field | Value |
 |-------|--------|
-| **Game version** | `v0.13.0` |
-| **Codename / slice** | "Scoriath, reforged" — a new top-heavy rock-and-magma body for Scoriath, and movement that feels heavy |
-| **Last updated** | 2026-12-15 |
+| **Game version** | `v0.13.1` |
+| **Codename / slice** | "Cast from the mold" — Scoriath's body from a sculpted mold with a rebuilt rock-and-lava surface (on v0.13.0 "Scoriath, reforged": heavy movement) |
+| **Last updated** | 2026-12-16 |
 | **Primary platform** | Windows (MSVC / x64) |
 | **Engine** | Custom C++20 + Vulkan 1.3 (`nu_engine`) |
 | **Genre / camera** | Action-roguelite, third person |
@@ -29,13 +29,14 @@ him down and lunge. Waves mix both. Scoriath's kit is final in mechanics (graybo
 rolls a lava wave that breaks attacks, Shift is a sprint he can steer, and the numbers come
 from one stat model (`BALANCE.md`). Kills give XP and levels give Nox to spend in a 28-node
 skill tree (a pannable constellation) whose majors change how an ability plays. Scoriath has
-his v0.13 body (top-heavy basalt slabs with lava seams) and moves like it: slow turns, a lean
+his v0.13.1 body (a sculpted mold, top-heavy, basalt plates with lava in the grooves, glowing
+eyes) and moves like it: slow turns, a lean
 into his acceleration, heavy footfalls. On v0.8.0's foundations (rebindable controls,
 `tuning.json`, `Enemy` archetypes, `RunState`). Still graybox art / Stage 1 feel.
 
 ---
 
-## What works today (v0.13.0)
+## What works today (v0.13.1)
 
 ### Engine / tooling
 
@@ -95,8 +96,9 @@ into his acceleration, heavy footfalls. On v0.8.0's foundations (rebindable cont
   (`models/character/chr_pyre_keeper.glb`, built by
   `assets/source/character/chr_pyre_keeper/build_glb.py`) is driven by `PlayerAnimator`
   (`game/src/player_animator.cpp`, glue in `game_player.cpp`) on the 60 Hz sim.
-- Scoriath (`chr_scoriath.glb`, v0.13 body from `references/scoriath_SECOND_REFERENCE.jpeg`):
-  2.3 m, top-heavy, 22.6k tris, UAL rig and clips, built by the scripts in
+- Scoriath (`chr_scoriath.glb`, v0.13.1 body: the owner's Tripo mold of
+  `references/scoriath_SECOND_REFERENCE.jpeg`, surface rebuilt by `build_from_mold.py`):
+  2.3 m, top-heavy, 26k tris, rigid claw hands, UAL rig and clips, built by the scripts in
   `assets/source/character/chr_scoriath/` (`docs/CHARACTERS.md`). Heavy movement in
   `PlayerAnimator`: turn rate 6, a chest lean toward the smoothed ground acceleration
   (`bendSpine`), footfalls at the run's foot plants with the `step_heavy` mix, an ash puff at
@@ -166,6 +168,9 @@ See `README.md`. Short path: VS Developer shell → `cmake --preset dev` →
 - The barrier is still the v0.4 pill shell: Scoriath's wider v0.13 arms reach out of it. The
   real shield and the crossed-forearms pose are `v0.14` (#12). Reload still plays the UAL
   "Consume" clip and the revolver-like sound (#9, `v0.14`).
+- Scoriath's v0.13.1 body: its shapes are as soft as the generated mold (the plates are lumps,
+  not cut slabs); the hands are rigid claws (no finger curl in any clip); the license of the
+  Tripo mold depends on the owner's plan and is still to confirm (`assets/THIRD_PARTY.md`).
 - The run cadence is the UAL jog's: slowing it for a longer stride would slide the feet (no
   foot IK). There is still one run clip: strafes come from leg yaw plus spine twist, and the
   backpedal is the run reversed. The old KayKit body (`chr_pyre_keeper.glb`) is no longer
@@ -196,3 +201,4 @@ See `README.md`. Short path: VS Developer shell → `cmake --preset dev` →
 | **v0.11.0** | Q is a lava wave (rolls 9 m over the terrain, hits a line, breaks attacks); Shift is a steerable sprint-dash (no blink); stat pass: one model for damage, enemy HP and enemy hits (Imp 4 fireballs, Hellhound 6). |
 | **v0.12.0** | Kills give XP, levels give Nox (Pure Nox every 3rd level); 28-node skill tree as a pannable constellation with six new majors (Kindling, Pyroclasm, Molten Wake, Twin Flow, Cinder Rush, Returning Fire); SKILLS hint glows when a node is in reach. |
 | **v0.13.0** | Scoriath reforged: a top-heavy rock body with lava seams (new reference, same rig and clips); heavier movement (slower turns, a lean into acceleration, heavy footfalls with a new mixed step sound). |
+| **v0.13.1** | Scoriath's body from the owner's sculpted mold: matte basalt, lava in the grooves, glowing eyes and mouth, rigid claw hands (same rig and clips); run cadence re-measured. |

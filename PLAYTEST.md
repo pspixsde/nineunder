@@ -25,12 +25,12 @@ phase · **XL** split before starting.
 
 > One line: the first thing to do when you sit down next time.
 
-- Play `v0.13.0` (version on the main menu) as one Arena I run and judge the new Scoriath:
-  does he read as rock and magma, not an athlete in a costume (#10)? Watch him from the
-  intro, run in circles to feel the slower turns and the lean, listen to the new heavier
-  steps in a long fight. Run the hand checks in the `v0.13.0` session log; put anything new
-  in the Inbox (proportions are numbers in `scoriath_body.py`, the glow in
-  `scoriath_surface.py`, footfalls in `tuning.json` → `feel`). Then tick `v0.13.0`
+- Play `v0.13.1` (version on the main menu) as one Arena I run and judge Scoriath built from
+  your mold (#10): does he look good now, from the usual camera and up close in the intro?
+  Run the hand checks in the `v0.13.1` session log (and the `v0.13.0` ones for the heavy
+  movement, which is unchanged). Say which Tripo plan made the mold, so its license row in
+  `assets/THIRD_PARTY.md` can be settled. Put anything new in the Inbox (the glow is a few
+  numbers at the top of `build_from_mold.py`). Then tick `v0.13.0` and `v0.13.1`
   **Approved**; next is `v0.14.0` (reload, shield and Q animations on this body).
 
 ---
@@ -97,6 +97,7 @@ fixed, and save/load (#22) while a run is one arena long.
 | `v0.11.0` | Kit and numbers | #13, #16a, #24 | M–L | ✅ | [x] |
 | `v0.12.0` | Progression | #17, #18, #19 | L | ✅ | [x] |
 | `v0.13.0` | Scoriath, reforged | #10 | L | ✅ | [ ] |
+| `v0.13.1` | Scoriath from the mold *(patch)* | #10 (model not good enough) | M | ✅ | [ ] |
 | `v0.14.0` | Scoriath's hands | #9, #12, #16b | M–L | ⬜ | [ ] |
 | `v0.15.0` | Creatures of the Pit | Imp + Hellhound models (#7) | L | ⬜ | [ ] |
 | `v0.16.0` | Music and the gate | #14, #23 | M–L | ⬜ | [ ] |
@@ -282,6 +283,10 @@ animations next (`v0.14.0`), the enemy models after (`v0.15.0`). Nothing is anim
 **Done when:** side-by-side screenshots with `v0.12` show the change at a glance; he still
 plays every existing clip without arms cutting through his body.
 
+**Patch `v0.13.1` — Scoriath from the mold · ✅ shipped 2026-12-16.** You were not happy
+with the v0.13.0 body and generated a mold (Tripo) from the reference. The patch keeps its
+shape and rebuilds its surface and rig (`build_from_mold.py`); no new systems.
+
 ### `v0.14.0` — Scoriath's hands · M–L · ⬜
 
 **Goal:** the three moves he does most read in a real fight.
@@ -382,6 +387,42 @@ None open. Answered 2026-12-14:
 ---
 
 ## Session log
+
+### 2026-12-16 — `v0.13.1` Cast from the mold
+
+- #10: **the body from your mold** (`drafts/d754cda6-….glb`, copied to
+  `assets/source/character/chr_scoriath/mold/`; the draft itself is left where it was). What
+  was wrong with it as it came: 435k triangles, 1 m tall, no rig, glossy plastic look, a
+  muddy red-brown atlas with grey blotches, lava painted only on the chest, a blurry face.
+  What `build_from_mold.py` does with it:
+  - keeps the shape (the silhouette was the good part), scales it to 2.3 m
+  - finds the grooves between its rock plates from the mesh itself and puts the lava there,
+    only where he runs hot: sternum, forearms, knuckles, knees, an X across the back. The
+    back and legs stay mostly dark, which is what the usual camera sees.
+  - matte charcoal basalt from its colours (grey blotches and the painted chest blob gone),
+    lighter worn rims on the plates, a fine stone grain in the normal map
+  - the face: two white-hot scowling eye slits and a glowing mouth, placed on the sculpt
+  - a 26k-triangle game mesh with clean UVs, baked at 2048²
+  - the same UAL rig and 12 clips; the hands are sculpted claws, so they move as one piece.
+    Weights are cleaned so a hanging hand never drags the thigh beside it.
+- The run clip on this body covers 6.52 m/s (was 6.97); the animator's cadence follows it.
+- Credits tab and `assets/THIRD_PARTY.md` name the Tripo source. **License to confirm:**
+  free-plan Tripo outputs are public and need attribution; paid plans keep them private and
+  commercial. Tell me which plan made it.
+- Checked by the agent: export check (1 skin, 26.0k tris, 2.30 m, all 12 clips, no
+  unweighted vertices); contact sheets of every clip and larger renders of idle, run, slash,
+  barrier, cast, reload (no tearing or limbs through the body found); clean build; 53 test
+  cases pass; a scripted run (idle, walk, lava wave, ult) on the new body.
+  Screenshots in `docs/screenshots/v0.13.1/`: `compare_idle` (v0.13.0 | v0.13.1 at spawn),
+  `model` (front, three-quarter, back, face), `ingame_walk_q_ult`.
+- **Not yet checked by hand:**
+  - whether he now looks good to you, in a real fight and up close in the intro
+  - the rigid claw hands in cast, slash, barrier and reload: do the fingers look frozen
+  - clipping in motion at full size, especially the shoulder spikes in slash and the hands
+    against the thighs in the run
+  - the face in the intro camera: are the eyes and mouth readable, too bright or too small
+  - the death and wake clips on this body in the game (seen only on contact sheets)
+  - the run cadence: do the feet still match the ground at the new 6.52 m/s clip speed
 
 ### 2026-12-15 — `v0.13.0` Scoriath, reforged
 

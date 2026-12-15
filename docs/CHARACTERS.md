@@ -76,13 +76,43 @@ targets, no root motion.
 ### Scoriath (`chr_scoriath`) — in progress
 
 The protagonist (lore: `LORE.md`): a 2.3 m horned basalt demon with glowing magma cracks,
-modelled from `references/scoriath_SECOND_REFERENCE.jpeg` (v0.13 redesign, PLAYTEST #10;
-v0.7–v0.12 used `references/character 1 ref image.png`) by headless Blender scripts in
-`assets/source/character/chr_scoriath/`, so the model is rebuilt by editing numbers:
+after `references/scoriath_SECOND_REFERENCE.jpeg` (v0.13 redesign, PLAYTEST #10;
+v0.7–v0.12 used `references/character 1 ref image.png`).
+
+**Since v0.13.1 the body comes from a sculpted mold.** The owner generated
+`mold/scoriath_mold_tripo.glb` (Tripo, image-to-3D, from the reference; 435k tris, 1 m tall, a
+glossy muddy atlas and a soft face). `build_from_mold.py` keeps its shape and rebuilds the
+surface:
+
+```
+blender -b -P assets/source/character/chr_scoriath/build_from_mold.py -- [--preview DIR] [--bake]
+blender -b assets/source/character/chr_scoriath/chr_scoriath_model.blend -P assets/source/character/chr_scoriath/render_review.py -- DIR
+```
+
+1. Import, weld, scale to 2.30 m. Joints come from `mold/mold_joints.json` (read off the
+   mold's slices; `--preview DIR` draws them over the mesh, front and side, with each mask).
+2. Per vertex on the 435k mesh: **crevice** (concave mean curvature: the grooves between its
+   rock plates) and **edge** (the plate rims), the **heat** map (hottest on the sternum,
+   forearms, knuckles and knees; legs and back cooler; an X across the back drawn in x/z so the
+   hunch does not push it off), a **horn** mask, and the **face**: two scowling eye slits and
+   the mouth, placed by raycasting `EYES` / `MOUTH` onto the face.
+3. Game mesh: voxel remesh (6 mm, watertight for bone heat) decimated to 26k tris. UVs come
+   from a smoothed twin of it (unwrapped as it is, the plate bumps shatter it into thousands of
+   slivers: 625 islands this way).
+4. Cycles bakes the mold's colour, the masks and a tangent normal (the mold's 4K normal map +
+   a fine stone grain) to 2048², then numpy composes the four maps: matte charcoal basalt
+   (the mold's colour desaturated, its grey blotches clamped, lighter worn rims), lava only at
+   the bottom of hot crevices (`CRACK_CORE`, `GLOW_HEAT_LO/HI`), the mold's own painted lava
+   blob scorched dark, white-hot eyes, a lava mouth, horns in their own colour.
+
+`skeleton.json` then has `"rigid_hands": true` and the hand chains: the mold's hands are
+sculpted claws, so the finger bones are placed but do not deform.
+
+The v0.13.0 procedural body is still buildable (`build_model.py` and the scripts below write
+the same `chr_scoriath_model.blend` / `skeleton.json`):
 
 ```
 blender -b -P assets/source/character/chr_scoriath/build_model.py -- [--preview DIR] [--bake]
-blender -b assets/source/character/chr_scoriath/chr_scoriath_model.blend -P assets/source/character/chr_scoriath/render_review.py -- DIR
 ```
 
 | Script | Does |
@@ -92,7 +122,8 @@ blender -b assets/source/character/chr_scoriath/chr_scoriath_model.blend -P asse
 | `scoriath_parts.py` | Hard parts on the surface: ram horns, crown ridge, teeth, claws, big shoulder spikes, forearm blades, elbow spur, knee / shin / calf shards, spine ridge, lava drips under the forearms |
 | `build_model.py` | Voxel remesh, plating, parts; `--bake` decimates to the game mesh (about 22k tris), bakes and saves `chr_scoriath_model.blend` + `skeleton.json` |
 | `bake_textures.py` | Cycles high → low bake: 2048² albedo, emissive (HDR ÷ 8), ORM, normal |
-| `render_review.py` | EEVEE review renders (front, three-quarter, back, face) |
+| `build_from_mold.py` | v0.13.1 body from the mold (above) |
+| `render_review.py` | EEVEE review renders (front, three-quarter, back, face), emissive at the game's ×8 |
 
 The emissive map stores glow ÷ 8; the GLB export is to set `KHR_materials_emissive_strength` to 8,
 which the engine reads into `MaterialGpu::emissiveMapScale`. The game multiplies that each
@@ -103,11 +134,14 @@ hurt / ult, dimmer below 35 % HP, near-dark at the start of the intro.
 Animation Library 1 + 2 (CC0; `root`, `pelvis`, `spine_01..03`, `neck_01`, `Head`,
 `clavicle_l`, `upperarm_l`, … plus fingers), refitted to Scoriath's joints with the bone rolls
 kept. Clips are retargeted as world-space rotations from the UAL mannequin (scaled ×1.236 so
-the pelvis heights match; ×1.204 since v0.13), baked at 30 fps. Only the pelvis keeps
+the pelvis heights match; ×1.204 in v0.13.0, ×1.135 for the mold since v0.13.1), baked at
+30 fps. The rest pose does not have to match: the mold stands mid-stride and it works. Only the pelvis keeps
 translation, so there is no root motion. The upper arms are spread 11° so the swing clears his
 bulk (7° before v0.13). The body uses bone-heat
-weights. Horns, claws, shards and teeth are mesh islands weighted rigidly to their nearest
-bone. The script checks for one skin, ≤ 30k tris, 2.30 ± 0.02 m and every clip, then writes
+weights, then each vertex keeps only the bones of its own limb plus the torso joint next to it
+(`keep_own_limb`: on a one-piece body the heat bleeds between a hanging hand and the thigh, or
+between the legs). Separate small mesh islands (horns, claws, shards, teeth in v0.13.0) are
+weighted rigidly to their nearest bone. The script checks for one skin, ≤ 30k tris, 2.30 ± 0.02 m and every clip, then writes
 `clips.json` with the measured run speed and foot-contact phases.
 
 ```
@@ -122,7 +156,7 @@ clip for review.
 | Clip id | UAL source | Used for |
 |---------|-----------|----------|
 | `idle` | Idle_Loop | standing |
-| `run_fwd` | Jog_Fwd_Loop (6.97 m/s at 1×, plants at 0.11 / 0.61) | run; reversed for backpedalling |
+| `run_fwd` | Jog_Fwd_Loop (6.52 m/s at 1×, plants at 0.11 / 0.57; v0.13.0: 6.97, 0.11 / 0.61) | run; reversed for backpedalling |
 | `sprint` | Sprint_Loop | spare |
 | `cast` | Spell_Simple_Shoot | fireball, left-palm thrust (upper body) |
 | `slash` | Melee_Hook + Melee_Hook_Rec | ember slash |

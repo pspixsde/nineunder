@@ -362,6 +362,7 @@ SettingsResult drawSettingsMenu(GameSettings& settings, SettingsTab& tab, float 
         line("Footsteps, menu and impact sounds built from Kenney packs (kenney.nl) - CC0.");
         line("Additional sound effects generated with ElevenLabs.");
         heading("MODELS");
+        line("Scoriath's body sculpted from a model generated with Tripo (tripo3d.ai).");
         line("Scoriath's animations: Universal Animation Library 1 & 2 by Quaternius (quaternius.com) - CC0, "
              "retargeted for Nine Under.");
         heading("FONTS");

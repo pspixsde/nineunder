@@ -1,0 +1,31 @@
+{
+ "_about": "Joint positions on the Tripo mold (mold/scoriath_mold_tripo.glb) scaled to 2.30 m, Blender coordinates: Z up, he faces -Y, his left is +X. Measured from horizontal slices of the mesh (limb centrelines), then checked on the skeleton overlay renders of build_from_mold.py --preview. Edit and rebuild to refit the rig.",
+ "joints": {
+  "pelvis": [0.0, 0.0, 1.04],
+  "spine": [0.0, 0.0, 1.24],
+  "chest": [0.0, 0.02, 1.50],
+  "neck": [0.0, -0.03, 1.84],
+  "head": [0.0, -0.11, 1.96],
+  "crown": [0.0, -0.17, 2.14],
+  "clavicle_L": [0.10, -0.02, 1.78],
+  "shoulder_L": [0.44, -0.06, 1.68],
+  "elbow_L": [0.57, -0.08, 1.46],
+  "wrist_L": [0.62, -0.26, 1.08],
+  "knuckles_L": [0.64, -0.36, 0.90],
+  "hip_L": [0.17, -0.05, 1.00],
+  "knee_L": [0.26, -0.22, 0.62],
+  "ankle_L": [0.32, -0.10, 0.18],
+  "ball_L": [0.35, -0.36, 0.05],
+  "toe_L": [0.35, -0.52, 0.02],
+  "clavicle_R": [-0.10, 0.03, 1.78],
+  "shoulder_R": [-0.44, 0.10, 1.68],
+  "elbow_R": [-0.54, 0.30, 1.46],
+  "wrist_R": [-0.61, 0.24, 1.08],
+  "knuckles_R": [-0.63, 0.25, 0.88],
+  "hip_R": [-0.17, 0.05, 1.00],
+  "knee_R": [-0.24, 0.24, 0.62],
+  "ankle_R": [-0.19, 0.42, 0.20],
+  "ball_R": [-0.28, 0.30, 0.05],
+  "toe_R": [-0.33, 0.18, 0.02]
+ }
+}

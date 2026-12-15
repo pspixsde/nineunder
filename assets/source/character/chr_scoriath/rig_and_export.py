@@ -7,7 +7,8 @@ export assets/models/character/chr_scoriath.glb.
 Needs the UAL glTF files (CC0) extracted to assets/source/character/quaternius_ual/ual1|ual2/.
 
 * The UAL armature is refitted to Scoriath's joints (skeleton.json, plus his finger and thumb
-  chains from scoriath_body.py); bone rolls follow the original bones.
+  chains: from skeleton.json when it has them, else from scoriath_body.py); bone rolls follow
+  the original bones.
 * Clips are retargeted by copying each bone's world rotation from the UAL armature (scaled so
   its pelvis height matches his) and baking at the source 30 fps. Only the pelvis keeps a
   translation channel, so the clips stay in place (the engine has no root motion).
@@ -15,6 +16,10 @@ Needs the UAL glTF files (CC0) extracted to assets/source/character/quaternius_u
 * `ult` is hand-keyed (a roar); every other clip comes from UAL.
 * The body is skinned with automatic (bone heat) weights; hard parts (horns, claws, shards,
   teeth) are separate mesh islands and are weighted rigidly to their nearest bone.
+* Then each vertex keeps only the bones of its own limb plus the torso next to it (bone heat on
+  a one-piece body bleeds between a hanging hand and the thigh beside it, or between the legs).
+* skeleton.json "rigid_hands" (the sculpted body, v0.13.1): the finger bones do not deform; the
+  hand and its claws move with hand_l / hand_r as one piece.
 """
 
 import json
@@ -111,7 +116,7 @@ def target_bones() -> dict[str, tuple[Vector, Vector]]:
     sk = json.loads((HERE / "skeleton.json").read_text())
     k = sk["scale"]
     J = {n: Vector(v) for n, v in sk["joints"].items()}
-    j0 = body.skeleton()
+    j0 = None if "hands" in sk else body.skeleton()
     b: dict[str, tuple[Vector, Vector]] = {}
     spine_mid = J["spine"].lerp(J["chest"], 0.5)
     b["pelvis"] = (J["pelvis"], J["spine"])
@@ -124,7 +129,10 @@ def target_bones() -> dict[str, tuple[Vector, Vector]]:
         b[f"clavicle_{s}"] = (J[f"clavicle_{tag}"], J[f"shoulder_{tag}"])
         b[f"upperarm_{s}"] = (J[f"shoulder_{tag}"], J[f"elbow_{tag}"])
         b[f"lowerarm_{s}"] = (J[f"elbow_{tag}"], J[f"wrist_{tag}"])
-        chains = {name: [p * k for p in pts] for name, pts in body.hand_chains(j0, tag).items()}
+        if j0 is None:
+            chains = {name: [Vector(p) for p in pts] for name, pts in sk["hands"][tag].items()}
+        else:
+            chains = {name: [p * k for p in pts] for name, pts in body.hand_chains(j0, tag).items()}
         b[f"hand_{s}"] = (chains["palm"][0], chains["palm"][1])
         for finger in (*body.FINGER_NAMES, "thumb"):
             pts = chains[finger]
@@ -166,8 +174,11 @@ def build_rig(src: bpy.types.Object) -> bpy.types.Object:
         eb.head, eb.tail = head.copy(), tail.copy()
         eb.align_roll(q @ old_z)
     bpy.ops.object.mode_set(mode="OBJECT")
+    rigid_hands = json.loads((HERE / "skeleton.json").read_text()).get("rigid_hands", False)
+    fingers = tuple(f"{f}_" for f in (*body.FINGER_NAMES, "thumb"))
     for bone in rig.data.bones:
-        bone.use_deform = bone.name != "root" and "_leaf" not in bone.name
+        bone.use_deform = (bone.name != "root" and "_leaf" not in bone.name
+                           and not (rigid_hands and bone.name.startswith(fingers)))
     if missing:
         print("rig: bones left at UAL placement:", missing)
     return rig
@@ -433,10 +444,49 @@ def skin(mesh_ob: bpy.types.Object, rig: bpy.types.Object) -> None:
     bpy.context.view_layer.objects.active = mesh_ob
     bpy.ops.object.join()
 
+    keep_own_limb(mesh_ob)
     bpy.ops.object.vertex_group_limit_total(group_select_mode="ALL", limit=4)
     bpy.ops.object.vertex_group_normalize_all(lock_active=False)
     unweighted = sum(1 for v in mesh_ob.data.vertices if not any(g.weight > 1e-4 for g in v.groups))
     print(f"skin: unweighted vertices: {unweighted}")
+
+
+def bone_region(name: str) -> str:
+    """Which limb a bone belongs to: arm_l / arm_r / leg_l / leg_r, or core."""
+    side = name.rsplit("_", 1)[-1]
+    if side in ("l", "r"):
+        if name.startswith(("thigh", "calf", "foot", "ball")):
+            return f"leg_{side}"
+        return f"arm_{side}"
+    return "core"
+
+
+# Bones of a neighbouring region a vertex may still blend with (the joints where limbs meet).
+JOINT_BLEND = {
+    "core": {"clavicle_l", "clavicle_r", "upperarm_l", "upperarm_r", "thigh_l", "thigh_r"},
+    "arm_l": {"spine_03", "spine_02", "neck_01"},
+    "arm_r": {"spine_03", "spine_02", "neck_01"},
+    "leg_l": {"pelvis", "spine_01"},
+    "leg_r": {"pelvis", "spine_01"},
+}
+
+
+def keep_own_limb(mesh_ob) -> None:
+    """Each vertex keeps the bones of the region its strongest bone belongs to, plus that region's
+    joint neighbours; the rest of its weight (bleed into another limb) is dropped."""
+    names = {vg.index: vg.name for vg in mesh_ob.vertex_groups}
+    dropped = 0
+    for v in mesh_ob.data.vertices:
+        if not v.groups:
+            continue
+        top = max(v.groups, key=lambda g: g.weight)
+        region = bone_region(names[top.group])
+        for g in list(v.groups):
+            n = names[g.group]
+            if g.weight > 0.0 and bone_region(n) != region and n not in JOINT_BLEND[region]:
+                mesh_ob.vertex_groups[g.group].remove([v.index])
+                dropped += 1
+    print(f"skin: dropped {dropped} cross-limb weights")
 
 
 # ---------------------------------------------------------------------------------------------

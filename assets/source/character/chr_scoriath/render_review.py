@@ -14,6 +14,10 @@ out = Path(sys.argv[sys.argv.index("--") + 1])
 out.mkdir(parents=True, exist_ok=True)
 scene = bpy.context.scene
 scene.render.engine = "BLENDER_EEVEE_NEXT"
+for mat in bpy.data.materials:  # the game shows the emissive map x8 (rig_and_export.EMISSIVE_STRENGTH)
+    for node in (mat.node_tree.nodes if mat.use_nodes else []):
+        if node.type == "BSDF_PRINCIPLED":
+            node.inputs["Emission Strength"].default_value = 8.0
 scene.eevee.use_bloom = True if hasattr(scene.eevee, "use_bloom") else None
 scene.render.resolution_x, scene.render.resolution_y = 900, 1100
 world = bpy.data.worlds.new("w")

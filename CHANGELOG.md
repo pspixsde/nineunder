@@ -6,6 +6,20 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.13.1] — 2026-12-16 — "Cast from the mold"
+
+### Changed
+
+- **Scoriath's body, again** (PLAYTEST #10, the v0.13.0 model was not good enough): the body
+  is now a sculpt you generated from `references/scoriath_SECOND_REFERENCE.jpeg`, with its
+  surface rebuilt: matte charcoal basalt with worn plate rims, lava only in the grooves between
+  the plates (brightest on the sternum, forearms, knuckles and knees, an X across the back),
+  two white-hot scowling eyes and a lava mouth, horns in their own colour. Same height (2.3 m),
+  same rig, same 12 clips, same hitbox; 26k triangles. His hands are sculpted claws that move
+  as one piece (the finger bones no longer bend them).
+- His run cadence follows the new body: the run clip covers 6.52 m/s at 1× (was 6.97), so the
+  feet still match the ground at the same move speed.
+
 ## [0.13.0] — 2026-12-15 — "Scoriath, reforged"
 
 ### Changed

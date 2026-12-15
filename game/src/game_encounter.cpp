@@ -12,9 +12,8 @@
 namespace nine {
 namespace {
 
-constexpr float kPlayerBodyRadius = kPlayerCapsuleRadius;
-constexpr int kDashSteps = 12;
-constexpr float kDashMaxClimb = 0.5f; ///< A dash climbs steps and ramps, not terrace walls.
+constexpr float kGroundStep = 0.25f;     ///< groundReach sample spacing (m).
+constexpr float kGroundMaxClimb = 0.5f; ///< groundReach climbs steps and ramps, not terrace walls.
 
 // Short UI line; Vareth's lore lives in LORE.md.
 constexpr const char* kGateLine = "\"Go on, exile. I counted every one.\"";
@@ -229,33 +228,25 @@ void GameApp::keepEnemyOnGround(Enemy& imp) {
     imp.position.y = terrain_.surfaceHeight(imp.position);
 }
 
-nu::Vec3 GameApp::dashDestination(const nu::Vec3& start, const nu::Vec3& dir) const {
-    // Walk the dash in steps and stop before leaving the island, the open path, or hitting a prop.
-    // Up gentle slopes and steps with the ground; over a drop he keeps his height and falls after.
+float GameApp::groundReach(const nu::Vec3& start, const nu::Vec3& dir, float maxDistance) const {
+    // Walk along the ground in short steps: up steps and ramps, down any drop; stop at a wall
+    // (a rise of more than kGroundMaxClimb) or where the island (or the open path) ends.
     const bool pathOpen = exitOpen();
-    nu::Vec3 best = start;
-    float feet = start.y - kPlayerFootOffset;
-    for (int i = 1; i <= kDashSteps; ++i) {
-        const float along = tuning_.abilities.dash.distance * static_cast<float>(i) / static_cast<float>(kDashSteps);
+    float ground = terrain_.surfaceHeight(start);
+    float reached = 0.0f;
+    for (float along = kGroundStep; along <= maxDistance + 1.0e-3f; along += kGroundStep) {
         const nu::Vec3 p = start + dir * along;
-        if (!arena_.island.walkable({p.x, p.z}, 0.5f, pathOpen)) {
+        if (!arena_.island.walkable({p.x, p.z}, 0.3f, pathOpen)) {
             break;
         }
-        const float ground = terrain_.surfaceHeight(p);
-        if (ground > feet + kDashMaxClimb) {
+        const float next = terrain_.surfaceHeight(p);
+        if (next > ground + kGroundMaxClimb) {
             break; // a wall
         }
-        feet = std::max(feet, ground);
-        const bool blocked = std::any_of(obstacles_.begin(), obstacles_.end(), [&](const Obstacle& o) {
-            return o.top > feet + 0.1f && o.bottom < feet + kPlayerHeight &&
-                   glm::length(nu::Vec2{p.x, p.z} - o.center) < o.radius + kPlayerBodyRadius * 0.8f;
-        });
-        if (blocked) {
-            break;
-        }
-        best = {p.x, feet + kPlayerFootOffset, p.z};
+        ground = next;
+        reached = along;
     }
-    return best;
+    return reached;
 }
 
 void GameApp::devClearArena() {

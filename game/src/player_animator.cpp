@@ -180,13 +180,17 @@ void PlayerAnimator::trigger(PlayerAction action, const nu::Vec3& direction, flo
         }
         break;
     case PlayerAction::Dash:
-        // One lunge clip: he turns into the dash, then back to the aim as it ends.
+        // One lunge clip, timed to the sprint (plus a short recovery): he faces the dash while
+        // it lasts (PlayerAnimInput::dashing), then turns back to the aim.
         if (glm::dot(direction, direction) > 1.0e-6f) {
             dashYaw_ = std::atan2(direction.x, direction.z);
         } else {
             dashYaw_ = yaw_;
         }
-        startLayer(full_, action, clip("dash_fwd"), 1.6f, 0.0f, false, 1.0f);
+        if (const nu::AnimationClip* c = clip("dash_fwd")) {
+            const float speed = duration > 0.05f ? std::clamp(c->duration / (duration + 0.2f), 0.8f, 2.5f) : 1.6f;
+            startLayer(full_, action, c, speed, 0.0f, false, 1.0f);
+        }
         break;
     case PlayerAction::Death:
         dead_ = true;
@@ -273,15 +277,18 @@ void PlayerAnimator::update(float dt, const PlayerAnimInput& input) {
     }
     castFlash_ = std::max(0.0f, castFlash_ - dt * 6.0f);
 
-    // Facing follows the aim (the camera), smoothly; during the dash lunge, the dash.
-    const bool dashing = full_.active && full_.action == PlayerAction::Dash && full_.age < 0.45f;
+    // Facing follows the aim (the camera), smoothly; during the dash, the (steered) dash.
+    const bool dashing = input.dashing;
+    if (dashing && glm::dot(input.dashDir, input.dashDir) > 1.0e-6f) {
+        dashYaw_ = std::atan2(input.dashDir.x, input.dashDir.z);
+    }
     if (!dead_ && glm::dot(input.aimForward, input.aimForward) > 1.0e-6f) {
         const float target = dashing ? dashYaw_ : std::atan2(input.aimForward.x, input.aimForward.z);
         const float rate = dashing ? 30.0f : kTurnRate;
         yaw_ = wrapAngle(yaw_ + wrapAngle(target - yaw_) * (1.0f - std::exp(-rate * dt)));
     }
 
-    // Velocity from the position delta (the dash teleport is ignored).
+    // Velocity from the position delta (a respawn jump is ignored).
     nu::Vec3 delta = input.position - lastPosition_;
     delta.y = 0.0f;
     lastPosition_ = input.position;

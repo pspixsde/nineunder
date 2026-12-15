@@ -3,6 +3,7 @@
 
 #include "game_constants.hpp"
 #include "game_math.hpp"
+#include "kit_math.hpp"
 #include "arena_dressing.hpp"
 #include "arena_greybox.hpp"
 #include "procgen.hpp"
@@ -48,6 +49,10 @@ float GameApp::currentFireDamage() const {
 }
 
 void GameApp::updatePlayerMoveSpeed() {
+    if (dashActive()) {
+        character().setMoveSpeedMultiplier(dashSpeedNow() / kPlayerRunSpeed); // ink does not slow a dash
+        return;
+    }
     float mul = 1.0f;
     if (playerInInkPool()) {
         mul *= tuning_.player.inkPoolSlow;
@@ -145,30 +150,115 @@ void GameApp::tryDash() {
     if (player_.dashCooldown > 0.0f) {
         return;
     }
-    player_.dashCooldown = tuning_.abilities.dash.cooldown;
+    const DashTuning& d = tuning_.abilities.dash;
+    player_.dashCooldown = d.cooldown;
 
-    const nu::Vec3 dir = run_.skills.minorDashSteer ? playerFlatMoveDir() : playerFlatForward();
+    // A sprint, not a blink (PLAYTEST #13): updateDash drives him for d.duration seconds. He
+    // starts toward his aim (or, with Directional Dash, the way he is moving) and can steer.
     const nu::Vec3 start = character().position();
-    const nu::Vec3 end = dashDestination(start, dir);
-    character().setPosition(end);
-    lastStepPos_ = end; // no footstep burst from the teleport
+    player_.dashDir = run_.skills.minorDashSteer ? playerFlatMoveDir() : playerFlatForward();
+    player_.dashTimer = std::max(0.05f, d.duration);
+    player_.dashStart = start;
+    player_.dashLastPos = start;
+    player_.dashExpected = 0.0f;
+    player_.dashBlockedTicks = 0;
+    player_.dashScorchDistance = 0.0f;
+    layScorch(start);
     sounds_.play(Sfx::Dash);
-    playerAnim_.trigger(PlayerAction::Dash, dir);
+    playerAnim_.trigger(PlayerAction::Dash, player_.dashDir, player_.dashTimer);
 
     if (run_.skills.majorDashSpeed) {
-        player_.dashSpeedTimer = tuning_.abilities.dash.speedBuffDuration;
+        player_.dashSpeedTimer = d.speedBuffDuration;
+    }
+}
+
+float GameApp::dashSpeedNow() const {
+    const DashTuning& d = tuning_.abilities.dash;
+    const float progress = 1.0f - player_.dashTimer / std::max(0.05f, d.duration);
+    constexpr float kEaseFrom = 0.7f;
+    const float ease = std::clamp((progress - kEaseFrom) / (1.0f - kEaseFrom), 0.0f, 1.0f);
+    return d.speed + (kPlayerRunSpeed - d.speed) * ease;
+}
+
+void GameApp::layScorch(const nu::Vec3& at) {
+    ScorchZone zone;
+    zone.position = at;
+    zone.position.y = terrain_.surfaceHeight(at) + 0.02f;
+    zone.radius = tuning_.abilities.scorch.radius;
+    zone.remaining = tuning_.abilities.scorch.duration;
+    scorchZones_.push_back(zone);
+}
+
+void GameApp::endDash(const char* why) {
+    const nu::Vec3 pos = character().position();
+    NU_GAME_INFO("Dash ended ({}) after {:.1f} m", why,
+                 glm::length(nu::Vec2{pos.x - player_.dashStart.x, pos.z - player_.dashStart.z}));
+    player_.dashTimer = 0.0f;
+    player_.dashBlockedTicks = 0;
+    moveOverride_.reset();
+}
+
+void GameApp::updateDash(float dt) {
+    if (!dashActive()) {
+        moveOverride_.reset();
+        return;
+    }
+    const DashTuning& d = tuning_.abilities.dash;
+    const nu::Vec3 pos = character().position();
+    const float moved = glm::length(nu::Vec2{pos.x - player_.dashLastPos.x, pos.z - player_.dashLastPos.z});
+
+    // A wall (or a column) stopped him: he covered far less than the dash should have.
+    if (player_.dashExpected > 0.0f && moved < 0.35f * player_.dashExpected) {
+        if (++player_.dashBlockedTicks >= 2) {
+            endDash("blocked");
+            return;
+        }
+    } else {
+        player_.dashBlockedTicks = 0;
     }
 
-    constexpr int kSegments = 8;
-    for (int i = 0; i <= kSegments; ++i) {
-        const float t = static_cast<float>(i) / static_cast<float>(kSegments);
-        ScorchZone zone;
-        zone.position = start + (end - start) * t;
-        zone.position.y = terrain_.surfaceHeight(zone.position) + 0.02f;
-        zone.radius = tuning_.abilities.scorch.radius;
-        zone.remaining = tuning_.abilities.scorch.duration;
-        scorchZones_.push_back(zone);
+    // Scorch where he passed (PLAYTEST #13 keeps the trail), embers at his heels.
+    constexpr float kScorchSpacing = 0.8f;
+    player_.dashScorchDistance += moved;
+    if (player_.dashScorchDistance >= kScorchSpacing) {
+        player_.dashScorchDistance -= kScorchSpacing;
+        layScorch(pos);
     }
+    std::uniform_real_distribution<float> unit(-1.0f, 1.0f);
+    const nu::Vec3 feet = pos - nu::Vec3{0.0f, kPlayerFootOffset - 0.15f, 0.0f};
+    for (int i = 0; i < 2; ++i) {
+        TrailParticle p;
+        p.position = feet + nu::Vec3{unit(rng_) * 0.35f, 0.2f + 0.3f * (unit(rng_) + 1.0f), unit(rng_) * 0.35f};
+        p.lifetime = 0.35f + 0.15f * unit(rng_);
+        p.scale = 0.1f + 0.04f * unit(rng_);
+        trailParticles_.push_back(p);
+    }
+
+    player_.dashTimer = std::max(0.0f, player_.dashTimer - dt);
+    if (player_.dashTimer <= 0.0f) {
+        endDash("done");
+        return;
+    }
+
+    // Steer: toward the move keys if held, else toward where the camera looks; capped turn rate.
+    const bool steering = glm::length(input().moveAxis()) >= 0.15f;
+    nu::Vec3 want = steering ? playerFlatMoveDir() : playerFlatForward();
+    if (devSteer_ != 0.0f) { // `--autoability dashleft / dashright`
+        const nu::Vec3 fwd = playerFlatForward();
+        want = glm::normalize(fwd + devSteer_ * glm::normalize(glm::cross(fwd, nu::Vec3{0.0f, 1.0f, 0.0f})));
+    }
+    player_.dashDir = rotateToward(player_.dashDir, want, glm::radians(d.turnRate) * dt);
+
+    // Stop at the shore (Inkin) or the cliff instead of running off the island.
+    const nu::Vec3 ahead = pos + player_.dashDir * 0.6f;
+    if (!arena_.island.walkable({ahead.x, ahead.z}, 0.5f, exitOpen())) {
+        endDash("shore");
+        return;
+    }
+
+    moveOverride_ = player_.dashDir;
+    player_.dashLastPos = pos;
+    player_.dashExpected = dashSpeedNow() * dt;
 }
 
 void GameApp::tryBarrier() {
@@ -238,6 +328,34 @@ void GameApp::triggerBarrierNova() {
     sounds_.play(Sfx::BarrierNova);
 }
 
+void GameApp::runDevAbilityPlan(float dt) {
+    if (devAbilityPlan_.empty()) {
+        return;
+    }
+    devPlayTime_ += dt;
+    if (!dashActive()) {
+        devSteer_ = 0.0f;
+    }
+    for (auto it = devAbilityPlan_.begin(); it != devAbilityPlan_.end();) {
+        if (it->at > devPlayTime_) {
+            ++it;
+            continue;
+        }
+        NU_GAME_INFO("autoability: {} at {:.2f}s", it->ability, devPlayTime_);
+        if (it->ability == "q") {
+            tryMeleeAttack();
+        } else if (it->ability == "dash" || it->ability == "dashleft" || it->ability == "dashright") {
+            tryDash();
+            devSteer_ = it->ability == "dashleft" ? -1.0f : it->ability == "dashright" ? 1.0f : 0.0f;
+        } else if (it->ability == "barrier") {
+            tryBarrier();
+        } else if (it->ability == "ult") {
+            tryUltimate();
+        }
+        it = devAbilityPlan_.erase(it);
+    }
+}
+
 void GameApp::updateCombat(float dt) {
     if (player_.fireCooldown > 0.0f) {
         player_.fireCooldown = std::max(0.0f, player_.fireCooldown - dt);
@@ -296,6 +414,7 @@ void GameApp::updateCombat(float dt) {
         requireFireRelease_ = false;
     }
     devAutoFire_ = std::max(0.0f, devAutoFire_ - dt);
+    runDevAbilityPlan(dt);
     if ((actionDown(Action::Fire) || devAutoFire_ > 0.0f) && !requireFireRelease_) {
         tryFireProjectile();
     }

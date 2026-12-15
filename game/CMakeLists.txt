@@ -1,6 +1,7 @@
 # Game logic with no GPU / window dependency, shared with nu_tests.
 add_library(NineUnderLogic STATIC
     src/input_actions.cpp
+    src/kit_math.cpp
     src/map_data.cpp
     src/navigation.cpp
     src/terrain.cpp

@@ -195,7 +195,7 @@ void Application::onFixedUpdate(float dt) {
         const Vec3 forward = camera_.forward();
         const Vec3 flatForward = glm::normalize(Vec3{forward.x, 0.0f, forward.z});
         const Vec3 flatRight = glm::normalize(glm::cross(flatForward, Vec3{0, 1, 0}));
-        const Vec3 wish = flatRight * move.x + flatForward * move.y;
+        const Vec3 wish = moveOverride_ ? *moveOverride_ : flatRight * move.x + flatForward * move.y;
         // Jump removed for Nine Under (grounded melee fantasy).
         character_->update(dt, wish, false);
         camera_.setTarget(character_->position());

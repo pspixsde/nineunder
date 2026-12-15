@@ -35,6 +35,7 @@ GameApp::GameApp() : nu::Application(nu::ApplicationDesc{"Nine Under", 1600, 900
 void GameApp::configureCharacter(nu::CharacterDesc& desc) {
     desc.radius = kPlayerCapsuleRadius;
     desc.halfHeight = kPlayerCapsuleHalfHeight;
+    desc.moveSpeed = kPlayerRunSpeed;
 }
 
 void GameApp::onInit() {
@@ -99,7 +100,9 @@ void GameApp::onInit() {
     // Dev/automation: `--at x,z[,yaw[,pitch]]` puts Scoriath there (on the surface); `--cam
     // x,y,z,yaw,pitch` places the editor camera; `--nav 1` shows the nav grid in the editor;
     // `--autofire secs` holds Fire that long in play (scripted impact checks); `--aidebug 1`
-    // draws enemy paths and AI states; `--wave N` starts at wave N.
+    // draws enemy paths and AI states; `--wave N` starts at wave N; `--autoability
+    // q@1.5,dash@3,dashleft@5` uses abilities at those seconds into play (dashleft / dashright
+    // steer the dash as if A / D were held; also barrier, ult).
     const auto floats = [](const std::string& text) {
         std::vector<float> v;
         size_t at = 0;
@@ -133,6 +136,18 @@ void GameApp::onInit() {
     }
     if (argValue("--aidebug")) {
         aiDebug_ = true;
+    }
+    if (const auto plan = argValue("--autoability")) {
+        size_t at = 0;
+        while (at < plan->size()) {
+            const size_t comma = plan->find(',', at);
+            const std::string item = plan->substr(at, comma - at);
+            at = comma == std::string::npos ? plan->size() : comma + 1;
+            const size_t sep = item.find('@');
+            if (sep != std::string::npos) {
+                devAbilityPlan_.push_back({item.substr(0, sep), std::strtof(item.c_str() + sep + 1, nullptr)});
+            }
+        }
     }
     if (const auto wave = argValue("--wave"); wave && screen_ == AppScreen::Playing) {
         // Skip to wave N (1-based): the placed enemies are gone and wave N rises from the ink.
@@ -640,6 +655,7 @@ void GameApp::resetEncounter() {
     // A new run (New Run or Rise Again): nothing carries over from the last one.
     run_ = newRunState(tuning_.player.maxHp);
     player_ = PlayerCombat{};
+    moveOverride_.reset();
     projectiles_.clear();
     scorchZones_.clear();
     trailParticles_.clear();
@@ -795,6 +811,7 @@ void GameApp::onFixedUpdate(float dt) {
     }
 
     gameplayActive_ = true;
+    updateDash(dt);
     updatePlayerMoveSpeed();
 
     if (hitstopTimer_ > 0.0f) {

@@ -147,7 +147,7 @@ void GameApp::drawSkillTreePanel() {
     };
     const Node nodes[] = {
         {start, "ORIGIN", "", false, "", true, false, 0},
-        {minor1, "DIRECTIONAL\nDASH", "2", false, "Dash follows your movement input.", run_.skills.minorDashSteer,
+        {minor1, "DIRECTIONAL\nDASH", "2", false, "Dash starts the way you are moving, not the way you face.", run_.skills.minorDashSteer,
          !run_.skills.minorDashSteer && run_.nox >= tuning_.economy.minorSkillCost, 1},
         {minor2, "BARRIER\nRELOAD", "2", false, "When the barrier ends, your clip refills instantly.",
          run_.skills.minorBarrierReload, !run_.skills.minorBarrierReload && run_.nox >= tuning_.economy.minorSkillCost, 2},

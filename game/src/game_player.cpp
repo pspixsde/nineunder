@@ -38,6 +38,8 @@ PlayerAnimInput GameApp::playerAnimInput() {
     in.position = character().position();
     // In the intro he lies facing the gate however the camera drifts.
     in.aimForward = screen_ == AppScreen::Intro ? nu::Vec3{0.0f, 0.0f, -1.0f} : playerFlatForward();
+    in.dashing = dashActive();
+    in.dashDir = player_.dashDir;
     return in;
 }
 

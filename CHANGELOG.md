@@ -6,6 +6,19 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- **Shift is a sprint-dash** (PLAYTEST #13): instead of a 6.9 m blink, Scoriath bursts
+  forward at 16 m/s for 0.45 s (about 6.5 m), easing back into a run at the end. You can
+  see it and **steer** it: hold a direction key and the dash bends toward it, or turn the
+  camera (up to 150 °/s). It stops at walls, columns and the shore instead of passing
+  through. The scorch trail is laid where he actually runs, and embers kick up at his
+  heels. *Directional Dash* now means the dash *starts* the way you are moving. There are
+  no invulnerability frames: a hound's lunge is dodged by being somewhere else.
+  `tuning.json`: `abilities.dash.speed`, `duration`, `turnRate` (`distance` is gone).
+- Dev: `--autoability q@1.5,dash@3,dashleft@5` uses abilities at set times in play
+  (`dashleft` / `dashright` steer the dash) for scripted checks.
+
 ## [0.10.0] — 2026-12-14 — "Enemies that think"
 
 ### Added

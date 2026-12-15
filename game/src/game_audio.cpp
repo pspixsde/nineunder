@@ -95,7 +95,11 @@ void GameApp::updateFootsteps() {
     }
     const float moved = glm::length(nu::Vec2{pos.x - last.x, pos.z - last.z});
     if (moved > 1.0f) {
-        return; // teleport (dash, respawn), not a step
+        return; // respawn, not a step
+    }
+    if (dashActive()) {
+        static_cast<void>(playerAnim_.consumeFootfall()); // the dash's own sound covers its strides
+        return;
     }
     const bool inInk = playerInInkPool();
     if (playerAnim_.ready()) {

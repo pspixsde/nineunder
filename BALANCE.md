@@ -45,7 +45,9 @@ Units: seconds, metres, m/s, HP. `Key` is the path in `tuning.json`.
 | Melee cone (cos) | `abilities.melee.coneCos` | 0.25 | | Hit if dot(forward, to enemy) ≥ this |
 | Melee knockback (m) | `abilities.melee.knockback` | 3.2 | | |
 | Dash (Shift) cooldown (s) | `abilities.dash.cooldown` | 6 | 5–6 | |
-| Dash distance (m) | `abilities.dash.distance` | 6.9 | | |
+| Dash speed (m/s) | `abilities.dash.speed` | 16 | | |
+| Dash duration (s) | `abilities.dash.duration` | 0.45 | | |
+| Dash turn rate (°/s) | `abilities.dash.turnRate` | 150 | | |
 | Dash momentum duration (s) | `abilities.dash.speedBuffDuration` | 2 | | Major skill |
 | Dash momentum speed × | `abilities.dash.speedBuffMul` | 1.5 | | Major skill |
 | Scorch trail duration (s) | `abilities.scorch.duration` | 3 | | |

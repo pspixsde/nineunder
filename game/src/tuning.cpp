@@ -96,7 +96,9 @@ std::vector<TuningField> tuningFields(Tuning& t) {
     add("abilities.melee.coneCos", a.melee.coneCos);
     add("abilities.melee.knockback", a.melee.knockback);
     add("abilities.dash.cooldown", a.dash.cooldown);
-    add("abilities.dash.distance", a.dash.distance);
+    add("abilities.dash.speed", a.dash.speed);
+    add("abilities.dash.duration", a.dash.duration);
+    add("abilities.dash.turnRate", a.dash.turnRate);
     add("abilities.dash.speedBuffDuration", a.dash.speedBuffDuration);
     add("abilities.dash.speedBuffMul", a.dash.speedBuffMul);
     add("abilities.scorch.duration", a.scorch.duration);

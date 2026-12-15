@@ -155,6 +155,14 @@ struct PlayerCombat {
     float ultCooldown = 0.0f;
     float ultTimer = 0.0f;
     float dashSpeedTimer = 0.0f;
+    // The sprint-dash in progress (PLAYTEST #13).
+    float dashTimer = 0.0f;          ///< > 0 while dashing.
+    nu::Vec3 dashDir{0.0f, 0.0f, 1.0f}; ///< Flat; steered toward input / aim while dashing.
+    nu::Vec3 dashStart{0.0f};
+    nu::Vec3 dashLastPos{0.0f};      ///< Where he was last tick (to tell when a wall stops him).
+    float dashExpected = 0.0f;       ///< Metres he should have covered since last tick.
+    int dashBlockedTicks = 0;
+    float dashScorchDistance = 0.0f; ///< Metres since the last scorch patch.
 
     float damageFlash = 0.0f;
 };
@@ -278,7 +286,10 @@ private:
     void drawEncounterFx(nu::RenderScene& scene);
     [[nodiscard]] int waveCount() const;
     [[nodiscard]] bool exitOpen() const;
-    [[nodiscard]] nu::Vec3 dashDestination(const nu::Vec3& start, const nu::Vec3& dir) const;
+    /// How far (m, up to `maxDistance`) something hugging the ground gets from `start` along the
+    /// flat `dir`: it climbs steps and ramps, flows down drops, and stops at walls, terrace edges
+    /// and the island's edge (props do not stop it).
+    [[nodiscard]] float groundReach(const nu::Vec3& start, const nu::Vec3& dir, float maxDistance) const;
     void killEnemy(Enemy& imp);
     /// Capsule centre for a fresh start / retry: on the ground under the map's spawn marker.
     [[nodiscard]] nu::Vec3 spawnPosition() const;
@@ -286,6 +297,15 @@ private:
     void tryFireProjectile();
     void tryMeleeAttack();
     void tryDash();
+    /// `--autoability`: uses the abilities whose time has come.
+    void runDevAbilityPlan(float dt);
+    /// Steers and drives the sprint-dash (before the character moves); ends it at a wall or the shore.
+    void updateDash(float dt);
+    void endDash(const char* why);
+    [[nodiscard]] bool dashActive() const { return player_.dashTimer > 0.0f; }
+    /// Dash speed now: full burst, easing back to a run over the last 30 %.
+    [[nodiscard]] float dashSpeedNow() const;
+    void layScorch(const nu::Vec3& at);
     void tryBarrier();
     void tryUltimate();
     void tryReload();
@@ -453,6 +473,13 @@ private:
     float abilityInputLockout_ = 0.0f; ///< > 0: ability / fire input ignored (just after the intro)
     bool requireFireRelease_ = false;
     float devAutoFire_ = 0.0f; ///< `--autofire secs` (dev): hold Fire this long, for scripted impact checks.
+    struct DevAbilityUse {
+        std::string ability; ///< q, dash, dashleft, dashright, barrier, ult
+        float at = 0.0f;     ///< Seconds of play.
+    };
+    std::vector<DevAbilityUse> devAbilityPlan_; ///< `--autoability` (dev): scripted ability checks.
+    float devPlayTime_ = 0.0f;
+    float devSteer_ = 0.0f; ///< -1 / +1: the scripted dash steers as if A / D were held.
     ImGuiID uiHoveredId_ = 0;
     float uiHoverCooldown_ = 0.0f;
     bool uiBackPlayed_ = false;   ///< fire waits until LMB is released (the click that skipped)

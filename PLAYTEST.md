@@ -25,14 +25,8 @@ phase · **XL** split before starting.
 
 > One line: the first thing to do when you sit down next time.
 
-- Play `v0.12.0` (version is on the main menu) as one full Arena I run: watch the XP bar
-  and the level-up toasts, open the tree (TAB) when the SKILLS hint glows, buy two minors
-  toward a major after wave 1 and the major after wave 2, and play wave 3 with it. Try a
-  different major on the next run. Run the hand checks in the `v0.12.0` session log; put
-  anything new in the Inbox (node numbers are one edit in `skill_tree.json`). Then tick
-  `v0.12.0` **Approved**; `v0.13.0` (Scoriath, reforged) is XL, so I'll split it first.
-- Generate the Hellhound reference image in `docs/PROMPTS.md` when you have time; the hound
-  is a box placeholder until then.
+- Nothing to play yet: `v0.13.0` (Scoriath, reforged) is being built. When it ships, this
+  line says what to look at.
 
 ---
 
@@ -96,11 +90,13 @@ fixed, and save/load (#22) while a run is one arena long.
 | `v0.9.0` | A bigger world with high ground | #2, #5a | L | ✅ | [x] |
 | `v0.10.0` | Enemies that think | #5b, #7 | L | ✅ | [x] |
 | `v0.11.0` | Kit and numbers | #13, #16a, #24 | M–L | ✅ | [x] |
-| `v0.12.0` | Progression | #17, #18, #19 | L | ✅ | [ ] |
-| `v0.13.0` | Scoriath, reforged | #9, #10, #12, #16b | XL → may split | ⬜ | [ ] |
-| `v0.14.0` | Music and the gate | #14, #23 | M–L | ⬜ | [ ] |
-| `v0.15.0` | Arena II | Q3 | L | ⬜ | [ ] |
-| `v0.16.0` | Save and continue | #22 | M | ⬜ | [ ] |
+| `v0.12.0` | Progression | #17, #18, #19 | L | ✅ | [x] |
+| `v0.13.0` | Scoriath, reforged | #10 | L | 🔄 | [x] |
+| `v0.14.0` | Scoriath's hands | #9, #12, #16b | M–L | ⬜ | [ ] |
+| `v0.15.0` | Creatures of the Pit | Imp + Hellhound models (#7) | L | ⬜ | [ ] |
+| `v0.16.0` | Music and the gate | #14, #23 | M–L | ⬜ | [ ] |
+| `v0.17.0` | Arena II | Q3 | L | ⬜ | [ ] |
+| `v0.18.0` | Save and continue | #22 | M | ⬜ | [ ] |
 
 Each phase ends playable. After each one: you play, write notes in the Inbox, and the
 fixes go out as patch versions (`v0.8.1` …) before the next phase starts.
@@ -260,25 +256,54 @@ and 8 majors (1 Pure Nox each). Minors never move a hits-to-kill breakpoint, eve
 | Ash–Ward | Restless Embers | bridge | Dash cooldown −0.5 s, barrier cooldown −1 s |
 | Ward–Pyre | Kiln Breath | bridge | Ultimate cooldown −5 s (45 → 40) |
 
-### `v0.13.0` — Scoriath, reforged · XL (may split) · ⬜
+### `v0.13.0` — Scoriath, reforged · L · 🔄
 
-**Goal:** he looks like a creature of rock and magma, not an athlete in a costume.
+**Goal:** he looks like a creature of rock and magma, not an athlete in a costume, and he
+moves like something heavy.
 
-- **#10 — redesign:** heavier silhouette, rock plates and lava seams over the body, more
-  mass in shoulders and forearms; heavier movement (slower turns, weight shifts, stronger
-  footfalls). Reference image first (prompt in `docs/PROMPTS.md`), then Blender.
+The old XL phase is split in three (you chose *body first*, 2026-12-15): the body now, its
+animations next (`v0.14.0`), the enemy models after (`v0.15.0`). Nothing is animated twice.
+
+- **#10 — redesign** from `references/scoriath_SECOND_REFERENCE.jpeg`: top-heavy, wide
+  shoulders, forearms thicker than the upper arms, huge clawed hands that reach the knees,
+  the head low between the shoulders. Rock *is* the body: basalt slabs with lava in the
+  seams, widest on the chest, forearms and knuckles. Same ram horns. Shards on shoulders,
+  forearms, elbows, spine, knees and shins; lava drips from the forearms. Still 2.3 m.
+  The image draws abs; the belly is slabs instead (the prompt's *Avoid* list).
+- **Heavier movement:** slower turns, a lean when he starts, stops and turns, a longer
+  stride, and footfalls you hear and feel (a heavier step sound, an ash puff, a light
+  camera thump). Move speed, the dash and aim do not change.
+
+**Done when:** side-by-side screenshots with `v0.12` show the change at a glance; he still
+plays every existing clip without arms cutting through his body.
+
+### `v0.14.0` — Scoriath's hands · M–L · ⬜
+
+**Goal:** the three moves he does most read in a real fight.
+
 - **#9 — reload:** both hands raised, a jolt through both arms, flame and lava bursting from
   the palms; new reload sound (no more revolver).
 - **#12 — shield:** forearms crossed in front of the chest; the shield is a proper shape
   modelled on the ability icon, not a pill.
 - **#16b — Q animation:** hands down to the ground, a swoosh forward, lava erupting under
   each hand and joining into the wave.
-- Imp / Hellhound models, if the reference images are ready (else their own patch).
 
-**Done when:** side-by-side screenshots with `v0.12` show the change at a glance; the
-three animations read in a real fight.
+**Done when:** the three animations read in a real fight.
 
-### `v0.14.0` — Music and the gate · M–L · ⬜
+### `v0.15.0` — Creatures of the Pit · L · ⬜
+
+**Goal:** the Imp and the Hellhound are real creatures, not a capsule and a box.
+
+- **Imp** from `references/imp.jpeg`: humanoid, so it rides the same UAL rig and clips
+  pipeline as Scoriath (walk, spit wind-up, spit, hit, death).
+- **Hellhound** from `references/hellhound.jpeg`: a quadruped with its own rig and clips
+  (run, growl, lunge, bite, recover, death).
+- A general skinned-enemy animator driven by the AI's states (there is no skinned path for
+  enemies yet).
+
+**Done when:** a mixed wave reads at a glance; every wind-up is readable from the model.
+
+### `v0.16.0` — Music and the gate · M–L · ⬜
 
 - **#14 — dynamic music:** a calm exploration layer and a combat layer that crossfade by
   combat state (enemies aggroed, wave active); a sting when the gate opens. Tracks must be
@@ -286,12 +311,12 @@ three animations read in a real fight.
 - **#23 — gate cutscene:** the gate opens, the vale's mirage dissolves into bare ground, the
   camera follows the long path to the ink fall (as written in `LORE.md`). Skippable.
 
-### `v0.15.0` — Arena II · L · ⬜
+### `v0.17.0` — Arena II · L · ⬜
 
 - The arena behind the ink fall (`LORE.md` → Arena II — Obsession and Madness). Scope to
-  be written once `v0.14` ships; it is where the gate cutscene and the arena autosave lead.
+  be written once `v0.16` ships; it is where the gate cutscene and the arena autosave lead.
 
-### `v0.16.0` — Save and continue · M · ⬜
+### `v0.18.0` — Save and continue · M · ⬜
 
 - **#22:** Continue / New Run on the main menu. Saves on quit and when crossing to a new
   arena. Death deletes the save — no going back. One save slot.
@@ -310,7 +335,7 @@ None open. Answered 2026-12-14:
 
 - **Q1 (#21):** drop it — no change.
 - **Q2 (#2):** terrain pieces (terraces, ramps, stairs) placed in the editor; revisit later.
-- **Q3:** yes — Arena II gets its own phase (`v0.15.0`).
+- **Q3:** yes — Arena II gets its own phase (now `v0.17.0`).
 - **Q4:** Scoriath is the MVP focus; more characters after it.
 - **Q5 (#14):** music free for commercial use; no ElevenLabs (too expensive).
 - **Q6 (#7):** "better vision" = longer aggro range.

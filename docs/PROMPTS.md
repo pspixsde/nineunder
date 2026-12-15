@@ -26,7 +26,23 @@ Prompts for reference images that become 3D models in Blender. One entry per mod
 
 ## Pending
 
-### Scoriath — redesign (PLAYTEST #10, phase `v0.13.0`)
+None. Add the next model's entry here.
+
+---
+
+## Generated & used
+
+| Image | Used for | Model |
+|-------|----------|-------|
+| `references/character 1 ref image.png` | Scoriath, v0.7.0 model: basalt plates, ram horns, magma cracks | `assets/source/character/chr_scoriath/` |
+| `references/arena 1 reference image.jpeg` | Arena I mood and layout: blue-grey dawn, mist, ruined courtyard | `game/src/arena_greybox.cpp`, `arena_dressing.cpp` |
+| `references/scoriath_SECOND_REFERENCE.jpeg` | Scoriath, v0.13.0 redesign (#10): top-heavy rock body, lava seams, forearm shards | `assets/source/character/chr_scoriath/` |
+| `references/imp.jpeg` | Imp model, phase `v0.15.0` | not modelled yet |
+| `references/hellhound.jpeg` | Hellhound model, phase `v0.15.0` | not modelled yet |
+
+### The prompts that made them
+
+### Scoriath — redesign (PLAYTEST #10) → `references/scoriath_SECOND_REFERENCE.jpeg`, phase `v0.13.0`
 
 **Why:** the current model reads as "an athlete in a demon costume". It is too lean and
 too human, the plates sit on the skin like armour, and it moves lightly. The original
@@ -55,7 +71,7 @@ second. The redesign pushes it further toward mass and geology.
 **Avoid:** human abs or a six-pack, a slim waist, a cape or armour straps, weapons, a
 dynamic pose, smoke covering the legs.
 
-### Imp (phase `v0.10.0` or `v0.13.0`, whichever models enemies first)
+### Imp → `references/imp.jpeg`, phase `v0.15.0`
 
 **Lore:** `LORE.md` → Imp. Once mortal souls, tortured for eons until nothing human is left.
 Mindless bottom-feeders whose insides have dissolved into black sludge, which they vomit
@@ -81,7 +97,7 @@ at anyone who passes. Scale: ~1.8 m, a former human, shorter than Scoriath (2.3 
 **Avoid:** wings, a tail with a spade tip, red cartoon-devil skin, clothing, weapons, cute
 proportions.
 
-### Hellhound (PLAYTEST #7, phase `v0.10.0`)
+### Hellhound (PLAYTEST #7) → `references/hellhound.jpeg`, phase `v0.15.0`
 
 **Gameplay:** a fast melee hunter with a longer aggro range than the Imp. It lunges after
 a readable wind-up. Scale: shoulder height ~1.1 m, body length ~2 m, so it is a threat
@@ -110,12 +126,3 @@ boxes; this image is what replaces it.
 
 **Avoid:** three heads, full flame or a lava body (that is Scoriath's look), armour or
 collars, a wolf-like coat of fur, cute proportions.
-
----
-
-## Generated & used
-
-| Image | Used for | Model |
-|-------|----------|-------|
-| `references/character 1 ref image.png` | Scoriath, v0.7.0 model: basalt plates, ram horns, magma cracks | `assets/source/character/chr_scoriath/` |
-| `references/arena 1 reference image.jpeg` | Arena I mood and layout: blue-grey dawn, mist, ruined courtyard | `game/src/arena_greybox.cpp`, `arena_dressing.cpp` |

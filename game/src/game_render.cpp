@@ -51,16 +51,22 @@ void GameApp::drawBarrierAura(nu::RenderScene& scene) {
 void GameApp::drawScorchZones(nu::RenderScene& scene) {
     int index = 0;
     for (const ScorchZone& z : scorchZones_) {
-        const float t = std::clamp(z.remaining / tuning_.abilities.scorch.duration, 0.0f, 1.0f);
+        const float t = std::clamp(z.remaining / std::max(0.01f, z.duration), 0.0f, 1.0f);
         nu::DrawItem patch;
         patch.mesh = &projectileMesh_;
         patch.transform = glm::translate(nu::Mat4{1.0f}, z.position) *
                           glm::scale(nu::Mat4{1.0f}, nu::Vec3{z.radius * 1.6f, 0.05f, z.radius * 1.6f});
         patch.material.baseColor = {0.35f, 0.08f, 0.04f, 1.0f};
         patch.material.emissive = {2.6f * t, 0.7f * t, 0.12f * t, 1.0f};
+        if (z.molten) { // Molten Wake: deeper red than the dash's scorch, with a slow churn
+            const float churn = 0.8f + 0.2f * std::sin(static_cast<float>(ImGui::GetTime()) * 4.0f + z.position.x * 1.7f);
+            patch.material.baseColor = {0.30f, 0.06f, 0.03f, 1.0f};
+            patch.material.emissive = {2.2f * t * churn, 0.42f * t * churn, 0.06f * t, 1.0f};
+        }
         patch.castShadow = false;
         scene.draws.push_back(patch);
-        if (index++ % 3 == 0) { // a dash leaves 9 patches; light every third to save the light budget
+        // A dash leaves 9 patches, a molten wake ~20: light a few of them to save the light budget.
+        if (index++ % (z.molten ? 6 : 3) == 0) {
             scene.pointLights.push_back({z.position + nu::Vec3{0.0f, 0.6f, 0.0f}, z.radius * 3.5f,
                                          {1.0f, 0.42f, 0.12f}, 3.5f * t});
         }
@@ -529,10 +535,17 @@ void GameApp::onRender(float) {
         for (const Projectile& proj : projectiles_) {
             nu::DrawItem shot;
             shot.mesh = &projectileMesh_;
-            const float scale = proj.owner == ProjectileOwner::Player ? 0.22f : 0.26f;
+            float scale = proj.owner == ProjectileOwner::Player ? 0.22f : 0.26f;
+            if (proj.heavy) {
+                scale = 0.42f; // Pyroclasm: the last shot of the clip
+            }
             shot.transform =
                 glm::translate(nu::Mat4{1.0f}, proj.position) * glm::scale(nu::Mat4{1.0f}, nu::Vec3{scale});
-            if (proj.owner == ProjectileOwner::Player) {
+            if (proj.heavy) {
+                shot.material.baseColor = {1.0f, 0.75f, 0.35f, 1.0f};
+                shot.material.emissive = {11.0f, 4.5f, 0.9f, 1.0f};
+                scene.pointLights.push_back({proj.position, 10.0f, {1.0f, 0.6f, 0.2f}, 9.0f});
+            } else if (proj.owner == ProjectileOwner::Player) {
                 shot.material.baseColor = {1.0f, 0.55f, 0.15f, 1.0f};
                 shot.material.emissive = {6.0f, 2.2f, 0.4f, 1.0f};
                 scene.pointLights.push_back({proj.position, 7.0f, {1.0f, 0.5f, 0.15f}, 5.0f});

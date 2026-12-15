@@ -59,6 +59,28 @@
       "tickInterval": 0.5
     }
   },
+  "skills": {
+    "pyroclasm": {
+      "damageMul": 2,
+      "blastMul": 1,
+      "blastRadius": 2.5
+    },
+    "moltenWake": {
+      "duration": 3
+    },
+    "twinFlow": {
+      "charges": 2
+    },
+    "cinderRush": {
+      "damageMul": 1,
+      "stagger": 0.5,
+      "reach": 0.6
+    },
+    "returningFire": {
+      "damageMul": 1,
+      "stagger": 0.6
+    }
+  },
   "enemies": {
     "imp": {
       "maxHp": 130,

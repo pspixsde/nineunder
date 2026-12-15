@@ -90,6 +90,41 @@ struct AbilityTuning {
     BurnTuning burn{};
 };
 
+// Major skills (PLAYTEST #17; skill_tree.hpp). Damage is in fireballs (D), so it follows the
+// fireball's damage and its minors.
+struct PyroclasmTuning { ///< The last shot of a clip is heavy and bursts.
+    float damageMul = 2.0f;   ///< Of a fireball, on the enemy it hits.
+    float blastMul = 1.0f;    ///< Of a fireball, to everything else in the blast.
+    float blastRadius = 2.5f; ///< Metres.
+};
+
+struct MoltenWakeTuning { ///< The lava wave's path stays molten.
+    float duration = 3.0f; ///< Seconds the molten patches burn (scorch DPS and slow).
+};
+
+struct TwinFlowTuning { ///< The lava wave holds charges.
+    int charges = 2;
+};
+
+struct CinderRushTuning { ///< The dash hits what it passes through.
+    float damageMul = 1.0f; ///< Of a fireball, once per enemy per dash.
+    float stagger = 0.5f;   ///< Seconds; breaks a wind-up or a lunge.
+    float reach = 0.6f;     ///< Metres beyond his and the enemy's bodies.
+};
+
+struct ReturningFireTuning { ///< Spit the barrier absorbs flies back; biters burn.
+    float damageMul = 1.0f; ///< Of a fireball, the returned shot.
+    float stagger = 0.6f;   ///< Seconds a Hellhound that bit the barrier can't attack.
+};
+
+struct SkillTuning {
+    PyroclasmTuning pyroclasm{};
+    MoltenWakeTuning moltenWake{};
+    TwinFlowTuning twinFlow{};
+    CinderRushTuning cinderRush{};
+    ReturningFireTuning returningFire{};
+};
+
 struct EncounterTuning {
     float waveBreather = 2.2f;  ///< Quiet beat after a wave dies.
     float riseTelegraph = 1.9f; ///< Ink bubbles before the first enemy emerges.
@@ -119,6 +154,7 @@ struct FeelTuning {
 struct Tuning {
     PlayerTuning player{};
     AbilityTuning abilities{};
+    SkillTuning skills{};
     EnemyArchetypes enemies = defaultEnemyArchetypes();
     EncounterTuning encounter{};
     EconomyTuning economy{};

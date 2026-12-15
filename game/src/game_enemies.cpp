@@ -154,6 +154,7 @@ void GameApp::spawnEnemySpit(Enemy& enemy) {
     spit.damage = arch.attackDamage;
     spit.gravity = arch.projectileGravity;
     spit.owner = ProjectileOwner::Enemy;
+    spit.source = static_cast<int>(&enemy - enemies_.data()); // Returning Fire throws it back
     projectiles_.push_back(spit);
     sounds_.playAt(arch.attackSfx, start);
 }

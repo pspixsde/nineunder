@@ -288,6 +288,22 @@ void Hud::drawAbilities(ImDrawList* dl, const HudModel& m, float s) {
         roughPolyline(dl, shard.Data, shard.Size, true, seed, 0.9f * s, 6.0f * s, border,
                       std::max(1.0f, (ult ? 2.0f : 1.5f) * s));
         keyBadge(dl, ImVec2{(min.x + max.x) * 0.5f, max.y + 4.0f * s}, slot.key, s);
+
+        // Charges (Twin Flow): coals along the top edge, lit for each ready charge.
+        if (slot.chargesMax > 1) {
+            const float r = 4.5f * s;
+            const float gapC = 12.0f * s;
+            const float x0 = (min.x + max.x) * 0.5f - gapC * 0.5f * static_cast<float>(slot.chargesMax - 1);
+            for (int k = 0; k < slot.chargesMax; ++k) {
+                const ImVec2 cc{x0 + gapC * static_cast<float>(k), min.y - 7.0f * s};
+                const bool lit = k < slot.charges;
+                if (lit) {
+                    softBlot(dl, cc, r * 2.0f, seed + k, withAlpha(col::kEmberDeep, 0.5f), 3);
+                }
+                inkBlot(dl, cc, r, seed + 7 + k, lit ? col::kEmber : IM_COL32(20, 14, 12, 230), 0.22f, false,
+                        lit ? col::kGold : col::kAsh, std::max(1.0f, s));
+            }
+        }
     }
 }
 

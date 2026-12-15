@@ -320,7 +320,7 @@ void GameApp::updateLunge(Enemy& enemy, float dt) {
         if (flatDistance(head, playerPos) <= arch.biteRadius + kPlayerCapsuleRadius * 0.5f &&
             std::abs(playerFeet - enemy.position.y) < kLungeMaxRise + 0.2f) {
             enemy.lungeHit = true;
-            hitPlayer(arch.attackDamage, head + nu::Vec3{0.0f, 0.8f, 0.0f});
+            hitPlayer(arch.attackDamage, head + nu::Vec3{0.0f, 0.8f, 0.0f}, static_cast<int>(&enemy - enemies_.data()));
             if (aiDebug_) {
                 NU_GAME_INFO("{} bit Scoriath for {} (HP {})", arch.name, arch.attackDamage, run_.hp);
             }

@@ -270,6 +270,55 @@ so **wave 3 is played with it**; level 4 buys two more minors. Arena I ends with
 
 ---
 
+## Skills (v0.12.0, PLAYTEST #17)
+
+The tree lives in `assets/data/skill_tree.json` (node list: PLAYTEST.md → v0.12.0). Four
+branches (Pyre, Magma, Ash, Ward), 20 minors and 8 majors. Two rules for the numbers:
+
+**1. Minors are small bumps; majors change how you play.** No minor, and not even **every
+minor at once**, moves a hits-to-kill breakpoint of the stat model: Imp 4 fireballs, Hellhound
+6, Q + 2 for an Imp. `nu_tests` checks it on the shipped files.
+
+**2. Percentages on one number add up and apply to the base** (two +6 % = +12 %, not
+1.06 × 1.06). Flat amounts are added after.
+
+| Node | Effect | Why this number |
+|------|--------|-----------------|
+| Hotter Coals, White Heat | Fireball damage +6 % each | Both: 34 → 38. An Imp needs 3.4 fireballs → still 4; a hound 5.3 → still 6 |
+| Deep Clip | Clip +1 (6 → 7) | One more shot before a reload; Pyroclasm's heavy shot comes one later |
+| Quick Hands | Reload −20 % (1.5 → 1.2 s) | Less dead time, still a window an Imp can punish |
+| Stone Hide, Basalt Hide | Max HP +8 % each | Both: 620 → 719, about one more Imp volley |
+| Quick Flow | Q cooldown −1 s (7 → 6) | Q every fight beat, not twice in one |
+| Long Flow | Q range +2 m (9 → 11) | Reaches the back of a pack |
+| Searing Flow | Q damage +10 % (68 → 75) | Q + 1 fireball (109) still short of an Imp (130) |
+| Short Breath | Dash cooldown −0.75 s | With Restless Embers: 5 → 3.75 s, never below 3 |
+| Long Stride | Dash duration +0.1 s | About 1.5 m more ground |
+| Lingering Ash | Scorch +1 s (3 → 4) | A trail that is still there when the hound comes round |
+| Cinder Soles | Scorch DPS +25 % (12 → 15) | Ground you leave behind matters, still not a kill on its own |
+| Thick Ward | Barrier absorbs +10 % of max HP (50 → 60 %) | One more bite before it breaks |
+| Quick Ward, Restless Embers | Barrier cooldown −2 s / −1 s | 16 → 13 s with both |
+| Long Ward | Barrier +1 s (4 → 5) | Time to walk through a volley, not camp |
+| Kiln Breath | Ultimate cooldown −5 s (45 → 40) | One more ult in a long arena |
+| Directional Dash, Barrier Reload | Behaviours | Carried over from v0.10 |
+
+**Majors** are flags the game code checks; the numbers they need, in fireballs (D) so they follow
+the fireball and its minors:
+
+| Stat | Key | Current | Suggested | Notes |
+|------|-----|---------|-----------|-------|
+| Pyroclasm hit (× D) | `skills.pyroclasm.damageMul` | 2 | | The last shot of a clip: 68, Q's weight |
+| Pyroclasm blast (× D) | `skills.pyroclasm.blastMul` | 1 | | On impact, around the hit |
+| Pyroclasm blast radius (m) | `skills.pyroclasm.blastRadius` | 2.5 | | A tight pack, not the room |
+| Molten Wake duration (s) | `skills.moltenWake.duration` | 3 | | Burns at scorch DPS while it lasts |
+| Twin Flow charges | `skills.twinFlow.charges` | 2 | | Recharged one at a time by Q's cooldown |
+| Cinder Rush hit (× D) | `skills.cinderRush.damageMul` | 1 | | Once per enemy per dash |
+| Cinder Rush stagger (s) | `skills.cinderRush.stagger` | 0.5 | | Breaks a wind-up or a lunge |
+| Cinder Rush reach (m) | `skills.cinderRush.reach` | 0.6 | | Added to the enemy's body radius |
+| Returning Fire shot (× D) | `skills.returningFire.damageMul` | 1 | | Spit the barrier absorbs flies back |
+| Returning Fire stagger (s) | `skills.returningFire.stagger` | 0.6 | | A hound that bites the barrier, also set burning |
+
+---
+
 ## Open tuning questions
 
 - Does a 4-fireball Imp feel like fodder in a real fight, or too fragile next to its

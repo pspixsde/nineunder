@@ -217,8 +217,10 @@ ui::HudModel GameApp::buildHudModel() {
     };
     ui::AbilitySlot& melee = m.abilities[0];
     melee.key = actionKeyLabels_[static_cast<size_t>(Action::Melee)].c_str();
-    melee.cooldown = player_.meleeCooldown;
+    melee.cooldown = player_.waveCharges > 0 ? 0.0f : player_.meleeCooldown; // usable while a charge is left
     melee.cooldownMax = tuning_.abilities.lavaWave.cooldown;
+    melee.chargesMax = waveMaxCharges();
+    melee.charges = player_.waveCharges;
     icon(0, melee);
     ui::AbilitySlot& dash = m.abilities[1];
     dash.key = actionKeyLabels_[static_cast<size_t>(Action::Dash)].c_str();

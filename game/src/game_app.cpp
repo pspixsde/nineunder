@@ -42,6 +42,7 @@ void GameApp::onInit() {
     NU_GAME_INFO("Game init - Arena I (The Grey Threshold) v{}.{}.{}", NU_VERSION_MAJOR, NU_VERSION_MINOR,
                  NU_VERSION_PATCH);
     loadTuningFile(false);
+    loadSkillTreeFile(false);
     arenaMap_ = makeDefaultArenaMap();
     const auto mapPath = arenaMapPath();
     if (std::filesystem::exists(mapPath)) {
@@ -102,7 +103,8 @@ void GameApp::onInit() {
     // `--autofire secs` holds Fire that long in play (scripted impact checks); `--aidebug 1`
     // draws enemy paths and AI states; `--wave N` starts at wave N; `--autoability
     // q@1.5,dash@3,dashleft@5` uses abilities at those seconds into play (dashleft / dashright
-    // steer the dash as if A / D were held; also barrier, ult); `--level N` starts at level N.
+    // steer the dash as if A / D were held; also barrier, ult); `--level N` starts at level N;
+    // `--skills id,id` owns those skill tree nodes.
     const auto floats = [](const std::string& text) {
         std::vector<float> v;
         size_t at = 0;
@@ -166,6 +168,37 @@ void GameApp::onInit() {
         const ProgressionGain gain = addXp(run_, totalXpForLevel(n, tuning_.economy), tuning_.economy);
         if (gain.levels > 0) {
             onLevelUp(gain); // shows the toast, as a real level-up would
+        }
+    }
+    if (const auto skills = argValue("--skills"); skills && screen_ == AppScreen::Playing) {
+        // Own these nodes from the start, free (scripted checks of the majors).
+        size_t at = 0;
+        while (at < skills->size()) {
+            const size_t comma = skills->find(',', at);
+            const std::string id = skills->substr(at, comma - at);
+            at = comma == std::string::npos ? skills->size() : comma + 1;
+            if (skillTree_.find(id) >= 0 && !ownsSkill(run_.skills, id)) {
+                run_.skills.owned.push_back(id);
+            } else {
+                NU_LOG_WARN("--skills: no node \"{}\"", id);
+            }
+        }
+        refreshSkills(false);
+        NU_GAME_INFO("Dev: {} skills owned", run_.skills.owned.size());
+    }
+    if (const auto view = argValue("--skillview")) {
+        // zoom,panX,panY[,nodeId]: frame the tree and pin a tooltip (scripted screenshots).
+        float zoom = 1.0f;
+        float panX = 0.0f;
+        float panY = 0.0f;
+        char node[64] = {};
+        const int got = std::sscanf(view->c_str(), "%f,%f,%f,%63s", &zoom, &panX, &panY, node);
+        if (got >= 1) {
+            skillZoom_ = std::clamp(zoom, 0.6f, 1.8f);
+            skillPan_ = {panX, panY};
+        }
+        if (got == 4) {
+            skillForceHover_ = skillTree_.find(node);
         }
     }
     if (argValue("--nav") && screen_ == AppScreen::MapEditor) {
@@ -378,7 +411,7 @@ void GameApp::loadTuningFile(bool reload) {
     const auto path = tuningPath();
     std::vector<std::string> warnings;
     std::string error;
-    if (!loadTuning(path, tuning_, warnings, error)) {
+    if (!loadTuning(path, tuningBase_, warnings, error)) {
         NU_LOG_WARN("Tuning not loaded ({}); keeping the {} values", error, reload ? "previous" : "built-in");
         return;
     }
@@ -386,28 +419,73 @@ void GameApp::loadTuningFile(bool reload) {
         NU_LOG_WARN("tuning.json: {}", w);
     }
     NU_GAME_INFO("Tuning {} from {}", reload ? "reloaded" : "loaded", path.string());
+    // Live values (damage, speeds, cooldowns, ranges) are read from tuning_ every use. Only the
+    // values copied into running state need applying: max HP (keeping the HP fraction, so a full
+    // bar stays full) and the clip (refreshSkills), and enemy HP.
+    refreshSkills(true);
     if (!reload) {
         return;
     }
-    // Live values (damage, speeds, cooldowns, ranges) are read from tuning_ every use. Only the
-    // values copied into running state need applying: max HP (keeping the HP fraction, so a full
-    // bar stays full) and the clip.
-    const auto rescale = [](float& hp, float& maxHp, float newMax) {
-        if (newMax > 0.0f && maxHp > 0.0f && newMax != maxHp) {
-            hp = std::min(newMax, hp * newMax / maxHp);
-            maxHp = newMax;
-        }
-    };
-    rescale(run_.hp, run_.maxHp, tuning_.player.maxHp);
-    player_.shotsInClip = std::clamp(player_.shotsInClip, 0, std::max(0, tuning_.player.clipSize - 1));
     for (Enemy& enemy : enemies_) {
-        rescale(enemy.hp, enemy.maxHp, archetype(enemy).maxHp);
+        const float newMax = archetype(enemy).maxHp;
+        if (newMax > 0.0f && enemy.maxHp > 0.0f && newMax != enemy.maxHp) {
+            enemy.hp = std::min(newMax, enemy.hp * newMax / enemy.maxHp);
+            enemy.maxHp = newMax;
+        }
     }
+}
+
+std::filesystem::path GameApp::skillTreePath() const {
+#if defined(NU_GAME_EDIT_SOURCE_ASSETS) && NU_GAME_EDIT_SOURCE_ASSETS
+    const std::filesystem::path source = std::filesystem::path(NU_GAME_ASSET_SOURCE_DIR) / "data" / "skill_tree.json";
+    if (std::filesystem::exists(source)) {
+        return source;
+    }
+#endif
+    return nu::Paths::resolveData("data/skill_tree.json");
+}
+
+void GameApp::loadSkillTreeFile(bool reload) {
+    const auto path = skillTreePath();
+    std::vector<std::string> warnings;
+    std::string error;
+    if (!loadSkillTree(path, skillTree_, warnings, error)) {
+        NU_LOG_WARN("Skill tree not loaded ({}); keeping the {} tree", error, reload ? "previous" : "empty");
+        return;
+    }
+    for (const std::string& w : warnings) {
+        NU_LOG_WARN("skill_tree.json: {}", w);
+    }
+    NU_GAME_INFO("Skill tree {} from {} ({} nodes)", reload ? "reloaded" : "loaded", path.string(),
+                 skillTree_.nodes.size());
+    refreshSkills(true);
+}
+
+void GameApp::refreshSkills(bool keepHpFraction) {
+    const SkillFlags before = skillFlags_;
+    tuning_ = applySkillEffects(tuningBase_, skillTree_, run_.skills);
+    skillFlags_ = skillFlags(skillTree_, run_.skills);
+
+    const float newMax = tuning_.player.maxHp;
+    if (newMax > 0.0f && run_.maxHp > 0.0f && newMax != run_.maxHp) {
+        if (keepHpFraction) {
+            run_.hp = std::min(newMax, run_.hp * newMax / run_.maxHp);
+        } else { // a skill: the extra rock comes with its HP
+            run_.hp = std::clamp(run_.hp + (newMax - run_.maxHp), 0.0f, newMax);
+        }
+        run_.maxHp = newMax;
+    }
+    player_.shotsInClip = std::clamp(player_.shotsInClip, 0, std::max(0, tuning_.player.clipSize - 1));
+    if (hasSkill(SkillFlag::TwinFlow) && !before[static_cast<size_t>(SkillFlag::TwinFlow)]) {
+        player_.waveCharges = waveMaxCharges(); // the new charge is ready at once
+    }
+    player_.waveCharges = std::min(player_.waveCharges, waveMaxCharges());
 }
 
 void GameApp::setupHotReload() {
 #if defined(NU_GAME_EDIT_SOURCE_ASSETS) && NU_GAME_EDIT_SOURCE_ASSETS
     hotReload_.watch(tuningPath(), [this](const std::filesystem::path&) { loadTuningFile(true); });
+    hotReload_.watch(skillTreePath(), [this](const std::filesystem::path&) { loadSkillTreeFile(true); });
 #endif
     const auto modelsDir = nu::Paths::resolveData("models");
     hotReload_.watchDirectory(modelsDir, ".glb", [this](const std::filesystem::path& path) {
@@ -661,8 +739,13 @@ void GameApp::resumeGame() {
 
 void GameApp::resetEncounter() {
     // A new run (New Run or Rise Again): nothing carries over from the last one.
-    run_ = newRunState(tuning_.player.maxHp);
+    run_ = newRunState(tuningBase_.player.maxHp);
     player_ = PlayerCombat{};
+    skillFlags_ = {};
+    refreshSkills(false); // no skills: tuning_ = tuningBase_
+    skillPan_ = {0.0f, 0.0f};
+    skillZoom_ = 1.0f;
+    skillBurstNode_ = -1;
     moveOverride_.reset();
     projectiles_.clear();
     scorchZones_.clear();

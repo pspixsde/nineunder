@@ -6,6 +6,52 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- **XP and levels** (PLAYTEST #18): kills give XP; levels give Nox. An Imp gives 10 XP, a
+  Hellhound 15 (2.5 per fireball it takes to kill). XP to the next level is 40, then 10
+  more each level (40, 50, 60 …), so Arena I's three waves give one level each. Each level
+  pays **2 Nox**; every 3rd level (3, 6, 9 …) also pays **1 Pure Nox**. Level, XP and Nox
+  reset every run. An XP bar with "LV n" sits under the HP bar; a level-up shows a toast
+  ("LEVEL 3 · +2 NOX · +1 PURE NOX"), bursts embers round Scoriath and plays a new sound
+  (`assets/source/audio/level_up_mix.py`). Curve and reasoning: `BALANCE.md` →
+  *Progression*. Dev: `--level N` starts at level N.
+- **A new skill tree** (PLAYTEST #17): 28 nodes in four branches out of the centre (Pyre
+  up, Magma right, Ash down, Ward left), 20 minors and 8 majors, with four bridge minors
+  between neighbouring branches. A minor costs 1 Nox, a major 1 Pure Nox; you can buy a
+  node linked to one you own. Minors are small number bumps that never move a
+  hits-to-kill breakpoint; majors change how an ability plays. Node list: PLAYTEST.md →
+  `v0.12.0`; every number: `BALANCE.md` → *Skills*. The tree is data
+  (`assets/data/skill_tree.json`, hot-reloaded in dev) and its descriptions show the live
+  numbers. Dev: `--skills id,id` starts with nodes owned; `--skillview zoom,x,y[,node]`
+  frames the tree for screenshots.
+- **Six new majors:**
+  - *Kindling* (Pyre): every fireball sets its target burning, as ult shots do.
+  - *Pyroclasm* (Pyre): the last fireball of each clip is a heavy shot, bigger and
+    brighter: 2× a fireball on the enemy it hits, and a 2.5 m burst of 1× on impact.
+  - *Molten Wake* (Magma): the lava wave's path stays molten for 3 s; enemies standing in
+    it burn at scorch DPS and are slowed.
+  - *Twin Flow* (Magma): Q holds 2 charges, recharged one at a time; pips above the Q
+    slot show them.
+  - *Cinder Rush* (Ash): the dash goes through enemies; each one passed takes a
+    fireball's damage and is staggered 0.5 s, which breaks a wind-up or a lunge.
+  - *Returning Fire* (Ward): spit the barrier absorbs flies back at the Imp that spat it
+    (a fireball's damage); a Hellhound that bites the barrier is set burning and
+    staggered.
+
+### Changed
+
+- **Kills no longer give Nox or Pure Nox directly**; levels do (see above). Pure Nox now
+  has a real rule: one every 3rd level.
+- **The skill screen is a constellation**: full screen, pannable (drag empty space with
+  the left button, or anywhere with the right) and zoomable toward the cursor (wheel,
+  0.6–1.8×); Home or a double-click recentres. Owned paths glow, buyable nodes are lit,
+  the rest is cold. The header shows level, XP and both currencies; the tooltip shows each
+  number before → after. A click buys; there are no refunds within a run.
+- The four v0.10 skills are now nodes of the tree: *Directional Dash* and *Momentum* in
+  Ash, *Barrier Reload* and *Barrier Nova* in Ward. Minors cost 1 Nox (was 2) and majors
+  1 Pure Nox (was 5).
+
 ## [0.11.0] — 2026-12-15 — "Kit and numbers"
 
 ### Changed

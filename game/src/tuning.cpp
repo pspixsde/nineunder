@@ -124,6 +124,18 @@ std::vector<TuningField> tuningFields(Tuning& t) {
     add("abilities.burn.dps", a.burn.dps);
     add("abilities.burn.tickInterval", a.burn.tickInterval);
 
+    SkillTuning& s = t.skills;
+    add("skills.pyroclasm.damageMul", s.pyroclasm.damageMul);
+    add("skills.pyroclasm.blastMul", s.pyroclasm.blastMul);
+    add("skills.pyroclasm.blastRadius", s.pyroclasm.blastRadius);
+    add("skills.moltenWake.duration", s.moltenWake.duration);
+    addInt("skills.twinFlow.charges", s.twinFlow.charges);
+    add("skills.cinderRush.damageMul", s.cinderRush.damageMul);
+    add("skills.cinderRush.stagger", s.cinderRush.stagger);
+    add("skills.cinderRush.reach", s.cinderRush.reach);
+    add("skills.returningFire.damageMul", s.returningFire.damageMul);
+    add("skills.returningFire.stagger", s.returningFire.stagger);
+
     for (EnemyArchetype& e : t.enemies) {
         const std::string k = std::string("enemies.") + e.id + ".";
         add(k + "maxHp", e.maxHp);

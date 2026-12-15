@@ -4,13 +4,14 @@
 // struct a save file will hold (v0.16). Level, XP and Nox reset with it (PLAYTEST Q7).
 // Moment-to-moment combat state (cooldowns, clip, timers) stays in PlayerCombat.
 
+#include <string>
+#include <vector>
+
 namespace nine {
 
+/// Skill tree nodes bought this run, by id (skill_tree.json; logic in skill_tree.hpp).
 struct SkillTreeState {
-    bool minorDashSteer = false;
-    bool minorBarrierReload = false;
-    bool majorDashSpeed = false;
-    bool majorBarrierNova = false;
+    std::vector<std::string> owned;
 };
 
 struct RunState {

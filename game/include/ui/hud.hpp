@@ -16,6 +16,8 @@ struct AbilitySlot {
     float cooldownMax = 0.0f; // full duration
     float active = 0.0f;      // remaining active time (barrier / ult), 0 when inactive
     float activeMax = 0.0f;
+    int charges = 0;          // ready charges, when chargesMax > 1 (Twin Flow)
+    int chargesMax = 0;
 };
 
 struct EnemyMarker {

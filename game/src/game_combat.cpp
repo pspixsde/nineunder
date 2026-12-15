@@ -84,10 +84,34 @@ void GameApp::damageEnemy(Enemy& imp, float amount, const nu::Vec3& hitPos, bool
     }
 }
 
-void GameApp::hitPlayer(float amount, const nu::Vec3& hitPos) {
+void GameApp::hitPlayer(float amount, const nu::Vec3& hitPos, int source) {
     if (!barrierActive()) {
         damagePlayer(amount, hitPos);
         return;
+    }
+    // Returning Fire: spit flies back at the Imp that spat it; a biter is set burning.
+    if (hasSkill(SkillFlag::ReturningFire) && source >= 0 && static_cast<size_t>(source) < enemies_.size()) {
+        Enemy& attacker = enemies_[static_cast<size_t>(source)];
+        const EnemyArchetype& arch = archetype(attacker);
+        if (attacker.alive && arch.attack == EnemyAttack::RangedSpit) {
+            const nu::Vec3 chest = character().position() + nu::Vec3{0.0f, 0.3f, 0.0f};
+            const nu::Vec3 aim = attacker.position + nu::Vec3{0.0f, arch.halfHeight, 0.0f};
+            nu::Vec3 dir = aim - chest;
+            dir = glm::dot(dir, dir) > 1.0e-4f ? glm::normalize(dir) : playerFlatForward();
+            Projectile back;
+            back.position = chest + dir * 0.9f;
+            back.velocity = dir * tuning_.player.fireball.speed;
+            back.lifetime = tuning_.player.fireball.lifetime;
+            back.damage = tuning_.player.fireball.damage * tuning_.skills.returningFire.damageMul;
+            back.owner = ProjectileOwner::Player;
+            pendingProjectiles_.push_back(back); // hitPlayer runs inside the projectile loop
+            sounds_.play(Sfx::FireballCast, 0.8f);
+            NU_GAME_INFO("Returning Fire: spit thrown back at {}", arch.name);
+        } else if (attacker.alive && arch.attack == EnemyAttack::MeleeLunge) {
+            attacker.burnStacks.push_back(tuning_.abilities.burn.duration);
+            staggerEnemy(attacker, tuning_.skills.returningFire.stagger);
+            NU_GAME_INFO("Returning Fire: {} bit the barrier, burning and staggered", arch.name);
+        }
     }
     player_.barrierHp -= amount;
     if (player_.barrierHp <= 0.0f) {
@@ -118,6 +142,50 @@ void GameApp::damagePlayer(float amount, const nu::Vec3& hitPos) {
     if (run_.hp <= 0.0f) {
         killPlayer();
     }
+}
+
+void GameApp::pyroclasmBlast(const nu::Vec3& center, const Enemy* skip) {
+    const PyroclasmTuning& p = tuning_.skills.pyroclasm;
+    const float damage = tuning_.player.fireball.damage * p.blastMul;
+    int hits = 0;
+    for (Enemy& enemy : enemies_) {
+        if (!enemy.alive || enemy.riseTimer > 0.0f || &enemy == skip) {
+            continue;
+        }
+        const EnemyArchetype& arch = archetype(enemy);
+        const float mid = enemy.position.y + arch.halfHeight;
+        if (flatDistance(center, enemy.position) > p.blastRadius + arch.bodyRadius ||
+            std::abs(center.y - mid) > p.blastRadius + arch.halfHeight) {
+            continue;
+        }
+        damageEnemy(enemy, damage, enemy.position + nu::Vec3{0.0f, 1.0f, 0.0f});
+        ++hits;
+    }
+
+    // A burst of embers, a big flash, a boom.
+    std::uniform_real_distribution<float> unit(-1.0f, 1.0f);
+    for (int i = 0; i < 40 && impactParticles_.size() < 400; ++i) {
+        ImpactParticle part;
+        part.position = center;
+        const nu::Vec3 spread{unit(rng_), 0.4f + 0.6f * (unit(rng_) + 1.0f) * 0.5f, unit(rng_)};
+        part.velocity = glm::normalize(spread) * (4.0f + 3.0f * (unit(rng_) + 1.0f));
+        part.lifetime = 0.5f + 0.2f * unit(rng_);
+        part.scale = 0.09f + 0.03f * unit(rng_);
+        impactParticles_.push_back(part);
+    }
+    if (impactFlashes_.size() >= 6) {
+        impactFlashes_.erase(impactFlashes_.begin());
+    }
+    ImpactFlash flash;
+    flash.position = center + nu::Vec3{0.0f, 0.3f, 0.0f};
+    flash.color = {1.0f, 0.55f, 0.18f};
+    flash.radius = 4.0f * p.blastRadius;
+    flash.intensity = 14.0f;
+    flash.lifetime = 0.22f;
+    impactFlashes_.push_back(flash);
+    sounds_.playAt(Sfx::BarrierNova, center, 0.8f);
+    triggerHitFeel(true);
+    NU_GAME_INFO("Pyroclasm: the heavy shot burst, {} more enemies hit", hits);
 }
 
 nu::Vec3 GameApp::crosshairAimPoint() {
@@ -213,10 +281,14 @@ void GameApp::updateProjectiles(float dt) {
                 }
             }
             if (target != nullptr) {
-                damageEnemy(*target, proj.damage, from + dir * targetT, proj.appliesBurn);
-                triggerHitFeel(proj.appliesBurn);
+                const nu::Vec3 hitAt = from + dir * targetT;
+                damageEnemy(*target, proj.damage, hitAt, proj.appliesBurn);
+                triggerHitFeel(proj.heavyFeel);
                 // Hit confirm: non-positional so it never fades out with camera distance.
                 sounds_.play(Sfx::FireballHit);
+                if (proj.heavy) {
+                    pyroclasmBlast(hitAt, target);
+                }
                 proj.lifetime = 0.0f;
                 continue;
             }
@@ -225,7 +297,7 @@ void GameApp::updateProjectiles(float dt) {
             const auto t = rayHitsCapsule(from, dir, feet, kPlayerCapsuleRadius * 0.9f + proj.radius,
                                           kPlayerFootOffset + proj.radius);
             if (t && *t <= std::min(worldT, len)) {
-                hitPlayer(proj.damage, from + dir * *t);
+                hitPlayer(proj.damage, from + dir * *t, proj.source);
                 proj.lifetime = 0.0f;
                 continue;
             }
@@ -234,6 +306,9 @@ void GameApp::updateProjectiles(float dt) {
         if (worldT <= len) {
             proj.position = from + dir * worldT;
             spawnImpact(proj.position, worldNormal, worldSurface, proj.owner);
+            if (proj.heavy) {
+                pyroclasmBlast(proj.position + worldNormal * 0.2f, nullptr);
+            }
             proj.lifetime = 0.0f;
         } else if (proj.position.y < water - 6.0f) {
             proj.lifetime = 0.0f; // fell out of the world without hitting anything
@@ -243,6 +318,8 @@ void GameApp::updateProjectiles(float dt) {
     projectiles_.erase(std::remove_if(projectiles_.begin(), projectiles_.end(),
                                       [](const Projectile& p) { return p.lifetime <= 0.0f; }),
                        projectiles_.end());
+    projectiles_.insert(projectiles_.end(), pendingProjectiles_.begin(), pendingProjectiles_.end());
+    pendingProjectiles_.clear();
 }
 
 Surface GameApp::shotSurfaceAt(const nu::Vec3& position, const nu::Vec3& normal, Surface bodySurface) const {

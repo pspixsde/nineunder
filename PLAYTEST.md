@@ -222,6 +222,44 @@ intended number of hits; `BALANCE.md` explains every number.
 **Done when:** a full Arena I run ends with a few skills bought and at least one major
 that changed how you play.
 
+**Node list** (you approved it with the plan in chat; the data is
+`assets/data/skill_tree.json`, the reasoning for each number is in `BALANCE.md` → *Skills*).
+Four branches leave the centre: Pyre up, Magma right, Ash down, Ward left. Each branch has 2
+minors, then forks: one side goes straight to major A, the other runs through 2 more minors
+to major B. Four bridge minors link neighbouring branches. 28 nodes: 20 minors (1 Nox each)
+and 8 majors (1 Pure Nox each). Minors never move a hits-to-kill breakpoint, even all at once.
+
+| Branch | Node | Kind | Effect |
+|---|---|---|---|
+| Pyre | Hotter Coals | minor | Fireball damage +6 % |
+| Pyre | Deep Clip | minor | Clip +1 (6 → 7) |
+| Pyre | **Kindling** | major A | Every fireball sets its target burning, as ult shots do |
+| Pyre | Quick Hands | minor | Reload −20 % (1.5 → 1.2 s) |
+| Pyre | White Heat | minor | Fireball damage +6 % |
+| Pyre | **Pyroclasm** | major B | The last fireball of each clip is a heavy shot: 2× damage and a 2.5 m burst |
+| Magma | Stone Hide | minor | Max HP +8 % |
+| Magma | Quick Flow | minor | Q cooldown −1 s (7 → 6) |
+| Magma | **Molten Wake** | major A | The wave's path stays molten for 3 s: enemies in it burn and are slowed |
+| Magma | Long Flow | minor | Q range +2 m (9 → 11) |
+| Magma | Basalt Hide | minor | Max HP +8 % |
+| Magma | **Twin Flow** | major B | Q holds 2 charges |
+| Ash | Directional Dash | minor | The dash starts the way you move (from v0.10) |
+| Ash | Short Breath | minor | Dash cooldown −0.75 s |
+| Ash | **Momentum** | major A | +50 % move speed for 2 s after a dash (from v0.10) |
+| Ash | Long Stride | minor | Dash +0.1 s (~1.5 m farther) |
+| Ash | Lingering Ash | minor | Scorch trail +1 s (3 → 4) |
+| Ash | **Cinder Rush** | major B | Dash through enemies: each takes a fireball's damage and is staggered 0.5 s |
+| Ward | Barrier Reload | minor | The clip refills when the barrier ends (from v0.10) |
+| Ward | Thick Ward | minor | Barrier absorbs +10 % of max HP (50 → 60 %) |
+| Ward | **Barrier Nova** | major A | The barrier erupts when it ends: 2 D and knockback (from v0.10) |
+| Ward | Quick Ward | minor | Barrier cooldown −2 s (16 → 14) |
+| Ward | Long Ward | minor | Barrier +1 s (4 → 5) |
+| Ward | **Returning Fire** | major B | Absorbed spit flies back at the Imp; a hound that bites the barrier burns and is staggered |
+| Pyre–Magma | Searing Flow | bridge | Q damage +10 % (68 → 75) |
+| Magma–Ash | Cinder Soles | bridge | Scorch DPS +25 % (12 → 15) |
+| Ash–Ward | Restless Embers | bridge | Dash cooldown −0.5 s, barrier cooldown −1 s |
+| Ward–Pyre | Kiln Breath | bridge | Ultimate cooldown −5 s (45 → 40) |
+
 ### `v0.13.0` — Scoriath, reforged · XL (may split) · ⬜
 
 **Goal:** he looks like a creature of rock and magma, not an athlete in a costume.

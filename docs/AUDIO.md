@@ -64,6 +64,7 @@ Fallback = what plays if the event's own files are removed (a pitch-shifted othe
 | `ui_confirm` | any menu / editor / skill-tree widget click | UI | — | CC0 (Kenney) + own sizzle, layered |
 | `ui_back` | BACK, Esc out of a menu | UI | `ui_confirm` ×0.8 | CC0 (Kenney), layered |
 | `skill_unlock` | skill bought | UI | — | ElevenLabs |
+| `level_up` | XP fills a level (v0.12.0) | UI | `skill_unlock` ×0.75 | Own mix (`ult_start` + `skill_unlock` + synth) |
 
 | Loop | Folder | Where | Source |
 |------|--------|-------|----------------|
@@ -121,6 +122,10 @@ Full packs (with `License.txt`) are in `assets/source/audio/kenney/<pack>/`:
   ×0.55 + `impactMining` ×0.5, low-passed) + the surge (`ult_start` ×0.8, low-passed) + a
   synthesised rolling rumble (brown noise, 40–160 Hz) + a sparse lava crackle. 1.1 s;
   loudest 50 ms at −14 dB.
+- **Level up (v0.12.0)** — `assets/source/audio/level_up_mix.py`, one file, no new recordings
+  or generation. `level_up` = a low swell (`ult_start` ×0.7, low-passed) + a struck low-metal
+  chord rising A2 → E3 → A3 (synthesised bell partials) + `skill_unlock` ×0.85 under the last
+  step + an ember crackle. 1.6 s; loudest 50 ms at −16 dB.
 
 ## ElevenLabs (generated 2026-12-13)
 

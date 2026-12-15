@@ -147,6 +147,7 @@ std::vector<TuningField> tuningFields(Tuning& t) {
         add(k + "risenAttackDelay", e.risenAttackDelay);
         add(k + "riseDuration", e.riseDuration);
         add(k + "attackDamage", e.attackDamage);
+        addInt(k + "xp", e.xp);
         if (e.attack == EnemyAttack::RangedSpit) {
             add(k + "projectileSpeed", e.projectileSpeed);
             add(k + "projectileGravity", e.projectileGravity);
@@ -167,8 +168,10 @@ std::vector<TuningField> tuningFields(Tuning& t) {
     add("encounter.gateOpenSeconds", w.gateOpenSeconds);
 
     EconomyTuning& e = t.economy;
-    addInt("economy.noxPerKill", e.noxPerKill);
-    addInt("economy.pureNoxPerKill", e.pureNoxPerKill);
+    addInt("economy.xpFirstLevel", e.xpFirstLevel);
+    addInt("economy.xpLevelStep", e.xpLevelStep);
+    addInt("economy.noxPerLevel", e.noxPerLevel);
+    addInt("economy.pureNoxEveryLevels", e.pureNoxEveryLevels);
     addInt("economy.minorSkillCost", e.minorSkillCost);
     addInt("economy.majorSkillCost", e.majorSkillCost);
 

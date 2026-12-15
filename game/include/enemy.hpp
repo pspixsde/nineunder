@@ -61,6 +61,7 @@ struct EnemyArchetype {
     float riseDuration = 0.7f;     ///< Climbing out of an ink pool (untouchable).
 
     float attackDamage = 46.0f; ///< Spit: 7.4 % of his HP, 14 to kill him.
+    int xp = 10;                ///< Given on death: 2.5 per fireball it takes (BALANCE.md -> Progression).
     // RangedSpit
     float projectileSpeed = 24.0f;
     float projectileGravity = 16.0f;
@@ -103,6 +104,7 @@ using EnemyArchetypes = std::array<EnemyArchetype, static_cast<size_t>(EnemyType
     h.risenAttackDelay = 1.0f;
     h.riseDuration = 0.7f;
     h.attackDamage = 84.0f;
+    h.xp = 15; // 6 fireballs
     h.windupSfx = Sfx::HellhoundGrowl;
     h.attackSfx = Sfx::HellhoundLunge;
     h.deathSfx = Sfx::HellhoundDeath;

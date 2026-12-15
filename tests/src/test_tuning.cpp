@@ -51,12 +51,12 @@ TEST_CASE("tuning parse: missing keys keep their value, others change") {
     t.player.maxHp = 123.0f;
     std::vector<std::string> warnings;
     std::string error;
-    REQUIRE(nine::parseTuning(R"({"player": {"fireball": {"speed": 10}}, "economy": {"noxPerKill": 3}})", t,
+    REQUIRE(nine::parseTuning(R"({"player": {"fireball": {"speed": 10}}, "economy": {"noxPerLevel": 3}})", t,
                               warnings, error));
     CHECK(warnings.empty());
     CHECK(t.player.maxHp == 123.0f);
     CHECK(t.player.fireball.speed == 10.0f);
-    CHECK(t.economy.noxPerKill == 3);
+    CHECK(t.economy.noxPerLevel == 3);
 }
 
 TEST_CASE("tuning parse: wrong types and unknown keys warn and are skipped") {

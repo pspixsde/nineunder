@@ -242,6 +242,15 @@ ui::HudModel GameApp::buildHudModel() {
 
     m.nox = run_.nox;
     m.pureNox = run_.pureNox;
+    m.level = run_.level;
+    m.xp = run_.xp;
+    m.xpNext = xpToNextLevel(run_.level, tuning_.economy);
+    if (levelToastTimer_ > 0.0f) {
+        m.levelToast = levelToastLevel_;
+        m.levelToastSub = levelToastSub_;
+        m.levelToastAge = kLevelToastSeconds - levelToastTimer_;
+        m.levelToastAlpha = std::clamp(std::min(m.levelToastAge / 0.25f, levelToastTimer_ / 0.8f), 0.0f, 1.0f);
+    }
     m.skillTreeOpen = skillTreeOpen_;
     m.skillTreeKey = actionKeyLabels_[static_cast<size_t>(Action::SkillTree)].c_str();
     const float interval = currentFireInterval();

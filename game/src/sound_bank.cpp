@@ -63,6 +63,7 @@ constexpr std::array<SfxDef, static_cast<size_t>(Sfx::Count)> kSfxDefs{{
     {"ui_confirm", 0.80f, 0.97f, 1.03f, kUi, 4.0f, 40.0f, nullptr, 1.0f},
     {"ui_back", 0.75f, 0.97f, 1.03f, kUi, 4.0f, 40.0f, "ui_confirm", 0.8f},
     {"skill_unlock", 0.80f, 1.00f, 1.00f, kUi, 4.0f, 40.0f, nullptr, 1.0f},
+    {"level_up", 0.90f, 1.00f, 1.00f, kUi, 4.0f, 40.0f, "skill_unlock", 0.75f},
 }};
 
 struct LoopDef {

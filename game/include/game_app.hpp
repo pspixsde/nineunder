@@ -8,6 +8,7 @@
 #include "navigation.hpp"
 #include "player_animator.hpp"
 #include "player_body.hpp"
+#include "progression.hpp"
 #include "props.hpp"
 #include "run_state.hpp"
 #include "settings.hpp"
@@ -299,6 +300,8 @@ private:
     /// and the island's edge (props do not stop it).
     [[nodiscard]] float groundReach(const nu::Vec3& start, const nu::Vec3& dir, float maxDistance) const;
     void killEnemy(Enemy& imp);
+    /// Sound, toast and embers for the levels `gain` crossed (the wallet is already paid).
+    void onLevelUp(const ProgressionGain& gain);
     /// Capsule centre for a fresh start / retry: on the ground under the map's spawn marker.
     [[nodiscard]] nu::Vec3 spawnPosition() const;
     void pickEnemyRoamTarget(Enemy& imp);
@@ -482,6 +485,9 @@ private:
     // Presentation-only state (UI animation, transitions, menu camera).
     ui::Hud hud_;
     float hitMarker_ = 0.0f;
+    float levelToastTimer_ = 0.0f; ///< > 0 while "LEVEL n" shows (onLevelUp).
+    int levelToastLevel_ = 0;
+    char levelToastSub_[96]{};
     float menuTime_ = 0.0f;
     float screenTime_ = 0.0f;
     float introTime_ = 0.0f;

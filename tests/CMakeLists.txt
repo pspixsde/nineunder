@@ -10,6 +10,7 @@ add_executable(nu_tests
     src/test_terrain.cpp
     src/test_navigation.cpp
     src/test_kit.cpp
+    src/test_progression.cpp
 )
 
 target_link_libraries(nu_tests PRIVATE nu::engine NineUnderLogic doctest::doctest)

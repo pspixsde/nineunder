@@ -49,6 +49,7 @@ enum class Sfx : std::uint8_t {
     UiConfirm, ///< any menu / editor / skill-tree widget click
     UiBack,    ///< leaving a menu (BACK, Esc)
     SkillUnlock,
+    LevelUp, ///< XP filled a level (PLAYTEST #18)
     Count
 };
 

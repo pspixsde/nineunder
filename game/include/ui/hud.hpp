@@ -44,6 +44,13 @@ struct HudModel {
     std::array<AbilitySlot, 4> abilities{}; // Q, SHIFT, E, SPACE (ult)
     int nox = 0;
     int pureNox = 0;
+    int level = 1;
+    int xp = 0;     // into the current level
+    int xpNext = 1; // to the next level
+    int levelToast = 0;              // level just reached (0 = no toast)
+    const char* levelToastSub = nullptr;
+    float levelToastAlpha = 0.0f;
+    float levelToastAge = 0.0f;      // seconds since it appeared
     bool skillTreeOpen = false;
     const char* skillTreeKey = "TAB";
     int enemiesAlive = 0;
@@ -75,6 +82,7 @@ private:
     void drawCurrencies(ImDrawList* dl, const HudModel& m, float s);
     void drawObjective(ImDrawList* dl, const HudModel& m, float s);
     void drawBanner(ImDrawList* dl, const HudModel& m, float s);
+    void drawLevelToast(ImDrawList* dl, const HudModel& m, float s);
     void drawCrosshair(ImDrawList* dl, const HudModel& m, float s);
     void drawEnemies(ImDrawList* dl, const HudModel& m, float s);
     void drawPopups(ImDrawList* dl, const HudModel& m, float s);

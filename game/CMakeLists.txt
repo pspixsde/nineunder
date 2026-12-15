@@ -4,6 +4,7 @@ add_library(NineUnderLogic STATIC
     src/kit_math.cpp
     src/map_data.cpp
     src/navigation.cpp
+    src/progression.cpp
     src/terrain.cpp
     src/tuning.cpp
 )

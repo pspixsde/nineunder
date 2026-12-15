@@ -220,17 +220,53 @@ outright. The 0.7 s landing is the moment to hit back.
 
 ---
 
-## Economy & skills
+## Progression (v0.12.0, PLAYTEST #18)
 
-Not part of the v0.11 stat pass: XP, levels and the real Nox rules are `v0.12` (#17, #18),
-built on the kill times above.
+Kills give **XP**; levels give **Nox** (minor skills) and, every third level, a **Pure Nox**
+(a major skill). Level, XP, Nox and skills reset every run (PLAYTEST Q7). Planned on paper
+first, from the stat model above; `nu_tests` ("Arena I pace") checks the result against the
+shipped map.
+
+**1. XP = 2.5 per fireball an enemy takes to kill.** Its XP is the work it costs, not how scary
+it is: Imp (4 fireballs) **10**, Hellhound (6) **15**. A future Brute (~12) would give ~30.
+
+**2. Arena I is worth 150 XP:** 9 Imps and 4 Hellhounds.
+
+| Wave | Enemies | XP | XP so far |
+|------|---------|----|-----------|
+| 1 | 4 Imps (placed) | 40 | 40 |
+| 2 | 2 Imps + 2 Hellhounds | 50 | 90 |
+| 3 | 3 Imps + 2 Hellhounds | 60 | 150 |
+
+**3. XP to the next level = 40 + 10 × (level − 1).** The first level is exactly wave 1, and
+every level after costs 10 more, so levels come once a wave early and slow down later.
+
+| Level | XP from the last | XP in total | Reached | Pays |
+|-------|------------------|-------------|---------|------|
+| 2 | 40 | 40 | last kill of wave 1 | 2 Nox |
+| 3 | 50 | 90 | last kill of wave 2 | 2 Nox + 1 Pure Nox |
+| 4 | 60 | 150 | last kill of wave 3 | 2 Nox |
+| 5 | 70 | 220 | Arena II | 2 Nox |
+| 6 | 80 | 300 | | 2 Nox + 1 Pure Nox |
+
+The level lands with the kill that ends a wave, so it is spent in the breather (the tree pauses
+the game).
+
+**4. What a run buys.** A minor costs 1 Nox, a major 1 Pure Nox, and every major sits two
+minors from the centre. Level 2 buys the two minors to a major's door; level 3 buys the major,
+so **wave 3 is played with it**; level 4 buys two more minors. Arena I ends with **6 minors and
+1 major**: a few skills and one that changes how you play (the phase's "done when").
 
 | Stat | Key | Current | Suggested | Notes |
 |------|-----|---------|-----------|-------|
-| Nox per kill | `economy.noxPerKill` | 1 | 1 | Instant on death |
-| Pure Nox per kill | `economy.pureNoxPerKill` | 1 | TBD | Stub so majors are testable |
-| Minor skill cost (Nox) | `economy.minorSkillCost` | 2 | | Directional dash, barrier reload |
-| Major skill cost (Pure Nox) | `economy.majorSkillCost` | 5 | | Dash momentum, barrier nova |
+| Imp XP | `enemies.imp.xp` | 10 | | Rule 1: 4 fireballs × 2.5 |
+| Hellhound XP | `enemies.hellhound.xp` | 15 | | Rule 1: 6 fireballs × 2.5 |
+| XP for level 2 | `economy.xpFirstLevel` | 40 | | Rule 3: exactly Arena I's wave 1 |
+| XP step per level | `economy.xpLevelStep` | 10 | | Rule 3: one level per wave early, slower later |
+| Nox per level | `economy.noxPerLevel` | 2 | | Two minors a level |
+| Pure Nox every N levels | `economy.pureNoxEveryLevels` | 3 | | Levels 3, 6, 9 …: one major per ~arena |
+| Minor skill cost (Nox) | `economy.minorSkillCost` | 1 | | |
+| Major skill cost (Pure Nox) | `economy.majorSkillCost` | 1 | | |
 
 ---
 

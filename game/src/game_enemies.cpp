@@ -88,13 +88,45 @@ void GameApp::killEnemy(Enemy& enemy) {
     enemy.windupTimer = 0.0f;
     enemy.windupFlashTimer = 0.0f;
     enemy.burnStacks.clear();
-    run_.nox += tuning_.economy.noxPerKill;
-    run_.pureNox += tuning_.economy.pureNoxPerKill;
 
+    // Kills give XP; levels give Nox (PLAYTEST #18).
     const EnemyArchetype& arch = archetype(enemy);
     sounds_.playAt(arch.deathSfx, enemy.position + nu::Vec3{0.0f, 1.0f, 0.0f});
-    NU_GAME_INFO("{} died (+{} Nox, +{} Pure Nox)", arch.name, tuning_.economy.noxPerKill,
-                 tuning_.economy.pureNoxPerKill);
+    const ProgressionGain gain = addXp(run_, arch.xp, tuning_.economy);
+    NU_GAME_INFO("{} died (+{} XP: level {}, {}/{} XP)", arch.name, arch.xp, run_.level, run_.xp,
+                 xpToNextLevel(run_.level, tuning_.economy));
+    if (gain.levels > 0) {
+        onLevelUp(gain);
+    }
+}
+
+void GameApp::onLevelUp(const ProgressionGain& gain) {
+    NU_GAME_INFO("Level up: level {} (+{} Nox, +{} Pure Nox; wallet {} Nox, {} Pure Nox)", run_.level, gain.nox,
+                 gain.pureNox, run_.nox, run_.pureNox);
+    sounds_.play(Sfx::LevelUp);
+    levelToastTimer_ = kLevelToastSeconds;
+    levelToastLevel_ = run_.level;
+    const char* key = actionKeyLabels_[static_cast<size_t>(Action::SkillTree)].c_str();
+    if (gain.pureNox > 0) {
+        std::snprintf(levelToastSub_, sizeof(levelToastSub_), "+%d NOX  \xC2\xB7  +%d PURE NOX  \xC2\xB7  %s TO SPEND",
+                      gain.nox, gain.pureNox, key);
+    } else {
+        std::snprintf(levelToastSub_, sizeof(levelToastSub_), "+%d NOX  \xC2\xB7  %s TO SPEND", gain.nox, key);
+    }
+
+    // Embers burst off him and drift up.
+    std::uniform_real_distribution<float> unit(-1.0f, 1.0f);
+    const nu::Vec3 chest = character().position();
+    for (int i = 0; i < 48 && impactParticles_.size() < 400; ++i) {
+        const float a = static_cast<float>(i) * 0.1309f * 2.0f + 0.3f * unit(rng_);
+        const nu::Vec3 out{std::cos(a), 0.0f, std::sin(a)};
+        ImpactParticle p;
+        p.position = chest + out * 0.4f + nu::Vec3{0.0f, 0.6f * unit(rng_), 0.0f};
+        p.velocity = out * (1.5f + 1.2f * (unit(rng_) + 1.0f)) + nu::Vec3{0.0f, 4.0f + 2.0f * (unit(rng_) + 1.0f), 0.0f};
+        p.lifetime = 0.8f + 0.3f * unit(rng_);
+        p.scale = 0.08f + 0.03f * unit(rng_);
+        impactParticles_.push_back(p);
+    }
 }
 
 void GameApp::beginEnemyWindup(Enemy& enemy) {

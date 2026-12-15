@@ -102,7 +102,7 @@ void GameApp::onInit() {
     // `--autofire secs` holds Fire that long in play (scripted impact checks); `--aidebug 1`
     // draws enemy paths and AI states; `--wave N` starts at wave N; `--autoability
     // q@1.5,dash@3,dashleft@5` uses abilities at those seconds into play (dashleft / dashright
-    // steer the dash as if A / D were held; also barrier, ult).
+    // steer the dash as if A / D were held; also barrier, ult); `--level N` starts at level N.
     const auto floats = [](const std::string& text) {
         std::vector<float> v;
         size_t at = 0;
@@ -158,6 +158,14 @@ void GameApp::onInit() {
             }
             run_.wave = n - 2;
             encounter_.phase = EncounterPhase::Fighting;
+        }
+    }
+    if (const auto level = argValue("--level"); level && screen_ == AppScreen::Playing) {
+        // Start at level N with the Nox and Pure Nox those levels pay (scripted checks).
+        const int n = std::clamp(std::atoi(level->c_str()), 1, 99);
+        const ProgressionGain gain = addXp(run_, totalXpForLevel(n, tuning_.economy), tuning_.economy);
+        if (gain.levels > 0) {
+            onLevelUp(gain); // shows the toast, as a real level-up would
         }
     }
     if (argValue("--nav") && screen_ == AppScreen::MapEditor) {
@@ -666,6 +674,7 @@ void GameApp::resetEncounter() {
     damageNumbers_.clear();
     hitstopTimer_ = 0.0f;
     cameraKickPitch_ = 0.0f;
+    levelToastTimer_ = 0.0f;
     skillTreeOpen_ = false;
     character().setPosition(spawnPosition());
     camera().yaw = -90.0f; // face the gate from the shore spawn
@@ -842,6 +851,9 @@ void GameApp::onVariableUpdate(float dt) {
     screenTime_ += dt;
     screenFade_ = std::max(0.0f, screenFade_ - dt / 0.35f);
     hitMarker_ = std::max(0.0f, hitMarker_ - dt * 5.0f);
+    if (isSimulating()) {
+        levelToastTimer_ = std::max(0.0f, levelToastTimer_ - dt);
+    }
     updateMenuCamera(dt);
     updateIntro(dt);
     for (const MapObject& obj : arenaMap_.objects) {

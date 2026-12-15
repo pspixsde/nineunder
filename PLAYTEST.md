@@ -95,7 +95,7 @@ fixed, and save/load (#22) while a run is one arena long.
 | `v0.8.0` | Foundations + controls | #15 (controls), prep for #5 #7 #22 #24 | L | ✅ | [x] |
 | `v0.9.0` | A bigger world with high ground | #2, #5a | L | ✅ | [x] |
 | `v0.10.0` | Enemies that think | #5b, #7 | L | ✅ | [x] |
-| `v0.11.0` | Kit and numbers | #13, #16a, #24 | M–L | ✅ | [ ] |
+| `v0.11.0` | Kit and numbers | #13, #16a, #24 | M–L | ✅ | [x] |
 | `v0.12.0` | Progression | #17, #18, #19 | L | ⬜ | [ ] |
 | `v0.13.0` | Scoriath, reforged | #9, #10, #12, #16b | XL → may split | ⬜ | [ ] |
 | `v0.14.0` | Music and the gate | #14, #23 | M–L | ⬜ | [ ] |

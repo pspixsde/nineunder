@@ -78,6 +78,7 @@
       "risenAttackDelay": 1.2,
       "riseDuration": 0.7,
       "attackDamage": 46,
+      "xp": 10,
       "projectileSpeed": 24,
       "projectileGravity": 16,
       "projectileRadius": 0.22
@@ -97,6 +98,7 @@
       "risenAttackDelay": 1,
       "riseDuration": 0.7,
       "attackDamage": 84,
+      "xp": 15,
       "lungeDistance": 5,
       "lungeDuration": 0.28,
       "lungeRecover": 0.7,
@@ -110,10 +112,12 @@
     "gateOpenSeconds": 3
   },
   "economy": {
-    "noxPerKill": 1,
-    "pureNoxPerKill": 1,
-    "minorSkillCost": 2,
-    "majorSkillCost": 5
+    "xpFirstLevel": 40,
+    "xpLevelStep": 10,
+    "noxPerLevel": 2,
+    "pureNoxEveryLevels": 3,
+    "minorSkillCost": 1,
+    "majorSkillCost": 1
   },
   "feel": {
     "hitstopLight": 0.035,

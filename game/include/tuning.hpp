@@ -97,11 +97,15 @@ struct EncounterTuning {
     float gateOpenSeconds = 3.0f;
 };
 
+/// XP, levels and Nox (PLAYTEST #18; BALANCE.md -> Progression). Kills give XP (enemies.<id>.xp),
+/// levels give Nox.
 struct EconomyTuning {
-    int noxPerKill = 1;
-    int pureNoxPerKill = 1; ///< Stub so majors are testable; real rule in v0.12.
-    int minorSkillCost = 2;
-    int majorSkillCost = 5;
+    int xpFirstLevel = 40;      ///< XP from level 1 to 2 (Arena I's wave 1).
+    int xpLevelStep = 10;       ///< Each further level needs this much more.
+    int noxPerLevel = 2;
+    int pureNoxEveryLevels = 3; ///< A Pure Nox at levels 3, 6, 9 ...
+    int minorSkillCost = 1;     ///< Nox.
+    int majorSkillCost = 1;     ///< Pure Nox.
 };
 
 struct FeelTuning {

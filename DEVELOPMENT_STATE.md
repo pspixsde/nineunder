@@ -5,8 +5,8 @@ or when the tech / content footprint changes in a meaningful way.
 
 | Field | Value |
 |-------|--------|
-| **Game version** | `v0.11.0` |
-| **Codename / slice** | "Kit and numbers" — Q is a lava wave, Shift a steerable sprint-dash; every number comes from one stat model |
+| **Game version** | `v0.12.0` |
+| **Codename / slice** | "Progression" — kills give XP, levels give Nox, and a 28-node skill tree with eight majors that change how abilities play |
 | **Last updated** | 2026-12-15 |
 | **Primary platform** | Windows (MSVC / x64) |
 | **Engine** | Custom C++20 + Vulkan 1.3 (`nu_engine`) |
@@ -27,12 +27,13 @@ editor. Fireballs and Imp spit hit the world. Enemies find paths over the baked 
 Imps only spit with a clear arc and otherwise move to a spot that has one; Hellhounds run
 him down and lunge. Waves mix both. Scoriath's kit is final in mechanics (graybox VFX): Q
 rolls a lava wave that breaks attacks, Shift is a sprint he can steer, and the numbers come
-from one stat model (`BALANCE.md`). On v0.8.0's foundations (rebindable controls,
+from one stat model (`BALANCE.md`). Kills give XP and levels give Nox to spend in a 28-node
+skill tree (a pannable constellation) whose majors change how an ability plays. On v0.8.0's foundations (rebindable controls,
 `tuning.json`, `Enemy` archetypes, `RunState`). Still graybox art / Stage 1 feel.
 
 ---
 
-## What works today (v0.11.0)
+## What works today (v0.12.0)
 
 ### Engine / tooling
 
@@ -96,19 +97,29 @@ from one stat model (`BALANCE.md`). On v0.8.0's foundations (rebindable controls
   broken variant, snap); the arena rebuilds live; nav overlay; Spawn + Next Level
   (non-deletable); per-wave Imp and Hellhound counts.
 - Play: spawn from map, ink slow 50%, next-level → main menu.
-- Skill tree (TAB, pauses): directional dash, barrier reload, dash momentum, barrier nova.
+- Progression (`progression.hpp`, `BALANCE.md` → *Progression*): kills give XP (Imp 10,
+  Hellhound 15); XP to the next level 40, +10 a level; each level pays 2 Nox, every 3rd
+  also 1 Pure Nox. Arena I reaches level 4: 6 minors and 1 major. XP bar with "LV n",
+  level-up toast, embers and sound. `--level N`.
+- Skill tree (TAB, pauses; `skill_tree.hpp`, data in `assets/data/skill_tree.json`,
+  hot-reloaded): 28 nodes in four branches (Pyre, Magma, Ash, Ward) plus bridges; minors
+  change tuning numbers (effective tuning = file + owned effects), majors switch on
+  behaviours: Kindling, Pyroclasm, Molten Wake, Twin Flow, Momentum, Cinder Rush, Barrier
+  Nova, Returning Fire. Full-screen constellation: pan, zoom toward the cursor, tooltips
+  with live before → after numbers. The SKILLS hint glows when a node is in reach (gold for
+  a major). `--skills id,id`, `--skillview`.
 - Imp telegraph / aggro bang while aggroed; damage always aggros. Enemies are a general
   `Enemy` with an `EnemyArchetype` (`enemy.hpp`): the Imp (ranged spit) and the Hellhound
   (melee lunge, placeholder box model, own growl / lunge / death sounds).
-- `RunState` (`run_state.hpp`): HP, Nox, Pure Nox, skills, wave — reset on a new run or retry.
+- `RunState` (`run_state.hpp`): HP, level, XP, Nox, Pure Nox, owned skill ids, wave — reset
+  on a new run or retry.
 - Kit (`game_abilities.cpp`, geometry in `kit_math.hpp`): fire (LMB); **Q lava wave**: two
   flows join into a crest that rolls 9 m over the terrain (`groundReach`: climbs steps and
   ramps, stops at walls and the shore), hits each enemy on its level once, knocks it back and
   breaks a wind-up or lunge; graybox crest, cooling path and scorch marks, own mixed sound.
   **Shift sprint-dash**: 16 m/s for 0.45 s through the character controller (engine
   `Application::moveOverride_`), steered by the move keys or the camera, stops at walls and
-  the shore, lays scorch as it goes. E barrier, Space ultimate, R reload; Nox + Pure Nox
-  economy stub. `--autoability` scripts ability use for checks.
+  the shore, lays scorch as it goes. E barrier, Space ultimate, R reload. `--autoability` scripts ability use for checks.
 - Stat model (`BALANCE.md`): D = a fireball (34); enemy HP = fireballs to kill (Imp 4,
   Hellhound 6); enemy damage = share of his 620 HP (spit 7.4 %, bite 13.5 %). `nu_tests`
   checks the hits-to-kill targets against the shipped `tuning.json`.
@@ -129,7 +140,8 @@ See `README.md`. Short path: VS Developer shell → `cmake --preset dev` →
 ## Known gaps / limitations (honest)
 
 - Still graybox; multi-enemy AI packs / full Stage 2 arena rules unfinished.
-- Pure Nox still a stub (+1 per kill) — economy not final (`v0.12`).
+- Progression pace and the majors are checked by scripted runs only; how they feel in a
+  full run is the owner's playtest. Molten Wake and Pyroclasm use graybox looks.
 - Q still plays the old slash animation and the wave is graybox boxes and cones; the
   hands-to-the-ground animation and the real look are `v0.13` (#16b).
 - Prop colliders are rebuilt on play entry / editor exit, not while dragging in the editor
@@ -168,3 +180,4 @@ See `README.md`. Short path: VS Developer shell → `cmake --preset dev` →
 | **v0.9.0** | Arena I ~1.7× bigger with terraces, high ledge, stairs, ramps, sunken court (editor terrain pieces, map v3); shots hit the world with embers / ink, marks, flashes and material sounds; nav grid; camera collision. |
 | **v0.10.0** | Enemies path over the nav grid and spread out; Imps reposition for a clear spit arc (around cover, onto high ground); the Hellhound (fast melee lunge, 26 m aggro); mixed waves (map v4); Hellhound lore. |
 | **v0.11.0** | Q is a lava wave (rolls 9 m over the terrain, hits a line, breaks attacks); Shift is a steerable sprint-dash (no blink); stat pass: one model for damage, enemy HP and enemy hits (Imp 4 fireballs, Hellhound 6). |
+| **v0.12.0** | Kills give XP, levels give Nox (Pure Nox every 3rd level); 28-node skill tree as a pannable constellation with six new majors (Kindling, Pyroclasm, Molten Wake, Twin Flow, Cinder Rush, Returning Fire); SKILLS hint glows when a node is in reach. |

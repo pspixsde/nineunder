@@ -84,7 +84,7 @@ Frame graph-lite: passes declare resource reads/writes; barriers via sync2.
 | `game_enemies.cpp` | Enemy spawning from the map, wind-up, spit, death |
 | `game_enemy_ai.cpp` | Enemy decisions and movement: roam, chase along nav paths, separation; Imps check their spit arc and reposition for a clear shot; Hellhounds flank, wind up and lunge; `--aidebug` overlay |
 | `game_encounter.cpp` | Waves rising from the ink, the gate, keeping bodies on the island and on walkable ground (`moveEnemy`), how far the lava wave rolls (`groundReach`) |
-| `game_skills.cpp` | Skill tree state and panel |
+| `game_skills.cpp` | Skill tree: the constellation view (pan, zoom, tooltips), buying a node, `refreshSkills` (effective tuning) |
 | `game_menus.cpp` | Menus, Settings (incl. rebinding capture), HUD model, menu camera |
 | `game_editor.cpp` | Map editor (props and terrain pieces, live rebuild, nav overlay) |
 | `arena_greybox.cpp`, `arena_dressing.cpp` | The island, wall, gate, path, outskirts and Inkin; paving and puddles |
@@ -108,10 +108,16 @@ Data the game is built around:
   to the closest reachable cell), `walkableLine`, `smoothPath`, `nearestWalkable`; `ShotArc`
   / `launchArc` / `arcBlocked`: the spit's flight, used both to fire it and to ask "do I
   have a shot?" (v0.10).
-- **`run_state.hpp`** — `RunState`: what a run carries (HP, Nox, skills, wave). Reset on
-  death; the thing a save file will hold.
+- **`run_state.hpp`** — `RunState`: what a run carries (HP, level, XP, Nox, owned skill ids,
+  wave). Reset on death; the thing a save file will hold.
+- **`progression.hpp`** — the XP curve and level rewards (`xpToNextLevel`, `addXp`), from
+  `economy.*` in `tuning.json` (v0.12).
+- **`skill_tree.hpp` / `assets/data/skill_tree.json`** — the skill tree as data (nodes,
+  links, effects, descriptions with `{tuning.key}` placeholders), hot-reloaded in dev.
+  `applySkillEffects` turns the file's tuning plus the owned nodes into the tuning that
+  plays; majors are `SkillFlag`s the game code checks (`GameApp::hasSkill`) (v0.12).
 
-`NineUnderLogic` (static library: tuning, input actions, map data, terrain + nav grid, navigation, kit math) has no GPU / window code and is
+`NineUnderLogic` (static library: tuning, input actions, map data, terrain + nav grid, navigation, kit math, progression, skill tree) has no GPU / window code and is
 linked by both the game and `nu_tests`.
 
 ## Naming & includes

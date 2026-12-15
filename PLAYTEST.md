@@ -25,12 +25,12 @@ phase · **XL** split before starting.
 
 > One line: the first thing to do when you sit down next time.
 
-- Play `v0.11.0` (version is on the main menu): Q a line of Imps, Q a Hellhound in its growl,
-  dash and steer it round a column (keys and mouse), and count the hits an Imp and a hound
-  take. Run the hand checks in the `v0.11.0` session log; put anything new in the Inbox,
-  especially numbers that feel off (they are one edit in `tuning.json`). Then tick `v0.11.0`
-  **Approved** and review `v0.12.0` (Progression: I'll put the skill-tree node list here
-  first).
+- Play `v0.12.0` (version is on the main menu) as one full Arena I run: watch the XP bar
+  and the level-up toasts, open the tree (TAB) when the SKILLS hint glows, buy two minors
+  toward a major after wave 1 and the major after wave 2, and play wave 3 with it. Try a
+  different major on the next run. Run the hand checks in the `v0.12.0` session log; put
+  anything new in the Inbox (node numbers are one edit in `skill_tree.json`). Then tick
+  `v0.12.0` **Approved**; `v0.13.0` (Scoriath, reforged) is XL, so I'll split it first.
 - Generate the Hellhound reference image in `docs/PROMPTS.md` when you have time; the hound
   is a box placeholder until then.
 
@@ -96,7 +96,7 @@ fixed, and save/load (#22) while a run is one arena long.
 | `v0.9.0` | A bigger world with high ground | #2, #5a | L | ✅ | [x] |
 | `v0.10.0` | Enemies that think | #5b, #7 | L | ✅ | [x] |
 | `v0.11.0` | Kit and numbers | #13, #16a, #24 | M–L | ✅ | [x] |
-| `v0.12.0` | Progression | #17, #18, #19 | L | ⬜ | [ ] |
+| `v0.12.0` | Progression | #17, #18, #19 | L | ✅ | [ ] |
 | `v0.13.0` | Scoriath, reforged | #9, #10, #12, #16b | XL → may split | ⬜ | [ ] |
 | `v0.14.0` | Music and the gate | #14, #23 | M–L | ⬜ | [ ] |
 | `v0.15.0` | Arena II | Q3 | L | ⬜ | [ ] |
@@ -203,7 +203,7 @@ a mixed wave feels different from an Imp-only one.
 **Done when:** each ability has a clear job; killing an Imp / Hellhound takes the
 intended number of hits; `BALANCE.md` explains every number.
 
-### `v0.12.0` — Progression · L · ⬜
+### `v0.12.0` — Progression · L · ✅ shipped 2026-12-15
 
 **Goal:** killing things makes you stronger at a pace that feels right.
 
@@ -352,6 +352,60 @@ None open. Answered 2026-12-14:
 ---
 
 ## Session log
+
+### 2026-12-15 — `v0.12.0` Progression
+
+- #18: **XP and levels.** Kills give XP, levels give Nox. Imp 10 XP, Hellhound 15 (2.5 per
+  fireball it takes). XP to the next level: 40, then +10 a level. Each level pays 2 Nox;
+  every 3rd level also 1 Pure Nox (the real rule). Arena I is 150 XP: level 2 at the end
+  of wave 1, 3 at the end of wave 2, 4 at the end of wave 3, so a run buys 6 minors and 1
+  major, and wave 3 is played with the major. Level, XP and Nox reset every run. XP bar
+  with "LV n" under the HP bar; a level-up toast at the bottom centre, an ember burst and a
+  new sound (mixed from sounds already in the game, `level_up_mix.py`). Paper curve and
+  tables: `BALANCE.md` → *Progression*.
+- #17: **the new skill tree** (node list above, in `v0.12.0`). 28 nodes in four branches
+  plus four bridges; minors 1 Nox, majors 1 Pure Nox; buy a node linked to one you own. Six
+  new majors: Kindling, Pyroclasm, Molten Wake, Twin Flow, Cinder Rush, Returning Fire; the
+  four v0.10 skills are nodes now. The tree is data (`assets/data/skill_tree.json`,
+  hot-reloaded); descriptions fill in the live numbers and the tooltip shows each number
+  before → after. Full-screen constellation: drag to pan, wheel to zoom toward the cursor,
+  Home or double-click to recentre. Every minor's number is explained in `BALANCE.md` →
+  *Skills*.
+- #19: **skill indicator.** The SKILLS hint glows ember with "+n" when a minor is in reach,
+  and gold with a pulse, a ring and "MAJOR" when a major is.
+- Checked by the agent: clean build (only the old map save/load warnings), 53 test cases
+  pass (new: the XP curve and rewards, "Arena I pace" from the shipped map and tuning, the
+  shipped tree's shape and links, effect math, unlock rules, descriptions fill in, and
+  **every minor at once keeps Imp = 4 and Hellhound = 6 fireballs**). Scripted runs
+  (`docs/screenshots/v0.12.0/`):
+  - `--level 3`: toast "+4 Nox, +1 Pure Nox", XP bar, LV 3 (`level_up_toast`); a kill logs
+    +10 XP (`xp_kill`)
+  - the tree at the default view, with a pinned major tooltip, zoomed and panned with
+    minor names (`skill_tree`, `skill_tooltip_major`, `skill_zoomed`)
+  - Kindling: an Imp died to 3 fireballs plus burn ticks
+  - Pyroclasm: the last shot of each clip was heavy and burst on impact
+  - Twin Flow: two waves 0.4 s apart ("1 of 2", "0 of 2" charges), pips over the Q slot
+  - Molten Wake: an Imp hit by the wave kept burning in the path (`molten_wake`)
+  - Cinder Rush: one dash went through both hounds, both attacks broken
+  - Returning Fire: absorbed spit flew back at the Imp (34); a hound that bit the barrier
+    was set burning and staggered (`returning_fire`)
+  - SKILLS hint at level 2 (minor) and level 3 next to a major (`indicator_minor`,
+    `indicator_major`)
+  - `skill_tree.json` edited while running: reloaded live
+- Fixed while checking: the tree first ran into the header (re-fitted between header and
+  footer); molten ground was blown out to white (now deep red).
+- The **Approved** box for `v0.12.0` is unticked: you approved the plan in chat; the box
+  is yours to tick.
+- **Not yet checked by hand:**
+  - a full Arena I run with real buying: does it end with a few minors and one major that
+    changed how you played (the phase's "done when"); does a level per wave feel right
+  - pan, zoom and clicking nodes with a real mouse; misclicks (a click buys at once, no
+    refunds)
+  - whether each major reads in a real fight: the heavy shot, the molten lane, the rush
+    through a hound, spit flying back
+  - whether the SKILLS glow is noticed mid-fight without being distracting, and the
+    level-up sound in the mix
+  - Twin Flow's pips and Molten Wake's look (both graybox)
 
 ### 2026-12-15 — `v0.11.0` Kit and numbers
 

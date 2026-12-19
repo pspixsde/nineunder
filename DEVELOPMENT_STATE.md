@@ -5,8 +5,8 @@ or when the tech / content footprint changes in a meaningful way.
 
 | Field | Value |
 |-------|--------|
-| **Game version** | `v0.14.0` |
-| **Codename / slice** | "Scoriath's hands" — two-handed reload, barrier and Lava Wave |
+| **Game version** | `v0.15.0` |
+| **Codename / slice** | "Creatures of the Pit" — modelled, animated Imp and Hellhound |
 | **Last updated** | 2026-12-19 |
 | **Primary platform** | Windows (MSVC / x64) |
 | **Engine** | Custom C++20 + Vulkan 1.3 (`nu_engine`) |
@@ -31,12 +31,13 @@ from one stat model (`BALANCE.md`). Kills give XP and levels give Nox to spend i
 skill tree (a pannable constellation) whose majors change how an ability plays. Scoriath has
 his v0.13.1 body (a sculpted mold, top-heavy, basalt plates with lava in the grooves, glowing
 eyes) and moves like it: slow turns, a lean
-into his acceleration, heavy footfalls. On v0.8.0's foundations (rebindable controls,
+into his acceleration, heavy footfalls. The Imp and the Hellhound are modelled, rigged
+creatures whose clips follow the AI (wind-up, lunge, stagger, death and a sinking corpse). On v0.8.0's foundations (rebindable controls,
 `tuning.json`, `Enemy` archetypes, `RunState`). Still graybox art / Stage 1 feel.
 
 ---
 
-## What works today (v0.14.0)
+## What works today (v0.15.0)
 
 ### Engine / tooling
 
@@ -120,7 +121,11 @@ into his acceleration, heavy footfalls. On v0.8.0's foundations (rebindable cont
   a major). `--skills id,id`, `--skillview`.
 - Imp telegraph / aggro bang while aggroed; damage always aggros. Enemies are a general
   `Enemy` with an `EnemyArchetype` (`enemy.hpp`): the Imp (ranged spit) and the Hellhound
-  (melee lunge, placeholder box model, own growl / lunge / death sounds).
+  (melee lunge, own growl / lunge / death sounds). Both are skinned models
+  (`chr_imp.glb` on the refit UAL rig, `chr_hellhound.glb` on a hand-keyed quadruped rig);
+  `EnemyAnimator` samples wind-up, lunge, recover, rise and stagger clips from the sim timers
+  and plays locomotion at ground speed. Corpses fall, hold and sink (`feel.corpseHold / corpseSink`).
+  Imp spit leaves the animated jaw. Missing models fall back to the old capsule / box draws.
 - `RunState` (`run_state.hpp`): HP, level, XP, Nox, Pure Nox, owned skill ids, wave — reset
   on a new run or retry.
 - Kit (`game_abilities.cpp`, geometry in `kit_math.hpp`): fire (LMB); **Q lava wave** winds up for 0.15 s. Two
@@ -160,7 +165,8 @@ See `README.md`. Short path: VS Developer shell → `cmake --preset dev` →
 - Enemy AI is per-enemy (no shared squad plan): spreading comes from separation and from
   Imps avoiding each other's vantage spots. Hellhounds don't jump down ledges; a hound
   below a terrace with no ramp near waits at its foot.
-- The Hellhound is a box placeholder until it is modelled in `v0.15` (the reference image exists).
+- Enemy hit volumes are unchanged by the models: the Imp's idle stoop puts the top of its head
+  around 1.2–1.3 m inside a 1.8 m volume, and shots at a hound's head or tail tip can pass through.
 - Impact marks are flat discs; on curved or very uneven surfaces their edges can float.
 - Props are procedural stand-ins until a CC0 kit is dropped into `models/env/`.
 - Imps are still capsules and the Hellhound a box; their models are `v0.15` (reference
@@ -201,3 +207,4 @@ See `README.md`. Short path: VS Developer shell → `cmake --preset dev` →
 | **v0.13.0** | Scoriath reforged: a top-heavy rock body with lava seams (new reference, same rig and clips); heavier movement (slower turns, a lean into acceleration, heavy footfalls with a new mixed step sound). |
 | **v0.13.1** | Scoriath's body from the owner's sculpted mold: matte basalt, lava in the grooves, glowing eyes and mouth, rigid claw hands (same rig and clips); run cadence re-measured. |
 | **v0.14.0** | Scoriath's hands. Paired palm bursts and new recharge audio, a crossed-arm barrier of orbiting basalt, and a 0.15 s sweep into Lava Wave. |
+| **v0.15.0** | Creatures of the Pit: script-sculpted, rigged Imp (UAL refit, hunched) and Hellhound (quadruped rig), nine clips each driven by the AI's timers; corpses that sink; spit from the jaw. |

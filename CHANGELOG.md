@@ -6,6 +6,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.15.0] — 2026-12-19 — "Creatures of the Pit"
+
 ### Added
 - Skinned Imp and Hellhound models with nine animations each. The Hellhound drops onto its hind legs and stiffens its tail when its lunge direction locks.
 - Dead enemies finish their fall, lie still for one second and sink over 0.8 seconds. Kills still count immediately toward wave clear.

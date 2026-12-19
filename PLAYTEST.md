@@ -25,7 +25,7 @@ phase · **XL** split before starting.
 
 > One line: the first thing to do when you sit down next time.
 
-- Play one Arena I run on `v0.14.0`. Check the three moves below, add issues to Inbox and tick Approved when satisfied. Next up is `v0.15.0` (Imp and Hellhound models).
+- Play wave 2 and wave 3 of Arena I on `v0.15.0`. Check that you can read the creatures and their wind-ups (list below), add issues to the Inbox and tick Approved when satisfied. Next up is `v0.16.0` (music and the gate).
 
 ---
 
@@ -90,10 +90,10 @@ fixed, and save/load (#22) while a run is one arena long.
 | `v0.10.0` | Enemies that think | #5b, #7 | L | ✅ | [x] |
 | `v0.11.0` | Kit and numbers | #13, #16a, #24 | M–L | ✅ | [x] |
 | `v0.12.0` | Progression | #17, #18, #19 | L | ✅ | [x] |
-| `v0.13.0` | Scoriath, reforged | #10 | L | ✅ | [ ] |
-| `v0.13.1` | Scoriath from the mold *(patch)* | #10 (model not good enough) | M | ✅ | [ ] |
-| `v0.14.0` | Scoriath's hands | #9, #12, #16b | M–L | ✅ | [ ] |
-| `v0.15.0` | Creatures of the Pit | Imp + Hellhound models (#7) | L | ⬜ | [ ] |
+| `v0.13.0` | Scoriath, reforged | #10 | L | ✅ | [x] |
+| `v0.13.1` | Scoriath from the mold *(patch)* | #10 (model not good enough) | M | ✅ | [x] |
+| `v0.14.0` | Scoriath's hands | #9, #12, #16b | M–L | ✅ | [x] |
+| `v0.15.0` | Creatures of the Pit | Imp + Hellhound models (#7) | L | ✅ | [ ] |
 | `v0.16.0` | Music and the gate | #14, #23 | M–L | ⬜ | [ ] |
 | `v0.17.0` | Arena II | Q3 | L | ⬜ | [ ] |
 | `v0.18.0` | Save and continue | #22 | M | ⬜ | [ ] |
@@ -294,7 +294,7 @@ shape and rebuilds its surface and rig (`build_from_mold.py`); no new systems.
 
 **Done when:** the three animations read in a real fight.
 
-### `v0.15.0` — Creatures of the Pit · L · ⬜
+### `v0.15.0` — Creatures of the Pit · L · ✅ shipped 2026-12-19
 
 **Goal:** the Imp and the Hellhound are real creatures, not a capsule and a box.
 
@@ -381,6 +381,51 @@ None open. Answered 2026-12-14:
 ---
 
 ## Session log
+
+### 2026-12-19 — `v0.15.0` Creatures of the Pit
+
+- #7. **The Imp** is sculpted from `references/imp.jpeg` in Blender scripts, as you chose. It is a gaunt, 1.8 m ashen
+  body with black sludge at the mouth and belly, on the UAL rig with a jaw bone. Every clip is baked with a deep
+  stoop. Its clips: idle, walk, run, a keyed spit wind-up and spit, hit, stagger, death and a rise from the ink.
+- #7. **The Hellhound** is sculpted from `references/hellhound.jpeg`: charred hide with dim ember splits, a bone
+  skull and red eyes. It has its own 37-joint quadruped rig with hand-keyed clips: idle, trot, gallop, growl, lunge,
+  recover, hit, death and rise. In the last 30 % of the growl, when the lunge direction locks, it drops onto its
+  hind legs and stiffens its tail. That is the dodge cue.
+- **In game**, the AI drives the clips. Wind-up, lunge, recover, rise and stagger follow the AI's own timers, so the
+  model never drifts from what the enemy is doing. Walking and running play at the speed the creature moves.
+  The wind-up flash, hit flash and burn tint are kept. Dead enemies now fall, lie still for 1 s and sink over 0.8 s.
+  Kills still count at once toward clearing the wave.
+- **Spit from the mouth.** Imp spit and the AI's "do I have a shot" check both start at the animated jaw. Because of
+  the stoop, that is about 0.95 m high, down from 1.25 m. Low cover blocks a little more spit, and Imps
+  reposition for it.
+- **Unchanged:** hit volumes, damage, speeds and the AI. The editor and the main menu show the models in their
+  idle pose as map markers.
+- **Checked by the agent:**
+  - Export checks for both models: one skin, all clips present.
+  - Contact sheets of every clip, and reference, face and scale-lineup renders.
+  - Clean `dev` build with no new warnings. All 59 test cases pass. New tests cover clip choice from the AI timers,
+    the corpse timer, both GLBs' clips, and the spit release matching the end of the wind-up.
+  - A scripted wave-2 run: both models load, no warnings or validation errors. Imps hunch-run in, flare gold with arms
+    spread in the wind-up, and hit him with spit (620 → 574). Hounds stalk in.
+  - Stills are in `docs/screenshots/v0.15.0/`: `model_*`, `clips_*`, `combat_wave2`, `combat_closeup`.
+- **Fixed while finishing:** a new test expected the spit release above 1.0 m, but the stooped Imp's mouth is at
+  0.94 m. The point does follow the jaw in every clip; the test was wrong. The `CHANGELOG` line now gives the real
+  height.
+- The **Approved** box for `v0.15.0` is unticked. You asked me to finalise the version in chat; the box is yours.
+- **Not yet checked by hand**
+  - Whether a mixed wave reads at a glance in a real fight. This is the phase's "done when".
+  - Whether each wind-up is readable early enough to dodge. In particular, the hound's "set" pose before the leap.
+  - A hound's lunge, bite and landing in play. The scripted run did not reach a bite.
+  - A death in play: the fall, the 1 s hold, the sink, and how corpses pile up in wave 3. These have only been seen
+    in tests and contact sheets.
+  - A Q stagger on each creature. The scripted waves fired before the enemies arrived.
+  - Foot sliding at real speeds, and the Imp's grey against the stone while it moves.
+  - The hound's ember brightness next to Scoriath.
+  - Spit from 0.95 m: does low cover now feel unfair or stop Imps from firing.
+  - Hit volumes against the new bodies. The Imp stoops well below its 1.8 m volume, so shots over its head can still
+    hit. A hound's head and tail reach past its volume.
+  - Whether the scripted-sculpt look convinces you. If it doesn't, the fallback is a Tripo-mold patch, as `v0.13.1`
+    was.
 
 ### 2026-12-19 — `v0.14.0` Scoriath's hands
 

@@ -39,6 +39,7 @@ enum class EnemyAiState {
 struct EnemyArchetype {
     const char* id = "imp";     ///< Key in tuning.json and logs.
     const char* name = "Imp";   ///< Shown to the player.
+    const char* model = "models/character/chr_imp.glb";
     EnemyAttack attack = EnemyAttack::RangedSpit;
 
     float maxHp = 130.0f;       ///< Fodder: 4 fireballs (BALANCE.md stat model).
@@ -89,6 +90,7 @@ using EnemyArchetypes = std::array<EnemyArchetype, static_cast<size_t>(EnemyType
     EnemyArchetype& h = a[static_cast<size_t>(EnemyType::Hellhound)];
     h.id = "hellhound";
     h.name = "Hellhound";
+    h.model = "models/character/chr_hellhound.glb";
     h.attack = EnemyAttack::MeleeLunge;
     h.maxHp = 200.0f;
     h.bodyRadius = 0.6f;
@@ -121,6 +123,10 @@ struct Enemy {
     float aggroRadius = 16.0f;
     bool alive = true;
     bool aggroed = false;
+    float deathTime = 0.0f; ///< Elapsed since death. Negative for enemies removed by dev commands.
+    float staggerTimer = 0.0f;
+    float staggerDuration = 0.0f;
+    float spitTimer = 0.0f; ///< Recoil only. Does not delay the next attack.
     float hitFlashTimer = 0.0f;
     float windupFlashTimer = 0.0f;
     float windupTimer = 0.0f;

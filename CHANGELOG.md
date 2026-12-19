@@ -8,6 +8,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 - Skinned Imp and Hellhound models with nine animations each. The Hellhound drops onto its hind legs and stiffens its tail when its lunge direction locks.
+- Dead enemies finish their fall, lie still for one second and sink over 0.8 seconds. Kills still count immediately toward wave clear.
+
+### Changed
+- Imp spit now leaves the animated jaw. The arc starts about 0.95 m high and 0.35 m in front of the Imp, instead of 1.25 m above its feet. The line-of-sight check uses the same release point, so low cover now blocks more spit and Imps reposition for it.
 
 ## [0.14.0] — 2026-12-19 — "Scoriath's hands"
 

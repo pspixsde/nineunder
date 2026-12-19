@@ -41,6 +41,7 @@ float GameApp::enemyMoveMultiplier(const Enemy& enemy) const {
 }
 
 void GameApp::syncEnemiesFromMap() {
+    enemyAnim_.reset();
     enemies_.clear();
     for (const MapObject& obj : arenaMap_.objects) {
         if (!isEnemyKind(obj.kind)) {
@@ -83,6 +84,7 @@ void GameApp::killEnemy(Enemy& enemy) {
     }
     enemy.hp = 0.0f;
     enemy.alive = false;
+    enemy.deathTime = 0.0f;
     enemy.aggroed = false;
     enemy.windingUp = false;
     enemy.windupTimer = 0.0f;
@@ -142,7 +144,8 @@ void GameApp::beginEnemyWindup(Enemy& enemy) {
 
 void GameApp::spawnEnemySpit(Enemy& enemy) {
     const EnemyArchetype& arch = archetype(enemy);
-    const nu::Vec3 start = enemy.position + nu::Vec3{0.0f, 1.25f, 0.0f};
+    enemy.spitTimer = kSpitRecoil;
+    const nu::Vec3 start = enemyAnim_.spitOrigin(enemy.position, enemy.yaw);
     const nu::Vec3 target = character().position() + nu::Vec3{0.0f, 0.3f, 0.0f}; // his chest
     const ShotArc arc = launchArc(start, target, arch.projectileSpeed, arch.projectileGravity);
 

@@ -8,6 +8,7 @@
 #include "kit_math.hpp"
 #include "navigation.hpp"
 #include "player_animator.hpp"
+#include "enemy_animator.hpp"
 #include "player_body.hpp"
 #include "progression.hpp"
 #include "props.hpp"
@@ -247,7 +248,7 @@ private:
     /// Melee enemies: run him down (from a flank while far), wind up when close, lunge.
     void updateMeleeAi(Enemy& enemy, float dt);
     void updateLunge(Enemy& enemy, float dt);
-    void drawEnemy(nu::RenderScene& scene, const Enemy& enemy);
+    void drawEnemy(nu::RenderScene& scene, size_t index);
     /// Dev overlay (`--aidebug`): paths and AI state markers.
     void drawAiDebug(nu::RenderScene& scene);
     void tryLoadUrns();
@@ -477,6 +478,7 @@ private:
     bool meshesReady_ = false;
 
     std::optional<nu::ModelAsset> urnProp_;
+    EnemyAnimator enemyAnim_;
     PlayerAnimator playerAnim_; ///< Scoriath; falls back to the capsule if the model is missing.
     /// Optional authored / CC0 replacements for prop stand-ins (models/env/<kind>.glb).
     std::array<std::optional<nu::ModelAsset>, static_cast<size_t>(MapObjectKind::Count)> envModels_{};

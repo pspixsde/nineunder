@@ -147,6 +147,8 @@
     "cameraKickLight": 0.55,
     "cameraKickHeavy": 1.1,
     "hitFlash": 0.18,
+    "corpseHold": 1,
+    "corpseSink": 0.8,
     "footfallKick": 0.35,
     "footfallAsh": 9
   }

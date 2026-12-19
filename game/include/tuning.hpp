@@ -149,6 +149,8 @@ struct FeelTuning {
     float cameraKickLight = 0.55f; ///< Degrees of pitch.
     float cameraKickHeavy = 1.1f;
     float hitFlash = 0.18f; ///< Enemy hit flash, seconds.
+    float corpseHold = 1.0f; ///< Seconds on the ground after the fall.
+    float corpseSink = 0.8f; ///< Seconds to sink out of sight.
     float footfallKick = 0.35f; ///< Degrees the camera dips on each of his steps (v0.13: was 0.18).
     int footfallAsh = 9;        ///< Ash motes kicked up by each step (v0.13: was 5).
 };

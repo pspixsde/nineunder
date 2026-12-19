@@ -54,6 +54,7 @@ void GameApp::onInit() {
     tryLoadUrns();
     loadEnvModels();
     playerAnim_.load(renderer(), nu::Paths::resolveData("models/character/chr_scoriath.glb"));
+    enemyAnim_.load(renderer(), tuning_.enemies);
     setupHotReload();
     motes_.init({-39.0f, -2.0f, -34.0f}, {39.0f, 12.0f, 43.0f}, 320);
     loadAbilityIcons();
@@ -159,6 +160,7 @@ void GameApp::onInit() {
         if (n > 1) {
             for (Enemy& enemy : enemies_) {
                 enemy.alive = false;
+                enemy.deathTime = -1.0f;
             }
             run_.wave = n - 2;
             encounter_.phase = EncounterPhase::Fighting;
@@ -212,6 +214,7 @@ void GameApp::onInit() {
 void GameApp::onShutdown() {
     audio().stopAllLoops();
     destroyAbilityIcons();
+    enemyAnim_.destroy(renderer());
     playerAnim_.destroy(renderer());
     if (urnProp_) {
         urnProp_->destroy(renderer());
@@ -930,6 +933,7 @@ void GameApp::onFixedUpdate(float dt) {
     updateVfx(dt);
     updateDamageNumbers(dt);
     updateNextLevelTrigger();
+    enemyAnim_.update(dt, enemies_, tuning_);
     updatePlayerAnimation(dt);
 }
 

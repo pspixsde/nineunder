@@ -1,5 +1,6 @@
 # Game logic with no GPU / window dependency, shared with nu_tests.
 add_library(NineUnderLogic STATIC
+    src/enemy_clips.cpp
     src/input_actions.cpp
     src/kit_math.cpp
     src/map_data.cpp
@@ -35,6 +36,7 @@ add_executable(NineUnder
     src/game_audio.cpp
     src/game_player.cpp
     src/player_animator.cpp
+    src/enemy_animator.cpp
     src/sound_bank.cpp
     src/settings_io.cpp
     src/ui/theme.cpp

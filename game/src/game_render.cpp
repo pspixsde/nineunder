@@ -371,6 +371,10 @@ void GameApp::drawMapObjects(nu::RenderScene& scene, bool editorView) {
             scene.draws.push_back(pool);
         } else if (isPropKind(obj.kind)) {
             appendPropDraws(obj, scenery, time, selected, scene.draws, scene.pointLights);
+        } else if (editorView && isEnemyKind(obj.kind) &&
+                   enemyAnim_.appendMarker(scene.draws, obj.kind == MapObjectKind::Imp ? EnemyType::Imp : EnemyType::Hellhound,
+                                           obj.position, glm::radians(obj.yaw), selected)) {
+            continue;
         } else if (obj.kind == MapObjectKind::Hellhound && editorView) {
             nu::DrawItem enemy; // a low, long block
             enemy.mesh = &cubeMesh_;
@@ -485,10 +489,15 @@ void GameApp::applySceneMood(nu::RenderScene& scene) const {
     scene.pointLights.insert(scene.pointLights.end(), arena_.lights.begin(), arena_.lights.end());
 }
 
-void GameApp::drawEnemy(nu::RenderScene& scene, const Enemy& enemy) {
+void GameApp::drawEnemy(nu::RenderScene& scene, size_t index) {
+    const Enemy& enemy = enemies_[index];
+    if (enemyAnim_.appendDraws(scene.draws, index, enemy, tuning_) || !enemy.alive) {
+        return;
+    }
+    // A missing model must still leave a readable, playable opponent.
     const EnemyArchetype& arch = archetype(enemy);
     if (enemy.type == EnemyType::Hellhound) {
-        // Placeholder until the reference image is modelled (docs/PROMPTS.md): a long, low
+        // Fallback: a long, low
         // charred body on four thin legs, head low and forward. Its embers stay dimmer than
         // Scoriath's. Crouches and glows red in the wind-up, stretches in the leap.
         const float rising = enemy.riseTimer > 0.0f ? std::pow(enemy.riseTimer / arch.riseDuration, 1.5f) : 0.0f;
@@ -588,7 +597,8 @@ void GameApp::onRender(float) {
     }
 
     const bool editorView = screen_ == AppScreen::MapEditor;
-    drawMapObjects(scene, editorView || screen_ == AppScreen::MainMenu);
+    const bool menu = screen_ == AppScreen::MainMenu || (screen_ == AppScreen::Settings && settingsReturn_ == AppScreen::MainMenu);
+    drawMapObjects(scene, editorView || menu);
     if (editorView) {
         drawAggroRadii(scene);
         drawEditorTerrainHighlight(scene);
@@ -610,9 +620,9 @@ void GameApp::onRender(float) {
         if (aiDebug_) {
             drawAiDebug(scene);
         }
-        for (const Enemy& enemy : enemies_) {
-            if (enemy.alive) {
-                drawEnemy(scene, enemy);
+        if (!menu) {
+            for (size_t i = 0; i < enemies_.size(); ++i) {
+                drawEnemy(scene, i);
             }
         }
 

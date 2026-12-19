@@ -1,0 +1,26 @@
+#pragma once
+
+#include "enemy.hpp"
+
+#include <span>
+#include <string_view>
+
+namespace nine {
+
+// Lip socket in the Imp's bind pose, in glTF coordinates.
+inline constexpr nu::Vec4 kImpLip{0.0f, 1.56f, 0.175f, 1.0f};
+inline constexpr float kSpitRecoil = 0.4f;
+
+struct EnemyClipPhase {
+    std::string_view name;
+    float phase = 0.0f; ///< Normalised simulation time for one-shots.
+    float rate = 1.0f;  ///< Signed playback rate for loops.
+    bool loop = false;
+};
+
+[[nodiscard]] EnemyClipPhase enemyClipPhase(const Enemy& enemy, const EnemyArchetype& arch,
+                                            float speed, bool retreat, float deathDuration);
+[[nodiscard]] float corpseSinkPhase(float elapsed, float fall, float hold, float sink);
+[[nodiscard]] bool anyEnemyAlive(std::span<const Enemy> enemies);
+
+} // namespace nine

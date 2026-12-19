@@ -172,6 +172,74 @@ In game (`game/src/player_animator.cpp`): the legs turn toward the movement dire
 facing the aim. Footfalls fire on the run's contact phases and drive the step sound, an ash
 puff and a small camera dip.
 
+### Imp (`chr_imp`)
+
+A 1.80 m A-pose with 11,992 triangles. The Blender script refits the Quaternius UAL
+skeleton to `chr_imp/skeleton.json`, mirrors the left limbs and copies world rotations.
+The hands are rigid. The 24-joint rig includes a `jaw` under `Head` for the lower teeth,
+tongue and ink. A spine and neck pass gives each clip the stoop. The face lifts on the
+two zombie loops so the eyes stay visible.
+
+| Clip | Source | Cue |
+|---|---|---|
+| `idle` | `Zombie_Idle_Loop` | Rest |
+| `walk` | `Zombie_Walk_Fwd_Loop` | Roam or reverse for retreat |
+| `run` | `Jog_Fwd_Loop` | Chase |
+| `spit_windup` | Keyed | Heave, rear up, spread arms and open the jaw |
+| `spit` | Keyed | Lurch and recoil |
+| `hit` | `Hit_Chest` | Upper-body flinch |
+| `stagger` | `Hit_Knockback` | Knockback with a return to idle |
+| `death` | `Death01` | Fall onto the back |
+| `rise` | Keyed | Reach up through the ink |
+
+The wind-up ends on the first spit key. Both the clear-arc test and the projectile
+transform a point at the lips by that key's jaw skin matrix and the current facing.
+Missing models use the old 1.25 m launch height.
+
+### Hellhound (`chr_hellhound`)
+
+The 14,992-triangle body is 1.10 m at the shoulder. Its 37 joints include `root`, `pelvis`,
+`spine_1..3`, `chest`, `neck_1..2`, `head`, `jaw`, `ear_l/r` and `tail_1..5`.
+Each front leg has scapula, upper, lower, paw and toe bones. Each hind leg has thigh,
+shin, hock, paw and toe bones. The gait solver keys the elbows and stifles on opposite
+sides of the line to the planted foot. All clips are authored in the rig script.
+
+| Clip | Cue |
+|---|---|
+| `idle` | Breathing, ear twitch and tail sway |
+| `trot` | Diagonal pairs |
+| `gallop` | Rotary footfalls with spine flex |
+| `growl` | Crouch and open jaws, then load the hind legs and stiffen the tail at 70% |
+| `lunge` | Extend, bite and land |
+| `recover` | Absorb the landing and stand up |
+| `hit` | Flinch, also played full-body on stagger |
+| `death` | Fall onto one side |
+| `rise` | Claw out of the ink |
+
+### Enemy playback and export
+
+`EnemyAnimator` owns one model per type. Each enemy has its own pose and palette,
+indexed in spawn order. The editor and menu share the first idle frame. Fixed ticks
+sample wind-up, lunge, recover and rise by the fraction of the AI timer elapsed.
+Locomotion crossfades between loops and divides horizontal speed by the measured
+ground speed in each `clips.json`. The final death key holds for `feel.corpseHold`
+seconds before the body sinks over `feel.corpseSink`. Death removes the enemy from
+combat and wave counts immediately.
+
+To rebuild from the approved bodies, use Blender 4.2 and the UAL files described
+above. Run from the repository root in PowerShell.
+
+```powershell
+foreach ($name in 'imp','hellhound') {
+    $dir = "assets/source/character/chr_$name"
+    & $env:NU_BLENDER -b "$dir/chr_${name}_model.blend" --python-exit-code 1 -P "$dir/rig_and_export.py" -- --sheets "build/dev/${name}_clips"
+}
+python assets/source/character/clip_sheets.py
+```
+
+The last step uses Pillow. Compare the sheets in `docs/screenshots/v0.15.0/` and
+update the measured speeds in `enemy_clips.cpp` if a new gait changes them.
+
 ### Maddoc (`chr_pyre_keeper`) — retired, no longer loaded (delete after sign-off)
 
 Body, rig and clips are KayKit Adventurers `Rogue_Hooded` (CC0), repacked by

@@ -1,0 +1,207 @@
+#include "enemy_animator.hpp"
+
+#include "nu/core/log.hpp"
+#include "nu/core/paths.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <filesystem>
+
+namespace nine {
+namespace {
+
+nu::Mat4 placement(const nu::Vec3& feet, float yaw, EnemyType type) {
+    auto root = glm::translate(nu::Mat4{1.0f}, feet) *
+                glm::rotate(nu::Mat4{1.0f}, yaw, nu::Vec3{0.0f, 1.0f, 0.0f});
+    // Centre the hunter's chest on its cylinder, leaving the teeth near the bite test.
+    return type == EnemyType::Hellhound ? glm::translate(root, nu::Vec3{0.0f, 0.0f, -0.17f}) : root;
+}
+
+void tint(std::span<nu::DrawItem> draws, const Enemy& e, const Tuning& tuning) {
+    const auto& feel = tuning.feel;
+    const auto& arch = tuning.enemies[static_cast<size_t>(e.type)];
+    const bool hound = e.type == EnemyType::Hellhound;
+    nu::Vec4 rim{0.55f, 0.62f, 0.7f, hound ? 0.28f : 0.45f};
+    nu::Vec3 glow{0.0f};
+    float scale = 1.0f;
+    if (e.alive && e.windingUp) {
+        if (hound) {
+            const float windup = std::clamp(1.0f - e.windupTimer / std::max(arch.windupDuration, 0.001f), 0.0f, 1.0f);
+            scale += 2.0f + 9.0f * windup;
+            rim = {1.0f, 0.12f, 0.025f, 0.65f};
+        } else {
+            rim = {1.0f, 0.76f, 0.10f, 0.95f};
+            const float flash = std::clamp(e.windupFlashTimer / std::max(arch.windupFlashDuration, 0.001f), 0.0f, 1.0f);
+            glow = nu::Vec3{0.24f, 0.16f, 0.012f} * (0.35f + flash);
+        }
+    } else if (e.alive && e.hitFlashTimer > 0.0f) {
+        glow = nu::Vec3{2.6f, 0.9f, 0.35f} * std::clamp(e.hitFlashTimer / std::max(feel.hitFlash, 0.001f), 0.0f, 1.0f);
+    } else if (!e.burnStacks.empty()) {
+        glow = {0.55f, 0.18f, 0.04f};
+    } else if (e.aggroed) {
+        glow = {0.032f, 0.005f, 0.005f};
+    }
+    for (auto& draw : draws) {
+        draw.material.rim = rim;
+        draw.material.emissive += nu::Vec4{glow, 0.0f};
+        draw.material.emissiveMapScale *= scale;
+    }
+}
+
+} // namespace
+
+void EnemyAnimator::load(nu::Renderer& renderer, const EnemyArchetypes& types) {
+    for (size_t i = 0; i < creatures_.size(); ++i) {
+        Creature& c = creatures_[i];
+        const auto path = nu::Paths::resolveData(types[i].model);
+        if (std::filesystem::exists(path)) {
+            c.model = nu::ModelAsset::load(renderer, path);
+        }
+        if (!c.model || !c.model->skinned() || !c.model->findAnimation("idle") || !c.model->findAnimation("death")) {
+            NU_LOG_WARN("Missing or unusable enemy model {}. Drawing placeholder.", path.string());
+            if (c.model) {
+                c.model->destroy(renderer);
+                c.model.reset();
+            }
+            continue;
+        }
+        const auto& skeleton = c.model->skeleton();
+        c.fall = c.model->findAnimation("death")->duration;
+        for (const auto& joint : skeleton.joints) {
+            const auto& n = joint.name;
+            const bool upper = n.starts_with("spine") || n.starts_with("neck") || n == "chest" ||
+                               n == "Head" || n == "head" || n == "jaw" || n.starts_with("ear_") ||
+                               n.starts_with("clavicle") || n.starts_with("upperarm") || n.starts_with("lowerarm") ||
+                               n.starts_with("hand_");
+            c.hitMask.push_back(upper ? 1.0f : 0.0f);
+        }
+        nu::Pose pose;
+        std::vector<nu::Mat4> globals, palette;
+        nu::sampleClip(skeleton, *c.model->findAnimation("idle"), 0.0f, false, pose);
+        nu::computeSkinPalette(skeleton, pose, globals, c.idle);
+
+        // The last wind-up key and the first recoil key are identical. Cache that exact
+        // pose for both LOS prediction and release, even before this tick's render update.
+        if (i == static_cast<size_t>(EnemyType::Imp)) {
+            const auto* spit = c.model->findAnimation("spit");
+            const int jaw = skeleton.find("jaw");
+            if (spit && jaw >= 0) {
+                nu::sampleClip(skeleton, *spit, 0.0f, false, pose);
+                nu::computeSkinPalette(skeleton, pose, globals, palette);
+                mouth_ = nu::Vec3{palette[static_cast<size_t>(jaw)] * kImpLip};
+            }
+        }
+        NU_GAME_INFO("{} ready: {} joints, {} clips", types[i].name, skeleton.joints.size(), c.model->animations().size());
+    }
+}
+
+void EnemyAnimator::destroy(nu::Renderer& renderer) {
+    reset();
+    for (auto& c : creatures_) {
+        if (c.model) {
+            c.model->destroy(renderer);
+        }
+        c = {};
+    }
+}
+
+nu::Vec3 EnemyAnimator::spitOrigin(const nu::Vec3& feet, float yaw) const {
+    return nu::Vec3{placement(feet, yaw, EnemyType::Imp) * nu::Vec4{mouth_, 1.0f}};
+}
+
+void EnemyAnimator::update(float dt, std::span<const Enemy> enemies, const Tuning& tuning) {
+    poses_.resize(enemies.size());
+    for (size_t i = 0; i < enemies.size(); ++i) {
+        const Enemy& e = enemies[i];
+        const size_t type = static_cast<size_t>(e.type);
+        const Creature& c = creatures_[type];
+        if (!c.model) {
+            continue;
+        }
+        auto& state = poses_[i];
+        const auto& feel = tuning.feel;
+        state.sink = e.alive ? 0.0f : corpseSinkPhase(e.deathTime, c.fall, feel.corpseHold, feel.corpseSink);
+        if (state.sink >= 1.0f) {
+            continue;
+        }
+        const auto& skeleton = c.model->skeleton();
+        const auto& arch = tuning.enemies[type];
+        state.yaw = e.yaw; // faceToward already smooths this, including the direction lock.
+        const nu::Vec2 delta{e.position.x - state.lastPosition.x, e.position.z - state.lastPosition.z};
+        const float speed = !state.palette.empty() && dt > 0.0f ? glm::length(delta) / dt : 0.0f;
+        const bool retreat = e.ai == EnemyAiState::Engage &&
+                             glm::dot(delta, nu::Vec2{std::sin(state.yaw), std::cos(state.yaw)}) < -0.2f * dt;
+        state.lastPosition = e.position;
+        const auto choice = enemyClipPhase(e, arch, speed, retreat, c.fall);
+        const auto* clip = c.model->findAnimation(choice.name);
+        if (!clip) {
+            state.palette = c.idle;
+            continue;
+        }
+        if (choice.loop) {
+            if (state.movement.clip() != clip) {
+                const float start = choice.name == "idle" ? 0.0f : state.stridePhase * clip->duration;
+                state.movement.play(clip, state.movement.clip() ? 0.12f : 0.0f, true, choice.rate, start);
+            }
+            state.movement.setSpeed(choice.rate);
+            state.movement.update(dt);
+            state.movement.evaluate(skeleton, state.pose);
+            if (choice.name != "idle") {
+                state.stridePhase = state.movement.normalizedTime();
+            }
+        } else {
+            nu::sampleClip(skeleton, *clip, choice.phase * clip->duration, false, state.pose);
+        }
+        if (e.alive && e.hitFlashTimer > 0.0f && e.staggerTimer <= 0.0f && e.spitTimer <= 0.0f && !e.windingUp) {
+            if (const auto* hit = c.model->findAnimation("hit")) {
+                const float t = std::clamp(1.0f - e.hitFlashTimer / std::max(feel.hitFlash, 0.001f), 0.0f, 1.0f);
+                nu::sampleClip(skeleton, *hit, hit->duration * t, false, state.layer);
+                nu::blendPoses(state.pose, state.layer, 0.8f * (1.0f - t), state.pose, c.hitMask);
+            }
+        }
+        nu::computeSkinPalette(skeleton, state.pose, state.globals, state.palette);
+    }
+}
+
+bool EnemyAnimator::appendDraws(std::vector<nu::DrawItem>& draws, size_t index, const Enemy& e,
+                                const Tuning& tuning) const {
+    const size_t type = static_cast<size_t>(e.type);
+    const auto& c = creatures_[type];
+    if (!c.model) {
+        return false;
+    }
+    if (index >= poses_.size() || poses_[index].palette.empty()) {
+        return !e.alive || appendMarker(draws, e.type, e.position, e.yaw, false);
+    }
+    const auto& state = poses_[index];
+    if (state.sink >= 1.0f || (!e.alive && e.deathTime < 0.0f)) {
+        return true;
+    }
+    const float rise = std::clamp(e.riseTimer / std::max(tuning.enemies[type].riseDuration, 0.001f), 0.0f, 1.0f);
+    nu::Vec3 feet = e.position;
+    feet.y -= (e.type == EnemyType::Imp ? 1.9f : 1.3f) * std::pow(rise, 1.5f) + state.sink * 0.95f;
+    const size_t first = draws.size();
+    c.model->appendDraws(draws, placement(feet, state.yaw, e.type), 0, state.palette);
+    tint(std::span{draws}.subspan(first), e, tuning);
+    return true;
+}
+
+bool EnemyAnimator::appendMarker(std::vector<nu::DrawItem>& draws, EnemyType type, const nu::Vec3& feet,
+                                 float yaw, bool selected) const {
+    const auto& c = creatures_[static_cast<size_t>(type)];
+    if (!c.model) {
+        return false;
+    }
+    const size_t first = draws.size();
+    c.model->appendDraws(draws, placement(feet, yaw, type), 0, c.idle);
+    for (size_t i = first; i < draws.size(); ++i) {
+        draws[i].material.rim = {0.55f, 0.62f, 0.7f, 0.4f};
+        if (selected) {
+            draws[i].material.baseColor = {0.9f, 0.35f, 0.2f, 1.0f};
+            draws[i].material.emissive = {0.5f, 0.15f, 0.05f, 1.0f};
+        }
+    }
+    return true;
+}
+
+} // namespace nine

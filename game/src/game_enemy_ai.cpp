@@ -25,7 +25,6 @@ constexpr float kSeparationWeight = 1.2f;
 constexpr float kTurnRate = 10.0f;        ///< Facing catch-up, 1/s.
 
 // Ranged enemies (PLAYTEST #5b).
-constexpr float kSpitLaunchHeight = 1.25f; ///< Same as spawnEnemySpit.
 constexpr int kArcSegments = 6;
 constexpr float kLosInterval = 0.2f;       ///< Seconds between "do I have a shot?" checks.
 constexpr int kVantageBudgetPerTick = 2;
@@ -167,8 +166,13 @@ void GameApp::separateEnemies() {
 
 void GameApp::updateEnemyAiOne(Enemy& enemy, float dt) {
     if (!enemy.alive) {
+        if (enemy.deathTime >= 0.0f) {
+            enemy.deathTime += dt;
+        }
         return;
     }
+    enemy.staggerTimer = std::max(0.0f, enemy.staggerTimer - dt);
+    enemy.spitTimer = std::max(0.0f, enemy.spitTimer - dt);
 
     if (enemy.hitFlashTimer > 0.0f) {
         enemy.hitFlashTimer = std::max(0.0f, enemy.hitFlashTimer - dt);
@@ -339,7 +343,7 @@ void GameApp::updateLunge(Enemy& enemy, float dt) {
 
 bool GameApp::spitArcClear(const Enemy& enemy, const nu::Vec3& feet) {
     const EnemyArchetype& arch = archetype(enemy);
-    const nu::Vec3 start = feet + nu::Vec3{0.0f, kSpitLaunchHeight, 0.0f};
+    const nu::Vec3 start = enemyAnim_.spitOrigin(feet, enemy.yaw);
     const nu::Vec3 target = character().position() + nu::Vec3{0.0f, 0.3f, 0.0f}; // his chest, as spawnEnemySpit
     const ShotArc arc = launchArc(start, target, arch.projectileSpeed, arch.projectileGravity);
     return !arcBlocked(arc, kArcSegments, 0.97f, [this](const nu::Vec3& a, const nu::Vec3& b) {

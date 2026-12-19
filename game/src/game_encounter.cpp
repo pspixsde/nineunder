@@ -59,8 +59,7 @@ void GameApp::updateEncounter(float dt) {
 
     switch (e.phase) {
     case EncounterPhase::Fighting: {
-        const bool anyAlive = std::any_of(enemies_.begin(), enemies_.end(), [](const Enemy& enemy) { return enemy.alive; });
-        if (anyAlive) {
+        if (anyEnemyAlive(enemies_)) {
             break;
         }
         if (run_.wave + 1 < waveCount()) {
@@ -252,6 +251,7 @@ float GameApp::groundReach(const nu::Vec3& start, const nu::Vec3& dir, float max
 void GameApp::devClearArena() {
     for (Enemy& imp : enemies_) {
         imp.alive = false;
+        imp.deathTime = -1.0f;
         imp.hp = 0.0f;
     }
     run_.wave = waveCount() - 1;

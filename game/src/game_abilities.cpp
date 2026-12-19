@@ -244,6 +244,8 @@ void GameApp::updateLavaWaves(float dt) {
 }
 
 bool GameApp::staggerEnemy(Enemy& enemy, float seconds) {
+    enemy.staggerTimer = enemy.staggerDuration = seconds;
+    enemy.spitTimer = 0.0f;
     const bool interrupted = enemy.windingUp || enemy.ai == EnemyAiState::Lunge;
     enemy.windingUp = false;
     enemy.windupTimer = 0.0f;

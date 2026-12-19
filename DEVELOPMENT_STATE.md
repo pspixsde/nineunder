@@ -5,9 +5,9 @@ or when the tech / content footprint changes in a meaningful way.
 
 | Field | Value |
 |-------|--------|
-| **Game version** | `v0.13.1` |
-| **Codename / slice** | "Cast from the mold" — Scoriath's body from a sculpted mold with a rebuilt rock-and-lava surface (on v0.13.0 "Scoriath, reforged": heavy movement) |
-| **Last updated** | 2026-12-16 |
+| **Game version** | `v0.14.0` |
+| **Codename / slice** | "Scoriath's hands" — two-handed reload, barrier and Lava Wave |
+| **Last updated** | 2026-12-19 |
 | **Primary platform** | Windows (MSVC / x64) |
 | **Engine** | Custom C++20 + Vulkan 1.3 (`nu_engine`) |
 | **Genre / camera** | Action-roguelite, third person |
@@ -36,7 +36,7 @@ into his acceleration, heavy footfalls. On v0.8.0's foundations (rebindable cont
 
 ---
 
-## What works today (v0.13.1)
+## What works today (v0.14.0)
 
 ### Engine / tooling
 
@@ -98,7 +98,7 @@ into his acceleration, heavy footfalls. On v0.8.0's foundations (rebindable cont
   (`game/src/player_animator.cpp`, glue in `game_player.cpp`) on the 60 Hz sim.
 - Scoriath (`chr_scoriath.glb`, v0.13.1 body: the owner's Tripo mold of
   `references/scoriath_SECOND_REFERENCE.jpeg`, surface rebuilt by `build_from_mold.py`):
-  2.3 m, top-heavy, 26k tris, rigid claw hands, UAL rig and clips, built by the scripts in
+  2.3 m, top-heavy, 26k tris, rigid claw hands, UAL rig and 12 clips, built by the scripts in
   `assets/source/character/chr_scoriath/` (`docs/CHARACTERS.md`). Heavy movement in
   `PlayerAnimator`: turn rate 6, a chest lean toward the smoothed ground acceleration
   (`bendSpine`), footfalls at the run's foot plants with the `step_heavy` mix, an ash puff at
@@ -123,13 +123,15 @@ into his acceleration, heavy footfalls. On v0.8.0's foundations (rebindable cont
   (melee lunge, placeholder box model, own growl / lunge / death sounds).
 - `RunState` (`run_state.hpp`): HP, level, XP, Nox, Pure Nox, owned skill ids, wave — reset
   on a new run or retry.
-- Kit (`game_abilities.cpp`, geometry in `kit_math.hpp`): fire (LMB); **Q lava wave**: two
-  flows join into a crest that rolls 9 m over the terrain (`groundReach`: climbs steps and
+- Kit (`game_abilities.cpp`, geometry in `kit_math.hpp`): fire (LMB); **Q lava wave** winds up for 0.15 s. Two
+  flows erupt under his hands and join into a crest that rolls 9 m over the terrain (`groundReach`: climbs steps and
   ramps, stops at walls and the shore), hits each enemy on its level once, knocks it back and
-  breaks a wind-up or lunge; graybox crest, cooling path and scorch marks, own mixed sound.
+  breaks a wind-up or lunge; basalt crest, cooling path and scorch marks, own mixed sound.
   **Shift sprint-dash**: 16 m/s for 0.45 s through the character controller (engine
   `Application::moveOverride_`), steered by the move keys or the camera, stops at walls and
-  the shore, lays scorch as it goes. E barrier, Space ultimate, R reload. `--autoability` scripts ability use for checks.
+  the shore, lays scorch as it goes. E crosses his arms to raise a surrounding barrier
+  of lava and basalt. R raises both hands for a fiery recharge with a jolt at 55% of the
+  reload. Space activates the ultimate. `--autoability` scripts ability use for checks.
 - Stat model (`BALANCE.md`): D = a fireball (34); enemy HP = fireballs to kill (Imp 4,
   Hellhound 6); enemy damage = share of his 620 HP (spit 7.4 %, bite 13.5 %). `nu_tests`
   checks the hits-to-kill targets against the shipped `tuning.json`.
@@ -152,8 +154,7 @@ See `README.md`. Short path: VS Developer shell → `cmake --preset dev` →
 - Still graybox; multi-enemy AI packs / full Stage 2 arena rules unfinished.
 - Progression pace and the majors are checked by scripted runs only; how they feel in a
   full run is the owner's playtest. Molten Wake and Pyroclasm use graybox looks.
-- Q still plays the old slash animation and the wave is graybox boxes and cones; the
-  hands-to-the-ground animation and the real look are `v0.14` (#16b).
+- The v0.14 combat poses were checked in scripted fights. See `PLAYTEST.md` for hands-on checks.
 - Prop colliders are rebuilt on play entry / editor exit, not while dragging in the editor
   (terrain is rebuilt live).
 - Enemy AI is per-enemy (no shared squad plan): spreading comes from separation and from
@@ -165,9 +166,6 @@ See `README.md`. Short path: VS Developer shell → `cmake --preset dev` →
 - Imps are still capsules and the Hellhound a box; their models are `v0.15` (reference
   images are in `references/`). The player is Scoriath (`chr_scoriath.glb`, 2.3 m, UAL rig and
   clips).
-- The barrier is still the v0.4 pill shell: Scoriath's wider v0.13 arms reach out of it. The
-  real shield and the crossed-forearms pose are `v0.14` (#12). Reload still plays the UAL
-  "Consume" clip and the revolver-like sound (#9, `v0.14`).
 - Scoriath's v0.13.1 body: its shapes are as soft as the generated mold (the plates are lumps,
   not cut slabs); the hands are rigid claws (no finger curl in any clip); the license of the
   Tripo mold depends on the owner's plan and is still to confirm (`assets/THIRD_PARTY.md`).
@@ -202,3 +200,4 @@ See `README.md`. Short path: VS Developer shell → `cmake --preset dev` →
 | **v0.12.0** | Kills give XP, levels give Nox (Pure Nox every 3rd level); 28-node skill tree as a pannable constellation with six new majors (Kindling, Pyroclasm, Molten Wake, Twin Flow, Cinder Rush, Returning Fire); SKILLS hint glows when a node is in reach. |
 | **v0.13.0** | Scoriath reforged: a top-heavy rock body with lava seams (new reference, same rig and clips); heavier movement (slower turns, a lean into acceleration, heavy footfalls with a new mixed step sound). |
 | **v0.13.1** | Scoriath's body from the owner's sculpted mold: matte basalt, lava in the grooves, glowing eyes and mouth, rigid claw hands (same rig and clips); run cadence re-measured. |
+| **v0.14.0** | Scoriath's hands. Paired palm bursts and new recharge audio, a crossed-arm barrier of orbiting basalt, and a 0.15 s sweep into Lava Wave. |

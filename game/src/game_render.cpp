@@ -28,24 +28,90 @@
 
 namespace nine {
 
+// A chipped six-sided rock and a tapered arc on the unit sphere. Build once per arena.
+void GameApp::createLavaMeshes(nu::MeshFactory& factory) {
+    std::vector<nu::Vertex> v;
+    std::vector<uint32_t> indices;
+    auto triangle = [&](nu::Vec3 a, nu::Vec3 b, nu::Vec3 c) {
+        const auto n = glm::normalize(glm::cross(b - a, c - a));
+        for (auto point : {a, b, c}) {
+            indices.push_back(static_cast<uint32_t>(v.size()));
+            v.push_back({point, n, {0.0f, 0.0f}});
+        }
+    };
+    constexpr nu::Vec3 edge[] = {{.53f, .08f, .1f}, {.21f, -.1f, .44f}, {-.34f, .03f, .35f},
+                                 {-.48f, -.12f, -.07f}, {-.25f, .1f, -.47f}, {.3f, .02f, -.39f}};
+    for (int i = 0; i < 6; ++i) {
+        triangle(edge[(i + 1) % 6], edge[i], {.14f, .52f, -.09f});
+        triangle(edge[i], edge[(i + 1) % 6], {-.12f, -.5f, .12f});
+    }
+    basaltMesh_ = factory.create(v, indices);
+    v.clear();
+    indices.clear();
+    const auto ring = [](int i, int j) {
+        const float t = static_cast<float>(i) / 32.0f;
+        const float a = t * 2.72f;
+        const float b = static_cast<float>(j) * 1.5707963f;
+        const float width = .002f + .035f * std::sin(t * 3.14159f) * (.8f + .2f * std::sin(a * 13.0f));
+        const float r = 1.0f + width * std::cos(b);
+        return nu::Vec3{r * std::cos(a), r * std::sin(a), .04f * std::sin(a * 5.0f) + width * std::sin(b)};
+    };
+    for (int i = 0; i < 32; ++i) {
+        for (int j = 0; j < 4; ++j) {
+            triangle(ring(i, j), ring(i + 1, j), ring(i + 1, j + 1));
+            triangle(ring(i, j), ring(i + 1, j + 1), ring(i, j + 1));
+        }
+    }
+    currentMesh_ = factory.create(v, indices);
+}
+
 void GameApp::drawBarrierAura(nu::RenderScene& scene) {
-    if (!barrierActive()) {
+    const bool active = barrierActive();
+    if (!active && player_.barrierFade <= 0.0f) {
         return;
     }
-    nu::DrawItem shell;
-    shell.mesh = &playerMesh_;
-    shell.transform = glm::translate(nu::Mat4{1.0f}, character().position()) *
-                      glm::scale(nu::Mat4{1.0f}, nu::Vec3{1.35f, 1.35f, 1.35f});
-    const float pulse = 0.55f + 0.25f * std::sin(static_cast<float>(ImGui::GetTime()) * 8.0f);
-    shell.material.baseColor = {0.95f, 0.45f, 0.12f, 0.35f};
-    shell.material.emissive = {pulse * 1.4f, pulse * 0.45f, 0.08f, 1.0f};
-    shell.material.roughness = 0.2f;
-    shell.material.rim = {0.0f, 0.0f, 0.0f, 1.0f}; // edge-only glow (dome outline)
-    shell.blend = nu::BlendMode::Additive;
-    shell.castShadow = false;
-    scene.draws.push_back(shell);
-    scene.pointLights.push_back({character().position() + nu::Vec3{0.0f, 0.8f, 0.0f}, 5.0f,
-                                 {1.0f, 0.5f, 0.15f}, 3.0f * pulse});
+    const auto centre = active ? character().position() : player_.barrierEndPos;
+    const float fade = active ? 1.0f : player_.barrierFade / 0.35f;
+    const float age = tuning_.abilities.barrier.duration - player_.barrierTimer + (1.0f - fade) * .35f;
+    const float shatter = player_.barrierShattered ? 1.0f - fade : 0.0f;
+    const float radius = 1.48f * glm::smoothstep(-.05f, .26f, age);
+    const float heat = fade * (1.0f + .7f * std::exp(-std::abs(age - .24f) * 24.0f));
+    const auto base = glm::scale(glm::translate(nu::Mat4{1.0f}, centre), nu::Vec3{radius});
+    const auto facing = playerFlatForward();
+    const float yaw = std::atan2(facing.x, facing.z);
+    for (int band = 0; band < 3; ++band) {
+        const float b = static_cast<float>(band);
+        auto orbit = glm::rotate(base, yaw + .65f * std::sin(age + b * 2.1f), nu::Vec3{0, 1, 0});
+        orbit = glm::rotate(orbit, .64f * std::cos(age + b * 2.1f), nu::Vec3{1, 0, 0});
+        for (int arc = 0; arc < 2; ++arc) {
+            const float angle = b * 2.3f + age * (1.3f + b * .27f) + static_cast<float>(arc) * 3.14159f;
+            const auto frame = glm::rotate(orbit, angle, nu::Vec3{0, 0, 1});
+            nu::DrawItem flow;
+            flow.mesh = &currentMesh_;
+            flow.transform = frame;
+            flow.material.baseColor = {1.0f, .26f, .02f, .64f * fade};
+            flow.material.emissive = {3.2f * heat, .48f * heat, .025f * heat, 1.0f};
+            flow.blend = nu::BlendMode::Additive;
+            flow.castShadow = false;
+            scene.draws.push_back(flow);
+            for (int i = 0; i < 5; ++i) {
+                const float f = static_cast<float>(i);
+                auto local = glm::rotate(frame, .44f + f * .46f, nu::Vec3{0, 0, 1});
+                local = glm::translate(local, nu::Vec3{1.0f + shatter * (.5f + .17f * f), 0, .065f * std::sin(f * 4 + b)});
+                local = glm::rotate(local, 1.57f, nu::Vec3{0, 0, 1});
+                local = glm::rotate(local, .55f * std::sin(f + age) + shatter * 6, nu::Vec3{0, 1, 0});
+                nu::DrawItem shard;
+                shard.mesh = &basaltMesh_;
+                shard.transform = glm::scale(local, nu::Vec3{.47f, .16f, .28f} * (1.0f - .15f * std::abs(f - 2)));
+                shard.material.baseColor = {.035f, .021f, .018f, .96f * fade};
+                shard.material.rim = {1.0f, .15f, .01f, .25f * heat};
+                shard.blend = nu::BlendMode::Alpha;
+                shard.castShadow = false;
+                scene.draws.push_back(shard);
+            }
+        }
+    }
+    scene.pointLights.push_back({centre + nu::Vec3{0, .6f, 0}, 4.0f, {1, .38f, .08f}, 2.0f * heat});
 }
 
 void GameApp::drawScorchZones(nu::RenderScene& scene) {
@@ -74,27 +140,22 @@ void GameApp::drawScorchZones(nu::RenderScene& scene) {
 }
 
 void GameApp::drawLavaWaves(nu::RenderScene& scene) {
-    // Graybox (PLAYTEST #16a; the real animation and look are v0.13 / #16b): two flows of
-    // molten rock leave his hands and meet ~2.5 m ahead; from there a crest of rock humps rolls
-    // across the full width, and the path behind it glows and cools.
+    // The two vents are fixed at release even if the player turns or runs away.
     constexpr float kMeet = 2.5f;     // metres from the start where the two flows join
-    constexpr float kHandSide = 0.9f; // each flow starts this far to the side
     constexpr float kSegment = 0.5f;
     const LavaWaveTuning& w = tuning_.abilities.lavaWave;
-    const float time = static_cast<float>(ImGui::GetTime());
-
-    const auto block = [&](const nu::Vec3& at, const nu::Vec3& dir, float width, float length, float height,
-                           float heat, nu::GpuMesh* mesh, float alpha) {
-        const nu::Vec3 side = glm::normalize(glm::cross(dir, nu::Vec3{0.0f, 1.0f, 0.0f}));
+    const auto rock = [&](const nu::Vec3& at, const nu::Vec3& dir, float width, float length, float height,
+                           float heat, float alpha) {
+        const nu::Vec3 side = glm::normalize(glm::cross(nu::Vec3{0, 1, 0}, dir));
         nu::Mat4 basis{1.0f};
         basis[0] = nu::Vec4{side * width, 0.0f};
         basis[1] = nu::Vec4{0.0f, height, 0.0f, 0.0f};
         basis[2] = nu::Vec4{dir * length, 0.0f};
         nu::DrawItem d;
-        d.mesh = mesh;
+        d.mesh = &basaltMesh_;
         d.transform = glm::translate(nu::Mat4{1.0f}, at + nu::Vec3{0.0f, height * 0.5f, 0.0f}) * basis;
-        d.material.baseColor = {0.16f + 0.5f * heat, 0.05f + 0.12f * heat, 0.02f, alpha};
-        d.material.emissive = {3.2f * heat, 0.9f * heat, 0.12f * heat, 1.0f};
+        d.material.baseColor = {0.038f + 0.36f * heat, 0.022f + 0.08f * heat, 0.012f, alpha};
+        d.material.emissive = {2.65f * heat, 0.46f * heat, 0.018f * heat, 1.0f};
         d.material.roughness = 0.9f;
         d.castShadow = false;
         if (alpha < 0.999f) {
@@ -111,6 +172,9 @@ void GameApp::drawLavaWaves(nu::RenderScene& scene) {
             return waveHalfWidth((along + kLavaWaveStart) / std::max(0.5f, w.range), w.startWidth, w.endWidth);
         };
 
+        const auto stream = [&](int i, float along) {
+            return groundAt(glm::mix(wave.vents[i], wave.origin + wave.dir * kMeet, along / kMeet));
+        };
         // The cooling path: each strip glows from when the crest passed it.
         for (float along = 0.0f; along < wave.front; along += kSegment) {
             const float passed = wave.age - along / speed;
@@ -118,16 +182,30 @@ void GameApp::drawLavaWaves(nu::RenderScene& scene) {
             if (heat <= 0.02f) {
                 continue;
             }
-            const float mid = along + kSegment * 0.5f;
+            const float mid = (along + std::min(along + kSegment, wave.front)) * .5f;
+            const float glow = heat * heat * heat;
+            const float fade = std::min(1.0f, heat * 4);
             if (mid < kMeet) { // two narrow flows closing in
-                const float offset = kHandSide * (1.0f - mid / kMeet);
-                for (float s : {-1.0f, 1.0f}) {
-                    const nu::Vec3 at = groundAt(wave.origin + wave.dir * mid + side * (s * offset));
-                    block(at, wave.dir, 0.75f, kSegment * 1.05f, 0.08f, heat, &cubeMesh_, 1.0f);
+                for (int i = 0; i < 2; ++i) {
+                    const auto a = stream(i, along);
+                    const auto b = stream(i, std::min(along + kSegment, wave.front));
+                    const nu::Vec3 delta{b.x - a.x, 0.0f, b.z - a.z};
+                    const float length = glm::length(delta);
+                    const auto dir = length > .001f ? delta / length : wave.dir;
+                    const float waviness = std::sin(mid * 9 + static_cast<float>(i));
+                    rock((a + b) * .5f, dir, .82f + .21f * waviness, length + .45f, .09f, .13f * glow, fade);
+                    rock((a + b) * .5f + side * (.09f * waviness), dir, .33f, length + .36f, .13f, glow, fade);
                 }
             } else {
-                const nu::Vec3 at = groundAt(wave.origin + wave.dir * mid);
-                block(at, wave.dir, 2.0f * halfAt(mid) * 0.9f, kSegment * 1.05f, 0.07f, heat, &cubeMesh_, 1.0f);
+                for (int j = -2; j <= 2; ++j) {
+                    const float f = static_cast<float>(j);
+                    const float jitter = std::sin(mid * 16 + f * 43);
+                    const float offset = halfAt(mid) * (f * .36f + jitter * .09f);
+                    const auto at = groundAt(wave.origin + wave.dir * mid + side * offset);
+                    const auto tilt = glm::normalize(wave.dir + side * jitter);
+                    rock(at, tilt, halfAt(mid) * .73f, .94f, .08f + .03f * jitter,
+                         glow * (.23f + .21f * jitter), fade);
+                }
             }
         }
 
@@ -141,15 +219,17 @@ void GameApp::drawLavaWaves(nu::RenderScene& scene) {
                 float lateral = 0.0f;
                 if (joined) {
                     lateral = (static_cast<float>(k) / static_cast<float>(humps - 1) * 2.0f - 1.0f) * half * 0.85f;
-                } else {
-                    lateral = (k == 0 ? -1.0f : 1.0f) * kHandSide * (1.0f - wave.front / kMeet);
                 }
-                const float wobble = 0.5f + 0.5f * std::sin(time * 13.0f + static_cast<float>(k) * 1.7f + wave.origin.x);
+                const float phase = wave.age * 13.0f + static_cast<float>(k) * 1.7f + wave.origin.x;
+                const float wobble = 0.5f + 0.5f * std::sin(phase);
                 const float rise = std::min(1.0f, wave.age / 0.12f); // erupts out of the ground
                 const float height = (joined ? 1.1f : 0.8f) * (0.75f + 0.45f * wobble) * rise * sink;
-                const nu::Vec3 at = groundAt(wave.origin + wave.dir * wave.front + side * lateral) -
-                                    nu::Vec3{0.0f, 0.15f, 0.0f};
-                block(at, wave.dir, joined ? 1.1f : 0.9f, 0.9f, height, 0.75f + 0.25f * wobble, &taperMesh_, 1.0f);
+                const auto at = joined ? groundAt(wave.origin + wave.dir * wave.front + side * lateral)
+                                       : stream(k, wave.front);
+                rock(at, wave.dir, joined ? 1.23f : .92f, 1.15f, height, .70f, 1.0f);
+                const auto tilt = glm::normalize(wave.dir + side * (wobble - .5f));
+                rock(at + nu::Vec3{0, height * .25f, 0} - wave.dir * .12f, tilt,
+                     .96f, .96f, height * .93f, .01f, 1.0f);
             }
             const nu::Vec3 crest = groundAt(wave.origin + wave.dir * wave.front);
             scene.pointLights.insert(scene.pointLights.begin(),
@@ -208,13 +288,17 @@ void GameApp::drawImpacts(nu::RenderScene& scene) {
     for (const ImpactParticle& p : impactParticles_) {
         const float t = std::clamp(p.age / p.lifetime, 0.0f, 1.0f);
         nu::DrawItem bit;
-        bit.mesh = &projectileMesh_;
+        bit.mesh = p.lava ? &basaltMesh_ : &projectileMesh_;
         bit.transform = glm::translate(nu::Mat4{1.0f}, p.position) *
                         glm::scale(nu::Mat4{1.0f}, nu::Vec3{p.scale * (1.0f - t * 0.6f)});
         if (p.ink) {
             bit.material.baseColor = {0.04f, 0.1f, 0.05f, 1.0f - t * t};
             bit.material.emissive = {0.05f, 0.35f * (1.0f - t), 0.08f, 1.0f};
             bit.material.roughness = 0.2f;
+            bit.blend = nu::BlendMode::Alpha;
+        } else if (p.lava) {
+            bit.material.baseColor = {.48f, .055f, .006f, 1.0f - t * t};
+            bit.material.emissive = {4.0f * (1 - t), .77f * (1 - t), .02f, 1.0f};
             bit.blend = nu::BlendMode::Alpha;
         } else {
             bit.material.baseColor = {1.0f, 0.5f + 0.35f * (1.0f - t), 0.1f, 1.0f - t};

@@ -98,7 +98,7 @@ bool PlayerAnimator::load(nu::Renderer& renderer, const std::filesystem::path& p
         }
     }
     actionMask_ = upperMask_;
-    castHand_ = skeleton.find("hand_l"); // Spell_Simple_Shoot thrusts the left palm
+    hands_ = {skeleton.find("hand_l"), skeleton.find("hand_r")}; // Spell_Simple_Shoot thrusts the left palm
     feet_ = {skeleton.find("foot_l"), skeleton.find("foot_r")};
     return true;
 }
@@ -160,32 +160,32 @@ void PlayerAnimator::trigger(PlayerAction action, const nu::Vec3& direction, flo
     }
     switch (action) {
     case PlayerAction::Cast: {
+        // Shots still fire and flash while a two-handed gesture owns the torso.
+        if (upper_.active && (upper_.action == PlayerAction::LavaWave || upper_.action == PlayerAction::Barrier)) {
+            castFlash_ = 1.0f;
+            return;
+        }
         // Rapid fire restarts from just before the release instead of the full wind-up.
         const bool chaining = upper_.active && upper_.action == PlayerAction::Cast;
         startLayer(upper_, action, clip("cast"), 1.5f, chaining ? 0.22f : 0.1f, false, 1.0f);
         castFlash_ = 1.0f;
         break;
     }
-    case PlayerAction::Slash:
-        startLayer(upper_, action, clip("slash"), 1.35f, 0.0f, false, 1.0f);
+    case PlayerAction::LavaWave:
+        startLayer(upper_, action, clip("lava_wave"), 1.0f, 0.0f, false, 1.0f);
         break;
     case PlayerAction::Barrier:
-        startLayer(upper_, action, clip("barrier"), 1.2f, 0.0f, false, 1.0f);
+        startLayer(upper_, action, clip("barrier"), 1.0f, 0.0f, false, 1.0f);
         break;
     case PlayerAction::Ult:
         startLayer(upper_, action, clip("ult"), 1.1f, 0.0f, false, 1.0f);
         break;
-    case PlayerAction::Reload: {
-        const nu::AnimationClip* c = clip("reload");
-        if (c) {
-            const float speed = duration > 0.05f ? std::clamp(c->duration / duration, 0.5f, 2.5f) : 1.0f;
-            startLayer(upper_, action, c, speed, 0.0f, false, 1.0f);
-        }
+    case PlayerAction::Reload:
+        syncReload(duration, duration);
         break;
-    }
     case PlayerAction::Hit:
         // Flinches never cut an attack short.
-        if (!upper_.active || upper_.action == PlayerAction::Reload || upper_.action == PlayerAction::Hit) {
+        if (!upper_.active || upper_.action == PlayerAction::Hit) {
             startLayer(upper_, action, clip("hit"), 1.2f, 0.0f, false, 0.7f);
         }
         break;
@@ -355,7 +355,7 @@ void PlayerAnimator::update(float dt, const PlayerAnimInput& input) {
         updateLayer(full_, dt);
     }
 
-    // Standing still, the legs join in (a slash with the whole body); running, only the torso.
+    // Standing still, the legs join in (a whole-body sweep); running, only the torso.
     for (size_t j = 0; j < actionMask_.size(); ++j) {
         actionMask_[j] = std::max(upperMask_[j], 1.0f - moveBlend_);
     }
@@ -418,11 +418,46 @@ nu::Vec3 PlayerAnimator::footfallPosition() const {
     return p; // on the ground under the planted foot
 }
 
-nu::Vec3 PlayerAnimator::castHandPosition() const {
-    if (castHand_ >= 0 && static_cast<size_t>(castHand_) < globals_.size()) {
-        return nu::Vec3{modelTransform_ * globals_[static_cast<size_t>(castHand_)][3]};
+float PlayerAnimator::actionPhase(PlayerAction action) const {
+    const auto* c = upper_.player.clip();
+    return upper_.active && upper_.action == action && c && c->duration > 0.0f
+               ? std::clamp(upper_.player.time() / c->duration, 0.0f, 1.0f)
+               : 0.0f;
+}
+
+void PlayerAnimator::syncReload(float remaining, float duration) {
+    if (dead_ || remaining <= 0.0f || duration <= 0.0f) {
+        if (upper_.action == PlayerAction::Reload) {
+            upper_.active = false;
+        }
+        return;
     }
-    return nu::Vec3{modelTransform_[3]} + nu::Vec3{0.0f, 1.1f, 0.0f};
+    // Preserve the sweep / cross even when the last shot starts an automatic reload.
+    // Rejoin the running timer at its actual phase so the impact never replays.
+    if (upper_.active && (upper_.action == PlayerAction::Reload ||
+                          (upper_.action == PlayerAction::Barrier && upper_.player.time() < 0.32f) ||
+                          (upper_.action == PlayerAction::LavaWave && upper_.player.time() < 0.30f))) {
+        return;
+    }
+    if (const auto* c = clip("reload")) {
+        const float phase = std::clamp(1.0f - remaining / duration, 0.0f, 1.0f);
+        startLayer(upper_, PlayerAction::Reload, c, c->duration / duration, phase * c->duration, false, 1.0f);
+    }
+}
+
+std::array<nu::Mat4, 2> PlayerAnimator::palms() const {
+    std::array<nu::Mat4, 2> result;
+    for (size_t i = 0; i < hands_.size(); ++i) {
+        const auto j = static_cast<size_t>(hands_[i]);
+        result[i] = j < globals_.size()
+                        ? glm::translate(modelTransform_ * globals_[j], nu::Vec3{0.0f, 0.12f, 0.0f})
+                        : glm::translate(modelTransform_, nu::Vec3{i == 0 ? 0.6f : -0.6f, 1.1f, 0.0f});
+    }
+    return result;
+}
+
+nu::Vec3 PlayerAnimator::castHandPosition() const {
+    return nu::Vec3{palms()[0][3]};
 }
 
 } // namespace nine

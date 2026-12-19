@@ -8,6 +8,21 @@
 
 namespace nine {
 
+/// One entry per accepted Q. Advance before processing new input at 60 Hz.
+struct WaveWindup {
+    nu::Vec3 dir;
+    bool burns;
+    int ticks = 9;
+
+    [[nodiscard]] bool advance() { return ticks > 0 && --ticks == 0; }
+};
+
+inline constexpr float kReloadImpact = 22.0f / 40.0f; // recoil key in rig_and_export.py
+
+[[nodiscard]] constexpr bool crossedReloadImpact(float before, float after) {
+    return before < kReloadImpact && after >= kReloadImpact;
+}
+
 /// Turns the flat (x, z) direction `from` toward `to` by at most `maxRadians`. Both are taken
 /// flat and normalised; the result is flat and unit length. A zero `to` keeps `from`.
 [[nodiscard]] nu::Vec3 rotateToward(const nu::Vec3& from, const nu::Vec3& to, float maxRadians);

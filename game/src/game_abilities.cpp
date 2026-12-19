@@ -105,11 +105,7 @@ void GameApp::tryFireProjectile() {
     playerAnim_.trigger(PlayerAction::Cast);
     ++player_.shotsInClip;
     if (player_.shotsInClip >= tuning_.player.clipSize) {
-        player_.reloading = true;
-        player_.reloadTimer = currentReloadDuration();
-        player_.shotsInClip = 0;
-        sounds_.play(Sfx::Reload);
-        playerAnim_.trigger(PlayerAction::Reload, nu::Vec3{0.0f}, player_.reloadTimer);
+        tryReload();
     }
 }
 
@@ -127,20 +123,36 @@ void GameApp::tryLavaWave() {
     }
     --player_.waveCharges;
 
+    player_.windups.push_back({playerFlatForward(), ultActive()});
+    playerAnim_.trigger(PlayerAction::LavaWave);
+}
+
+void GameApp::releaseLavaWave(const WaveWindup& cast) {
+    const LavaWaveTuning& w = tuning_.abilities.lavaWave;
     // The wave starts on the ground just in front of him and rolls along his aim; walls,
     // terrace edges and the shore stop it, steps and ramps don't (groundReach).
     LavaWave wave;
-    wave.dir = playerFlatForward();
+    wave.dir = cast.dir;
     const nu::Vec3 feet = character().position() - nu::Vec3{0.0f, kPlayerFootOffset, 0.0f};
     wave.origin = feet + wave.dir * kLavaWaveStart;
     wave.origin.y = terrain_.surfaceHeight(wave.origin);
     wave.reach = groundReach(wave.origin, wave.dir, std::max(0.5f, w.range - kLavaWaveStart));
-    wave.burns = ultActive();
+    wave.burns = cast.burns;
+    const auto palms = playerAnim_.palms();
+    // The pose is from tick nine. Account for this tick's movement before locking the vents.
+    const auto step = feet - nu::Vec3{playerAnim_.modelTransform()[3]};
+    const auto side = glm::cross(wave.dir, nu::Vec3{0.0f, 1.0f, 0.0f});
+    for (size_t i = 0; i < palms.size(); ++i) {
+        auto& vent = wave.vents[i];
+        vent = playerAnim_.ready() ? nu::Vec3{palms[i][3]} + step
+                                    : wave.origin + side * (i == 0 ? -0.7f : 0.7f);
+        vent.y = terrain_.surfaceHeight(vent);
+        burstLava(vent, wave.dir);
+    }
     wave.nextMark = 1.0f;
     lavaWaves_.push_back(wave);
 
     sounds_.playAt(Sfx::LavaWave, wave.origin + wave.dir * 1.5f + nu::Vec3{0.0f, 0.5f, 0.0f});
-    playerAnim_.trigger(PlayerAction::Slash); // until the hands-to-the-ground animation (v0.13, #16b)
     NU_GAME_INFO("Lava wave: rolls {:.1f} m ({} of {} charges left)", wave.reach, player_.waveCharges,
                  waveMaxCharges());
 }
@@ -169,6 +181,7 @@ void GameApp::updateLavaWaves(float dt) {
             p.velocity = nu::Vec3{0.0f, 3.0f + 2.0f * (unit(rng_) + 1.0f), 0.0f} + wave.dir * (2.0f + unit(rng_)) +
                          side * unit(rng_);
             p.lifetime = 0.45f + 0.2f * unit(rng_);
+            p.lava = i % 2 == 0;
             p.scale = 0.07f + 0.03f * unit(rng_);
             impactParticles_.push_back(p);
         }
@@ -398,6 +411,8 @@ void GameApp::tryBarrier() {
     if (player_.barrierCooldown > 0.0f || barrierActive()) {
         return;
     }
+    player_.barrierShattered = false;
+    player_.barrierFade = 0.0f;
     player_.barrierCooldown = tuning_.abilities.barrier.cooldown;
     player_.barrierTimer = tuning_.abilities.barrier.duration;
     player_.barrierHp = run_.maxHp * tuning_.abilities.barrier.absorbFraction;
@@ -426,11 +441,13 @@ void GameApp::tryReload() {
     player_.reloading = true;
     player_.reloadTimer = currentReloadDuration();
     player_.shotsInClip = 0;
-    sounds_.play(Sfx::Reload);
-    playerAnim_.trigger(PlayerAction::Reload, nu::Vec3{0.0f}, player_.reloadTimer);
+    player_.reloadDuration = player_.reloadTimer;
+    sounds_.play(player_.reloadDuration < 1.0f ? Sfx::ReloadFast : Sfx::Reload);
 }
 
 void GameApp::onBarrierExpired() {
+    player_.barrierEndPos = character().position();
+    player_.barrierFade = 0.35f;
     if (hasSkill(SkillFlag::BarrierReload)) {
         player_.reloading = false;
         player_.reloadTimer = 0.0f;
@@ -493,6 +510,8 @@ void GameApp::runDevAbilityPlan(float dt) {
             devSteer_ = it->ability == "dashleft" ? -1.0f : it->ability == "dashright" ? 1.0f : 0.0f;
         } else if (it->ability == "barrier") {
             tryBarrier();
+        } else if (it->ability == "reload") {
+            tryReload();
         } else if (it->ability == "ult") {
             tryUltimate();
         } else if (it->ability == "shot") {
@@ -513,6 +532,13 @@ void GameApp::runDevAbilityPlan(float dt) {
 }
 
 void GameApp::updateCombat(float dt) {
+    player_.barrierFade = std::max(0.0f, player_.barrierFade - dt);
+    for (auto& cast : player_.windups) {
+        if (cast.advance()) {
+            releaseLavaWave(cast);
+        }
+    }
+    std::erase_if(player_.windups, [](const WaveWindup& cast) { return cast.ticks == 0; });
     if (player_.fireCooldown > 0.0f) {
         player_.fireCooldown = std::max(0.0f, player_.fireCooldown - dt);
     }

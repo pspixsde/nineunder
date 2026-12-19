@@ -151,18 +151,17 @@ blender -b assets/source/character/chr_scoriath/chr_scoriath_model.blend \
 
 It needs `UAL1_Standard.glb` / `UAL2_Standard.glb` extracted to
 `assets/source/character/quaternius_ual/ual1|ual2/`. `--sheets` renders a contact sheet per
-clip for review.
+clip for review. Use `--hands-sheets DIR` to render only the three two-handed actions.
 
 | Clip id | UAL source | Used for |
 |---------|-----------|----------|
 | `idle` | Idle_Loop | standing |
 | `run_fwd` | Jog_Fwd_Loop (6.52 m/s at 1×, plants at 0.11 / 0.57; v0.13.0: 6.97, 0.11 / 0.61) | run; reversed for backpedalling |
-| `sprint` | Sprint_Loop | spare |
 | `cast` | Spell_Simple_Shoot | fireball, left-palm thrust (upper body) |
-| `slash` | Melee_Hook + Melee_Hook_Rec | ember slash |
+| `lava_wave` | hand-keyed | Q, sweep at 0.15 s |
 | `dash_fwd` | Shield_Dash | dash, played at 1.6× facing the dash direction |
-| `barrier` | Sword_Block | barrier |
-| `reload` | Consume | reload (upper body) |
+| `barrier` | hand-keyed | crossed forearms on activation |
+| `reload` | hand-keyed | both palms recoil at 55% of the reload timer |
 | `hit` / `hit_heavy` | Hit_Chest / Hit_Knockback | flinch |
 | `death` | Death01 | death |
 | `wake` | LayToIdle | intro get-up (`PlayerAction::Wake`) |

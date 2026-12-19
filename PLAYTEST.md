@@ -25,13 +25,7 @@ phase · **XL** split before starting.
 
 > One line: the first thing to do when you sit down next time.
 
-- Play `v0.13.1` (version on the main menu) as one Arena I run and judge Scoriath built from
-  your mold (#10): does he look good now, from the usual camera and up close in the intro?
-  Run the hand checks in the `v0.13.1` session log (and the `v0.13.0` ones for the heavy
-  movement, which is unchanged). Say which Tripo plan made the mold, so its license row in
-  `assets/THIRD_PARTY.md` can be settled. Put anything new in the Inbox (the glow is a few
-  numbers at the top of `build_from_mold.py`). Then tick `v0.13.0` and `v0.13.1`
-  **Approved**; next is `v0.14.0` (reload, shield and Q animations on this body).
+- Play one Arena I run on `v0.14.0`. Check the three moves below, add issues to Inbox and tick Approved when satisfied. Next up is `v0.15.0` (Imp and Hellhound models).
 
 ---
 
@@ -98,7 +92,7 @@ fixed, and save/load (#22) while a run is one arena long.
 | `v0.12.0` | Progression | #17, #18, #19 | L | ✅ | [x] |
 | `v0.13.0` | Scoriath, reforged | #10 | L | ✅ | [ ] |
 | `v0.13.1` | Scoriath from the mold *(patch)* | #10 (model not good enough) | M | ✅ | [ ] |
-| `v0.14.0` | Scoriath's hands | #9, #12, #16b | M–L | ⬜ | [ ] |
+| `v0.14.0` | Scoriath's hands | #9, #12, #16b | M–L | ✅ | [ ] |
 | `v0.15.0` | Creatures of the Pit | Imp + Hellhound models (#7) | L | ⬜ | [ ] |
 | `v0.16.0` | Music and the gate | #14, #23 | M–L | ⬜ | [ ] |
 | `v0.17.0` | Arena II | Q3 | L | ⬜ | [ ] |
@@ -287,7 +281,7 @@ plays every existing clip without arms cutting through his body.
 with the v0.13.0 body and generated a mold (Tripo) from the reference. The patch keeps its
 shape and rebuilds its surface and rig (`build_from_mold.py`); no new systems.
 
-### `v0.14.0` — Scoriath's hands · M–L · ⬜
+### `v0.14.0` — Scoriath's hands · M–L · ✅ shipped 2026-12-19
 
 **Goal:** the three moves he does most read in a real fight.
 
@@ -387,6 +381,28 @@ None open. Answered 2026-12-14:
 ---
 
 ## Session log
+
+### 2026-12-19 — `v0.14.0` Scoriath's hands
+
+- #9. Both hands rise, recoil together and throw flame and molten droplets. Separate pressure,
+  impact and finish cues replace the metallic reload. The ultimate uses a shorter pressure cue.
+- #12. E crosses the forearms and raises a spherical barrier of lava currents and basalt shards.
+  The shield protects immediately, flares on impact and either scatters or cools as it ends.
+- #16b. Q spends a charge and fixes aim on press. Nine simulation ticks later (0.15 s) it
+  launches from the current position. The two eruptions stay on the ground as he moves away.
+- Checked by the agent in the dev build. Blender exported 12 clips, one skin, 25,993 triangles
+  and a height of 2.30 m. All 55 test cases passed. Scripted Arena I fights with live Imps
+  covered reload, incoming spit, E, Q, movement, dash, Twin Flow and the ultimate. Reviewed
+  a 68-damage Q hit and two releases from Q presses five ticks apart. See
+  the new poses and combat frames in `docs/screenshots/v0.14.0/`. No Vulkan validation errors
+  appeared in the captures. All four reload files decoded without clipping.
+- **Not yet checked by hand**
+  - Hold fire while moving. Check both reload speeds, sound balance and the timing of the jolt.
+  - Raise E while surrounded. Check sight lines, the crossed wrists and the difference between
+    a shield broken by damage and one that times out.
+  - Sweep Q through a charging Hellhound, then try it on stairs and ramps. Check the delay,
+    the two streams, and how the move feels with two quick Twin Flow casts.
+  - The earlier Tripo license question for the body is still open.
 
 ### 2026-12-16 — `v0.13.1` Cast from the mold
 

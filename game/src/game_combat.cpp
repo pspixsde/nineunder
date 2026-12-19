@@ -113,8 +113,12 @@ void GameApp::hitPlayer(float amount, const nu::Vec3& hitPos, int source) {
             NU_GAME_INFO("Returning Fire: {} bit the barrier, burning and staggered", arch.name);
         }
     }
+    const nu::Vec3 delta = hitPos - character().position();
+    const auto normal = glm::dot(delta, delta) > 0.001f ? glm::normalize(delta) : playerFlatForward();
+    burstLava(character().position() + normal * 1.4f, normal);
     player_.barrierHp -= amount;
     if (player_.barrierHp <= 0.0f) {
+        player_.barrierShattered = true;
         player_.barrierHp = 0.0f;
         player_.barrierTimer = 0.0f;
         sounds_.play(Sfx::BarrierBreak);
@@ -486,7 +490,7 @@ void GameApp::updateVfx(float dt) {
 
     for (ImpactParticle& p : impactParticles_) {
         p.age += dt;
-        p.velocity.y -= (p.ink ? 11.0f : 6.0f) * dt; // embers float a little, ink drops
+        p.velocity.y -= (p.lava ? 18.0f : p.ink ? 11.0f : 6.0f) * dt; // embers float a little, ink drops
         p.velocity *= std::max(0.0f, 1.0f - 1.8f * dt);
         p.position += p.velocity * dt;
     }

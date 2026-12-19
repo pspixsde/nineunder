@@ -103,7 +103,7 @@ void GameApp::onInit() {
     // `--autofire secs` holds Fire that long in play (scripted impact checks); `--aidebug 1`
     // draws enemy paths and AI states; `--wave N` starts at wave N; `--autoability
     // q@1.5,dash@3,dashleft@5` uses abilities at those seconds into play (dashleft / dashright
-    // steer the dash as if A / D were held; also barrier, ult; walk / walkturn walk 1.6 s straight
+    // steer the dash as if A / D were held; also barrier, ult, reload; walk / walkturn walk 1.6 s straight
     // or curving; shot takes a screenshot at that play time next to `--screenshot`, which itself
     // fires later and quits); `--level N` starts at level N;
     // `--skills id,id` owns those skill tree nodes.
@@ -231,6 +231,8 @@ void GameApp::onShutdown() {
     if (navOverlayMesh_.indexCount > 0) {
         renderer().meshes().destroy(navOverlayMesh_);
     }
+    renderer().meshes().destroy(basaltMesh_);
+    renderer().meshes().destroy(currentMesh_);
     renderer().meshes().destroy(flutedMesh_);
     renderer().meshes().destroy(cubeMesh_);
     renderer().meshes().destroy(cylinderMesh_);
@@ -260,6 +262,7 @@ void GameApp::buildArenaOne() {
     cylinderMesh_ = factory.createCylinder(0.5f, 0.5f, 1.0f, 16);
     taperMesh_ = factory.createCylinder(0.5f, 0.2f, 1.0f, 12);
     bowlMesh_ = factory.createCylinder(0.25f, 0.5f, 1.0f, 14);
+    createLavaMeshes(factory);
     flutedMesh_ = createFlutedColumn(factory);
     playerMesh_ = factory.createCapsule(0.4f, 0.5f, 10);
     impMesh_ = factory.createCapsule(0.35f, 0.45f, 10);
@@ -786,6 +789,7 @@ void GameApp::killPlayer() {
     }
     closeSkillTree();
     run_.hp = 0.0f;
+    player_.windups.clear();
     sounds_.play(Sfx::PlayerDeath);
     playerAnim_.trigger(PlayerAction::Death);
     screen_ = AppScreen::Death;

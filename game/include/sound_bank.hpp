@@ -25,6 +25,8 @@ enum class Sfx : std::uint8_t {
     BarrierNova,
     UltStart,
     Reload,
+    ReloadFast,
+    ReloadImpact,
     ReloadDone,
     EmptyClick,
     Step,

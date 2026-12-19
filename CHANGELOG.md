@@ -6,6 +6,19 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.14.0] — 2026-12-19 — "Scoriath's hands"
+
+### Changed
+
+- Scoriath raises both hands to reload. Flame and lava burst from his palms on recoil,
+  with new pressure, impact and completion sounds at normal and ultimate speed (#9).
+- E crosses his forearms and wraps him in orbiting basalt and lava. Protection still starts
+  immediately in all directions. Hits flare, broken shields scatter and expired shields cool (#12).
+- Q now takes **0.15 seconds** to launch. Aim and charge use are locked on press. The wave
+  starts from Scoriath's position at release, with two eruptions under his hands converging
+  into a rocky crest. Range, damage, travel speed and recharge are unchanged (#16b).
+- Dev builds accept `reload@time` in `--autoability` after firing.
+
 ## [0.13.1] — 2026-12-16 — "Cast from the mold"
 
 ### Changed

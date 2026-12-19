@@ -13,7 +13,7 @@
 namespace nine {
 
 /// One-off moves the player model acts out on top of locomotion.
-enum class PlayerAction : std::uint8_t { Cast, Slash, Dash, Barrier, Ult, Reload, Hit, Death, Wake };
+enum class PlayerAction : std::uint8_t { Cast, LavaWave, Dash, Barrier, Ult, Reload, Hit, Death, Wake };
 
 struct PlayerAnimInput {
     nu::Vec3 position{0.0f}; ///< Character capsule centre (velocity comes from its change).
@@ -34,8 +34,7 @@ public:
 
     /// Back to idle facing `input.aimForward` at `input.position`, actions cleared, pose ready.
     void reset(const PlayerAnimInput& input);
-    /// `direction`: world direction for Dash (he lunges that way); `duration`: seconds the move
-    /// should last (Reload), 0 = the clip's own pace; for Wake, seconds he stays down first.
+    /// Direction and duration drive the dash. For Wake, duration is the initial hold.
     void trigger(PlayerAction action, const nu::Vec3& direction = nu::Vec3{0.0f}, float duration = 0.0f);
     void update(float dt, const PlayerAnimInput& input);
 
@@ -45,7 +44,11 @@ public:
     void appendDraws(std::vector<nu::DrawItem>& draws, const nu::Vec4& rim, const nu::Vec3& emissive,
                      float emberScale = 1.0f) const;
     [[nodiscard]] nu::Mat4 modelTransform() const { return modelTransform_; }
-    /// World position of the casting (right) hand.
+    /// World transforms at the centres of the claws, left then right.
+    [[nodiscard]] std::array<nu::Mat4, 2> palms() const;
+    [[nodiscard]] float actionPhase(PlayerAction action) const;
+    void syncReload(float remaining, float duration);
+    /// World position of the casting (left) hand.
     [[nodiscard]] nu::Vec3 castHandPosition() const;
     /// 1 right after a cast, fading out: drives the hand flash.
     [[nodiscard]] float castFlash() const { return castFlash_; }
@@ -80,7 +83,7 @@ private:
     const nu::AnimationClip* runFwd_ = nullptr;
     std::vector<float> upperMask_; ///< 1 upper body, 0 legs/hips (per joint).
     std::vector<float> actionMask_; ///< upperMask_ with the legs joining in when standing still.
-    int castHand_ = -1;
+    std::array<int, 2> hands_{-1, -1};
     std::array<int, 2> feet_{-1, -1}; ///< foot_l, foot_r
     std::vector<std::pair<int, float>> spineTwist_; ///< (joint, share of the counter-twist)
 

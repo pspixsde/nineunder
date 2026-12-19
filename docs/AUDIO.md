@@ -39,8 +39,9 @@ Fallback = what plays if the event's own files are removed (a pitch-shifted othe
 | `barrier_break` | barrier broken (soft when it just expires) | player | — | ElevenLabs |
 | `barrier_nova` | Major 2 nova | player | `fireball_hit` ×0.78 | ElevenLabs |
 | `ult_start` | Space | player | — | ElevenLabs |
-| `reload` | reload starts (auto or R) | player | — | ElevenLabs |
-| `reload_done` | reload finished | player | — | CC0 (Kenney) |
+| `reload` / `reload_fast` | reload starts (auto or R) | player | - | Synthesized pressure |
+| `reload_impact` | both palms recoil at 55% | player | - | Kenney Impact Sounds + synth |
+| `reload_done` | reload finished | player | - | Synthesized fire |
 | `empty_click` | LMB pressed while reloading | player | — | CC0 (Kenney) |
 | `step_heavy` (6) | each foot plant of his run (v0.13.0) | player | `step_ash` ×0.85 | Own mix (`step_ash` + `impact_stone` + synth) |
 | `step_ash` (10) | source for `step_heavy`; the `step_ink` placeholder | — | — | CC0 (Kenney) |
@@ -94,8 +95,8 @@ down ×0.82/0.88/0.78) + `impactSoft_heavy_000/002/004` (×0.9, −7 dB) + the E
 
 Full packs (with `License.txt`) are in `assets/source/audio/kenney/<pack>/`:
 
-- **RPG Audio** → `footstep00–09` = `step_ash_01..10`, `metalClick` = `empty_click`,
-  `metalLatch` = `reload_done`
+- **RPG Audio** → `footstep00–09` = `step_ash_01..10`, `metalClick` = `empty_click`
+- **Recharge** cues are rebuilt with `python assets/source/audio/reload_mix.py` (numpy and ffmpeg).
 - **Interface Sounds** → `click_001` was `ui_click` (replaced in v0.7.1: too muted)
 - **Menu sounds (v0.7.1)** — `assets/source/audio/ui_sounds_mix.py` (numpy + ffmpeg):
   `ui_hover_01..03` = Impact `impactMining_000..002` ×0.72, 160 ms (stone chip);
@@ -151,7 +152,7 @@ there to get another take. MP3 → OGG (Vorbis q5), leading silence trimmed on o
 | `barrier_break` | 1.2 s | Hollow smoky whump collapsing, scattering dying embers |
 | `barrier_nova` | 1.5 s | Explosive blast of fire and smoke, deep boom with a roaring flame rush |
 | `ult_start` | 2.5 s | Monstrous demon roar rising out of roaring flames, deep guttural growl |
-| `reload` | 1.5 s | Coals scooped and shaken in an iron censer, rattling embers and metal clinks |
+| `reload` (retired in v0.14) | 1.5 s | Coals scooped and shaken in an iron censer, rattling embers and metal clinks |
 | `step_ink` | 0.5 s | Single footstep in thick sticky tar, slow wet squelch |
 | `player_hurt` | 0.6 s | Gruff man's short pained grunt through clenched teeth |
 | `player_death` | 2.5 s | Man's long dying groan, slowly fading to silence |

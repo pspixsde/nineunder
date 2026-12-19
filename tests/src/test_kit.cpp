@@ -111,3 +111,27 @@ TEST_CASE("stat model: hits to kill with the shipped tuning.json") {
         CHECK(static_cast<float>(t.player.clipSize) * d >= hound.maxHp);
     }
 }
+
+TEST_CASE("Lava Wave releases each Twin Flow cast after nine independent ticks") {
+    nine::WaveWindup first{{1, 0, 0}, false};
+    for (int i = 0; i < 3; ++i) {
+        CHECK_FALSE(first.advance());
+    }
+    nine::WaveWindup second{{0, 0, -1}, true};
+    for (int i = 1; i <= 10; ++i) {
+        CHECK(first.advance() == (i == 6));
+        CHECK(second.advance() == (i == 9));
+    }
+    CHECK(first.dir.x == 1.0f);
+    CHECK(second.dir.z == -1.0f);
+    CHECK_FALSE(first.burns);
+    CHECK(second.burns);
+}
+
+TEST_CASE("Reload recoil crosses once even with a skipped frame or interrupted clip") {
+    CHECK_FALSE(nine::crossedReloadImpact(.25f, .54f));
+    CHECK(nine::crossedReloadImpact(.54f, .55f));
+    CHECK(nine::crossedReloadImpact(.52f, .58f));
+    CHECK_FALSE(nine::crossedReloadImpact(.55f, .58f));
+    CHECK_FALSE(nine::crossedReloadImpact(.54f, 0.0f));
+}

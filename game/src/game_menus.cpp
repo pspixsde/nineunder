@@ -205,9 +205,8 @@ ui::HudModel GameApp::buildHudModel() {
     m.clipSize = tuning_.player.clipSize;
     m.shotsLeft = tuning_.player.clipSize - player_.shotsInClip;
     m.reloading = player_.reloading;
-    m.reloadProgress = player_.reloading
-                           ? 1.0f - std::clamp(player_.reloadTimer / currentReloadDuration(), 0.0f, 1.0f)
-                           : 0.0f;
+    const float duration = std::max(0.001f, player_.reloadDuration);
+    m.reloadProgress = player_.reloading ? 1.0f - std::clamp(player_.reloadTimer / duration, 0.0f, 1.0f) : 0.0f;
 
     const auto icon = [&](size_t i, ui::AbilitySlot& slot) {
         if (abilityIcons_[i].descriptor) {

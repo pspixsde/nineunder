@@ -13,7 +13,7 @@ Needs the UAL glTF files (CC0) extracted to assets/source/character/quaternius_u
   its pelvis height matches his) and baking at the source 30 fps. Only the pelvis keeps a
   translation channel, so the clips stay in place (the engine has no root motion).
 * The upper arms are spread outward a few degrees so the slim mannequin's swing clears his bulk.
-* `ult` is hand-keyed (a roar); every other clip comes from UAL.
+* The roar, reload, barrier and lava wave are keyed on the fitted rig.
 * The body is skinned with automatic (bone heat) weights; hard parts (horns, claws, shards,
   teeth) are separate mesh islands and are weighted rigidly to their nearest bone.
 * Then each vertex keeps only the bones of its own limb plus the torso next to it (bone heat on
@@ -54,10 +54,7 @@ CLIPS = [
     ("jog", ["Jog_Fwd_Loop"], True),
     ("sprint", ["Sprint_Loop"], True),
     ("cast", ["Spell_Simple_Shoot"], False),
-    ("slash", ["Melee_Hook", "Melee_Hook_Rec"], False),
     ("dash_fwd", ["Shield_Dash"], False),
-    ("barrier", ["Sword_Block"], False),
-    ("reload", ["Consume"], False),
     ("hit", ["Hit_Chest"], False),
     ("hit_heavy", ["Hit_Knockback"], False),
     ("death", ["Death01"], False),
@@ -327,7 +324,77 @@ def make_ult(rig, idle: bpy.types.Action) -> bpy.types.Action:
 
 
 # ---------------------------------------------------------------------------------------------
-# Measuring
+# Hand-keyed two-handed actions
+
+
+# Frame, spine pitch, upper arm, forearm and claw directions in rig space (+X left, -Y forward).
+# Mirror the left arm. Stagger the wrists in depth at the cross to clear the thick gauntlets.
+HAND_KEYS = {
+    "reload": (40, [
+        (6, 12, (.6, .2, -1), (.3, -.9, -.6), (.3, -1, -.4)),
+        (14, -4, (.8, -.3, -.7), (.2, -.55, 1), (.3, -.95, .65)),
+        (21, 4, (.7, -.4, -.8), (.1, -.8, 1), (.12, -1, .6)),
+        (22, -9, (1, -.28, -.35), (.25, -.45, 1), (.4, -.8, 1)),
+        (25, -12, (1, -.1, -.2), (.4, -.2, 1), (.5, -.6, 1)),
+        (30, -4, (1, -.1, -.6), (.35, -.65, .9), (.45, -1, .46)),
+        (36, 7, (.55, 0, -1), (.1, -1, -.4), (.15, -1, -.7))]),
+    "barrier": (26, [
+        (3, 5, (.5, -.35, -1), (-.4, -1, -.2), (-.6, -1, -.3)),
+        (7, 10, (-.5, -.94, -1.42), (-1, -.48, .57), (-1, -.08, .68)),
+        (9, 14, (-.6, -.92, -1.5), (-1, -.44, .64), (-1, 0, .8)),
+        (16, 10, (-.5, -.94, -1.42), (-1, -.48, .57), (-1, -.08, .68)),
+        (21, 4, (.2, -.6, -1), (-.4, -1, .08), (-.3, -1, -.12))]),
+    "lava_wave": (23, [
+        (2, 14, (.6, .6, -1), (.5, .15, -1), (.3, -.2, -1)),
+        (4, 33, (.55, .28, -1), (.3, -.42, -1), (.12, -.3, -1)),
+        (6, 39, (.24, -.8, -1), (-.1, -1, -.7), (-.3, -1, -.8)),
+        (9, 26, (-.18, -1, -.3), (-.38, -1, .1), (-.42, -1, -.15)),
+        (12, 17, (-.06, -1, -.12), (-.26, -1, .16), (-.24, -1, .05)),
+        (17, 10, (.55, -.65, -1), (.15, -1, -.65), (.12, -.6, -1))]),
+}
+
+
+def make_hands(rig, idle, name):
+    end, keys = HAND_KEYS[name]
+    act = idle.copy()
+    act.name = name
+    rig.animation_data.action = act
+    bpy.context.scene.frame_set(0)
+    bones = rig.pose.bones
+    rest = {n: bones[n].rotation_quaternion.copy() for n in ULT_BONES}
+    for fc in act.fcurves:
+        acting = fc.data_path.split('"')[1] in rest
+        for kp in list(reversed(fc.keyframe_points)):
+            if kp.co.x > end or (acting and kp.co.x > 0):
+                fc.keyframe_points.remove(kp)
+    previous = rest.copy()
+    for frame, pitch, upper, lower, hand in keys + [(end, 0, None, None, None)]:
+        for n in rest:
+            bones[n].rotation_quaternion = rest[n]
+        bpy.context.view_layer.update()
+        if upper:
+            for n, share in (("spine_01", .35), ("spine_02", .35), ("spine_03", .3), ("Head", -.5)):
+                rotate_about_head(bones[n], X, pitch * share)
+                bpy.context.view_layer.update()
+            for side, sign in (("l", 1), ("r", -1)):
+                for part, (x, y, z) in zip(("upperarm", "lowerarm", "hand"), (upper, lower, hand)):
+                    pb = bones[part + "_" + side]
+                    if name == "barrier" and 7 <= frame <= 16 and part == "lowerarm":
+                        y -= sign * .34
+                    delta = pb.vector.rotation_difference(Vector((sign * x, y, z)))
+                    rotate_about_head(pb, delta.axis, math.degrees(delta.angle))
+                    bpy.context.view_layer.update()
+                    if name == "reload" and part == "lowerarm" and 14 <= frame <= 30:
+                        rotate_about_head(pb, pb.vector.normalized(), sign * 78)
+                    bpy.context.view_layer.update()
+        for n in rest:
+            pb = bones[n]
+            if pb.rotation_quaternion.dot(previous[n]) < 0:
+                pb.rotation_quaternion.negate()
+            previous[n] = pb.rotation_quaternion.copy()
+            pb.keyframe_insert("rotation_quaternion", frame=frame)
+    rig.animation_data.action = None
+    return act
 
 
 def ground_speed(rig, action: bpy.types.Action) -> tuple[float, list[float]]:
@@ -626,6 +693,9 @@ def main() -> None:
         spread_arms(rig, act)
     clips["ult"] = make_ult(rig, clips["idle"])
 
+    for name in HAND_KEYS:
+        clips[name] = make_hands(rig, clips["idle"], name)
+
     measured = {c: ground_speed(rig, clips[c]) for c in ("jog", "sprint")}
     speeds = {c: m[0] for c, m in measured.items()}
     print(f"ground speed (m/s at 1x): {speeds}")
@@ -638,6 +708,8 @@ def main() -> None:
 
     skin(mesh_ob, rig)
     set_material_strength(mesh_ob)
+    if "--hands-sheets" in a:
+        render_sheets(rig, {n: clips[n] for n in HAND_KEYS}, Path(a[a.index("--hands-sheets") + 1]), 10)
     if "--sheets" in a:
         render_sheets(rig, clips, Path(a[a.index("--sheets") + 1]))
     bpy.data.objects.remove(src, do_unlink=True)

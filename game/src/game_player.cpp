@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cmath>
 
 namespace nine {
 namespace {
@@ -38,13 +39,42 @@ PlayerAnimInput GameApp::playerAnimInput() {
     in.position = character().position();
     // In the intro he lies facing the gate however the camera drifts.
     in.aimForward = screen_ == AppScreen::Intro ? nu::Vec3{0.0f, 0.0f, -1.0f} : playerFlatForward();
+    if (!player_.windups.empty()) {
+        in.aimForward = player_.windups.front().dir;
+    }
     in.dashing = dashActive();
     in.dashDir = player_.dashDir;
     return in;
 }
 
 void GameApp::updatePlayerAnimation(float dt) {
+    playerAnim_.syncReload(player_.reloadTimer, player_.reloadDuration);
+    const float before = playerAnim_.actionPhase(PlayerAction::Reload);
     playerAnim_.update(dt, playerAnimInput());
+    if (player_.reloading && crossedReloadImpact(before, playerAnim_.actionPhase(PlayerAction::Reload))) {
+        sounds_.play(Sfx::ReloadImpact);
+        for (const auto& palm : playerAnim_.palms()) {
+            burstLava(nu::Vec3{palm[3]}, nu::Vec3{palm[1]});
+        }
+    }
+}
+
+void GameApp::burstLava(const nu::Vec3& at, const nu::Vec3& direction) {
+    if (impactFlashes_.size() >= 6) {
+        impactFlashes_.erase(impactFlashes_.begin());
+    }
+    impactFlashes_.push_back({at, {1.0f, 0.32f, 0.055f}, 3.2f, 9.0f, 0.0f, 0.22f});
+    for (int i = 0; i < 24 && impactParticles_.size() < 400; ++i) {
+        const float a = static_cast<float>(i) * 2.4f;
+        const float spread = 0.35f + static_cast<float>(i % 7) * 0.38f;
+        ImpactParticle p;
+        p.position = at;
+        p.lava = i % 3 != 0;
+        p.velocity = direction * 1.5f + nu::Vec3{spread * std::cos(a), 5.2f - spread, spread * std::sin(a)};
+        p.scale = 0.045f + 0.018f * static_cast<float>(i % 5);
+        p.lifetime = 0.38f + 0.04f * static_cast<float>(i % 7);
+        impactParticles_.push_back(p);
+    }
 }
 
 void GameApp::drawPlayer(nu::RenderScene& scene) {
@@ -71,6 +101,31 @@ void GameApp::drawPlayer(nu::RenderScene& scene) {
     }
     playerAnim_.appendDraws(scene.draws, rim, emissive, emberScale());
 
+    const float phase = playerAnim_.actionPhase(PlayerAction::Reload);
+    if (phase > 0.0f) {
+        const float heat = std::clamp(std::min(phase / kReloadImpact, (0.8f - phase) * 4.0f), 0.0f, 1.0f);
+        for (const auto& palm : playerAnim_.palms()) {
+            const nu::Vec3 at{palm[3]};
+            scene.pointLights.push_back({at, 1.55f, {1.0f, 0.28f, 0.04f}, 5.0f * heat});
+            const float burst = std::clamp(1.0f - std::abs(phase - .58f) * 6.0f, 0.0f, 1.0f);
+            for (int i = 0; i < 7 && heat > .2f; ++i) {
+                const float f = static_cast<float>(i);
+                const float a = f * 2.4f + phase * 7;
+                const float size = heat * (.12f + burst * .52f) * (.8f + .3f * std::sin(f * 9 + phase * 52));
+                const auto offset = nu::Vec3{std::cos(a), 0, std::sin(a)} * (.02f * f);
+                nu::DrawItem flame;
+                flame.mesh = &taperMesh_;
+                flame.transform = glm::translate(nu::Mat4{1}, at + offset + nu::Vec3{0, size * .5f, 0});
+                flame.transform = glm::scale(flame.transform, nu::Vec3{.12f * heat, size, .12f * heat});
+                flame.transform[1] += nu::Vec4{offset * (burst + .4f), 0};
+                flame.material.baseColor = {1, .14f, .01f, heat * .76f};
+                flame.material.emissive = {3.8f, .45f + .4f * burst, .015f, 1};
+                flame.blend = nu::BlendMode::Additive;
+                flame.castShadow = false;
+                scene.draws.push_back(flame);
+            }
+        }
+    }
     // A coal held in the casting hand; it flares on every cast.
     const float flash = playerAnim_.castFlash();
     scene.pointLights.push_back(

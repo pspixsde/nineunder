@@ -5,6 +5,7 @@
 #include "arena_terrain.hpp"
 #include "enemy.hpp"
 #include "map_data.hpp"
+#include "kit_math.hpp"
 #include "navigation.hpp"
 #include "player_animator.hpp"
 #include "player_body.hpp"
@@ -110,6 +111,7 @@ struct ImpactParticle {
     float lifetime = 0.5f;
     float scale = 0.08f;
     bool ink = false;
+    bool lava = false;
 };
 
 /// A scorch mark or ink splat left on the surface a shot hit; fades out.
@@ -138,6 +140,7 @@ struct ImpactFlash {
 struct LavaWave {
     nu::Vec3 origin{};              ///< On the ground in front of him.
     nu::Vec3 dir{0.0f, 0.0f, 1.0f}; ///< Flat.
+    std::array<nu::Vec3, 2> vents{}; ///< Palm positions projected to the terrain at release.
     float front = 0.0f;             ///< Metres the crest has rolled.
     float reach = 0.0f;             ///< Where it stops (range, or a wall / the shore).
     float age = 0.0f;
@@ -160,14 +163,19 @@ struct PlayerCombat {
     int shotsInClip = 0;
     float fireCooldown = 0.0f;
     float reloadTimer = 0.0f;
+    float reloadDuration = 0.0f; ///< Snapshot at start, even if the ultimate ends mid-reload.
     bool reloading = false;
 
     float meleeCooldown = 0.0f; ///< Lava wave: until the next charge.
+    std::vector<WaveWindup> windups;
     int waveCharges = 1;        ///< Lava wave charges ready (Twin Flow holds more than one).
     float dashCooldown = 0.0f;
     float barrierCooldown = 0.0f;
     float barrierTimer = 0.0f;
     float barrierHp = 0.0f;
+    float barrierFade = 0.0f;
+    bool barrierShattered = false;
+    nu::Vec3 barrierEndPos{};
     float ultCooldown = 0.0f;
     float ultTimer = 0.0f;
     float dashSpeedTimer = 0.0f;
@@ -204,6 +212,7 @@ protected:
 
 private:
     void buildArenaOne();
+    void createLavaMeshes(nu::MeshFactory& factory);
     /// Everything that follows the map's terrain: surface, ground meshes, colliders, objects
     /// snapped onto the surface, prop colliders, navigation grid. On play entry / editor exit.
     void rebuildWorld();
@@ -329,6 +338,8 @@ private:
     void pickEnemyRoamTarget(Enemy& imp);
     void tryFireProjectile();
     void tryLavaWave();
+    void releaseLavaWave(const WaveWindup& cast);
+    void burstLava(const nu::Vec3& at, const nu::Vec3& direction);
     void updateLavaWaves(float dt);
     void drawLavaWaves(nu::RenderScene& scene);
     /// The enemy can't attack for `seconds`: a wind-up is cancelled, a lunge cut short. True if
@@ -442,6 +453,8 @@ private:
     MapObjectKind editorPlaceKind_ = MapObjectKind::Imp;
 
     ArenaMeshes arenaMeshes_{};
+    nu::GpuMesh basaltMesh_{};
+    nu::GpuMesh currentMesh_{};
     nu::GpuMesh flutedMesh_{};
     nu::GpuMesh cubeMesh_{};
     nu::GpuMesh cylinderMesh_{};

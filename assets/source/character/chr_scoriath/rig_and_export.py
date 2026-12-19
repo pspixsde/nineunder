@@ -145,13 +145,14 @@ def target_bones() -> dict[str, tuple[Vector, Vector]]:
     return b
 
 
-def build_rig(src: bpy.types.Object) -> bpy.types.Object:
+def build_rig(src: bpy.types.Object, placement=None, rigid_hands=None) -> bpy.types.Object:
     rig = src.copy()
     rig.data = src.data.copy()
     rig.name = rig.data.name = "scoriath_rig"
     rig.animation_data_clear()
     bpy.context.scene.collection.objects.link(rig)
-    placement = target_bones()
+    if placement is None:
+        placement = target_bones()
     bpy.ops.object.select_all(action="DESELECT")
     bpy.context.view_layer.objects.active = rig
     rig.select_set(True)
@@ -171,7 +172,8 @@ def build_rig(src: bpy.types.Object) -> bpy.types.Object:
         eb.head, eb.tail = head.copy(), tail.copy()
         eb.align_roll(q @ old_z)
     bpy.ops.object.mode_set(mode="OBJECT")
-    rigid_hands = json.loads((HERE / "skeleton.json").read_text()).get("rigid_hands", False)
+    if rigid_hands is None:
+        rigid_hands = json.loads((HERE / "skeleton.json").read_text()).get("rigid_hands", False)
     fingers = tuple(f"{f}_" for f in (*body.FINGER_NAMES, "thumb"))
     for bone in rig.data.bones:
         bone.use_deform = (bone.name != "root" and "_leaf" not in bone.name
@@ -465,8 +467,9 @@ def nearest_bone(rig, p: Vector) -> str:
     return best
 
 
-def skin(mesh_ob: bpy.types.Object, rig: bpy.types.Object) -> None:
-    mesh_ob.vertex_groups.clear()
+def skin(mesh_ob: bpy.types.Object, rig: bpy.types.Object, rigid_bone=None, cleanup=None) -> None:
+    if rigid_bone is None:
+        mesh_ob.vertex_groups.clear()
     # Triangulate first (tangents need tris / quads) and drop anything degenerate.
     bm = bmesh.new()
     bm.from_mesh(mesh_ob.data)
@@ -492,10 +495,17 @@ def skin(mesh_ob: bpy.types.Object, rig: bpy.types.Object) -> None:
     bpy.ops.object.mode_set(mode="OBJECT")
     parts_ob = next(o for o in bpy.context.selected_objects if o != mesh_ob)
 
+    if rigid_bone:
+        mesh_ob.vertex_groups.clear()
+        tags = {v.index: parts_ob.vertex_groups[v.groups[0].group].name for v in parts_ob.data.vertices}
+        parts_ob.vertex_groups.clear()
     # Rigid parts: one bone per island (by its centroid; the head takes anything above the neck).
     for island in mesh_islands(parts_ob.data):
         c = sum((parts_ob.data.vertices[i].co for i in island), Vector()) / len(island)
-        bone = "Head" if c.z > rig.data.bones["neck_01"].head_local.z + 0.05 and abs(c.x) < 0.45 else nearest_bone(rig, c)
+        if rigid_bone:
+            bone = rigid_bone(tags[island[0]], c)
+        else:
+            bone = "Head" if c.z > rig.data.bones["neck_01"].head_local.z + 0.05 and abs(c.x) < 0.45 else nearest_bone(rig, c)
         vg = parts_ob.vertex_groups.get(bone) or parts_ob.vertex_groups.new(name=bone)
         vg.add(island, 1.0, "REPLACE")
 
@@ -511,7 +521,7 @@ def skin(mesh_ob: bpy.types.Object, rig: bpy.types.Object) -> None:
     bpy.context.view_layer.objects.active = mesh_ob
     bpy.ops.object.join()
 
-    keep_own_limb(mesh_ob)
+    (cleanup or keep_own_limb)(mesh_ob)
     bpy.ops.object.vertex_group_limit_total(group_select_mode="ALL", limit=4)
     bpy.ops.object.vertex_group_normalize_all(lock_active=False)
     unweighted = sum(1 for v in mesh_ob.data.vertices if not any(g.weight > 1e-4 for g in v.groups))
@@ -602,7 +612,7 @@ def set_material_strength(mesh_ob) -> None:
                 node.inputs["Emission Strength"].default_value = EMISSIVE_STRENGTH
 
 
-def export(rig, mesh_ob, actions: dict[str, bpy.types.Action]) -> None:
+def export(rig, mesh_ob, actions: dict[str, bpy.types.Action], out=OUT) -> None:
     keep = set(actions.values())
     for a in list(bpy.data.actions):
         if a not in keep:
@@ -621,14 +631,14 @@ def export(rig, mesh_ob, actions: dict[str, bpy.types.Action]) -> None:
     rig.select_set(True)
     mesh_ob.select_set(True)
     bpy.context.view_layer.objects.active = rig
-    OUT.parent.mkdir(parents=True, exist_ok=True)
+    out.parent.mkdir(parents=True, exist_ok=True)
     bpy.ops.export_scene.gltf(
-        filepath=str(OUT), export_format="GLB", use_selection=True,
+        filepath=str(out), export_format="GLB", use_selection=True,
         export_animations=True, export_animation_mode="ACTIONS", export_force_sampling=True,
         export_skins=True, export_all_influences=False, export_def_bones=False,
         export_yup=True, export_tangents=True, export_materials="EXPORT", export_morph=False,
         export_anim_single_armature=True, export_reset_pose_bones=True)
-    print(f"exported {OUT}")
+    print(f"exported {out}")
 
 
 def check(expected: list[str]) -> None:
@@ -723,4 +733,5 @@ def main() -> None:
         bpy.ops.wm.save_as_mainfile(filepath=str(HERE / "chr_scoriath_rigged.blend"), relative_remap=True)
 
 
-main()
+if __name__ == "__main__":
+    main()

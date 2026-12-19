@@ -7,7 +7,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
-- Imp and Hellhound body models and textures for review in Blender. In-game enemies still use their placeholder meshes.
+- Skinned Imp and Hellhound models with nine animations each. The Hellhound drops onto its hind legs and stiffens its tail when its lunge direction locks.
 
 ## [0.14.0] — 2026-12-19 — "Scoriath's hands"
 

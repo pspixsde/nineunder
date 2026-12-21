@@ -296,6 +296,13 @@ ArenaGreybox buildArenaOneGreybox(nu::MeshFactory& meshes, nu::PhysicsWorld& phy
     const float pathLen = wallZ - island.pathMin.y;
     arena.draws.push_back(box(cube, {0.0f, -0.25f, (wallZ + island.pathMin.y) * 0.5f}, 0.0f,
                               {island.pathMax.x * 2.0f + 0.4f, 0.5f, pathLen + 1.0f}, {0.12f, 0.11f, 0.12f}));
+    {
+        // The floor he walks on: from inside the arena (it overlaps the ground mesh, so there is
+        // no seam under the gate) to past the ink fall. Its top is the walking surface, y = 0.
+        const float from = wallZ + 0.8f;
+        const float to = island.pathMin.y - 1.0f;
+        phys.addBox({island.pathMax.x + 0.7f, 0.5f, (from - to) * 0.5f}, {0.0f, -0.5f, (from + to) * 0.5f}, true);
+    }
     phys.surface = Surface::Invisible; // the path's edges and its end hold him in, nothing else
     for (int side = -1; side <= 1; side += 2) {
         const float x = static_cast<float>(side) * (island.pathMax.x + 0.35f);

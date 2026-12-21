@@ -136,6 +136,9 @@ void GameApp::onInit() {
             camera().update();
         }
     }
+    if (argValue("--probe")) {
+        probeGround();
+    }
     if (const auto fire = argValue("--autofire")) {
         devAutoFire_ = std::strtof(fire->c_str(), nullptr);
     }
@@ -344,6 +347,72 @@ void GameApp::bakeNavGrid() {
     nav_ = nine::bakeNavGrid(terrain_, navObstacles_, lo, hi,
                              [&island](nu::Vec2 p) { return island.walkable(p, 0.8f, false); });
     NU_GAME_INFO("Nav grid baked: {} x {} cells, {} walkable", nav_.width, nav_.depth, nav_.walkableCount());
+}
+
+void GameApp::probeGround() {
+    constexpr float kStep = 0.25f;
+    constexpr float kFromAbove = 14.0f;
+    constexpr float kTolerance = 0.12f; // ramps and stairs collide along the nosings, not the treads
+    nu::Vec2 lo;
+    nu::Vec2 hi;
+    arena_.island.bounds(lo, hi);
+    lo.y = std::min(lo.y, arena_.island.pathMin.y);
+    int samples = 0;
+    int holes = 0;
+    int low = 0;
+    for (float z = lo.y; z <= hi.y; z += kStep) {
+        for (float x = lo.x; x <= hi.x; x += kStep) {
+            const nu::Vec2 p{x, z};
+            if (!arena_.island.walkable(p, 0.05f, true)) {
+                continue;
+            }
+            ++samples;
+            const float expected = terrain_.surfaceHeight(p);
+            // Start just above the surface, so a wall top or a lintel overhead is not the "ground".
+            auto hit = physics().raycast({x, expected + 0.6f, z}, {0.0f, -1.0f, 0.0f}, kFromAbove, blocksShots);
+            if (!hit) { // a basin rim slopes across the 0.4 m band: the ray began under it
+                hit = physics().raycast({x, expected + 2.5f, z}, {0.0f, -1.0f, 0.0f}, kFromAbove, blocksShots);
+            }
+            if (!hit) {
+                if (++holes <= 12) {
+                    NU_LOG_WARN("probe: hole at ({:.2f}, {:.2f})", x, z);
+                }
+            } else if (hit->position.y < expected - kTolerance) {
+                if (++low <= 12) {
+                    NU_LOG_WARN("probe: ground at ({:.2f}, {:.2f}) is {:.2f}, expected {:.2f}", x, z, hit->position.y,
+                                expected);
+                }
+            }
+        }
+    }
+    NU_GAME_INFO("probe: {} samples, {} holes, {} lower than the surface height", samples, holes, low);
+
+    // Containment: from just inside the edge, something must stop him within 3 m of it, at his
+    // waist and from the highest terrace. The path behind the gate is checked the same way.
+    int leaks = 0;
+    const auto outward = [&](const nu::Vec2& from, const nu::Vec2& dir, bool terraces = false) {
+        for (const float y : {1.0f, terraces ? 4.6f : 1.8f}) {
+            if (!physics().raycast({from.x, y, from.y}, {dir.x, 0.0f, dir.y}, 4.0f) && ++leaks <= 12) {
+                NU_LOG_WARN("probe: nothing holds him in at ({:.2f}, {:.2f}), height {:.1f}", from.x, from.y, y);
+            }
+        }
+    };
+    const IslandShape& island = arena_.island;
+    for (size_t i = 0; i < island.outline.size(); ++i) {
+        const nu::Vec2 a = island.outline[i];
+        const nu::Vec2 b = island.outline[(i + 1) % island.outline.size()];
+        const nu::Vec2 mid = (a + b) * 0.5f;
+        const nu::Vec2 out = glm::normalize(mid - island.center);
+        if (std::abs(mid.x) > island.pathMax.x + 0.5f || mid.y > 0.0f) {
+            outward(mid - out, out, true);
+        }
+    }
+    for (float z = island.pathMin.y + 0.3f; z < island.wallZ - 1.5f; z += 0.5f) {
+        outward({0.0f, z}, {1.0f, 0.0f});
+        outward({0.0f, z}, {-1.0f, 0.0f});
+    }
+    outward({0.0f, island.pathMin.y + 1.0f}, {0.0f, -1.0f});
+    NU_GAME_INFO("probe: {} leaks around the edge", leaks);
 }
 
 SceneryMeshes GameApp::sceneryMeshes() const {
@@ -845,8 +914,13 @@ void GameApp::updateNextLevelTrigger() {
         // Safety net: never strand the player under the island.
         character().setPosition(spawnPosition());
     }
-    if (exitOpen() && flatDistance(character().position(), arenaMap_.nextLevelPoint) <= kNextLevelRadius) {
-        NU_GAME_INFO("Reached next-level marker Ã¢â‚¬â€ returning to main menu");
+    // The marker, or anywhere past it on the path: hugging the side must not miss the exit.
+    const nu::Vec3 at = character().position();
+    const IslandShape& island = arena_.island;
+    const bool pastMarker = at.z <= arenaMap_.nextLevelPoint.z && at.z < island.wallZ &&
+                            std::abs(at.x) <= island.pathMax.x + 1.0f;
+    if (exitOpen() && (pastMarker || flatDistance(at, arenaMap_.nextLevelPoint) <= kNextLevelRadius)) {
+        NU_GAME_INFO("Reached next-level marker, returning to main menu");
         enterMainMenu();
     }
 }

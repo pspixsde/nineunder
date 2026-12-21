@@ -223,6 +223,9 @@ private:
     void snapMapToTerrain();
     void rebuildMapCollisions();
     void bakeNavGrid();
+    /// `--probe 1` (dev): casts down over everything walkable and logs holes and steps that do
+    /// not match the surface height the game uses.
+    void probeGround();
     /// Enemies: move by `delta` (x, z) where the nav grid allows, sliding along walls; feet on the surface.
     void moveEnemy(Enemy& enemy, const nu::Vec3& delta);
     // Enemy navigation (game_enemy_ai.cpp)
@@ -557,6 +560,7 @@ private:
     float devWalkTimer_ = 0.0f; ///< `walk` / `walkturn` items: seconds of scripted walking left.
     float devWalkTurn_ = 0.0f;  ///< Radians per second the scripted walk curves (walkturn).
     nu::Vec3 devWalkDir_{0.0f};
+    bool devWalkLog_ = false; ///< `exitwalk`: log the position twice a second.
     ImGuiID uiHoveredId_ = 0;
     float uiHoverCooldown_ = 0.0f;
     bool uiBackPlayed_ = false;   ///< fire waits until LMB is released (the click that skipped)

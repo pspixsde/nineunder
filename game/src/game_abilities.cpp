@@ -481,7 +481,7 @@ void GameApp::triggerBarrierNova() {
 }
 
 void GameApp::runDevAbilityPlan(float dt) {
-    if (devAbilityPlan_.empty()) {
+    if (devAbilityPlan_.empty() && devWalkTimer_ <= 0.0f) {
         return;
     }
     devPlayTime_ += dt;
@@ -490,7 +490,13 @@ void GameApp::runDevAbilityPlan(float dt) {
     }
     // Scripted walking (checks the heavy-body lean, turns and footfalls without a hand on the keys).
     if (devWalkTimer_ > 0.0f && !dashActive()) {
+        const float before = devWalkTimer_;
         devWalkTimer_ -= dt;
+        if (devWalkLog_ && std::floor(before * 2.0f) != std::floor(devWalkTimer_ * 2.0f)) {
+            const nu::Vec3 p = character().position();
+            NU_GAME_INFO("walk: at ({:.2f}, {:.2f}, {:.2f}) {}", p.x, p.y - kPlayerFootOffset, p.z,
+                         character().onGround() ? "on ground" : "in the air");
+        }
         const float c = std::cos(devWalkTurn_ * dt);
         const float s = std::sin(devWalkTurn_ * dt);
         devWalkDir_ = nu::Vec3{devWalkDir_.x * c - devWalkDir_.z * s, 0.0f, devWalkDir_.x * s + devWalkDir_.z * c};
@@ -526,7 +532,14 @@ void GameApp::runDevAbilityPlan(float dt) {
             }
         } else if (it->ability == "walk" || it->ability == "walkturn") {
             devWalkTimer_ = 1.6f;
+            devWalkLog_ = false;
             devWalkTurn_ = it->ability == "walkturn" ? 1.6f : 0.0f; // ~90 deg a second
+            devWalkDir_ = playerFlatForward();
+        } else if (it->ability == "exitwalk") {
+            // Straight ahead for up to 8 s, logging where he is: the walk through the gate.
+            devWalkTimer_ = 8.0f;
+            devWalkLog_ = true;
+            devWalkTurn_ = 0.0f;
             devWalkDir_ = playerFlatForward();
         }
         it = devAbilityPlan_.erase(it);

@@ -57,7 +57,7 @@ constexpr float kIslandRz = kIslandRadiusZ;
     const float land = 0.22f * smooth(0.0f, 1.2f, d) + 1.6f * smooth(2.0f, 26.0f, d) * (0.35f + 0.65f * n) +
                        0.35f * (wave(p.x * 2.3f, p.y * 2.3f, 4.0f) - 0.5f) * smooth(0.5f, 3.0f, d) + 0.018f * d;
     const float bank = -0.65f * smooth(0.0f, 2.5f, d) - 0.9f * smooth(2.0f, 12.0f, d) - 0.01f * d;
-    const float cliff = 0.1f - 9.0f * smooth(1.0f, 7.0f, d);
+    const float cliff = -0.3f - 9.0f * smooth(1.0f, 7.0f, d); // under the path floor, not through it
     float h = land + (bank - land) * south;
     return h + (cliff - h) * north;
 }

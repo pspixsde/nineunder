@@ -106,6 +106,13 @@ void Renderer::init(SDL_Window* window, uint32_t width, uint32_t height) {
     shaders_.init(&device_);
     meshFactory_ = std::make_unique<MeshFactory>(device_);
 
+    VkPhysicalDeviceProperties props{};
+    vkGetPhysicalDeviceProperties(device_.physicalDevice(), &props);
+    const VkSampleCountFlags counts = props.limits.framebufferColorSampleCounts & props.limits.framebufferDepthSampleCounts;
+    sceneSamples_ = (counts & VK_SAMPLE_COUNT_4_BIT) ? VK_SAMPLE_COUNT_4_BIT
+                    : (counts & VK_SAMPLE_COUNT_2_BIT) ? VK_SAMPLE_COUNT_2_BIT
+                                                       : VK_SAMPLE_COUNT_1_BIT;
+
     createTargets();
     createFrameResources();
     createSwapchainSync();
@@ -117,7 +124,8 @@ void Renderer::init(SDL_Window* window, uint32_t width, uint32_t height) {
     }
     createPipelines();
     ready_ = true;
-    NU_LOG_INFO("Renderer initialized (HDR + bloom + {}x{} shadow map)", kShadowMapSize, kShadowMapSize);
+    NU_LOG_INFO("Renderer initialized (HDR + bloom + AO, {}x MSAA, {}x{} shadow map)", static_cast<int>(sceneSamples_),
+                kShadowMapSize, kShadowMapSize);
 }
 
 void Renderer::waitIdle() {
@@ -158,11 +166,16 @@ void Renderer::createDepth() {
     destroyDepth();
     const VkExtent2D ext = swapchain_.extent();
     depthImage_ = device_.createImage({ext.width, ext.height, 1}, VK_FORMAT_D32_SFLOAT,
-                                      VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT, VK_IMAGE_ASPECT_DEPTH_BIT);
+                                      VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT, VK_IMAGE_ASPECT_DEPTH_BIT, 1,
+                                      sceneSamples_);
+    depthResolved_ = device_.createImage({ext.width, ext.height, 1}, VK_FORMAT_D32_SFLOAT,
+                                         VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT,
+                                         VK_IMAGE_ASPECT_DEPTH_BIT);
 }
 
 void Renderer::destroyDepth() {
     device_.destroyImage(depthImage_);
+    device_.destroyImage(depthResolved_);
 }
 
 void Renderer::createTargets() {
@@ -171,6 +184,11 @@ void Renderer::createTargets() {
     const VkExtent2D ext = swapchain_.extent();
     constexpr VkImageUsageFlags kUsage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT;
     hdrImage_ = device_.createImage({ext.width, ext.height, 1}, kHdrFormat, kUsage);
+    hdrMsaaImage_ = device_.createImage({ext.width, ext.height, 1}, kHdrFormat, VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT,
+                                        VK_IMAGE_ASPECT_COLOR_BIT, 1, sceneSamples_);
+    for (AllocatedImage& image : aoImages_) {
+        image = device_.createImage({std::max(1u, ext.width / 2), std::max(1u, ext.height / 2), 1}, kAoFormat, kUsage);
+    }
     for (int i = 0; i < kBloomLevels; ++i) {
         const uint32_t w = std::max(1u, ext.width >> (i + 1));
         const uint32_t h = std::max(1u, ext.height >> (i + 1));
@@ -181,6 +199,10 @@ void Renderer::createTargets() {
 void Renderer::destroyTargets() {
     destroyDepth();
     device_.destroyImage(hdrImage_);
+    device_.destroyImage(hdrMsaaImage_);
+    for (auto& image : aoImages_) {
+        device_.destroyImage(image);
+    }
     for (auto& image : bloomImages_) {
         device_.destroyImage(image);
     }
@@ -348,6 +370,10 @@ void Renderer::createMaterialResources() {
     samplerInfo.addressModeV = VK_SAMPLER_ADDRESS_MODE_REPEAT;
     samplerInfo.addressModeW = VK_SAMPLER_ADDRESS_MODE_REPEAT;
     samplerInfo.maxLod = 16.0f;
+    VkPhysicalDeviceProperties props{};
+    vkGetPhysicalDeviceProperties(device_.physicalDevice(), &props);
+    samplerInfo.anisotropyEnable = VK_TRUE; // the ground is seen at a grazing angle
+    samplerInfo.maxAnisotropy = std::min(16.0f, props.limits.maxSamplerAnisotropy);
     vkCreateSampler(device_.device(), &samplerInfo, nullptr, &materialSampler_);
 
     defaultWhite_ = makeSolidTexture(device_, 255, 255, 255, 255);
@@ -481,8 +507,8 @@ void Renderer::createPostResources() {
     samplerInfo.addressModeW = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
     vkCreateSampler(device_.device(), &samplerInfo, nullptr, &postSampler_);
 
-    std::array<VkDescriptorSetLayoutBinding, 2> bindings{};
-    for (uint32_t i = 0; i < 2; ++i) {
+    std::array<VkDescriptorSetLayoutBinding, 3> bindings{};
+    for (uint32_t i = 0; i < 3; ++i) {
         bindings[i].binding = i;
         bindings[i].descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
         bindings[i].descriptorCount = 1;
@@ -493,8 +519,8 @@ void Renderer::createPostResources() {
     layoutInfo.pBindings = bindings.data();
     vkCreateDescriptorSetLayout(device_.device(), &layoutInfo, nullptr, &postSetLayout_);
 
-    constexpr uint32_t kSetCount = kBloomLevels * 2 + 1;
-    VkDescriptorPoolSize poolSize{VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, kSetCount * 2};
+    constexpr uint32_t kSetCount = kBloomLevels * 2 + 3;
+    VkDescriptorPoolSize poolSize{VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, kSetCount * 3};
     VkDescriptorPoolCreateInfo poolInfo{VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO};
     poolInfo.maxSets = kSetCount;
     poolInfo.poolSizeCount = 1;
@@ -515,7 +541,8 @@ void Renderer::createPostResources() {
         bloomDownSets_[static_cast<size_t>(i)] = sets[static_cast<size_t>(i)];
         bloomUpSets_[static_cast<size_t>(i)] = sets[static_cast<size_t>(kBloomLevels + i)];
     }
-    compositeSet_ = sets[kSetCount - 1];
+    compositeSet_ = sets[kBloomLevels * 2];
+    aoSets_ = {sets[kBloomLevels * 2 + 1], sets[kBloomLevels * 2 + 2]};
 
     VkPushConstantRange push{VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof(PostPush)};
     VkPipelineLayoutCreateInfo pipelineLayoutInfo{VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO};
@@ -530,13 +557,14 @@ void Renderer::createPostResources() {
 
 void Renderer::writePostDescriptors() {
     // Unused second bindings point at the default white texture so every descriptor stays valid.
-    const auto write = [this](VkDescriptorSet set, VkImageView source, VkImageView bloom) {
-        std::array<VkDescriptorImageInfo, 2> infos{{
+    const auto write = [this](VkDescriptorSet set, VkImageView source, VkImageView bloom, VkImageView third) {
+        std::array<VkDescriptorImageInfo, 3> infos{{
             {postSampler_, source, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL},
             {postSampler_, bloom, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL},
+            {postSampler_, third, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL},
         }};
-        std::array<VkWriteDescriptorSet, 2> writes{};
-        for (uint32_t i = 0; i < 2; ++i) {
+        std::array<VkWriteDescriptorSet, 3> writes{};
+        for (uint32_t i = 0; i < 3; ++i) {
             writes[i].sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
             writes[i].dstSet = set;
             writes[i].dstBinding = i;
@@ -544,16 +572,18 @@ void Renderer::writePostDescriptors() {
             writes[i].descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
             writes[i].pImageInfo = &infos[i];
         }
-        vkUpdateDescriptorSets(device_.device(), 2, writes.data(), 0, nullptr);
+        vkUpdateDescriptorSets(device_.device(), 3, writes.data(), 0, nullptr);
     };
 
     const VkImageView white = defaultWhite_.view;
     for (size_t i = 0; i < bloomImages_.size(); ++i) {
-        write(bloomDownSets_[i], i == 0 ? hdrImage_.view : bloomImages_[i - 1].view, white);
+        write(bloomDownSets_[i], i == 0 ? hdrImage_.view : bloomImages_[i - 1].view, white, white);
         const size_t upSource = std::min(i + 1, bloomImages_.size() - 1);
-        write(bloomUpSets_[i], bloomImages_[upSource].view, white);
+        write(bloomUpSets_[i], bloomImages_[upSource].view, white, white);
     }
-    write(compositeSet_, hdrImage_.view, bloomImages_[0].view);
+    write(compositeSet_, hdrImage_.view, bloomImages_[0].view, aoImages_[1].view);
+    write(aoSets_[0], depthResolved_.view, white, white);
+    write(aoSets_[1], aoImages_[0].view, depthResolved_.view, white);
 }
 
 void Renderer::destroyPostResources() {
@@ -596,8 +626,10 @@ bool Renderer::ensureShaders() {
     bloomDownModule_ = load("bloom_down.frag.spv");
     bloomUpModule_ = load("bloom_up.frag.spv");
     compositeModule_ = load("composite.frag.spv");
+    aoModule_ = load("ao.frag.spv");
+    aoBlurModule_ = load("ao_blur.frag.spv");
     return vertModule_ && fragModule_ && shadowVertModule_ && skinnedVertModule_ && skinnedShadowVertModule_ &&
-           postVertModule_ && bloomDownModule_ && bloomUpModule_ && compositeModule_;
+           postVertModule_ && bloomDownModule_ && bloomUpModule_ && compositeModule_ && aoModule_ && aoBlurModule_;
 }
 
 namespace {
@@ -726,6 +758,7 @@ VkPipeline Renderer::createMeshPipeline(BlendMode mode, bool skinned) {
     PipelineBase base;
     base.setColorFormat(kHdrFormat);
     base.rendering.depthAttachmentFormat = depthImage_.format;
+    base.msaa.rasterizationSamples = sceneSamples_;
     base.depth.depthTestEnable = VK_TRUE;
     base.depth.depthCompareOp = VK_COMPARE_OP_LESS;
     base.depth.depthWriteEnable = mode == BlendMode::Opaque ? VK_TRUE : VK_FALSE;
@@ -812,12 +845,15 @@ void Renderer::createPipelines() {
     bloomDownPipeline_ = createFullscreenPipeline(bloomDownModule_, kHdrFormat, false);
     bloomUpPipeline_ = createFullscreenPipeline(bloomUpModule_, kHdrFormat, true);
     compositePipeline_ = createFullscreenPipeline(compositeModule_, swapchain_.format(), false);
+    aoPipeline_ = createFullscreenPipeline(aoModule_, kAoFormat, false);
+    aoBlurPipeline_ = createFullscreenPipeline(aoBlurModule_, kAoFormat, false);
 }
 
 void Renderer::destroyPipelines() {
     for (VkPipeline* pipeline : {&pipeline_, &alphaPipeline_, &additivePipeline_, &shadowPipeline_, &skinnedPipeline_,
                                  &skinnedAlphaPipeline_, &skinnedAdditivePipeline_, &skinnedShadowPipeline_,
-                                 &bloomDownPipeline_, &bloomUpPipeline_, &compositePipeline_}) {
+                                 &bloomDownPipeline_, &bloomUpPipeline_, &compositePipeline_, &aoPipeline_,
+                                 &aoBlurPipeline_}) {
         if (*pipeline) {
             vkDestroyPipeline(device_.device(), *pipeline, nullptr);
             *pipeline = VK_NULL_HANDLE;
@@ -903,6 +939,9 @@ void Renderer::drawScene(const Camera& camera, const RenderScene& scene) {
     constants.ambientGround = Vec4{scene.ambientGroundColor, 0.0f};
     constants.shadowParams = Vec4{1.0f / static_cast<float>(kShadowMapSize), scene.shadow.depthBias,
                                   scene.shadow.normalOffset, 0.0f};
+    constants.fillDir = Vec4{glm::normalize(scene.fillDir), 0.0f};
+    constants.fillColor = Vec4{scene.fillColor, 0.0f};
+    constants.skyGlow = Vec4{scene.skyGlow, scene.skyClouds};
     for (size_t i = 0; i < lightCount; ++i) {
         const PointLight& light = scene.pointLights[i];
         constants.pointLights[i].posRadius = Vec4{light.position, std::max(light.radius, 0.01f)};
@@ -913,6 +952,7 @@ void Renderer::drawScene(const Camera& camera, const RenderScene& scene) {
 
     recordShadowPass(frame.cmd, scene);
     recordMainPass(frame.cmd, camera, scene);
+    recordAo(frame.cmd, camera, scene);
     recordBloom(frame.cmd, scene.post);
     recordComposite(frame.cmd, scene);
 }
@@ -1013,7 +1053,17 @@ void Renderer::recordShadowPass(VkCommandBuffer cmd, const RenderScene& scene) {
 }
 
 void Renderer::recordMainPass(VkCommandBuffer cmd, const Camera& camera, const RenderScene& scene) {
+    const bool msaa = sceneSamples_ != VK_SAMPLE_COUNT_1_BIT;
     toColorTarget(cmd, hdrImage_.image);
+    if (msaa) {
+        toColorTarget(cmd, hdrMsaaImage_.image);
+    }
+    transitionImage(cmd, depthResolved_.image, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL,
+                    VK_IMAGE_ASPECT_DEPTH_BIT, VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT, 0,
+                    VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT | VK_PIPELINE_STAGE_2_EARLY_FRAGMENT_TESTS_BIT |
+                        VK_PIPELINE_STAGE_2_LATE_FRAGMENT_TESTS_BIT,
+                    VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT | VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT |
+                        VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_READ_BIT);
     transitionImage(cmd, depthImage_.image, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL,
                     VK_IMAGE_ASPECT_DEPTH_BIT, VK_PIPELINE_STAGE_2_LATE_FRAGMENT_TESTS_BIT, 0,
                     VK_PIPELINE_STAGE_2_EARLY_FRAGMENT_TESTS_BIT | VK_PIPELINE_STAGE_2_LATE_FRAGMENT_TESTS_BIT,
@@ -1021,18 +1071,29 @@ void Renderer::recordMainPass(VkCommandBuffer cmd, const Camera& camera, const R
 
     const VkExtent2D extent = extent2d(hdrImage_);
     VkRenderingAttachmentInfo colorAttachment{VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO};
-    colorAttachment.imageView = hdrImage_.view;
+    colorAttachment.imageView = msaa ? hdrMsaaImage_.view : hdrImage_.view;
     colorAttachment.imageLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
     colorAttachment.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
-    colorAttachment.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
+    colorAttachment.storeOp = msaa ? VK_ATTACHMENT_STORE_OP_DONT_CARE : VK_ATTACHMENT_STORE_OP_STORE;
+    if (msaa) {
+        colorAttachment.resolveMode = VK_RESOLVE_MODE_AVERAGE_BIT;
+        colorAttachment.resolveImageView = hdrImage_.view;
+        colorAttachment.resolveImageLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
+    }
     colorAttachment.clearValue.color = {
         {scene.clearColor.r, scene.clearColor.g, scene.clearColor.b, scene.clearColor.a}};
 
     VkRenderingAttachmentInfo depthAttachment{VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO};
-    depthAttachment.imageView = depthImage_.view;
+    // Without MSAA the scene draws straight into the depth the AO pass reads.
+    depthAttachment.imageView = msaa ? depthImage_.view : depthResolved_.view;
     depthAttachment.imageLayout = VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL;
     depthAttachment.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
-    depthAttachment.storeOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
+    depthAttachment.storeOp = msaa ? VK_ATTACHMENT_STORE_OP_DONT_CARE : VK_ATTACHMENT_STORE_OP_STORE;
+    if (msaa) {
+        depthAttachment.resolveMode = VK_RESOLVE_MODE_SAMPLE_ZERO_BIT;
+        depthAttachment.resolveImageView = depthResolved_.view;
+        depthAttachment.resolveImageLayout = VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL;
+    }
     depthAttachment.clearValue.depthStencil = {1.0f, 0};
 
     VkRenderingInfo rendering{VK_STRUCTURE_TYPE_RENDERING_INFO};
@@ -1109,6 +1170,34 @@ void Renderer::recordMainPass(VkCommandBuffer cmd, const Camera& camera, const R
 
     vkCmdEndRendering(cmd);
     colorToSampled(cmd, hdrImage_.image);
+    // Resolves count as colour-attachment writes, whatever the aspect.
+    transitionImage(cmd, depthResolved_.image, VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL,
+                    VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, VK_IMAGE_ASPECT_DEPTH_BIT,
+                    VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT | VK_PIPELINE_STAGE_2_LATE_FRAGMENT_TESTS_BIT,
+                    VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT | VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT,
+                    VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
+}
+
+void Renderer::recordAo(VkCommandBuffer cmd, const Camera& camera, const RenderScene& scene) {
+    const bool enabled = scene.post.aoIntensity > 0.0f;
+    const Mat4& proj = camera.projection();
+    for (size_t i = 0; i < aoImages_.size(); ++i) {
+        const AllocatedImage& target = aoImages_[i];
+        toColorTarget(cmd, target.image);
+        const VkClearColorValue white{{1.0f, 1.0f, 1.0f, 1.0f}}; // off: the composite reads "unoccluded"
+        beginColorPass(cmd, target.view, extent2d(target), VK_ATTACHMENT_LOAD_OP_CLEAR, white);
+        if (enabled) {
+            vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, i == 0 ? aoPipeline_ : aoBlurPipeline_);
+            vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, postLayout_, 0, 1, &aoSets_[i], 0, nullptr);
+            PostPush push;
+            push.p0 = Vec4{1.0f / proj[0][0], 1.0f / proj[1][1], scene.post.aoRadius, scene.post.aoIntensity};
+            push.p1 = Vec4{proj[2][2], proj[3][2], std::abs(proj[1][1]) * 0.5f, scene.fogDensity + scene.fogHeightDensity * 0.5f};
+            vkCmdPushConstants(cmd, postLayout_, VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof(push), &push);
+            vkCmdDraw(cmd, 3, 1, 0, 0);
+        }
+        vkCmdEndRendering(cmd);
+        colorToSampled(cmd, target.image);
+    }
 }
 
 void Renderer::recordBloom(VkCommandBuffer cmd, const PostSettings& post) {

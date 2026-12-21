@@ -23,6 +23,7 @@ struct AllocatedImage {
     VmaAllocation allocation = VK_NULL_HANDLE;
     VkExtent3D extent{};
     VkFormat format = VK_FORMAT_UNDEFINED;
+    uint32_t mipLevels = 1;
 };
 
 class VulkanDevice {
@@ -50,7 +51,8 @@ public:
     void destroyBuffer(AllocatedBuffer& buffer);
 
     AllocatedImage createImage(VkExtent3D extent, VkFormat format, VkImageUsageFlags usage,
-                               VkImageAspectFlags aspect = VK_IMAGE_ASPECT_COLOR_BIT);
+                               VkImageAspectFlags aspect = VK_IMAGE_ASPECT_COLOR_BIT, uint32_t mipLevels = 1,
+                               VkSampleCountFlagBits samples = VK_SAMPLE_COUNT_1_BIT);
     void destroyImage(AllocatedImage& image);
 
     void immediateSubmit(void (*fn)(VkCommandBuffer, void*), void* userdata);

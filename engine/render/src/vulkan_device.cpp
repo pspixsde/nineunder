@@ -198,18 +198,19 @@ void VulkanDevice::destroyBuffer(AllocatedBuffer& buffer) {
 }
 
 AllocatedImage VulkanDevice::createImage(VkExtent3D extent, VkFormat format, VkImageUsageFlags usage,
-                                         VkImageAspectFlags aspect) {
+                                         VkImageAspectFlags aspect, uint32_t mipLevels, VkSampleCountFlagBits samples) {
     AllocatedImage result{};
     result.extent = extent;
     result.format = format;
+    result.mipLevels = mipLevels;
 
     VkImageCreateInfo imageInfo{VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO};
     imageInfo.imageType = VK_IMAGE_TYPE_2D;
     imageInfo.format = format;
     imageInfo.extent = extent;
-    imageInfo.mipLevels = 1;
+    imageInfo.mipLevels = mipLevels;
     imageInfo.arrayLayers = 1;
-    imageInfo.samples = VK_SAMPLE_COUNT_1_BIT;
+    imageInfo.samples = samples;
     imageInfo.tiling = VK_IMAGE_TILING_OPTIMAL;
     imageInfo.usage = usage;
     imageInfo.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
@@ -227,7 +228,7 @@ AllocatedImage VulkanDevice::createImage(VkExtent3D extent, VkFormat format, VkI
     viewInfo.viewType = VK_IMAGE_VIEW_TYPE_2D;
     viewInfo.format = format;
     viewInfo.subresourceRange.aspectMask = aspect;
-    viewInfo.subresourceRange.levelCount = 1;
+    viewInfo.subresourceRange.levelCount = mipLevels;
     viewInfo.subresourceRange.layerCount = 1;
 
     if (vkCreateImageView(device_, &viewInfo, nullptr, &result.view) != VK_SUCCESS) {

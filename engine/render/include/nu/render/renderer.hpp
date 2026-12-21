@@ -65,6 +65,8 @@ struct PostSettings {
     float bloomKnee = 0.5f;
     float bloomRadius = 1.0f;
     float vignette = 0.3f;
+    float aoIntensity = 0.0f; ///< Screen-space ambient occlusion (0 = off).
+    float aoRadius = 0.9f;    ///< World metres.
     float grain = 0.025f;
     float saturation = 1.0f;
     float contrast = 1.0f;
@@ -80,6 +82,11 @@ struct RenderScene {
     float lightWrap = 0.15f;              ///< Diffuse wrap (0 = Lambert).
     Vec3 ambientColor{0.12f, 0.13f, 0.18f};       ///< Sky (upward-facing) ambient.
     Vec3 ambientGroundColor{0.12f, 0.13f, 0.18f}; ///< Ground (downward-facing) ambient.
+    /// Soft unshadowed light on environment surfaces (kMapSurface): the overcast sky's direction.
+    Vec3 fillDir{0.3f, -0.7f, -0.6f};
+    Vec3 fillColor{0.0f};
+    Vec3 skyGlow{0.0f}; ///< Light in the sky dome and its reflections toward -Z.
+    float skyClouds = 1.0f;
     Vec3 fogColor{0.35f, 0.38f, 0.42f};
     float fogDensity = 0.035f;
     float fogHeightDensity = 0.0f; ///< Extra fog that thickens below fogBaseHeight.
@@ -173,6 +180,7 @@ private:
     VkPipeline createFullscreenPipeline(VkShaderModule frag, VkFormat format, bool additive);
     void recordShadowPass(VkCommandBuffer cmd, const RenderScene& scene);
     void recordMainPass(VkCommandBuffer cmd, const Camera& camera, const RenderScene& scene);
+    void recordAo(VkCommandBuffer cmd, const Camera& camera, const RenderScene& scene);
     void recordBloom(VkCommandBuffer cmd, const PostSettings& post);
     void recordComposite(VkCommandBuffer cmd, const RenderScene& scene);
     void recordScreenshotCopy(VkCommandBuffer cmd);
@@ -197,7 +205,10 @@ private:
     AllocatedImage defaultEmissive_{};
     std::array<VkDescriptorSet, kFramesInFlight> frameSets_{};
 
-    AllocatedImage depthImage_{};
+    AllocatedImage depthImage_{};    ///< Multisampled (sceneSamples_).
+    AllocatedImage hdrMsaaImage_{};  ///< Multisampled colour, resolved into hdrImage_.
+    AllocatedImage depthResolved_{}; ///< Single-sample depth, read by the AO pass.
+    VkSampleCountFlagBits sceneSamples_ = VK_SAMPLE_COUNT_1_BIT;
     VkExtent2D extent_{};
     std::array<FrameData, kFramesInFlight> frames_{};
     /// One render-finished semaphore per swapchain image (present may still hold it).
@@ -224,6 +235,8 @@ private:
     VkShaderModule bloomDownModule_ = VK_NULL_HANDLE;
     VkShaderModule bloomUpModule_ = VK_NULL_HANDLE;
     VkShaderModule compositeModule_ = VK_NULL_HANDLE;
+    VkShaderModule aoModule_ = VK_NULL_HANDLE;
+    VkShaderModule aoBlurModule_ = VK_NULL_HANDLE;
 
     // Scene pipelines (HDR target) + shadow.
     VkPipeline alphaPipeline_ = VK_NULL_HANDLE;
@@ -238,11 +251,13 @@ private:
     bool skinOverflowWarned_ = false;
 
     static constexpr VkFormat kHdrFormat = VK_FORMAT_R16G16B16A16_SFLOAT;
-    static constexpr uint32_t kShadowMapSize = 2048;
+    static constexpr uint32_t kShadowMapSize = 4096;
+    static constexpr VkFormat kAoFormat = VK_FORMAT_R8_UNORM;
     static constexpr int kBloomLevels = 5;
 
     AllocatedImage hdrImage_{};
     std::array<AllocatedImage, kBloomLevels> bloomImages_{};
+    std::array<AllocatedImage, 2> aoImages_{}; ///< Half size: raw occlusion, then blurred.
     AllocatedImage shadowImage_{};
     VkSampler shadowSampler_ = VK_NULL_HANDLE;
 
@@ -254,6 +269,9 @@ private:
     std::array<VkDescriptorSet, kBloomLevels> bloomDownSets_{};
     std::array<VkDescriptorSet, kBloomLevels> bloomUpSets_{}; // [i] reads level i+1 (last unused)
     VkDescriptorSet compositeSet_ = VK_NULL_HANDLE;
+    std::array<VkDescriptorSet, 2> aoSets_{}; ///< Occlusion (reads depth), blur (reads occlusion + depth).
+    VkPipeline aoPipeline_ = VK_NULL_HANDLE;
+    VkPipeline aoBlurPipeline_ = VK_NULL_HANDLE;
     VkPipeline bloomDownPipeline_ = VK_NULL_HANDLE;
     VkPipeline bloomUpPipeline_ = VK_NULL_HANDLE;
     VkPipeline compositePipeline_ = VK_NULL_HANDLE;

@@ -475,6 +475,10 @@ void GameApp::applySceneMood(nu::RenderScene& scene) const {
     scene.shadow.radius = 46.0f;
     scene.shadow.strength = 0.85f;
 
+    scene.fillDir = {-0.45f, -0.62f, -0.64f}; // from behind the shore: what he sees of the ruins is lit
+    scene.fillColor = {0.30f, 0.335f, 0.37f};
+    scene.skyGlow = {0.20f, 0.19f, 0.13f};
+    scene.post.aoIntensity = 1.0f;
     scene.post.exposure = 1.05f;
     scene.post.bloomIntensity = 0.7f;
     scene.post.bloomThreshold = 1.0f;

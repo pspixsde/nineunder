@@ -28,6 +28,9 @@ struct FrameConstants {
     float4 ambientColor;  // sky ambient rgb, w = point light count
     float4 ambientGround; // ground ambient rgb
     float4 shadowParams;  // x texel size, y depth bias, z normal offset
+    float4 fillDir;       // xyz: direction the soft fill light travels
+    float4 fillColor;     // rgb; environment surfaces only
+    float4 skyGlow;       // rgb light over the wall (toward -Z), w = cloud amount
     PointLight pointLights[kMaxPointLights];
 };
 
@@ -36,7 +39,8 @@ struct PushConstants {
     float4 baseColor;
     float metallic;
     float roughness;
-    float mapFlags;         // bit 0: base colour map, bit 1: normal map, bit 2: procedural water
+    float mapFlags;         // see MaterialGpu (material.hpp): bit 0 base colour map, bit 1 normal map,
+                            // bit 2 water, bit 3 environment surface, bits 4-8 sprites, sky, ink fall
     float emissiveMapScale; // multiplier on the emissive texture
     float4 emissive; // rgb HDR (values > 1 bloom); w = joint-palette offset on skinned draws
     float4 rim;      // rgb tint, w = strength
@@ -201,11 +205,233 @@ float3 waterNormal(float2 p, float t)
     return normalize(float3(-g.x * 0.07, 1.0, -g.y * 0.07));
 }
 
+// ---- Noise -------------------------------------------------------------------------------------
+
+float hash31(float3 p)
+{
+    p = frac(p * float3(0.1031, 0.1030, 0.0973));
+    p += dot(p, p.yxz + 33.33);
+    return frac((p.x + p.y) * p.z);
+}
+
+// Smooth value noise, 0..1.
+float vnoise(float3 p)
+{
+    float3 c = floor(p);
+    float3 f = p - c;
+    f = f * f * (3.0 - 2.0 * f);
+    float a = lerp(lerp(hash31(c), hash31(c + float3(1, 0, 0)), f.x),
+                   lerp(hash31(c + float3(0, 1, 0)), hash31(c + float3(1, 1, 0)), f.x), f.y);
+    float b = lerp(lerp(hash31(c + float3(0, 0, 1)), hash31(c + float3(1, 0, 1)), f.x),
+                   lerp(hash31(c + float3(0, 1, 1)), hash31(c + float3(1, 1, 1)), f.x), f.y);
+    return lerp(a, b, f.z);
+}
+
+float fbm(float3 p, int octaves)
+{
+    float sum = 0.0;
+    float amp = 0.5;
+    float total = 0.0;
+    for (int o = 0; o < octaves; ++o) {
+        sum += vnoise(p) * amp;
+        total += amp;
+        amp *= 0.5;
+        p = p * 2.03 + 17.1;
+    }
+    return sum / total;
+}
+
+// ---- Sky ---------------------------------------------------------------------------------------
+
+// The overcast above the arena: fog-coloured at the horizon (so the world's edge dissolves into
+// it), heavy cloud overhead, and pale light over the wall from Sun-Glint Vale's side.
+float3 skyColor(float3 d, int octaves)
+{
+    float up = saturate(d.y);
+    float3 fog = uFrame.fogColor.rgb;
+    float3 sky = lerp(fog, fog * float3(0.42, 0.46, 0.52), smoothstep(0.02, 0.6, up));
+    float north = saturate(-d.z * 0.75 + 0.25);
+    sky += uFrame.skyGlow.rgb * north * north * exp(-up * 3.2);
+    if (up > 0.005 && uFrame.skyGlow.w > 0.0) {
+        float t = uFrame.cameraPos.w;
+        float2 q = d.xz / (up + 0.16);
+        float3 p = float3(q * 0.85 + float2(t * 0.006, t * 0.011), t * 0.008);
+        float warp = fbm(p * 0.7 + 4.0, 2);
+        float n = fbm(p + warp * 1.4, octaves);
+        float cloud = smoothstep(0.32, 0.72, n);
+        float3 shade = lerp(float3(0.58), float3(1.55, 1.5, 1.42), cloud);
+        sky *= lerp(float3(1.0), shade, uFrame.skyGlow.w * smoothstep(0.0, 0.16, up));
+    }
+    return sky;
+}
+
+// ---- Environment surfaces ----------------------------------------------------------------------
+
+float ggxSpecular(float3 N, float3 V, float3 L, float a2, float k, float nv)
+{
+    float3 H = normalize(L + V);
+    float nh = saturate(dot(N, H));
+    float nl = saturate(dot(N, L));
+    float d = nh * nh * (a2 - 1.0) + 1.0;
+    float D = a2 / (3.14159 * d * d);
+    float vis = 0.25 / ((nv * (1.0 - k) + k) * (nl * (1.0 - k) + k) + 1e-4);
+    return min(D * vis * nl, 8.0);
+}
+
+float schlick(float f0, float c)
+{
+    return f0 + (1.0 - f0) * pow(1.0 - saturate(c), 5.0);
+}
+
+float3 waterNormal(float2 p, float t);
+
+float3 shadeSurface(VsOut i, float3 albedo, float3 orm, float3 N, float3 Ng)
+{
+    float3 V = normalize(uFrame.cameraPos.xyz - i.worldPos);
+    float ao = orm.r;
+    float roughness = clamp(uPush.roughness * orm.g, 0.05, 1.0);
+    float metallic = saturate(uPush.metallic * orm.b);
+
+    // Large-scale variation, so no tile of stone or earth repeats across the arena.
+    float broad = vnoise(i.worldPos * 0.23 + 3.7);
+    float mid = vnoise(i.worldPos * 1.1 + 11.0);
+    albedo *= lerp(0.74, 1.24, broad * 0.65 + mid * 0.35);
+    albedo = lerp(albedo, albedo * float3(1.08, 1.0, 0.88), smoothstep(0.55, 0.85, vnoise(i.worldPos * 0.41 + 29.0)) * 0.6);
+
+    // Damp soaks in (darker, glossier); where it stands, a film of dark water covers the hollows
+    // of the surface first (ao stands in for height).
+    float wet = saturate(1.0 - i.color.a);
+    float damp = smoothstep(0.05, 0.55, wet);
+    float level = wet + (0.55 - ao) * 0.35 + (mid - 0.5) * 0.18;
+    float pool = smoothstep(0.62, 0.72, level) * saturate(Ng.y * 6.0 - 4.6);
+    albedo *= lerp(1.0, 0.5, damp);
+    roughness = lerp(roughness, roughness * 0.5, damp);
+    if (pool > 0.0) {
+        N = normalize(lerp(N, waterNormal(i.worldPos.xz * 1.7, uFrame.cameraPos.w * 0.6), pool));
+        albedo = lerp(albedo, albedo * 0.22, pool);
+        roughness = lerp(roughness, 0.05, pool);
+        ao = lerp(ao, 1.0, pool);
+    }
+
+    float f0s = lerp(0.04, 0.5, metallic);
+    float3 diffuseColor = albedo * (1.0 - metallic);
+    float3 specColor = lerp(float3(1.0), albedo * 2.0 + 0.1, metallic);
+    float a = roughness * roughness;
+    float a2 = a * a;
+    float k = a * 0.5;
+    float nv = saturate(dot(N, V)) + 1e-3;
+
+    float3 lit = 0.0;
+    // Sun.
+    float3 L = normalize(-uFrame.lightDir.xyz);
+    float wrap = uFrame.lightColor.w * 0.5;
+    float shadow = shadowFactor(i.worldPos, Ng);
+    float sun = saturate((dot(N, L) + wrap) / (1.0 + wrap)) * smoothstep(-0.12, 0.12, dot(Ng, L));
+    float3 H = normalize(L + V);
+    lit += uFrame.lightColor.rgb * shadow *
+           (sun * diffuseColor + ggxSpecular(N, V, L, a2, k, nv) * schlick(f0s, dot(V, H)) * specColor);
+    // Fill: the brighter half of the overcast, no shadow (the AO passes ground it).
+    float3 Lf = normalize(-uFrame.fillDir.xyz);
+    float fill = saturate(dot(N, Lf) * 0.75 + 0.25);
+    lit += uFrame.fillColor.rgb * ao * (fill * diffuseColor);
+
+    // Sky and ground bounce.
+    float hemi = N.y * 0.5 + 0.5;
+    lit += lerp(uFrame.ambientGround.rgb, uFrame.ambientColor.rgb, hemi) * diffuseColor * ao;
+    // Reflected sky: sharp on standing water, a broad sheen on rough stone.
+    float3 R = reflect(-V, N);
+    float3 env = roughness < 0.3 ? skyColor(normalize(float3(R.x, abs(R.y) + 0.02, R.z)), 3)
+                                 : uFrame.fogColor.rgb * lerp(0.5, 1.0, saturate(R.y * 0.5 + 0.5));
+    float gloss = 1.0 - roughness;
+    float envF = f0s + (max(gloss, f0s) - f0s) * pow(1.0 - saturate(dot(N, V)), 5.0);
+    lit += env * envF * specColor * lerp(ao * ao, 1.0, pool) * lerp(0.6, 1.0, gloss);
+
+    int count = min(int(uFrame.ambientColor.w), kMaxPointLights);
+    for (int li = 0; li < count; ++li) {
+        PointLight pl = uFrame.pointLights[li];
+        float3 toL = pl.posRadius.xyz - i.worldPos;
+        float d2 = dot(toL, toL);
+        float range = pl.posRadius.w;
+        if (d2 >= range * range) {
+            continue;
+        }
+        float d = sqrt(d2);
+        float3 Lp = toL / max(d, 1e-4);
+        float window = saturate(1.0 - pow(d / range, 4.0));
+        float3 radiance = pl.colorIntensity.rgb * pl.colorIntensity.w * window * window / (d2 + 1.0);
+        float nl = saturate((dot(N, Lp) + wrap) / (1.0 + wrap));
+        float3 Hp = normalize(Lp + V);
+        lit += radiance * (nl * diffuseColor * lerp(ao, 1.0, 0.4) +
+                           ggxSpecular(N, V, Lp, a2, k, nv) * schlick(f0s, dot(V, Hp)) * specColor);
+    }
+    return lit;
+}
+
+// ---- Procedural sprites (camera-facing quads, uv 0..1) -------------------------------------------
+
+// Coverage and heat of a flame tongue: base at v = 1, tip at v = 0.
+float2 flameShape(float2 uv, float seed, float t)
+{
+    float h = 1.0 - uv.y;
+    float2 p = float2((uv.x - 0.5) * 2.0, h);
+    float sway = (vnoise(float3(h * 1.7 - t * 1.5, seed, t * 0.7)) - 0.5) * 1.1 * h;
+    p.x += sway;
+    float n = fbm(float3(p.x * 2.4 + seed, h * 2.6 - t * 2.7, seed * 3.1 + t * 0.35), 3);
+    float width = lerp(0.62, 0.05, pow(h, 0.8)) * smoothstep(-0.05, 0.12, h);
+    float body = 1.0 - abs(p.x) / max(width, 1e-3);
+    float v = body + (n - 0.5) * 1.9 * (0.35 + h);
+    float cover = smoothstep(0.05, 0.55, v) * smoothstep(1.0, 0.7, h);
+    float heat = saturate(v * 0.75 + (1.0 - h) * 0.45 - 0.15);
+    return float2(cover, heat);
+}
+
+float mistShape(float2 uv, float seed, float t)
+{
+    float2 c = (uv - 0.5) * 2.0;
+    float n = fbm(float3(uv.x * 2.2 + t * 0.045 + seed, uv.y * 1.5 - t * 0.02, seed * 1.7 + t * 0.03), 4);
+    float edge = saturate(1.0 - c.x * c.x) * smoothstep(1.0, 0.25, abs(c.y + 0.15));
+    return smoothstep(0.34, 0.86, n) * edge * edge;
+}
+
 [shader("fragment")]
 float4 fragmentMain(VsOut i) : SV_Target
 {
     float4 albedo = i.color;
     uint mapFlags = uint(uPush.mapFlags + 0.5);
+    float time = uFrame.cameraPos.w;
+    float3 emissive = uPush.emissive.rgb;
+    if ((mapFlags & 128u) != 0u) {
+        return float4(skyColor(normalize(i.worldPos - uFrame.cameraPos.xyz), 5), 1.0);
+    }
+    if ((mapFlags & 16u) != 0u) {
+        float r = length(i.uv - 0.5) * 2.0;
+        float core = saturate(1.0 - r);
+        albedo.a *= core * core * (3.0 - 2.0 * core);
+    }
+    if ((mapFlags & 32u) != 0u) {
+        float2 f = flameShape(i.uv, uPush.emissive.w, time);
+        float3 hot = lerp(float3(1.0, 0.16, 0.02), float3(1.0, 0.72, 0.28), smoothstep(0.25, 0.95, f.y));
+        albedo.rgb = 0.0;
+        emissive = emissive * hot * lerp(0.45, 1.7, f.y);
+        albedo.a *= f.x;
+    }
+    if ((mapFlags & 64u) != 0u) {
+        // Fades out as the camera nears it, so no card ever slices across the view.
+        float dist = length(uFrame.cameraPos.xyz - i.worldPos);
+        albedo.a *= mistShape(i.uv, uPush.emissive.w, time) * smoothstep(1.5, 7.0, dist);
+        emissive = 0.0;
+        if (albedo.a < 0.003) {
+            discard;
+        }
+        float3 mist = uFrame.fogColor.rgb * uPush.baseColor.rgb;
+        for (int li = 0; li < min(int(uFrame.ambientColor.w), kMaxPointLights); ++li) { // fire warms it
+            PointLight pl = uFrame.pointLights[li];
+            float d = length(pl.posRadius.xyz - i.worldPos);
+            float window = saturate(1.0 - d / pl.posRadius.w);
+            mist += pl.colorIntensity.rgb * pl.colorIntensity.w * window * window * 0.02;
+        }
+        return float4(lerp(mist, uFrame.fogColor.rgb, fogFactor(i.worldPos)), albedo.a);
+    }
     if ((mapFlags & 1u) != 0u) {
         albedo *= uBaseColor.Sample(i.uv);
     }
@@ -214,7 +440,7 @@ float4 fragmentMain(VsOut i) : SV_Target
     // Additive: unlit glow (VFX). Fades out with fog instead of turning fog-coloured.
     // rim.w blends towards an edge-only (fresnel) glow, e.g. shells and auras.
     if (kBlendMode == 2) {
-        float3 glow = albedo.rgb + uPush.emissive.rgb;
+        float3 glow = albedo.rgb + emissive;
         if (uPush.rim.w > 0.0) {
             float3 Ng = normalize(i.normal);
             float3 Vg = normalize(uFrame.cameraPos.xyz - i.worldPos);
@@ -237,6 +463,25 @@ float4 fragmentMain(VsOut i) : SV_Target
         float3 B = cross(N, T) * i.tangentW;
         float3 nTex = uNormalMap.Sample(i.uv).xyz * 2.0 - 1.0;
         N = normalize(T * nTex.x + B * nTex.y + N * nTex.z);
+    }
+    if ((mapFlags & 8u) != 0u) {
+        float3 Ng = normalize(i.normal);
+        float3 surface = shadeSurface(i, albedo.rgb, orm, N, Ng);
+        surface += emissive + uEmissive.Sample(i.uv).rgb * uPush.emissiveMapScale;
+        return float4(lerp(surface, uFrame.fogColor.rgb, fog), 1.0);
+    }
+    if ((mapFlags & 256u) != 0u) {
+        // Falling ink: strands of different speeds, each a ridge that catches the sky.
+        float2 q = i.uv;
+        float s1 = fbm(float3(q.x * 2.6, q.y * 0.16 - time * 0.55, 1.0), 4);
+        float s2 = fbm(float3(q.x * 7.5 + 9.0, q.y * 0.3 - time * 1.05, 5.0), 3);
+        float strand = s1 * 0.6 + s2 * 0.4;
+        float ridge = pow(saturate(1.0 - abs(strand - 0.5) * 5.5), 3.0);
+        float3 ink = lerp(float3(0.004, 0.005, 0.007), uFrame.fogColor.rgb * 0.85, ridge * 0.55);
+        float3 Vf = normalize(uFrame.cameraPos.xyz - i.worldPos);
+        ink += uFrame.fogColor.rgb * 0.5 * pow(1.0 - saturate(abs(dot(normalize(i.normal), Vf))), 3.0);
+        float alpha = albedo.a * smoothstep(0.16, 0.4, strand + i.color.r * 0.4);
+        return float4(lerp(ink, uFrame.fogColor.rgb, fog), alpha);
     }
     bool water = (mapFlags & 4u) != 0u;
     if (water) {
@@ -287,12 +532,12 @@ float4 fragmentMain(VsOut i) : SV_Target
     float3 rim = uPush.rim.rgb * uPush.rim.w * fresnel;
 
     float3 lit = direct + ambient + points + rim;
-    lit += uPush.emissive.rgb + uEmissive.Sample(i.uv).rgb * uPush.emissiveMapScale;
+    lit += emissive + uEmissive.Sample(i.uv).rgb * uPush.emissiveMapScale;
     if (water) {
         // No environment map: reflect a mist gradient (darker overhead, fog-bright at the
         // horizon) and the low sun as a glint. The ripples break both up so the surface reads.
         float3 R = reflect(-V, N);
-        float3 sky = uFrame.fogColor.rgb * lerp(1.35, 0.5, saturate(R.y * 3.0));
+        float3 sky = skyColor(normalize(float3(R.x, abs(R.y) + 0.01, R.z)), 3) * 1.15;
         float glint = pow(saturate(dot(R, L)), 1200.0) * 0.9 * shadow; // the low sun through the mist
         float F = 0.02 + 0.98 * pow(1.0 - saturate(dot(N, V)), 5.0);
         lit = lerp(lit, sky, F) + uFrame.lightColor.rgb * glint;

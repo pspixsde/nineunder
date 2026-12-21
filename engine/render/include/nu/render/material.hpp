@@ -12,6 +12,16 @@ inline constexpr float kMapBaseColor = 1.0f;
 inline constexpr float kMapNormal = 2.0f;
 /// Procedural still water: wind ripples and a fresnel reflection of the fog (no textures).
 inline constexpr float kMapWater = 4.0f;
+/// Environment surface: physically based shading (GGX sun, fill and point lights, sky reflection),
+/// large-scale tint variation, and wetness from the vertex colour's alpha (1 = dry, 0 = standing water).
+inline constexpr float kMapSurface = 8.0f;
+/// Procedural sprites on camera-facing quads (uv 0..1): no textures needed.
+inline constexpr float kMapSoftSprite = 16.0f; ///< Round, soft edged (embers, ash, glows).
+inline constexpr float kMapFlame = 32.0f;      ///< Animated flame, base at v = 1.
+inline constexpr float kMapMist = 64.0f;       ///< Drifting mist wisp; fades near the camera.
+inline constexpr float kMapSky = 128.0f;       ///< Unfogged cloud dome (draw it around the camera).
+inline constexpr float kMapInkFall = 256.0f;   ///< Falling ink: dark strands streaming down (uv in metres).
+/// Sprite flags: MaterialGpu::emissive.w seeds the noise so no two sprites match.
 
 struct MaterialGpu {
     Vec4 baseColor{0.7f, 0.7f, 0.72f, 1.0f}; // alpha used by BlendMode::Alpha / Additive
@@ -46,6 +56,9 @@ struct FrameConstants {
     Vec4 ambientColor;  // sky ambient rgb, w = point light count
     Vec4 ambientGround; // ground ambient rgb
     Vec4 shadowParams;  // x texel size, y depth bias, z normal offset
+    Vec4 fillDir;       // xyz: direction the soft fill light travels
+    Vec4 fillColor;     // rgb; environment surfaces only (kMapSurface)
+    Vec4 skyGlow;       // rgb light over the wall (north, -Z), w = cloud amount
     PointLightGpu pointLights[kMaxPointLights];
 };
 

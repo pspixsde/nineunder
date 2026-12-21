@@ -33,6 +33,8 @@ nu_compile_shader(post.slang vertex   fullscreenMain   post.vert.spv)
 nu_compile_shader(post.slang fragment downsampleMain   bloom_down.frag.spv)
 nu_compile_shader(post.slang fragment upsampleMain     bloom_up.frag.spv)
 nu_compile_shader(post.slang fragment compositeMain    composite.frag.spv)
+nu_compile_shader(post.slang fragment aoMain           ao.frag.spv)
+nu_compile_shader(post.slang fragment aoBlurMain       ao_blur.frag.spv)
 
 add_custom_target(nu_shaders ALL DEPENDS ${NU_SHADER_OUTPUTS})
 message(STATUS "slangc found (${NU_SLANGC}): shader build step enabled")

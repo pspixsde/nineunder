@@ -209,9 +209,14 @@ float3 waterNormal(float2 p, float t)
 
 float hash31(float3 p)
 {
-    p = frac(p * float3(0.1031, 0.1030, 0.0973));
-    p += dot(p, p.yxz + 33.33);
-    return frac((p.x + p.y) * p.z);
+    // Integers, not frac(): the same corner has to hash the same from every cell around it, or
+    // the noise tears along the cell edge.
+    int3 c = int3(floor(p));
+    uint h = uint(c.x) * 73856093u ^ uint(c.y) * 19349663u ^ uint(c.z) * 83492791u;
+    h = (h ^ (h >> 13)) * 1274126177u;
+    h = (h ^ (h >> 15)) * 2246822519u;
+    h ^= h >> 16;
+    return float(h & 0xFFFFFFu) / 16777216.0;
 }
 
 // Smooth value noise, 0..1.
@@ -418,6 +423,7 @@ float4 fragmentMain(VsOut i) : SV_Target
         float r = length(i.uv - 0.5) * 2.0;
         float core = saturate(1.0 - r);
         albedo.a *= core * core * (3.0 - 2.0 * core);
+        albedo.a *= smoothstep(0.7, 2.6, length(uFrame.cameraPos.xyz - i.worldPos)); // no blobs on the lens
     }
     if ((mapFlags & 32u) != 0u) {
         float2 f = flameShape(i.uv, uPush.emissive.w, time);

@@ -25,13 +25,13 @@ phase · **XL** split before starting.
 
 > One line: the first thing to do when you sit down next time.
 
-- Play wave 2 and wave 3 of Arena I on `v0.15.0`. Check that you can read the creatures and their wind-ups (list below), add issues to the Inbox and tick Approved when satisfied. Next up is `v0.16.0` (music and the gate).
+- Walk Arena I from spawn through the gate to the ink fall (current build, still labelled `v0.15.0`). Write what still looks unfinished in the Inbox, then say what to finish next. The `v0.15.0` creature checks below are still open.
 
 ---
 
 ## Inbox
 
-> Write new notes here, numbered from **#25**.
+> Write new notes here, numbered from **#26**.
 
 -
 
@@ -94,9 +94,10 @@ fixed, and save/load (#22) while a run is one arena long.
 | `v0.13.1` | Scoriath from the mold *(patch)* | #10 (model not good enough) | M | ✅ | [x] |
 | `v0.14.0` | Scoriath's hands | #9, #12, #16b | M–L | ✅ | [x] |
 | `v0.15.0` | Creatures of the Pit | Imp + Hellhound models (#7) | L | ✅ | [ ] |
-| `v0.16.0` | Music and the gate | #14, #23 | M–L | ⬜ | [ ] |
-| `v0.17.0` | Arena II | Q3 | L | ⬜ | [ ] |
-| `v0.18.0` | Save and continue | #22 | M | ⬜ | [ ] |
+| `v0.16.0` | Arena I, finished | #25 | L | 🔄 | [ ] |
+| `v0.17.0` | Music and the gate | #14, #23 | M–L | ⬜ | [ ] |
+| `v0.18.0` | Arena II | Q3 | L | ⬜ | [ ] |
+| `v0.19.0` | Save and continue | #22 | M | ⬜ | [ ] |
 
 Each phase ends playable. After each one: you play, write notes in the Inbox, and the
 fixes go out as patch versions (`v0.8.1` …) before the next phase starts.
@@ -307,7 +308,19 @@ shape and rebuilds its surface and rig (`build_from_mold.py`); no new systems.
 
 **Done when:** a mixed wave reads at a glance; every wind-up is readable from the model.
 
-### `v0.16.0` — Music and the gate · M–L · ⬜
+### `v0.16.0` — Arena I, finished · L · 🔄
+
+**Goal (#25):** finish what exists before new systems. The map comes first; you name what follows.
+
+- **The map** 🔄 built, waiting for your playtest: the exit floor, missing colliders, models,
+  materials and atmosphere. The layout is unchanged.
+- **What else needs finishing:** yours to name. Combat effects (projectiles, trails, impacts) still
+  use simple shapes.
+
+**Done when:** you have walked Arena I from spawn to the ink fall and nothing on it looks like a
+placeholder.
+
+### `v0.17.0` — Music and the gate · M–L · ⬜
 
 - **#14 — dynamic music:** a calm exploration layer and a combat layer that crossfade by
   combat state (enemies aggroed, wave active); a sting when the gate opens. Tracks must be
@@ -315,12 +328,12 @@ shape and rebuilds its surface and rig (`build_from_mold.py`); no new systems.
 - **#23 — gate cutscene:** the gate opens, the vale's mirage dissolves into bare ground, the
   camera follows the long path to the ink fall (as written in `LORE.md`). Skippable.
 
-### `v0.17.0` — Arena II · L · ⬜
+### `v0.18.0` — Arena II · L · ⬜
 
 - The arena behind the ink fall (`LORE.md` → Arena II — Obsession and Madness). Scope to
-  be written once `v0.16` ships; it is where the gate cutscene and the arena autosave lead.
+  be written once `v0.17` ships; it is where the gate cutscene and the arena autosave lead.
 
-### `v0.18.0` — Save and continue · M · ⬜
+### `v0.19.0` — Save and continue · M · ⬜
 
 - **#22:** Continue / New Run on the main menu. Saves on quit and when crossing to a new
   arena. Death deletes the save — no going back. One save slot.
@@ -339,7 +352,7 @@ None open. Answered 2026-12-14:
 
 - **Q1 (#21):** drop it — no change.
 - **Q2 (#2):** terrain pieces (terraces, ramps, stairs) placed in the editor; revisit later.
-- **Q3:** yes — Arena II gets its own phase (now `v0.17.0`).
+- **Q3:** yes — Arena II gets its own phase (now `v0.18.0`).
 - **Q4:** Scoriath is the MVP focus; more characters after it.
 - **Q5 (#14):** music free for commercial use; no ElevenLabs (too expensive).
 - **Q6 (#7):** "better vision" = longer aggro range.
@@ -350,6 +363,13 @@ None open. Answered 2026-12-14:
 ---
 
 ## Raw notes
+
+### Raw notes — #25, build v0.15.0 (owner, from chat, shortened)
+
+- **#25:** Finalize what we have before music, the gate, Arena II and saves. Start with the Arena I
+  map. The map looks good, but the level of detail doesn't: the structures on the ground, the variance,
+  the models and the VFX all look like boilerplate. You can't go through the gate to Arena II because you
+  fall through the ground there. Fix that and any similar places.
 
 ### Raw notes — 2026-12-14, build v0.7.0 (owner, verbatim)
 
@@ -381,6 +401,33 @@ None open. Answered 2026-12-14:
 ---
 
 ## Session log
+
+### 2026-12-22 — Arena I, finished: the map (toward `v0.16.0`, not released)
+
+- #25. **The exit.** The ground past the gate was drawn but had no collision. The causeway now has a floor,
+  curbs and rock on both sides, and its end finishes the arena.
+- #25. **Models and surfaces.** The wall, gate, columns, arches, ruins, terraces, stairs, basin, paving, boulders,
+  braziers, cages, urns and bones are rebuilt with textured, chipped geometry. Nothing was downloaded:
+  the textures and kit are generated by the scripts in `assets/source/env/`.
+- #25. **Atmosphere.** Cloud sky, ground mist, flames and sparks, window light, puddles, the ink fall, the exit
+  sigils and the ink rising when a wave spawns.
+- **Unchanged:** `arena_i.json`, so every prop, pool and enemy is where it was.
+- **Checked by the agent:**
+  - `dev` build and all 59 test cases pass.
+  - A collision probe over the arena: 69,479 samples, no holes, no leaks around the edge.
+  - A scripted walk from the gate to the exit along the centre and 2 m to each side. All three finish the arena.
+  - 22 camera views, with no validation errors in the logs. Before / after pairs are in
+    `docs/screenshots/arena_i_art/`.
+  - Frame rate at 2560x1600, single readings of the on-screen counter: 82–107 at spawn, the columns and the gate;
+    67–107 on the exit path, with one reading of 56. The readings vary a lot between runs.
+- **Not yet checked by hand**
+  - A full run in play, from spawn through three waves to the exit.
+  - Frame rate during a real fight with a full wave.
+  - Whether enemies stand out against the more detailed ground, above all the grey Imps.
+  - Whether the new colliders catch you or an enemy in a fight.
+  - The map editor's live rebuild while dragging pieces. Only still views of the editor were checked.
+- **Seen, not changed:** the soft stain behind the banner titles shows faint polygon edges against the sky. It
+  belongs to the HUD and was there before.
 
 ### 2026-12-19 — `v0.15.0` Creatures of the Pit
 

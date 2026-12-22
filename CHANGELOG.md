@@ -6,6 +6,23 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+
+- **The way out has a floor.** Past the open gate you fell through the ground. The causeway to the
+  ink fall is now solid from edge to edge, and walking to its end finishes the arena.
+- Fallen stones you can see now also block you: the loose block of a broken wall, the second drum of a
+  fallen column and the entablature under a broken arch.
+
+### Changed
+
+- **Arena I has its real surfaces.** Same layout, new models and materials: chipped stone blocks,
+  fluted columns, a brick-and-rubble wall with a barred gate, cracked flagstones with wet mud
+  and puddles between them, ledged boulders, dead grass, wooden piles and ruins out in the Inkin.
+- **Atmosphere:** moving cloud, ground mist, new brazier flames and sparks, green light in the vale
+  windows, an ink fall that runs, and violet sigils marking the exit instead of a purple slab.
+- Enemies rising from the ink now push up a column of ink and cold sparks.
+- Renderer: textured PBR surfaces, mipmaps, 4x MSAA and ambient occlusion.
+
 ## [0.15.0] — 2026-12-19 — "Creatures of the Pit"
 
 ### Added

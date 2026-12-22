@@ -195,7 +195,7 @@ def limestone():
     c = mix(c, rgb(.70, .70, .66), ss(.68, .90, t.noise(6, 120, 1.0)) * .30)  # pale lichen
     c = mix(c, rgb(.13, .125, .12), np.maximum(crack, hair * .6) * .8)
     c *= (.9 + .2 * fine)[..., None]
-    return save(t, 'limestone', h, c, .80 + .14 * mid - .08 * broad + .1 * spall)
+    return save(t, 'limestone', h, c, .80 + .14 * mid - .08 * broad + .1 * spall, cavity=.38)
 
 
 def rubble():
@@ -291,7 +291,7 @@ def slate():
     c = mix(c, rgb(.24, .265, .22), ss(.58, .92, t.noise(2, 60, 1.2)) * .45)
     c = mix(c, rgb(.12, .115, .105), np.maximum(crack, hair * .7) * .85)
     c *= (.9 + .2 * fine)[..., None]
-    return save(t, 'slate', h, c, .70 + .2 * mid)
+    return save(t, 'slate', h, c, .70 + .2 * mid, cavity=.5)
 
 
 def rock():
@@ -312,7 +312,7 @@ def rock():
     c = mix(c, rgb(.33, .28, .215), ss(.56, .8, t.noise(2, 40, 1.1)) * .5)
     c = mix(c, rgb(.21, .235, .195), ss(.62, .82, t.noise(3, 70, 1.0)) * .5)
     c = mix(c, rgb(.09, .085, .08), fract * .7)
-    return save(t, 'rock', h, c, .80 + .14 * fine, cavity=.55, bump=.8)
+    return save(t, 'rock', h, c, .80 + .14 * fine, cavity=.35, bump=.8)
 
 
 def wood():

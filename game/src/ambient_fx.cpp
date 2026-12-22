@@ -104,7 +104,7 @@ void AmbientMotes::appendDraws(const SpriteView& view, std::vector<nu::DrawItem>
         if (m.ember) { // a spark, drawn out along its flight, cooling from yellow to red
             const float heat = 1.0f - life;
             const float speed = glm::length(m.velocity);
-            nu::DrawItem d = view.along(m.position, m.velocity + nu::Vec3{0.0f, 0.01f, 0.0f}, m.size * 1.5f, m.size * (1.8f + 1.1f * speed));
+            nu::DrawItem d = view.along(m.position, m.velocity + nu::Vec3{0.0f, 0.01f, 0.0f}, m.size * 0.7f, m.size * (1.0f + 0.8f * speed));
             const float gutter = 0.75f + 0.25f * std::sin(time_ * 23.0f + m.phase * 5.0f);
             d.material.baseColor = {0.0f, 0.0f, 0.0f, 1.0f};
             d.material.emissive = {9.0f * fade * gutter, (1.2f + 3.6f * heat * heat) * fade * gutter, 0.9f * heat * heat * fade, 1.0f};

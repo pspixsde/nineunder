@@ -56,6 +56,15 @@ props; check it with **Show where enemies can walk**.
 The camera sits near eye level behind his shoulder (pitch −12°, 6 m, FOV 55°). A higher,
 steeper camera makes the whole arena read as a diorama: keep it low when tuning.
 
+### Environment art kit
+
+Two scripts write everything Arena I is dressed with. Edit them, not their output:
+
+| Script | Writes | Run with |
+|--------|--------|----------|
+| `assets/source/env/textures.py [names…]` | `assets/textures/env/*` (tiling albedo, normal, ORM) | Python with numpy + Pillow |
+| `assets/source/env/kit.py` (+ `kit_lib.py`) | `assets/models/env/arena_*.glb` | headless Blender 4.2 |
+
 ## Authoring loop
 
 1. Build modular kit pieces (`env_arena01_*`) by hand on the grid.

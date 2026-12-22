@@ -89,6 +89,8 @@ Frame graph-lite: passes declare resource reads/writes; barriers via sync2.
 | `game_editor.cpp` | Map editor (props and terrain pieces, live rebuild, nav overlay) |
 | `arena_greybox.cpp`, `arena_dressing.cpp` | The island, wall, gate, path, outskirts and Inkin; paving and puddles |
 | `arena_terrain.cpp` | The ground grid mesh (render + physics) and terrain piece meshes |
+| `env_art.cpp`, `mesh_builder.cpp` | The environment surfaces (`EnvMat`), the art kit and its merging into scene meshes; bevelled, chipped blocks and slabs |
+| `arena_fx.cpp`, `ambient_fx.cpp` | Sky, mist, flames, window light, ink rise, exit sigils; ash and sparks |
 | `game_render.cpp` | Frame render and scene draws |
 | `game_player.cpp`, `game_audio.cpp` | Scoriath's model / glow; sound wiring |
 

@@ -7,7 +7,7 @@ or when the tech / content footprint changes in a meaningful way.
 |-------|--------|
 | **Game version** | `v0.15.0` |
 | **Codename / slice** | "Creatures of the Pit" — modelled, animated Imp and Hellhound |
-| **Last updated** | 2026-12-19 |
+| **Last updated** | 2026-12-22 (Arena I art, unreleased) |
 | **Primary platform** | Windows (MSVC / x64) |
 | **Engine** | Custom C++20 + Vulkan 1.3 (`nu_engine`) |
 | **Genre / camera** | Action-roguelite, third person |
@@ -21,7 +21,7 @@ Related docs: [`README.md`](README.md) (build), [`docs/ARCHITECTURE.md`](docs/AR
 
 ## One-line status
 
-**Arena I as an editable graybox encounter with height and two enemy types**: about 1.7×
+**Arena I as an editable, textured encounter with height and two enemy types**: about 1.7×
 bigger, with terraces, a high ledge, stairs, ramps and a sunken court, all placed in the map
 editor. Fireballs and Imp spit hit the world. Enemies find paths over the baked nav grid;
 Imps only spit with a clear arc and otherwise move to a spot that has one; Hellhounds run
@@ -33,7 +33,8 @@ his v0.13.1 body (a sculpted mold, top-heavy, basalt plates with lava in the gro
 eyes) and moves like it: slow turns, a lean
 into his acceleration, heavy footfalls. The Imp and the Hellhound are modelled, rigged
 creatures whose clips follow the AI (wind-up, lunge, stagger, death and a sinking corpse). On v0.8.0's foundations (rebindable controls,
-`tuning.json`, `Enemy` archetypes, `RunState`). Still graybox art / Stage 1 feel.
+`tuning.json`, `Enemy` archetypes, `RunState`). Arena I has its
+own art kit (unreleased); combat effects are still simple shapes.
 
 ---
 
@@ -61,10 +62,12 @@ creatures whose clips follow the AI (wind-up, lunge, stagger, death and a sinkin
   grade composite; directional shadow map; 32 point lights; rim light; height fog; additive /
   alpha pipelines (`nu::BlendMode`); Slang-only shaders built by CMake. Game sets the mood in
   `GameApp::applySceneMood`. Shots in `docs/screenshots/stage_b/`.
+- Unreleased: tiling PBR environment textures with mipmaps, 4x MSAA, ambient occlusion, wet ground and
+  puddles, a cloud sky, and soft sprites for flames, mist and sparks (`shaders/mesh.slang`).
 
 ### Gameplay / content
 
-- Arena I expanded graybox; map data in `assets/maps/arena_i.json` (map v4: waves list Imps
+- Arena I; map data in `assets/maps/arena_i.json` (map v4: waves list Imps
   and Hellhounds).
 - Terrain (`terrain.hpp`): Terrace, Ramp, Stairs and Basin pieces from the map give an
   analytic surface height, a terrain raycast and physics boxes; `arena_terrain.cpp` builds
@@ -82,7 +85,8 @@ creatures whose clips follow the AI (wind-up, lunge, stagger, death and a sinkin
   ink, a fading mark, a light flash and a sound by surface (`surface.hpp`).
 - Arena I is a bounded island built in code
   (`arena_greybox.cpp`: outline, cliff, edge fence, wall with windows, gate, path, ink fall)
-  with procedural props (`props.cpp`; override with `models/env/<kind>.glb`), ash / ember
+  with an art kit (`env_art.cpp`, `props.cpp`; `models/env/arena_*.glb`; override a prop with
+  `models/env/<kind>.glb`), sky / mist / flames / ink (`arena_fx.cpp`), ash / ember
   motes (`ambient_fx.cpp`) and an encounter loop (`game_encounter.cpp`): map Imps = wave 1,
   further waves rise from ink pools, gate sinks after the last wave, exit unlocks.
 - Audio: `nu::AudioEngine` has cached one-shots, spatial
@@ -156,7 +160,7 @@ See `README.md`. Short path: VS Developer shell → `cmake --preset dev` →
 
 ## Known gaps / limitations (honest)
 
-- Still graybox; multi-enemy AI packs / full Stage 2 arena rules unfinished.
+- Combat effects are still graybox shapes; multi-enemy AI packs / full Stage 2 arena rules unfinished.
 - Progression pace and the majors are checked by scripted runs only; how they feel in a
   full run is the owner's playtest. Molten Wake and Pyroclasm use graybox looks.
 - The v0.14 combat poses were checked in scripted fights. See `PLAYTEST.md` for hands-on checks.
@@ -168,7 +172,8 @@ See `README.md`. Short path: VS Developer shell → `cmake --preset dev` →
 - Enemy hit volumes are unchanged by the models: the Imp's idle stoop puts the top of its head
   around 1.2–1.3 m inside a 1.8 m volume, and shots at a hound's head or tail tip can pass through.
 - Impact marks are flat discs; on curved or very uneven surfaces their edges can float.
-- Props are procedural stand-ins until a CC0 kit is dropped into `models/env/`.
+- The renderer has no frustum culling: every arena mesh is drawn each frame, and only the first 32
+  point lights are used.
 - Imps are still capsules and the Hellhound a box; their models are `v0.15` (reference
   images are in `references/`). The player is Scoriath (`chr_scoriath.glb`, 2.3 m, UAL rig and
   clips).

@@ -45,7 +45,6 @@ constexpr float kMaxLean = 0.2f;         // ~11 deg
 constexpr float kAccelSmoothing = 7.0f;  // 1/s: the acceleration is noisy at 60 Hz
 constexpr float kLayerFadeIn = 0.10f;
 constexpr float kLayerFadeOut = 0.28f;
-constexpr float kWakeSpeed = 0.6f;     // centuries in the river: he gets up slowly
 
 /// Joints that act out upper-body moves (others keep running). Names are prefixes, so the
 /// finger chains and the half-joints (upperarm_h_*, lowerarm_h_*) follow their limbs.
@@ -292,10 +291,13 @@ void PlayerAnimator::trigger(PlayerAction action, const nu::Vec3& direction, flo
         break;
     case PlayerAction::Wake: // the intro: lying on the shore -> up on one knee -> standing
         upper_.active = false;
-        startLayer(full_, action, clip("wake"), kWakeSpeed, 0.0f, false, 1.0f);
+        startLayer(full_, action, clip("wake"), 1.0f, 0.0f, false, 1.0f);
         full_.weight = full_.active ? 1.0f : 0.0f; // already lying there on the first frame
         full_.age = kLayerFadeIn;
         wakeHold_ = std::max(0.0f, duration);
+        // He was standing until now: his clothes have to settle on him lying down, not fall there.
+        cloth_.reset();
+        platesSettled_ = false;
         break;
     }
 }

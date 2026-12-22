@@ -555,6 +555,24 @@ float2 flameShape(float2 uv, float seed, float t)
     return float2(cover, heat);
 }
 
+// One puff of burning gas: coverage and heat. Every puff curls on its own and scrolls upward through its
+// quad, so a stream of them reads as one fire. age 0 (just lit) .. 1 (burnt out).
+float2 fireShape(float2 uv, float seed, float t, float age)
+{
+    float2 p = float2((uv.x - 0.5) * 2.0, (0.5 - uv.y) * 2.0);
+    float rim = smoothstep(1.0, 0.72, max(abs(p.x), abs(p.y))); // never reaches the quad's edge
+    float3 q = float3(p.x * 1.5 + seed, p.y * 1.1 - t * 2.1, seed * 2.7 + t * 0.6);
+    p += (float2(vnoise(q * 1.7), vnoise(q * 1.7 + float3(5.2, 1.3, 8.1))) - 0.5) * float2(0.95, 0.60) * (0.6 + 0.7 * age);
+    float up = saturate(p.y * 0.5 + 0.5);
+    float body = 1.0 - length(float2(p.x / lerp(0.74, 0.24, up), p.y * 0.95 + 0.05));
+    float n = fbm(float3(p.x * 3.4 + seed * 3.1, p.y * 1.7 - t * 3.0, seed + t * 0.9), 4);
+    float sheet = pow(saturate(1.0 - abs(n * 2.0 - 1.0) * 1.7), 1.5); // flame is thin sheets seen edge-on
+    float burn = body * 1.15 + (n - 0.5) * 1.5 - lerp(-0.05, 0.75, age * age);
+    float cover = smoothstep(0.0, 0.7, burn) * lerp(0.30, 1.0, sheet) * rim * (1.0 - age * age); // it thins to nothing
+    float heat = saturate(burn * 0.85 + sheet * 0.45 - age * 0.55);
+    return float2(cover, heat);
+}
+
 float mistShape(float2 uv, float seed, float t)
 {
     float2 c = (uv - 0.5) * 2.0;
@@ -586,6 +604,17 @@ float4 fragmentMain(VsOut i) : SV_Target
         albedo.rgb = 0.0;
         emissive = emissive * hot * lerp(0.45, 1.7, f.y);
         albedo.a *= f.x;
+    }
+    if ((mapFlags & 4096u) != 0u) {
+        float2 f = fireShape(i.uv, gDraw.emissive.w, time, saturate(gDraw.metallic));
+        float a = f.x * gDraw.baseColor.a * smoothstep(0.5, 1.6, length(uFrame.cameraPos.xyz - i.worldPos));
+        if (kBlendMode != 0 && a < 0.003) {
+            discard;
+        }
+        // Dull red where it thins out, orange, and yellow only deep inside.
+        float3 fire = lerp(float3(0.42, 0.030, 0.003), float3(1.9, 0.36, 0.030), smoothstep(0.05, 0.50, f.y));
+        fire = lerp(fire, float3(4.6, 1.95, 0.42), smoothstep(0.50, 1.0, f.y));
+        return float4(fire * emissive * (1.0 - fogFactor(i.worldPos)), a);
     }
     if ((mapFlags & 64u) != 0u) {
         // Fades out as the camera nears it, so no card ever slices across the view.

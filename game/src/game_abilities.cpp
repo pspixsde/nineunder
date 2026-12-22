@@ -389,7 +389,7 @@ void GameApp::updateDash(float dt) {
     const nu::Vec3 feet = pos - nu::Vec3{0.0f, kPlayerFootOffset - 0.15f, 0.0f};
     for (int i = 0; i < 2; ++i) {
         TrailParticle p;
-        p.position = feet + nu::Vec3{unit(rng_) * 0.35f, 0.2f + 0.3f * (unit(rng_) + 1.0f), unit(rng_) * 0.35f};
+        p.position = feet + nu::Vec3{unit(rng_) * 0.35f, 0.1f + 0.1f * (unit(rng_) + 1.0f), unit(rng_) * 0.35f};
         p.lifetime = 0.35f + 0.15f * unit(rng_);
         p.scale = 0.1f + 0.04f * unit(rng_);
         trailParticles_.push_back(p);

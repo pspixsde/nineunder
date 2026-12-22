@@ -724,8 +724,9 @@ void GameApp::onRender(float alpha) {
 
         for (const TrailParticle& p : trailParticles_) {
             const float t = std::clamp(p.age / p.lifetime, 0.0f, 1.0f);
-            const float cool = 1.0f - t;
-            appendGlow(sprites, p.position, p.scale * (1.5f - 0.6f * t), nu::Vec3{2.2f, 0.45f, 0.04f} * (cool * cool), scene.draws);
+            // Licks of flame off the scorched ground.
+            appendFire(sprites, p.position + nu::Vec3{0.0f, 0.5f * t, 0.0f}, {0.0f, 1.0f, 0.0f}, p.scale * 2.6f, p.scale * 5.0f, 1.0f, 0.8f,
+                       t, 7.0f * (p.position.x + p.position.z), scene.draws);
         }
 
         drawLavaWaves(scene);

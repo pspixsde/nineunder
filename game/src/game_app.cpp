@@ -799,6 +799,8 @@ void GameApp::startIntro() {
     gameplayActive_ = false;
     introTime_ = 0.0f;
     playerAnim_.trigger(PlayerAction::Wake, nu::Vec3{0.0f}, kIntroLieTime);
+    playerAnim_.update(0.0f, playerAnimInput()); // down already: no frame of him standing
+    playerAnim_.holdPose();
     updateIntro(0.0f);
 }
 
@@ -844,8 +846,10 @@ void GameApp::finishIntro() {
     camera().yaw = -90.0f;
     camera().pitch = kCameraPitch;
     camera().setDistance(kCameraDistance);
-    playerAnim_.reset(playerAnimInput());
-    bodyFire_.reset();
+    if (introTime_ < kIntroDuration) { // skipped: on his feet at once. Seen to the end, robe and fire just carry on
+        playerAnim_.reset(playerAnimInput());
+        bodyFire_.reset();
+    }
     // The key or click that skipped must not also cast: drop every latched press, ignore
     // abilities for a moment, and don't fire until the mouse button has been let go.
     input().clearPressedLatches();
@@ -1036,7 +1040,8 @@ void GameApp::beginInterpolatedView(float alpha) {
     playerAnim_.setRenderAlpha(alpha);
     enemyAnim_.setRenderAlpha(alpha);
     const bool followsPlayer = screen_ == AppScreen::Playing || screen_ == AppScreen::Paused || screen_ == AppScreen::Death ||
-                               (screen_ == AppScreen::Settings && settingsReturn_ == AppScreen::Paused);
+                               (screen_ == AppScreen::Settings && settingsReturn_ == AppScreen::Paused) ||
+                               (screen_ == AppScreen::Intro && devOrbit_.size() >= 3); // --orbit works there too
     if (!followsPlayer || camera().mode() != nu::CameraMode::ThirdPerson) {
         return; // the other cameras already move every frame
     }

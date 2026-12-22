@@ -28,6 +28,9 @@ inline constexpr float kMapMolten = 512.0f;
 /// pieces join up. emissive.w = heat (0 cold crust .. 1 fresh). A pool fades raggedly to its uv rim.
 inline constexpr float kMapLava = 1024.0f;
 inline constexpr float kMapLavaPool = 2048.0f;
+/// One puff of burning gas on a camera-facing quad, meant to overlap many others: it curls, thins to
+/// filaments and burns out as `metallic` (its age) goes 0..1. Rises toward v = 0. BlendMode::Alpha.
+inline constexpr float kMapFire = 4096.0f;
 /// Sprite flags: MaterialGpu::emissive.w seeds the noise so no two sprites match.
 
 struct MaterialGpu {

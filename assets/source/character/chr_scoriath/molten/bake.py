@@ -204,16 +204,26 @@ def main():
     # everything he wears, and his horns
     grain = noise(pts * [1, .12, 1], 420, 4)              # threads hang down
     for kind_, tone_, vary, base_rough in ((HORN, (.058, .054, .052), .7, .62), (STONE, (.066, .066, .070), .8, .72),
-                                          (LEATHER, (.082, .042, .022), .8, .66), (CLOTH, (.080, .052, .038), .9, .95)):
+                                          (LEATHER, (.074, .043, .026), 1.1, .78), (CLOTH, (.112, .084, .058), .9, .95)):
         k = mat == kind_
         mix = (n1 * .5 + n2 * .3 + n3 * .2)[k] if kind_ != CLOTH else (n1 * .45 + grain * .55)[k]
         a_ = np.array(tone_, "f4") * (1 - vary * .5 + vary * mix * 1.1)[:, None]
-        if kind_ == CLOTH:                                # singed: rust, then char towards the hem
-            b_ = np.clip(burn[k] + (n2[k] - .5) * .5, 0, 1)[:, None]
-            a_ = a_ * (1 + 1.1 * np.clip(1 - np.abs(b_ - .35) / .35, 0, 1) * np.array([1, .45, .2], "f4")) * (1 - .85 * b_ ** 2)
-            heat[k] = np.clip((burn[k] - .86) / .14, 0, 1) * np.clip((n1[k] - .52) / .2, 0, 1) * .55
+        if kind_ == CLOTH:                                # centuries in the river, then his own fire
+            q = pts[k]
+            blot, tide, dust = noise(q, 16, 6), noise(q * [1, .5, 1], 40, 7), noise(q, 34, 8)
+            rust = np.clip((blot - .42) * 3.2, 0, 1)[:, None]
+            a_ = a_ * (1 - rust) + rust * np.array([.150, .062, .028], "f4") * (.55 + .8 * grain[k])[:, None]
+            soak = np.clip((-.13 - q[:, 1]) / .16 + (tide - .5) * 1.5, 0, 1)[:, None]   # ink, drawn up from the hem
+            a_ = a_ * (1 - .78 * soak) + soak * np.array([.010, .012, .016], "f4")
+            ash = (np.clip((dust - .50) * 3.4, 0, 1) * np.clip(1 - 1.5 * dark[k], 0, 1) * (.35 + .65 * n2[k]))[:, None]
+            a_ = a_ * (1 - .62 * ash) + ash * np.array([.110, .102, .092], "f4")        # and ash caught on the folds
+            bare_ = np.clip((n1[k] * .6 + n2[k] * .4 - .60) * 7, 0, 1)[:, None]          # threadbare
+            a_ = a_ * (1 + .55 * bare_ * (grain[k] > .5)[:, None]) * (1 - .30 * bare_)
+            b_ = np.clip(burn[k] + (n2[k] - .5) * .5, 0, 1)[:, None]                     # singed: rust, then char
+            a_ = a_ * (1 + 1.3 * np.clip(1 - np.abs(b_ - .30) / .30, 0, 1) * np.array([1, .42, .16], "f4")) * (1 - .90 * np.clip(b_ * 1.25, 0, 1) ** 2)
+            heat[k] = np.clip((burn[k] - .80) / .20, 0, 1) * np.clip((n1[k] - .50) / .2, 0, 1) * .60
         alb[k] = a_ * (1 - .72 * dark[k])[:, None]
-        h[k] = {CLOTH: .0045 * grain[k] + .002 * n2[k], LEATHER: .0030 * n2[k] + .0014 * n3[k]}.get(
+        h[k] = {CLOTH: .0050 * grain[k] + .0040 * n1[k] + .0022 * n2[k], LEATHER: .0040 * n1[k] + .0036 * n2[k] + .0014 * n3[k]}.get(
             kind_, .0060 * n1[k] + .0035 * n2[k] + .0014 * n3[k])
         rough[k] = np.clip(base_rough + .15 * (mix - .5), .3, 1)
         ao[k] = 1 - .65 * dark[k]

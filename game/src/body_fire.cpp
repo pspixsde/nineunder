@@ -9,14 +9,31 @@ namespace nine {
 namespace {
 
 constexpr size_t kMaxDrops = 110;
+constexpr size_t kMaxPuffs = 260;
+constexpr size_t kMaxEmbers = 320;
 
 // Size of the flame at each of PlayerAnimator's vents (m): shoulders, upper back, forearms, claws.
-constexpr std::array<float, PlayerAnimator::kVentCount> kFlameSize{0.40f, 0.40f, 0.44f, 0.36f, 0.36f, 0.24f, 0.24f, 0.15f, 0.15f};
+constexpr std::array<float, PlayerAnimator::kVentCount> kFlameSize{0.25f, 0.25f, 0.28f, 0.23f, 0.23f, 0.16f, 0.16f, 0.11f, 0.11f};
 constexpr size_t kClaws = 7; ///< The first of the two claw vents.
+
+/// The air he stirs up: slow eddies that carry gas and embers alike, so neighbours drift together.
+nu::Vec3 eddy(const nu::Vec3& p, float t) {
+    return {std::sin(p.y * 2.9f + t * 1.7f) + 0.6f * std::sin(p.z * 5.3f - t * 2.9f + p.y * 3.1f),
+            0.7f * std::sin(p.x * 3.3f + t * 2.1f) + 0.4f * std::sin(p.z * 4.7f + t * 3.3f),
+            std::sin(p.x * 3.1f - t * 1.9f) + 0.6f * std::sin(p.y * 5.9f + t * 2.3f + p.x * 2.7f)};
+}
+
+/// What a glowing cinder looks like as it cools, `heat` 1..0: yellow-white, orange, then a dull red.
+nu::Vec3 glowOf(float heat) {
+    const float h = std::clamp(heat, 0.0f, 1.0f);
+    return nu::Vec3{1.0f, 0.045f + 0.50f * h * h, 0.004f + 0.16f * h * h * h * h} * (0.12f + 17.5f * h * h * h);
+}
 
 } // namespace
 
 void BodyFire::reset() {
+    puffs_.clear();
+    embers_.clear();
     drops_.clear();
     settled_ = false;
 }
@@ -36,8 +53,7 @@ void BodyFire::update(float dt, const PlayerAnimator& body, float heat, float gr
     if (!body.ready() || dt <= 0.0f) {
         return;
     }
-    std::uniform_real_distribution<float> u(0.0f, 1.0f);
-    const auto spread = [&](float r) { return nu::Vec3{u(rng_) - 0.5f, u(rng_) - 0.5f, u(rng_) - 0.5f} * (2.0f * r); };
+    const auto before = settled_ ? vents_ : body.vents();
     const auto at = body.vents();
     const float ease = 1.0f - std::exp(-9.0f * dt);
     for (size_t i = 0; i < at.size(); ++i) {
@@ -57,44 +73,37 @@ void BodyFire::update(float dt, const PlayerAnimator& body, float heat, float gr
     const float hands = std::max(body.castFlash(), phase > 0.0f && phase < 0.8f ? std::min(phase * 3.0f, (0.8f - phase) * 4.0f) : 0.0f);
     hands_ += (hands - hands_) * (1.0f - std::exp(-14.0f * dt));
 
-    for (size_t i = 0; i < vents_.size(); ++i) {
-        const bool claw = i >= kClaws;
-        const float speed = glm::length(drift_[i]);
-        // Embers: shaken loose by movement.
-        if (u(rng_) < dt * heat_ * (claw ? 1.2f + 14.0f * hands_ : 2.0f + 0.35f * speed)) {
-            Drop d;
-            d.position = vents_[i] + spread(0.10f);
-            d.velocity = drift_[i] * 0.25f + spread(0.35f) + nu::Vec3{0.0f, 0.9f + 0.9f * u(rng_), 0.0f};
-            d.lifetime = 0.7f + 0.9f * u(rng_);
-            d.size = 0.016f + 0.018f * u(rng_);
-            add(d);
-        }
-        // Melt: slow drops off the claws and forearms, flung by a swing.
-        if (i >= kClaws - 2 && u(rng_) < dt * std::min(heat_, 1.6f) * (0.8f + 0.12f * speed + 5.0f * hands_)) {
-            Drop d;
-            d.melt = true;
-            d.position = vents_[i] + spread(0.05f);
-            d.velocity = drift_[i] * 0.45f + spread(0.2f);
-            d.lifetime = 4.0f;
-            d.size = 0.030f + 0.030f * u(rng_);
-            add(d);
+    for (Puff& p : puffs_) {
+        p.age += dt;
+        p.velocity *= std::exp(-4.0f * dt); // the air drags it off him ...
+        p.velocity.y += 6.0f * dt;          // ... and it is hot
+        p.position += (p.velocity + eddy(p.position * 1.8f, time_ * 1.6f) * 0.16f) * dt;
+    }
+    std::erase_if(puffs_, [](const Puff& p) { return p.age >= p.lifetime; });
+
+    for (Ember& e : embers_) {
+        e.age += dt;
+        const float life = e.age / e.lifetime;
+        e.velocity *= std::exp(-1.9f * dt);
+        e.velocity.y += (2.1f - 2.9f * life) * dt; // carried up while it is hot, sinking as it dies
+        e.velocity += eddy(e.position * 1.3f + nu::Vec3{e.phase * 0.08f}, time_) * (3.4f * dt);
+        e.position += e.velocity * dt;
+        if (e.position.y < ground_ + 0.01f && e.position.y > ground_ - 1.0f) {
+            e.position.y = ground_ + 0.01f; // glows on where it settles
+            e.velocity = nu::Vec3{0.0f};
         }
     }
+    std::erase_if(embers_, [](const Ember& e) { return e.age >= e.lifetime; });
 
+    std::uniform_real_distribution<float> u(0.0f, 1.0f);
     for (Drop& d : drops_) {
         d.age += dt;
         if (d.landed) {
             continue;
         }
-        if (d.melt) {
-            d.velocity.y -= 11.0f * dt;
-        } else {
-            d.velocity *= 1.0f - std::min(1.0f, 1.6f * dt);
-            d.velocity.y += 0.9f * dt;
-            d.velocity.x += std::sin(d.age * 9.0f + d.size * 400.0f) * 1.4f * dt;
-        }
+        d.velocity.y -= 11.0f * dt;
         d.position += d.velocity * dt;
-        if (d.melt && d.position.y <= ground_ + 0.02f && d.position.y > ground_ - 1.0f) {
+        if (d.position.y <= ground_ + 0.02f && d.position.y > ground_ - 1.0f) {
             d.position.y = ground_ + 0.02f;
             d.landed = true;
             d.age = 0.0f;
@@ -102,6 +111,63 @@ void BodyFire::update(float dt, const PlayerAnimator& body, float heat, float gr
         }
     }
     std::erase_if(drops_, [](const Drop& d) { return d.age >= d.lifetime; });
+
+    spawn(dt, before);
+}
+
+void BodyFire::spawn(float dt, const std::array<nu::Vec3, PlayerAnimator::kVentCount>& before) {
+    std::uniform_real_distribution<float> u(0.0f, 1.0f);
+    const auto spread = [&](float r) { return nu::Vec3{u(rng_) - 0.5f, u(rng_) - 0.5f, u(rng_) - 0.5f} * (2.0f * r); };
+    // How many of something that comes `rate` times a second come in this tick.
+    const auto due = [&](float rate) {
+        const float n = rate * dt;
+        return static_cast<int>(n) + (u(rng_) < n - std::floor(n) ? 1 : 0);
+    };
+    const float lit = std::min(1.0f, heat_ * 1.3f);
+    for (size_t i = 0; i < vents_.size(); ++i) {
+        const bool claw = i >= kClaws;
+        const float speed = glm::length(drift_[i]);
+        const nu::Vec3 from = jumped(before[i], vents_[i]) ? vents_[i] : before[i];
+        const auto somewhere = [&] { return glm::mix(from, vents_[i], u(rng_)); }; // along this tick's path: no clumps
+
+        const float boost = claw ? 2.4f * hands_ : 0.70f + 0.30f * heat_; // his claws only burn while he works the fire
+        const float size = kFlameSize[i] * std::min(boost, 2.2f) * lit;
+        if (size > 0.07f) { // any smaller and it is a spark, not a flame
+            for (int k = due(18.0f + 5.0f * speed); k > 0 && puffs_.size() < kMaxPuffs; --k) {
+                Puff p;
+                p.position = somewhere() + spread(kFlameSize[i] * 0.42f);
+                p.velocity = drift_[i] * 0.50f + spread(0.25f) + nu::Vec3{0.0f, 0.55f + 0.5f * u(rng_), 0.0f};
+                // Which way the flame lies: up when he stands, streaming out behind him when he runs.
+                const nu::Vec3 away = p.velocity - drift_[i] + nu::Vec3{0.0f, 1.1f, 0.0f};
+                p.axis = glm::normalize(away + spread(0.35f));
+                p.stretch = 1.25f + 0.16f * std::min(glm::length(away), 5.0f) + 0.5f * u(rng_);
+                p.lifetime = (0.24f + 0.34f * u(rng_) * u(rng_) + 0.10f * u(rng_)) / (1.0f + 0.10f * speed); // the wind tears it out
+                p.size = size * (0.55f + 0.75f * u(rng_)) / (1.0f + 0.045f * speed);
+                p.seed = 61.0f * u(rng_);
+                puffs_.push_back(p);
+            }
+        }
+        // Embers: his skin scorching off him. Always a few; movement tears more loose.
+        for (int k = due(heat_ * (claw ? 1.5f + 26.0f * hands_ : 4.0f + 1.7f * speed)); k > 0 && embers_.size() < kMaxEmbers; --k) {
+            Ember e;
+            e.position = somewhere() + spread(0.13f);
+            const float kick = u(rng_) * u(rng_); // now and then one is spat out
+            e.velocity = drift_[i] * (0.20f + 0.35f * u(rng_)) + spread(0.45f + 1.8f * kick) + nu::Vec3{0.0f, 0.5f + 1.5f * u(rng_), 0.0f};
+            e.lifetime = 0.45f + 1.9f * u(rng_) * u(rng_) + 0.5f * u(rng_);
+            const float grain = u(rng_);
+            e.size = 0.0030f + 0.0055f * grain * grain * grain; // dust, mostly
+            e.phase = 40.0f * u(rng_);
+            embers_.push_back(e);
+        }
+        // Melt: slow drops off the claws and forearms, flung by a swing.
+        if (i >= kClaws - 2 && u(rng_) < dt * std::min(heat_, 1.6f) * (0.8f + 0.12f * speed + 5.0f * hands_)) {
+            Drop d;
+            d.position = vents_[i] + spread(0.05f);
+            d.velocity = drift_[i] * 0.45f + spread(0.2f);
+            d.size = 0.004f + 0.005f * u(rng_);
+            add(d);
+        }
+    }
 }
 
 void BodyFire::splash(const nu::Vec3& at, int count) {
@@ -110,46 +176,42 @@ void BodyFire::splash(const nu::Vec3& at, int count) {
         const float a = 6.2831853f * u(rng_);
         const float out = 1.2f + 2.6f * u(rng_);
         Drop d;
-        d.melt = true;
         d.position = {at.x, std::max(at.y, ground_ + 0.1f), at.z};
         d.velocity = {std::cos(a) * out, 2.0f + 3.2f * u(rng_), std::sin(a) * out};
-        d.lifetime = 4.0f;
-        d.size = 0.045f + 0.045f * u(rng_);
+        d.size = 0.007f + 0.011f * u(rng_);
         add(d);
     }
 }
 
 void BodyFire::appendDraws(const SpriteView& view, float alpha, std::vector<nu::DrawItem>& out) const {
+    constexpr float kShutter = 0.018f; // s: how long a moving speck smears
     const float back = (1.0f - alpha) * lastDt_;
-    for (size_t i = 0; i < vents_.size(); ++i) {
-        const nu::Vec3 vent = jumped(heldVents_[i], vents_[i]) ? vents_[i] : glm::mix(heldVents_[i], vents_[i], alpha);
-        const float boost = i >= kClaws ? 0.55f + 2.2f * hands_ : 0.62f + 0.38f * heat_;
-        const float size = kFlameSize[i] * std::min(boost, 2.2f) * std::min(1.0f, heat_ * 1.3f);
-        if (size > 0.03f) {
-            // Ragged tongues licking out of each crack, blown back by his own movement.
-            const nu::Vec3 blown = nu::Vec3{0.0f, 1.0f, 0.0f} - drift_[i] * nu::Vec3{0.24f, 0.08f, 0.24f};
-            for (int k = 0; k < 4; ++k) {
-                const float id = static_cast<float>(i) * 11.3f + static_cast<float>(k) * 37.0f;
-                const float lick = 0.62f + 0.38f * std::sin(time_ * (3.1f + 0.7f * static_cast<float>(k)) + id);
-                const float s = size * lick * (k == 0 ? 1.0f : 0.75f);
-                const nu::Vec3 out3{std::sin(id * 1.7f), 0.0f, std::cos(id * 2.3f)};
-                const nu::Vec3 lean = glm::normalize(blown + out3 * 0.45f);
-                const nu::Vec3 at = vent + out3 * (size * 0.34f) + lean * (s * 0.35f);
-                // His shoulder is right under the crosshair: flames there would hide what he aims at.
-                const float clear = view.aimClearance(at - lean * (s * 0.8f), at + lean * (s * 0.8f));
-                if (clear > 0.02f) {
-                    appendTongue(view, at, lean, s * 1.25f, s * 1.75f, nu::Vec3{0.50f, 0.27f, 0.13f} * clear, id, out);
-                }
-            }
+    for (const Puff& p : puffs_) {
+        const float age = std::clamp((p.age - back) / p.lifetime, 0.0f, 1.0f);
+        const nu::Vec3 at = p.position - p.velocity * back;
+        const float size = p.size * (0.55f + 0.75f * std::sqrt(age)); // it spreads as it burns out
+        const float height = size * p.stretch * 1.7f;
+        // His shoulder is right under the crosshair: flames there would hide what he aims at.
+        const float clear = view.aimClearance(at - p.axis * (height * 0.5f), at + p.axis * (height * 0.5f));
+        if (clear > 0.02f) {
+            const float fade = std::min(age * 7.0f, 1.0f);
+            appendFire(view, at, p.axis, size * 1.5f, height, 1.0f, 0.80f * fade * clear, age, p.seed, out);
         }
+    }
+    for (const Ember& e : embers_) {
+        const float life = e.age / e.lifetime;
+        // It breathes with the air rushing past it, and gutters before it goes out.
+        const float breath = 0.72f + 0.28f * std::sin(time_ * 17.0f + e.phase) * std::sin(time_ * 29.0f + e.phase * 2.3f);
+        const float heat = (1.0f - 0.85f * life) * breath;
+        appendSpark(view, e.position - e.velocity * back, e.velocity * kShutter, e.size,
+                    glowOf(heat) * std::min(1.0f, (1.0f - life) * 5.0f), out);
     }
     for (const Drop& d : drops_) {
         const float left = 1.0f - d.age / d.lifetime;
         if (d.landed) {
-            appendPool(view, d.position, d.size * 2.4f, nu::Vec3{1.5f, 0.24f, 0.02f} * (left * left), out);
+            appendPool(view, d.position, d.size * 6.0f, nu::Vec3{2.2f, 0.34f, 0.025f} * (left * left), out);
         } else {
-            const nu::Vec3 color = d.melt ? nu::Vec3{3.4f, 0.80f, 0.07f} : nu::Vec3{3.0f, 0.70f, 0.07f} * std::min(1.0f, left * 1.6f);
-            appendStreak(view, d.position - d.velocity * back, d.velocity * 0.022f, d.size, color, out);
+            appendSpark(view, d.position - d.velocity * back, d.velocity * (kShutter * 1.3f), d.size, nu::Vec3{11.0f, 2.8f, 0.35f}, out);
         }
     }
 }

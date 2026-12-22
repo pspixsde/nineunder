@@ -12,7 +12,7 @@
  ],
  "turn_degrees": 70.0,
  "joints": 118,
- "triangles": 92771,
+ "triangles": 110039,
  "clips": {
   "idle": 6.0,
   "run_fwd": 0.8,
@@ -31,6 +31,6 @@
   "hit": 0.45,
   "hit_heavy": 0.95,
   "death": 2.4,
-  "wake": 2.5
+  "wake": 5.4
  }
 }

@@ -234,6 +234,7 @@ void GameApp::updateProjectiles(float dt) {
         }
         proj.position += proj.velocity * dt;
         proj.lifetime -= dt;
+        proj.muzzle *= std::exp(-9.0f * dt);
         const nu::Vec3 step = proj.position - from;
         const float len = glm::length(step);
         if (len < 1.0e-5f) {
@@ -265,7 +266,7 @@ void GameApp::updateProjectiles(float dt) {
             proj.trailEmitTimer -= dt;
             if (proj.trailEmitTimer <= 0.0f) {
                 TrailParticle p;
-                p.position = proj.position;
+                p.position = proj.position + proj.muzzle;
                 p.scale = 0.12f + 0.06f * std::uniform_real_distribution<float>(0.0f, 1.0f)(rng_);
                 trailParticles_.push_back(p);
                 proj.trailEmitTimer = 0.028f;

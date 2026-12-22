@@ -198,6 +198,9 @@ void PlayerAnimator::reset(const PlayerAnimInput& input) {
     turnTime_ = -1.0f;
     castHand_ = 0;
     clothSettled_ = false;
+    cut_ = false;
+    carryTime_ = -1.0f;
+    shown_.clear();
     wakeHold_ = 0.0f;
     footfall_ = false;
     footfallFoot_ = 0;
@@ -213,8 +216,11 @@ void PlayerAnimator::startLayer(ActionLayer& layer, PlayerAction action, const n
     if (!clip) {
         return;
     }
-    // Already acting: crossfade inside the layer; otherwise the layer itself fades in over the base.
-    layer.player.play(clip, layer.active ? 0.1f : 0.0f, false, speed, startTime);
+    // Casts are made to follow each other. Any other action cuts in and carryOver() smooths the cut;
+    // from rest, the layer itself fades in over the base.
+    const bool again = layer.active && layer.action == PlayerAction::Cast && action == PlayerAction::Cast;
+    cut_ = cut_ || (layer.active && !again);
+    layer.player.play(clip, again ? 0.1f : 0.0f, false, speed, startTime);
     if (!layer.active) {
         layer.age = 0.0f;
     }
@@ -420,6 +426,30 @@ void PlayerAnimator::updateFacing(float dt, const PlayerAnimInput& input, float 
     look_ = approach(look_, look, 6.0f, dt);
 }
 
+void PlayerAnimator::carryOver(float dt) {
+    constexpr float kCarry = 0.20f;
+    if (cut_ && shown_.size() == pose_.size()) {
+        carry_.resize(pose_.size());
+        for (size_t j = 0; j < pose_.size(); ++j) {
+            nu::Quat q = glm::normalize(shown_[j].rotation * glm::inverse(pose_[j].rotation));
+            carry_[j] = q.w < 0.0f ? -q : q;
+        }
+        carryTime_ = 0.0f;
+    }
+    cut_ = false;
+    if (carryTime_ >= 0.0f && carry_.size() == pose_.size()) {
+        carryTime_ += dt;
+        const float left = 1.0f - smooth01(std::min(carryTime_ / kCarry, 1.0f));
+        for (size_t j = 0; j < pose_.size(); ++j) {
+            pose_[j].rotation = glm::normalize(glm::slerp(nu::Quat{1.0f, 0.0f, 0.0f, 0.0f}, carry_[j], left) * pose_[j].rotation);
+        }
+        if (left <= 0.0f) {
+            carryTime_ = -1.0f;
+        }
+    }
+    shown_ = pose_;
+}
+
 void PlayerAnimator::swingCloth(float dt) {
     const nu::Skeleton& skeleton = model_->skeleton();
     const nu::Mat4 toModel = glm::inverse(modelTransform_);
@@ -512,6 +542,7 @@ void PlayerAnimator::update(float dt, const PlayerAnimInput& input) {
     } else if (speed < 1.0f) {
         if (runTime_ > 0.3f && stop_ && !dead_) {
             stopTime_ = 0.0f;
+            cut_ = true;
         }
         runTime_ = 0.0f;
     }
@@ -577,6 +608,8 @@ void PlayerAnimator::update(float dt, const PlayerAnimInput& input) {
         full_.player.evaluate(skeleton, scratch_);
         nu::blendPoses(pose_, scratch_, full_.weight, pose_);
     }
+
+    carryOver(dt);
 
     const nu::Vec3 feet = input.position - nu::Vec3{0.0f, kFootOffset, 0.0f};
     modelTransform_ = glm::translate(nu::Mat4{1.0f}, feet) *

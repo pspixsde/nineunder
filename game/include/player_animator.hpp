@@ -57,6 +57,8 @@ public:
     void syncReload(float remaining, float duration);
     /// World position of the hand that cast last.
     [[nodiscard]] nu::Vec3 castHandPosition() const;
+    /// +1 when the left claw cast last, -1 for the right.
+    [[nodiscard]] float castSide() const { return castHand_ == 0 ? 1.0f : -1.0f; }
     /// 1 right after a cast, fading out: drives the hand flash.
     [[nodiscard]] float castFlash() const { return castFlash_; }
     /// True once per foot plant of the run cycle (cleared by the call): heavy-step feedback.
@@ -87,6 +89,8 @@ private:
     void bendJoint(int joint, const nu::Vec3& axis, float angle);
     void updateFacing(float dt, const PlayerAnimInput& input, float speed, float moveYaw);
     void swingCloth(float dt);
+    /// After a cut to another clip: starts from the pose on screen and lets the difference die out.
+    void carryOver(float dt);
     [[nodiscard]] nu::Quat modelRotation(int joint) const;
 
     std::optional<nu::ModelAsset> model_;
@@ -114,6 +118,10 @@ private:
     };
     std::vector<ClothJoint> cloth_; ///< Parents first.
     std::array<std::array<int, 2>, 2> thighs_{}; ///< (hip, knee) joints per side, cloth collides.
+    nu::Pose shown_;                ///< Last pose before the cloth.
+    std::vector<nu::Quat> carry_;   ///< Per joint: what the last cut would have jumped.
+    float carryTime_ = -1.0f;       ///< Since that cut; < 0 when it has died out.
+    bool cut_ = false;              ///< A clip was replaced outright this tick.
     bool clothSettled_ = false;     ///< False after a reset: tips start where the pose puts them.
 
     ActionLayer upper_;

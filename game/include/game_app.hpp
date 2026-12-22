@@ -79,6 +79,7 @@ struct EncounterState {
 struct Projectile {
     nu::Vec3 position{};
     nu::Vec3 velocity{};
+    nu::Vec3 muzzle{};      ///< Drawn this far off at first (it leaves a claw), closing on the true path.
     float lifetime = 0.0f;
     float radius = 0.18f;
     float damage = 60.0f;

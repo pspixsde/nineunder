@@ -417,12 +417,17 @@ None open. Answered 2026-12-14:
 - **Checked by the agent:**
   - `dev` build and all 59 test cases pass. No validation-layer messages in the captured runs.
   - `check.py` on all 17 clips: 99.6 % of the rock edges keep at least 94 % of their length, planted feet slide at most 4 cm,
-    loops close, wrists turn 14 to 87 degrees and claws 13 to 57.
+    loops close, wrists turn 22 to 87 degrees and claws 13 to 57.
   - Frame sequences from the game for the run, stop, turn, backing off, running sideways while firing, fireballs, Q,
     Shift, E, reload, Space, a light hit, waking and death (`docs/screenshots/scoriath_reborn/`).
   - About 100 FPS at 2560x1600, two single readings of the on-screen counter during scripted moves.
 - **Not yet checked by hand**
   - How any of it feels with a hand on the keys: everything above was scripted.
+  - **Known flaw:** raising his arms for the reload, the elbows flip (about 31 degrees in one tick, 0.35 s in; `clips.py`, `reload`).
+  - Whether his shoulder flames get in the way of the crosshair, above all in the ultimate.
+  - Fireballs leaving the claw that throws them, and the smoothed cuts between actions: measured or built, not looked at.
+  - Him side by side with the reference sheet and video; the Imp, Hellhound and their spit up close.
+  - `reload`, `turn`, `stop`, `backing_off` and `waking` in the screenshots predate the last flame colours.
   - `hit_heavy` is ready but nothing in the game plays it yet (same as before).
   - A whole fight: readability against enemies, frame rate with a full wave.
   - Feet on stairs and slopes (there is no foot IK).

@@ -98,11 +98,11 @@ void GameApp::tryFireProjectile() {
     if (heavy) {
         proj.radius = 0.3f;
     }
-    projectiles_.push_back(proj);
-
     player_.fireCooldown = currentFireInterval();
     sounds_.play(Sfx::FireballCast, heavy ? 1.25f : 1.0f);
     playerAnim_.trigger(PlayerAction::Cast, nu::Vec3{0.0f}, player_.fireCooldown);
+    proj.muzzle = camera().right() * (-0.42f * playerAnim_.castSide()) - nu::Vec3{0.0f, 0.15f, 0.0f};
+    projectiles_.push_back(proj);
     ++player_.shotsInClip;
     if (player_.shotsInClip >= tuning_.player.clipSize) {
         tryReload();

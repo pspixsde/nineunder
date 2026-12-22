@@ -631,15 +631,16 @@ void GameApp::onRender(float) {
             const float size = proj.heavy ? 0.85f : ours ? 0.44f : 0.5f; // heavy: Pyroclasm, the clip's last shot
             const nu::Vec3 hot = ours ? nu::Vec3{9.0f, 3.6f, 0.7f} : nu::Vec3{1.0f, 5.0f, 0.8f};
             const nu::Vec3 deep = ours ? nu::Vec3{2.6f, 0.5f, 0.05f} : nu::Vec3{0.25f, 1.6f, 0.25f};
+            const nu::Vec3 at = proj.position + proj.muzzle;
             const nu::Vec3 dir = proj.velocity / std::max(glm::length(proj.velocity), 1.0e-3f);
-            appendStreak(sprites, proj.position - dir * (size * 0.9f), dir * (size * 1.5f), size * 1.5f, deep, scene.draws);
-            appendStreak(sprites, proj.position, dir * (size * 0.35f), size * 0.8f, hot, scene.draws);
+            appendStreak(sprites, at - dir * (size * 0.9f), dir * (size * 1.5f), size * 1.5f, deep, scene.draws);
+            appendStreak(sprites, at, dir * (size * 0.35f), size * 0.8f, hot, scene.draws);
             if (proj.heavy) {
-                scene.pointLights.push_back({proj.position, 10.0f, {1.0f, 0.6f, 0.2f}, 9.0f});
+                scene.pointLights.push_back({at, 10.0f, {1.0f, 0.6f, 0.2f}, 9.0f});
             } else if (ours) {
-                scene.pointLights.push_back({proj.position, 7.0f, {1.0f, 0.5f, 0.15f}, 5.0f});
+                scene.pointLights.push_back({at, 7.0f, {1.0f, 0.5f, 0.15f}, 5.0f});
             } else {
-                scene.pointLights.push_back({proj.position, 5.0f, {0.35f, 1.0f, 0.3f}, 3.0f});
+                scene.pointLights.push_back({at, 5.0f, {0.35f, 1.0f, 0.3f}, 3.0f});
             }
         }
 

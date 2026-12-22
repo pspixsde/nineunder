@@ -21,6 +21,8 @@ _BASE_SIDE = {
     "hx": 0.19, "hh": -0.71, "hz": 0.16,         # hand from the shoulder: out, up, forward (chest yaw space)
     "ex": 0.9, "ey": 0.10, "ez": -0.75,         # elbow pole: out, up, forward
     "wf": 6.0, "wd": 0.0, "wt": 0.0,             # wrist: flex to the palm, tilt forward, twist inwards
+    "gw": 0.0, "gy": 0.0, "gt": 0.0,             # hand on the ground whatever the arm does: how much (0..1),
+                                                # claws turned out, wrist raised over the claws
     "fc": -8.0, "fs": 0.0, "tc": 0.0,             # finger curl per knuckle (0 = sculpted claw), spread, thumb
     "fx": 0.07, "fh": 0.0, "fz": 0.0,           # ankle from its bind place: out, up, forward
     "fp": 0.0, "fy": 10.0, "fr": 0.0, "tb": 0.0,  # foot: toes down, toes out, roll; toe bend up
@@ -129,6 +131,9 @@ def solve(ch, frames):
         th = np.radians(sx * q("wt"))[:, None, None]
         tw = np.eye(3) + np.sin(th) * K + (1 - np.cos(th)) * (K @ K)
         hand = Rb @ tw @ rot("z", -sx * q("wf")) @ rot("x", -q("wd"))
+        if q("gw").max() > 0:  # palm down, claws forward
+            flat = np.array([[0, 0, -sx], [sx, 0, 0], [0, -1, 0]], float)
+            hand = slerp_half(hand, Yaw @ rot("y", sx * q("gy")) @ rot("x", q("gt")) @ flat, np.clip(q("gw"), 0, 1)[:, None])
         put(f"hand_{s}", hand)
         for i, f in enumerate(rig.FINGERS):
             spread = (1.0 - i) * q("fs")

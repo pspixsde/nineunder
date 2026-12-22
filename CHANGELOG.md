@@ -65,8 +65,17 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   him free. Damage, range and cooldown are unchanged.
 - **Reloading on the run has its own move.** He strikes his fists together in front of his chest, with sparks and a
   crack of stone, instead of hitting the air. Standing still he slams the ground as before, now with a light shake.
-- **Scoriath's clothing is new.** A belt, hip plates and four torn cloths that hang, swing and trail, and that his
-  legs push aside instead of going through. The torso underneath is closed rock.
+- **Scoriath's clothing is new.** A belt, hip plates and torn cloths that hang, swing and trail, and that his
+  legs push aside instead of going through. The torso underneath is closed rock. The cloth has centuries in Inkin
+  behind it: ripped to strips of uneven length, holed, patched, stained with rust and ink, its edges burnt and
+  still smouldering. Belt and hip plates are chipped.
+- **He gets up like it costs him.** In the opening he lies sprawled on the stone with the cloth fallen over his
+  hips. He claws a hold, heaves, buckles, digs his toes in and heaves again, rests on one knee, and stands up into
+  his hunch. His claws and feet stay where he plants them. He dies into the same sprawl. The cut to play no longer
+  snaps his cloth and fire.
+- **His fire burns like fire.** Flames are sheets of burning gas that come off his rock, lie back in the wind when
+  he runs, tear apart and go out. Embers are fine sparks that swirl, flicker and cool from yellow to dull red. The
+  dash and his fireballs trail the same flames instead of round dots, and impacts throw thin sparks.
 - **Scoriath's head is solid.** A closed dragon skull with clean ram horns; the floating bits and hanging strings
   are gone.
 - **Much faster, same picture.** The game draws only what is in view, shades only what is visible, keeps the

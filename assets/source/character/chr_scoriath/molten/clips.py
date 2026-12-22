@@ -93,7 +93,7 @@ def ground(ch, n):
     from solver import solve
     probes = {"hh": [("hand", (0, -.05, 0)), ("hand", (0, -.14, .06)), ("hand", (0, .04, .06))]
               + [(f"{f}_03", None) for f in rig.FINGERS + ("thumb",)],
-              "fh": [("ball", (0, -.06, .18)), ("ball", (.1, -.05, .1)), ("ball", (-.1, -.05, .1)), ("ball", (0, .04, .19)), ("foot", (0, -.17, -.12))]}
+              "fh": [("ball", (0, -.06, .18)), ("ball", (.1, -.05, .1)), ("ball", (-.1, -.05, .1)), ("ball", (0, 0, .16)), ("foot", (0, -.17, -.12))]}
     for _ in range(5):
         _, _, R, X = solve(ch, n)
         for c, pts in probes.items():
@@ -455,8 +455,8 @@ def hit_heavy():
 
 # lying prone, one arm folded under him (death's last pose and wake's first)
 _LIE = dict(py=-.82, pz=-.42, px=.0, pyaw=4, ppitch=66, proll=4, sp=-34, sy=8, sr=6, hp=40, hy=26, hr=12, hw=1.0, carry=1.0,
-            **left(hx=.22, hh=.52, hz=.50, cu=16, cf=10, ex=.6, ey=.5, ez=0, wf=-14, wd=84, wt=0, fc=-2, fs=8, fz=-1.02, fh=.07, fp=66, tb=0, fx=.10, fy=10, kx=.3),
-            **right(hx=.44, hh=.50, hz=.16, cu=8, cf=8, ex=.5, ey=.5, ez=0, wf=-10, wd=80, wt=0, fc=6, fs=4, fz=-.90, fh=.08, fp=62, tb=0, fx=.20, fy=20, kx=.9))
+            **left(hx=.22, hh=.52, hz=.50, cu=16, cf=10, ex=.6, ey=.5, ez=0, wf=-14, wd=84, wt=0, fc=-2, fs=8, fz=-1.32, fh=-.035, fp=140, tb=0, fx=.005, fy=14, kx=.5),
+            **right(hx=.44, hh=.50, hz=.16, cu=8, cf=8, ex=.5, ey=.5, ez=0, wf=-10, wd=80, wt=0, fc=6, fs=4, fz=-1.08, fh=-.04, fp=140, tb=0, fx=.20, fy=34, kx=1.3))
 
 
 def _feet(l, r):
@@ -480,22 +480,110 @@ def death():
     ], lag=0.0, end_base=False))
 
 
+def track(n, keys):
+    """A path through (t, point) keys that comes to rest where two keys agree. Returns (n, 3)."""
+    t = np.arange(n) / FPS
+    return PchipInterpolator([k[0] for k in keys], np.array([k[1] for k in keys], float))(np.clip(t, keys[0][0], keys[-1][0]))
+
+
+def hold(ch, n, hands):
+    """Puts hands where they belong in the world, whatever the body does over them. hands: side -> (path (n, 3) in
+    metres, x outwards; how much of it (n,), the rest is the pose's own hx / hh / hz)."""
+    from solver import solve
+    _, _, _, X = solve(ch, n)
+    yaw = lambda k: np.broadcast_to(np.asarray(ch.get(k, BASE[k]), float), (n,))  # noqa: E731
+    turn = rig.rot("y", yaw("pyaw") + yaw("sy") * yaw("carry"))
+    for s, (at, amount) in hands.items():
+        mirror_x = np.array([1.0 if s == "l" else -1.0, 1, 1])
+        v = np.einsum("tba,tb->ta", turn, at * mirror_x - X[:, rig.INDEX[f"upperarm_{s}"]]) * mirror_x
+        for k, c in enumerate(("hx", "hh", "hz")):
+            own = np.broadcast_to(np.asarray(ch.get(f"{c}_{s}", BASE[f"{c}_{s}"]), float), (n,))
+            ch[f"{c}_{s}"] = own + (v[:, k] - own) * amount
+    return ch, n
+
+
+WAKE_DUR = 5.4
+# When each claw holds the ground (seconds, from the plant to the push off it) and where (x outwards, y, z)
+WAKE_PLANTS = {"r": (.92, 4.22, (.50, .17, .66)), "l": (1.36, 3.10, (.46, .17, .50))}
+
+
 def wake():
-    """Prises himself off the shore: claws dig in, the back heaves up first, a knee, then all of him."""
-    push = {**both(hx=.16, hh=.16, hz=.34, cu=22, cf=6, ex=.3, ey=.3, ez=0, wf=-20, wd=66, wt=0, fc=6, fs=10)}
-    return ground(*poses(2.5, [
+    """Centuries in the river: he comes to, claws a hold on the stone, heaves, buckles, heaves again, drags a foot
+    under himself, waits on one knee for the strength, and only then stands, straight into his hunch."""
+    from solver import solve
+    d = WAKE_DUR
+    lie = {k: v for k, v in _LIE.items() if k[:2] in ("fz", "fh", "fp", "tb", "fx", "fy", "kx")}
+    tuck = _feet((-1.10, .07, 70, 8, .09), (-.94, .08, 66, 8, .18)) | dict(kx_l=.3, kx_r=.8, fy_l=10, fy_r=20)
+    fours = _feet((-.86, .05, 62, 20, .07), (-.80, .05, 62, 24, .10)) | dict(kx_l=.1, kx_r=.3, fy_l=4, fy_r=8)
+    kneel = _feet((.10, 0, 0, 0, .06), (-.74, .06, 58, 40, .08)) | dict(kx_l=.05, kx_r=.1, fy_l=4, fy_r=2)
+    keys = [
         (0.0, _LIE),
-        (0.18, {**_LIE, "hp": 26, "hy": 10, "sp": -38}),
-        (0.62, dict(py=-.68, pz=-.32, px=0, pyaw=2, ppitch=46, proll=2, sp=-6, sy=2, sr=2, hp=28, hy=0, hr=2, hw=1, **push, **_feet((-.86, .06, 64, 24, .10), (-.80, .06, 62, 24, .14)), kx_l=.2, kx_r=.5, fy_l=6, fy_r=10)),
-        (0.95, dict(py=-.62, pz=-.20, ppitch=40, sp=14, hp=26, proll=-4, **push, **_feet((-.30, .16, 20, 0, .10), (-.72, .06, 60, 34, .12)))),
-        (1.22, dict(py=-.52, pz=-.12, pyaw=-4, ppitch=30, proll=-4, sp=20, sy=6, sr=-4, hp=16, hy=0, hr=0,
-                    **left(hx=.10, hh=.10, hz=.34, cu=4, cf=10, wf=0, wd=20, fc=16, fs=0), **right(hx=.12, hh=.12, hz=.26, cu=18, cf=8, wf=-14, wd=50, fc=4, fs=8),
-                    **_feet((.14, 0, 0, 0, .06), (-.62, .06, 56, 40, .08)), kx_l=0, kx_r=0, fy_l=0, fy_r=0)),
-        (1.55, dict(py=-.24, pz=-.02, ppitch=14, sp=20, hp=8, **both(hx=.06, hh=.04, hz=.10, cu=-4, cf=10, wf=8, wd=0, fc=14, fs=0, ex=0, ey=0), **_feet((.14, 0, 0, 0, .06), (-.40, .08, 34, 24, .04)))),
-        (1.88, dict(py=.05, pz=-.02, ppitch=-11, sp=-28, hp=-20, pyaw=0, proll=0, sr=0, sy=0, hw=0, carry=0,
-                    **both(hx=.24, hh=.22, hz=-.12, cu=16, cf=-18, wf=-20, wd=14, fc=-18, fs=16, ez=0), **_feet((.08, 0, 0, 0, .06), (-.06, 0, 0, 0, .04)))),
-        (2.22, dict(py=-.05, pz=0, ppitch=3, sp=7, hp=2, **both(hx=.02, hh=.03, hz=.05, cu=0, cf=4, wf=6, wd=0, fc=8, fs=0), **_feet((0, 0, 0, 0, .0), (0, 0, 0, 0, 0)))),
-    ], lag=0.0))
+        # a breath goes in, and the embers with it
+        (0.42, {**_LIE, "sp": -30, "py": -.81, **both(cu=20)}),
+        (0.70, {**_LIE, "sp": -35, "hp": 36, "hy": 18, "hr": 8}),
+        # the right claw reaches out and takes hold; the head comes up to look where
+        (1.02, dict(py=-.81, pz=-.42, pyaw=6, ppitch=65, proll=6, sp=-38, sy=10, sr=8, hp=18, hy=4, hr=4)),
+        # the left one is drawn in under him
+        (1.46, dict(py=-.80, pz=-.42, pyaw=0, ppitch=64, proll=-2, sp=-36, sy=-2, sr=-2, hp=26, hy=0, hr=0)),
+        # first heave: the chest leaves the stone ...
+        (1.98, dict(py=-.77, pz=-.42, pyaw=-2, ppitch=54, proll=-3, sp=-44, sy=-4, sr=-4, hp=10, hy=0, hr=-3)),
+        # ... and the left arm gives
+        (2.28, dict(py=-.79, pz=-.42, pyaw=3, ppitch=62, proll=5, sp=-34, sy=8, sr=7, hp=42, hy=6, hr=8, **lie)),
+        (2.46, dict(py=-.78, pz=-.42, pyaw=3, ppitch=62, proll=5, sp=-32, sy=7, sr=6, hp=44, hy=5, hr=7, **lie)),
+        # toes dig in, and the second heave: hips back and up, onto his knees
+        (2.74, tuck),
+        (3.00, dict(py=-.50, pz=-.36, pyaw=0, ppitch=50, proll=0, sp=-14, sy=0, sr=0, hp=34, hy=0, hr=0, **fours)),
+        # weight over the right knee, and the left foot is dragged through
+        (3.24, dict(py=-.45, pz=-.34, pyaw=-7, ppitch=44, proll=-6, sp=-2, sy=4, sr=3, hp=30, hr=2, **_feet((-.44, .14, 26, 0, .12), (-.74, .06, 58, 40, .08)))),
+        (3.50, dict(py=-.46, pz=-.24, pyaw=-8, ppitch=18, proll=-3, sp=0, sy=6, sr=2, hp=30, hr=2, **kneel)),
+        # on one knee: the weight sinks, one long breath
+        (3.80, dict(py=-.50, pz=-.22, pyaw=-8, ppitch=15, proll=-3, sp=6, sy=6, sr=2, hp=34, hr=0, **kneel)),
+        (4.10, dict(py=-.47, pz=-.20, pyaw=-8, ppitch=15, proll=-3, sp=2, sy=6, sr=2, hp=12, hr=0, **kneel)),
+        # the front leg takes him up; the back foot only follows
+        (4.46, dict(py=-.24, pz=.02, pyaw=-5, ppitch=26, proll=-2, sp=16, sy=3, sr=1, hp=14, **_feet((.10, 0, 0, 0, .06), (-.58, .10, 42, 30, .06)))),
+        (4.72, dict(py=-.06, pz=.06, pyaw=-1, ppitch=12, proll=2, sp=10, sy=0, sr=0, hp=8, **_feet((.10, 0, 0, 0, .06), (-.24, .12, 18, 6, .05)))),
+        (4.94, dict(py=-.015, pz=.03, pyaw=1, ppitch=4, proll=1, sp=4, sy=-2, sr=0, hp=-2, **_feet((.10, 0, 0, 0, .06), (.0, 0, 0, 0, .04)))),
+        # his own weight settles on him
+        (5.16, dict(py=-.04, pz=.01, ppitch=4, sp=7, hp=4, **_feet((.05, .015, 0, 0, .03), (0, 0, 0, 0, .02)))),
+    ] + [
+        # shoulders, wrists and claws: they work against the ground, then hang
+        (0.0, both(gw=0, gt=0, gy=0)),
+        (0.62, right(fc=16, fs=2, cu=8)), (0.80, right(fc=-12, fs=14, cu=20, cf=18)),
+        (0.92, right(fc=4, fs=12, cu=16, cf=16, gw=1, gt=14, gy=-6, ex=.7, ey=.5, ez=.1)), (1.10, right(fc=26)),
+        (1.22, left(fc=-10, fs=12, cu=20, cf=4)),
+        (1.36, left(fc=4, fs=10, cu=20, cf=6, gw=1, gt=14, gy=8, ex=.8, ey=.5, ez=-.1)), (1.56, left(fc=24)),
+        (1.98, both(cu=2, cf=10)), (2.28, {**left(cu=26, cf=0), **right(cu=16, cf=10)}), (3.00, both(cu=8, cf=12, ex=.5, ey=.2, ez=-.1)),
+        (3.10, left(gw=1, gt=14, fc=24)), (3.34, left(gw=0, fc=2, wf=0, wd=26, ex=.1, ey=.3, ez=.5)), (3.62, left(fc=14, wf=-4, wd=44, cu=12, cf=10, ex=0, ey=.3, ez=.65)),
+        (4.10, {**left(fc=16, wf=-4, wd=44, cu=14, cf=10, ex=0, ey=.3, ez=.65), **right(gw=1, gt=14, fc=26, cu=14, cf=12, ex=.4, ey=.1, ez=-.1)}),
+        (4.22, right(gw=1, fc=30)), (4.46, {**right(gw=0, fc=20, wf=10), **left(fc=10, wd=36)}),
+        (4.94, both(hx=.12, hh=.10, hz=-.04, cu=12, cf=-10, wf=-14, wd=6, fc=-16, fs=12, ex=0, ey=0, ez=0)),
+        (5.16, both(hx=.03, hh=.02, hz=.03, cu=-2, cf=4, wf=5, wd=0, fc=6, fs=0)),
+    ]
+    merged = {}
+    for at, pose in keys:
+        merged.setdefault(at, {}).update(pose)
+    ch, n = poses(d, sorted(merged.items(), key=lambda k: k[0]), lag=0.0)
+    t = np.arange(n) / FPS
+    strain = np.interp(t, [1.5, 1.8, 2.2, 2.3, 2.6, 2.9, 3.1, 4.05, 4.25, 4.5], [0, 1, 1, 0, .4, .8, 0, 0, .7, 0])
+    shake = np.sin(2 * np.pi * 7.3 * t) + .6 * np.sin(2 * np.pi * 11.1 * t + 1)
+    add(ch, sp=.55 * strain * shake, sr=.45 * strain * np.roll(shake, 3), hr=.8 * strain * np.roll(shake, 5))
+
+    _, _, _, X = solve(ch, n)
+    own = {s: X[0, rig.INDEX[f"hand_{s}"]] * [1 if s == "l" else -1, 1, 1] for s in "lr"}
+    knee = X[:, rig.INDEX["calf_l"]] + [-.08, .18, .16]
+    hands = {}
+    for s, (on, off, at) in WAKE_PLANTS.items():
+        at = np.array(at)
+        ks = [(0, own[s]), (on - .42, own[s]), (on - .16, (own[s] + at) / 2 + [.02, .13, .06]), (on, at), (off, at)]
+        ks += [(off + .20, at + [-.05, .24, -.06]), (d, at + [-.05, .30, -.1])]
+        hands[s] = [track(n, ks), np.interp(t, [off + .02, off + .42], [1, 0])]
+    rest = np.interp(t, [3.12, 3.62], [0, 1])
+    rest = (rest * rest * (3 - 2 * rest))[:, None]
+    hands["l"] = [hands["l"][0] * (1 - rest) + knee * rest, np.interp(t, [4.34, 4.80], [1, 0])]
+    for s in "lr":
+        a = hands[s][1]
+        hands[s][1] = a * a * (3 - 2 * a)
+    return ground(*hold(ch, n, hands))
 
 
 CLIPS = {

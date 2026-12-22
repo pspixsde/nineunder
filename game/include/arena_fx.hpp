@@ -25,6 +25,8 @@ public:
     /// Turns about `axis` (its height runs along it) to show the camera its face.
     [[nodiscard]] nu::DrawItem along(const nu::Vec3& at, const nu::Vec3& axis, float width, float height) const;
     [[nodiscard]] const nu::Vec3& eye() const { return eye_; }
+    /// How a flame streaming along `axis` stands on the screen. `side` = 1 seen from the side .. 0 streaming at the lens.
+    [[nodiscard]] nu::Vec3 flameAxis(const nu::Vec3& at, const nu::Vec3& axis, float& side) const;
     /// How far a sprite from `base` to `tip` stays off the crosshair: 0 on it, 1 well clear.
     [[nodiscard]] float aimClearance(const nu::Vec3& base, const nu::Vec3& tip) const;
 
@@ -50,6 +52,15 @@ void appendPool(const SpriteView& view, const nu::Vec3& at, float size, const nu
 /// Molten ground: a ragged pool, `x` and `y` its half-axes on the surface. `heat` 1 fresh .. 0 crust.
 void appendLavaPool(const SpriteView& view, const nu::Vec3& at, const nu::Vec3& x, const nu::Vec3& y, float heat,
                     float alpha, std::vector<nu::DrawItem>& out);
+
+/// One puff of a body of fire (many must overlap), `age` 0..1 through its life, rising along `axis`.
+void appendFire(const SpriteView& view, const nu::Vec3& at, const nu::Vec3& axis, float width, float height,
+                float brightness, float alpha, float age, float seed, std::vector<nu::DrawItem>& out);
+
+/// A glowing speck: a hard bright point `size` across, smeared along `travel`. It never gets thinner than
+/// a pixel or so: further off it dims instead, so it neither flickers nor swells into a blob.
+void appendSpark(const SpriteView& view, const nu::Vec3& at, const nu::Vec3& travel, float size, const nu::Vec3& color,
+                 std::vector<nu::DrawItem>& out);
 
 /// One flame tongue centred on `at`, burning along `axis`; `seed` keeps neighbours from matching.
 void appendTongue(const SpriteView& view, const nu::Vec3& at, const nu::Vec3& axis, float width, float height,

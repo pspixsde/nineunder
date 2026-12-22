@@ -49,6 +49,15 @@ nu::DrawItem SpriteView::along(const nu::Vec3& at, const nu::Vec3& axis, float w
     return quad(at, x * width, y * height);
 }
 
+nu::Vec3 SpriteView::flameAxis(const nu::Vec3& at, const nu::Vec3& axis, float& side) const {
+    // Streaming straight at the lens a card would be squashed to a blob; a real flame has depth and still stands up.
+    const nu::Vec3 to = glm::normalize(eye_ - at);
+    const nu::Vec3 across = axis - to * glm::dot(axis, to);
+    side = std::clamp(glm::length(across), 0.0f, 1.0f);
+    const nu::Vec3 up = nu::Vec3{0.0f, 1.0f, 0.0f} - to * to.y;
+    return glm::normalize(across + up * (1.0f - glm::smoothstep(0.25f, 0.95f, side)));
+}
+
 float SpriteView::aimClearance(const nu::Vec3& base, const nu::Vec3& tip) const {
     constexpr float kCovered = 0.03f; // tangent of the angle off the view axis (the screen is about 1.1 high)
     constexpr float kClear = 0.11f;
@@ -97,6 +106,37 @@ void appendLavaPool(const SpriteView& view, const nu::Vec3& at, const nu::Vec3& 
     d.material.mapFlags = nu::kMapLavaPool;
     d.material.roughness = 1.0f;
     d.blend = nu::BlendMode::Alpha;
+    out.push_back(d);
+}
+
+void appendFire(const SpriteView& view, const nu::Vec3& at, const nu::Vec3& axis, float width, float height,
+                float brightness, float alpha, float age, float seed, std::vector<nu::DrawItem>& out) {
+    float side = 1.0f;
+    const nu::Vec3 seen = view.flameAxis(at, axis, side);
+    const float tall = height * glm::mix(0.6f, 1.0f, side);
+    const float clear = view.aimClearance(at - seen * (tall * 0.5f), at + seen * (tall * 0.5f)); // never over what he aims at
+    if (clear < 0.02f) {
+        return;
+    }
+    alpha *= clear;
+    nu::DrawItem d = view.along(at, seen, width, tall);
+    d.material.baseColor = {0.0f, 0.0f, 0.0f, alpha * glm::mix(0.6f, 1.0f, side)}; // end-on they all stack up
+    d.material.emissive = {brightness, brightness, brightness, seed};
+    d.material.metallic = age;
+    d.material.mapFlags = nu::kMapFire;
+    d.blend = nu::BlendMode::Alpha; // it hides a little of what is behind it: added to a pale sky it would wash out
+    out.push_back(d);
+}
+
+void appendSpark(const SpriteView& view, const nu::Vec3& at, const nu::Vec3& travel, float size, const nu::Vec3& color,
+                 std::vector<nu::DrawItem>& out) {
+    constexpr float kSoftEdge = 1.7f;   // the sprite's bright core is about this much smaller than its quad
+    constexpr float kThinnest = 0.0030f; // quad width per metre of distance: a little over two pixels at 900 lines
+    const float wanted = size * kSoftEdge;
+    const float width = std::max(wanted, kThinnest * glm::length(view.eye() - at));
+    const float length = glm::length(travel);
+    nu::DrawItem d = length > 1.0e-4f ? view.along(at, travel, width, width + length) : view.facing(at, width, width);
+    additive(d, nu::kMapSoftSprite, {color * (wanted / width), 1.0f}, 1.0f);
     out.push_back(d);
 }
 

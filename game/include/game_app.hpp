@@ -106,6 +106,8 @@ struct TrailParticle {
     float age = 0.0f;
     float lifetime = 0.35f;
     float scale = 0.14f;
+    nu::Vec3 axis{0.0f, 1.0f, 0.0f}; ///< Which way the flame lies.
+    float stretch = 1.9f;            ///< Its length over its width.
 };
 
 /// Embers or ink thrown off where a shot hits the world (PLAYTEST #5a).

@@ -77,6 +77,9 @@ for name, make in clips.CLIPS.items():
             k = [f for f in range(n - 1) if 0 < ((f / clips.FPS) - ph * spec[2]) % spec[2] < st * .9]
             z = X[k, rig.INDEX[f"ball_{s}"], 2] + spec[0] * ((np.array(k) / clips.FPS - ph * spec[2]) % spec[2])
             slide = max(slide, np.ptp(z))
+    if name == "wake":  # what he leans on while he gets up stays where he put it
+        held = [(f"hand_{s}", on + .04, off - .04) for s, (on, off, _) in clips.WAKE_PLANTS.items()] + [("ball_l", 3.56, 4.9)]
+        slide = max(np.ptp(X[int(a * clips.FPS):int(z * clips.FPS), rig.INDEX[j]][:, [0, 2]], axis=0).max() for j, a, z in held)
     pole = elbow(ch, n, X)
     k = np.unravel_index(acc.argmax(), acc.shape)
     print(f"{name:10s} {lo:6.3f}-{hi:6.3f} {floor:7.3f} {step.max():6.1f} (jerk {acc.max():4.1f} {rig.NAMES[k[1]]}@{k[0]/60:.2f}) {w:6.0f} {c:6.0f} {seam:5.2f} {slide:6.3f} {pole:5.2f}")
@@ -85,7 +88,7 @@ for name, make in clips.CLIPS.items():
     if w < 8 or c < 8:
         bad.append(f"{name}: dead hands")
     if seam > .5 or slide > .06:
-        bad.append(f"{name}: seam or sliding feet")
+        bad.append(f"{name}: seam or sliding feet or hands")
     if pole > .88:
         bad.append(f"{name}: an arm lines up with its elbow pole, the elbow flips")
     if floor < -.12:

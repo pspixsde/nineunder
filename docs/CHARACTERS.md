@@ -77,17 +77,17 @@ targets, no root motion.
 
 After `references/latest_reference_scoriath.jpeg`; he moves after `references/ref_video_rough.mp4`
 (only on the owner's PC, not in git).
-2.3 m in his hunch, 93k tris, 118 joints (53 of them cloth and hip plates), 18 clips at 60 fps, 2048 textures. Everything is in
+2.3 m in his hunch, 110k tris, 118 joints (53 of them cloth and hip plates), 18 clips at 60 fps, 2048 textures. Everything is in
 `assets/source/character/chr_scoriath/molten/`, run in this order with Python (numpy, scipy,
 scikit-image, fast-simplification, xatlas, moderngl, Pillow):
 
 | Script | Job |
 |--------|-----|
 | `clean_sculpt.py` | The raw generated sculpt (double walls, pinholes) to one clean surface: `sculpt.npz`, `sculpt_colour.npz`. Only needed for a new sculpt |
-| `build_body.py` | Cuts the surface into about 310 plates along its lava veins, fits them together in his hunched stance, puts a smooth core underneath, skins it all. Uses `shell.py` (closes the torso, parts the arms from the ribs), `head.py` (skull, horns, teeth) and `cloth.py` (belt, hip plates, the four cloths) |
+| `build_body.py` | Cuts the surface into about 310 plates along its lava veins, fits them together in his hunched stance, puts a smooth core underneath, skins it all. Uses `shell.py` (closes the torso, parts the arms from the ribs), `head.py` (skull, horns, teeth) and `cloth.py` (belt, hip plates, the four cloths and two patches; `TORN` and `PATCH` list every strip, rip and hole) |
 | `bake.py [size]` | UVs and textures: albedo, normal, ORM, and lava heat in the emissive slot |
 | `export.py` | `assets/models/character/chr_scoriath.glb` and `clips.json` |
-| `check.py` | Measures every clip: rock stretch, foot slide, loop seams, floor, wrist and finger range, and arms close to an elbow flip. Fails on a broken limit |
+| `check.py` | Measures every clip: rock stretch, sliding feet and planted hands, loop seams, floor, wrist and finger range, and arms close to an elbow flip. Fails on a broken limit |
 | `preview.py` | Contact sheets without the game |
 
 **Why he does not stretch:** each plate has one set of weights, nearly all on one joint, so it rides
@@ -98,17 +98,19 @@ hand and foot targets, wrists, claws). The spine trails the hips, the shoulders 
 come last. To change a clip, edit its keys, then run `check.py` and `export.py`. The game relies on
 these times: the claws of `lava_wave` land at 0.21 s (`kWavePlunge`)
 and the wave leaves at 0.28 s (`abilities.lavaWave.windup`); `reload` and `reload_run` both hit at 55 % (`kReloadImpact`),
-so he can switch between them mid-way; the run is 7.0 m/s.
+so he can switch between them mid-way; the run is 7.0 m/s. `wake` lasts 5.4 s and starts after `kIntroLieTime`; both must fit in
+`kIntroDuration`. `hold()` pins a hand to a point in the world while the body moves over it (`WAKE_PLANTS`).
 
 **Surface:** `kMapMolten` in `shaders/mesh.slang`. Vertex colour r = nearness to a plate's edge, g = rock /
-cloth / core, b = depth down a crack. Fire, embers and drops: `game/src/body_fire.cpp`. Lava in the
+cloth / core, b = depth down a crack. Fire, embers and drops: `game/src/body_fire.cpp`; one puff of flame is `kMapFire`. Lava in the
 world: `kMapLava` and `kMapLavaPool`.
 
 **In the game** (`PlayerAnimator`): he faces his run; for 0.9 s after an attack his body stays within
 70 degrees of the aim and the spine does the rest. He reloads on the ground when he stands and fist on fist when he runs.
 
 **Cloth:** the joints `skirt_<sheet><column>_<row>` have no keys. `game/src/cloth_sim.cpp` moves them every tick: points
-hung from the belt, kept out of round capsules along his legs. The hip plates (`tasset_*`) swing in `PlayerAnimator`.
+hung from the belt, kept out of round capsules along his legs. Holes and torn edges are cut into the mesh, because the depth
+and shadow passes see only geometry. Judge it in the game: `preview.py` shows it stiff. The hip plates (`tasset_*`) swing in `PlayerAnimator`.
 
 ### Scoriath v0.7–v0.15 (replaced; the scripts still serve the Imp and Hellhound)
 

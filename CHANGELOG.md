@@ -9,7 +9,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Fixed
 
 - **No more stutter at high frame rates.** Every third frame waited for the graphics card twice, so frames
-  came in a 19 / 2 / 9 ms rhythm even when the average was fine. They now arrive evenly.
+  came in a 19 / 2 / 9 ms rhythm even when the average was fine. The longest frames in a fight went from
+  26 to 14 ms. With vsync at 240 Hz, frames still alternate between one and two screen refreshes.
 - **No more single-frame hitches** when the ultimate starts, when new text or damage numbers appear, or
   when the game writes to its log.
 - **Motion is smooth above 60 FPS.** The hero, enemies, projectiles and fire move on every drawn frame
@@ -28,7 +29,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - **Much faster, same picture.** The game draws only what is in view, shades only what is visible, keeps the
   shadows of things that don't move and draws equal props together. On the RTX 4060 Laptop at 2560x1600: about
-  105 to 185 FPS in the arena, 87 to 160 in a fight. Up to 64 lights can be in view (was 32 in total).
+  100 to 180 FPS in the arena, 86 to 150 in a fight, with vsync on. Up to 64 lights can be in view (was 32 in total).
 - Dev: `--perf <csv>` logs where each frame's time goes, `--render-off` switches single optimizations off
   (`docs/ARCHITECTURE.md`, *Performance*).
 - **Scoriath is new from the ground up:** body, rig, surface and every animation. He is slabs of rock

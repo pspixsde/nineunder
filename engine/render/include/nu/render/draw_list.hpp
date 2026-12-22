@@ -59,7 +59,8 @@ public:
     [[nodiscard]] const std::vector<DrawBatch>& depth() const { return depth_; }   ///< Opaque, near to far, no sky.
     /// Opaque draws for shading, sky last. After a depth pass only equal depths are shaded, so nearness is no
     /// help and the order is the scene's own, reversed: where surfaces coincide the first one submitted still
-    /// ends up on top, whatever the camera does. Without a depth pass: near to far.
+    /// ends up on top. (A group of equal parts sorts as one, by its last visible member.) Without a depth pass:
+    /// near to far.
     [[nodiscard]] const std::vector<DrawBatch>& opaque() const { return opaque_; }
     [[nodiscard]] const std::vector<DrawBatch>& blended() const { return blended_; }           ///< Far to near.
     [[nodiscard]] const std::vector<DrawBatch>& staticShadows() const { return staticShadows_; }

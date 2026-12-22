@@ -5,6 +5,7 @@
 #include "game_math.hpp"
 #include "kit_math.hpp"
 #include "arena_dressing.hpp"
+#include "arena_fx.hpp"
 #include "arena_greybox.hpp"
 #include "procgen.hpp"
 #include "props.hpp"
@@ -317,8 +318,41 @@ void GameApp::drawImpacts(nu::RenderScene& scene) {
     scene.pointLights.insert(scene.pointLights.begin(), flashes.begin(), flashes.end());
 }
 
+const std::vector<nu::DrawItem>& GameApp::poolCurb(float radius) {
+    // One mesh per radius (the editor's slider moves in small steps), turned differently per pool.
+    const int key = static_cast<int>(std::lround(radius * 20.0f));
+    auto [it, fresh] = poolCurbs_.try_emplace(key);
+    if (!fresh) {
+        return it->second;
+    }
+    SceneBuilder scene;
+    const float middle = static_cast<float>(key) / 20.0f + 0.22f;
+    const int blocks = std::max(10, static_cast<int>(middle * 6.2831853f / 0.9f));
+    for (int b = 0; b < blocks; ++b) {
+        const int id = key * 31 + b;
+        if (procgen::hash01(id, 71) < 0.08f) {
+            continue; // a block has gone
+        }
+        const float a = (static_cast<float>(b) + 0.5f) / static_cast<float>(blocks) * 6.2831853f;
+        const float chord = 2.0f * middle * std::sin(3.14159265f / static_cast<float>(blocks));
+        const float height = procgen::range(id, 72, 0.40f, 0.47f); // 0.22-0.3 of it above ground
+        const nu::Mat4 m = procgen::trs({std::cos(a) * middle, height * 0.5f - 0.17f, std::sin(a) * middle},
+                                        -a + procgen::range(id, 73, -0.05f, 0.05f), nu::Vec3{1.0f}) *
+                           glm::rotate(nu::Mat4{1.0f}, procgen::range(id, 74, -0.05f, 0.05f), nu::Vec3{0.0f, 0.0f, 1.0f});
+        BlockStyle style;
+        style.seed = id;
+        style.bevel = 0.045f;
+        style.jitter = 0.015f;
+        style.wet = 0.3f;
+        scene[EnvMat::Limestone].block(m, {0.46f, height, chord * 1.02f}, nu::Vec3{procgen::range(id, 75, 0.7f, 0.95f)}, style);
+    }
+    envArt_.upload(renderer().meshes(), scene, curbMeshes_, it->second);
+    return it->second;
+}
+
 void GameApp::drawMapObjects(nu::RenderScene& scene, bool editorView) {
     const SceneryModels scenery = sceneryModels();
+    const SpriteView sprites(camera(), envArt_.sprite());
     const float time = static_cast<float>(ImGui::GetTime());
     for (size_t i = 0; i < arenaMap_.objects.size(); ++i) {
         const MapObject& obj = arenaMap_.objects[i];
@@ -330,29 +364,9 @@ void GameApp::drawMapObjects(nu::RenderScene& scene, bool editorView) {
             pool.mesh = &cylinderMesh_;
             pool.transform = glm::translate(nu::Mat4{1.0f}, obj.position + nu::Vec3{0.0f, 0.1f, 0.0f}) *
                              glm::scale(nu::Mat4{1.0f}, nu::Vec3{obj.radius * 2.0f, 0.1f, obj.radius * 2.0f});
-            const int seed = procgen::seedFrom(obj.position);
-            const float curbRadius = obj.radius + 0.22f;
-            const int blocks = std::max(10, static_cast<int>(curbRadius * 6.2831853f / 0.9f));
-            for (int b = 0; b < blocks; ++b) {
-                if (procgen::hash01(seed + b, 71) < 0.1f) {
-                    continue; // a block has gone
-                }
-                const float a = (static_cast<float>(b) + 0.5f) / static_cast<float>(blocks) * 6.2831853f;
-                const float chord = 2.0f * curbRadius * std::sin(3.14159265f / static_cast<float>(blocks));
-                const float height = procgen::range(seed + b, 72, 0.22f, 0.32f);
-                nu::DrawItem curb;
-                curb.mesh = &cubeMesh_;
-                curb.transform = glm::translate(nu::Mat4{1.0f}, nu::Vec3{obj.position.x + std::cos(a) * curbRadius,
-                                                                         obj.position.y + height * 0.5f - 0.02f,
-                                                                         obj.position.z + std::sin(a) * curbRadius}) *
-                                 glm::rotate(nu::Mat4{1.0f}, -a + procgen::range(seed + b, 73, -0.06f, 0.06f),
-                                             nu::Vec3{0.0f, 1.0f, 0.0f}) *
-                                 glm::rotate(nu::Mat4{1.0f}, procgen::range(seed + b, 74, -0.05f, 0.05f),
-                                             nu::Vec3{0.0f, 0.0f, 1.0f}) *
-                                 glm::scale(nu::Mat4{1.0f}, nu::Vec3{0.42f, height, chord * 1.02f});
-                const float tone = procgen::range(seed + b, 75, 0.16f, 0.23f);
-                curb.material.baseColor = {tone, tone * 0.98f, tone * 0.96f, 1.0f};
-                curb.material.roughness = 0.75f;
+            const nu::Mat4 at = procgen::trs(obj.position, procgen::hash01(procgen::seedFrom(obj.position), 70) * 6.2831853f, nu::Vec3{1.0f});
+            for (nu::DrawItem curb : poolCurb(obj.radius)) {
+                curb.transform = at;
                 if (selected) {
                     curb.material.emissive = {0.55f, 0.42f, 0.15f, 1.0f};
                 }
@@ -371,6 +385,10 @@ void GameApp::drawMapObjects(nu::RenderScene& scene, bool editorView) {
             scene.draws.push_back(pool);
         } else if (isPropKind(obj.kind)) {
             appendPropDraws(obj, scenery, time, selected, scene.draws, scene.pointLights);
+            if (obj.kind == MapObjectKind::Brazier) {
+                appendFlames(sprites, brazierFirePosition(obj), std::max(0.1f, obj.scale),
+                             brazierFlicker(time, procgen::seedFrom(obj.position)), procgen::seedFrom(obj.position), scene.draws);
+            }
         } else if (editorView && isEnemyKind(obj.kind) &&
                    enemyAnim_.appendMarker(scene.draws, obj.kind == MapObjectKind::Imp ? EnemyType::Imp : EnemyType::Hellhound,
                                            obj.position, glm::radians(obj.yaw), selected)) {
@@ -406,17 +424,9 @@ void GameApp::drawMapObjects(nu::RenderScene& scene, bool editorView) {
     }
     // Exit: always shown in the editor; in play only once the gate has opened.
     if (editorView || exitOpen()) {
-        nu::DrawItem next;
-        next.mesh = &cubeMesh_;
-        next.transform = glm::translate(nu::Mat4{1.0f}, arenaMap_.nextLevelPoint) *
-                         glm::scale(nu::Mat4{1.0f}, nu::Vec3{2.2f, 0.15f, 2.2f});
         const bool sel = editorView && editorSelection_ == -1;
-        const float pulse = 0.75f + 0.25f * std::sin(time * 3.0f);
-        next.material.baseColor = {0.3f, 0.2f, 0.6f, 1.0f};
-        next.material.emissive = sel ? nu::Vec4{0.6f, 1.1f, 2.4f, 1.0f}
-                                     : nu::Vec4{0.9f * pulse, 0.45f * pulse, 2.2f * pulse, 1.0f};
-        next.castShadow = false;
-        scene.draws.push_back(next);
+        const float pulse = 0.75f + 0.25f * std::sin(time * 1.9f);
+        appendExitMarker(sprites, envArt_, arenaMap_.nextLevelPoint, time, sel ? 2.2f : 1.0f, scene.draws);
         if (!editorView) {
             scene.pointLights.push_back({arenaMap_.nextLevelPoint + nu::Vec3{0.0f, 1.0f, 0.0f}, 6.0f,
                                          {0.55f, 0.3f, 1.0f}, 3.0f * pulse});
@@ -605,6 +615,9 @@ void GameApp::onRender(float) {
     const bool editorView = screen_ == AppScreen::MapEditor;
     const bool menu = screen_ == AppScreen::MainMenu || (screen_ == AppScreen::Settings && settingsReturn_ == AppScreen::MainMenu);
     drawMapObjects(scene, editorView || menu);
+    const SpriteView sprites(camera(), envArt_.sprite());
+    appendMist(sprites, arena_, scene.time, scene.draws);
+    appendWindowLight(sprites, arena_, scene.lightDir, scene.draws);
     if (editorView) {
         drawAggroRadii(scene);
         drawEditorTerrainHighlight(scene);
@@ -674,7 +687,8 @@ void GameApp::onRender(float) {
         drawLavaWaves(scene);
     }
 
-    motes_.appendDraws(projectileMesh_, scene.draws);
+    motes_.appendDraws(sprites, scene.draws);
+    appendSky(envArt_, camera().position(), scene.draws);
 
     if (screen_ == AppScreen::Playing || screen_ == AppScreen::Paused || screen_ == AppScreen::Death ||
         screen_ == AppScreen::Intro || (screen_ == AppScreen::Settings && settingsReturn_ == AppScreen::Paused)) {

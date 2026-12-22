@@ -185,7 +185,7 @@ def limestone():
     hair = t.cracks(11, .0028, .35)
     spall = ss(.62, .80, t.noise(3, 70, 1.6))               # flaked-off skin
     pores = t.warp((t.pits(80, .006, .0025) + t.pits(26, .013, .003)) * ss(.55, .8, t.noise(2, 20)), .012, 20, 90)
-    h = (broad - .5) * .012 + (mid - .5) * .014 + (fine - .5) * .0030 + pores * .7 - spall * .005 - crack * .012 - hair * .003
+    h = (broad - .5) * .012 + (mid - .5) * .014 + (fine - .5) * .0030 + pores * .25 - spall * .004 - crack * .012 - hair * .003
     c = ramp(broad * .5 + mid * .5, (.44, .44, .43), (.57, .565, .545), (.67, .665, .64))
     c = mix(c, rgb(.55, .52, .46), spall * .45)
     streak = t.blur(t.sample(t.noise(8, 80, .8), t.x * t.n, t.y * t.n * .12 // 1 % t.n), .01)
@@ -284,7 +284,7 @@ def slate():
     layer = t.warp(broad * .85 + mid * .15, .03) * 5                     # split layers: terraces
     step = np.floor(layer) + ss(.62, .98, layer % 1)
     crack, hair = t.cracks(4, .007, .4), t.cracks(12, .003, .4)
-    h = step * .0035 + (mid - .5) * .010 + (fine - .5) * .0026 + t.pits(70, .010, .002) - crack * .013 - hair * .004
+    h = step * .0035 + (mid - .5) * .010 + (fine - .5) * .0026 + t.pits(70, .010, .0006) - crack * .013 - hair * .004
     c = ramp(mid * .6 + broad * .4, (.29, .30, .305), (.40, .405, .405), (.50, .50, .485))
     c *= (.97 + .06 * np.sin(step * 2.4))[..., None]
     c = mix(c, rgb(.35, .315, .25), ss(.56, .78, t.noise(2, 50, 1.1)) * .55)
@@ -299,13 +299,15 @@ def rock():
     t = Tile(2048, 4.0, 51)
     broad = t.noise(1, 8, 1.4)
     fine = t.noise(20, 700, 1.1)
-    # Bedding: layers across the face, each broken off along its own ragged line.
-    bed = t.warp(t.y * 17 % 17 + (t.noise(1, 10, 1.3) - .5) * 5, .10, 3, 40) % 17
-    ledge = bed % 1
-    plates = ss(0, .75, ledge) * (.35 + .65 * t.noise(2, 30, 1.0)) * ss(1, .93, ledge) * .055
-    ridge = 1 - abs(t.noise(3, 60, 1.3) - .5) * 4                       # sharp crests between scoops
-    fract = t.cracks(5, .012, .35, .3)
-    h = plates + ridge * .030 + (broad - .5) * .08 + (t.noise(6, 90, 1.4) - .5) * .05 + (fine - .5) * .016 - fract * .03
+    # Broken faces: small planes tilted every way, sharp where one shears off the next.
+    faces = np.zeros((t.n, t.n), 'f4')
+    for cells, amp in ((7, .050), (17, .020), (41, .008)):
+        e, k, (bx, by) = t.cells(cells, int(cells * 1.6), 1.0, warp=.9 / cells)
+        a, tilt = t.per_cell(k) * 6.283, t.per_cell(k)
+        faces += amp * tilt * (bx * np.cos(a) + by * np.sin(a)) * cells / t.metres * 1.6
+    fract = t.cracks(4, .012, .3, .3)
+    rough = t.noise(6, 260, 1.55)
+    h = faces + (broad - .5) * .08 + (rough - .5) * .055 + (fine - .5) * .014 - fract * .02
     c = ramp(broad * .4 + fine * .6, (.27, .27, .265), (.38, .375, .36), (.49, .48, .455))
     c = mix(c, rgb(.33, .28, .215), ss(.56, .8, t.noise(2, 40, 1.1)) * .5)
     c = mix(c, rgb(.21, .235, .195), ss(.62, .82, t.noise(3, 70, 1.0)) * .5)

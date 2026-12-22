@@ -147,7 +147,7 @@ void slabs(PieceWriter& w, nu::Vec2 lo, nu::Vec2 hi, float top, bool broken, int
             const bool sunk = broken && hash01(id, 23) < 0.15f;
             w.block(EnvMat::Slate, {x + width * 0.5f, top - 0.09f + range(id, 24, 0.0f, 0.014f) - (sunk ? 0.03f : 0.0f), z + depth * 0.5f},
                     {width - 0.025f, 0.2f, depth - 0.025f}, stoneTone(id, 22, 0.82f, 1.12f) * (sunk ? 0.75f : 1.0f), id,
-                    range(id, 25, -0.006f, 0.006f), range(id, 26, -0.004f, 0.004f), 0.026f, sunk ? 0.5f : 0.08f);
+                    range(id, 25, -0.006f, 0.006f), range(id, 26, -0.004f, 0.004f), 0.026f, sunk ? 0.3f : 0.05f);
             x += width;
         }
         z += depth;

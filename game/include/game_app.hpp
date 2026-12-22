@@ -30,6 +30,7 @@
 #include <array>
 #include <optional>
 #include <random>
+#include <map>
 #include <vector>
 
 namespace nine {
@@ -416,6 +417,8 @@ private:
     void drawScorchZones(nu::RenderScene& scene);
     void drawImpacts(nu::RenderScene& scene);
     void drawMapObjects(nu::RenderScene& scene, bool editorView);
+    /// The stone rim of an ink pool of this radius (built on first use).
+    [[nodiscard]] const std::vector<nu::DrawItem>& poolCurb(float radius);
     void drawAggroRadii(nu::RenderScene& scene);
     void applySceneMood(nu::RenderScene& scene) const;
 
@@ -458,12 +461,13 @@ private:
 
     EnvArt envArt_; ///< The arena's surfaces and model kit.
     MeshPool arenaMeshes_;
+    MeshPool curbMeshes_;
+    std::map<int, std::vector<nu::DrawItem>> poolCurbs_; ///< By radius, in 5 cm steps.
     nu::GpuMesh basaltMesh_{};
     nu::GpuMesh currentMesh_{};
     nu::GpuMesh cubeMesh_{};
     nu::GpuMesh cylinderMesh_{};
     nu::GpuMesh taperMesh_{};
-    nu::GpuMesh bowlMesh_{};
     nu::GpuMesh playerMesh_{};
     nu::GpuMesh impMesh_{};
     nu::GpuMesh projectileMesh_{};

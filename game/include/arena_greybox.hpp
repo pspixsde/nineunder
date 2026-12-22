@@ -1,6 +1,7 @@
 #pragma once
 
 #include "env_art.hpp"
+#include "map_data.hpp"
 
 #include "nu/physics/physics_world.hpp"
 #include "nu/render/renderer.hpp"
@@ -43,6 +44,7 @@ struct ArenaGreybox {
     IslandShape island;
     std::vector<nu::DrawItem> gate;      ///< The doors; sunk by the encounter once the arena is cleared.
     std::vector<nu::DrawItem> gateRunes; ///< Ember sigils burnt into them.
+    std::vector<nu::Vec3> windows;       ///< Centres of the lit windows (world).
     nu::Vec3 gateCenter{};
     nu::Vec3 gateHalfExtents{};
 };

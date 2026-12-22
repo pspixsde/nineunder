@@ -97,26 +97,29 @@ void AmbientMotes::update(float dt) {
                  motes_.end());
 }
 
-void AmbientMotes::appendDraws(const nu::GpuMesh& mesh, std::vector<nu::DrawItem>& out) const {
+void AmbientMotes::appendDraws(const SpriteView& view, std::vector<nu::DrawItem>& out) const {
     for (const Mote& m : motes_) {
         const float life = std::clamp(m.age / m.lifetime, 0.0f, 1.0f);
         const float fade = std::min(1.0f, life * 6.0f) * (1.0f - life);
-        nu::DrawItem d;
-        d.mesh = &mesh;
-        const float spin = time_ * 1.7f + m.phase;
-        d.transform = glm::translate(nu::Mat4{1.0f}, m.position) *
-                      glm::rotate(nu::Mat4{1.0f}, spin, nu::Vec3{0.3f, 1.0f, 0.2f}) *
-                      glm::scale(nu::Mat4{1.0f}, nu::Vec3{m.size});
-        d.castShadow = false;
-        if (m.ember) {
+        if (m.ember) { // a spark, drawn out along its flight, cooling from yellow to red
             const float heat = 1.0f - life;
-            d.material.baseColor = {1.0f, 0.45f, 0.1f, fade};
-            d.material.emissive = {4.0f * heat * fade, 1.3f * heat * fade, 0.2f * fade, 1.0f};
+            const float speed = glm::length(m.velocity);
+            nu::DrawItem d = view.along(m.position, m.velocity + nu::Vec3{0.0f, 0.01f, 0.0f}, m.size * 1.5f, m.size * (1.8f + 1.1f * speed));
+            const float gutter = 0.75f + 0.25f * std::sin(time_ * 23.0f + m.phase * 5.0f);
+            d.material.baseColor = {0.0f, 0.0f, 0.0f, 1.0f};
+            d.material.emissive = {9.0f * fade * gutter, (1.2f + 3.6f * heat * heat) * fade * gutter, 0.9f * heat * heat * fade, 1.0f};
+            d.material.mapFlags = nu::kMapSoftSprite;
             d.blend = nu::BlendMode::Additive;
-        } else {
-            d.material.baseColor = {0.42f, 0.4f, 0.42f, 0.55f * fade};
-            d.blend = nu::BlendMode::Alpha;
+            out.push_back(d);
+            continue;
         }
+        // Ash: a flake, tumbling (it thins as it turns edge-on).
+        const float turn = 0.35f + 0.65f * std::abs(std::sin(time_ * 1.7f + m.phase));
+        const float size = m.size * (m.puff ? 3.4f : 1.7f);
+        nu::DrawItem d = view.facing(m.position, size, size * (m.puff ? 1.0f : turn));
+        d.material.baseColor = {0.42f, 0.41f, 0.40f, (m.puff ? 0.5f : 0.95f) * std::min(1.0f, fade * 1.6f)};
+        d.material.mapFlags = nu::kMapSoftSprite;
+        d.blend = nu::BlendMode::Alpha;
         out.push_back(d);
     }
 }

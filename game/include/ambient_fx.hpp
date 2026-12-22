@@ -1,5 +1,7 @@
 #pragma once
 
+#include "arena_fx.hpp"
+
 #include "nu/math/math.hpp"
 #include "nu/render/renderer.hpp"
 
@@ -18,7 +20,7 @@ public:
     /// A burst of ash kicked up from the ground (a heavy footfall), `count` motes.
     void puffAsh(const nu::Vec3& origin, int count);
     void update(float dt);
-    void appendDraws(const nu::GpuMesh& mesh, std::vector<nu::DrawItem>& out) const;
+    void appendDraws(const SpriteView& view, std::vector<nu::DrawItem>& out) const;
 
 private:
     struct Mote {

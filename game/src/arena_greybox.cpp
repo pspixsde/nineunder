@@ -313,6 +313,9 @@ ArenaGreybox buildArenaOneGreybox(nu::MeshFactory& meshes, nu::PhysicsWorld& phy
         d.transform = trs({side * 1.25f * bay, 0.0f, faceZ - 1.3f}, 0.0f, nu::Vec3{1.0f});
         art.dressVale(d);
         arena.draws.push_back(d);
+        for (const float half : {-1.32f, 1.32f}) {
+            arena.windows.push_back({side * 1.25f * bay + half, 4.6f, faceZ + 0.2f});
+        }
     }
     const nu::Mat4 gateAt = glm::translate(nu::Mat4{1.0f}, arena.gateCenter);
     art.append("gate_leaf", gateAt, arena.gate);

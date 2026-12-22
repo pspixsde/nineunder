@@ -234,6 +234,7 @@ void GameApp::onShutdown() {
     }
     arenaMeshes_.destroy(renderer().meshes());
     terrainMeshes_.destroy(renderer().meshes());
+    curbMeshes_.destroy(renderer().meshes());
     envArt_.destroy(renderer());
     if (navOverlayMesh_.indexCount > 0) {
         renderer().meshes().destroy(navOverlayMesh_);
@@ -243,7 +244,6 @@ void GameApp::onShutdown() {
     renderer().meshes().destroy(cubeMesh_);
     renderer().meshes().destroy(cylinderMesh_);
     renderer().meshes().destroy(taperMesh_);
-    renderer().meshes().destroy(bowlMesh_);
     renderer().meshes().destroy(playerMesh_);
     renderer().meshes().destroy(impMesh_);
     renderer().meshes().destroy(projectileMesh_);
@@ -267,7 +267,6 @@ void GameApp::buildArenaOne() {
     cubeMesh_ = factory.createCube(1.0f);
     cylinderMesh_ = factory.createCylinder(0.5f, 0.5f, 1.0f, 16);
     taperMesh_ = factory.createCylinder(0.5f, 0.2f, 1.0f, 12);
-    bowlMesh_ = factory.createCylinder(0.25f, 0.5f, 1.0f, 14);
     createLavaMeshes(factory);
     playerMesh_ = factory.createCapsule(0.4f, 0.5f, 10);
     impMesh_ = factory.createCapsule(0.35f, 0.45f, 10);

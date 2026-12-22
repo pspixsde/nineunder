@@ -1,0 +1,177 @@
+#include "arena_fx.hpp"
+
+#include "arena_greybox.hpp"
+#include "procgen.hpp"
+
+#include <algorithm>
+#include <cmath>
+
+namespace nine {
+
+using procgen::hash01;
+using procgen::range;
+
+namespace {
+
+constexpr float kTau = 6.2831853f;
+
+void additive(nu::DrawItem& d, float mapFlags, const nu::Vec4& emissive, float alpha) {
+    d.material.baseColor = {0.0f, 0.0f, 0.0f, alpha};
+    d.material.emissive = emissive;
+    d.material.mapFlags = mapFlags;
+    d.blend = nu::BlendMode::Additive;
+}
+
+} // namespace
+
+SpriteView::SpriteView(const nu::Camera& camera, const nu::GpuMesh* quad)
+    : quad_(quad), eye_(camera.position()), right_(camera.right()), up_(glm::cross(camera.right(), camera.forward())) {}
+
+nu::DrawItem SpriteView::quad(const nu::Vec3& at, const nu::Vec3& x, const nu::Vec3& y) const {
+    nu::DrawItem d;
+    d.mesh = quad_;
+    const nu::Vec3 n = glm::cross(x, y);
+    d.transform = nu::Mat4{nu::Vec4{x, 0.0f}, nu::Vec4{y, 0.0f}, nu::Vec4{n / std::max(glm::length(n), 1.0e-6f), 0.0f}, nu::Vec4{at, 1.0f}};
+    d.castShadow = false;
+    return d;
+}
+
+nu::DrawItem SpriteView::facing(const nu::Vec3& at, float width, float height) const {
+    return quad(at, right_ * width, up_ * height);
+}
+
+nu::DrawItem SpriteView::along(const nu::Vec3& at, const nu::Vec3& axis, float width, float height) const {
+    const nu::Vec3 y = glm::normalize(axis);
+    const nu::Vec3 side = glm::cross(y, eye_ - at);
+    const float len = glm::length(side);
+    const nu::Vec3 x = len > 1.0e-4f ? side / len : right_;
+    return quad(at, x * width, y * height);
+}
+
+void appendGlow(const SpriteView& view, const nu::Vec3& at, float size, const nu::Vec3& color, std::vector<nu::DrawItem>& out) {
+    nu::DrawItem d = view.facing(at, size, size);
+    additive(d, nu::kMapSoftSprite, {color, 1.0f}, 1.0f);
+    out.push_back(d);
+}
+
+void appendSky(const EnvArt& art, const nu::Vec3& eye, std::vector<nu::DrawItem>& out) {
+    nu::DrawItem d;
+    d.mesh = art.dome();
+    d.transform = glm::scale(glm::translate(nu::Mat4{1.0f}, eye), nu::Vec3{240.0f});
+    d.material.mapFlags = nu::kMapSky;
+    d.castShadow = false;
+    out.push_back(d);
+}
+
+void appendMist(const SpriteView& view, const ArenaGreybox& arena, float time, std::vector<nu::DrawItem>& out) {
+    const nu::Vec2 c = arena.island.center;
+    const nu::Vec3 up{0.0f, 1.0f, 0.0f};
+    const float rx = kIslandRadiusX * kArenaScaleV2;
+    const float rz = kIslandRadiusZ * kArenaScaleV2;
+    const auto card = [&](nu::Vec3 at, float width, float height, float alpha, int seed) {
+        // Slow drift; the noise in the shader does the rest.
+        at.x += std::sin(time * 0.05f + static_cast<float>(seed) * 1.7f) * 2.2f;
+        nu::DrawItem d = view.along(at, up, width, height);
+        d.material.baseColor = {1.35f, 1.35f, 1.35f, alpha};
+        d.material.emissive = {0.0f, 0.0f, 0.0f, static_cast<float>(seed) * 3.7f};
+        d.material.mapFlags = nu::kMapMist;
+        d.blend = nu::BlendMode::Alpha;
+        out.push_back(d);
+    };
+    for (int k = 0; k < 14; ++k) { // banks lying along the shore and the island's edges
+        const float a = (static_cast<float>(k) + range(k, 501, 0.0f, 0.7f)) / 14.0f * kTau * 0.62f - 0.19f * kTau + 0.0f;
+        const nu::Vec2 dir{std::cos(a + 0.35f), std::sin(a + 0.35f)};
+        const float reach = range(k, 502, 1.04f, 1.35f);
+        card({c.x + dir.x * rx * reach, range(k, 503, 0.4f, 1.3f), c.y + dir.y * rz * reach}, range(k, 504, 16.0f, 26.0f), range(k, 505, 3.2f, 6.0f), 0.6f, k);
+    }
+    for (int k = 0; k < 6; ++k) { // at the foot of the wall
+        card({-26.0f + 10.4f * static_cast<float>(k), 0.9f, arena.island.wallZ + range(k, 511, 1.6f, 5.0f)}, range(k, 512, 9.0f, 14.0f),
+             range(k, 513, 1.8f, 2.8f), 0.4f, k + 40);
+    }
+    for (int k = 0; k < 6; ++k) { // low over the open ground
+        const float a = range(k, 521, 0.0f, kTau);
+        card({c.x + std::cos(a) * rx * 0.55f, 0.35f, c.y + std::sin(a) * rz * 0.5f}, range(k, 522, 8.0f, 13.0f), 1.5f, 0.32f, k + 60);
+    }
+    for (int k = 0; k < 4; ++k) { // spray where the ink comes down
+        card({-3.6f + 2.4f * static_cast<float>(k), 0.2f + 0.3f * static_cast<float>(k % 2), arena.island.pathMin.y - 1.0f - 0.4f * static_cast<float>(k % 3)},
+             5.5f, 2.6f, 0.6f, k + 80);
+    }
+}
+
+void appendWindowLight(const SpriteView& view, const ArenaGreybox& arena, const nu::Vec3& sunDir, std::vector<nu::DrawItem>& out) {
+    // The real sun is low; the shafts fall steeper, so they reach the floor by the wall.
+    const nu::Vec3 dir = glm::normalize(nu::Vec3{sunDir.x * 0.4f, sunDir.y * 1.5f, sunDir.z});
+    for (const nu::Vec3& w : arena.windows) {
+        constexpr float kLength = 7.0f;
+        nu::DrawItem d = view.along(w + dir * (kLength * 0.42f), dir, 1.9f, kLength * 1.25f);
+        additive(d, nu::kMapSoftSprite, {0.085f, 0.082f, 0.042f, 1.0f}, 1.0f);
+        out.push_back(d);
+        appendGlow(view, w + nu::Vec3{0.0f, 0.0f, 0.6f}, 3.4f, {0.10f, 0.10f, 0.045f}, out);
+    }
+}
+
+void appendFlames(const SpriteView& view, const nu::Vec3& base, float scale, float flicker, int seed, std::vector<nu::DrawItem>& out) {
+    const nu::Vec3 up{0.0f, 1.0f, 0.0f};
+    for (int k = 0; k < 4; ++k) {
+        const int id = (seed & 0xFFFF) * 7 + k;
+        const float a = (static_cast<float>(k) + hash01(id, 531)) * 2.1f;
+        const float r = k == 0 ? 0.0f : 0.24f * scale;
+        const float h = (k == 0 ? 1.65f : range(id, 532, 0.8f, 1.2f)) * scale * (0.85f + 0.15f * flicker);
+        const float w = (k == 0 ? 1.05f : 0.7f) * scale;
+        nu::DrawItem d = view.along(base + nu::Vec3{std::cos(a) * r, h * 0.5f - 0.08f * scale, std::sin(a) * r}, up, w, h);
+        additive(d, nu::kMapFlame, {nu::Vec3{2.6f * flicker}, range(id, 533, 0.0f, 90.0f)}, 1.0f);
+        out.push_back(d);
+    }
+    appendGlow(view, base + nu::Vec3{0.0f, 0.5f * scale, 0.0f}, 4.2f * scale, nu::Vec3{0.20f, 0.075f, 0.018f} * flicker, out);
+}
+
+void appendInkRise(const SpriteView& view, const nu::Vec3& at, float t, float time, std::vector<nu::DrawItem>& out) {
+    const float grow = t * t * (3.0f - 2.0f * t);
+    for (int k = 0; k < 16; ++k) { // gouts of ink climbing and curling back
+        const float phase = std::fmod(time * range(k, 541, 0.7f, 1.2f) + hash01(k, 542), 1.0f);
+        const float a = static_cast<float>(k) * 2.4f + time * 1.6f;
+        const float r = (0.25f + 0.55f * phase) * (0.4f + 0.6f * grow);
+        const float y = (0.1f + 2.3f * phase) * grow;
+        const float size = range(k, 543, 0.7f, 1.25f) * (0.45f + 0.75f * grow) * (1.0f - 0.45f * phase);
+        nu::DrawItem d = view.facing(at + nu::Vec3{std::cos(a) * r, y, std::sin(a) * r}, size, size * 1.35f);
+        d.material.baseColor = {0.004f, 0.004f, 0.007f, std::min(1.0f, 1.6f * grow) * (1.0f - phase * phase)};
+        d.material.mapFlags = nu::kMapSoftSprite;
+        d.material.roughness = 1.0f;
+        d.blend = nu::BlendMode::Alpha;
+        out.push_back(d);
+    }
+    for (int k = 0; k < 10; ++k) { // cold sparks caught in it
+        const float phase = std::fmod(time * range(k, 551, 0.8f, 1.5f) + hash01(k, 552), 1.0f);
+        const float a = static_cast<float>(k) * 1.9f - time * 2.2f;
+        const float r = 0.65f * grow * (1.0f - 0.4f * phase);
+        const float glow = grow * std::sin(phase * 3.14159f);
+        appendGlow(view, at + nu::Vec3{std::cos(a) * r, 0.1f + 2.6f * phase * grow, std::sin(a) * r}, 0.16f, nu::Vec3{0.9f, 0.7f, 2.4f} * glow, out);
+    }
+    appendGlow(view, at + nu::Vec3{0.0f, 0.4f, 0.0f}, 3.0f, nu::Vec3{0.05f, 0.03f, 0.13f} * grow, out);
+}
+
+void appendExitMarker(const SpriteView& view, const EnvArt& art, const nu::Vec3& at, float time, float strength,
+                      std::vector<nu::DrawItem>& out) {
+    const float pulse = 0.8f + 0.2f * std::sin(time * 1.9f);
+    const nu::Vec3 violet{0.55f, 0.30f, 1.0f};
+    // Two rows of the gate's sigils, laid flat across the paving (the kit's strip stands 0.57 up,
+    // on both faces of the leaf; the lower face ends up under the slabs).
+    for (int k = 0; k < 2; ++k) {
+        const nu::Mat4 m = glm::translate(nu::Mat4{1.0f}, nu::Vec3{at.x, 0.022f - 0.104f, at.z + 0.55f - 1.1f * static_cast<float>(k)}) *
+                           glm::rotate(nu::Mat4{1.0f}, k == 0 ? 0.0f : 3.1415927f, nu::Vec3{0.0f, 1.0f, 0.0f}) *
+                           glm::rotate(nu::Mat4{1.0f}, -1.5707963f, nu::Vec3{1.0f, 0.0f, 0.0f}) *
+                           glm::scale(nu::Mat4{1.0f}, nu::Vec3{0.84f, 1.0f, 1.0f}) *
+                           glm::translate(nu::Mat4{1.0f}, nu::Vec3{0.0f, -0.57f, 0.0f});
+        art.append("gate_runes", m, out, nu::Vec4{violet * (2.6f * pulse * strength), 1.0f}, false);
+    }
+    for (int k = 0; k < 26; ++k) { // motes rising off them, drawn toward the fall
+        const float phase = std::fmod(time * range(k, 561, 0.16f, 0.34f) + hash01(k, 562), 1.0f);
+        const nu::Vec3 p = at + nu::Vec3{range(k, 563, -2.0f, 2.0f) + 0.15f * std::sin(time + static_cast<float>(k)),
+                                         0.05f + 2.4f * phase, range(k, 564, -0.7f, 0.7f) - 1.6f * phase * phase};
+        const float glow = std::sin(phase * 3.14159f) * strength;
+        appendGlow(view, p, range(k, 565, 0.06f, 0.15f), violet * (3.0f * glow), out);
+    }
+    appendGlow(view, at + nu::Vec3{0.0f, 0.5f, 0.0f}, 5.0f, violet * (0.055f * pulse * strength), out);
+}
+
+} // namespace nine

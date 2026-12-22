@@ -241,6 +241,16 @@ float fbm(float3 p, int octaves)
     return sum / total;
 }
 
+// Colour the mist turns things into: brighter the way the vale's light comes through it, so the
+// far edge of the world meets the sky without a line.
+float3 mistColor(float3 worldPos, float fog)
+{
+    float3 d = normalize(worldPos - uFrame.cameraPos.xyz);
+    float north = saturate(-d.z * 0.75 + 0.25);
+    float far2 = fog * fog;
+    return uFrame.fogColor.rgb + uFrame.skyGlow.rgb * (north * north * exp(-abs(d.y) * 3.2) * far2 * far2);
+}
+
 // ---- Sky ---------------------------------------------------------------------------------------
 
 // The overcast above the arena: fog-coloured at the horizon (so the world's edge dissolves into
@@ -305,10 +315,10 @@ float3 shadeSurface(VsOut i, float3 albedo, float3 orm, float3 N, float3 Ng)
     float level = wet + (0.55 - ao) * 0.35 + (mid - 0.5) * 0.18;
     float pool = smoothstep(0.62, 0.72, level) * saturate(Ng.y * 6.0 - 4.6);
     albedo *= lerp(1.0, 0.5, damp);
-    roughness = lerp(roughness, roughness * 0.5, damp);
+    roughness = lerp(roughness, roughness * 0.6, damp);
     if (pool > 0.0) {
         N = normalize(lerp(N, waterNormal(i.worldPos.xz * 1.7, uFrame.cameraPos.w * 0.6), pool));
-        albedo = lerp(albedo, albedo * 0.22, pool);
+        albedo = lerp(albedo, albedo * 0.3, pool);
         roughness = lerp(roughness, 0.05, pool);
         ao = lerp(ao, 1.0, pool);
     }
@@ -329,7 +339,7 @@ float3 shadeSurface(VsOut i, float3 albedo, float3 orm, float3 N, float3 Ng)
     float sun = saturate((dot(N, L) + wrap) / (1.0 + wrap)) * smoothstep(-0.12, 0.12, dot(Ng, L));
     float3 H = normalize(L + V);
     lit += uFrame.lightColor.rgb * shadow *
-           (sun * diffuseColor + ggxSpecular(N, V, L, a2, k, nv) * schlick(f0s, dot(V, H)) * specColor * lerp(1.0, 0.01, pool)); // the mist hides its disc
+           (sun * diffuseColor + ggxSpecular(N, V, L, a2, k, nv) * schlick(f0s, dot(V, H)) * specColor * lerp(1.0, 0.12, damp) * lerp(1.0, 0.05, pool)); // the mist hides its disc
     // Fill: the brighter half of the overcast, no shadow (the AO passes ground it).
     float3 Lf = normalize(-uFrame.fillDir.xyz);
     float fill = saturate(dot(N, Lf) * 0.75 + 0.25);
@@ -343,6 +353,7 @@ float3 shadeSurface(VsOut i, float3 albedo, float3 orm, float3 N, float3 Ng)
     float3 env = roughness < 0.3 ? skyColor(normalize(float3(R.x, abs(R.y) + 0.02, R.z)), 3)
                                  : uFrame.fogColor.rgb * lerp(0.5, 1.0, saturate(R.y * 0.5 + 0.5));
     float gloss = 1.0 - roughness;
+    f0s = lerp(f0s, 0.13, pool); // a little more mirror than water has, so puddles never read as holes
     float envF = f0s + (max(gloss, f0s) - f0s) * pow(1.0 - saturate(dot(N, V)), lerp(5.0, 2.6, pool));
     lit += env * envF * specColor * lerp(ao * ao, 1.0, pool) * lerp(0.6, 1.0, gloss);
 
@@ -430,7 +441,7 @@ float4 fragmentMain(VsOut i) : SV_Target
             float window = saturate(1.0 - d / pl.posRadius.w);
             mist += pl.colorIntensity.rgb * pl.colorIntensity.w * window * window * 0.02;
         }
-        return float4(lerp(mist, uFrame.fogColor.rgb, fogFactor(i.worldPos)), albedo.a);
+        return float4(lerp(mist, mistColor(i.worldPos, fogFactor(i.worldPos)), fogFactor(i.worldPos)), albedo.a);
     }
     if ((mapFlags & 1u) != 0u) {
         albedo *= uBaseColor.Sample(i.uv);
@@ -468,7 +479,7 @@ float4 fragmentMain(VsOut i) : SV_Target
         float3 Ng = normalize(i.normal);
         float3 surface = shadeSurface(i, albedo.rgb, orm, N, Ng);
         surface += emissive + uEmissive.Sample(i.uv).rgb * uPush.emissiveMapScale;
-        return float4(lerp(surface, uFrame.fogColor.rgb, fog), 1.0);
+        return float4(lerp(surface, mistColor(i.worldPos, fog), fog), 1.0);
     }
     if ((mapFlags & 256u) != 0u) {
         // Falling ink: strands of different speeds, each a ridge that catches the sky.
@@ -480,8 +491,8 @@ float4 fragmentMain(VsOut i) : SV_Target
         float3 ink = lerp(float3(0.004, 0.005, 0.007), uFrame.fogColor.rgb * 0.85, ridge * 0.55);
         float3 Vf = normalize(uFrame.cameraPos.xyz - i.worldPos);
         ink += uFrame.fogColor.rgb * 0.5 * pow(1.0 - saturate(abs(dot(normalize(i.normal), Vf))), 3.0);
-        float alpha = albedo.a * smoothstep(0.16, 0.4, strand + i.color.r * 0.4);
-        return float4(lerp(ink, uFrame.fogColor.rgb, fog), alpha);
+        float alpha = albedo.a * smoothstep(0.16, 0.4, strand + i.color.r * 0.75 - 0.35);
+        return float4(lerp(ink, mistColor(i.worldPos, fog), fog), alpha);
     }
     bool water = (mapFlags & 4u) != 0u;
     if (water) {
@@ -542,6 +553,6 @@ float4 fragmentMain(VsOut i) : SV_Target
         float F = 0.02 + 0.98 * pow(1.0 - saturate(dot(N, V)), 5.0);
         lit = lerp(lit, sky, F) + uFrame.lightColor.rgb * glint;
     }
-    lit = lerp(lit, uFrame.fogColor.rgb, fog);
+    lit = lerp(lit, mistColor(i.worldPos, fog), fog);
     return float4(lit, albedo.a);
 }

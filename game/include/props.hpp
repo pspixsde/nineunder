@@ -51,6 +51,9 @@ void appendPropColliders(const MapObject& obj, std::vector<PropCollider>& out);
 /// What a prop is made of (iron cages and braziers, stone otherwise); see surface.hpp.
 [[nodiscard]] Surface propSurface(MapObjectKind kind);
 
+/// Brightness of a brazier's fire at `time`, about 0.6 .. 1.
+[[nodiscard]] float brazierFlicker(float time, int seed);
+
 /// World position of a brazier's fire (embers rise from here).
 [[nodiscard]] nu::Vec3 brazierFirePosition(const MapObject& obj);
 

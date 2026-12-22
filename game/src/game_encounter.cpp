@@ -261,6 +261,7 @@ void GameApp::devClearArena() {
 void GameApp::drawEncounterFx(nu::RenderScene& scene) {
     // Ink bubbling up where an Imp is about to climb out.
     const float time = static_cast<float>(ImGui::GetTime());
+    const SpriteView view(camera(), envArt_.sprite());
     for (const InkRise& rise : encounter_.rising) {
         if (rise.delay <= 0.0f) {
             continue;
@@ -268,26 +269,18 @@ void GameApp::drawEncounterFx(nu::RenderScene& scene) {
         const float t = 1.0f - std::clamp(rise.delay / std::max(rise.total, 0.01f), 0.0f, 1.0f);
         const float pulse = 0.6f + 0.4f * std::sin(time * 14.0f + rise.position.x);
 
-        nu::DrawItem churn;
+        nu::DrawItem churn; // a pool of it, spreading
         churn.mesh = &cylinderMesh_;
-        churn.transform = glm::translate(nu::Mat4{1.0f}, rise.position + nu::Vec3{0.0f, 0.06f, 0.0f}) *
-                          glm::scale(nu::Mat4{1.0f}, nu::Vec3{0.8f + 1.4f * t, 0.06f, 0.8f + 1.4f * t});
-        churn.material.baseColor = {0.03f, 0.015f, 0.05f, 1.0f};
-        churn.material.emissive = {0.5f * pulse * t, 0.15f * pulse * t, 1.3f * pulse * t, 1.0f};
+        const float width = 0.6f + 1.9f * t;
+        churn.transform = glm::translate(nu::Mat4{1.0f}, rise.position + nu::Vec3{0.0f, 0.03f, 0.0f}) *
+                          glm::scale(nu::Mat4{1.0f}, nu::Vec3{width, 0.03f, width * 0.92f});
+        churn.material.baseColor = {0.006f, 0.006f, 0.009f, 1.0f};
+        churn.material.roughness = 0.06f;
+        churn.material.metallic = 0.6f;
+        churn.material.mapFlags = nu::kMapWater;
         churn.castShadow = false;
         scene.draws.push_back(churn);
-
-        nu::DrawItem column;
-        column.mesh = &taperMesh_;
-        const float h = 0.3f + 2.2f * t * t;
-        column.transform = glm::translate(nu::Mat4{1.0f}, rise.position + nu::Vec3{0.0f, h * 0.5f, 0.0f}) *
-                           glm::scale(nu::Mat4{1.0f}, nu::Vec3{0.9f, h, 0.9f});
-        column.material.baseColor = {0.01f, 0.012f, 0.015f, 0.75f * t}; // a plume of ink
-        column.material.emissive = {0.02f * t * pulse, 0.025f * t * pulse, 0.035f * t * pulse, 1.0f};
-        column.material.rim = {0.5f, 0.58f, 0.66f, 0.6f};
-        column.blend = nu::BlendMode::Alpha;
-        column.castShadow = false;
-        scene.draws.push_back(column);
+        appendInkRise(view, rise.position, t, time + rise.position.x, scene.draws);
 
         scene.pointLights.push_back({rise.position + nu::Vec3{0.0f, 1.0f, 0.0f}, 5.0f, {0.6f, 0.7f, 0.85f},
                                      1.2f * t * pulse});

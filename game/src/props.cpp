@@ -37,12 +37,12 @@ constexpr float kArchShaft = 5.4f;
 constexpr float kArchBrokenShaft = 2.0f;
 constexpr float kArchHalfSpan = 2.4f;
 
-[[nodiscard]] float brazierFlicker(float time, int seed) {
+} // namespace
+
+float brazierFlicker(float time, int seed) {
     const float s = static_cast<float>(seed % 97);
     return 0.8f + 0.2f * std::sin(time * 11.0f + s) * std::sin(time * 7.3f + s * 2.0f);
 }
-
-} // namespace
 
 nu::Vec3 brazierFirePosition(const MapObject& obj) {
     return {obj.position.x, obj.position.y + 1.35f * std::max(0.1f, obj.scale), obj.position.z};

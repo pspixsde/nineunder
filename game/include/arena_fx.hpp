@@ -1,0 +1,60 @@
+#pragma once
+
+// Arena I's atmosphere (presentation only): the cloud dome, mist over the ground, light through
+// the wall's windows, brazier flames, ink welling up, and the marker at the end of the causeway.
+// Everything is a camera-facing quad shaded procedurally (kMapFlame, kMapMist, kMapSoftSprite).
+
+#include "env_art.hpp"
+
+#include "nu/render/camera.hpp"
+#include "nu/render/renderer.hpp"
+
+#include <vector>
+
+namespace nine {
+
+struct ArenaGreybox;
+
+/// Builds camera-facing quads for one frame.
+class SpriteView {
+public:
+    SpriteView(const nu::Camera& camera, const nu::GpuMesh* quad);
+
+    /// Faces the camera squarely.
+    [[nodiscard]] nu::DrawItem facing(const nu::Vec3& at, float width, float height) const;
+    /// Turns about `axis` (its height runs along it) to show the camera its face.
+    [[nodiscard]] nu::DrawItem along(const nu::Vec3& at, const nu::Vec3& axis, float width, float height) const;
+    [[nodiscard]] const nu::Vec3& eye() const { return eye_; }
+
+private:
+    nu::DrawItem quad(const nu::Vec3& at, const nu::Vec3& x, const nu::Vec3& y) const;
+
+    const nu::GpuMesh* quad_;
+    nu::Vec3 eye_;
+    nu::Vec3 right_;
+    nu::Vec3 up_;
+};
+
+/// A soft round glow (additive).
+void appendGlow(const SpriteView& view, const nu::Vec3& at, float size, const nu::Vec3& color, std::vector<nu::DrawItem>& out);
+
+/// The overcast sky; draw it last of the opaque scene, so covered sky costs nothing.
+void appendSky(const EnvArt& art, const nu::Vec3& eye, std::vector<nu::DrawItem>& out);
+
+/// Drifting ground mist over the shore, the sunken court and the wall's foot.
+void appendMist(const SpriteView& view, const ArenaGreybox& arena, float time, std::vector<nu::DrawItem>& out);
+
+/// Shafts of vale light slanting down from the windows. `sunDir`: where the light travels.
+void appendWindowLight(const SpriteView& view, const ArenaGreybox& arena, const nu::Vec3& sunDir, std::vector<nu::DrawItem>& out);
+
+/// A brazier's fire, standing on its coals at `base`.
+void appendFlames(const SpriteView& view, const nu::Vec3& base, float scale, float flicker, int seed, std::vector<nu::DrawItem>& out);
+
+/// Ink welling up out of the ground (`t` 0..1) where an enemy is about to climb out.
+void appendInkRise(const SpriteView& view, const nu::Vec3& at, float t, float time, std::vector<nu::DrawItem>& out);
+
+/// The way on: sigils burning in the paving and motes drifting up toward the fall.
+void appendExitMarker(const SpriteView& view, const EnvArt& art, const nu::Vec3& at, float time, float strength,
+                      std::vector<nu::DrawItem>& out);
+
+} // namespace nine

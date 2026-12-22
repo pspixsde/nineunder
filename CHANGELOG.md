@@ -27,6 +27,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Lava looks like lava.** Lava Wave, the dash trail, Molten Wake, scorch marks and the barrier's rocks are
   glowing seams under dark crust that cool as they age. Fireballs, sparks and trails are streaks of
   fire instead of cubes. Enemy spit has the same shape in green.
+- **Clear aim.** Scoriath's flames fade out where they would cover the crosshair.
+- His rock keeps its dark colour next to his own fire, above all in the ultimate, instead of bleaching to beige.
+- The Imp and the Hellhound no longer have thin white outlines and seams at a distance.
+- The arena title and the level-up message sit on a smooth shadow instead of one with visible edges.
 - Dev: `--autoability` also takes `fire@t`, `walkback@t`, `walkside@t`, `look@t` (camera swings 120 degrees)
   `hurt@t` and `die@t`.
 - **Arena I has its real surfaces.** Same layout, new models and materials: chipped stone blocks,

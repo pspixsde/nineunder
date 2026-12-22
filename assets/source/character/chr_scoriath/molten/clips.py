@@ -365,8 +365,10 @@ def reload():
     i = RELOAD_IMPACT * d
     return poses(d, [
         (0.16, dict(py=-.14, ppitch=6, sp=12, hp=4, **both(hx=.12, hh=.10, hz=-.10, cu=0, cf=0, wf=6, wd=0, fc=14, fs=0, fx=.06))),
-        (0.50, dict(py=.07, pz=-.04, ppitch=-14, sp=-30, hp=-18, **both(hx=.04, hh=1.32, hz=-.02, cu=30, cf=0, wf=0, wd=40, fc=30, fs=0, ex=.3, ey=.6, ez=.9, fx=.09))),
-        (0.67, dict(py=.09, pz=-.06, ppitch=-16, sp=-36, hp=-20, **both(hx=.02, hh=1.34, hz=-.14, cu=34, cf=-4, wf=0, wd=40, fc=38, fs=0, ex=.3, ey=.6, ez=.9, fx=.10))),
+        # the fists rise in front of him: straight out to the side they would pass the elbow pole and flip the elbows
+        (0.33, dict(**both(hx=-.04, hh=.62, hz=.44))),
+        (0.50, dict(py=.07, pz=-.04, ppitch=-14, sp=-30, hp=-18, **both(hx=.04, hh=1.32, hz=-.02, cu=30, cf=0, wf=0, wd=40, fc=30, fs=0, ex=.3, ey=.1, ez=.9, fx=.09))),
+        (0.67, dict(py=.09, pz=-.06, ppitch=-16, sp=-36, hp=-20, **both(hx=.02, hh=1.34, hz=-.14, cu=34, cf=-4, wf=0, wd=40, fc=38, fs=0, ex=.3, ey=.1, ez=.9, fx=.10))),
         (i - .055, dict(sp=6, ppitch=10, **both(hx=-.06, hh=.85, hz=.50, wd=20))),
         (i, dict(py=-.36, pz=-.04, ppitch=26, sp=34, hp=4, **both(hx=-.08, hh=.10, hz=.20, cu=-4, cf=20, wf=4, wd=0, fc=40, fs=0, ex=.1, ey=.1, ez=0, fx=.12))),
         (i + .13, dict(py=-.31, pz=-.03, ppitch=23, sp=29, hp=6, **both(hx=-.06, hh=.12, hz=.20, cu=8, cf=18, wf=10, wd=0, fc=36, fs=0, ex=0, ey=.1, ez=0, fx=.12))),

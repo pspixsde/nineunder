@@ -102,6 +102,22 @@ class Paint:
         self.relief[mask] *= .12
 
 
+def fill_gaps(pixels, known):
+    """Grows the painted islands over the empty texels between them. Left white, mipmaps would drag the
+    gaps into the skin and every seam would glow."""
+    known = known.copy()
+    while not known.all():
+        total = np.zeros_like(pixels)
+        count = np.zeros(known.shape, dtype='f')
+        for step, axis in ((1,0),(-1,0),(1,1),(-1,1)):
+            near = np.roll(known, step, axis)
+            total += np.roll(pixels, step, axis) * near[...,None]
+            count += near
+        grow = ~known & (count > 0)
+        pixels[grow] = total[grow] / count[grow][:,None]
+        known |= grow
+
+
 def paint(folder, obj, surface):
     me = obj.data
     coords, normals, edges = arrays(me)
@@ -128,6 +144,9 @@ def paint(folder, obj, surface):
         img.colorspace_settings.name = 'Non-Color'
         pixels = np.ones((SIZE,SIZE,4),dtype='f')
         pixels[pos[0],pos[1],:3] = np.clip(data,0,1)
+        known = np.zeros((SIZE,SIZE), dtype=bool)
+        known[pos] = True
+        fill_gaps(pixels, known)
         img.pixels.foreach_set(pixels.ravel())
         img.filepath_raw = str(path)
         img.file_format = 'PNG'

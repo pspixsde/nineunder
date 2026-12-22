@@ -124,8 +124,12 @@ void BodyFire::appendDraws(const SpriteView& view, std::vector<nu::DrawItem>& ou
                 const float s = size * lick * (k == 0 ? 1.0f : 0.75f);
                 const nu::Vec3 out3{std::sin(id * 1.7f), 0.0f, std::cos(id * 2.3f)};
                 const nu::Vec3 lean = glm::normalize(blown + out3 * 0.45f);
-                appendTongue(view, vents_[i] + out3 * (size * 0.34f) + lean * (s * 0.35f), lean, s * 1.25f, s * 1.75f,
-                             nu::Vec3{0.50f, 0.27f, 0.13f}, id, out);
+                const nu::Vec3 at = vents_[i] + out3 * (size * 0.34f) + lean * (s * 0.35f);
+                // His shoulder is right under the crosshair: flames there would hide what he aims at.
+                const float clear = view.aimClearance(at - lean * (s * 0.8f), at + lean * (s * 0.8f));
+                if (clear > 0.02f) {
+                    appendTongue(view, at, lean, s * 1.25f, s * 1.75f, nu::Vec3{0.50f, 0.27f, 0.13f} * clear, id, out);
+                }
             }
         }
     }

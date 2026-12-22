@@ -85,6 +85,9 @@ void inkBlot(ImDrawList* dl, ImVec2 center, float radius, int seed, ImU32 fill, 
 /// Soft-edged blot: several shrinking ink blots stacked, so it fades out instead of ending hard.
 /// `color` alpha is what the centre reaches.
 void softBlot(ImDrawList* dl, ImVec2 center, float radius, int seed, ImU32 color, int layers = 4);
+/// Smooth oval shade behind large text: `color` in the middle, nothing at the edge. (A softBlot this big
+/// shows its corners.)
+void softShade(ImDrawList* dl, ImVec2 center, ImVec2 radii, ImU32 color);
 /// A few branching hairline cracks running in from the edges of min..max (clipped to it).
 void crackLines(ImDrawList* dl, ImVec2 min, ImVec2 max, int seed, int count, ImU32 color, float scale);
 /// Diamond with jittered points.

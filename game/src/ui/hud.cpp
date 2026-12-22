@@ -417,7 +417,7 @@ void Hud::drawBanner(ImDrawList* dl, const HudModel& m, float s) {
     const float y = vp->WorkPos.y + vp->WorkSize.y * 0.28f;
     const float a = std::clamp(m.bannerAlpha, 0.0f, 1.0f);
 
-    softBlot(dl, ImVec2{cx, y + 26.0f * s}, 260.0f * s, 77, withAlpha(col::kVoid, 0.32f * a), 6);
+    softShade(dl, ImVec2{cx, y + 34.0f * s}, ImVec2{420.0f * s, 120.0f * s}, withAlpha(col::kVoid, 0.42f * a));
     const float size = 44.0f * s;
     const ImVec2 ts = textSize(fonts().title, size, m.banner);
     glowText(dl, fonts().title, size, ImVec2{cx - ts.x * 0.5f, y}, withAlpha(col::kBone, a),
@@ -441,7 +441,7 @@ void Hud::drawLevelToast(ImDrawList* dl, const HudModel& m, float s) {
     const float a = std::clamp(m.levelToastAlpha, 0.0f, 1.0f);
     const float pop = 1.0f + 0.18f * (1.0f - std::min(1.0f, m.levelToastAge / 0.18f));
 
-    softBlot(dl, ImVec2{cx, y + 30.0f * s}, 230.0f * s, 91, withAlpha(col::kVoid, 0.55f * a), 6);
+    softShade(dl, ImVec2{cx, y + 32.0f * s}, ImVec2{330.0f * s, 100.0f * s}, withAlpha(col::kVoid, 0.55f * a));
     char title[24];
     std::snprintf(title, sizeof(title), "LEVEL %d", m.levelToast);
     const float size = 34.0f * s * pop;

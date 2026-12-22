@@ -432,6 +432,9 @@ float3 shadeMolten(VsOut i, float3 N, float3 Ng, float3 orm)
 
     i.color = float4(1.0);
     float3 lit = shadeSurface(i, albedo, orm, N, Ng, false);
+    // His own fires sit centimetres from the rock and would bleach it: basalt stays darker than its lava.
+    const float kBasaltKnee = 0.03;
+    lit *= pow(kBasaltKnee / max(dot(lit, float3(0.3, 0.6, 0.1)), kBasaltKnee), 0.5);
     float3 V = normalize(uFrame.cameraPos.xyz - i.worldPos);
     // Just enough edge to hold his silhouette against dark ground; more when he burns.
     lit += uPush.rim.rgb * uPush.rim.w * pow(1.0 - saturate(dot(Ng, V)), 4.0);

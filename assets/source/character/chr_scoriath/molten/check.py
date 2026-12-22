@@ -38,7 +38,19 @@ def angle(A, B):
     return np.degrees(np.arccos(np.clip(c, -1, 1)))
 
 
-print(f"{'clip':10s} {'stretch':>13s} {'floor':>7s} {'pop deg/f':>18s} {'wrist':>6s} {'claws':>6s} {'seam':>5s} {'slide':>6s}")
+def elbow(ch, n, X):
+    """How closely an arm points along its own elbow pole (1 = parallel: the elbow has no side and flips)."""
+    c = {k: np.broadcast_to(np.asarray(ch.get(k, v), float), (n,)) for k, v in solver.BASE.items()}
+    yaw, worst = rig.rot("y", c["pyaw"] + c["sy"]), 0
+    for s, sx in (("l", 1), ("r", -1)):
+        arm = rig.unit(X[:, rig.INDEX[f"hand_{s}"]] - X[:, rig.INDEX[f"upperarm_{s}"]])
+        pole = np.stack([sx * c[f"ex_{s}"], c[f"ey_{s}"], c[f"ez_{s}"]], -1)
+        pole = rig.unit((yaw @ pole[..., None])[..., 0])
+        worst = max(worst, np.abs((arm * pole).sum(-1)).max())
+    return worst
+
+
+print(f"{'clip':10s} {'stretch':>13s} {'floor':>7s} {'pop deg/f':>18s} {'wrist':>6s} {'claws':>6s} {'seam':>5s} {'slide':>6s} {'elbow':>5s}")
 for name, make in clips.CLIPS.items():
     ch, n = make()
     q, t, R, X = solver.solve(ch, n)
@@ -65,14 +77,17 @@ for name, make in clips.CLIPS.items():
             k = [f for f in range(n - 1) if 0 < ((f / clips.FPS) - ph * spec[2]) % spec[2] < st * .9]
             z = X[k, rig.INDEX[f"ball_{s}"], 2] + spec[0] * ((np.array(k) / clips.FPS - ph * spec[2]) % spec[2])
             slide = max(slide, np.ptp(z))
+    pole = elbow(ch, n, X)
     k = np.unravel_index(acc.argmax(), acc.shape)
-    print(f"{name:10s} {lo:6.3f}-{hi:6.3f} {floor:7.3f} {step.max():6.1f} (jerk {acc.max():4.1f} {rig.NAMES[k[1]]}@{k[0]/60:.2f}) {w:6.0f} {c:6.0f} {seam:5.2f} {slide:6.3f}")
+    print(f"{name:10s} {lo:6.3f}-{hi:6.3f} {floor:7.3f} {step.max():6.1f} (jerk {acc.max():4.1f} {rig.NAMES[k[1]]}@{k[0]/60:.2f}) {w:6.0f} {c:6.0f} {seam:5.2f} {slide:6.3f} {pole:5.2f}")
     if lo < .93 or hi > 1.07:
         bad.append(f"{name}: rock stretches")
     if w < 8 or c < 8:
         bad.append(f"{name}: dead hands")
     if seam > .5 or slide > .06:
         bad.append(f"{name}: seam or sliding feet")
+    if pole > .88:
+        bad.append(f"{name}: an arm lines up with its elbow pole, the elbow flips")
     if floor < -.12:
         bad.append(f"{name}: {-floor:.2f} m into the ground")
 print("\n".join(bad) or "all within limits")

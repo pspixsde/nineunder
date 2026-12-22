@@ -404,6 +404,33 @@ None open. Answered 2026-12-14:
 
 ## Session log
 
+### 2026-12-22 — Scoriath rebuilt: loose ends (toward `v0.16.0`, not released)
+
+- **Reload.** The elbows no longer flip: his fists now rise in front of him, then slam. `check.py` has a new test
+  for this and fails any clip whose arm comes close to a flip.
+- **Crosshair.** His shoulder flames did cover it, in normal play and in the ultimate. They now fade out around it.
+- **Rock.** His own fire bleached the basalt to beige in the ultimate. It stays darker now, though still browner than
+  in the reference.
+- **Imp and Hellhound.** The thin white outlines came from white gaps in their textures. The gaps are filled; the painted
+  skin is unchanged. `creature_surface.py` does the same on the next full rebuild, which has not been run.
+- **Banner and level-up message.** The shadow behind them no longer shows polygon edges.
+- **Build.** Changed character models are now copied into the build every time. Before, the game could run an old one.
+- **Checked by the agent** (scripted runs and still frames, not hands-on play):
+  - `dev` build, `nu_tests` and `check.py` on all 17 clips pass. No errors or validation messages in the captured runs.
+  - Crosshair clear while standing, firing and in the ultimate, looking level, up and down.
+  - Shots leave from the left and the right claw in turn. No visible jump between actions in the frames sampled.
+  - Him against the reference sheet and video: body, veins, horns, spikes and heavy slams match in spirit.
+  - Imp, Hellhound and spit up close; Molten Wake; the big last fireball of Pyroclasm in flight.
+  - Frame rate at 2560x1600, one game running: 88–98 in wave 1, 75–95 in wave 2 with up to four enemies up.
+  - New `reload`, `turn`, `stop`, `backing_off`, `waking` and `ultimate` pictures in `docs/screenshots/scoriath_reborn/`.
+- **Not yet checked by hand**
+  - How any of it feels on the keys, and a whole fight from spawn to exit.
+  - Feet on stairs and slopes (there is no foot IK).
+  - Pyroclasm's impact. Wave 3's frame rate since the rebuild.
+  - `hit_heavy` is ready but nothing in the game plays it.
+- **Seen, not changed:** the Imp is darker in the arena than in its pale reference. Its wind-up is a flat yellow tint and its
+  spit a soft green ball.
+
 ### 2026-12-22 — Scoriath rebuilt (toward `v0.16.0`, not released)
 
 - **Your notes:** a clay figure with weak effects and textures; chopped or human-looking animations; dead wrists
@@ -423,7 +450,7 @@ None open. Answered 2026-12-14:
   - About 100 FPS at 2560x1600, two single readings of the on-screen counter during scripted moves.
 - **Not yet checked by hand**
   - How any of it feels with a hand on the keys: everything above was scripted.
-  - **Known flaw:** raising his arms for the reload, the elbows flip (about 31 degrees in one tick, 0.35 s in; `clips.py`, `reload`).
+  - **Known flaw (fixed since, see the entry above):** raising his arms for the reload, the elbows flip (about 31 degrees in one tick, 0.35 s in; `clips.py`, `reload`).
   - Whether his shoulder flames get in the way of the crosshair, above all in the ultimate.
   - Fireballs leaving the claw that throws them, and the smoothed cuts between actions: measured or built, not looked at.
   - Him side by side with the reference sheet and video; the Imp, Hellhound and their spit up close.
@@ -462,7 +489,7 @@ None open. Answered 2026-12-14:
   - Whether the new colliders catch you or an enemy in a fight.
   - How dragging pieces feels in the map editor. Only still views of the editor were checked.
 - **Seen, not changed:** the soft stain behind the banner titles shows faint polygon edges against the sky. It
-  belongs to the HUD and was there before.
+  belongs to the HUD and was there before. (Fixed since.)
 
 ### 2026-12-19 — `v0.15.0` Creatures of the Pit
 

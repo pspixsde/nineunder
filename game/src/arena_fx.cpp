@@ -25,7 +25,7 @@ void additive(nu::DrawItem& d, float mapFlags, const nu::Vec4& emissive, float a
 } // namespace
 
 SpriteView::SpriteView(const nu::Camera& camera, const nu::GpuMesh* quad)
-    : quad_(quad), eye_(camera.position()), right_(camera.right()), up_(glm::cross(camera.right(), camera.forward())) {}
+    : quad_(quad), eye_(camera.position()), forward_(camera.forward()), right_(camera.right()), up_(glm::cross(camera.right(), camera.forward())) {}
 
 nu::DrawItem SpriteView::quad(const nu::Vec3& at, const nu::Vec3& x, const nu::Vec3& y) const {
     nu::DrawItem d;
@@ -46,6 +46,20 @@ nu::DrawItem SpriteView::along(const nu::Vec3& at, const nu::Vec3& axis, float w
     const float len = glm::length(side);
     const nu::Vec3 x = len > 1.0e-4f ? side / len : right_;
     return quad(at, x * width, y * height);
+}
+
+float SpriteView::aimClearance(const nu::Vec3& base, const nu::Vec3& tip) const {
+    constexpr float kCovered = 0.03f; // tangent of the angle off the view axis (the screen is about 1.1 high)
+    constexpr float kClear = 0.11f;
+    float nearest = kClear;
+    for (int i = 0; i <= 4; ++i) {
+        const nu::Vec3 to = glm::mix(base, tip, static_cast<float>(i) * 0.25f) - eye_;
+        const float depth = glm::dot(to, forward_);
+        if (depth > 0.05f) {
+            nearest = std::min(nearest, glm::length(to - forward_ * depth) / depth);
+        }
+    }
+    return glm::smoothstep(kCovered, kClear, nearest);
 }
 
 void appendGlow(const SpriteView& view, const nu::Vec3& at, float size, const nu::Vec3& color, std::vector<nu::DrawItem>& out) {

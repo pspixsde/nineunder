@@ -86,7 +86,7 @@ scikit-image, fast-simplification, xatlas, moderngl, Pillow):
 | `build_body.py` | Cuts the surface into about 310 plates along its lava veins, fits them together in his hunched stance, puts a smooth core underneath, skins it all |
 | `bake.py [size]` | UVs and textures: albedo, normal, ORM, and lava heat in the emissive slot |
 | `export.py` | `assets/models/character/chr_scoriath.glb` and `clips.json` |
-| `check.py` | Measures every clip: rock stretch, foot slide, loop seams, floor, wrist and finger range. Fails on a broken limit |
+| `check.py` | Measures every clip: rock stretch, foot slide, loop seams, floor, wrist and finger range, and arms close to an elbow flip. Fails on a broken limit |
 | `preview.py` | Contact sheets without the game |
 
 **Why he does not stretch:** each plate has one set of weights, nearly all on one joint, so it rides

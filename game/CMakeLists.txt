@@ -83,11 +83,11 @@ add_custom_target(NineUnderStageAudio ALL
 )
 add_dependencies(NineUnderStageAudio NineUnder)
 
-# And for the arena's models and textures (rebuilt with assets/source/env/*.py).
+# And for the models and arena textures (rebuilt by the scripts in assets/source).
 add_custom_target(NineUnderStageEnvArt ALL
-    COMMAND ${CMAKE_COMMAND} -E copy_directory_if_different ${NU_ASSET_SOURCE_DIR}/models/env $<TARGET_FILE_DIR:NineUnder>/data/models/env
+    COMMAND ${CMAKE_COMMAND} -E copy_directory_if_different ${NU_ASSET_SOURCE_DIR}/models $<TARGET_FILE_DIR:NineUnder>/data/models
     COMMAND ${CMAKE_COMMAND} -E copy_directory_if_different ${NU_ASSET_SOURCE_DIR}/textures/env $<TARGET_FILE_DIR:NineUnder>/data/textures/env
-    COMMENT "Staging arena art for NineUnder"
+    COMMENT "Staging models and arena art for NineUnder"
 )
 add_dependencies(NineUnderStageEnvArt NineUnder)
 if(TARGET nu_shaders)

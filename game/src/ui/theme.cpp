@@ -388,6 +388,32 @@ void softBlot(ImDrawList* dl, ImVec2 center, float radius, int seed, ImU32 color
     }
 }
 
+void softShade(ImDrawList* dl, ImVec2 center, ImVec2 radii, ImU32 color) {
+    constexpr int kRings = 8;
+    constexpr int kSides = 48;
+    const ImVec2 uv = ImGui::GetFontTexUvWhitePixel();
+    dl->PrimReserve(kRings * kSides * 6, (kRings + 1) * (kSides + 1));
+    const auto first = static_cast<ImDrawIdx>(dl->_VtxCurrentIdx);
+    for (int r = 0; r <= kRings; ++r) {
+        const float t = static_cast<float>(r) / static_cast<float>(kRings);
+        const float fade = 1.0f - t * t * (3.0f - 2.0f * t);
+        for (int i = 0; i <= kSides; ++i) {
+            const float a = static_cast<float>(i) / static_cast<float>(kSides) * 2.0f * kPi;
+            dl->PrimWriteVtx(ImVec2{center.x + std::cos(a) * radii.x * t, center.y + std::sin(a) * radii.y * t}, uv,
+                             withAlpha(color, fade));
+        }
+    }
+    for (int r = 0; r < kRings; ++r) {
+        for (int i = 0; i < kSides; ++i) {
+            const int a = first + r * (kSides + 1) + i;
+            const int b = a + kSides + 1;
+            for (const int v : {a, b, b + 1, a, b + 1, a + 1}) {
+                dl->PrimWriteIdx(static_cast<ImDrawIdx>(v));
+            }
+        }
+    }
+}
+
 void crackLines(ImDrawList* dl, ImVec2 min, ImVec2 max, int seed, int count, ImU32 color, float scale) {
     dl->PushClipRect(min, max, true);
     const float t = std::max(1.0f, 0.9f * scale);

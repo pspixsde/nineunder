@@ -158,9 +158,9 @@ See `README.md`. Short path: VS Developer shell → `cmake --preset dev` →
 
 ## Known gaps / limitations (honest)
 
-- Combat effects are still graybox shapes; multi-enemy AI packs / full Stage 2 arena rules unfinished.
+- Multi-enemy AI packs / full Stage 2 arena rules unfinished.
 - Progression pace and the majors are checked by scripted runs only; how they feel in a
-  full run is the owner's playtest. Molten Wake and Pyroclasm use graybox looks.
+  full run is the owner's playtest.
 - The v0.14 combat poses were checked in scripted fights. See `PLAYTEST.md` for hands-on checks.
 - Prop colliders are rebuilt on play entry / editor exit, not while dragging in the editor
   (terrain is rebuilt live).
@@ -172,8 +172,7 @@ See `README.md`. Short path: VS Developer shell → `cmake --preset dev` →
 - Impact marks are flat discs; on curved or very uneven surfaces their edges can float.
 - The renderer has no frustum culling: every arena mesh is drawn each frame, and only the first 32
   point lights are used.
-- Imps are still capsules and the Hellhound a box; their models are `v0.15` (reference
-  images are in `references/`). The player is Scoriath (`chr_scoriath.glb`, 2.3 m).
+- The Imp reads darker in the arena than in its pale reference image.
 - Scoriath has no foot IK: on stairs and slopes a foot can hang or sink a little. He has three fingers
   and a thumb per hand. The Tripo mold is no longer in the game but is still in the repo; its
   license is still to confirm (`assets/THIRD_PARTY.md`).

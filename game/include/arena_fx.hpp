@@ -25,12 +25,15 @@ public:
     /// Turns about `axis` (its height runs along it) to show the camera its face.
     [[nodiscard]] nu::DrawItem along(const nu::Vec3& at, const nu::Vec3& axis, float width, float height) const;
     [[nodiscard]] const nu::Vec3& eye() const { return eye_; }
+    /// How far a sprite from `base` to `tip` stays off the crosshair: 0 on it, 1 well clear.
+    [[nodiscard]] float aimClearance(const nu::Vec3& base, const nu::Vec3& tip) const;
 
 private:
     nu::DrawItem quad(const nu::Vec3& at, const nu::Vec3& x, const nu::Vec3& y) const;
 
     const nu::GpuMesh* quad_;
     nu::Vec3 eye_;
+    nu::Vec3 forward_;
     nu::Vec3 right_;
     nu::Vec3 up_;
 };

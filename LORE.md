@@ -36,7 +36,14 @@ When **mortals** arrive there, they are **bound to torture** until their punishm
 
 The Pit has **many dwellers** and is said to contain **nine circles** (structure and geography to be expanded later).
 
-It is **not built around any single religion**, and it is **not a well-oiled machine**. No higher council audits the arenas, and nobody checks whether they do their work.
+It is **not built around any single religion**, and it is **not a well-oiled machine**. Nobody audits the arenas, and nobody checks whether they do their work.
+
+**The council** — The Pit is run by **demon-like beings** who were never human and never made by anyone. They were simply **born there**, the way humans are born in the living world. They are its rulers and torturers, the ones in control. Not all of them are equal:
+
+- **The rulers** stand at the top. The Crafter of Arena VII is one of them, and so is the main boss of the last arena.
+- **The Wardens** are the **lesser** kind, closer to policemen. They hold **no political power**, make no decisions, cannot change the arenas and **cannot leave** the arena they are posted to.
+
+*(Parked on purpose: where they, or the Pit itself, came from.)*
 
 **The sustaining aura** — Every arena radiates an aura that keeps a soul from dying of old age or fading away after a few decades, so that it endures its whole sentence. It is a forced, **imperfect immortality**, and its energy is **not infinite**. When a punishment stretches on for centuries, the soul passes what the aura can cleanly sustain. It does not fade. It **corrupts and collapses inward**, overwriting and compressing itself until nothing coherent remains. That is how an **Imp** is made (see *Enemy types*).
 
@@ -58,7 +65,7 @@ The Dread Pit is currently conceived as **nine arenas**. Details are still in pr
 
 **A threshold** — Arena I is where souls are sorted (see *Souls and the Ferryman*). It is no resting place for the virtuous; it is a **catch-all** that holds **whatever the sorting cannot process or send elsewhere**. Very few ordinary souls are found there.
 
-**The Wardens** — Wardens were meant to **oversee the threshold** and make sure fresh souls were properly routed and processed. They have grown **lazy, corrupt and indifferent**, and barely do their work. That is why almost no ordinary souls are left in Arena I:
+**The Wardens** — Two Wardens (see *The council*) are posted here. They were meant to **oversee the threshold** and make sure fresh souls were properly routed and processed. They have grown **lazy, corrupt and indifferent**, and barely do their work. That is why almost no ordinary souls are left in Arena I:
 
 - Some slip through the cracks and are **tossed into random deeper arenas** too early.
 - Some wander off, or are **eaten by roaming Hellhounds**.
@@ -157,13 +164,13 @@ He did not dissolve. He **raged**. His fury ran so hot that he **began to melt**
 
 ## Bosses
 
-### The Unbound Warden — mini-boss of Arena I
+### The Unbound Wardens — mini-boss of Arena I
 
-One of the Wardens who were meant to oversee the threshold (see *Arena I*). He cares nothing for the rules and nothing for the inmates. He does care about his **turf and his comfort**. To him, Scoriath is an **intruder**: a raging, molten **impostor** who crawled out of the river and is wrecking his quiet little corner of hell. That is reason enough to wake up and try to cave his skull in.
+There are **two** of them: the Wardens posted to the threshold (see *Arena I* and *The council*). They were once **bound to their duty**. They neglected it until the binding broke, and nobody came to renew it. That is what **unbound** means. They still wear the chains.
 
-**Look** *(rough design)* — A huge, heavy-bellied figure in **rusted, spiked plate**, wrapped in **chains**. A riveted hood of a helmet hides his face, except for dark eye holes and a **rotten, gaping mouth**. A ring of **large keys** hangs at his belt over torn cloth. One hand drags a long polearm with a barbed, crescent-shaped blade; the other carries a **caged lantern** burning orange.
+They care nothing for the rules and nothing for the inmates. They do care about their **turf and their comfort**. To them, Scoriath is an **intruder**: a raging, molten **impostor** who crawled out of the river and is wrecking their quiet little corner of hell. That is reason enough to wake up and try to cave his skull in.
 
-*(TBD: what the Wardens are, and what "Unbound" refers to.)*
+**Look** *(rough design)* — Huge, heavy-bellied figures in **rusted, spiked plate**, wrapped in **chains**. A riveted hood of a helmet hides the face, except for dark eye holes and a **rotten, gaping mouth**. They carry a long polearm with a barbed, crescent-shaped blade. A caged lantern is optional and purely cosmetic.
 
 ### The Crafter of Arena VII *(working title, name TBD)*
 

@@ -112,12 +112,12 @@ TEST_CASE("stat model: hits to kill with the shipped tuning.json") {
     }
 }
 
-TEST_CASE("Lava Wave releases each Twin Flow cast after nine independent ticks") {
-    nine::WaveWindup first{{1, 0, 0}, false};
+TEST_CASE("Lava Wave releases each Twin Flow cast after its own ticks") {
+    nine::WaveWindup first{{1, 0, 0}, false, 9};
     for (int i = 0; i < 3; ++i) {
         CHECK_FALSE(first.advance());
     }
-    nine::WaveWindup second{{0, 0, -1}, true};
+    nine::WaveWindup second{{0, 0, -1}, true, 9};
     for (int i = 1; i <= 10; ++i) {
         CHECK(first.advance() == (i == 6));
         CHECK(second.advance() == (i == 9));

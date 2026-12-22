@@ -27,6 +27,7 @@ enum class Sfx : std::uint8_t {
     Reload,
     ReloadFast,
     ReloadImpact,
+    ReloadClash, ///< on the run: his fists break on each other
     ReloadDone,
     EmptyClick,
     Step,

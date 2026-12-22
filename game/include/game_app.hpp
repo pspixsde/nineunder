@@ -116,6 +116,7 @@ struct ImpactParticle {
     float scale = 0.08f;
     bool ink = false;
     bool lava = false;
+    bool rock = false; ///< A tumbling chunk of glowing crust.
 };
 
 /// A scorch mark or ink splat left on the surface a shot hit; fades out.
@@ -172,6 +173,7 @@ struct PlayerCombat {
 
     float meleeCooldown = 0.0f; ///< Lava wave: until the next charge.
     std::vector<WaveWindup> windups;
+    float braceTimer = 0.0f;    ///< > 0 while the lava wave roots him.
     int waveCharges = 1;        ///< Lava wave charges ready (Twin Flow holds more than one).
     float dashCooldown = 0.0f;
     float barrierCooldown = 0.0f;
@@ -355,6 +357,10 @@ private:
     void tryLavaWave();
     void releaseLavaWave(const WaveWindup& cast);
     void burstLava(const nu::Vec3& at, const nu::Vec3& direction);
+    /// Sparks in every direction where his fists meet.
+    void burstSparks(const nu::Vec3& at);
+    /// Molten rock and chunks of crust thrown up out of the ground; `power` 1 = a man high.
+    void eruptGround(const nu::Vec3& at, const nu::Vec3& direction, float power);
     void updateLavaWaves(float dt);
     void drawLavaWaves(nu::RenderScene& scene);
     /// The enemy can't attack for `seconds`: a wind-up is cancelled, a lunge cut short. True if
@@ -381,6 +387,9 @@ private:
     void triggerBarrierNova();
     void beginEnemyWindup(Enemy& imp);
     void triggerHitFeel(bool heavy);
+    /// Shakes the picture (never the aim): `strength` 0..1, fading out. Shakes do not add up.
+    void shakeCamera(float strength);
+    void applyCameraShake(float alpha);
     void updateHitFeel(float dt);
     /// Pulls the third-person camera in front of walls, terraces and columns behind Scoriath.
     void updateCameraCollision(float dt);
@@ -540,6 +549,9 @@ private:
     RunState run_{}; ///< What the run carries (HP, Nox, skills, wave); reset on death.
     float hitstopTimer_ = 0.0f;
     float cameraKickPitch_ = 0.0f;
+    float shake_ = 0.0f;     ///< Camera shake strength, 0..1.
+    float heldShake_ = 0.0f;
+    float shakeTime_ = 0.0f;
     float cameraReach_ = 1.0e6f; ///< Current camera distance limit from collision (eases back out).
     float renderAlpha_ = 1.0f;
     float renderBack_ = 0.0f;    ///< Seconds before the last tick this frame shows (0 if the world stood still).
@@ -578,6 +590,7 @@ private:
     std::vector<DevAbilityUse> devAbilityPlan_; ///< `--autoability` (dev): scripted ability checks.
     float devPlayTime_ = 0.0f;
     float devSteer_ = 0.0f; ///< -1 / +1: the scripted dash steers as if A / D were held.
+    std::vector<float> devOrbit_; ///< `--orbit`: yaw offset, pitch, distance, height.
     float devWalkTimer_ = 0.0f; ///< `walk` / `walkturn` items: seconds of scripted walking left.
     float devWalkTurn_ = 0.0f;  ///< Radians per second the scripted walk curves (walkturn).
     nu::Vec3 devWalkDir_{0.0f};

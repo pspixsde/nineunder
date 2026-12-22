@@ -60,6 +60,8 @@ void GameApp::updatePlayerMoveSpeed() {
     if (player_.dashSpeedTimer > 0.0f) {
         mul *= tuning_.abilities.dash.speedBuffMul;
     }
+    // Both claws in the ground: he does not walk off with it. Eases back over the last tenth.
+    mul *= 1.0f - std::clamp(player_.braceTimer / 0.1f, 0.0f, 1.0f);
     character().setMoveSpeedMultiplier(mul);
 }
 
@@ -126,7 +128,9 @@ void GameApp::tryLavaWave() {
     }
     --player_.waveCharges;
 
-    player_.windups.push_back({playerFlatForward(), ultActive()});
+    player_.windups.push_back({playerFlatForward(), ultActive(),
+                               std::max(1, static_cast<int>(std::lround(w.windup / nu::kFixedDt)))});
+    player_.braceTimer = w.brace;
     playerAnim_.trigger(PlayerAction::LavaWave);
 }
 
@@ -142,7 +146,7 @@ void GameApp::releaseLavaWave(const WaveWindup& cast) {
     wave.reach = groundReach(wave.origin, wave.dir, std::max(0.5f, w.range - kLavaWaveStart));
     wave.burns = cast.burns;
     const auto palms = playerAnim_.palms();
-    // The pose is from tick nine. Account for this tick's movement before locking the vents.
+    // The pose is from the last tick. Account for this tick's movement before locking the vents.
     const auto step = feet - nu::Vec3{playerAnim_.modelTransform()[3]};
     const auto side = glm::cross(wave.dir, nu::Vec3{0.0f, 1.0f, 0.0f});
     for (size_t i = 0; i < palms.size(); ++i) {
@@ -151,7 +155,9 @@ void GameApp::releaseLavaWave(const WaveWindup& cast) {
                                     : wave.origin + side * (i == 0 ? -0.7f : 0.7f);
         vent.y = terrain_.surfaceHeight(vent);
         burstLava(vent, wave.dir);
+        eruptGround(vent, wave.dir, 1.3f);
     }
+    shakeCamera(tuning_.feel.shakeWave);
     wave.nextMark = 1.0f;
     lavaWaves_.push_back(wave);
 
@@ -173,6 +179,7 @@ void GameApp::updateLavaWaves(float dt) {
         wave.front = std::min(wave.reach, front0 + std::max(0.1f, w.speed) * dt);
         const float half = waveHalfWidth((wave.front + kLavaWaveStart) / std::max(0.5f, w.range), w.startWidth,
                                          w.endWidth);
+        shakeCamera(tuning_.feel.shakeWave * 0.6f * (1.0f - 0.5f * wave.front / std::max(0.1f, wave.reach))); // it rumbles on
         const nu::Vec3 crest = wave.origin + wave.dir * wave.front;
         const float crestGround = terrain_.surfaceHeight(crest);
 
@@ -191,6 +198,8 @@ void GameApp::updateLavaWaves(float dt) {
         while (wave.nextMark <= wave.front) {
             const nu::Vec3 at = wave.origin + wave.dir * wave.nextMark + side * (0.6f * unit(rng_));
             addScorchMark({at.x, terrain_.surfaceHeight(at), at.z}, 0.55f + 0.2f * (unit(rng_) + 1.0f));
+            const nu::Vec3 burst = wave.origin + wave.dir * wave.nextMark + side * (0.7f * half * unit(rng_));
+            eruptGround({burst.x, terrain_.surfaceHeight(burst), burst.z}, wave.dir, 1.0f);
             if (hasSkill(SkillFlag::MoltenWake)) {
                 // A row of molten patches across the wave's width: burn and slow like the scorch trail.
                 const float markHalf = waveHalfWidth((wave.nextMark + kLavaWaveStart) / std::max(0.5f, w.range),
@@ -274,6 +283,7 @@ void GameApp::tryDash() {
     player_.dashDir = hasSkill(SkillFlag::DirectionalDash) ? playerFlatMoveDir() : playerFlatForward();
     player_.dashHits.clear();
     player_.dashTimer = std::max(0.05f, d.duration);
+    player_.braceTimer = 0.0f; // breaks free of the lava wave
     player_.dashStart = start;
     player_.dashLastPos = start;
     player_.dashExpected = 0.0f;
@@ -572,6 +582,7 @@ void GameApp::updateCombat(float dt) {
         }
     }
     std::erase_if(player_.windups, [](const WaveWindup& cast) { return cast.ticks == 0; });
+    player_.braceTimer = std::max(0.0f, player_.braceTimer - dt);
     if (player_.fireCooldown > 0.0f) {
         player_.fireCooldown = std::max(0.0f, player_.fireCooldown - dt);
     }

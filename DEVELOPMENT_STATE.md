@@ -100,7 +100,7 @@ own art kit (unreleased), and lava and fire have real materials.
   (`models/character/chr_pyre_keeper.glb`, built by
   `assets/source/character/chr_pyre_keeper/build_glb.py`) is driven by `PlayerAnimator`
   (`game/src/player_animator.cpp`, glue in `game_player.cpp`) on the 60 Hz sim.
-- Scoriath (`chr_scoriath.glb`, unreleased rebuild): 2.3 m, 83k tris, 65 joints, 17 clips authored
+- Scoriath (`chr_scoriath.glb`, unreleased rebuild): 2.3 m, 93k tris, 118 joints, 18 clips authored
   in code, built by the scripts in `assets/source/character/chr_scoriath/molten/`
   (`docs/CHARACTERS.md`). His fire is `BodyFire` (`game/src/body_fire.cpp`). In
   `PlayerAnimator`: he faces his run and twists to the aim, turns on the spot, swings his cloth, a chest lean toward the smoothed ground acceleration

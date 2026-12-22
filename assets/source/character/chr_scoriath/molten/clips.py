@@ -331,17 +331,22 @@ def cast(s):
 
 
 def lava_wave():
-    """Both claws rake through the ground and heave it forward. Released at 0.15 s, claws low in
-    front; the momentum then rears him up."""
-    dig = both(fx=.05)
-    return poses(1.0, [
-        (0.0, dict(py=-.05, sp=2, **both(hz=-.20, hx=.12, hh=.10), **dig)),
-        (0.06, dict(py=-.20, pz=-.06, ppitch=12, sp=22, hp=8, **both(hx=.12, hh=.06, hz=-.34, cf=-8, cu=6, wf=8, wd=-20, fc=-6, fs=10))),
-        (0.15, dict(py=-.24, pz=.10, ppitch=15, sp=20, hp=2, **both(hx=-.02, hh=.02, hz=.30, cf=20, cu=0, wf=0, wd=16, fc=8, fs=14))),
-        (0.30, dict(py=.05, pz=.10, ppitch=-10, sp=-24, hp=-12, **both(hx=.06, hh=.98, hz=.42, cf=14, cu=22, wf=-6, wd=66, fc=-20, fs=18, ez=.3, **{}))),
-        (0.44, dict(py=.04, pz=.04, ppitch=-11, sp=-26, hp=-12, **both(hx=.16, hh=1.00, hz=.26, cf=6, cu=22, wf=-4, wd=50, fc=-14, fs=16, ez=.3))),
-        (0.70, dict(py=-.09, pz=.0, ppitch=5, sp=9, hp=3, **both(hx=.08, hh=.10, hz=.14, cf=8, cu=2, wf=10, wd=0, fc=12, fs=0, ez=0), **dig)),
+    """He rears up, drives both claws into the ground, heaves it forward (the wave leaves at 0.28 s, claws
+    low in front) and rips them up and apart into a roar. Rooted meanwhile, so the legs always join in."""
+    ch, n = poses(1.25, [
+        (0.05, dict(**both(hx=.02, hh=.50, hz=.34))),   # in front of him: past his sides the elbows would flip
+        (0.12, dict(py=.08, pz=-.05, ppitch=-14, sp=-30, hp=-16, **both(hx=.08, hh=1.22, hz=.10, cu=28, cf=0, wf=-10, wd=44, fc=-14, fs=18, ex=.3, ey=.1, ez=.9, fx=.10))),
+        (0.165, dict(sp=2, ppitch=8, **both(hx=.02, hh=.80, hz=.50, wd=24))),
+        (0.21, dict(py=-.36, pz=.0, ppitch=26, sp=32, hp=2, **both(hx=.02, hh=.06, hz=.28, cu=-2, cf=20, wf=0, wd=6, fc=14, fs=16, ex=.1, ey=.1, ez=0, fx=.13))),
+        (0.28, dict(py=-.31, pz=.12, ppitch=22, sp=24, hp=-6, **both(hx=.00, hh=.14, hz=.48, cu=4, cf=24, wf=-6, wd=26, fc=6, fs=18, ex=.1, ey=.1, ez=0, fx=.13))),
+        (0.36, dict(py=-.12, pz=.13, ppitch=4, sp=-6, hp=-14, **both(hx=.08, hh=.62, hz=.52, cu=16, cf=14, wf=-14, wd=52, fc=-12, fs=20))),
+        (0.48, dict(py=.09, pz=.08, ppitch=-15, sp=-36, hp=-32, **both(hx=.32, hh=.98, hz=.24, cu=24, cf=-10, wf=-22, wd=52, fc=-22, fs=22, ez=.4, ey=-.1, fx=.13))),
+        (0.74, dict(py=.06, pz=.05, ppitch=-13, sp=-33, hp=-31, **both(hx=.36, hh=.88, hz=.18, cu=22, cf=-14, wf=-20, wd=44, fc=-18, fs=20, ez=.4, ey=-.1, fx=.13))),
+        (1.00, dict(py=-.10, pz=.0, ppitch=6, sp=10, hp=3, **both(hx=.08, hh=.10, hz=.12, cu=4, cf=8, wf=10, wd=0, fc=12, fs=0, ez=0, ey=0, fx=.05))),
     ], lag=0.0)
+    t = np.arange(n) / FPS
+    shake = np.sin(2 * np.pi * 9 * t) * np.clip((t - .42) / .08, 0, 1) * np.clip((.86 - t) / .2, 0, 1)
+    return add(ch, sy=1.8 * shake, hr=3.0 * np.roll(shake, 2), hh_l=.012 * shake, hh_r=-.012 * shake), n
 
 
 def barrier():
@@ -373,6 +378,23 @@ def reload():
         (i, dict(py=-.36, pz=-.04, ppitch=26, sp=34, hp=4, **both(hx=-.08, hh=.10, hz=.20, cu=-4, cf=20, wf=4, wd=0, fc=40, fs=0, ex=.1, ey=.1, ez=0, fx=.12))),
         (i + .13, dict(py=-.31, pz=-.03, ppitch=23, sp=29, hp=6, **both(hx=-.06, hh=.12, hz=.20, cu=8, cf=18, wf=10, wd=0, fc=36, fs=0, ex=0, ey=.1, ez=0, fx=.12))),
         (i + .36, dict(py=-.03, pz=.0, ppitch=-2, sp=-6, hp=-5, **both(hx=.10, hh=.14, hz=-.04, cu=8, cf=-4, wf=-10, wd=6, fc=-10, fs=8, fx=.06))),
+    ], lag=0.0)
+
+
+def reload_run():
+    """The same recharge on the run, for the upper body alone: he throws his arms wide and breaks his fists
+    on each other in front of his chest. Impact at RELOAD_IMPACT as in reload(), so the two can swap."""
+    d = 1.5
+    i = RELOAD_IMPACT * d
+    return poses(d, [
+        (0.22, dict(sp=4, hp=-2, **both(hx=.10, hh=.26, hz=.12, cu=6, cf=0, wf=6, wd=10, fc=20, fs=0))),
+        (0.48, dict(sp=-13, hp=-8, **both(hx=.40, hh=.62, hz=-.02, cu=18, cf=-16, wf=-8, wd=20, fc=34, fs=0, ex=.3, ey=-.4, ez=-.3))),
+        (0.68, dict(sp=-17, hp=-10, **both(hx=.44, hh=.68, hz=-.08, cu=20, cf=-20, wf=-10, wd=22, fc=40, fs=0, ex=.3, ey=-.4, ez=-.3))),
+        (i - .05, dict(**both(hx=-.02, hh=.66, hz=.34))),
+        (i, dict(sp=7, hp=3, **both(hx=-.42, hh=.60, hz=.36, cu=10, cf=26, wf=4, wd=26, fc=42, fs=0, ex=.9, ey=-.1, ez=0))),
+        (i + .07, dict(sp=9, hp=5, **both(hx=-.38, hh=.58, hz=.35, cu=8, cf=24, wf=6, wd=26, fc=42, fs=0, ex=.9, ey=-.1, ez=0))),
+        (i + .24, dict(sp=-10, hp=-8, **both(hx=.24, hh=.44, hz=.20, cu=12, cf=-10, wf=-16, wd=16, fc=-14, fs=16, ex=.4, ey=-.3, ez=-.3))),
+        (i + .44, dict(sp=2, hp=0, **both(hx=.10, hh=.14, hz=.06, cu=4, cf=0, wf=4, wd=0, fc=6, fs=0))),
     ], lag=0.0)
 
 
@@ -480,7 +502,7 @@ CLIPS = {
     "idle": idle, "run_fwd": run_fwd, "run_back": run_back, "stop": stop,
     "turn_l": lambda: turn(1), "turn_r": lambda: turn(-1),
     "cast": lambda: cast("l"), "cast_r": lambda: cast("r"),
-    "lava_wave": lava_wave, "dash_fwd": dash_fwd, "barrier": barrier, "reload": reload, "ult": ult,
+    "lava_wave": lava_wave, "dash_fwd": dash_fwd, "barrier": barrier, "reload": reload, "reload_run": reload_run, "ult": ult,
     "hit": hit, "hit_heavy": hit_heavy, "death": death, "wake": wake,
 }
 LOOPS = {"idle", "run_fwd", "run_back"}

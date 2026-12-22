@@ -50,6 +50,14 @@ thud = np.sin(2 * np.pi * (52 * t + 2.8 * (1 - np.exp(-28 * t)))) * np.exp(-14 *
 save("reload_impact", .74 * np.pad(unit(stone), (0, len(t)))[:len(t)] + .8 * thud
      + (1.3 * noise(t, 80, 980) + .8 * spit) * np.exp(-5 * t))
 
+# On the run his fists break on each other: the same stone, higher and closer, a hard crack and flying sparks.
+t = np.arange(int(.55 * SR)) / SR
+hit = np.interp(np.arange(len(t)) * 1.55, np.arange(len(stone)), unit(stone), right=0)
+late = np.roll(hit, int(.021 * SR)) * (t > .021)
+sparks = noise(t, 2600, 9000) * (rng.random(len(t)) < .02)
+save("reload_clash", .8 * hit + .45 * late + .55 * np.sin(2 * np.pi * (78 * t + 2 * (1 - np.exp(-30 * t)))) * np.exp(-17 * t)
+     + 1.1 * noise(t, 300, 2600) * np.exp(-26 * t) + (.45 * noise(t, 200, 1500) + 1.0 * sparks) * np.exp(-6.5 * t))
+
 t = np.arange(int(.28 * SR)) / SR
 save("reload_done", np.sin(np.pi * t / .28)**.5 * np.exp(-7 * t)
      * (noise(t, 110, 510) + .45 * noise(t, 700, 3300)))

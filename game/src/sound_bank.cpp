@@ -41,6 +41,7 @@ constexpr std::array<SfxDef, static_cast<size_t>(Sfx::Count)> kSfxDefs{{
     {"reload", 0.60f, 0.95f, 1.05f, kSfx, 4.0f, 30.0f, nullptr, 1.0f},
     {"reload_fast", 0.60f, 0.97f, 1.03f, kSfx, 4.0f, 30.0f, "reload", 2.2f},
     {"reload_impact", 0.85f, 0.96f, 1.04f, kSfx, 4.0f, 30.0f, nullptr, 1.0f},
+    {"reload_clash", 0.85f, 0.95f, 1.05f, kSfx, 4.0f, 30.0f, "reload_impact", 1.35f},
     {"reload_done", 0.50f, 0.97f, 1.03f, kSfx, 4.0f, 30.0f, nullptr, 1.0f},
     {"empty_click", 0.50f, 0.95f, 1.05f, kSfx, 4.0f, 30.0f, nullptr, 1.0f},
     {"step_heavy", 0.16f, 0.92f, 1.06f, kSfx, 3.0f, 25.0f, "step_ash", 0.85f}, // v0.13: his weight

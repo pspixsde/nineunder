@@ -1,5 +1,7 @@
 #pragma once
 
+#include "cloth_sim.hpp"
+
 #include "nu/assets/model_asset.hpp"
 #include "nu/assets/skinning.hpp"
 #include "nu/math/math.hpp"
@@ -61,7 +63,10 @@ public:
     static constexpr size_t kVentCount = 9;
     [[nodiscard]] std::array<nu::Vec3, kVentCount> vents() const;
     [[nodiscard]] float actionPhase(PlayerAction action) const;
+    /// Standing he breaks his fists on the ground, on the run on each other: the two clips share
+    /// their timing, so he may change his mind until they land.
     void syncReload(float remaining, float duration);
+    [[nodiscard]] bool reloadsOnGround() const { return !reloadRunning_; }
     /// World position of the hand that cast last.
     [[nodiscard]] nu::Vec3 castHandPosition() const;
     /// +1 when the left claw cast last, -1 for the right.
@@ -95,7 +100,11 @@ private:
     /// Rotates one joint about a model-space axis, leaving its place alone.
     void bendJoint(int joint, const nu::Vec3& axis, float angle);
     void updateFacing(float dt, const PlayerAnimInput& input, float speed, float moveYaw);
+    /// Hip plates and cloth, on top of the finished pose (globals_).
+    void swingPlates(float dt);
     void swingCloth(float dt);
+    /// Both thighs, both shins and his hips, for the cloth to lie on (world).
+    [[nodiscard]] std::array<ClothCapsule, 5> legs() const;
     /// After a cut to another clip: starts from the pose on screen and lets the difference die out.
     void carryOver(float dt);
     [[nodiscard]] nu::Quat modelRotation(int joint) const;
@@ -115,21 +124,22 @@ private:
     int neck_ = -1;
     int head_ = -1;
 
-    /// One hanging joint: its lower end is a point with inertia, on a string.
-    struct ClothJoint {
+    /// A stone plate hanging on his hip: its lower end is a point with inertia, on a string.
+    struct HangingPlate {
         int joint = -1;
         nu::Vec3 bone{0.0f};       ///< Joint to lower end, bind pose.
-        float stiffness = 0.0f;    ///< Pull toward the animated direction (1/s).
         nu::Vec3 tip{0.0f};        ///< World.
         nu::Vec3 velocity{0.0f};
     };
-    std::vector<ClothJoint> cloth_; ///< Parents first.
-    std::array<std::array<int, 2>, 2> thighs_{}; ///< (hip, knee) joints per side, cloth collides.
+    std::vector<HangingPlate> plates_; ///< Parents first.
+    ClothSim cloth_;
+    int pelvis_ = -1;
+    std::array<std::array<int, 3>, 2> legs_{}; ///< (hip, knee, ankle) joints per side.
     nu::Pose shown_;                ///< Last pose before the cloth.
     std::vector<nu::Quat> carry_;   ///< Per joint: what the last cut would have jumped.
     float carryTime_ = -1.0f;       ///< Since that cut; < 0 when it has died out.
     bool cut_ = false;              ///< A clip was replaced outright this tick.
-    bool clothSettled_ = false;     ///< False after a reset: tips start where the pose puts them.
+    bool platesSettled_ = false;    ///< False after a reset: tips start where the pose puts them.
 
     ActionLayer upper_;
     ActionLayer full_;
@@ -149,6 +159,7 @@ private:
     size_t castHand_ = 0;     ///< Index into hands_ of the claw that cast last.
     float dashYaw_ = 0.0f;    ///< He faces his dash while the dash clip plays.
     float wakeHold_ = 0.0f;   ///< Intro: seconds left lying down before the wake-up plays.
+    bool reloadRunning_ = false; ///< The reload that plays is the one for the run.
     bool footfall_ = false;
     int footfallFoot_ = 0; ///< 0 left, 1 right
     nu::Vec3 lastVelocity_{0.0f};

@@ -35,6 +35,17 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- **Lava Wave (Q) tears the ground open.** Scoriath rears up, drives both claws into the ground and rips it apart
+  with a roar. The wave is a wall of molten rock with fire on it; slabs of ground heave up along its path, chunks
+  fly, and the path glows for about 3 s. The camera shakes and the sound is deeper and longer. Shaking never moves
+  your aim. The wave now leaves 0.28 s after the key (was 0.15 s), and he stands rooted for 0.55 s; a dash breaks
+  him free. Damage, range and cooldown are unchanged.
+- **Reloading on the run has its own move.** He strikes his fists together in front of his chest, with sparks and a
+  crack of stone, instead of hitting the air. Standing still he slams the ground as before, now with a light shake.
+- **Scoriath's clothing is new.** A belt, hip plates and four torn cloths that hang, swing and trail, and that his
+  legs push aside instead of going through. The torso underneath is closed rock.
+- **Scoriath's head is solid.** A closed dragon skull with clean ram horns; the floating bits and hanging strings
+  are gone.
 - **Much faster, same picture.** The game draws only what is in view, shades only what is visible, keeps the
   shadows of things that don't move and draws equal props together. On the RTX 4060 Laptop at 2560x1600: about
   100 to 180 FPS in the arena, 86 to 150 in a fight, with vsync on. Up to 64 lights can be in view (was 32 in total).

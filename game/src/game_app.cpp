@@ -113,6 +113,7 @@ void GameApp::onInit() {
     // or curving; shot takes a screenshot at that play time next to `--screenshot`, which itself
     // fires later and quits); `--level N` starts at level N; `--shotview file.ppm` paints what shots hit
     // from the camera, to hold against a screenshot: scenery that is missing there lets shots through;
+    // `--orbit yaw,pitch,distance[,height]` looks at him from there while he keeps aiming where he was;
     // `--skills id,id` owns those skill tree nodes.
     const auto floats = [](const std::string& text) {
         std::vector<float> v;
@@ -141,6 +142,9 @@ void GameApp::onInit() {
             camera().pitch = v[4];
             camera().update();
         }
+    }
+    if (const auto orbit = argValue("--orbit")) {
+        devOrbit_ = floats(*orbit);
     }
     if (argValue("--probe")) {
         probeGround();
@@ -889,6 +893,7 @@ void GameApp::resetEncounter() {
     damageNumbers_.clear();
     hitstopTimer_ = 0.0f;
     cameraKickPitch_ = 0.0f;
+    shake_ = heldShake_ = 0.0f;
     levelToastTimer_ = 0.0f;
     skillTreeOpen_ = false;
     character().setPosition(spawnPosition());
@@ -918,6 +923,7 @@ void GameApp::killPlayer() {
     closeSkillTree();
     run_.hp = 0.0f;
     player_.windups.clear();
+    player_.braceTimer = 0.0f;
     sounds_.play(Sfx::PlayerDeath);
     playerAnim_.trigger(PlayerAction::Death);
     screen_ = AppScreen::Death;
@@ -1012,6 +1018,7 @@ void GameApp::holdTick() {
     heldPlayerPos_ = character().position();
     heldCameraReach_ = cameraReach_;
     heldCameraKick_ = cameraKickPitch_;
+    heldShake_ = shake_;
     worldMoved_ = false;
     playerAnim_.holdPose();
     enemyAnim_.holdPoses();
@@ -1034,11 +1041,21 @@ void GameApp::beginInterpolatedView(float alpha) {
         return; // the other cameras already move every frame
     }
     camera().setTarget(playerRenderPosition());
+    if (devOrbit_.size() >= 3) {
+        camera().setPivot(devOrbit_.size() >= 4 ? devOrbit_[3] : 0.3f, 0.0f, 0.0f);
+        camera().yaw += devOrbit_[0];
+        camera().pitch = devOrbit_[1];
+        camera().setDistance(devOrbit_[2]);
+        camera().setMaxDistance(1.0e6f);
+        camera().update();
+        return;
+    }
     // Collision pulls the camera in at once, never through a wall; it eases out.
     const float now = std::min(cameraReach_, camera().distance());
     const float before = std::min(heldCameraReach_, camera().distance());
     camera().setMaxDistance(now < before ? now : glm::mix(before, now, alpha));
     camera().pitch = std::clamp(camera().pitch + (cameraKickPitch_ - heldCameraKick_) * (1.0f - alpha), -89.0f, 89.0f);
+    applyCameraShake(alpha);
     camera().update();
 }
 

@@ -108,6 +108,8 @@ a burst. Space = clear a wave.
 | Lava wave end width (m) | `abilities.lavaWave.endWidth` | 5 | | Catches a spread pack at range |
 | Lava wave knockback (m) | `abilities.lavaWave.knockback` | 2.8 | | Carried along the wave: buys space |
 | Lava wave stagger (s) | `abilities.lavaWave.stagger` | 0.8 | | Cancels a spit wind-up or a lunge; a hound stands still this long |
+| Lava wave wind-up (s) | `abilities.lavaWave.windup` | 0.28 | | From the key to the wave: he rears up and plunges. Was 0.15; longer reads heavier but costs reaction time |
+| Lava wave brace (s) | `abilities.lavaWave.brace` | 0.55 | | Rooted while his claws are in the ground; a dash breaks free |
 | Dash (Shift) cooldown (s) | `abilities.dash.cooldown` | 5 | | Up about once per hound lunge cycle (~3 s) plus a beat |
 | Dash speed (m/s) | `abilities.dash.speed` | 16 | | 2.3× his run (7): fast, but you can follow it (PLAYTEST #13) |
 | Dash duration (s) | `abilities.dash.duration` | 0.45 | | ~6.5 m with the ease-out; out of a 5 m lunge and its bite |
@@ -220,6 +222,10 @@ outright. The 0.7 s landing is the moment to hit back.
 | Corpse sink (s) | `feel.corpseSink` | 0.8 | | Time to disappear below the floor |
 | Footfall camera dip (°) | `feel.footfallKick` | 0.35 | tune by feel | Each of his steps (v0.13 heavier body; was 0.18) |
 | Footfall ash motes | `feel.footfallAsh` | 9 | | Puffed at the planted foot (was 5, under the capsule) |
+| Camera shake at full strength (°) | `feel.shakeDegrees` | 2.2 | | Picture only, the aim never moves. 0 turns it off |
+| Camera shake fade (strength/s) | `feel.shakeFade` | 1.5 | | |
+| Shake, claws or fists on the ground (0..1) | `feel.shakeSlam` | 0.5 | | Felt as its square: a quarter of full |
+| Shake, lava wave (0..1) | `feel.shakeWave` | 1 | | Rumbles on while the wave rolls |
 | HUD scale default | — | 1.5 | 1.25–1.75 | Settings → General (not in tuning.json) |
 
 ---

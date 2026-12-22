@@ -171,11 +171,11 @@ def solve(ch, frames):
     # cloth hangs from the hips; the game adds the swing
     down = np.clip((c["py"] + 0.95) / 0.35, 0, 1)  # lying, it lies along him instead of hanging
     for n in NAMES:
-        if n.startswith(("cloth", "tasset")):
+        if n.startswith(("skirt", "tasset")):
             place(n)
-            hang = pel @ rot("x", -c["ppitch"] * down * (0.85 if n.endswith("1") else 1.0))
-            if n.startswith("tasset"):  # the hip plates ride on his thighs
-                hang = slerp_half(hang, R[:, INDEX[f"thigh_{n[7]}"]], 0.8)
+            hang = pel @ rot("x", -c["ppitch"] * down * (0.0 if n.endswith("_0") else 0.85 if n.endswith("1") else 1.0))
+            if n.startswith("tasset"):  # the hip plates give way to his thighs
+                hang = slerp_half(hang, R[:, INDEX[f"thigh_{n[7]}"]], 0.35)
             put(n, hang)
 
     L = np.empty_like(R)

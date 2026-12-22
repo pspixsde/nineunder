@@ -2,6 +2,7 @@
 
 Rock does not stretch: the shell is cut into plates along its lava veins and every plate rides its
 bones as one rigid piece. The cracks open over a smooth, glowing core, the only part that bends.
+The body comes from shell.py; the head (head.py) and the clothes (cloth.py) are pieces of their own.
 """
 from pathlib import Path
 
@@ -13,15 +14,19 @@ from scipy.sparse.csgraph import connected_components, dijkstra
 from scipy.spatial import cKDTree
 from skimage.measure import marching_cubes
 
+import clips
+import cloth
+import head
 import rig
+import shell
 from rig import FLOOR, INDEX, NAMES, SCALE
 from solver import solve
 
 HERE = Path(__file__).parent
 OUT = HERE.parents[4] / "build" / "scoriath"
-SHELL_TRIS, CORE_TRIS = 46000, 11000
+SHELL_TRIS, CORE_TRIS = 42000, 11000
 GAP, SINK, DEPTH = 0.0011, 0.0010, 0.0105   # sculpt units (x2.62 = metres)
-PLATE, CLOTH, CORE, SKIRT = 0, 1, 2, 3       # surface kinds
+PLATE, CLOTH, CORE, SKIRT, SKULL, HORN, LEATHER, STONE = range(8)  # surface kinds
 
 SK = {n: np.array([rig.REST[i][0] / SCALE, rig.REST[i][1] / SCALE + FLOOR, rig.REST[i][2] / SCALE])
       for n, i in INDEX.items()}
@@ -60,15 +65,13 @@ def weights(P):
     side = {"l": (P[:, 0] > 0).astype(float), "r": (P[:, 0] <= 0).astype(float)}
     M = np.stack([ax, y, z], 1)  # mirrored onto his left side
     a_sh, a_el, a_wr = SK["upperarm_l"], SK["lowerarm_l"], SK["hand_l"]
-    arm = np.where(y < .232, smooth(.138, .150, ax), smooth(.105, .165, ax - (y - .232) * .15))
+    arm = np.where(y < .232, smooth(.144, .150, ax), smooth(.105, .165, ax - (y - .232) * .15))
     arm = np.where(y < .10, (ax > np.interp(y, [0, .10], [.192, .165])).astype(float), arm) * (y > -.22)
     leg = smooth(-.022, -.055, y) * (arm < .5)
     arm = arm * (1 - leg)
-    head = smooth(-.004, .004, y - neck_line(z)) * (ax < .165)
-    arm = arm * (1 - head)
-    neck = smooth(-.045, -.012, y - neck_line(z)) * smooth(.095, .055, ax) * (1 - head)
-    torso = (1 - arm) * (1 - leg) * (1 - head) * (1 - neck)
-    W[:, INDEX["Head"]] += head
+    neck = smooth(-.045, -.012, y - neck_line(z)) * smooth(.095, .055, ax)  # the head is a piece of its own
+    arm = arm * (1 - neck)
+    torso = (1 - arm) * (1 - leg) * (1 - neck)
     W[:, INDEX["neck_01"]] += neck
     clav = .8 * smooth(.055, .13, ax) * smooth(.15, .235, y)
     chain(y, [("pelvis", .045), ("spine_01", .100), ("spine_02", .165), ("spine_03", .230)], torso * (1 - clav))
@@ -161,24 +164,32 @@ def fit(v, w):
 _STANCE = solve({}, 1)
 
 
-def cloth_weights(P):
-    W = np.zeros((len(P), len(NAMES)))
-    x, y, z = P.T
-    side = smooth(.050, .105, np.abs(x))
-    back = (z < -.02).astype(float)
-    side = np.where(back > 0, smooth(.085, .125, np.abs(x)), side)
-    hang = smooth(.022, -.012, y)
-    W[:, INDEX["pelvis"]] = 1 - hang
-
-    def chain(names, ys, amount):
-        c = np.array(ys)[::-1]
-        for i, n in enumerate(names):
-            W[:, INDEX[n]] += np.interp(y, c, np.eye(len(ys))[len(ys) - 1 - i]) * amount
-    chain(["cloth_f1", "cloth_f2", "cloth_f3"], [-.03, -.13, -.23], hang * (1 - side) * (1 - back))
-    chain(["cloth_b1", "cloth_b2", "cloth_b3"], [-.03, -.13, -.23], hang * (1 - side) * back)
-    chain(["tasset_l1", "tasset_l2"], [-.02, -.13], hang * side * (x > 0))
-    chain(["tasset_r1", "tasset_r2"], [-.02, -.13], hang * side * (x <= 0))
-    return W / W.sum(1, keepdims=True)
+def waist(parts):
+    """How far his body reaches round the belt in every clip: a function of the angle in degrees."""
+    V, W = [], []
+    for v, _, kind, w, _, _ in parts:
+        if kind[0] in (PLATE, SKIRT) and w[[INDEX[n] for n in ("pelvis", "spine_01", "spine_02", "thigh_h_l", "thigh_h_r")]].sum() > .5:
+            m = (v[:, 1] > -.03) & (v[:, 1] < .12)
+            V.append(v[m])
+            W.append(np.broadcast_to(w, (m.sum(), len(NAMES))))
+    V, W = metres(np.concatenate(V)), np.concatenate(W)
+    pel = INDEX["pelvis"]
+    used = np.flatnonzero(W.max(0) > 0)
+    bins = np.zeros(72)
+    for name, make in clips.CLIPS.items():
+        if name in ("death", "wake"):
+            continue
+        ch, n = make()
+        _, _, R, X = solve(ch, n)
+        for t in range(0, n, 5):
+            q = sum(W[:, j:j + 1] * ((V - rig.REST[j]) @ R[t, j].T + X[t, j]) for j in used)
+            q = ((q - X[t, pel]) @ R[t, pel] + rig.REST[pel]) / SCALE
+            q = q[np.abs(q[:, 1] + FLOOR - cloth.belt_y(90)) < .020]
+            np.maximum.at(bins, (np.degrees(np.arctan2(q[:, 2], q[:, 0])) // 5).astype(int) % 72, np.hypot(q[:, 0], q[:, 2]))
+    wide = ndimage.maximum_filter1d(np.minimum(bins, .125), 3, mode="wrap")
+    wide = np.maximum(ndimage.gaussian_filter1d(wide, 2.5, mode="wrap"), .075)
+    print("waist", wide[::6].round(3))
+    return lambda a: np.interp(np.asarray(a, float) % 360, np.arange(73) * 5, np.r_[wide, wide[0]])
 
 
 def adjacency(n, I, P, extra=None):
@@ -231,31 +242,25 @@ def main():
     P, C, I = z["P"].astype(float), z["C"] / 65535.0, z["I"].astype(np.int64)
     dim, lo, cell = z["dim"], z["lo"], float(z["cell"])
     solid = np.unpackbits(z["inside"])[:np.prod(dim)].reshape(dim).astype(bool)
-    lab, _ = ndimage.label(solid)
-    solid = lab == np.bincount(lab.ravel())[1:].argmax() + 1
+    solid = shell.biggest(solid)
 
-    # drop the loose lava drips by the forearms and other crumbs
+    # the clothes of the sculpt go: whatever stands off the solid body around the hips
     _, comp = connected_components(adjacency(len(P), I, P), directed=False)
-    size = np.bincount(comp)
-    keep = size[comp[I[:, 0]]] > 900
-    # cloth, belt and tassets: whatever stands off the solid body around the hips
+    I = I[np.bincount(comp)[comp[I[:, 0]]] > 900]  # crumbs go too
     dist = ndimage.distance_transform_edt(~solid) * cell
     q = np.clip(((P - lo) / cell).astype(int), 0, dim - 1)
-    off = dist[tuple(q.T)]
     hips = (np.abs(P[:, 0]) < .20) & (P[:, 1] < .082) & (P[:, 1] > -.37)
-    is_cloth = hips & (off > 2.6 * cell)
-    fc = is_cloth[I].sum(1) >= 2
-    I, fc = I[keep], fc[keep]
-    # ... smoothed, so neither side keeps confetti
+    old = majority(I, (hips & (dist[tuple(q.T)] > 2.6 * cell)).astype(int), len(P), 2, 4).astype(bool) & hips[I].all(1)
+    was_cloth = np.zeros(len(P), bool)
+    was_cloth[I[old]] = True
+    np.savez(OUT / "clothing.npz", P=P, cloth=was_cloth)  # the bake keeps the cloth's paint off his skin
+    skull = head.build(P, I, solid, lo, cell, {"skull": SKULL, "horn": HORN})
+    P, C, B, solid = shell.build(P, C, I, solid, lo, cell, old)
     n = len(P)
-    f2 = majority(I, is_cloth.astype(int), n, 2, 4).astype(bool)
-    fc = f2 & (hips[I].all(1))
-
     H = hot(C)
     parts = []
 
     # ---- plates -----------------------------------------------------------------------------------
-    B = I[~fc]
     ar = np.linalg.norm(np.cross(P[B[:, 1]] - P[B[:, 0]], P[B[:, 2]] - P[B[:, 0]]), axis=1) / 2
     _, comp = connected_components(adjacency(n, B, P), directed=False)
     size = np.bincount(comp[B[:, 0]], ar, minlength=comp.max() + 1)
@@ -386,10 +391,10 @@ def main():
         nme = NAMES[top[0]]
         limb = nme.startswith(("upperarm", "lowerarm", "hand", "thigh", "calf", "foot", "ball", "thumb", "index", "middle", "ring", "Head"))
         ww = np.zeros(len(NAMES))
-        if limb:
+        if limb or any(NAMES[k].startswith("clavicle") for k in top[:2]):  # shared with the shoulder it would squash
             ww[top[0]] = 1
         else:
-            ww[top[:3]] = w[top[:3]] ** 5  # nearly one joint: rock moves, it does not bend
+            ww[top[:3]] = w[top[:3]] ** 9  # nearly one joint: rock moves, it does not bend
         ww /= ww.sum()
         src = v
         v = fit(v, ww)
@@ -424,13 +429,6 @@ def main():
             parts.append((np.concatenate([v2[on], low]), sk, np.full(len(sk), SKIRT), ww, p, np.concatenate([src[on], src[on]])))
         kept_bones[nme] = kept_bones.get(nme, 0) + 1
     print({k: kept_bones[k] for k in NAMES if k in kept_bones})
-
-    # ---- cloth ------------------------------------------------------------------------------------
-    K = I[fc]
-    u, inv = np.unique(K, return_inverse=True)
-    v, f = fast_simplification.simplify(P[u].astype("f4"), inv.reshape(-1, 3).astype("i4"), target_count=9000)
-    v = np.asarray(v, float)
-    parts.append((v, np.asarray(f, np.int64), np.full(len(f), CLOTH), cloth_weights(v), -1, v))
 
     # ---- core -------------------------------------------------------------------------------------
     gx, gy, gz = (lo[k] + (np.arange(dim[k]) + .5) * cell for k in range(3))
@@ -468,10 +466,21 @@ def main():
     print("loose plates dropped:", len(loose))
     parts = [q for q in parts if q[4] not in loose]
 
+    # ---- head and clothes -------------------------------------------------------------------------
+    extra = {}
+    on_head = np.eye(len(NAMES))[INDEX["Head"]]
+    for v, f, k, *shade in skull:
+        extra[len(parts)] = (shade[0] if shade else np.zeros(len(v)), np.zeros(len(v)))
+        parts.append((v, f, np.full(len(f), k), on_head, -1, v))
+    for v, f, k, w, shade, burn in cloth.build(waist(parts), {"leather": LEATHER, "cloth": CLOTH, "stone": STONE}):
+        extra[len(parts)] = (shade, burn)
+        parts.append((v, f, np.full(len(f), k), w, -1, v))
+
     # ---- join -------------------------------------------------------------------------------------
-    PP, FF, KK, WW, LL, SS = [], [], [], [], [], []
+    PP, FF, KK, WW, LL, SS, EE = [], [], [], [], [], [], []
     base = 0
-    for v, f, k, w, p, src in parts:
+    for i, (v, f, k, w, p, src) in enumerate(parts):
+        EE.append(np.stack(extra.get(i, (np.zeros(len(v)),) * 2), 1))
         PP.append(v)
         SS.append(src)
         FF.append(f + base)
@@ -486,8 +495,9 @@ def main():
     w /= w.sum(1, keepdims=True)
     vk = np.zeros(len(P2), int)
     vk[F2.ravel()] = np.repeat(K2, 3)
-    print("verts", len(P2), "tris", len(F2), {k: int((K2 == k).sum()) for k in range(4)})
-    np.savez(OUT / "body.npz", P=metres(P2), src=np.concatenate(SS), I=F2, kind=K2, vkind=vk, plate=L2, J=o, W=w)
+    print("verts", len(P2), "tris", len(F2), {k: int((K2 == k).sum()) for k in range(8)})
+    np.savez(OUT / "body.npz", P=metres(P2), src=np.concatenate(SS), I=F2, kind=K2, vkind=vk, plate=L2, J=o, W=w,
+             shade=np.concatenate(EE))
 
 
 if __name__ == "__main__":

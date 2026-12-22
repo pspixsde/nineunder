@@ -1,4 +1,5 @@
-"""Step 3: unwrap the plates and cloth, bake textures from the sculpt's full-resolution colours.
+"""Step 3: unwrap everything but the core and bake textures: rock from the sculpt's full-resolution
+colours, horns, leather, cloth and buckles from noise.
 
 Writes build/scoriath/mesh.npz (final vertices) and albedo / normal / orm / heat images. The heat
 map holds lava temperature, not colour: shaders/mesh.slang (kMapMolten) turns it into moving fire.
@@ -13,8 +14,9 @@ from PIL import Image
 from scipy import ndimage
 from scipy.spatial import cKDTree
 
+import head
 import rig
-from build_body import CLOTH, CORE, OUT, PLATE, SKIRT, hot
+from build_body import CLOTH, CORE, HORN, LEATHER, OUT, PLATE, SKIRT, SKULL, STONE, hot
 
 HERE = Path(__file__).parent
 SIZE = int(sys.argv[1]) if len(sys.argv) > 1 else 2048  # 2.2 mm a texel; he is ~4 mm a pixel on screen
@@ -59,6 +61,7 @@ def noise(P, scale, seed):
 def main():
     b = np.load(OUT / "body.npz")
     P, src, I, kind, vk, J, W, plate = (b[k] for k in ("P", "src", "I", "kind", "vkind", "J", "W", "plate"))
+    shade = b["shade"]
     # rim closeness: 1 on a plate's edge
     rim = np.zeros(len(P))
     S = I[kind == PLATE]
@@ -71,7 +74,7 @@ def main():
     core = kind == CORE
     N[core] = split_normals(P, I[core], 180)
 
-    tex = (kind == PLATE) | (kind == CLOTH)
+    tex = (kind != CORE) & (kind != SKIRT)
     T = I[tex]
     vv, ti = np.unique(T, return_inverse=True)
     atlas = xatlas.Atlas()
@@ -114,7 +117,7 @@ def main():
         np.add.at(BB, Fi[:, k], tv)
     TT -= Nn * (TT * Nn).sum(1, keepdims=True)
     bad = np.linalg.norm(TT, axis=1) < 1e-10
-    TT[bad] = np.cross(Nn[bad], [0.3, 0.9, 0.2])
+    TT[bad] = np.cross(Nn[bad] + [0, 1e-3, 0], np.where(np.abs(Nn[bad][:, 1:2]) < .9, [0.3, 0.9, 0.2], [0.9, 0.1, 0.3]))
     TT /= np.linalg.norm(TT, axis=1, keepdims=True)
     hand = np.where((np.cross(Nn, TT) * BB).sum(1) < 0, -1.0, 1.0)
     kv = vk[V]
@@ -128,7 +131,7 @@ def main():
             block = sk[a:c]
             d[block[len(block) // 2:]] = 1
         depth = d[V]
-    col = np.stack([np.where(kv == SKIRT, 1, rim[V]), np.choose(kv, [0, .5, 1, 0]), depth, np.ones(len(V))], 1)
+    col = np.stack([np.where(kv == SKIRT, 1, rim[V]), np.choose(kv, [0, .5, 1, 0, 0, 0, .5, 0]), depth, np.ones(len(V))], 1)
     np.savez(OUT / "mesh.npz", P=X, N=Nn, T=np.concatenate([TT, hand[:, None]], 1), UV=Uu, C=col,
              J=J[V], W=W[V], I=Fi)
     print("final verts", len(X), "tris", len(Fi))
@@ -136,13 +139,13 @@ def main():
     # ---- rasterise the atlas ----------------------------------------------------------------------
     ctx = moderngl.create_standalone_context()
     pr = ctx.program(
-        vertex_shader="#version 330\nin vec2 u;in vec3 p;in vec2 k;out vec3 P;out vec2 K;"
+        vertex_shader="#version 330\nin vec2 u;in vec3 p;in vec4 k;out vec3 P;out vec4 K;"
                       "void main(){P=p;K=k;gl_Position=vec4(u*2-1,0,1);}",
-        fragment_shader="#version 330\nin vec3 P;in vec2 K;layout(location=0) out vec4 o;layout(location=1) out vec4 q;"
-                        "void main(){o=vec4(P,1);q=vec4(K,0,1);}")
+        fragment_shader="#version 330\nin vec3 P;in vec4 K;layout(location=0) out vec4 o;layout(location=1) out vec4 q;"
+                        "void main(){o=vec4(P,1);q=K;}")
     ft = Fi[tex].ravel()
-    data = np.concatenate([Uu[ft], src[V][ft], rim[V][ft][:, None], (kv[ft] == CLOTH)[:, None]], 1).astype("f4")
-    vao = ctx.vertex_array(pr, [(ctx.buffer(data.tobytes()), "2f 3f 2f", "u", "p", "k")])
+    data = np.concatenate([Uu[ft], src[V][ft], rim[V][ft][:, None], kv[ft][:, None], shade[V][ft]], 1).astype("f4")
+    vao = ctx.vertex_array(pr, [(ctx.buffer(data.tobytes()), "2f 3f 4f", "u", "p", "k")])
     t0, t1 = ctx.texture((SIZE, SIZE), 4, dtype="f4"), ctx.texture((SIZE, SIZE), 4, dtype="f4")
     fb = ctx.framebuffer([t0, t1])
     fb.use()
@@ -153,44 +156,67 @@ def main():
     mask = G[..., 3] > .5
     print("texels", mask.mean().round(3))
     pts = G[mask][:, :3].astype("f4")
-    rk, cl = K[mask][:, 0], K[mask][:, 1]
+    rk, mat, dark, burn = K[mask].T
+    mat = np.round(mat).astype(int)
+    cl = ((mat == CLOTH) | (mat == LEATHER)).astype("f4")
+    rocky = (mat == PLATE) | (mat == SKULL)
 
     z = np.load(HERE / "sculpt_colour.npz")
     CP, CC = z["P"].astype("f4") / 65535 * z["span"] + z["lo"], (z["C"].astype("f4") / 255) ** 2.2
-    d, q = cKDTree(CP).query(pts, k=4, workers=-1)
+    z = np.load(OUT / "clothing.npz")
+    skin = ~z["cloth"][cKDTree(z["P"]).query(CP, workers=-1)[1]]
+    CP, CC = CP[skin], CC[skin]
+    c = np.full((len(pts), 3), .03, "f4")
+    side = pts[rocky] * np.where((mat[rocky] == SKULL)[:, None] & (pts[rocky] < 0) & [True, False, False], -1, 1)  # mirrored skull
+    d, q = cKDTree(CP).query(side.astype("f4"), k=4, workers=-1)
     w = 1 / (d + 4e-4) ** 2
-    c = (CC[q] * w[..., None]).sum(1) / w.sum(1, keepdims=True)
-    del d, q, w
+    bare = np.clip((d[:, 0] - .004) / .006, 0, 1)[:, None]  # never painted: under the old clothes
+    c[rocky] = (CC[q] * w[..., None]).sum(1) / w.sum(1, keepdims=True) * (1 - bare) + bare * np.array([.018, .019, .021])
+    del d, q, w, side, bare
     n1, n2, n3 = noise(pts, 90, 1), noise(pts, 260, 2), noise(pts, 700, 3)
     crack = 1 - np.abs(noise(pts, 55, 5) + .35 * n2 - .67) * 9    # hairline cracks between lava veins
     crack = np.clip(crack, 0, 1) ** 2
     lum = c @ np.array([.3, .5, .2], "f4")
-    H = hot(c)
+    H = hot(c) * rocky
     heat = np.clip(H * 1.2 - .08, 0, 1) ** 1.2
-    # eyes and the furnace behind his teeth
-    m = np.abs(pts[:, 0])
-    eye = np.exp(-(((m - .0195) / .0070) ** 2 + ((pts[:, 1] - .3865) / .0042) ** 2)) * (pts[:, 2] > .045)
-    maw = np.exp(-(((m - .012) / .010) ** 2 + ((pts[:, 1] - .345) / .011) ** 2 + ((pts[:, 2] - .070) / .016) ** 2))
-    heat = np.maximum(heat, np.clip(eye * 1.5, 0, 1))
-    heat = np.maximum(heat, np.clip(maw * .75 * (.4 + .9 * n1), 0, .8))
-    edge = np.clip((rk - .62) / .38, 0, 1) * (cl < .5)
+    k = mat == SKULL
+    H[k] *= .45
+    heat[k] = np.maximum(head.heat(pts[k]) * (.70 + .45 * n1[k]), heat[k] * .30)
+    edge = np.clip((rk - .62) / .38, 0, 1) * (mat == PLATE)
     # charred basalt: keep the sculpt's painted form, lose its painted light
     rock = np.clip(lum / .05, 0, 2.2)                # 0.4 is a typical face of stone
     tone = .030 + .150 * rock ** 1.1
     tint = c / np.maximum(lum, 1e-3)[:, None]
     grey = np.array([.93, .98, 1.08], "f4")
-    tint = np.where((cl > .5)[:, None], np.clip(tint, .6, 1.5), grey * .7 + .3 * np.clip(tint, .6, 1.35))
+    tint = grey * .7 + .3 * np.clip(tint, .6, 1.35)
     alb = tone[:, None] * tint * (.72 + .40 * n1 + .22 * n2)[:, None]
-    alb *= (1 - .55 * crack * (cl < .5))[:, None]
+    alb *= (1 - .55 * crack * rocky)[:, None]
     alb *= (1 - .72 * np.clip(heat * 1.4, 0, 1))[:, None]
     scorch = np.clip(H * 2.2, 0, 1) * (1 - heat)          # baked red-brown around the veins
     alb = alb * (1 - .5 * scorch[:, None]) + scorch[:, None] * np.array([.030, .010, .005], "f4")
     alb += (edge ** 2 * .035 * (.5 + n2))[:, None] * np.array([1, .97, .92], "f4")   # chipped, ashen edges
     h = (np.clip(rock, 0, 1.6) ** .6 * .017 + .0050 * n1 + .0030 * n2 + .0012 * n3
-         - .0045 * crack * (cl < .5) - .012 * np.clip(H * 1.3, 0, 1) - .003 * edge)  # metres
+         - .0045 * crack * rocky - .012 * np.clip(H * 1.3, 0, 1) - .003 * edge)  # metres
     rough = np.where(cl > .5, .93, .66 + .22 * n1 - .20 * np.clip(rock, 0, 1) * n2)
     rough = np.clip(rough + .1 * crack, .35, 1)
     ao = np.clip(1 - .55 * crack - .35 * np.clip(H * 1.5, 0, 1) - .25 * edge, .25, 1) * np.clip(.55 + .9 * rock, 0, 1)
+
+    # everything he wears, and his horns
+    grain = noise(pts * [1, .12, 1], 420, 4)              # threads hang down
+    for kind_, tone_, vary, base_rough in ((HORN, (.058, .054, .052), .7, .62), (STONE, (.066, .066, .070), .8, .72),
+                                          (LEATHER, (.082, .042, .022), .8, .66), (CLOTH, (.080, .052, .038), .9, .95)):
+        k = mat == kind_
+        mix = (n1 * .5 + n2 * .3 + n3 * .2)[k] if kind_ != CLOTH else (n1 * .45 + grain * .55)[k]
+        a_ = np.array(tone_, "f4") * (1 - vary * .5 + vary * mix * 1.1)[:, None]
+        if kind_ == CLOTH:                                # singed: rust, then char towards the hem
+            b_ = np.clip(burn[k] + (n2[k] - .5) * .5, 0, 1)[:, None]
+            a_ = a_ * (1 + 1.1 * np.clip(1 - np.abs(b_ - .35) / .35, 0, 1) * np.array([1, .45, .2], "f4")) * (1 - .85 * b_ ** 2)
+            heat[k] = np.clip((burn[k] - .86) / .14, 0, 1) * np.clip((n1[k] - .52) / .2, 0, 1) * .55
+        alb[k] = a_ * (1 - .72 * dark[k])[:, None]
+        h[k] = {CLOTH: .0045 * grain[k] + .002 * n2[k], LEATHER: .0030 * n2[k] + .0014 * n3[k]}.get(
+            kind_, .0060 * n1[k] + .0035 * n2[k] + .0014 * n3[k])
+        rough[k] = np.clip(base_rough + .15 * (mix - .5), .3, 1)
+        ao[k] = 1 - .65 * dark[k]
 
     near = ndimage.distance_transform_edt(~mask, return_distances=False, return_indices=True).astype(np.int32)
 

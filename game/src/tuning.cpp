@@ -98,6 +98,8 @@ std::vector<TuningField> tuningFields(Tuning& t) {
     add("abilities.lavaWave.endWidth", a.lavaWave.endWidth);
     add("abilities.lavaWave.knockback", a.lavaWave.knockback);
     add("abilities.lavaWave.stagger", a.lavaWave.stagger);
+    add("abilities.lavaWave.windup", a.lavaWave.windup);
+    add("abilities.lavaWave.brace", a.lavaWave.brace);
     add("abilities.dash.cooldown", a.dash.cooldown);
     add("abilities.dash.speed", a.dash.speed);
     add("abilities.dash.duration", a.dash.duration);
@@ -197,6 +199,10 @@ std::vector<TuningField> tuningFields(Tuning& t) {
     add("feel.corpseSink", fe.corpseSink);
     add("feel.footfallKick", fe.footfallKick);
     addInt("feel.footfallAsh", fe.footfallAsh);
+    add("feel.shakeDegrees", fe.shakeDegrees);
+    add("feel.shakeFade", fe.shakeFade);
+    add("feel.shakeSlam", fe.shakeSlam);
+    add("feel.shakeWave", fe.shakeWave);
     return f;
 }
 

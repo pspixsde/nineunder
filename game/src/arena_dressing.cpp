@@ -652,8 +652,9 @@ std::vector<nu::Vec4> buildExitPath(SceneBuilder& out, const EnvArt& art, const 
             }
             const nu::Vec3 at{x + w * 0.5f, 0.0f, z - depth * 0.5f};
             if (hash01(id, 408) < gone) {
-                if (t < 0.7f && hash01(id, 409) < 0.65f) { // earth and the last of the grass
-                    buildSoilPatch(out, art, {{at.x, at.z}, range(id, 410, 0.3f, 0.46f), id}, -0.012f, t < 0.5f ? 1 + id % 3 : id % 2, wetAt(z) * 0.4f);
+                if (t < 0.7f && hash01(id, 409) < 0.65f) { // earth and the last of the grass, inside the gap
+                    const float radius = std::min(range(id, 410, 0.3f, 0.46f), 0.46f * std::min(w, depth));
+                    buildSoilPatch(out, art, {{at.x, at.z}, radius, id}, -0.012f, t < 0.5f ? 1 + id % 3 : id % 2, wetAt(z) * 0.4f);
                 }
                 x += w;
                 continue;
@@ -821,7 +822,7 @@ std::vector<nu::Vec4> buildExitPath(SceneBuilder& out, const EnvArt& art, const 
     }
     for (int k = 0; k < 9; ++k) { // the Ferryman's kind of post, long out of use (past the camera's reach)
         const int id = 9600 + k;
-        art.merge("post_" + std::to_string(k % 3), placed({(k % 2 == 0 ? -1.0f : 1.0f) * range(id, 461, 5.6f, 8.6f), -1.5f + range(id, 462, -0.4f, 0.1f), island.wallZ - range(id, 463, 9.0f, 24.0f)},
+        art.merge("post_" + std::to_string(k % 3), placed({(k % 2 == 0 ? -1.0f : 1.0f) * range(id, 461, 7.0f, 10.0f), -1.5f + range(id, 462, -0.4f, 0.1f), island.wallZ - range(id, 463, 9.0f, 24.0f)},
                                                           range(id, 464, 0.0f, 6.28f), nu::Vec3{range(id, 465, 0.9f, 1.2f) / kArenaScaleV2}, range(id, 466, -0.3f, 0.3f)),
                   out, nu::Vec3{range(id, 467, 0.7f, 1.0f)}, 0.2f);
     }

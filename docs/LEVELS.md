@@ -12,7 +12,7 @@ Arena layout is authored in Blender and exported to glTF. Graybox code in
 | Grid | 1 m; wall modules 4 m |
 | Ground | mesh named `ENV_ground` (static collision from mesh or `COL_*`) |
 | Collision | empties / meshes named `COL_box`, `COL_capsule`, `COL_mesh` |
-| Prefab spawns | empty named `SPAWN_<asset_id>` e.g. `SPAWN_prop_ink_urn` |
+| Prefab spawns | empty named `SPAWN_<asset_id>` e.g. `SPAWN_prop_brazier` |
 
 Custom properties (exported as glTF `extras`):
 
@@ -68,6 +68,24 @@ Built in code (`buildGateSlot` and `buildExitPath` in `game/src/arena_dressing.c
 
 The slot is only drawn: the floor above it stays solid, so nobody falls in.
 
+### The gate wall
+
+`buildArenaOneGreybox` in `game/src/arena_greybox.cpp` places kit pieces from `kit.py` bay by bay (7.54 m each) to both sides of
+the gate. Which piece stands where depends on how far it is from the gate:
+
+| Piece | Kit group (GLB) | Where |
+|-------|-----------------|-------|
+| `window_0/1` | `windows` | the bays nearest the gate, with iron bars and the vale behind them |
+| `bay_0/1` | `wall` | the bays after that |
+| `pilaster_0/1/2` | `piers` | between those bays, right through the wall |
+| `bay_far_0/1`, `pier_far` | `piers` | everything further out, half lost in the mist: plain masonry, few triangles |
+
+- **Breaches are real holes.** The breach list of a bay in `kit.py` shapes the stone, the ledge and the rubble together.
+  Shots fly through them; walking and the camera are still stopped by a plain box along the whole wall.
+- **The vale** is not geometry. A pane in each window (`kMapWindow` in `material.hpp`, drawn in `mesh.slang`) shows a view
+  that seems to lie 16 m behind it. It is invisible from outside, and it dissolves with its light once Scoriath is past
+  the gate line (`EncounterState::valeLeft`).
+
 ### Environment art kit
 
 Two scripts write everything Arena I is dressed with. Edit them, not their output:
@@ -75,7 +93,7 @@ Two scripts write everything Arena I is dressed with. Edit them, not their outpu
 | Script | Writes | Run with |
 |--------|--------|----------|
 | `assets/source/env/textures.py [names…]` | `assets/textures/env/*` (tiling albedo, normal, ORM) | Python with numpy + Pillow |
-| `assets/source/env/kit.py` (+ `kit_lib.py`) | `assets/models/env/arena_*.glb` | headless Blender 4.2 |
+| `assets/source/env/kit.py [groups…]` (+ `kit_lib.py`) | `assets/models/env/arena_*.glb` | headless Blender 4.2 |
 
 ## Authoring loop
 

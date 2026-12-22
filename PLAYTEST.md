@@ -25,8 +25,8 @@ phase · **XL** split before starting.
 
 > One line: the first thing to do when you sit down next time.
 
-- Play a run as the new Scoriath and note any move that still looks wrong, by name (run, stop, turn, backing off, fireball, Q, Shift, E, reload, Space, hit, death, waking).
-- Walk Arena I from spawn through the gate to the ink fall (current build, still labelled `v0.15.0`). Write what still looks unfinished in the Inbox, then say what to finish next. The `v0.15.0` creature checks below are still open.
+- On the branch `phase/v0.16.0` (still labelled `v0.15.0`): start a new run and watch Scoriath get up, then fight through the gate and walk to the ink fall. Listen to the fall as you get closer. Write what still looks wrong in the Inbox, by name.
+- Then say whether Arena I counts as finished. The `v0.15.0` creature checks below are still open.
 
 ---
 
@@ -151,6 +151,31 @@ None open. Answered 2026-12-14:
 ---
 
 ## Session log
+
+### 2026-12-23 — Arena I and Scoriath, brought together (toward `v0.16.0`, not released)
+
+What changed is in `CHANGELOG.md`, *Unreleased*; how the wall is built is in `docs/LEVELS.md`, *The gate wall*. The work
+of `fix/arena-breakables` and `fix/scoriath-look` is now one branch, `phase/v0.16.0`.
+
+- **Your notes on the map:** the ink fall looked like a blanket of straight lines, the wall like a backdrop with a
+  straight line along the top, and outside the gate pictures hung in the air and walls disappeared. All reworked.
+- **Your notes on Scoriath:** torn cloth, a get-up with weight, fire and embers without leaf shapes. Pyroclasm's last shot
+  had only thin embers and a flash left. It now bursts into a ball of fire, the one flame that may cover the crosshair.
+- **Checked by the agent** (scripted runs and still frames, not hands-on play):
+  - `dev` build and all tests pass; no Vulkan or error messages in the captured runs.
+  - A walk from the gate to the ink fall finishes the arena. A wave 2 fight with fireballs, a dash and a death.
+  - The wall from inside, outside and through the gate; the ink fall from far to close; the vale dissolving.
+  - `--shotview`: shots hit the wall, the window bars and the gate as drawn, and go through the breaches.
+  - `--probe`: one spot reported at (-33.5, -13.6), also before these changes. The ground ends a few centimetres short there, behind
+    the invisible fence, where nobody can stand.
+  - Frame time in the `release` build at 1600x900, `main` → this branch: spawn 4.0 → 4.7 ms, a wave 2 fight 4.0 → 4.7,
+    the wall 3.3 → 3.6, near the ink fall 2.7 → 3.1. Most of it is the wall, which has more stones and a modelled back.
+- **Not yet checked by hand**
+  - How any of it feels in play: the get-up above all, then the reload on the run and the dash flames.
+  - The sound of the ink fall. It was built and mixed, but nobody has listened to it in the game.
+  - Whether breaking props gets in the way in a full fight, and whether the burst of Pyroclasm hides enemies for too long.
+  - Whether Imps make use of the breaches; they were not tested near the wall.
+- **Seen, not changed:** grass tufts on the causeway stop shots, with the sound of wood. A few thin bright lines remain on the ink fall.
 
 ### 2026-12-22 — Leaky collision in Arena I (toward `v0.16.0`, not released)
 

@@ -92,8 +92,6 @@ inline constexpr float kPathPiers[] = {8.0f, 15.5f, 21.0f};
 
 /// The curtain, from the lip down to Inkin.
 void buildInkFall(MeshBuilder& out);
-/// Thin streams beside it, running down the cliffs in `rock` (v1 units, `fallZ` is the curtain's z).
-void buildInkStreams(MeshBuilder& out, const MeshBuilder& rock, float fallZ);
 /// Ink creeping back over the last of the causeway (it faces up).
 void buildInkSeep(MeshBuilder& out, const IslandShape& island);
 /// Inkin churning where the curtain lands: slow swells running outward (it faces up).

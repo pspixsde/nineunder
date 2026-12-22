@@ -216,7 +216,6 @@ ArenaGreybox buildArenaOneGreybox(nu::MeshFactory& meshes, nu::PhysicsWorld& phy
     phys.surface = Surface::Stone;
 
     // ---- The shore, the causeway and the outskirts: the world runs on into the mist ------------
-    MeshBuilder streams; // of ink, down the cliffs
     {
         SceneBuilder land(kArenaScaleV2);
         buildOutskirts(land[EnvMat::Mud], island);
@@ -238,8 +237,6 @@ ArenaGreybox buildArenaOneGreybox(nu::MeshFactory& meshes, nu::PhysicsWorld& phy
             phys.addBox(nu::Vec3{crag.w * 0.62f}, nu::Vec3{crag}, true);
         }
         phys.use = BodyUse::All;
-        streams.unit = kArenaScaleV2;
-        buildInkStreams(streams, rocks[EnvMat::Rock], island.fallZ);
         art.upload(meshes, rocks, pool, arena.draws);
         addShotBodies(rocks, kArenaScaleV2, physics);
 
@@ -309,7 +306,7 @@ ArenaGreybox buildArenaOneGreybox(nu::MeshFactory& meshes, nu::PhysicsWorld& phy
                                             nu::Quat{1.0f, 0.0f, 0.0f, 0.0f}, kArenaScaleV2, false),
                             surfaceUserData(Surface::Ink, BodyUse::Shots));
         // Blended draws go back to front by their origins: the churn a touch behind the curtain.
-        for (const auto& [mesh, back] : {std::pair{&churn, 0.3f}, std::pair{&streams, 0.2f}, std::pair{&seep, 0.1f}, std::pair{&fall, 0.0f}}) {
+        for (const auto& [mesh, back] : {std::pair{&churn, 0.3f}, std::pair{&seep, 0.1f}, std::pair{&fall, 0.0f}}) {
             for (nu::Vertex& v : mesh->verts) {
                 v.position.z += back;
             }

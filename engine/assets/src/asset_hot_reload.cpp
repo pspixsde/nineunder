@@ -29,17 +29,17 @@ void AssetHotReload::watchDirectory(const std::filesystem::path& dir, const std:
 }
 
 void AssetHotReload::poll() {
-    for (WatchEntry& e : entries_) {
-        if (!std::filesystem::exists(e.path)) {
-            continue;
-        }
-        const uint64_t w = fileWriteTimeNanos(e.path);
-        if (w != 0 && w != e.lastWrite) {
-            e.lastWrite = w;
-            NU_LOG_INFO("Hot-reload: {}", e.path.string());
-            if (e.onChange) {
-                e.onChange(e.path);
-            }
+    if (entries_.empty()) {
+        return;
+    }
+    next_ = (next_ + 1) % entries_.size();
+    WatchEntry& e = entries_[next_];
+    const uint64_t w = fileWriteTimeNanos(e.path); // 0 when it is missing
+    if (w != 0 && w != e.lastWrite) {
+        e.lastWrite = w;
+        NU_LOG_INFO("Hot-reload: {}", e.path.string());
+        if (e.onChange) {
+            e.onChange(e.path);
         }
     }
 }

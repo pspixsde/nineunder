@@ -1,5 +1,6 @@
 #include "player_animator.hpp"
 
+#include "game_math.hpp"
 #include "player_body.hpp"
 
 #include "nu/core/log.hpp"
@@ -622,13 +623,31 @@ void PlayerAnimator::update(float dt, const PlayerAnimInput& input) {
     }
 }
 
+void PlayerAnimator::holdPose() {
+    heldPalette_ = palette_;
+    heldTransform_ = modelTransform_;
+}
+
+void PlayerAnimator::setRenderAlpha(float alpha) {
+    renderTransform_ = modelTransform_;
+    renderPalette_ = palette_;
+    if (alpha >= 1.0f || heldPalette_.size() != palette_.size() ||
+        jumped(nu::Vec3{heldTransform_[3]}, nu::Vec3{modelTransform_[3]})) {
+        return;
+    }
+    renderTransform_ = mixTransform(heldTransform_, modelTransform_, alpha);
+    for (size_t i = 0; i < palette_.size(); ++i) {
+        renderPalette_[i] = mixTransform(heldPalette_[i], palette_[i], alpha);
+    }
+}
+
 void PlayerAnimator::appendDraws(std::vector<nu::DrawItem>& draws, const nu::Vec4& rim, const nu::Vec3& emissive,
                                  float emberScale) const {
-    if (!ready() || palette_.empty()) {
+    if (!ready() || renderPalette_.empty()) {
         return;
     }
     const size_t first = draws.size();
-    model_->appendDraws(draws, modelTransform_, 0, palette_);
+    model_->appendDraws(draws, renderTransform_, 0, renderPalette_);
     for (size_t i = first; i < draws.size(); ++i) {
         draws[i].material.mapFlags += nu::kMapMolten;
         draws[i].material.rim = rim;

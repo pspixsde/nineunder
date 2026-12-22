@@ -37,11 +37,13 @@ void transitionImage(VkCommandBuffer cmd, VkImage image, VkImageLayout oldLayout
     vkCmdPipelineBarrier2(cmd, &dep);
 }
 
-/// Colour image about to be rendered (contents discarded); waits for earlier sampling of it.
+/// Colour image about to be rendered (contents discarded); waits for the last use of it, which may
+/// have been in the previous frame: two frames share these targets.
 void toColorTarget(VkCommandBuffer cmd, VkImage image) {
     transitionImage(cmd, image, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
-                    VK_IMAGE_ASPECT_COLOR_BIT, VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT, 0,
-                    VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT,
+                    VK_IMAGE_ASPECT_COLOR_BIT,
+                    VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT | VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT,
+                    VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT, VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT,
                     VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT | VK_ACCESS_2_COLOR_ATTACHMENT_READ_BIT);
 }
 
@@ -337,7 +339,6 @@ void Renderer::createSwapchainSync() {
     destroySwapchainSync();
     const size_t imageCount = swapchain_.images().size();
     renderFinished_.resize(imageCount, VK_NULL_HANDLE);
-    imagesInFlight_.assign(imageCount, VK_NULL_HANDLE);
 
     VkSemaphoreCreateInfo semInfo{VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO};
     for (VkSemaphore& sem : renderFinished_) {
@@ -352,7 +353,6 @@ void Renderer::destroySwapchainSync() {
         }
     }
     renderFinished_.clear();
-    imagesInFlight_.clear();
 }
 
 namespace {
@@ -872,6 +872,12 @@ void Renderer::destroyPipelines() {
     }
 }
 
+void Renderer::waitForFrame() {
+    const auto start = std::chrono::steady_clock::now();
+    vkWaitForFences(device_.device(), 1, &frames_[frameIndex_].inFlight, VK_TRUE, UINT64_MAX);
+    stats_.waitMs = msSince(start);
+}
+
 void Renderer::beginFrame() {
     if (shaders_.pollHotReload()) {
         vkDeviceWaitIdle(device_.device());
@@ -892,9 +898,11 @@ void Renderer::beginFrame() {
     }
 
     FrameData& frame = frames_[frameIndex_];
-    const auto waitStart = std::chrono::steady_clock::now();
     vkWaitForFences(device_.device(), 1, &frame.inFlight, VK_TRUE, UINT64_MAX);
 
+    // This frame's fence guards everything it writes, and the acquire semaphore guards the image. Don't
+    // also wait per image: fences are reused, so that would wait for the frame just submitted.
+    const auto acquireStart = std::chrono::steady_clock::now();
     auto image = swapchain_.acquireNext(frame.imageAvailable);
     if (!image) {
         framebufferResized_ = true;
@@ -902,16 +910,7 @@ void Renderer::beginFrame() {
         return;
     }
     imageIndex_ = *image;
-
-    // Wait if a previous frame is still presenting this swapchain image.
-    if (imageIndex_ < imagesInFlight_.size() && imagesInFlight_[imageIndex_] != VK_NULL_HANDLE) {
-        vkWaitForFences(device_.device(), 1, &imagesInFlight_[imageIndex_], VK_TRUE, UINT64_MAX);
-    }
-    if (imageIndex_ < imagesInFlight_.size()) {
-        imagesInFlight_[imageIndex_] = frame.inFlight;
-    }
-
-    stats_.waitMs = msSince(waitStart);
+    stats_.waitMs += msSince(acquireStart);
 
     device_.collectRetiredBuffers();
     vkResetFences(device_.device(), 1, &frame.inFlight);
@@ -1087,7 +1086,10 @@ void Renderer::recordMainPass(VkCommandBuffer cmd, const Camera& camera, const R
                     VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT | VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT |
                         VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_READ_BIT);
     transitionImage(cmd, depthImage_.image, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL,
-                    VK_IMAGE_ASPECT_DEPTH_BIT, VK_PIPELINE_STAGE_2_LATE_FRAGMENT_TESTS_BIT, 0,
+                    VK_IMAGE_ASPECT_DEPTH_BIT,
+                    VK_PIPELINE_STAGE_2_EARLY_FRAGMENT_TESTS_BIT | VK_PIPELINE_STAGE_2_LATE_FRAGMENT_TESTS_BIT |
+                        VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT,
+                    VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT,
                     VK_PIPELINE_STAGE_2_EARLY_FRAGMENT_TESTS_BIT | VK_PIPELINE_STAGE_2_LATE_FRAGMENT_TESTS_BIT,
                     VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT | VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_READ_BIT);
 

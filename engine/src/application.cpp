@@ -11,6 +11,7 @@
 
 #include <imgui.h>
 
+#include <algorithm>
 #include <chrono>
 #include <ctime>
 #include <filesystem>
@@ -177,6 +178,22 @@ void Application::onEscapePressed() {
     requestQuit();
 }
 
+void Application::updateLook(float frameDt) {
+    if (!gameplayActive_) {
+        return;
+    }
+    const Vec2 look = input_->lookAxis(frameDt);
+    if (freeCameraMode_) {
+        // Relative mouse (gameplay free-cam) or RMB-drag when the cursor is visible (map editor).
+        if (input_->relativeMouse() || input_->mouseDown(MouseButton::Right)) {
+            camera_.addYawPitch(look.x, -look.y);
+        }
+    } else {
+        camera_.addOrbit(look.x, -look.y);
+        camera_.addDistance(-input_->scrollDelta() * 0.75f);
+    }
+}
+
 void Application::onFixedUpdate(float dt) {
     physics_->update(dt);
 
@@ -186,13 +203,8 @@ void Application::onFixedUpdate(float dt) {
     }
 
     const Vec2 move = input_->moveAxis();
-    const Vec2 look = input_->lookAxis();
 
     if (freeCameraMode_) {
-        // Relative mouse (gameplay free-cam) or RMB-drag when the cursor is visible (map editor).
-        if (input_->relativeMouse() || input_->mouseDown(MouseButton::Right)) {
-            camera_.addYawPitch(look.x, -look.y);
-        }
         Vec3 local{0.0f, 0.0f, 0.0f};
         local.z += move.y;
         local.x += move.x;
@@ -205,9 +217,6 @@ void Application::onFixedUpdate(float dt) {
         const float speed = input_->keyDown(Key::LeftShift) ? 24.0f : 10.0f;
         camera_.moveLocal(local * speed * dt);
     } else {
-        camera_.addOrbit(look.x, -look.y);
-        camera_.addDistance(-input_->scrollDelta() * 0.75f);
-
         const Vec3 forward = camera_.forward();
         const Vec3 flatForward = glm::normalize(Vec3{forward.x, 0.0f, forward.z});
         const Vec3 flatRight = glm::normalize(glm::cross(flatForward, Vec3{0, 1, 0}));
@@ -284,12 +293,15 @@ int Application::run(int argc, char** argv) {
 #ifdef TRACY_ENABLE
         FrameMark;
 #endif
+        renderer_->waitForFrame();
+        const float gpuWaitMs = renderer_->stats().waitMs;
         processEvents();
         const float wallDt = clock_.tick();
         const float frameDt = fixedStep_ ? kFixedDt : wallDt;
         const double simStart = wallSeconds();
         accumulator += frameDt;
 
+        updateLook(frameDt);
         int steps = 0;
         while (accumulator >= kFixedDt && steps < 8) {
             onFixedUpdate(kFixedDt);
@@ -302,14 +314,14 @@ int Application::run(int argc, char** argv) {
         }
 
         onVariableUpdate(frameDt);
-        const float alpha = accumulator / kFixedDt;
+        const float alpha = fixedStep_ ? 1.0f : std::min(accumulator / kFixedDt, 1.0f);
         const double renderStart = wallSeconds();
         onRender(alpha);
         const double renderEnd = wallSeconds();
         updateScreenshots(frameDt);
         const FrameStats& stats = renderer_->stats();
         updatePerfLog({wallDt * 1000.0f, static_cast<float>((renderStart - simStart) * 1000.0),
-                       static_cast<float>((renderEnd - renderStart) * 1000.0) - stats.waitMs, stats});
+                       static_cast<float>((renderEnd - renderStart) * 1000.0) - (stats.waitMs - gpuWaitMs), stats});
     }
 
     shutdownSystems();

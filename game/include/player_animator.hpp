@@ -41,8 +41,15 @@ public:
     void trigger(PlayerAction action, const nu::Vec3& direction = nu::Vec3{0.0f}, float duration = 0.0f);
     void update(float dt, const PlayerAnimInput& input);
 
-    /// Model draws at the last updated pose with `rim` and extra `emissive` (hurt flash, ultimate).
-    /// The palette they point at stays valid until the next update().
+    /// Start of every tick: the pose shown so far becomes the one drawing blends from.
+    void holdPose();
+    /// Drawing shows him `alpha` (0..1) of the way from the held pose to the last updated one. The
+    /// queries below answer for the updated pose: add renderOffset() to draw something on him.
+    void setRenderAlpha(float alpha);
+    [[nodiscard]] nu::Vec3 renderOffset() const { return nu::Vec3{renderTransform_[3]} - nu::Vec3{modelTransform_[3]}; }
+
+    /// Model draws at the pose set by setRenderAlpha() with `rim` and extra `emissive` (hurt flash, ultimate).
+    /// The palette they point at stays valid until the next setRenderAlpha().
     /// `emberScale` multiplies the model's emissive map (Scoriath's magma cracks).
     void appendDraws(std::vector<nu::DrawItem>& draws, const nu::Vec4& rim, const nu::Vec3& emissive,
                      float emberScale = 1.0f) const;
@@ -156,6 +163,10 @@ private:
     std::vector<nu::Mat4> globals_;
     std::vector<nu::Mat4> palette_;
     nu::Mat4 modelTransform_{1.0f};
+    std::vector<nu::Mat4> heldPalette_;
+    std::vector<nu::Mat4> renderPalette_;
+    nu::Mat4 heldTransform_{1.0f};
+    nu::Mat4 renderTransform_{1.0f};
 };
 
 } // namespace nine

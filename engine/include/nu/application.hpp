@@ -86,6 +86,8 @@ private:
     void initSystems();
     void shutdownSystems();
     void processEvents();
+    /// Camera look and zoom, every rendered frame: the simulation runs at 60 Hz, the eye is faster.
+    void updateLook(float frameDt);
     void updateScreenshots(float frameDt);
     void updatePerfLog(const PerfLog::Frame& frame);
 

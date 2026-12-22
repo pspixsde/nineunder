@@ -1,5 +1,7 @@
 #include "body_fire.hpp"
 
+#include "game_math.hpp"
+
 #include <algorithm>
 #include <cmath>
 
@@ -17,6 +19,11 @@ constexpr size_t kClaws = 7; ///< The first of the two claw vents.
 void BodyFire::reset() {
     drops_.clear();
     settled_ = false;
+}
+
+void BodyFire::hold() {
+    heldVents_ = vents_;
+    lastDt_ = 0.0f;
 }
 
 void BodyFire::add(const Drop& drop) {
@@ -42,6 +49,7 @@ void BodyFire::update(float dt, const PlayerAnimator& body, float heat, float gr
         vents_[i] = at[i];
     }
     settled_ = true;
+    lastDt_ = dt;
     time_ += dt;
     ground_ = ground;
     heat_ += (heat - heat_) * (1.0f - std::exp(-6.0f * dt));
@@ -111,8 +119,10 @@ void BodyFire::splash(const nu::Vec3& at, int count) {
     }
 }
 
-void BodyFire::appendDraws(const SpriteView& view, std::vector<nu::DrawItem>& out) const {
+void BodyFire::appendDraws(const SpriteView& view, float alpha, std::vector<nu::DrawItem>& out) const {
+    const float back = (1.0f - alpha) * lastDt_;
     for (size_t i = 0; i < vents_.size(); ++i) {
+        const nu::Vec3 vent = jumped(heldVents_[i], vents_[i]) ? vents_[i] : glm::mix(heldVents_[i], vents_[i], alpha);
         const float boost = i >= kClaws ? 0.55f + 2.2f * hands_ : 0.62f + 0.38f * heat_;
         const float size = kFlameSize[i] * std::min(boost, 2.2f) * std::min(1.0f, heat_ * 1.3f);
         if (size > 0.03f) {
@@ -124,7 +134,7 @@ void BodyFire::appendDraws(const SpriteView& view, std::vector<nu::DrawItem>& ou
                 const float s = size * lick * (k == 0 ? 1.0f : 0.75f);
                 const nu::Vec3 out3{std::sin(id * 1.7f), 0.0f, std::cos(id * 2.3f)};
                 const nu::Vec3 lean = glm::normalize(blown + out3 * 0.45f);
-                const nu::Vec3 at = vents_[i] + out3 * (size * 0.34f) + lean * (s * 0.35f);
+                const nu::Vec3 at = vent + out3 * (size * 0.34f) + lean * (s * 0.35f);
                 // His shoulder is right under the crosshair: flames there would hide what he aims at.
                 const float clear = view.aimClearance(at - lean * (s * 0.8f), at + lean * (s * 0.8f));
                 if (clear > 0.02f) {
@@ -139,7 +149,7 @@ void BodyFire::appendDraws(const SpriteView& view, std::vector<nu::DrawItem>& ou
             appendPool(view, d.position, d.size * 2.4f, nu::Vec3{1.5f, 0.24f, 0.02f} * (left * left), out);
         } else {
             const nu::Vec3 color = d.melt ? nu::Vec3{3.4f, 0.80f, 0.07f} : nu::Vec3{3.0f, 0.70f, 0.07f} * std::min(1.0f, left * 1.6f);
-            appendStreak(view, d.position, d.velocity * 0.022f, d.size, color, out);
+            appendStreak(view, d.position - d.velocity * back, d.velocity * 0.022f, d.size, color, out);
         }
     }
 }

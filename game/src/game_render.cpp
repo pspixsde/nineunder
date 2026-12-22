@@ -71,7 +71,7 @@ void GameApp::drawBarrierAura(nu::RenderScene& scene) {
     if (!active && player_.barrierFade <= 0.0f) {
         return;
     }
-    const auto centre = active ? character().position() : player_.barrierEndPos;
+    const auto centre = active ? playerRenderPosition() : player_.barrierEndPos;
     const float fade = active ? 1.0f : player_.barrierFade / 0.35f;
     const float age = tuning_.abilities.barrier.duration - player_.barrierTimer + (1.0f - fade) * .35f;
     const float shatter = player_.barrierShattered ? 1.0f - fade : 0.0f;
@@ -161,8 +161,12 @@ void GameApp::drawLavaWaves(nu::RenderScene& scene) {
         scene.draws.push_back(d);
     };
 
-    for (const LavaWave& wave : lavaWaves_) {
+    for (LavaWave wave : lavaWaves_) {
         const float speed = std::max(0.1f, w.speed);
+        wave.age = std::max(0.0f, wave.age - renderBack_);
+        if (wave.settled <= 0.0f) {
+            wave.front = std::max(0.0f, wave.front - speed * renderBack_);
+        }
         const nu::Vec3 side = glm::cross(wave.dir, nu::Vec3{0.0f, 1.0f, 0.0f});
         const auto groundAt = [&](const nu::Vec3& p) { return nu::Vec3{p.x, terrain_.surfaceHeight(p), p.z}; };
         const auto halfAt = [&](float along) {
@@ -286,13 +290,13 @@ void GameApp::drawImpacts(nu::RenderScene& scene) {
         const float t = std::clamp(p.age / p.lifetime, 0.0f, 1.0f);
         if (!p.ink) { // sparks and gobbets of melt, drawn out along their flight
             const float cool = 1.0f - t;
-            appendStreak(sprites, p.position, p.velocity * (p.lava ? 0.018f : 0.028f), p.scale * (p.lava ? 1.7f : 0.8f),
+            appendStreak(sprites, p.position - p.velocity * renderBack_, p.velocity * (p.lava ? 0.018f : 0.028f), p.scale * (p.lava ? 1.7f : 0.8f),
                          p.lava ? nu::Vec3{4.2f, 0.95f, 0.08f} * cool : nu::Vec3{4.5f, 1.5f, 0.2f} * cool, scene.draws);
             continue;
         }
         nu::DrawItem bit;
         bit.mesh = &projectileMesh_;
-        bit.transform = glm::translate(nu::Mat4{1.0f}, p.position) *
+        bit.transform = glm::translate(nu::Mat4{1.0f}, p.position - p.velocity * renderBack_) *
                         glm::scale(nu::Mat4{1.0f}, nu::Vec3{p.scale * (1.0f - t * 0.6f)});
         bit.material.baseColor = {0.04f, 0.1f, 0.05f, 1.0f - t * t};
         bit.material.emissive = {0.05f, 0.35f * (1.0f - t), 0.08f, 1.0f};
@@ -570,7 +574,9 @@ void GameApp::drawEnemy(nu::RenderScene& scene, size_t index) {
     scene.draws.push_back(impDraw);
 }
 
-void GameApp::onRender(float) {
+void GameApp::onRender(float alpha) {
+    const nu::Camera tickCamera = camera();
+    beginInterpolatedView(alpha);
     nu::RenderScene scene;
     applySceneMood(scene);
     scene.draws = arena_.draws;
@@ -631,7 +637,7 @@ void GameApp::onRender(float) {
             const float size = proj.heavy ? 0.85f : ours ? 0.44f : 0.5f; // heavy: Pyroclasm, the clip's last shot
             const nu::Vec3 hot = ours ? nu::Vec3{9.0f, 3.6f, 0.7f} : nu::Vec3{1.0f, 5.0f, 0.8f};
             const nu::Vec3 deep = ours ? nu::Vec3{2.6f, 0.5f, 0.05f} : nu::Vec3{0.25f, 1.6f, 0.25f};
-            const nu::Vec3 at = proj.position + proj.muzzle;
+            const nu::Vec3 at = proj.position + proj.muzzle - proj.velocity * renderBack_;
             const nu::Vec3 dir = proj.velocity / std::max(glm::length(proj.velocity), 1.0e-3f);
             appendStreak(sprites, at - dir * (size * 0.9f), dir * (size * 1.5f), size * 1.5f, deep, scene.draws);
             appendStreak(sprites, at, dir * (size * 0.35f), size * 0.8f, hot, scene.draws);
@@ -660,7 +666,7 @@ void GameApp::onRender(float) {
         screen_ == AppScreen::Intro || (screen_ == AppScreen::Settings && settingsReturn_ == AppScreen::Paused)) {
         drawPlayer(scene);
         if (ultActive()) {
-            scene.pointLights.push_back({character().position() + nu::Vec3{0.0f, 1.0f, 0.0f}, 8.0f,
+            scene.pointLights.push_back({playerRenderPosition() + nu::Vec3{0.0f, 1.0f, 0.0f}, 8.0f,
                                          {1.0f, 0.45f, 0.12f}, 6.0f});
         }
         drawBarrierAura(scene);
@@ -668,6 +674,8 @@ void GameApp::onRender(float) {
 
     renderer().beginFrame();
     renderer().drawScene(camera(), scene);
+    viewCamera_ = camera();
+    camera() = tickCamera; // the simulation aims from its own
 
     imgui().beginFrame();
     updateScreenTransition();

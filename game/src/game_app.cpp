@@ -960,7 +960,42 @@ void GameApp::updateCameraCollision(float dt) {
     camera().update();
 }
 
+void GameApp::holdTick() {
+    heldPlayerPos_ = character().position();
+    heldCameraReach_ = cameraReach_;
+    heldCameraKick_ = cameraKickPitch_;
+    worldMoved_ = false;
+    playerAnim_.holdPose();
+    enemyAnim_.holdPoses();
+    bodyFire_.hold();
+}
+
+nu::Vec3 GameApp::playerRenderPosition() {
+    const nu::Vec3 now = character().position();
+    return jumped(heldPlayerPos_, now) ? now : glm::mix(heldPlayerPos_, now, renderAlpha_);
+}
+
+void GameApp::beginInterpolatedView(float alpha) {
+    renderAlpha_ = alpha;
+    renderBack_ = worldMoved_ ? (1.0f - alpha) * nu::kFixedDt : 0.0f;
+    playerAnim_.setRenderAlpha(alpha);
+    enemyAnim_.setRenderAlpha(alpha);
+    const bool followsPlayer = screen_ == AppScreen::Playing || screen_ == AppScreen::Paused || screen_ == AppScreen::Death ||
+                               (screen_ == AppScreen::Settings && settingsReturn_ == AppScreen::Paused);
+    if (!followsPlayer || camera().mode() != nu::CameraMode::ThirdPerson) {
+        return; // the other cameras already move every frame
+    }
+    camera().setTarget(playerRenderPosition());
+    // Collision pulls the camera in at once, never through a wall; it eases out.
+    const float now = std::min(cameraReach_, camera().distance());
+    const float before = std::min(heldCameraReach_, camera().distance());
+    camera().setMaxDistance(now < before ? now : glm::mix(before, now, alpha));
+    camera().pitch = std::clamp(camera().pitch + (cameraKickPitch_ - heldCameraKick_) * (1.0f - alpha), -89.0f, 89.0f);
+    camera().update();
+}
+
 void GameApp::onFixedUpdate(float dt) {
+    holdTick();
     updateHitFeel(dt);
 
     if (input().consumeKeyPressed(nu::Key::F11)) {
@@ -1017,6 +1052,7 @@ void GameApp::onFixedUpdate(float dt) {
     updateNextLevelTrigger();
     enemyAnim_.update(dt, enemies_, tuning_);
     updatePlayerAnimation(dt);
+    worldMoved_ = true;
 }
 
 void GameApp::onVariableUpdate(float dt) {

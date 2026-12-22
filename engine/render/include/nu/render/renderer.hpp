@@ -115,6 +115,9 @@ public:
     /// Block until the GPU finishes all submitted work (safe to destroy GPU resources).
     void waitIdle();
 
+    /// Blocks until the GPU is ready for another frame. Call before reading input and the clock: they are
+    /// then as fresh as possible, and frame times follow the GPU's steady pace.
+    void waitForFrame();
     void beginFrame();
     void drawScene(const Camera& camera, const RenderScene& scene);
     void endFrame(const std::function<void(VkCommandBuffer)>& imguiDraw = {});
@@ -217,8 +220,6 @@ private:
     std::array<FrameData, kFramesInFlight> frames_{};
     /// One render-finished semaphore per swapchain image (present may still hold it).
     std::vector<VkSemaphore> renderFinished_;
-    /// Fence currently using each swapchain image (or VK_NULL_HANDLE).
-    std::vector<VkFence> imagesInFlight_;
     uint32_t frameIndex_ = 0;
     uint32_t imageIndex_ = 0;
     bool ready_ = false;

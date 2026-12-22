@@ -148,7 +148,7 @@ void GameApp::updateMapEditor(float dt) {
     nu::Vec3 rayDir{};
     screenRay(mouse.x, mouse.y, rayOrigin, rayDir);
 
-    if (input().mousePressed(nu::MouseButton::Left)) {
+    if (input().consumeBindingPressed(nu::InputBinding::mouse(nu::MouseButton::Left))) {
         const auto hit = terrain_.raycast(rayOrigin, rayDir, 600.0f);
         if (hit) {
             const nu::Vec3 ground = *hit;

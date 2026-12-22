@@ -8,6 +8,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- **No more stutter at high frame rates.** Every third frame waited for the graphics card twice, so frames
+  came in a 19 / 2 / 9 ms rhythm even when the average was fine. They now arrive evenly.
+- **Motion is smooth above 60 FPS.** The hero, enemies, projectiles and fire move on every drawn frame
+  instead of 60 times a second, and so does the camera.
+- **The mouse no longer loses movement** on frames without a simulation step. Turning is more direct, and
+  the same sensitivity setting now turns further. Lower it in the settings if it feels too fast.
 - **The way out has a floor.** Past the open gate you fell through the ground. The causeway to the
   ink fall is now solid from edge to edge, and walking to its end finishes the arena.
 - Fallen stones you can see now also block you: the loose block of a broken wall, the second drum of a

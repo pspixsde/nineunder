@@ -85,7 +85,7 @@ void GameApp::drawPlayer(nu::RenderScene& scene) {
     if (!playerAnim_.ready()) {
         nu::DrawItem player;
         player.mesh = &playerMesh_;
-        player.transform = glm::translate(nu::Mat4{1.0f}, character().position());
+        player.transform = glm::translate(nu::Mat4{1.0f}, playerRenderPosition());
         player.material.baseColor =
             ultActive() ? nu::Vec4{0.95f, 0.45f, 0.18f, 1.0f} : nu::Vec4{0.72f, 0.28f, 0.22f, 1.0f};
         player.material.emissive = ultActive() ? nu::Vec4{1.6f, 0.55f, 0.1f, 1.0f} : nu::Vec4{0.0f};
@@ -104,21 +104,22 @@ void GameApp::drawPlayer(nu::RenderScene& scene) {
     }
     playerAnim_.appendDraws(scene.draws, rim, emissive, emberScale());
 
-    bodyFire_.appendDraws(SpriteView(camera(), envArt_.sprite()), scene.draws);
+    bodyFire_.appendDraws(SpriteView(camera(), envArt_.sprite()), renderAlpha_, scene.draws);
+    const nu::Vec3 offset = playerAnim_.renderOffset();
     const float phase = playerAnim_.actionPhase(PlayerAction::Reload);
     if (phase > 0.0f) {
         const float heat = std::clamp(std::min(phase / kReloadImpact, (0.8f - phase) * 4.0f), 0.0f, 1.0f);
         for (const auto& palm : playerAnim_.palms()) {
-            scene.pointLights.push_back({nu::Vec3{palm[3]}, 1.55f, {1.0f, 0.28f, 0.04f}, 5.0f * heat});
+            scene.pointLights.push_back({nu::Vec3{palm[3]} + offset, 1.55f, {1.0f, 0.28f, 0.04f}, 5.0f * heat});
         }
     }
     // He lights the ground he walks on.
-    scene.pointLights.push_back({nu::Vec3{playerAnim_.modelTransform()[3]} + nu::Vec3{0.0f, 0.9f, 0.0f}, 3.4f,
+    scene.pointLights.push_back({nu::Vec3{playerAnim_.modelTransform()[3]} + offset + nu::Vec3{0.0f, 0.9f, 0.0f}, 3.4f,
                                  {1.0f, 0.34f, 0.07f}, 0.9f * emberScale()});
     // A coal held in the casting hand; it flares on every cast.
     const float flash = playerAnim_.castFlash();
     scene.pointLights.push_back(
-        {playerAnim_.castHandPosition(), 2.6f + 2.0f * flash, {1.0f, 0.5f, 0.16f}, 1.0f + 7.0f * flash});
+        {playerAnim_.castHandPosition() + offset, 2.6f + 2.0f * flash, {1.0f, 0.5f, 0.16f}, 1.0f + 7.0f * flash});
 }
 
 } // namespace nine

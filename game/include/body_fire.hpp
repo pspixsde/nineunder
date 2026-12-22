@@ -19,7 +19,10 @@ public:
     void update(float dt, const PlayerAnimator& body, float heat, float ground);
     /// Throws `count` drops of melt out from `at` (the reload's impact).
     void splash(const nu::Vec3& at, int count);
-    void appendDraws(const SpriteView& view, std::vector<nu::DrawItem>& out) const;
+    /// Start of every tick, as PlayerAnimator::holdPose.
+    void hold();
+    /// `alpha`: how far from the held state to the last update (0..1) to draw.
+    void appendDraws(const SpriteView& view, float alpha, std::vector<nu::DrawItem>& out) const;
 
 private:
     struct Drop {
@@ -35,6 +38,8 @@ private:
     void add(const Drop& drop);
 
     std::array<nu::Vec3, PlayerAnimator::kVentCount> vents_{};    ///< World.
+    std::array<nu::Vec3, PlayerAnimator::kVentCount> heldVents_{};
+    float lastDt_ = 0.0f; ///< 0 when nothing moved this tick.
     std::array<nu::Vec3, PlayerAnimator::kVentCount> drift_{};    ///< Smoothed velocity of each vent.
     std::vector<Drop> drops_;
     float heat_ = 0.0f;

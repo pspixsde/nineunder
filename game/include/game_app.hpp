@@ -255,6 +255,12 @@ private:
     void updateMeleeAi(Enemy& enemy, float dt);
     void updateLunge(Enemy& enemy, float dt);
     void drawEnemy(nu::RenderScene& scene, size_t index);
+    /// Ticks run at 60 Hz and frames faster: frames draw everything that moves between the last two
+    /// ticks. holdTick() starts a tick (what was current is now the previous state).
+    void holdTick();
+    /// Sets renderAlpha_ and puts the third-person camera where this frame sees from.
+    void beginInterpolatedView(float alpha);
+    [[nodiscard]] nu::Vec3 playerRenderPosition();
     /// Dev overlay (`--aidebug`): paths and AI state markers.
     void drawAiDebug(nu::RenderScene& scene);
     void tryLoadUrns();
@@ -533,6 +539,13 @@ private:
     float hitstopTimer_ = 0.0f;
     float cameraKickPitch_ = 0.0f;
     float cameraReach_ = 1.0e6f; ///< Current camera distance limit from collision (eases back out).
+    float renderAlpha_ = 1.0f;
+    float renderBack_ = 0.0f;    ///< Seconds before the last tick this frame shows (0 if the world stood still).
+    bool worldMoved_ = false;    ///< The last tick ran the whole simulation (no hitstop, no menu).
+    nu::Vec3 heldPlayerPos_{0.0f};
+    float heldCameraReach_ = 1.0e6f;
+    float heldCameraKick_ = 0.0f;
+    nu::Camera viewCamera_;      ///< What the last frame was drawn from: the HUD projects with it.
     std::vector<Projectile> projectiles_;
     std::vector<Projectile> pendingProjectiles_; ///< Spawned during updateProjectiles; added after it.
     std::vector<ScorchZone> scorchZones_;

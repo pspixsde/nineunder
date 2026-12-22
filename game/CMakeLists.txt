@@ -30,6 +30,8 @@ add_executable(NineUnder
     src/arena_dressing.cpp
     src/arena_greybox.cpp
     src/arena_terrain.cpp
+    src/env_art.cpp
+    src/mesh_builder.cpp
     src/props.cpp
     src/ambient_fx.cpp
     src/game_encounter.cpp
@@ -78,6 +80,14 @@ add_custom_target(NineUnderStageAudio ALL
     COMMENT "Staging audio for NineUnder"
 )
 add_dependencies(NineUnderStageAudio NineUnder)
+
+# And for the arena's models and textures (rebuilt with assets/source/env/*.py).
+add_custom_target(NineUnderStageEnvArt ALL
+    COMMAND ${CMAKE_COMMAND} -E copy_directory_if_different ${NU_ASSET_SOURCE_DIR}/models/env $<TARGET_FILE_DIR:NineUnder>/data/models/env
+    COMMAND ${CMAKE_COMMAND} -E copy_directory_if_different ${NU_ASSET_SOURCE_DIR}/textures/env $<TARGET_FILE_DIR:NineUnder>/data/textures/env
+    COMMENT "Staging arena art for NineUnder"
+)
+add_dependencies(NineUnderStageEnvArt NineUnder)
 if(TARGET nu_shaders)
     add_dependencies(NineUnder nu_shaders)
 endif()

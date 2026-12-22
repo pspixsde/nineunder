@@ -1,6 +1,6 @@
 #pragma once
 
-#include "props.hpp"
+#include "env_art.hpp"
 
 #include "nu/physics/physics_world.hpp"
 #include "nu/render/renderer.hpp"
@@ -41,36 +41,16 @@ struct ArenaGreybox {
     std::vector<nu::DrawItem> draws;    ///< Static scenery.
     std::vector<nu::PointLight> lights; ///< Static lights (vale windows, shore, waterfall).
     IslandShape island;
-    nu::DrawItem gate;      ///< Animated by the encounter (sinks when the arena is cleared).
-    nu::DrawItem gateRunes; ///< Ember rune band on the gate.
+    std::vector<nu::DrawItem> gate;      ///< The doors; sunk by the encounter once the arena is cleared.
+    std::vector<nu::DrawItem> gateRunes; ///< Ember sigils burnt into them.
     nu::Vec3 gateCenter{};
     nu::Vec3 gateHalfExtents{};
 };
 
-/// GPU meshes built for the arena (owned by the caller; draws point into it, so it must not move).
-/// The ground itself is rebuilt with the terrain (arena_terrain.hpp).
-struct ArenaMeshes {
-    nu::GpuMesh inkin;
-    nu::GpuMesh outskirts;
-    nu::GpuMesh shoreStone;
-    nu::GpuMesh shoreWood;
-    nu::GpuMesh distant;
-    nu::GpuMesh gate;
-
-    void destroy(nu::MeshFactory& factory) {
-        for (nu::GpuMesh* m : {&inkin, &outskirts, &shoreStone, &shoreWood, &distant, &gate}) {
-            if (m->indexCount > 0) {
-                factory.destroy(*m);
-            }
-            *m = {};
-        }
-    }
-};
-
 /// Builds the parts of the arena the map does not change (edge, wall, gate, path, shore,
-/// outskirts), their colliders, and their meshes (written to `meshesOut`). The island ground,
-/// paving and terrain pieces are built by buildArenaGround (arena_terrain.hpp).
-[[nodiscard]] ArenaGreybox buildArenaOneGreybox(nu::MeshFactory& meshes, nu::PhysicsWorld& physics,
-                                                ArenaMeshes& meshesOut, const SceneryMeshes& scenery);
+/// outskirts), their colliders, and their meshes (added to `pool`, which must outlive the draws).
+/// The island ground, paving and terrain pieces are built by buildArenaGround (arena_terrain.hpp).
+[[nodiscard]] ArenaGreybox buildArenaOneGreybox(nu::MeshFactory& meshes, nu::PhysicsWorld& physics, MeshPool& pool,
+                                                const EnvArt& art);
 
 } // namespace nine

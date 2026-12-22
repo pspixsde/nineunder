@@ -234,12 +234,12 @@ void GameApp::onShutdown() {
     }
     arenaMeshes_.destroy(renderer().meshes());
     terrainMeshes_.destroy(renderer().meshes());
+    envArt_.destroy(renderer());
     if (navOverlayMesh_.indexCount > 0) {
         renderer().meshes().destroy(navOverlayMesh_);
     }
     renderer().meshes().destroy(basaltMesh_);
     renderer().meshes().destroy(currentMesh_);
-    renderer().meshes().destroy(flutedMesh_);
     renderer().meshes().destroy(cubeMesh_);
     renderer().meshes().destroy(cylinderMesh_);
     renderer().meshes().destroy(taperMesh_);
@@ -269,13 +269,13 @@ void GameApp::buildArenaOne() {
     taperMesh_ = factory.createCylinder(0.5f, 0.2f, 1.0f, 12);
     bowlMesh_ = factory.createCylinder(0.25f, 0.5f, 1.0f, 14);
     createLavaMeshes(factory);
-    flutedMesh_ = createFlutedColumn(factory);
     playerMesh_ = factory.createCapsule(0.4f, 0.5f, 10);
     impMesh_ = factory.createCapsule(0.35f, 0.45f, 10);
     projectileMesh_ = factory.createCube(1.0f);
     meshesReady_ = true;
 
-    arena_ = buildArenaOneGreybox(factory, physics(), arenaMeshes_, sceneryMeshes());
+    envArt_.load(renderer());
+    arena_ = buildArenaOneGreybox(factory, physics(), arenaMeshes_, envArt_);
     rebuildWorld();
     NU_GAME_INFO("Arena I ready ({} static draw items)", arena_.draws.size());
 }
@@ -293,7 +293,7 @@ void GameApp::rebuildTerrainVisuals() {
     snapMapToTerrain();
     renderer().waitIdle(); // the old meshes may still be in flight
     terrainMeshes_.destroy(renderer().meshes());
-    ground_ = buildArenaGround(renderer().meshes(), terrainMeshes_, arena_.island, terrain_,
+    ground_ = buildArenaGround(renderer().meshes(), terrainMeshes_, envArt_, arena_.island, terrain_,
                                nu::Vec2{arenaMap_.spawnPoint.x, arenaMap_.spawnPoint.z});
 }
 
@@ -415,14 +415,9 @@ void GameApp::probeGround() {
     NU_GAME_INFO("probe: {} leaks around the edge", leaks);
 }
 
-SceneryMeshes GameApp::sceneryMeshes() const {
-    SceneryMeshes m;
-    m.cube = &cubeMesh_;
-    m.cylinder = &cylinderMesh_;
-    m.taper = &taperMesh_;
-    m.fluted = &flutedMesh_;
-    m.bowl = &bowlMesh_;
-    m.capsule = &impMesh_;
+SceneryModels GameApp::sceneryModels() const {
+    SceneryModels m;
+    m.art = &envArt_;
     for (size_t k = 0; k < envModels_.size(); ++k) {
         if (envModels_[k]) {
             m.overrides[k] = &*envModels_[k];

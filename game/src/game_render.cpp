@@ -318,7 +318,7 @@ void GameApp::drawImpacts(nu::RenderScene& scene) {
 }
 
 void GameApp::drawMapObjects(nu::RenderScene& scene, bool editorView) {
-    const SceneryMeshes scenery = sceneryMeshes();
+    const SceneryModels scenery = sceneryModels();
     const float time = static_cast<float>(ImGui::GetTime());
     for (size_t i = 0; i < arenaMap_.objects.size(); ++i) {
         const MapObject& obj = arenaMap_.objects[i];
@@ -590,14 +590,16 @@ void GameApp::onRender(float) {
         const float t = encounter_.gateOpen;
         const float eased = t * t * (3.0f - 2.0f * t);
         const nu::Mat4 sink = glm::translate(nu::Mat4{1.0f}, nu::Vec3{0.0f, -(arena_.gateHalfExtents.y * 2.0f + 0.2f) * eased, 0.0f});
-        nu::DrawItem gate = arena_.gate;
-        gate.transform = sink * gate.transform;
-        scene.draws.push_back(gate);
-        nu::DrawItem runes = arena_.gateRunes;
-        runes.transform = sink * runes.transform;
+        for (nu::DrawItem gate : arena_.gate) {
+            gate.transform = sink * gate.transform;
+            scene.draws.push_back(gate);
+        }
         const float flare = 1.0f + 2.5f * std::sin(3.14159265f * t);
-        runes.material.emissive = runes.material.emissive * flare;
-        scene.draws.push_back(runes);
+        for (nu::DrawItem runes : arena_.gateRunes) {
+            runes.transform = sink * runes.transform;
+            runes.material.emissive = runes.material.emissive * flare;
+            scene.draws.push_back(runes);
+        }
     }
 
     const bool editorView = screen_ == AppScreen::MapEditor;

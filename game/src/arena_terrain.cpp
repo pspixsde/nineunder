@@ -1,5 +1,5 @@
 // Arena I ground and terrain pieces (PLAYTEST #2): the island ground as a grid that dips into
-// basins, the paving / puddles / veins / pebbles lying on it, and the terraces, ramps, stairs
+// basins, the paving / litter / veins lying on it, and the terraces, ramps, stairs
 // and basin walls. Ground dressing is authored in v1 units like arena_dressing.cpp and scaled
 // by kArenaScaleV2; the ground grid and the pieces are built in world units (the map's units).
 #include "arena_terrain.hpp"
@@ -11,6 +11,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <string>
 
 namespace nine {
 namespace {
@@ -25,43 +26,39 @@ constexpr float kPi = 3.14159265f;
     return t * t * (3.0f - 2.0f * t);
 }
 
-[[nodiscard]] nu::Vec3 lerp3(const nu::Vec3& a, const nu::Vec3& b, float t) {
-    return a + (b - a) * std::clamp(t, 0.0f, 1.0f);
-}
-
-/// Ash ground colour (v1 units): scorched patches, pale dust, ink-stained toward the southern shore.
-[[nodiscard]] nu::Vec3 groundColor(float x, float z, const IslandShape& islandV1) {
-    const int cell = static_cast<int>(std::floor(x * 1.7f)) * 7919 + static_cast<int>(std::floor(z * 1.7f));
-    const float n = 0.5f + 0.25f * std::sin(x * 0.31f + z * 0.17f) + 0.2f * std::sin(x * 0.11f - z * 0.29f + 1.3f) +
-                    0.15f * (hash01(cell, 3) - 0.5f);
-    const nu::Vec3 scorched{0.07f, 0.072f, 0.075f}; // wet dark stone
-    const nu::Vec3 ash{0.15f, 0.155f, 0.155f};
-    const nu::Vec3 dust{0.22f, 0.22f, 0.21f};
-    nu::Vec3 c = lerp3(scorched, ash, smooth(0.25f, 0.5f, n));
-    c = lerp3(c, dust, smooth(0.72f, 0.95f, n));
+/// Tint of the mud (v1 units): scorched patches, pale dust, ink-stained toward the southern shore.
+[[nodiscard]] nu::Vec3 groundTint(float x, float z, const IslandShape& islandV1) {
+    const float n = 0.5f + 0.25f * std::sin(x * 0.31f + z * 0.17f) + 0.2f * std::sin(x * 0.11f - z * 0.29f + 1.3f);
+    const float tone = 0.72f + 0.55f * smooth(0.2f, 0.95f, n);
     const float shore = smooth(islandV1.center.y + 0.6f * kIslandRadiusZ, islandV1.center.y + kIslandRadiusZ, z);
-    return lerp3(c, nu::Vec3{0.05f, 0.055f, 0.06f}, shore); // ink-wet toward the shore
+    return nu::Vec3{tone, tone * 0.99f, tone * 0.97f} * (1.0f - 0.35f * shore);
 }
 
 [[nodiscard]] nu::Vec3 stoneTone(int seed, int salt, float lo, float hi) {
     const float t = range(seed, salt, lo, hi);
-    return {t * 0.97f, t * 0.985f, t}; // grey limestone, cold in the mist
+    const float warm = range(seed, salt + 700, -0.03f, 0.03f);
+    return {t * (1.0f + warm), t, t * (1.0f - warm)};
 }
 
-/// Box in a piece's local frame (x across, z along, y absolute height), yawed into the world.
+/// Blocks in a piece's local frame (x across, z along, y absolute height), yawed into the world.
 struct PieceWriter {
-    MeshBuilder& out;
+    SceneBuilder& out;
     const TerrainPiece& piece;
 
-    void box(const nu::Vec3& localCenter, const nu::Vec3& size, const nu::Vec3& color, float extraYaw = 0.0f,
-             float pitch = 0.0f) {
+    void block(EnvMat mat, const nu::Vec3& localCenter, const nu::Vec3& size, const nu::Vec3& color, int seed,
+               float extraYaw = 0.0f, float pitch = 0.0f, float bevel = 0.04f, float wet = 0.0f, bool bottom = false) {
         const nu::Vec2 c = piece.toWorld({localCenter.x, localCenter.z});
         nu::Mat4 m = glm::translate(nu::Mat4{1.0f}, nu::Vec3{c.x, localCenter.y, c.y}) *
                      glm::rotate(nu::Mat4{1.0f}, piece.yaw + extraYaw, nu::Vec3{0.0f, 1.0f, 0.0f});
         if (pitch != 0.0f) {
             m = m * glm::rotate(nu::Mat4{1.0f}, pitch, nu::Vec3{1.0f, 0.0f, 0.0f});
         }
-        out.box(m * glm::scale(nu::Mat4{1.0f}, size), color);
+        BlockStyle style;
+        style.seed = seed;
+        style.bevel = bevel;
+        style.wet = wet;
+        style.bottom = bottom;
+        out[mat].block(m, size, color, style);
     }
 
     [[nodiscard]] nu::Vec3 world(float x, float y, float z) const {
@@ -69,6 +66,39 @@ struct PieceWriter {
         return {c.x, y, c.y};
     }
 };
+
+/// A run of coursed masonry from local `a` to `b` (x, z): blocks standing `depth` deep behind
+/// that line, between heights `y0` and `y1`.
+void masonry(PieceWriter& w, nu::Vec2 a, nu::Vec2 b, nu::Vec2 inward, float depth, float y0, float y1, int seed,
+             float dark = 1.0f, float wet = 0.0f) {
+    const nu::Vec2 d = b - a;
+    const float len = glm::length(d);
+    if (len < 0.1f || y1 - y0 < 0.08f) {
+        return;
+    }
+    const nu::Vec2 dir = d / len;
+    const float yaw = std::atan2(-dir.y, dir.x); // block length along the wall
+    const int courses = std::max(1, static_cast<int>(std::round((y1 - y0) / 0.44f)));
+    const float height = (y1 - y0) / static_cast<float>(courses);
+    for (int c = 0; c < courses; ++c) {
+        float at = 0.0f;
+        int k = 0;
+        while (at < len - 0.02f) {
+            const int id = seed + c * 53 + k++;
+            float blockLen = range(id, 71, 0.62f, 1.25f) * (k == 1 && c % 2 == 1 ? 0.55f : 1.0f); // broken joints
+            if (len - at - blockLen < 0.3f) {
+                blockLen = len - at;
+            }
+            const float proud = range(id, 72, -0.018f, 0.03f);
+            const nu::Vec2 mid = a + dir * (at + blockLen * 0.5f) + inward * (depth * 0.5f - proud);
+            const float low = c == 0 ? 0.84f : 1.0f; // splashed with mud
+            w.block(EnvMat::Limestone, {mid.x, y0 + (static_cast<float>(c) + 0.5f) * height, mid.y},
+                    {blockLen - 0.018f, height - 0.014f, depth}, stoneTone(id, 73, 0.62f, 0.92f) * (dark * low), id,
+                    yaw + range(id, 74, -0.006f, 0.006f), 0.0f, 0.032f, wet);
+            at += blockLen;
+        }
+    }
+}
 
 /// A row of coping blocks along one top edge, from local `a` to `b` (x, z), top at `top`.
 void copingRow(PieceWriter& w, nu::Vec2 a, nu::Vec2 b, nu::Vec2 inward, float top, bool broken, int seed) {
@@ -83,78 +113,97 @@ void copingRow(PieceWriter& w, nu::Vec2 a, nu::Vec2 b, nu::Vec2 inward, float to
     int k = 0;
     while (at < len - 0.05f) {
         const int id = seed + k++;
-        const float blockLen = std::min(len - at, range(id, 1, 1.0f, 1.6f));
+        float blockLen = range(id, 1, 1.0f, 1.6f);
+        if (len - at - blockLen < 0.4f) {
+            blockLen = len - at;
+        }
         if (!(broken && hash01(id, 2) < 0.22f)) {
             const nu::Vec2 mid = a + dir * (at + blockLen * 0.5f) + inward * 0.21f; // 0.1 proud of the wall
             const float h = range(id, 3, 0.26f, 0.32f);
             const float drop = broken ? range(id, 4, 0.0f, 0.05f) : 0.0f;
-            w.box({mid.x, top + 0.03f - h * 0.5f - drop, mid.y}, {blockLen - 0.05f, h, 0.62f},
-                  stoneTone(id, 5, 0.2f, 0.27f), yaw + range(id, 6, -0.015f, 0.015f));
+            w.block(EnvMat::Limestone, {mid.x, top + 0.03f - h * 0.5f - drop, mid.y}, {blockLen - 0.025f, h, 0.62f},
+                    stoneTone(id, 5, 0.85f, 1.1f), id, yaw + range(id, 6, -0.015f, 0.015f), 0.0f, 0.045f, 0.0f, true);
         }
         at += blockLen;
     }
 }
 
-void buildTerrace(PieceWriter& w, const TerrainPiece& p, int seed) {
-    const float top = p.base + p.size.y;
-    const float bottom = p.base - 0.6f;
-    const float hw = p.size.x * 0.5f;
-    const float hd = p.size.z * 0.5f;
-    const bool broken = p.variant == 1;
-
-    // Retaining walls: one dressed mass, a plinth course and string courses every ~1.3 m.
-    w.box({0.0f, (bottom + top - 0.12f) * 0.5f, 0.0f}, {p.size.x, top - 0.12f - bottom, p.size.z},
-          stoneTone(seed, 10, 0.15f, 0.18f));
-    w.box({0.0f, p.base + 0.15f, 0.0f}, {p.size.x + 0.24f, 0.5f, p.size.z + 0.24f}, stoneTone(seed, 11, 0.11f, 0.13f));
-    for (float y = p.base + 1.3f; y < top - 0.6f; y += 1.3f) {
-        w.box({0.0f, y, 0.0f}, {p.size.x + 0.06f, 0.1f, p.size.z + 0.06f}, stoneTone(seed + static_cast<int>(y * 10.0f), 12, 0.2f, 0.24f));
-    }
-
-    // Paved top inside the coping.
-    constexpr float kInset = 0.55f;
+/// Rows of slabs over a local rectangle, tops at `top`.
+void slabs(PieceWriter& w, nu::Vec2 lo, nu::Vec2 hi, float top, bool broken, int seed) {
     int row = 0;
-    for (float z = -hd + kInset; z < hd - kInset - 0.1f; ++row) {
-        const float depth = std::min(hd - kInset - z, range(seed + row, 20, 0.8f, 1.3f));
-        float x = -hw + kInset;
+    for (float z = lo.y; z < hi.y - 0.05f; ++row) {
+        float depth = range(seed + row, 20, 0.75f, 1.2f);
+        if (hi.y - z - depth < 0.35f) {
+            depth = hi.y - z;
+        }
+        float x = lo.x;
         int col = 0;
-        while (x < hw - kInset - 0.1f) {
+        while (x < hi.x - 0.05f) {
             const int id = seed + row * 37 + col++;
-            const float width = std::min(hw - kInset - x, range(id, 21, 0.8f, 1.5f));
-            float tone = range(id, 22, 0.13f, 0.2f);
-            if (broken && hash01(id, 23) < 0.15f) {
-                tone *= 0.6f; // cracked, ash-filled
+            float width = range(id, 21, 0.75f, 1.45f);
+            if (hi.x - x - width < 0.35f) {
+                width = hi.x - x;
             }
-            w.box({x + width * 0.5f, top - 0.05f + range(id, 24, 0.0f, 0.012f), z + depth * 0.5f},
-                  {width - 0.06f, 0.12f, depth - 0.06f}, {tone * 0.96f, tone * 0.99f, tone});
+            const bool sunk = broken && hash01(id, 23) < 0.15f;
+            w.block(EnvMat::Slate, {x + width * 0.5f, top - 0.09f + range(id, 24, 0.0f, 0.014f) - (sunk ? 0.03f : 0.0f), z + depth * 0.5f},
+                    {width - 0.025f, 0.2f, depth - 0.025f}, stoneTone(id, 22, 0.82f, 1.12f) * (sunk ? 0.75f : 1.0f), id,
+                    range(id, 25, -0.006f, 0.006f), range(id, 26, -0.004f, 0.004f), 0.026f, sunk ? 0.5f : 0.08f);
             x += width;
         }
         z += depth;
     }
+}
+
+void buildTerrace(PieceWriter& w, const TerrainPiece& p, int seed) {
+    const float top = p.base + p.size.y;
+    const float bottom = p.base - 0.3f;
+    const float hw = p.size.x * 0.5f;
+    const float hd = p.size.z * 0.5f;
+    const bool broken = p.variant == 1;
+    constexpr float kDepth = 0.5f;
+
+    // Retaining walls: coursed blocks on a heavier plinth, a dark core showing through the joints.
+    const nu::Vec3 core{0.3f, 0.3f, 0.29f};
+    {
+        const nu::Vec3 c = w.world(0.0f, (bottom + top - 0.2f) * 0.5f, 0.0f);
+        w.out[EnvMat::Mud].box(glm::translate(nu::Mat4{1.0f}, c) * glm::rotate(nu::Mat4{1.0f}, p.yaw, nu::Vec3{0.0f, 1.0f, 0.0f}) *
+                                   glm::scale(nu::Mat4{1.0f}, nu::Vec3{p.size.x - 0.12f, top - 0.2f - bottom, p.size.z - 0.12f}),
+                               core);
+    }
+    struct Run {
+        nu::Vec2 a;
+        nu::Vec2 b;
+        nu::Vec2 inward;
+    };
+    const Run runs[4] = {{{-hw, -hd}, {hw, -hd}, {0.0f, 1.0f}},
+                         {{-hw, hd}, {hw, hd}, {0.0f, -1.0f}},
+                         {{-hw, -hd + kDepth}, {-hw, hd - kDepth}, {1.0f, 0.0f}},
+                         {{hw, -hd + kDepth}, {hw, hd - kDepth}, {-1.0f, 0.0f}}};
+    int side = 0;
+    for (const Run& r : runs) {
+        const int id = seed + 1000 * ++side;
+        masonry(w, r.a, r.b, r.inward, kDepth, p.base + 0.36f, top - 0.22f, id);
+        masonry(w, r.a - r.inward * 0.1f, r.b - r.inward * 0.1f, r.inward, kDepth, bottom, p.base + 0.38f, id + 500, 0.85f, 0.15f);
+    }
+
+    slabs(w, {-hw + 0.5f, -hd + 0.5f}, {hw - 0.5f, hd - 0.5f}, top, broken, seed);
 
     // Coping along the four edges (corners belong to the x-runs).
     copingRow(w, {-hw - 0.1f, -hd}, {hw + 0.1f, -hd}, {0.0f, 1.0f}, top, broken, seed + 100);
     copingRow(w, {-hw - 0.1f, hd}, {hw + 0.1f, hd}, {0.0f, -1.0f}, top, broken, seed + 200);
     copingRow(w, {-hw, -hd + 0.52f}, {-hw, hd - 0.52f}, {1.0f, 0.0f}, top, broken, seed + 300);
     copingRow(w, {hw, -hd + 0.52f}, {hw, hd - 0.52f}, {-1.0f, 0.0f}, top, broken, seed + 400);
-    for (const nu::Vec2& corner : {nu::Vec2{-1.0f, -1.0f}, nu::Vec2{1.0f, -1.0f}, nu::Vec2{-1.0f, 1.0f}, nu::Vec2{1.0f, 1.0f}}) {
-        // Corner piers: a little proud of the walls, the way the reference's terrace ends are.
-        w.box({corner.x * (hw - 0.25f), (bottom + top + 0.08f) * 0.5f, corner.y * (hd - 0.25f)},
-              {0.75f, top + 0.08f - bottom, 0.75f}, stoneTone(seed + static_cast<int>(corner.x * 3 + corner.y), 13, 0.17f, 0.21f));
-    }
-
-    if (broken) { // fallen blocks at the foot of the walls
-        for (int k = 0; k < 6; ++k) {
-            const int id = seed + 500 + k;
-            const float along = range(id, 30, -1.0f, 1.0f);
-            const int side = static_cast<int>(hash01(id, 31) * 4.0f);
-            const float out = range(id, 32, 0.5f, 1.4f);
-            nu::Vec2 at = side == 0   ? nu::Vec2{along * hw, -hd - out}
-                          : side == 1 ? nu::Vec2{along * hw, hd + out}
-                          : side == 2 ? nu::Vec2{-hw - out, along * hd}
-                                      : nu::Vec2{hw + out, along * hd};
-            const float s = range(id, 33, 0.35f, 0.75f);
-            w.box({at.x, p.base + s * 0.35f, at.y}, {s * 1.3f, s * 0.8f, s}, stoneTone(id, 34, 0.15f, 0.22f),
-                  range(id, 35, 0.0f, kPi), range(id, 36, -0.15f, 0.15f));
+    int corner = 0;
+    for (const nu::Vec2& c : {nu::Vec2{-1.0f, -1.0f}, nu::Vec2{1.0f, -1.0f}, nu::Vec2{-1.0f, 1.0f}, nu::Vec2{1.0f, 1.0f}}) {
+        // Corner piers: quoins a little proud of the walls, the way the reference's terrace ends are.
+        const int courses = std::max(2, static_cast<int>(std::round((top - bottom) / 0.6f)));
+        const float h = (top + 0.07f - bottom) / static_cast<float>(courses);
+        ++corner;
+        for (int k = 0; k < courses; ++k) {
+            const int id = seed + 600 + corner * 20 + k;
+            const float wide = k % 2 == 0 ? 0.80f : 0.70f;
+            w.block(EnvMat::Limestone, {c.x * (hw - 0.25f), bottom + (static_cast<float>(k) + 0.5f) * h, c.y * (hd - 0.25f)},
+                    {wide, h - 0.014f, 1.5f - wide}, stoneTone(id, 13, 0.78f, 1.0f), id, range(id, 14, -0.01f, 0.01f), 0.0f, 0.05f);
         }
     }
 }
@@ -165,36 +214,66 @@ void buildRamp(PieceWriter& w, const TerrainPiece& p, int seed) {
     const float low = p.lowTop();
     const float high = p.highTop();
     const float floor = p.base - 0.3f;
-    const nu::Vec3 side = stoneTone(seed, 40, 0.14f, 0.17f);
-    const nu::Vec3 deck = stoneTone(seed, 41, 0.17f, 0.21f);
-    // Solid wedge: sloped deck, two sides, the tall back and the low front.
-    const nu::Vec3 fl = w.world(-hw, low, -hl);
-    const nu::Vec3 fr = w.world(hw, low, -hl);
-    const nu::Vec3 bl = w.world(-hw, high, hl);
-    const nu::Vec3 br = w.world(hw, high, hl);
-    const nu::Vec3 flB = w.world(-hw, floor, -hl);
-    const nu::Vec3 frB = w.world(hw, floor, -hl);
-    const nu::Vec3 blB = w.world(-hw, floor, hl);
-    const nu::Vec3 brB = w.world(hw, floor, hl);
-    w.out.quad(fl, bl, br, fr, deck);   // deck (faces up)
-    w.out.quad(flB, blB, bl, fl, side); // -x side
-    w.out.quad(frB, fr, br, brB, side); // +x side
-    w.out.quad(blB, brB, br, bl, side); // back
-    w.out.quad(flB, fl, fr, frB, side); // front lip
+    // Rubble sides under a paved deck.
+    constexpr float kDrop = 0.16f;
+    const nu::Vec3 side{0.95f, 0.95f, 0.93f};
+    const float hs = hw - 0.06f;
+    const nu::Vec3 fl = w.world(-hs, low - kDrop, -hl);
+    const nu::Vec3 fr = w.world(hs, low - kDrop, -hl);
+    const nu::Vec3 bl = w.world(-hs, high - kDrop, hl);
+    const nu::Vec3 br = w.world(hs, high - kDrop, hl);
+    const nu::Vec3 flB = w.world(-hs, floor, -hl);
+    const nu::Vec3 frB = w.world(hs, floor, -hl);
+    const nu::Vec3 blB = w.world(-hs, floor, hl);
+    const nu::Vec3 brB = w.world(hs, floor, hl);
+    MeshBuilder& rubble = w.out[EnvMat::Rubble];
+    rubble.quad(flB, blB, bl, fl, side); // -x side
+    rubble.quad(frB, fr, br, brB, side); // +x side
+    rubble.quad(blB, brB, br, bl, side); // back
+    rubble.quad(flB, fl, fr, frB, side); // front lip
+    w.out[EnvMat::Mud].quad(fl, bl, br, fr, nu::Vec3{0.5f}); // under the joints
 
-    // Cobbled bands across the slope and a curb along each edge.
     const float slope = std::atan2(p.size.y, p.size.z);
     const float length = std::sqrt(p.size.z * p.size.z + p.size.y * p.size.y);
-    int k = 0;
-    for (float t = 0.6f; t < length - 0.3f; t += 0.95f, ++k) {
-        const float u = t / length;
-        const float z = -hl + u * p.size.z;
-        const float y = low + u * p.size.y;
-        w.box({0.0f, y, z}, {p.size.x - 0.5f, 0.06f, 0.28f}, stoneTone(seed + k, 42, 0.1f, 0.13f), 0.0f, -slope);
+    const nu::Vec2 along{std::cos(slope), std::sin(slope)}; // (z, y) up the slope
+    constexpr float kKerb = 0.34f;
+    const auto lay = [&](EnvMat mat, float x, float t, float width, float depth, float thick, float rise, const nu::Vec3& tone, int id, float bevel) {
+        // Centre of a block whose top lies `rise` over the slope's surface.
+        const float sink = rise - thick * 0.5f;
+        w.block(mat, {x, low + along.y * t + along.x * sink, -hl + along.x * t - along.y * sink}, {width, thick, depth}, tone, id, 0.0f, -slope, bevel, 0.1f);
+    };
+    int row = 0;
+    for (float t = 0.0f; t < length - 0.05f; ++row) { // setts across the slope, every third row a raised grip
+        float depth = range(seed + row, 42, 0.42f, 0.62f);
+        if (length - t - depth < 0.3f) {
+            depth = length - t;
+        }
+        const bool grip = row % 3 == 2;
+        float x = -hw + kKerb;
+        int col = 0;
+        while (x < hw - kKerb - 0.05f) {
+            const int id = seed + 100 + row * 23 + col++;
+            float width = range(id, 44, 0.5f, 0.95f);
+            if (hw - kKerb - x - width < 0.3f) {
+                width = hw - kKerb - x;
+            }
+            lay(EnvMat::Slate, x + width * 0.5f, t + depth * 0.5f, width - 0.02f, depth - 0.02f, 0.24f,
+                (grip ? 0.022f : 0.004f) + range(id, 45, 0.0f, 0.01f), stoneTone(id, 46, 0.8f, 1.1f) * (grip ? 0.88f : 1.0f), id, 0.026f);
+            x += width;
+        }
+        t += depth;
     }
     for (const float sx : {-1.0f, 1.0f}) {
-        w.box({sx * (hw - 0.15f), (low + high) * 0.5f + 0.02f, 0.0f}, {0.3f, 0.08f, length}, stoneTone(seed, 43, 0.2f, 0.24f),
-              0.0f, -slope);
+        int k = 0;
+        for (float t = 0.0f; t < length - 0.05f; ++k) {
+            const int id = seed + 900 + k + (sx > 0.0f ? 60 : 0);
+            float len = range(id, 47, 0.8f, 1.35f);
+            if (length - t - len < 0.4f) {
+                len = length - t;
+            }
+            lay(EnvMat::Limestone, sx * (hw - kKerb * 0.5f + 0.02f), t + len * 0.5f, kKerb, len - 0.02f, 0.34f, 0.06f, stoneTone(id, 48, 0.85f, 1.08f), id, 0.04f);
+            t += len;
+        }
     }
 }
 
@@ -204,27 +283,43 @@ void buildStairs(PieceWriter& w, const TerrainPiece& p, int seed) {
     const int steps = p.stepCount();
     const float riser = p.riser();
     const float tread = p.size.z / static_cast<float>(steps);
-    const float floor = p.base - 0.3f;
     const bool broken = p.variant == 1;
+    {   // The body under the treads: rubble cheeks, stepping up with them.
+        const nu::Vec3 tone{0.95f, 0.95f, 0.93f};
+        for (int k = 1; k < steps; ++k) {
+            const float z0 = -hl + static_cast<float>(k) * tread + 0.06f;
+            const float y1 = p.base + static_cast<float>(k + 1) * riser - 0.1f;
+            const nu::Vec3 c = w.world(0.0f, (p.base - 0.3f + y1) * 0.5f, (z0 + hl) * 0.5f);
+            w.out[EnvMat::Rubble].box(glm::translate(nu::Mat4{1.0f}, c) * glm::rotate(nu::Mat4{1.0f}, p.yaw, nu::Vec3{0.0f, 1.0f, 0.0f}) *
+                                          glm::scale(nu::Mat4{1.0f}, nu::Vec3{p.size.x - 0.08f, y1 - (p.base - 0.3f), hl - z0}),
+                                      tone);
+        }
+    }
     for (int k = 0; k < steps; ++k) {
         const float front = -hl + static_cast<float>(k) * tread;
         const float top = p.base + static_cast<float>(k + 1) * riser;
-        // Each step is a few blocks across; broken flights have worn, sunk and missing edges.
+        // Each step is a few blocks across, running under the next one; broken flights have worn,
+        // sunk and chipped edges.
         float x = -hw;
         int b = 0;
         while (x < hw - 0.05f) {
             const int id = seed + k * 17 + b++;
-            const float width = std::min(hw - x, range(id, 50, 0.8f, 1.5f));
+            float width = range(id, 50, 0.8f, 1.5f);
+            if (hw - x - width < 0.4f) {
+                width = hw - x;
+            }
             float blockTop = top;
             float nose = 0.0f;
             if (broken && hash01(id, 51) < 0.35f) {
-                blockTop -= range(id, 52, 0.04f, 0.12f);
-                nose = range(id, 53, 0.05f, 0.18f); // chipped front edge
+                blockTop -= range(id, 52, 0.02f, 0.07f);
+                nose = range(id, 53, 0.03f, 0.12f); // chipped front edge
             }
-            const float zFront = front + nose;
-            w.box({x + width * 0.5f, (floor + blockTop) * 0.5f, (zFront + hl) * 0.5f},
-                  {width - 0.03f, blockTop - floor, hl - zFront}, stoneTone(id, 54, 0.15f, 0.22f),
-                  broken ? range(id, 55, -0.02f, 0.02f) : 0.0f);
+            const float depth = std::min(tread + 0.22f, hl - front) - nose;
+            const float height = riser + (k == 0 ? 0.25f : 0.05f);
+            w.block(EnvMat::Limestone, {x + width * 0.5f, blockTop - height * 0.5f, front + nose + depth * 0.5f},
+                    {width - 0.018f, height, depth}, stoneTone(id, 54, 0.78f, 1.05f), id,
+                    broken ? range(id, 55, -0.02f, 0.02f) : 0.0f, broken ? range(id, 56, -0.012f, 0.02f) : 0.0f,
+                    broken ? 0.05f : 0.036f, 0.06f);
             x += width;
         }
     }
@@ -264,33 +359,52 @@ void buildBasin(PieceWriter& w, const TerrainPiece& p, const Terrain& terrain, i
         const int count = std::max(1, static_cast<int>(std::round(len / kSegment)));
         const float segLen = len / static_cast<float>(count);
         for (int i = 0; i < count; ++i, ++k) {
-            const nu::Vec2 mid = s.a + dir * ((static_cast<float>(i) + 0.5f) * segLen) + s.inward * (kThick * 0.5f);
+            const nu::Vec2 from = s.a + dir * (static_cast<float>(i) * segLen);
+            const nu::Vec2 mid = from + dir * (segLen * 0.5f) + s.inward * (kThick * 0.5f);
             if (opening(mid + s.inward * 0.3f)) {
                 continue;
             }
             const int id = seed + k;
-            const float wallTop = -0.05f;
-            w.box({mid.x, (floorY - 0.15f + wallTop) * 0.5f, mid.y}, {segLen - 0.04f, wallTop - floorY + 0.15f, kThick},
-                  stoneTone(id, 61, 0.11f, 0.15f), yaw);
+            // The wall's face is on the basin side, so the blocks stand behind that line.
+            const nu::Vec2 face = s.inward * kThick;
+            masonry(w, from + face, from + face + dir * segLen, -s.inward, kThick, floorY - 0.12f, -0.07f, id * 131, 0.82f, 0.22f);
             if (p.variant == 1 && hash01(id, 60) < 0.2f) {
                 continue; // the coping stone has gone
             }
             // Coping flush with the ground, a little proud of the rim on the basin side.
-            w.box({mid.x + s.inward.x * 0.05f, -0.02f, mid.y + s.inward.y * 0.05f}, {segLen - 0.06f, 0.12f, kThick + 0.12f},
-                  stoneTone(id, 62, 0.18f, 0.23f), yaw + range(id, 63, -0.02f, 0.02f));
+            w.block(EnvMat::Limestone, {mid.x + s.inward.x * 0.06f, -0.07f, mid.y + s.inward.y * 0.06f}, {segLen - 0.022f, 0.24f, kThick + 0.16f},
+                    stoneTone(id, 62, 0.85f, 1.1f), id, yaw + range(id, 63, -0.012f, 0.012f), 0.0f, 0.045f, 0.05f, true);
         }
     }
 }
 
-} // namespace
-
-void buildTerrainPiece(MeshBuilder& out, const TerrainPiece& piece, const Terrain& terrain) {
+/// Terrace / ramp / stairs / basin geometry for one piece, in world units.
+void buildTerrainPiece(SceneBuilder& out, const EnvArt& art, const TerrainPiece& piece, const Terrain& terrain) {
     PieceWriter w{out, piece};
     const int seed = static_cast<int>(std::floor(piece.center.x * 7.0f)) * 92821 +
                      static_cast<int>(std::floor(piece.center.y * 7.0f)) * 68917;
     switch (piece.kind) {
     case MapObjectKind::Terrace:
         buildTerrace(w, piece, seed);
+        // Rubble where a broken terrace's coping came down (low heaps: nothing to walk into).
+        for (int k = 0; piece.variant == 1 && k < 9; ++k) {
+            const int id = seed + 500 + k;
+            const int side = k % 4;
+            const float hx = piece.size.x * 0.5f + range(id, 32, 0.25f, 0.7f);
+            const float hz = piece.size.z * 0.5f + range(id, 32, 0.25f, 0.7f);
+            const float along = range(id, 30, -0.9f, 0.9f);
+            const nu::Vec2 at = piece.toWorld(side == 0 ? nu::Vec2{along * hx, -hz} : side == 1 ? nu::Vec2{along * hx, hz}
+                                                                    : side == 2 ? nu::Vec2{-hx, along * hz} : nu::Vec2{hx, along * hz});
+            if (terrain.underPiece(at, 0.4f) || terrain.nearBasinRim(at, 0.4f)) {
+                continue;
+            }
+            const float s = range(id, 33, 0.35f, 0.6f);
+            art.merge("rubble_" + std::to_string(k % 3),
+                      glm::translate(nu::Mat4{1.0f}, nu::Vec3{at.x, piece.base - 0.02f, at.y}) *
+                          glm::rotate(nu::Mat4{1.0f}, range(id, 35, 0.0f, 2.0f * kPi), nu::Vec3{0.0f, 1.0f, 0.0f}) *
+                          glm::scale(nu::Mat4{1.0f}, nu::Vec3{s}),
+                      out, nu::Vec3{range(id, 34, 0.8f, 1.0f)});
+        }
         break;
     case MapObjectKind::Ramp:
         buildRamp(w, piece, seed);
@@ -306,7 +420,9 @@ void buildTerrainPiece(MeshBuilder& out, const TerrainPiece& piece, const Terrai
     }
 }
 
-ArenaGround buildArenaGround(nu::MeshFactory& factory, TerrainMeshes& meshesOut, const IslandShape& island,
+} // namespace
+
+ArenaGround buildArenaGround(nu::MeshFactory& factory, MeshPool& pool, const EnvArt& art, const IslandShape& island,
                              const Terrain& terrain, nu::Vec2 spawnXZ) {
     ArenaGround result;
     const float s = kArenaScaleV2;
@@ -341,13 +457,14 @@ ArenaGround buildArenaGround(nu::MeshFactory& factory, TerrainMeshes& meshesOut,
                                                        groundAt(q - nu::Vec2{0.0f, e}) - groundAt(q + nu::Vec2{0.0f, e})});
             const nu::Vec2 rel = (q - island.center) / (nu::Vec2{kIslandRadiusX, kIslandRadiusZ} * s);
             const float edge = glm::length(rel);
-            nu::Vec3 color = groundColor(q.x / s, q.y / s, islandV1) * (1.0f - 0.3f * smooth(0.85f, 1.0f, edge));
-            color = lerp3(color, nu::Vec3{0.035f, 0.04f, 0.045f}, smooth(-0.05f, -1.0f, h)); // basin floors: ink-soaked
+            const float sunken = smooth(-0.05f, -1.0f, h); // basin floors: ink-soaked
+            const nu::Vec3 color = groundTint(q.x / s, q.y / s, islandV1) * (1.0f - 0.3f * smooth(0.85f, 1.0f, edge)) * (1.0f - 0.4f * sunken);
             nu::Vertex v{};
             v.position = {q.x, h, q.y};
             v.normal = n;
-            v.uv = q * (0.25f / s);
-            v.color = {color, 1.0f};
+            v.uv = q / envTileSize(EnvMat::Mud);
+            v.color = {color, 1.0f - std::clamp(groundWetness(q / s, islandV1) + 0.35f * sunken, 0.0f, 0.95f)};
+            v.tangent = {1.0f, 0.0f, 0.0f, 1.0f};
             ground.verts.push_back(v);
         }
     }
@@ -377,93 +494,56 @@ ArenaGround buildArenaGround(nu::MeshFactory& factory, TerrainMeshes& meshesOut,
     const nu::Vec2 landing = spawnXZ / s;
     const bool withLanding = !query.keepClear(landing, 1.6f) && std::abs(query.height(landing)) < 0.01f;
 
-    MeshBuilder paving;
-    buildPaving(paving, islandV1, landing, withLanding, query);
+    SceneBuilder dressing(s);
+    buildPaving(dressing, islandV1, landing, withLanding, query);
+    buildLitter(dressing, art, islandV1, landing, query);
+    MeshBuilder veins;
+    buildVeins(veins, islandV1, query);
+    for (MeshBuilder& mb : dressing.parts) {
+        for (nu::Vertex& v : mb.verts) {
+            v.position *= s;
+        }
+    }
+    for (nu::Vertex& v : veins.verts) {
+        v.position *= s;
+    }
     if (withLanding && islandV1.walkable(landing, 0.0f, false)) {
         result.landingTop = kSpawnLandingTop * s;
         result.colliders.push_back({{spawnXZ.x, result.landingTop * 0.5f, spawnXZ.y},
                                     {kSpawnLandingHalf.x * s, result.landingTop * 0.5f, kSpawnLandingHalf.y * s},
                                     nu::Quat{1.0f, 0.0f, 0.0f, 0.0f}});
     }
-    // Scattered pebbles.
-    for (int k = 0; k < 120; ++k) {
-        const nu::Vec2 p{range(k, 51, -kIslandRadiusX * 0.86f, kIslandRadiusX * 0.86f),
-                         range(k, 52, islandV1.wallZ + 2.0f, islandV1.center.y + kIslandRadiusZ * 0.92f)};
-        const bool spawnLane = std::abs(p.x - landing.x) < 4.0f && std::abs(p.y - landing.y) < 6.0f; // the opening shot
-        if (spawnLane || !islandV1.walkable(p, 1.0f, false) || query.keepClear(p, 0.3f)) {
-            continue;
-        }
-        const float sz = range(k, 53, 0.08f, 0.28f);
-        const float tone = range(k, 54, 0.09f, 0.2f);
-        paving.box(glm::translate(nu::Mat4{1.0f}, nu::Vec3{p.x, query.height(p) + sz * 0.35f, p.y}) *
-                       glm::rotate(nu::Mat4{1.0f}, range(k, 55, 0.0f, kPi), nu::Vec3{0.0f, 1.0f, 0.0f}) *
-                       glm::scale(nu::Mat4{1.0f}, nu::Vec3{sz, sz * 0.7f, sz * 1.2f}),
-                   nu::Vec3{tone, tone * 0.95f, tone * 0.92f});
-    }
-    MeshBuilder puddles;
-    buildPuddles(puddles, islandV1, query);
-    // Ink veins seeping in from the shore.
-    MeshBuilder veins;
-    const int outlineCount = static_cast<int>(islandV1.outline.size());
-    for (int v = 0; v < 10; ++v) {
-        const int start = (outlineCount / 8) + static_cast<int>(hash01(v, 41) * static_cast<float>(outlineCount / 3));
-        nu::Vec2 p = islandV1.outline[static_cast<size_t>(start % outlineCount)];
-        nu::Vec2 dir = glm::normalize(islandV1.center - p);
-        float ang = std::atan2(dir.y, dir.x);
-        for (int k = 0; k < 7; ++k) {
-            ang += (hash01(v * 16 + k, 42) - 0.5f) * 1.1f;
-            const float len = range(v * 16 + k, 43, 1.1f, 2.2f);
-            const nu::Vec2 q = p + nu::Vec2{std::cos(ang), std::sin(ang)} * len;
-            const nu::Vec2 m = (p + q) * 0.5f;
-            const float width = range(v * 16 + k, 44, 0.08f, 0.16f) * (1.0f - static_cast<float>(k) * 0.09f);
-            if (!query.keepClear(m, len * 0.5f)) {
-                veins.box(glm::translate(nu::Mat4{1.0f}, nu::Vec3{m.x, query.height(m) + 0.012f, m.y}) *
-                              glm::rotate(nu::Mat4{1.0f}, std::atan2(-(q.y - p.y), q.x - p.x), nu::Vec3{0.0f, 1.0f, 0.0f}) *
-                              glm::scale(nu::Mat4{1.0f}, nu::Vec3{len + width, 0.02f, width}),
-                          nu::Vec3{0.012f, 0.013f, 0.016f});
-            }
-            p = q;
-        }
-    }
-    for (MeshBuilder* mb : {&paving, &puddles, &veins}) {
-        for (nu::Vertex& v : mb->verts) {
-            v.position *= s;
-        }
-    }
 
     // ---- Terrain pieces -----------------------------------------------------------------------
-    MeshBuilder pieces;
+    SceneBuilder pieces;
     for (const TerrainPiece& piece : terrain.pieces()) {
-        buildTerrainPiece(pieces, piece, terrain);
+        buildTerrainPiece(pieces, art, piece, terrain);
     }
     terrain.appendColliders(result.colliders);
 
     // ---- GPU meshes and draws -----------------------------------------------------------------
-    const auto upload = [&](MeshBuilder& mb, nu::GpuMesh& mesh, float roughness, float metallic, bool shadow) -> nu::DrawItem* {
-        if (mb.empty()) {
-            return nullptr;
-        }
-        mesh = factory.create(mb.verts, mb.indices);
-        nu::DrawItem d;
-        d.mesh = &mesh;
-        d.material.baseColor = {1.0f, 1.0f, 1.0f, 1.0f};
-        d.material.roughness = roughness;
-        d.material.metallic = metallic;
-        d.castShadow = shadow;
+    size_t pieceTriangles = 0;
+    for (const MeshBuilder& mb : pieces.parts) {
+        pieceTriangles += mb.indices.size() / 3;
+    }
+    const size_t groundTriangles = ground.indices.size() / 3;
+    nu::DrawItem land;
+    land.mesh = pool.add(factory, ground);
+    art.dress(land, EnvMat::Mud);
+    land.castShadow = false;
+    result.draws.push_back(land);
+    art.upload(factory, dressing, pool, result.draws, false);
+    art.upload(factory, pieces, pool, result.draws);
+    if (!veins.empty()) {
+        nu::DrawItem d; // a wet seep: a film of ink that mirrors the sky
+        d.mesh = pool.add(factory, veins);
+        d.material.baseColor = nu::Vec4{1.0f};
+        d.material.mapFlags = nu::kMapSurface;
+        d.castShadow = false;
         result.draws.push_back(d);
-        return &result.draws.back();
-    };
-    upload(ground, meshesOut.ground, 0.95f, 0.0f, false);
-    upload(paving, meshesOut.paving, 0.55f, 0.0f, false); // damp stone
-    if (nu::DrawItem* d = upload(puddles, meshesOut.puddles, 0.05f, 0.7f, false)) {
-        d->material.mapFlags = nu::kMapWater;
     }
-    if (nu::DrawItem* d = upload(veins, meshesOut.veins, 0.12f, 0.0f, false)) {
-        d->material.emissive = {0.0f, 0.0f, 0.0f, 1.0f}; // a wet seep: dark, glossy, unlit
-    }
-    upload(pieces, meshesOut.pieces, 0.85f, 0.0f, true);
-    NU_LOG_INFO("Arena ground: {} terrain pieces, {} ground tris, {} piece verts", terrain.pieces().size(),
-                ground.indices.size() / 3, pieces.verts.size());
+    NU_LOG_INFO("Arena ground: {} terrain pieces ({} tris), {} ground tris", terrain.pieces().size(), pieceTriangles,
+                groundTriangles);
     return result;
 }
 

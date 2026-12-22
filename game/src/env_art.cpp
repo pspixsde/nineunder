@@ -1,0 +1,289 @@
+#include "env_art.hpp"
+
+#include "nu/assets/gltf_loader.hpp"
+#include "nu/assets/texture_loader.hpp"
+#include "nu/core/log.hpp"
+#include "nu/core/paths.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <future>
+#include <optional>
+
+namespace nine {
+namespace {
+
+struct EnvSurface {
+    const char* name;
+    float tile; // metres
+    nu::Vec3 tint{1.0f};
+    float roughness = 1.0f;
+    float metallic = 0.0f;
+    const char* textures = nullptr; // another surface's maps
+};
+
+constexpr std::array<EnvSurface, kEnvMatCount> kSurfaces{{
+    {"limestone", 2.0f},
+    {"rubble", 3.77f},
+    {"mud", 3.0f},
+    {"slate", 2.0f},
+    {"rock", 4.0f},
+    {"wood", 1.0f},
+    {"iron", 1.0f, nu::Vec3{1.0f}, 1.0f, 1.0f},
+    {"plaster", 2.0f},
+    {"bone", 2.0f, nu::Vec3{1.15f, 1.05f, 0.88f}, 0.75f, 0.0f, "limestone"},
+    {"glow", 1.0f, nu::Vec3{0.02f}},
+}};
+
+constexpr const char* kKitFiles[] = {"arena_columns", "arena_arches", "arena_ruins", "arena_iron", "arena_wall", "arena_gate"};
+constexpr const char* kMaps[] = {"albedo", "normal", "orm"};
+
+[[nodiscard]] std::optional<EnvMat> matByName(std::string_view name) {
+    for (size_t i = 0; i < kEnvMatCount; ++i) {
+        if (name == kSurfaces[i].name) {
+            return static_cast<EnvMat>(i);
+        }
+    }
+    return std::nullopt;
+}
+
+/// Tangents along texture u, averaged per vertex (the kit's files carry none).
+void computeTangents(std::vector<nu::Vertex>& verts, const std::vector<uint32_t>& indices) {
+    std::vector<nu::Vec3> acc(verts.size(), nu::Vec3{0.0f});
+    for (size_t k = 0; k + 2 < indices.size(); k += 3) {
+        const nu::Vertex& a = verts[indices[k]];
+        const nu::Vertex& b = verts[indices[k + 1]];
+        const nu::Vertex& c = verts[indices[k + 2]];
+        const nu::Vec2 d1 = b.uv - a.uv;
+        const nu::Vec2 d2 = c.uv - a.uv;
+        const float det = d1.x * d2.y - d2.x * d1.y;
+        if (std::abs(det) < 1.0e-10f) {
+            continue;
+        }
+        const nu::Vec3 t = ((b.position - a.position) * d2.y - (c.position - a.position) * d1.y) / det;
+        for (size_t i = k; i < k + 3; ++i) {
+            acc[indices[i]] += t;
+        }
+    }
+    for (size_t i = 0; i < verts.size(); ++i) {
+        const nu::Vec3 t = acc[i] - verts[i].normal * glm::dot(acc[i], verts[i].normal);
+        verts[i].tangent = {glm::dot(t, t) > 1.0e-12f ? glm::normalize(t) : faceTangent(verts[i].normal), 1.0f};
+    }
+}
+
+} // namespace
+
+float envTileSize(EnvMat mat) {
+    return kSurfaces[static_cast<size_t>(mat)].tile;
+}
+
+SceneBuilder::SceneBuilder(float unit) {
+    for (size_t i = 0; i < kEnvMatCount; ++i) {
+        parts[i].tile = kSurfaces[i].tile;
+        parts[i].unit = unit;
+    }
+}
+
+const nu::GpuMesh* MeshPool::add(nu::MeshFactory& factory, const MeshBuilder& builder) {
+    return &meshes.emplace_back(factory.create(builder.verts, builder.indices));
+}
+
+void MeshPool::destroy(nu::MeshFactory& factory) {
+    for (nu::GpuMesh& m : meshes) {
+        factory.destroy(m);
+    }
+    meshes.clear();
+}
+
+void EnvArt::load(nu::Renderer& renderer) {
+    // Decoding is most of the cost, so all files decode at once; uploads stay on this thread.
+    const auto decode = [](std::string file) {
+        return std::async(std::launch::async, [path = nu::Paths::resolveData("textures/env/" + file)] { return nu::loadTextureCpu(path); });
+    };
+    std::array<std::array<std::future<std::optional<nu::CpuTexture>>, 3>, kEnvMatCount> maps;
+    for (size_t i = 0; i < kEnvMatCount; ++i) {
+        if (kSurfaces[i].textures == nullptr && static_cast<EnvMat>(i) != EnvMat::Glow) {
+            for (size_t k = 0; k < 3; ++k) {
+                maps[i][k] = decode(std::string(kSurfaces[i].name) + "_" + kMaps[k] + ".jpg");
+            }
+        }
+    }
+    auto vale = decode("vale.jpg");
+    std::vector<std::future<std::optional<nu::GltfSceneData>>> kits;
+    for (const char* file : kKitFiles) {
+        kits.push_back(std::async(std::launch::async, [path = nu::Paths::resolveData(std::string("models/env/") + file + ".glb")] {
+            auto scene = nu::loadGltf(path);
+            if (scene) {
+                for (nu::GltfMeshData& m : scene->meshes) {
+                    computeTangents(m.vertices, m.indices);
+                }
+            }
+            return scene;
+        }));
+    }
+
+    const auto view = [&](std::future<std::optional<nu::CpuTexture>>& f, bool srgb) -> VkImageView {
+        const auto cpu = f.get();
+        if (!cpu) {
+            return VK_NULL_HANDLE; // loadTextureCpu logged it; the renderer's plain default stands in
+        }
+        images_.push_back(nu::uploadTexture(renderer.device(), *cpu, srgb));
+        return images_.back().view;
+    };
+    for (size_t i = 0; i < kEnvMatCount; ++i) {
+        if (maps[i][0].valid()) {
+            const VkImageView albedo = view(maps[i][0], true);
+            const VkImageView normal = view(maps[i][1], false);
+            const VkImageView orm = view(maps[i][2], false);
+            sets_[i] = renderer.createMaterialSet(albedo, normal, orm, VK_NULL_HANDLE);
+        }
+    }
+    for (size_t i = 0; i < kEnvMatCount; ++i) {
+        if (kSurfaces[i].textures != nullptr) {
+            sets_[i] = sets_[static_cast<size_t>(*matByName(kSurfaces[i].textures))];
+        }
+    }
+    valeSet_ = renderer.createMaterialSet(VK_NULL_HANDLE, VK_NULL_HANDLE, VK_NULL_HANDLE, view(vale, true));
+
+    size_t triangles = 0;
+    for (size_t k = 0; k < kits.size(); ++k) {
+        auto scene = kits[k].get();
+        if (!scene) {
+            NU_LOG_ERROR("Arena kit missing: models/env/{}.glb (build it with assets/source/env/kit.py)", kKitFiles[k]);
+            continue;
+        }
+        const bool scatter = std::string_view{kKitFiles[k]} == "arena_ruins";
+        for (nu::GltfMeshData& m : scene->meshes) { // "<piece>:<surface>"
+            const size_t colon = m.name.find(':');
+            const auto mat = colon == std::string::npos ? std::nullopt : matByName(std::string_view{m.name}.substr(colon + 1));
+            if (!mat) {
+                NU_LOG_WARN("Arena kit mesh '{}' names no known surface", m.name);
+                continue;
+            }
+            Part part;
+            part.mesh = renderer.meshes().create(m.vertices, m.indices);
+            part.mat = *mat;
+            triangles += m.indices.size() / 3;
+            if (scatter) {
+                part.verts = std::move(m.vertices);
+                part.indices = std::move(m.indices);
+            }
+            pieces_[m.name.substr(0, colon)].push_back(std::move(part));
+        }
+    }
+
+    MeshBuilder quad;
+    quad.quad({-0.5f, -0.5f, 0.0f}, {0.5f, -0.5f, 0.0f}, {0.5f, 0.5f, 0.0f}, {-0.5f, 0.5f, 0.0f}, nu::Vec3{1.0f});
+    constexpr nu::Vec2 kUv[4] = {{0, 1}, {1, 1}, {1, 0}, {0, 0}};
+    for (size_t i = 0; i < 4; ++i) {
+        quad.verts[i].uv = kUv[i];
+    }
+    sprite_ = renderer.meshes().create(quad.verts, quad.indices);
+    MeshBuilder dome;
+    constexpr int kSlices = 32;
+    constexpr int kStacks = 16;
+    const auto at = [](int stack, int slice) {
+        const float a = 6.2831853f * static_cast<float>(slice) / kSlices;
+        const float b = 3.1415927f * static_cast<float>(stack) / kStacks;
+        return nu::Vec3{std::sin(b) * std::cos(a), std::cos(b), std::sin(b) * std::sin(a)};
+    };
+    for (int j = 0; j < kStacks; ++j) {
+        for (int i = 0; i < kSlices; ++i) {
+            dome.quad(at(j, i), at(j + 1, i), at(j + 1, i + 1), at(j, i + 1), nu::Vec3{1.0f});
+        }
+    }
+    dome_ = renderer.meshes().create(dome.verts, dome.indices);
+    NU_LOG_INFO("Arena art: {} kit pieces ({} triangles), {} textures", pieces_.size(), triangles, images_.size());
+}
+
+void EnvArt::destroy(nu::Renderer& renderer) {
+    for (auto& [name, parts] : pieces_) {
+        for (Part& p : parts) {
+            renderer.meshes().destroy(p.mesh);
+        }
+    }
+    pieces_.clear();
+    for (nu::GpuMesh* m : {&sprite_, &dome_}) {
+        if (m->indexCount > 0) {
+            renderer.meshes().destroy(*m);
+        }
+        *m = {};
+    }
+    for (size_t i = 0; i < kEnvMatCount; ++i) {
+        if (sets_[i] && kSurfaces[i].textures == nullptr) {
+            vkFreeDescriptorSets(renderer.device().device(), renderer.materialDescriptorPool(), 1, &sets_[i]);
+        }
+        sets_[i] = VK_NULL_HANDLE;
+    }
+    if (valeSet_) {
+        vkFreeDescriptorSets(renderer.device().device(), renderer.materialDescriptorPool(), 1, &valeSet_);
+        valeSet_ = VK_NULL_HANDLE;
+    }
+    for (nu::AllocatedImage& img : images_) {
+        renderer.device().destroyImage(img);
+    }
+    images_.clear();
+}
+
+void EnvArt::dress(nu::DrawItem& draw, EnvMat mat) const {
+    const EnvSurface& s = kSurfaces[static_cast<size_t>(mat)];
+    draw.materialSet = sets_[static_cast<size_t>(mat)];
+    draw.material.baseColor = {s.tint, 1.0f};
+    draw.material.roughness = s.roughness;
+    draw.material.metallic = s.metallic;
+    draw.material.mapFlags = nu::kMapSurface + (draw.materialSet ? nu::kMapBaseColor + nu::kMapNormal : 0.0f);
+}
+
+void EnvArt::dressVale(nu::DrawItem& draw) const {
+    draw.materialSet = valeSet_;
+    draw.material.baseColor = {0.0f, 0.0f, 0.0f, 1.0f};
+    draw.material.roughness = 1.0f;
+    draw.material.mapFlags = nu::kMapSurface;
+    draw.material.emissiveMapScale = 1.9f;
+    draw.castShadow = false;
+}
+
+bool EnvArt::append(std::string_view piece, const nu::Mat4& transform, std::vector<nu::DrawItem>& out,
+                    const nu::Vec4& highlight, bool castShadow) const {
+    const auto it = pieces_.find(piece);
+    if (it == pieces_.end()) {
+        return false;
+    }
+    for (const Part& p : it->second) {
+        nu::DrawItem d;
+        d.mesh = &p.mesh;
+        d.transform = transform;
+        dress(d, p.mat);
+        d.material.emissive = highlight;
+        d.castShadow = castShadow;
+        out.push_back(d);
+    }
+    return true;
+}
+
+bool EnvArt::merge(std::string_view piece, const nu::Mat4& transform, SceneBuilder& out, const nu::Vec3& tint, float wet) const {
+    const auto it = pieces_.find(piece);
+    if (it == pieces_.end()) {
+        return false;
+    }
+    for (const Part& p : it->second) {
+        out[p.mat].append(p.verts, p.indices, transform, tint, wet);
+    }
+    return true;
+}
+
+void EnvArt::upload(nu::MeshFactory& factory, const SceneBuilder& scene, MeshPool& pool, std::vector<nu::DrawItem>& out,
+                    bool castShadow) const {
+    for (size_t i = 0; i < kEnvMatCount; ++i) {
+        if (scene.parts[i].empty()) {
+            continue;
+        }
+        nu::DrawItem d;
+        d.mesh = pool.add(factory, scene.parts[i]);
+        dress(d, static_cast<EnvMat>(i));
+        d.castShadow = castShadow;
+        out.push_back(d);
+    }
+}
+
+} // namespace nine

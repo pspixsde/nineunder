@@ -256,7 +256,7 @@ private:
     void drawAiDebug(nu::RenderScene& scene);
     void tryLoadUrns();
     void loadEnvModels();
-    [[nodiscard]] SceneryMeshes sceneryMeshes() const;
+    [[nodiscard]] SceneryModels sceneryModels() const;
     void setupHotReload();
     /// tuning.json: the source tree in dev builds (so edits need no build), else data/.
     [[nodiscard]] std::filesystem::path tuningPath() const;
@@ -456,10 +456,10 @@ private:
     nu::GpuMesh navOverlayMesh_{};
     MapObjectKind editorPlaceKind_ = MapObjectKind::Imp;
 
-    ArenaMeshes arenaMeshes_{};
+    EnvArt envArt_; ///< The arena's surfaces and model kit.
+    MeshPool arenaMeshes_;
     nu::GpuMesh basaltMesh_{};
     nu::GpuMesh currentMesh_{};
-    nu::GpuMesh flutedMesh_{};
     nu::GpuMesh cubeMesh_{};
     nu::GpuMesh cylinderMesh_{};
     nu::GpuMesh taperMesh_{};
@@ -469,7 +469,7 @@ private:
     nu::GpuMesh projectileMesh_{};
     ArenaGreybox arena_{};
     Terrain terrain_{};
-    TerrainMeshes terrainMeshes_{};
+    MeshPool terrainMeshes_;
     ArenaGround ground_{};
     NavGrid nav_{};
     NavPathfinder pathfinder_;

@@ -15,31 +15,17 @@ namespace nine {
 namespace {
 
 using procgen::hash01;
-using procgen::range;
 using procgen::trs;
 
 constexpr float kPi = 3.14159265f;
 constexpr int kOutlinePoints = 128;
-
-[[nodiscard]] nu::Vec3 lerp3(const nu::Vec3& a, const nu::Vec3& b, float t) {
-    return a + (b - a) * std::clamp(t, 0.0f, 1.0f);
-}
+constexpr float kBayWidth = 5.8f; ///< The wall kit's bays, 7.54 m, in v1 units.
 
 [[nodiscard]] float distanceToSegment(nu::Vec2 p, nu::Vec2 a, nu::Vec2 b) {
     const nu::Vec2 ab = b - a;
     const float len2 = glm::dot(ab, ab);
     const float t = len2 > 1.0e-6f ? std::clamp(glm::dot(p - a, ab) / len2, 0.0f, 1.0f) : 0.0f;
     return glm::length(p - (a + ab * t));
-}
-
-nu::DrawItem box(const nu::GpuMesh& cube, const nu::Vec3& center, float yaw, const nu::Vec3& size, const nu::Vec3& color,
-                 float roughness = 0.9f) {
-    nu::DrawItem d;
-    d.mesh = &cube;
-    d.transform = trs(center, yaw, size);
-    d.material.baseColor = {color, 1.0f};
-    d.material.roughness = roughness;
-    return d;
 }
 
 /// The arena is authored in v1 units (a 1.8 m hero) and scaled up once, at the end of the build,
@@ -61,8 +47,6 @@ void scaleArena(ArenaGreybox& arena, float s) {
     for (nu::DrawItem& d : arena.draws) {
         d.transform = m * d.transform;
     }
-    arena.gate.transform = m * arena.gate.transform;
-    arena.gateRunes.transform = m * arena.gateRunes.transform;
     for (nu::PointLight& l : arena.lights) {
         l.position *= s;
         l.radius *= s;
@@ -150,12 +134,10 @@ nu::Vec3 IslandShape::clampInside(const nu::Vec3& p, float margin) const {
     return {q.x, p.y, q.y};
 }
 
-ArenaGreybox buildArenaOneGreybox(nu::MeshFactory& meshes, nu::PhysicsWorld& physics, ArenaMeshes& meshesOut,
-                                  const SceneryMeshes& scenery) {
+ArenaGreybox buildArenaOneGreybox(nu::MeshFactory& meshes, nu::PhysicsWorld& physics, MeshPool& pool, const EnvArt& art) {
     ArenaGreybox arena;
     ScaledPhysics phys{physics, kArenaScaleV2};
     IslandShape& island = arena.island;
-    const nu::GpuMesh& cube = *scenery.cube;
     const float wallZ = island.wallZ;
 
     // ---- Outline: noisy ellipse, north side cut flat by the wall -------------------------------
@@ -169,7 +151,8 @@ ArenaGreybox buildArenaOneGreybox(nu::MeshFactory& meshes, nu::PhysicsWorld& phy
         island.outline.emplace_back(x, z);
     }
 
-    // ---- Edge: invisible fence + broken rubble ---------------------------------------------
+    // ---- Edge: invisible fence (the boulders along it are buildEdgeRocks) ----------------------
+    phys.surface = Surface::Invisible;
     for (int i = 0; i < kOutlinePoints; ++i) {
         const nu::Vec2 a = island.outline[static_cast<size_t>(i)];
         const nu::Vec2 b = island.outline[static_cast<size_t>((i + 1) % kOutlinePoints)];
@@ -188,114 +171,30 @@ ArenaGreybox buildArenaOneGreybox(nu::MeshFactory& meshes, nu::PhysicsWorld& phy
             n = -n;
         }
         const nu::Vec2 c = mid + n * 0.3f;
-        const float yaw = std::atan2(-d.y, d.x);
-        phys.surface = Surface::Invisible;
-        phys.addBox({len * 0.5f + 0.15f, 2.0f, 0.3f}, {c.x, 2.0f, c.y}, procgen::yawQuat(yaw), true);
-        phys.surface = Surface::Stone;
-
-        const bool atSteps = std::abs(a.x) < 5.5f && a.y > island.center.y; // keep the landing clear
-        if (i % 2 == 0 && !atSteps) {
-            const nu::Vec2 s = a - n * 0.45f;
-            const float h = range(i, 31, 0.25f, 0.85f);
-            const nu::Vec3 size{range(i, 32, 0.4f, 1.1f), h, range(i, 33, 0.4f, 0.9f)};
-            const float tone = range(i, 34, 0.1f, 0.15f);
-            arena.draws.push_back(box(cube, {s.x, h * 0.5f - 0.05f, s.y}, range(i, 35, 0.0f, kPi),
-                                      size, {tone, tone * 0.95f, tone * 0.95f}));
-        }
+        phys.addBox({len * 0.5f + 0.15f, 2.0f, 0.3f}, {c.x, 2.0f, c.y}, procgen::yawQuat(std::atan2(-d.y, d.x)), true);
     }
+    phys.surface = Surface::Stone;
 
-    // ---- Wall toward Sun-Glint Vale: cobble, brick and bone, barred windows ------------------
+    // ---- Wall toward Sun-Glint Vale: colliders (the kit's bays are placed below) ---------------
     const float wallFace = wallZ - 0.35f; // wall centre line
-    const nu::Vec3 stone{0.24f, 0.22f, 0.21f};
-    const nu::Vec3 bone{0.42f, 0.38f, 0.31f};
     // Where the wall meets the island's edge (the ellipse at the wall line).
     const float wallRel = (wallZ - island.center.y) / kIslandRadiusZ;
     const float islandHalfSpan = kIslandRadiusX * std::sqrt(std::max(0.0f, 1.0f - wallRel * wallRel));
-    // The wall runs on past the island in both directions until the mist takes it.
-    for (int i = -54; i <= 54; ++i) {
-        if (std::abs(i) <= 1) {
-            continue; // gate opening
-        }
-        const float x = static_cast<float>(i) * 1.45f;
-        const float h = range(i + 60, 61, 6.0f, 7.6f);
-        const bool beyond = std::abs(x) > islandHalfSpan + 2.0f;
-        const float base = beyond ? -4.0f : 0.0f; // beyond the island the ground falls and rises
-        const nu::Vec3 tint = lerp3(stone, bone, hash01(i + 60, 62) < 0.3f ? 0.6f : range(i + 60, 63, 0.0f, 0.2f));
-        const bool window = i == -8 || i == -5 || i == 5 || i == 8 || (beyond && std::abs(i) % 5 == 0);
-        if (window) {
-            constexpr float kSill = 2.0f;
-            constexpr float kLintel = 3.4f;
-            arena.draws.push_back(box(cube, {x, (kSill + base) * 0.5f, wallFace}, 0.0f, {1.5f, kSill - base, 0.7f}, tint));
-            arena.draws.push_back(box(cube, {x, (kLintel + h) * 0.5f, wallFace}, 0.0f, {1.5f, h - kLintel, 0.7f}, tint));
-            // The vale, glimpsed: warm green-gold light behind the bars.
-            nu::DrawItem vale = box(cube, {x, (kSill + kLintel) * 0.5f, wallFace - 0.45f}, 0.0f,
-                                    {1.1f, kLintel - kSill, 0.08f}, {0.75f, 0.85f, 0.45f});
-            vale.material.emissive = {1.3f, 1.45f, 0.6f, 1.0f};
-            vale.castShadow = false;
-            arena.draws.push_back(vale);
-            for (int b = -1; b <= 1; ++b) {
-                arena.draws.push_back(box(cube, {x + static_cast<float>(b) * 0.36f, (kSill + kLintel) * 0.5f, wallFace},
-                                          0.0f, {0.07f, kLintel - kSill, 0.07f}, {0.08f, 0.07f, 0.07f}, 0.5f));
-            }
-        } else {
-            arena.draws.push_back(box(cube, {x, (h + base) * 0.5f, wallFace}, 0.0f, {1.5f, h - base, 0.7f}, tint));
-        }
-        if (hash01(i + 60, 64) < 0.45f) { // bone inlay band
-            const float y = range(i + 60, 65, 0.8f, h - 1.0f);
-            if (!window || y < 1.8f || y > 3.6f) {
-                arena.draws.push_back(box(cube, {x, y, wallFace + 0.36f}, 0.0f, {1.3f, 0.16f, 0.06f}, bone, 0.7f));
-            }
-        }
-        if (std::abs(i) % 4 == 3) { // buttress
-            nu::DrawItem b;
-            b.mesh = scenery.cylinder;
-            b.transform = trs({x, (h + 0.6f) * 0.5f, wallFace + 0.45f}, 0.0f, {1.1f, h + 0.6f, 1.1f});
-            b.material.baseColor = {stone * 0.85f, 1.0f};
-            b.material.roughness = 0.9f;
-            arena.draws.push_back(b);
-            phys.addBox({0.55f, (h + 0.6f) * 0.5f, 0.55f}, {x, (h + 0.6f) * 0.5f, wallFace + 0.45f}, true);
-        }
-    }
     const float wallHalf = (islandHalfSpan + 3.0f - 2.2f) * 0.5f; // from the gate posts past the island edge
-    phys.addBox({wallHalf, 3.5f, 0.35f}, {-2.2f - wallHalf, 3.5f, wallFace}, true);
-    phys.addBox({wallHalf, 3.5f, 0.35f}, {2.2f + wallHalf, 3.5f, wallFace}, true);
-    arena.lights.push_back({{-9.5f, 2.7f, wallZ + 1.2f}, 7.0f, {1.0f, 0.9f, 0.55f}, 2.2f});
-    arena.lights.push_back({{9.5f, 2.7f, wallZ + 1.2f}, 7.0f, {1.0f, 0.9f, 0.55f}, 2.2f});
-
-    // Gate frame: two pillars and a lintel; the gate itself is animated by the encounter.
-    for (int side = -1; side <= 1; side += 2) {
-        nu::DrawItem post;
-        post.mesh = &cube;
-        const nu::Vec3 at{static_cast<float>(side) * 2.7f, 3.6f, wallFace + 0.2f};
-        post.transform = trs(at, 0.0f, {1.0f, 7.2f, 1.2f});
-        post.material.baseColor = {stone * 0.85f, 1.0f};
-        post.material.roughness = 0.75f;
-        arena.draws.push_back(post);
-        phys.addBox({0.5f, 3.6f, 0.5f}, at, true);
+    for (const float side : {-1.0f, 1.0f}) {
+        phys.addBox({wallHalf, 3.5f, 0.35f}, {side * (2.2f + wallHalf), 3.5f, wallFace}, true);
+        for (int k = 0; k < 12; ++k) { // pilasters
+            phys.addBox({0.55f, 3.75f, 0.55f}, {side * (kBayWidth * (0.75f + static_cast<float>(k))), 3.75f, wallFace + 0.45f}, true);
+        }
+        phys.addBox({0.5f, 3.6f, 0.5f}, {side * 2.7f, 3.6f, wallFace + 0.2f}, true); // gate jambs
+        arena.lights.push_back({{side * 1.25f * kBayWidth, 4.0f, wallZ + 1.3f}, 7.5f, {1.0f, 0.93f, 0.55f}, 2.4f}); // vale light
     }
-    arena.draws.push_back(box(cube, {0.0f, 7.4f, wallFace + 0.2f}, 0.0f, {6.6f, 0.9f, 1.1f}, stone * 0.9f));
-
     arena.gateHalfExtents = {2.25f, 2.6f, 0.3f};
     arena.gateCenter = {0.0f, 2.6f, wallFace};
-    {
-        MeshBuilder gate;
-        buildGate(gate, arena.gateHalfExtents);
-        meshesOut.gate = meshes.create(gate.verts, gate.indices);
-        arena.gate.mesh = &meshesOut.gate;
-        arena.gate.transform = glm::translate(nu::Mat4{1.0f}, arena.gateCenter);
-        arena.gate.material.baseColor = {1.0f, 1.0f, 1.0f, 1.0f};
-        arena.gate.material.roughness = 0.8f;
-    }
-    arena.gateRunes = box(cube, arena.gateCenter + nu::Vec3{0.0f, 1.0f, 0.32f}, 0.0f, {3.6f, 0.14f, 0.05f},
-                          {0.2f, 0.06f, 0.02f});
-    arena.gateRunes.material.emissive = {4.0f, 1.1f, 0.2f, 1.0f};
-    arena.gateRunes.castShadow = false;
-    arena.lights.push_back({{0.0f, 3.6f, wallZ + 0.8f}, 9.0f, {1.0f, 0.4f, 0.12f}, 4.0f});
+    arena.lights.push_back({{0.0f, 3.6f, wallZ + 0.8f}, 9.0f, {1.0f, 0.4f, 0.12f}, 3.0f});
 
     // ---- Behind the gate: a narrow path to the ink fall ---------------------------------------
     const float pathLen = wallZ - island.pathMin.y;
-    arena.draws.push_back(box(cube, {0.0f, -0.25f, (wallZ + island.pathMin.y) * 0.5f}, 0.0f,
-                              {island.pathMax.x * 2.0f + 0.4f, 0.5f, pathLen + 1.0f}, {0.12f, 0.11f, 0.12f}));
     {
         // The floor he walks on: from inside the arena (it overlaps the ground mesh, so there is
         // no seam under the gate) to past the ink fall. Its top is the walking surface, y = 0.
@@ -304,59 +203,35 @@ ArenaGreybox buildArenaOneGreybox(nu::MeshFactory& meshes, nu::PhysicsWorld& phy
         phys.addBox({island.pathMax.x + 0.7f, 0.5f, (from - to) * 0.5f}, {0.0f, -0.5f, (from + to) * 0.5f}, true);
     }
     phys.surface = Surface::Invisible; // the path's edges and its end hold him in, nothing else
-    for (int side = -1; side <= 1; side += 2) {
-        const float x = static_cast<float>(side) * (island.pathMax.x + 0.35f);
-        phys.addBox({0.25f, 1.5f, pathLen * 0.5f + 0.5f}, {x, 1.5f, (wallZ + island.pathMin.y) * 0.5f}, true);
-        for (int k = 0; k < 6; ++k) {
-            const float z = wallZ - 0.8f - static_cast<float>(k) * pathLen / 6.0f;
-            const float h = range(k + side * 10 + 30, 71, 0.2f, 0.6f);
-            arena.draws.push_back(box(cube, {x, h * 0.5f, z}, range(k + side * 10 + 30, 72, -0.4f, 0.4f),
-                                      {0.5f, h, range(k + side * 10 + 30, 73, 0.6f, 1.2f)}, {0.11f, 0.1f, 0.1f}));
-        }
+    for (const float side : {-1.0f, 1.0f}) {
+        phys.addBox({0.25f, 1.5f, pathLen * 0.5f + 0.5f},
+                    {side * (island.pathMax.x + 0.35f), 1.5f, (wallZ + island.pathMin.y) * 0.5f}, true);
     }
     phys.addBox({2.6f, 2.0f, 0.3f}, {0.0f, 2.0f, island.pathMin.y - 0.4f}, true);
     phys.surface = Surface::Stone;
-    nu::DrawItem inkFall = box(cube, {0.0f, -4.0f, island.pathMin.y - 1.0f}, 0.0f, {9.0f, 14.0f, 0.4f},
-                               {0.01f, 0.011f, 0.014f}, 0.1f);
-    inkFall.material.emissive = {0.01f, 0.012f, 0.016f, 1.0f};
-    inkFall.material.metallic = 0.6f;
-    inkFall.castShadow = false;
-    arena.draws.push_back(inkFall);
 
-
-    // ---- Inkin, the shore and the outskirts: the world runs on into the mist ------------------
-    const auto merged = [&](MeshBuilder& mb, nu::GpuMesh& mesh, float roughness, float metallic, bool shadow) {
-        if (mb.empty()) {
-            return;
-        }
-        mesh = meshes.create(mb.verts, mb.indices);
-        nu::DrawItem d;
-        d.mesh = &mesh;
-        d.material.baseColor = {1.0f, 1.0f, 1.0f, 1.0f};
-        d.material.roughness = roughness;
-        d.material.metallic = metallic;
-        d.castShadow = shadow;
-        arena.draws.push_back(d);
-    };
+    // ---- The shore, the causeway and the outskirts: the world runs on into the mist ------------
     {
-        MeshBuilder outskirts;
-        buildOutskirts(outskirts, island);
-        merged(outskirts, meshesOut.outskirts, 0.95f, 0.0f, false);
+        SceneBuilder land(kArenaScaleV2);
+        buildOutskirts(land[EnvMat::Mud], island);
         // Shots that fly past the edge land on the outskirts instead of passing through the hills.
         std::vector<nu::Vec3> collision;
-        collision.reserve(outskirts.verts.size());
-        for (const nu::Vertex& v : outskirts.verts) {
+        collision.reserve(land[EnvMat::Mud].verts.size());
+        for (const nu::Vertex& v : land[EnvMat::Mud].verts) {
             collision.push_back(v.position * kArenaScaleV2);
         }
-        physics.setUserData(physics.addMesh(collision, outskirts.indices), surfaceUserData(Surface::Stone));
-        MeshBuilder shoreRock;
-        MeshBuilder shoreTimber;
-        buildShore(shoreRock, shoreTimber, island);
-        merged(shoreRock, meshesOut.shoreStone, 0.85f, 0.0f, true);
-        merged(shoreTimber, meshesOut.shoreWood, 0.75f, 0.0f, true);
-        MeshBuilder ruins;
-        buildDistantRuins(ruins, island);
-        merged(ruins, meshesOut.distant, 0.9f, 0.0f, false);
+        physics.setUserData(physics.addMesh(collision, land[EnvMat::Mud].indices), surfaceUserData(Surface::Stone));
+        art.upload(meshes, land, pool, arena.draws, false);
+
+        SceneBuilder rocks(kArenaScaleV2);
+        buildEdgeRocks(rocks, art, island);
+        buildShore(rocks, art, island);
+        buildExitPath(rocks, art, island);
+        art.upload(meshes, rocks, pool, arena.draws);
+
+        SceneBuilder ruins(kArenaScaleV2);
+        buildDistantRuins(ruins, art, island);
+        art.upload(meshes, ruins, pool, arena.draws, false);
     }
     // Inkin: one still, black sheet to the horizon. It starts at the island's edge (the land
     // above it hides it inland), so it never fills a sunken court.
@@ -383,11 +258,66 @@ ArenaGreybox buildArenaOneGreybox(nu::MeshFactory& meshes, nu::PhysicsWorld& phy
                 std::swap(inkin.indices[tri + 4], inkin.indices[tri + 5]);
             }
         }
-        merged(inkin, meshesOut.inkin, 0.05f, 0.6f, false);
-        arena.draws.back().material.mapFlags = nu::kMapWater;
+        nu::DrawItem d;
+        d.mesh = pool.add(meshes, inkin);
+        d.material.baseColor = {1.0f, 1.0f, 1.0f, 1.0f};
+        d.material.roughness = 0.05f;
+        d.material.metallic = 0.6f;
+        d.material.mapFlags = nu::kMapWater;
+        d.castShadow = false;
+        arena.draws.push_back(d);
+    }
+    {
+        MeshBuilder fall;
+        fall.unit = kArenaScaleV2;
+        buildInkFall(fall, island);
+        nu::DrawItem d;
+        d.mesh = pool.add(meshes, fall);
+        d.material.baseColor = {1.0f, 1.0f, 1.0f, 0.97f};
+        d.material.mapFlags = nu::kMapInkFall;
+        d.blend = nu::BlendMode::Alpha;
+        d.castShadow = false;
+        arena.draws.push_back(d);
     }
 
     scaleArena(arena, kArenaScaleV2);
+
+    // ---- The wall itself, from the kit (metres) -------------------------------------------------
+    const float bay = kBayWidth * kArenaScaleV2;
+    const float faceZ = wallFace * kArenaScaleV2;
+    const auto place = [&](const char* piece, float x, float yaw = 0.0f, bool shadow = true) {
+        art.append(piece, trs({x, 0.0f, faceZ}, yaw, nu::Vec3{1.0f}), arena.draws, nu::Vec4{0.0f}, shadow);
+    };
+    place("gatewall", 0.0f);
+    for (const float side : {-1.0f, 1.0f}) {
+        place(side < 0.0f ? "window_0" : "window_1", side * 1.25f * bay);
+        place(side < 0.0f ? "bay_0" : "bay_1", side * 2.25f * bay);
+        for (int k = 0; k < 3; ++k) { // the bays beyond bring their own (at their +x end)
+            if (k < 2 || side > 0.0f) {
+                place((k + (side < 0.0f ? 0 : 1)) % 2 == 0 ? "pilaster_0" : "pilaster_1", side * (0.75f + static_cast<float>(k)) * bay);
+            }
+        }
+        for (int k = 3; k < 12; ++k) { // on past the island, until the mist takes it
+            place("bay_far", side * (0.25f + static_cast<float>(k)) * bay, 0.0f, k < 5);
+        }
+        // Sun-Glint Vale, glimpsed through the bars.
+        MeshBuilder vale;
+        constexpr float kHalf = 3.7f;
+        vale.quad({-kHalf, 3.2f, 0.0f}, {kHalf, 3.2f, 0.0f}, {kHalf, 8.4f, 0.0f}, {-kHalf, 8.4f, 0.0f}, nu::Vec3{1.0f});
+        constexpr nu::Vec2 kUv[4] = {{0, 1}, {1, 1}, {1, 0}, {0, 0}};
+        for (size_t i = 0; i < 4; ++i) {
+            vale.verts[i].uv = kUv[i];
+        }
+        nu::DrawItem d;
+        d.mesh = pool.add(meshes, vale);
+        d.transform = trs({side * 1.25f * bay, 0.0f, faceZ - 1.3f}, 0.0f, nu::Vec3{1.0f});
+        art.dressVale(d);
+        arena.draws.push_back(d);
+    }
+    const nu::Mat4 gateAt = glm::translate(nu::Mat4{1.0f}, arena.gateCenter);
+    art.append("gate_leaf", gateAt, arena.gate);
+    art.append("gate_runes", gateAt, arena.gateRunes, {4.0f, 1.1f, 0.2f, 1.0f}, false);
+
     NU_LOG_INFO("Arena I: island ({} outline pts), wall + gate, path, shore; {} static draws", island.outline.size(),
                 arena.draws.size());
     return arena;

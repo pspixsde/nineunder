@@ -329,7 +329,7 @@ float3 shadeSurface(VsOut i, float3 albedo, float3 orm, float3 N, float3 Ng)
     float sun = saturate((dot(N, L) + wrap) / (1.0 + wrap)) * smoothstep(-0.12, 0.12, dot(Ng, L));
     float3 H = normalize(L + V);
     lit += uFrame.lightColor.rgb * shadow *
-           (sun * diffuseColor + ggxSpecular(N, V, L, a2, k, nv) * schlick(f0s, dot(V, H)) * specColor);
+           (sun * diffuseColor + ggxSpecular(N, V, L, a2, k, nv) * schlick(f0s, dot(V, H)) * specColor * lerp(1.0, 0.01, pool)); // the mist hides its disc
     // Fill: the brighter half of the overcast, no shadow (the AO passes ground it).
     float3 Lf = normalize(-uFrame.fillDir.xyz);
     float fill = saturate(dot(N, Lf) * 0.75 + 0.25);
@@ -343,7 +343,7 @@ float3 shadeSurface(VsOut i, float3 albedo, float3 orm, float3 N, float3 Ng)
     float3 env = roughness < 0.3 ? skyColor(normalize(float3(R.x, abs(R.y) + 0.02, R.z)), 3)
                                  : uFrame.fogColor.rgb * lerp(0.5, 1.0, saturate(R.y * 0.5 + 0.5));
     float gloss = 1.0 - roughness;
-    float envF = f0s + (max(gloss, f0s) - f0s) * pow(1.0 - saturate(dot(N, V)), 5.0);
+    float envF = f0s + (max(gloss, f0s) - f0s) * pow(1.0 - saturate(dot(N, V)), lerp(5.0, 2.6, pool));
     lit += env * envF * specColor * lerp(ao * ao, 1.0, pool) * lerp(0.6, 1.0, gloss);
 
     int count = min(int(uFrame.ambientColor.w), kMaxPointLights);

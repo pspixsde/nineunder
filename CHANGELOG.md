@@ -64,7 +64,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   snaps his cloth and fire.
 - **His fire burns like fire.** Flames are sheets of burning gas that come off his rock, lie back in the wind when
   he runs, tear apart and go out. Embers are fine sparks that swirl, flicker and cool from yellow to dull red. The
-  dash and his fireballs trail the same flames instead of round dots.
+  dash and his fireballs trail the same flames instead of round dots, and impacts throw thin sparks.
 - **Scoriath's head is solid.** A closed dragon skull with clean ram horns; the floating bits and hanging strings
   are gone.
 - **Much faster, same picture.** The game draws only what is in view, shades only what is visible, keeps the

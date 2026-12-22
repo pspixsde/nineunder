@@ -345,8 +345,12 @@ void GameApp::drawImpacts(nu::RenderScene& scene) {
         }
         if (!p.ink) { // sparks and gobbets of melt, drawn out along their flight
             const float cool = 1.0f - t;
-            appendStreak(sprites, p.position - p.velocity * renderBack_, p.velocity * (p.lava ? 0.018f : 0.028f), p.scale * (p.lava ? 1.7f : 0.8f),
-                         p.lava ? nu::Vec3{4.2f, 0.95f, 0.08f} * cool : nu::Vec3{4.5f, 1.5f, 0.2f} * cool, scene.draws);
+            const nu::Vec3 at = p.position - p.velocity * renderBack_;
+            if (p.lava) {
+                appendStreak(sprites, at, p.velocity * 0.030f, p.scale * 1.0f, nu::Vec3{4.6f, 1.0f, 0.08f} * cool, scene.draws);
+            } else {
+                appendSpark(sprites, at, p.velocity * 0.022f, p.scale * 0.20f, nu::Vec3{15.0f, 4.6f, 0.6f} * (cool * cool), scene.draws);
+            }
             continue;
         }
         nu::DrawItem bit;
@@ -725,8 +729,8 @@ void GameApp::onRender(float alpha) {
         for (const TrailParticle& p : trailParticles_) {
             const float t = std::clamp(p.age / p.lifetime, 0.0f, 1.0f);
             // Licks of flame off the scorched ground.
-            appendFire(sprites, p.position + nu::Vec3{0.0f, 0.5f * t, 0.0f}, {0.0f, 1.0f, 0.0f}, p.scale * 2.6f, p.scale * 5.0f, 1.0f, 0.8f,
-                       t, 7.0f * (p.position.x + p.position.z), scene.draws);
+            appendFire(sprites, p.position + nu::Vec3{0.0f, 0.5f * t, 0.0f}, p.axis, p.scale * 2.6f, p.scale * 2.6f * p.stretch,
+                       1.0f, 0.8f, t, 7.0f * (p.position.x + p.position.z), scene.draws);
         }
 
         drawLavaWaves(scene);

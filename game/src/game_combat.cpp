@@ -289,6 +289,9 @@ void GameApp::updateProjectiles(float dt) {
                 TrailParticle p;
                 p.position = proj.position + proj.muzzle;
                 p.scale = 0.12f + 0.06f * std::uniform_real_distribution<float>(0.0f, 1.0f)(rng_);
+                p.lifetime = 0.24f;
+                p.axis = -glm::normalize(proj.velocity); // end to end they make one ragged streak behind the shot
+                p.stretch = 3.8f;
                 trailParticles_.push_back(p);
                 proj.trailEmitTimer = 0.028f;
             }

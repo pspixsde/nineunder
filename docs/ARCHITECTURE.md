@@ -23,6 +23,19 @@ game → engine
 
 `engine` must never depend on `game`.
 
+| Module | Responsibility |
+|--------|----------------|
+| `core` | Types, asserts, logging, time, memory, jobs |
+| `platform` | Window, input, filesystem (SDL3) |
+| `render` | Vulkan device, swapchain, pipelines, materials |
+| `assets` | Handles, glTF, textures, shader cache |
+| `scene` | ECS (EnTT), transforms |
+| `physics` | Jolt wrappers |
+| `audio` | miniaudio wrappers |
+| `ui` | Dear ImGui (debug) |
+| `math` | glm config + helpers |
+| `game` | Player, combat, enemies, arenas, run loop |
+
 ## Main loop
 
 Fixed simulation at **60 Hz**, variable render with interpolation:
@@ -40,15 +53,16 @@ while running:
   present
 ```
 
-## Rendering (v0)
+## Rendering
 
-- Vulkan 1.3: dynamic rendering, synchronization2, descriptor indexing (bindless).
-- Forward / clustered-forward path with depth prepass.
-- One directional light + cascaded shadows (shadows may land after M3).
-- PBR metallic-roughness (glTF 2.0).
-- Tonemap + exponential fog (Arena I mist / permanent dawn).
+`engine/render/src/renderer.cpp`, shaders in `shaders/mesh.slang` and `shaders/post.slang`.
 
-Frame graph-lite: passes declare resource reads/writes; barriers via sync2.
+- Vulkan 1.3: dynamic rendering, synchronization2.
+- Forward shading into an HDR target with 4x MSAA, then ambient occlusion, bloom and an ACES / grade composite.
+- One directional light with a single shadow map; the first 32 point lights; rim light; height fog.
+- PBR metallic-roughness (glTF 2.0). Static and skinned meshes. Opaque, alpha and additive pipelines
+  (`nu::BlendMode`).
+- No frustum culling yet: every mesh is drawn each frame.
 
 ## Assets
 

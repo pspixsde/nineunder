@@ -4,7 +4,9 @@ A 3D action-roguelite from a third-person perspective, set in the Dread Pit.
 Built on a custom C++20 / Vulkan 1.3 engine for maximum flexibility.
 
 World and character notes live in [`LORE.md`](LORE.md).
-Mechanical changes are tracked in [`CHANGELOG.md`](CHANGELOG.md).
+Current state: [`DEVELOPMENT_STATE.md`](DEVELOPMENT_STATE.md). Roadmap and playtest notes:
+[`PLAYTEST.md`](PLAYTEST.md). Changes: [`CHANGELOG.md`](CHANGELOG.md).
+Versions and branches: [`docs/RELEASING.md`](docs/RELEASING.md).
 Engine architecture is described in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 3D content pipeline how-to: [`docs/HOWTO_3D_PIPELINE.md`](docs/HOWTO_3D_PIPELINE.md)
 (reference: [`docs/ASSET_PIPELINE.md`](docs/ASSET_PIPELINE.md),
@@ -90,7 +92,8 @@ tools/      # asset cooker, shader helpers, content/ (nu-content)
 shaders/    # Slang sources → SPIR-V
 assets/     # source art (Git LFS) — see assets/README.md
 tests/      # doctest unit tests
-docs/       # architecture, asset pipeline, characters, levels
+docs/       # architecture, releasing, asset pipeline, characters, levels, audio; archive/ = history
+references/ # reference images for the models
 ```
 
 `engine/` must never include headers from `game/`.

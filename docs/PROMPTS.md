@@ -37,7 +37,7 @@ None. Add the next model's entry here.
 | `references/character 1 ref image.png` | Scoriath, v0.7.0 model: basalt plates, ram horns, magma cracks | `assets/source/character/chr_scoriath/` |
 | `references/arena 1 reference image.jpeg` | Arena I mood and layout: blue-grey dawn, mist, ruined courtyard | `game/src/arena_greybox.cpp`, `arena_dressing.cpp` |
 | `references/scoriath_SECOND_REFERENCE.jpeg` | Scoriath, v0.13.0 redesign (#10): top-heavy rock body, lava seams, forearm shards | `assets/source/character/chr_scoriath/` |
-| `references/latest_reference_scoriath.jpeg` | Scoriath, rebuilt after v0.15.0: rock plates over a molten core. `references/ref_video_rough.mp4` is the reference for how he moves | `assets/source/character/chr_scoriath/molten/` |
+| `references/latest_reference_scoriath.jpeg` | Scoriath, rebuilt after v0.15.0: rock plates over a molten core. `references/ref_video_rough.mp4` (only on the owner's PC, not in git) is the reference for how he moves | `assets/source/character/chr_scoriath/molten/` |
 | `references/imp.jpeg` | Imp model, phase `v0.15.0` | `assets/models/character/chr_imp.glb` |
 | `references/hellhound.jpeg` | Hellhound model, phase `v0.15.0` | `assets/models/character/chr_hellhound.glb` |
 

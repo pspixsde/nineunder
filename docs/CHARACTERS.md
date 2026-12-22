@@ -75,7 +75,8 @@ targets, no root motion.
 
 ### Scoriath (`chr_scoriath`) — rock over a molten core
 
-After `references/latest_reference_scoriath.jpeg`; he moves after `references/ref_video_rough.mp4`.
+After `references/latest_reference_scoriath.jpeg`; he moves after `references/ref_video_rough.mp4`
+(only on the owner's PC, not in git).
 2.3 m in his hunch, 83k tris, 65 joints, 17 clips at 60 fps, 2048 textures. Everything is in
 `assets/source/character/chr_scoriath/molten/`, run in this order with Python (numpy, scipy,
 scikit-image, fast-simplification, xatlas, moderngl, Pillow):

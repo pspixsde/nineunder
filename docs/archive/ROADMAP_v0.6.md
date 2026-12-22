@@ -5,6 +5,8 @@ Long-form milestone roadmap, decision sheet, and agent protocol, moved out of
 Still valid as reference; the active direction is the revival plan summarized in
 `FUTURE_CHANGES.md` → *North star*.
 
+*(Later, 2026-12-22: `FUTURE_CHANGES.md` was merged into `PLAYTEST.md`, and this file moved to `docs/archive/`.)*
+
 ---
 
 ## 1. GameDev Plan

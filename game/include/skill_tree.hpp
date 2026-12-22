@@ -4,7 +4,7 @@
 // (hot-reloaded in dev). Minor nodes change tuning numbers (a % on a key, or a flat add); majors
 // (and a few minors) switch on a behaviour, a `SkillFlag`, that the game code checks. A node can
 // be bought when it is linked to one you own (the origin counts as owned) and you can pay for it.
-// The node list and the reasoning behind each number: PLAYTEST.md -> v0.12.0, BALANCE.md -> Skills.
+// The node list and the reasoning behind each number: docs/archive/PLAYTEST_v0.7-v0.14.md -> v0.12.0, BALANCE.md -> Skills.
 
 #include "run_state.hpp"
 #include "tuning.hpp"

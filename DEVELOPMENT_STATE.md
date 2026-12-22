@@ -14,7 +14,7 @@ or when the tech / content footprint changes in a meaningful way.
 | **Setting** | The Dread Pit (see `LORE.md`) |
 
 Related docs: [`README.md`](README.md) (build), [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md),
-[`CHANGELOG.md`](CHANGELOG.md), [`LORE.md`](LORE.md), [`FUTURE_CHANGES.md`](FUTURE_CHANGES.md),
+[`CHANGELOG.md`](CHANGELOG.md), [`LORE.md`](LORE.md), [`PLAYTEST.md`](PLAYTEST.md) (what comes next),
 [`BALANCE.md`](BALANCE.md).
 
 ---

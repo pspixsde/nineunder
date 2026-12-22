@@ -58,5 +58,12 @@ __pycache__/
 .env.local
 *.local
 
+# Blender backup copies
+*.blend1
+*.blend2
+
+# Reference videos: downloaded clips, kept on this PC only (the repo is public)
+/references/*.mp4
+
 # Never commit MCP secrets / local Cursor MCP overrides
 .cursor/mcp.json

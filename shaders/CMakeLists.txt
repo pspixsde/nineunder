@@ -13,9 +13,14 @@ set(NU_SHADER_OUTPUTS "")
 function(nu_compile_shader source stage entry output)
     set(src "${CMAKE_CURRENT_SOURCE_DIR}/${source}")
     set(out "${CMAKE_CURRENT_SOURCE_DIR}/${output}")
+    # Vertex positions must come out the same in every pass (transform() in mesh.slang).
+    set(flags "")
+    if(stage STREQUAL "vertex")
+        set(flags -fp-mode precise)
+    endif()
     add_custom_command(
         OUTPUT "${out}"
-        COMMAND "${NU_SLANGC}" "${src}" -matrix-layout-column-major -target spirv
+        COMMAND "${NU_SLANGC}" "${src}" -matrix-layout-column-major -target spirv ${flags}
                 -stage ${stage} -entry ${entry} -o "${out}"
         DEPENDS "${src}"
         COMMENT "slangc ${source}:${entry} -> ${output}"
@@ -29,6 +34,8 @@ nu_compile_shader(mesh.slang fragment fragmentMain     mesh.frag.spv)
 nu_compile_shader(mesh.slang vertex   shadowVertexMain shadow.vert.spv)
 nu_compile_shader(mesh.slang vertex   skinnedVertexMain       skinned.vert.spv)
 nu_compile_shader(mesh.slang vertex   skinnedShadowVertexMain skinned_shadow.vert.spv)
+nu_compile_shader(mesh.slang vertex   depthVertexMain         depth.vert.spv)
+nu_compile_shader(mesh.slang vertex   skinnedDepthVertexMain  skinned_depth.vert.spv)
 nu_compile_shader(post.slang vertex   fullscreenMain   post.vert.spv)
 nu_compile_shader(post.slang fragment downsampleMain   bloom_down.frag.spv)
 nu_compile_shader(post.slang fragment upsampleMain     bloom_up.frag.spv)

@@ -8,8 +8,11 @@
 //   shadowVertexMain        -> shadow.vert.spv (depth-only directional shadow pass)
 //   skinnedVertexMain       -> skinned.vert.spv (GPU skinning: joint palette at set 0 binding 2)
 //   skinnedShadowVertexMain -> skinned_shadow.vert.spv
+//   depthVertexMain         -> depth.vert.spv (depth pre-pass)
+//   skinnedDepthVertexMain  -> skinned_depth.vert.spv
 
-static const int kMaxPointLights = 32;
+static const int kMaxPointLights = 64;
+static const uint3 kClusters = uint3(24, 14, 24); // LightClusters: tiles across, tiles down, depth slices
 
 struct PointLight {
     float4 posRadius;      // xyz world position, w = range
@@ -31,10 +34,11 @@ struct FrameConstants {
     float4 fillDir;       // xyz: direction the soft fill light travels
     float4 fillColor;     // rgb; environment surfaces only
     float4 skyGlow;       // rgb light over the wall (toward -Z), w = cloud amount
+    float4 clusterParams; // tiles per pixel (x, y), slices per doubling of depth
     PointLight pointLights[kMaxPointLights];
 };
 
-struct PushConstants {
+struct DrawData {
     float4x4 model;
     float4 baseColor;
     float metallic;
@@ -49,13 +53,19 @@ struct PushConstants {
 
 // 0 = opaque, 1 = alpha blend, 2 = additive (unlit glow). Set per pipeline.
 [vk::constant_id(0)] const int kBlendMode = 0;
+// Pipelines for one kind of material (ShaderClass) fix the mapFlags bits they know, so the compiler drops
+// every branch they never take. The picture is the same as with the defaults, which keep them all.
+[vk::constant_id(1)] const uint kFlagMask = 0xFFFFFFFFu; // bits still read per draw
+[vk::constant_id(2)] const uint kFlagSet = 0u;           // bits always on
 
 [[vk::binding(0, 0)]] ConstantBuffer<FrameConstants> uFrame;
 [[vk::binding(1, 0)]] Sampler2DShadow uShadowMap;
 // global * inverseBind per joint for every skinned draw this frame; a draw's joints start at
-// uPush.emissive.w.
+// gDraw.emissive.w.
 [[vk::binding(2, 0)]] StructuredBuffer<float4x4> uJoints;
-[[vk::push_constant]] ConstantBuffer<PushConstants> uPush;
+[[vk::binding(3, 0)]] StructuredBuffer<DrawData> uDraws; // one per instance
+[[vk::binding(4, 0)]] StructuredBuffer<uint2> uLightMasks; // per cluster: a bit per point light in reach
+static DrawData gDraw; // this instance's; every entry point sets it first
 
 [[vk::binding(0, 1)]] Sampler2D uBaseColor;
 [[vk::binding(1, 1)]] Sampler2D uNormalMap;
@@ -81,7 +91,12 @@ struct VsSkinIn {
     [[vk::location(6)]] float4 weights : BLENDWEIGHT;
 };
 
-struct VsShadowSkinIn {
+// Depth-only passes read GpuMesh::positionBuffer.
+struct VsDepthIn {
+    [[vk::location(0)]] float3 position : POSITION;
+};
+
+struct VsDepthSkinIn {
     [[vk::location(0)]] float3 position : POSITION;
     [[vk::location(5)]] uint4 joints : BLENDINDICES;
     [[vk::location(6)]] float4 weights : BLENDWEIGHT;
@@ -96,12 +111,36 @@ struct VsOut {
     [[vk::location(4)]] float3 tangent : TANGENT;
     [[vk::location(5)]] float tangentW : TANGENTW;
     [[vk::location(6)]] float3 restPos : RESTPOS; // before skinning: patterns that must stick to a body
+    [[vk::location(7)]] nointerpolation uint draw : DRAW;
 };
 
-VsOut transformVertex(float4x4 model, VsIn input)
+// mul(m, p), written out. With -fp-mode precise (CMakeLists.txt) every shader that calls it rounds alike;
+// mul() itself promises nothing. The colour pass needs that: it only shades where its depth equals the
+// pre-pass's to the last bit, so all scene positions go through here.
+float4 transform(float4x4 m, float4 p)
+{
+    return float4(m[0].x * p.x + m[0].y * p.y + m[0].z * p.z + m[0].w * p.w,
+                  m[1].x * p.x + m[1].y * p.y + m[1].z * p.z + m[1].w * p.w,
+                  m[2].x * p.x + m[2].y * p.y + m[2].z * p.z + m[2].w * p.w,
+                  m[3].x * p.x + m[3].y * p.y + m[3].z * p.z + m[3].w * p.w);
+}
+
+// The vertex moved by its joints, in the model's own space.
+float4 skinned(uint4 joints, float4 weights, float3 position)
+{
+    uint base = uint(gDraw.emissive.w + 0.5);
+    float4 p = float4(position, 1.0);
+    return transform(uJoints[base + joints.x], p) * weights.x + transform(uJoints[base + joints.y], p) * weights.y +
+           transform(uJoints[base + joints.z], p) * weights.z + transform(uJoints[base + joints.w], p) * weights.w;
+}
+
+// `local`: the vertex in the model's space; `model`: for its directions.
+VsOut transformVertex(float4 local, float4x4 model, VsIn input, uint draw)
 {
     VsOut o;
-    float4 world = mul(model, float4(input.position, 1.0));
+    o.draw = draw;
+    float4 world = transform(gDraw.model, local);
+    o.pos = transform(uFrame.viewProj, world);
     float3x3 normalMat = (float3x3)model;
     o.worldPos = world.xyz;
     o.normal = mul(normalMat, input.normal);
@@ -109,50 +148,78 @@ VsOut transformVertex(float4x4 model, VsIn input)
     o.tangentW = input.tangent.w;
     o.restPos = input.position;
     o.uv = input.uv;
-    o.color = input.color * uPush.baseColor;
-    o.pos = mul(uFrame.viewProj, world);
+    o.color = input.color * gDraw.baseColor;
     return o;
 }
 
 // Model matrix with the vertex's blended joint transform applied first.
 float4x4 skinnedModel(uint4 joints, float4 weights)
 {
-    uint base = uint(uPush.emissive.w + 0.5);
+    uint base = uint(gDraw.emissive.w + 0.5);
     float4x4 skin = uJoints[base + joints.x] * weights.x + uJoints[base + joints.y] * weights.y +
                     uJoints[base + joints.z] * weights.z + uJoints[base + joints.w] * weights.w;
-    return mul(uPush.model, skin);
+    return mul(gDraw.model, skin);
 }
 
 [shader("vertex")]
-VsOut vertexMain(VsIn input)
+VsOut vertexMain(VsIn input, uint draw : SV_VulkanInstanceID)
 {
-    return transformVertex(uPush.model, input);
+    gDraw = uDraws[draw];
+    return transformVertex(float4(input.position, 1.0), gDraw.model, input, draw);
 }
 
 [shader("vertex")]
-VsOut skinnedVertexMain(VsSkinIn input)
+VsOut skinnedVertexMain(VsSkinIn input, uint draw : SV_VulkanInstanceID)
 {
+    gDraw = uDraws[draw];
     VsIn v;
     v.position = input.position;
     v.normal = input.normal;
     v.uv = input.uv;
     v.color = input.color;
     v.tangent = input.tangent;
-    return transformVertex(skinnedModel(input.joints, input.weights), v);
+    return transformVertex(skinned(input.joints, input.weights, input.position),
+                           skinnedModel(input.joints, input.weights), v, draw);
 }
 
 [shader("vertex")]
-float4 shadowVertexMain(VsIn input) : SV_Position
+float4 shadowVertexMain(VsDepthIn input, uint draw : SV_VulkanInstanceID) : SV_Position
 {
-    float4 world = mul(uPush.model, float4(input.position, 1.0));
+    gDraw = uDraws[draw];
+    float4 world = mul(gDraw.model, float4(input.position, 1.0));
     return mul(uFrame.lightViewProj, world);
 }
 
 [shader("vertex")]
-float4 skinnedShadowVertexMain(VsShadowSkinIn input) : SV_Position
+float4 skinnedShadowVertexMain(VsDepthSkinIn input, uint draw : SV_VulkanInstanceID) : SV_Position
 {
+    gDraw = uDraws[draw];
     float4 world = mul(skinnedModel(input.joints, input.weights), float4(input.position, 1.0));
     return mul(uFrame.lightViewProj, world);
+}
+
+[shader("vertex")]
+float4 depthVertexMain(VsDepthIn input, uint draw : SV_VulkanInstanceID) : SV_Position
+{
+    gDraw = uDraws[draw];
+    return transform(uFrame.viewProj, transform(gDraw.model, float4(input.position, 1.0)));
+}
+
+[shader("vertex")]
+float4 skinnedDepthVertexMain(VsDepthSkinIn input, uint draw : SV_VulkanInstanceID) : SV_Position
+{
+    gDraw = uDraws[draw];
+    float4 local = skinned(input.joints, input.weights, input.position);
+    return transform(uFrame.viewProj, transform(gDraw.model, local));
+}
+
+// The point lights that can reach this pixel, one bit each. All others would add exactly zero.
+uint2 lightMask(VsOut i)
+{
+    float depth = -mul(uFrame.view, float4(i.worldPos, 1.0)).z;
+    uint2 tile = min(uint2(i.pos.xy * uFrame.clusterParams.xy), kClusters.xy - 1);
+    uint slice = uint(clamp(log2(max(depth, 1e-3)) * uFrame.clusterParams.z, 0.0, float(kClusters.z - 1)));
+    return uLightMasks[(slice * kClusters.y + tile.y) * kClusters.x + tile.x];
 }
 
 float shadowFactor(float3 worldPos, float3 N)
@@ -308,8 +375,8 @@ float3 shadeSurface(VsOut i, float3 albedo, float3 orm, float3 N, float3 Ng, boo
 {
     float3 V = normalize(uFrame.cameraPos.xyz - i.worldPos);
     float ao = orm.r;
-    float roughness = clamp(uPush.roughness * orm.g, 0.05, 1.0);
-    float metallic = saturate(uPush.metallic * orm.b);
+    float roughness = clamp(gDraw.roughness * orm.g, 0.05, 1.0);
+    float metallic = saturate(gDraw.metallic * orm.b);
 
     // Large-scale variation, so no tile of stone or earth repeats across the arena. (Not on
     // things that walk through it.)
@@ -370,23 +437,25 @@ float3 shadeSurface(VsOut i, float3 albedo, float3 orm, float3 N, float3 Ng, boo
     float envF = f0s + (max(gloss, f0s) - f0s) * pow(1.0 - saturate(dot(N, V)), lerp(5.0, 2.6, pool));
     lit += env * envF * specColor * lerp(ao * ao, 1.0, pool) * lerp(0.6, 1.0, gloss);
 
-    int count = min(int(uFrame.ambientColor.w), kMaxPointLights);
-    for (int li = 0; li < count; ++li) {
-        PointLight pl = uFrame.pointLights[li];
-        float3 toL = pl.posRadius.xyz - i.worldPos;
-        float d2 = dot(toL, toL);
-        float range = pl.posRadius.w;
-        if (d2 >= range * range) {
-            continue;
+    uint2 mask = lightMask(i);
+    for (uint word = 0; word < 2; ++word) {
+        for (uint bits = mask[word]; bits != 0u; bits &= bits - 1u) {
+            PointLight pl = uFrame.pointLights[word * 32u + firstbitlow(bits)];
+            float3 toL = pl.posRadius.xyz - i.worldPos;
+            float d2 = dot(toL, toL);
+            float range = pl.posRadius.w;
+            if (d2 >= range * range) {
+                continue;
+            }
+            float d = sqrt(d2);
+            float3 Lp = toL / max(d, 1e-4);
+            float window = saturate(1.0 - pow(d / range, 4.0));
+            float3 radiance = pl.colorIntensity.rgb * pl.colorIntensity.w * window * window / (d2 + 1.0);
+            float nl = saturate((dot(N, Lp) + wrap) / (1.0 + wrap));
+            float3 Hp = normalize(Lp + V);
+            lit += radiance * (nl * diffuseColor * lerp(ao, 1.0, 0.4) +
+                               ggxSpecular(N, V, Lp, a2, k, nv) * schlick(f0s, dot(V, Hp)) * specColor);
         }
-        float d = sqrt(d2);
-        float3 Lp = toL / max(d, 1e-4);
-        float window = saturate(1.0 - pow(d / range, 4.0));
-        float3 radiance = pl.colorIntensity.rgb * pl.colorIntensity.w * window * window / (d2 + 1.0);
-        float nl = saturate((dot(N, Lp) + wrap) / (1.0 + wrap));
-        float3 Hp = normalize(Lp + V);
-        lit += radiance * (nl * diffuseColor * lerp(ao, 1.0, 0.4) +
-                           ggxSpecular(N, V, Lp, a2, k, nv) * schlick(f0s, dot(V, Hp)) * specColor);
     }
     return lit;
 }
@@ -437,28 +506,28 @@ float3 shadeMolten(VsOut i, float3 N, float3 Ng, float3 orm)
     lit *= pow(kBasaltKnee / max(dot(lit, float3(0.3, 0.6, 0.1)), kBasaltKnee), 0.5);
     float3 V = normalize(uFrame.cameraPos.xyz - i.worldPos);
     // Just enough edge to hold his silhouette against dark ground; more when he burns.
-    lit += uPush.rim.rgb * uPush.rim.w * pow(1.0 - saturate(dot(Ng, V)), 4.0);
-    lit += lavaColor(heat) * uPush.emissiveMapScale * 1.5;
-    lit += uPush.emissive.rgb * (0.035 + heat * 1.8); // hurt and ultimate flare out of the cracks
+    lit += gDraw.rim.rgb * gDraw.rim.w * pow(1.0 - saturate(dot(Ng, V)), 4.0);
+    lit += lavaColor(heat) * gDraw.emissiveMapScale * 1.5;
+    lit += gDraw.emissive.rgb * (0.035 + heat * 1.8); // hurt and ultimate flare out of the cracks
     return lit;
 }
 
-// Lava loose in the world: the same melt and crust, cooling as uPush.emissive.w falls to 0.
+// Lava loose in the world: the same melt and crust, cooling as gDraw.emissive.w falls to 0.
 float4 shadeLava(VsOut i, float3 N, bool pool)
 {
     float t = uFrame.cameraPos.w;
-    float hot = saturate(uPush.emissive.w);
+    float hot = saturate(gDraw.emissive.w);
     float3 p = i.worldPos * 1.5;
     float3 warp = float3(vnoise(p * 0.8 + float3(0, -t * 0.25, 0)), vnoise(p * 0.8 + float3(5.0, t * 0.2, 2.0)), 0.5);
     float flow = fbm(p + warp * 1.8 - float3(0, t * 0.35, 0), 4);
     float seam = saturate(1.0 - abs(flow * 2.0 - 1.0) * lerp(9.0, 1.9, hot));
     float heat = hot * (0.22 * hot + 1.25 * seam * seam + 0.5 * (fbm(p * 4.3 + warp * 3.0, 2) - 0.5));
-    float alpha = uPush.baseColor.a;
+    float alpha = gDraw.baseColor.a;
     if (pool) {
         float r = length(i.uv - 0.5) * 2.0 + (fbm(p * 1.6, 3) - 0.5) * 0.9;
         alpha *= smoothstep(1.0, 0.72, r);
         heat *= smoothstep(1.02, 0.6, r); // the rim cools first
-        if (alpha < 0.004) {
+        if (kBlendMode != 0 && alpha < 0.004) { // opaque: a discard would cost it early depth
             discard;
         }
     }
@@ -497,10 +566,11 @@ float mistShape(float2 uv, float seed, float t)
 [shader("fragment")]
 float4 fragmentMain(VsOut i) : SV_Target
 {
+    gDraw = uDraws[i.draw];
     float4 albedo = i.color;
-    uint mapFlags = uint(uPush.mapFlags + 0.5);
+    uint mapFlags = (uint(gDraw.mapFlags + 0.5) & kFlagMask) | kFlagSet;
     float time = uFrame.cameraPos.w;
-    float3 emissive = uPush.emissive.rgb;
+    float3 emissive = gDraw.emissive.rgb;
     if ((mapFlags & 128u) != 0u) {
         return float4(skyColor(normalize(i.worldPos - uFrame.cameraPos.xyz), 5), 1.0);
     }
@@ -511,7 +581,7 @@ float4 fragmentMain(VsOut i) : SV_Target
         albedo.a *= smoothstep(0.7, 2.6, length(uFrame.cameraPos.xyz - i.worldPos)); // no blobs on the lens
     }
     if ((mapFlags & 32u) != 0u) {
-        float2 f = flameShape(i.uv, uPush.emissive.w, time);
+        float2 f = flameShape(i.uv, gDraw.emissive.w, time);
         float3 hot = lerp(float3(1.0, 0.16, 0.02), float3(1.0, 0.72, 0.28), smoothstep(0.25, 0.95, f.y));
         albedo.rgb = 0.0;
         emissive = emissive * hot * lerp(0.45, 1.7, f.y);
@@ -520,17 +590,20 @@ float4 fragmentMain(VsOut i) : SV_Target
     if ((mapFlags & 64u) != 0u) {
         // Fades out as the camera nears it, so no card ever slices across the view.
         float dist = length(uFrame.cameraPos.xyz - i.worldPos);
-        albedo.a *= mistShape(i.uv, uPush.emissive.w, time) * smoothstep(1.5, 7.0, dist);
+        albedo.a *= mistShape(i.uv, gDraw.emissive.w, time) * smoothstep(1.5, 7.0, dist);
         emissive = 0.0;
-        if (albedo.a < 0.003) {
+        if (kBlendMode != 0 && albedo.a < 0.003) {
             discard;
         }
-        float3 mist = uFrame.fogColor.rgb * uPush.baseColor.rgb;
-        for (int li = 0; li < min(int(uFrame.ambientColor.w), kMaxPointLights); ++li) { // fire warms it
-            PointLight pl = uFrame.pointLights[li];
-            float d = length(pl.posRadius.xyz - i.worldPos);
-            float window = saturate(1.0 - d / pl.posRadius.w);
-            mist += pl.colorIntensity.rgb * pl.colorIntensity.w * window * window * 0.02;
+        float3 mist = uFrame.fogColor.rgb * gDraw.baseColor.rgb;
+        uint2 mask = lightMask(i);
+        for (uint word = 0; word < 2; ++word) { // fire warms it
+            for (uint bits = mask[word]; bits != 0u; bits &= bits - 1u) {
+                PointLight pl = uFrame.pointLights[word * 32u + firstbitlow(bits)];
+                float d = length(pl.posRadius.xyz - i.worldPos);
+                float window = saturate(1.0 - d / pl.posRadius.w);
+                mist += pl.colorIntensity.rgb * pl.colorIntensity.w * window * window * 0.02;
+            }
         }
         return float4(lerp(mist, mistColor(i.worldPos, fogFactor(i.worldPos)), fogFactor(i.worldPos)), albedo.a);
     }
@@ -543,11 +616,11 @@ float4 fragmentMain(VsOut i) : SV_Target
     // rim.w blends towards an edge-only (fresnel) glow, e.g. shells and auras.
     if (kBlendMode == 2) {
         float3 glow = albedo.rgb + emissive;
-        if (uPush.rim.w > 0.0) {
+        if (gDraw.rim.w > 0.0) {
             float3 Ng = normalize(i.normal);
             float3 Vg = normalize(uFrame.cameraPos.xyz - i.worldPos);
             float edge = pow(1.0 - saturate(abs(dot(Ng, Vg))), 2.5) * 2.0;
-            glow *= lerp(1.0, edge, saturate(uPush.rim.w));
+            glow *= lerp(1.0, edge, saturate(gDraw.rim.w));
         }
         return float4(glow * (1.0 - fog), albedo.a);
     }
@@ -555,8 +628,8 @@ float4 fragmentMain(VsOut i) : SV_Target
     // glTF ORM: occlusion, roughness, metallic, each multiplying the factor (default texture is
     // white -> no change).
     float3 orm = uOrm.Sample(i.uv).rgb;
-    float metallic = uPush.metallic * orm.b;
-    float roughness = uPush.roughness * orm.g;
+    float metallic = gDraw.metallic * orm.b;
+    float roughness = gDraw.roughness * orm.g;
     float ao = orm.r;
 
     float3 N = normalize(i.normal);
@@ -569,7 +642,7 @@ float4 fragmentMain(VsOut i) : SV_Target
     if ((mapFlags & 8u) != 0u) {
         float3 Ng = normalize(i.normal);
         float3 surface = shadeSurface(i, albedo.rgb, orm, N, Ng, true);
-        surface += emissive + uEmissive.Sample(i.uv).rgb * uPush.emissiveMapScale;
+        surface += emissive + uEmissive.Sample(i.uv).rgb * gDraw.emissiveMapScale;
         return float4(lerp(surface, mistColor(i.worldPos, fog), fog), 1.0);
     }
     if ((mapFlags & 3072u) != 0u) {
@@ -617,32 +690,34 @@ float4 fragmentMain(VsOut i) : SV_Target
 
     // Point lights: smooth windowed inverse-square.
     float3 points = 0.0;
-    int count = min(int(uFrame.ambientColor.w), kMaxPointLights);
-    for (int li = 0; li < count; ++li) {
-        PointLight pl = uFrame.pointLights[li];
-        float3 toL = pl.posRadius.xyz - i.worldPos;
-        float d2 = dot(toL, toL);
-        float range = pl.posRadius.w;
-        if (d2 >= range * range) {
-            continue;
+    uint2 mask = lightMask(i);
+    for (uint word = 0; word < 2; ++word) {
+        for (uint bits = mask[word]; bits != 0u; bits &= bits - 1u) {
+            PointLight pl = uFrame.pointLights[word * 32u + firstbitlow(bits)];
+            float3 toL = pl.posRadius.xyz - i.worldPos;
+            float d2 = dot(toL, toL);
+            float range = pl.posRadius.w;
+            if (d2 >= range * range) {
+                continue;
+            }
+            float d = sqrt(d2);
+            float3 Lp = toL / max(d, 1e-4);
+            float window = saturate(1.0 - pow(d / range, 4.0));
+            float atten = window * window / (d2 + 1.0);
+            float3 radiance = pl.colorIntensity.rgb * pl.colorIntensity.w * atten;
+            float nl = saturate((dot(N, Lp) + wrap) / (1.0 + wrap));
+            float3 Hp = normalize(Lp + V);
+            float sp = pow(max(dot(N, Hp), 0.0), specPower) * specScale;
+            points += radiance * (nl * albedo.rgb + sp);
         }
-        float d = sqrt(d2);
-        float3 Lp = toL / max(d, 1e-4);
-        float window = saturate(1.0 - pow(d / range, 4.0));
-        float atten = window * window / (d2 + 1.0);
-        float3 radiance = pl.colorIntensity.rgb * pl.colorIntensity.w * atten;
-        float nl = saturate((dot(N, Lp) + wrap) / (1.0 + wrap));
-        float3 Hp = normalize(Lp + V);
-        float sp = pow(max(dot(N, Hp), 0.0), specPower) * specScale;
-        points += radiance * (nl * albedo.rgb + sp);
     }
 
     // Rim light keeps dark silhouettes readable against dark ground.
     float fresnel = pow(1.0 - saturate(dot(N, V)), 3.0);
-    float3 rim = uPush.rim.rgb * uPush.rim.w * fresnel;
+    float3 rim = gDraw.rim.rgb * gDraw.rim.w * fresnel;
 
     float3 lit = direct + ambient + points + rim;
-    lit += emissive + uEmissive.Sample(i.uv).rgb * uPush.emissiveMapScale;
+    lit += emissive + uEmissive.Sample(i.uv).rgb * gDraw.emissiveMapScale;
     if (water) {
         // No environment map: reflect a mist gradient (darker overhead, fog-bright at the
         // horizon) and the low sun as a glint. The ripples break both up so the surface reads.

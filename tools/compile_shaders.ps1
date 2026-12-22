@@ -22,13 +22,18 @@ $targets = @(
     @("mesh.slang", "vertex",   "shadowVertexMain", "shadow.vert.spv"),
     @("mesh.slang", "vertex",   "skinnedVertexMain", "skinned.vert.spv"),
     @("mesh.slang", "vertex",   "skinnedShadowVertexMain", "skinned_shadow.vert.spv"),
+    @("mesh.slang", "vertex",   "depthVertexMain", "depth.vert.spv"),
+    @("mesh.slang", "vertex",   "skinnedDepthVertexMain", "skinned_depth.vert.spv"),
     @("post.slang", "vertex",   "fullscreenMain",   "post.vert.spv"),
     @("post.slang", "fragment", "downsampleMain",   "bloom_down.frag.spv"),
     @("post.slang", "fragment", "upsampleMain",     "bloom_up.frag.spv"),
-    @("post.slang", "fragment", "compositeMain",    "composite.frag.spv")
+    @("post.slang", "fragment", "compositeMain",    "composite.frag.spv"),
+    @("post.slang", "fragment", "aoMain",           "ao.frag.spv"),
+    @("post.slang", "fragment", "aoBlurMain",       "ao_blur.frag.spv")
 )
 foreach ($t in $targets) {
-    & $slangc $t[0] -matrix-layout-column-major -target spirv -stage $t[1] -entry $t[2] -o $t[3]
+    $flags = if ($t[1] -eq "vertex") { @("-fp-mode", "precise") } else { @() } # see shaders/CMakeLists.txt
+    & $slangc $t[0] @flags -matrix-layout-column-major -target spirv -stage $t[1] -entry $t[2] -o $t[3]
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 }
 

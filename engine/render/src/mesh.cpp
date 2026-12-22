@@ -1,50 +1,148 @@
 #include "nu/render/mesh.hpp"
 
+#include <meshoptimizer.h>
+
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstring>
 #include <utility>
 
 namespace nu {
 
+namespace {
+
+/// Small enough to cull tightly, large enough that a chunk is worth a draw call.
+constexpr uint32_t kChunkTriangles = 4096;
+
+} // namespace
+
+std::vector<MeshChunk> splitIntoChunks(const std::vector<Vertex>& vertices, std::vector<uint32_t>& indices,
+                                       uint32_t maxTriangles) {
+    struct Triangle {
+        uint32_t index;
+        Vec3 center;
+    };
+    const auto count = static_cast<uint32_t>(indices.size() / 3);
+    std::vector<Triangle> tris(count);
+    for (uint32_t t = 0; t < count; ++t) {
+        const uint32_t* v = &indices[static_cast<size_t>(t) * 3];
+        tris[t] = {t, (vertices[v[0]].position + vertices[v[1]].position + vertices[v[2]].position) / 3.0f};
+    }
+
+    const std::vector<uint32_t> source = indices;
+    std::vector<MeshChunk> chunks;
+    // Halve along the longest side until each part is small enough.
+    const auto split = [&](const auto& self, uint32_t first, uint32_t last) -> void {
+        const auto begin = tris.begin() + first;
+        const auto end = tris.begin() + last;
+        if (last - first > maxTriangles) {
+            Bounds centers;
+            for (auto it = begin; it != end; ++it) {
+                centers.add(it->center);
+            }
+            const Vec3 size = centers.max - centers.min;
+            const int axis = size.x >= size.y && size.x >= size.z ? 0 : size.y >= size.z ? 1 : 2;
+            const uint32_t middle = first + (last - first) / 2;
+            std::nth_element(begin, tris.begin() + middle, end, [axis](const Triangle& a, const Triangle& b) {
+                return std::pair{a.center[axis], a.index} < std::pair{b.center[axis], b.index};
+            });
+            self(self, first, middle);
+            self(self, middle, last);
+            return;
+        }
+        std::sort(begin, end, [](const Triangle& a, const Triangle& b) { return a.index < b.index; });
+        MeshChunk chunk{first * 3, (last - first) * 3, {}};
+        for (uint32_t t = first; t < last; ++t) {
+            for (uint32_t k = 0; k < 3; ++k) {
+                const uint32_t v = source[static_cast<size_t>(tris[t].index) * 3 + k];
+                indices[static_cast<size_t>(t) * 3 + k] = v;
+                chunk.bounds.add(vertices[v].position);
+            }
+        }
+        chunks.push_back(chunk);
+    };
+    if (count > 0) {
+        split(split, 0, count);
+    }
+    return chunks;
+}
+
+std::vector<Bounds> jointBounds(const std::vector<Vertex>& vertices, const std::vector<VertexSkin>& skin) {
+    std::vector<Bounds> result;
+    for (size_t v = 0; v < std::min(vertices.size(), skin.size()); ++v) {
+        for (int k = 0; k < 4; ++k) {
+            const uint16_t joint = skin[v].joints[k];
+            if (skin[v].weights[k] <= 0.0f) {
+                continue;
+            }
+            if (joint >= result.size()) {
+                result.resize(static_cast<size_t>(joint) + 1);
+            }
+            result[joint].add(vertices[v].position);
+        }
+    }
+    return result;
+}
+
 GpuMesh MeshFactory::create(const std::vector<Vertex>& vertices, const std::vector<uint32_t>& indices) {
-    GpuMesh mesh{};
-    mesh.vertexCount = static_cast<uint32_t>(vertices.size());
-    mesh.indexCount = static_cast<uint32_t>(indices.size());
-
-    const VkDeviceSize vSize = sizeof(Vertex) * vertices.size();
-    const VkDeviceSize iSize = sizeof(uint32_t) * indices.size();
-
-    mesh.vertexBuffer = device_->createBuffer(vSize,
-                                              VK_BUFFER_USAGE_VERTEX_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT,
-                                              VMA_MEMORY_USAGE_AUTO,
-                                              VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT |
-                                                  VMA_ALLOCATION_CREATE_MAPPED_BIT);
-    std::memcpy(mesh.vertexBuffer.info.pMappedData, vertices.data(), static_cast<size_t>(vSize));
-
-    mesh.indexBuffer = device_->createBuffer(iSize,
-                                             VK_BUFFER_USAGE_INDEX_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT,
-                                             VMA_MEMORY_USAGE_AUTO,
-                                             VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT |
-                                                 VMA_ALLOCATION_CREATE_MAPPED_BIT);
-    std::memcpy(mesh.indexBuffer.info.pMappedData, indices.data(), static_cast<size_t>(iSize));
-
-    return mesh;
+    std::vector<uint32_t> ordered = indices;
+    std::vector<MeshChunk> chunks = splitIntoChunks(vertices, ordered, kChunkTriangles);
+    return upload(vertices, ordered, {}, std::move(chunks));
 }
 
 GpuMesh MeshFactory::createSkinned(const std::vector<Vertex>& vertices, const std::vector<VertexSkin>& skin,
                                    const std::vector<uint32_t>& indices) {
-    GpuMesh mesh = create(vertices, indices);
-    if (skin.size() != vertices.size() || skin.empty()) {
-        return mesh; // malformed skin data: draw it static rather than read past the stream
+    // Malformed skin data: draw it static rather than read past the stream.
+    const bool valid = skin.size() == vertices.size();
+    return upload(vertices, indices, valid ? skin : std::vector<VertexSkin>{},
+                  {{0, static_cast<uint32_t>(indices.size()), {}}});
+}
+
+AllocatedBuffer MeshFactory::uploadBuffer(const void* data, size_t bytes, VkBufferUsageFlags usage) {
+    AllocatedBuffer buffer = device_->createBuffer(bytes, usage | VK_BUFFER_USAGE_TRANSFER_DST_BIT,
+                                                   VMA_MEMORY_USAGE_AUTO,
+                                                   VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT |
+                                                       VMA_ALLOCATION_CREATE_MAPPED_BIT);
+    std::memcpy(buffer.info.pMappedData, data, bytes);
+    return buffer;
+}
+
+GpuMesh MeshFactory::upload(const std::vector<Vertex>& vertices, const std::vector<uint32_t>& indices,
+                            const std::vector<VertexSkin>& skin, std::vector<MeshChunk> chunks) {
+    GpuMesh mesh{};
+    mesh.id = nextId_++;
+    mesh.vertexCount = static_cast<uint32_t>(vertices.size());
+    mesh.indexCount = static_cast<uint32_t>(indices.size());
+    std::vector<Vec3> positions;
+    positions.reserve(vertices.size());
+    for (const Vertex& v : vertices) {
+        mesh.bounds.add(v.position);
+        positions.push_back(v.position);
     }
-    const VkDeviceSize sSize = sizeof(VertexSkin) * skin.size();
-    mesh.skinBuffer = device_->createBuffer(sSize,
-                                            VK_BUFFER_USAGE_VERTEX_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT,
-                                            VMA_MEMORY_USAGE_AUTO,
-                                            VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT |
-                                                VMA_ALLOCATION_CREATE_MAPPED_BIT);
-    std::memcpy(mesh.skinBuffer.info.pMappedData, skin.data(), static_cast<size_t>(sSize));
+    mesh.chunks = std::move(chunks);
+    if (!skin.empty()) {
+        mesh.jointBounds = nu::jointBounds(vertices, skin);
+        mesh.chunks.front().bounds = mesh.bounds;
+        mesh.skinBuffer = uploadBuffer(skin.data(), sizeof(VertexSkin) * skin.size(), VK_BUFFER_USAGE_VERTEX_BUFFER_BIT);
+    }
+
+    // Depth passes don't care about the order of triangles, so theirs are sorted for the vertex cache.
+    std::vector<uint32_t> depthIndices(indices.size());
+    const std::array<meshopt_Stream, 2> streams{{{positions.data(), sizeof(Vec3), sizeof(Vec3)},
+                                                 {skin.data(), sizeof(VertexSkin), sizeof(VertexSkin)}}};
+    meshopt_generateShadowIndexBufferMulti(depthIndices.data(), indices.data(), indices.size(), vertices.size(),
+                                           streams.data(), skin.empty() ? 1 : 2);
+    for (const MeshChunk& chunk : mesh.chunks) {
+        uint32_t* first = depthIndices.data() + chunk.firstIndex;
+        meshopt_optimizeVertexCache(first, first, chunk.indexCount, vertices.size());
+    }
+
+    mesh.vertexBuffer = uploadBuffer(vertices.data(), sizeof(Vertex) * vertices.size(), VK_BUFFER_USAGE_VERTEX_BUFFER_BIT);
+    mesh.indexBuffer = uploadBuffer(indices.data(), sizeof(uint32_t) * indices.size(), VK_BUFFER_USAGE_INDEX_BUFFER_BIT);
+    mesh.positionBuffer = uploadBuffer(positions.data(), sizeof(Vec3) * positions.size(), VK_BUFFER_USAGE_VERTEX_BUFFER_BIT);
+    mesh.depthIndexBuffer = uploadBuffer(depthIndices.data(), sizeof(uint32_t) * depthIndices.size(),
+                                         VK_BUFFER_USAGE_INDEX_BUFFER_BIT);
     return mesh;
 }
 
@@ -52,6 +150,8 @@ void MeshFactory::destroy(GpuMesh& mesh) {
     device_->retireBuffer(mesh.vertexBuffer, framesInFlight_);
     device_->retireBuffer(mesh.indexBuffer, framesInFlight_);
     device_->retireBuffer(mesh.skinBuffer, framesInFlight_);
+    device_->retireBuffer(mesh.positionBuffer, framesInFlight_);
+    device_->retireBuffer(mesh.depthIndexBuffer, framesInFlight_);
     mesh = {};
 }
 

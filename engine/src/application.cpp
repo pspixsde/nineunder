@@ -47,6 +47,9 @@ void Application::initSystems() {
     renderer_ = std::make_unique<Renderer>();
     renderer_->init(window_->sdlWindow(), static_cast<uint32_t>(window_->width()),
                     static_cast<uint32_t>(window_->height()), argValue("--vsync") != "0");
+    if (auto names = argValue("--render-off"); names && !renderer_->toggles().disable(*names)) {
+        NU_LOG_WARN("--render-off: unknown name in '{}'", *names);
+    }
 
     imgui_ = std::make_unique<ImGuiLayer>();
     imgui_->init(window_->sdlWindow(), *renderer_);

@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <chrono>
 #include <cmath>
 #include <cstring>
@@ -88,19 +89,39 @@ struct PostPush {
     Vec4 p3{0.0f};
 };
 
-struct MeshPush {
-    Mat4 model;
-    MaterialGpu material;
-};
-static_assert(sizeof(MeshPush) == 128, "Mesh push constants must fit the guaranteed 128 bytes");
+/// Written by the CPU every frame, read by the GPU.
+constexpr VmaAllocationCreateFlags kDynamicBuffer =
+    VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT | VMA_ALLOCATION_CREATE_MAPPED_BIT;
 
-constexpr VkShaderStageFlags kMeshPushStages = VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT;
+constexpr uint32_t kFirstDrawCapacity = 4096;
 
 [[nodiscard]] float msSince(std::chrono::steady_clock::time_point start) {
     return std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - start).count();
 }
 
 } // namespace
+
+bool RenderToggles::disable(std::string_view names) {
+    const std::array<std::pair<std::string_view, bool*>, 6> all{{{"cull", &cull},
+                                                                 {"batch", &batch},
+                                                                 {"lights", &lights},
+                                                                 {"shaders", &shaders},
+                                                                 {"shadowcache", &shadowCache},
+                                                                 {"prepass", &prepass}}};
+    bool known = true;
+    while (!names.empty()) {
+        const size_t comma = names.find(',');
+        const std::string_view name = names.substr(0, comma);
+        names = comma == std::string_view::npos ? std::string_view{} : names.substr(comma + 1);
+        const auto it = std::find_if(all.begin(), all.end(), [&](const auto& t) { return t.first == name; });
+        if (it != all.end()) {
+            *it->second = false;
+        } else {
+            known = false;
+        }
+    }
+    return known;
+}
 
 Renderer::~Renderer() {
     shutdown();
@@ -227,8 +248,8 @@ void Renderer::createFrameResources() {
     vkAllocateCommandBuffers(device_.device(), &alloc, cmds.data());
 
     // binding 0: frame UBO, binding 1: directional shadow map (comparison sampler),
-    // binding 2: joint palette for skinned draws (storage buffer).
-    std::array<VkDescriptorSetLayoutBinding, 3> bindings{};
+    // binding 2: joint palette for skinned draws, 3: draw data per instance, 4: light masks (storage buffers).
+    std::array<VkDescriptorSetLayoutBinding, 5> bindings{};
     bindings[0].binding = 0;
     bindings[0].descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
     bindings[0].descriptorCount = 1;
@@ -241,6 +262,12 @@ void Renderer::createFrameResources() {
     bindings[2].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
     bindings[2].descriptorCount = 1;
     bindings[2].stageFlags = VK_SHADER_STAGE_VERTEX_BIT;
+    bindings[3] = bindings[2];
+    bindings[3].binding = 3;
+    bindings[3].stageFlags = VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT;
+    bindings[4] = bindings[2];
+    bindings[4].binding = 4;
+    bindings[4].stageFlags = VK_SHADER_STAGE_FRAGMENT_BIT;
 
     VkDescriptorSetLayoutCreateInfo layoutInfo{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO};
     layoutInfo.bindingCount = static_cast<uint32_t>(bindings.size());
@@ -250,7 +277,7 @@ void Renderer::createFrameResources() {
     std::array<VkDescriptorPoolSize, 3> poolSizes = {{
         {VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, kFramesInFlight},
         {VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, kFramesInFlight},
-        {VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, kFramesInFlight},
+        {VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 3 * kFramesInFlight},
     }};
     VkDescriptorPoolCreateInfo poolInfo{VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO};
     poolInfo.maxSets = kFramesInFlight;
@@ -273,8 +300,14 @@ void Renderer::createFrameResources() {
                                  VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT |
                                      VMA_ALLOCATION_CREATE_MAPPED_BIT);
         frames_[i].jointBuffer = device_.createBuffer(
-            sizeof(Mat4) * kMaxSkinJoints, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, VMA_MEMORY_USAGE_AUTO,
-            VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT | VMA_ALLOCATION_CREATE_MAPPED_BIT);
+            sizeof(Mat4) * kMaxSkinJoints, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, VMA_MEMORY_USAGE_AUTO, kDynamicBuffer);
+        frames_[i].drawCapacity = kFirstDrawCapacity;
+        frames_[i].drawBuffer = device_.createBuffer(sizeof(DrawData) * kFirstDrawCapacity,
+                                                     VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, VMA_MEMORY_USAGE_AUTO,
+                                                     kDynamicBuffer);
+        frames_[i].lightBuffer = device_.createBuffer(sizeof(LightClusters::Mask) * LightClusters::kCount,
+                                                      VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, VMA_MEMORY_USAGE_AUTO,
+                                                      kDynamicBuffer);
     }
 
     std::array<VkDescriptorSetLayout, kFramesInFlight> layouts{};
@@ -286,31 +319,22 @@ void Renderer::createFrameResources() {
     vkAllocateDescriptorSets(device_.device(), &setAlloc, frameSets_.data());
 
     for (int i = 0; i < kFramesInFlight; ++i) {
-        VkDescriptorBufferInfo bufferInfo{};
-        bufferInfo.buffer = frames_[i].frameUbo.buffer;
-        bufferInfo.offset = 0;
-        bufferInfo.range = sizeof(FrameConstants);
-
-        VkDescriptorBufferInfo jointInfo{};
-        jointInfo.buffer = frames_[i].jointBuffer.buffer;
-        jointInfo.offset = 0;
-        jointInfo.range = VK_WHOLE_SIZE;
-
-        std::array<VkWriteDescriptorSet, 2> writes{};
-        writes[0] = {VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET};
-        writes[0].dstSet = frameSets_[static_cast<size_t>(i)];
-        writes[0].dstBinding = 0;
-        writes[0].descriptorCount = 1;
-        writes[0].descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
-        writes[0].pBufferInfo = &bufferInfo;
-        writes[1] = {VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET};
-        writes[1].dstSet = frameSets_[static_cast<size_t>(i)];
-        writes[1].dstBinding = 2;
-        writes[1].descriptorCount = 1;
-        writes[1].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
-        writes[1].pBufferInfo = &jointInfo;
-        vkUpdateDescriptorSets(device_.device(), static_cast<uint32_t>(writes.size()), writes.data(), 0, nullptr);
+        writeFrameBuffer(i, 0, VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, frames_[i].frameUbo);
+        writeFrameBuffer(i, 2, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, frames_[i].jointBuffer);
+        writeFrameBuffer(i, 3, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, frames_[i].drawBuffer);
+        writeFrameBuffer(i, 4, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, frames_[i].lightBuffer);
     }
+}
+
+void Renderer::writeFrameBuffer(int frame, uint32_t binding, VkDescriptorType type, const AllocatedBuffer& buffer) {
+    const VkDescriptorBufferInfo info{buffer.buffer, 0, VK_WHOLE_SIZE};
+    VkWriteDescriptorSet write{VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET};
+    write.dstSet = frameSets_[static_cast<size_t>(frame)];
+    write.dstBinding = binding;
+    write.descriptorCount = 1;
+    write.descriptorType = type;
+    write.pBufferInfo = &info;
+    vkUpdateDescriptorSets(device_.device(), 1, &write, 0, nullptr);
 }
 
 void Renderer::destroyFrameResources() {
@@ -323,6 +347,8 @@ void Renderer::destroyFrameResources() {
         }
         device_.destroyBuffer(frame.frameUbo);
         device_.destroyBuffer(frame.jointBuffer);
+        device_.destroyBuffer(frame.drawBuffer);
+        device_.destroyBuffer(frame.lightBuffer);
         frame = {};
     }
     if (descriptorPool_) {
@@ -469,8 +495,14 @@ VkDescriptorSet Renderer::createMaterialSet(VkImageView baseColor, VkImageView n
 
 void Renderer::createShadowResources() {
     shadowImage_ = device_.createImage({kShadowMapSize, kShadowMapSize, 1}, VK_FORMAT_D32_SFLOAT,
-                                       VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT,
+                                       VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT |
+                                           VK_IMAGE_USAGE_TRANSFER_DST_BIT,
                                        VK_IMAGE_ASPECT_DEPTH_BIT);
+    staticShadowImage_ = device_.createImage({kShadowMapSize, kShadowMapSize, 1}, VK_FORMAT_D32_SFLOAT,
+                                             VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT |
+                                                 VK_IMAGE_USAGE_TRANSFER_SRC_BIT,
+                                             VK_IMAGE_ASPECT_DEPTH_BIT);
+    staticShadowKey_.reset();
 
     VkSamplerCreateInfo samplerInfo{VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO};
     samplerInfo.magFilter = VK_FILTER_LINEAR;
@@ -502,6 +534,7 @@ void Renderer::destroyShadowResources() {
         shadowSampler_ = VK_NULL_HANDLE;
     }
     device_.destroyImage(shadowImage_);
+    device_.destroyImage(staticShadowImage_);
 }
 
 void Renderer::createPostResources() {
@@ -629,6 +662,8 @@ bool Renderer::ensureShaders() {
     shadowVertModule_ = load("shadow.vert.spv");
     skinnedVertModule_ = load("skinned.vert.spv");
     skinnedShadowVertModule_ = load("skinned_shadow.vert.spv");
+    depthVertModule_ = load("depth.vert.spv");
+    skinnedDepthVertModule_ = load("skinned_depth.vert.spv");
     postVertModule_ = load("post.vert.spv");
     bloomDownModule_ = load("bloom_down.frag.spv");
     bloomUpModule_ = load("bloom_up.frag.spv");
@@ -636,7 +671,7 @@ bool Renderer::ensureShaders() {
     aoModule_ = load("ao.frag.spv");
     aoBlurModule_ = load("ao_blur.frag.spv");
     return vertModule_ && fragModule_ && shadowVertModule_ && skinnedVertModule_ && skinnedShadowVertModule_ &&
-           postVertModule_ && bloomDownModule_ && bloomUpModule_ && compositeModule_ && aoModule_ && aoBlurModule_;
+           depthVertModule_ && skinnedDepthVertModule_ && postVertModule_ && bloomDownModule_ && bloomUpModule_ && compositeModule_ && aoModule_ && aoBlurModule_;
 }
 
 namespace {
@@ -661,6 +696,7 @@ struct MeshVertexInput {
     /// `positionOnly`: depth-only passes read location 0 (+ the skin stream when skinned).
     explicit MeshVertexInput(bool skinned, bool positionOnly = false) {
         if (positionOnly) {
+            bindings[0].stride = sizeof(Vec3); // GpuMesh::positionBuffer
             attrs[1] = attrs[5];
             attrs[2] = attrs[6];
         }
@@ -683,7 +719,8 @@ struct PipelineBase {
     VkPipelineDepthStencilStateCreateInfo depth{VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO};
     VkPipelineColorBlendAttachmentState blendAttachment{};
     VkPipelineColorBlendStateCreateInfo blend{VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO};
-    std::array<VkDynamicState, 2> dynamicStates{VK_DYNAMIC_STATE_VIEWPORT, VK_DYNAMIC_STATE_SCISSOR};
+    std::array<VkDynamicState, 4> dynamicStates{VK_DYNAMIC_STATE_VIEWPORT, VK_DYNAMIC_STATE_SCISSOR,
+                                                VK_DYNAMIC_STATE_DEPTH_COMPARE_OP, VK_DYNAMIC_STATE_DEPTH_WRITE_ENABLE};
     VkPipelineDynamicStateCreateInfo dynamic{VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO};
     VkPipelineRenderingCreateInfo rendering{VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO};
     VkFormat colorFormat = VK_FORMAT_UNDEFINED;
@@ -701,11 +738,13 @@ struct PipelineBase {
             VK_COLOR_COMPONENT_R_BIT | VK_COLOR_COMPONENT_G_BIT | VK_COLOR_COMPONENT_B_BIT | VK_COLOR_COMPONENT_A_BIT;
         blend.attachmentCount = 1;
         blend.pAttachments = &blendAttachment;
-        dynamic.dynamicStateCount = static_cast<uint32_t>(dynamicStates.size());
+        dynamic.dynamicStateCount = 2;
         dynamic.pDynamicStates = dynamicStates.data();
     }
     PipelineBase(const PipelineBase&) = delete;
     PipelineBase& operator=(const PipelineBase&) = delete;
+
+    void addDepthDynamicState() { dynamic.dynamicStateCount = static_cast<uint32_t>(dynamicStates.size()); }
 
     void setColorFormat(VkFormat format) {
         colorFormat = format;
@@ -753,10 +792,29 @@ VkPipeline buildPipeline(VkDevice device, const VkGraphicsPipelineCreateInfo& in
 
 } // namespace
 
-VkPipeline Renderer::createMeshPipeline(BlendMode mode, bool skinned) {
-    const int32_t modeValue = static_cast<int32_t>(mode);
-    VkSpecializationMapEntry entry{0, 0, sizeof(int32_t)};
-    VkSpecializationInfo spec{1, &entry, sizeof(int32_t), &modeValue};
+VkPipeline Renderer::createMeshPipeline(BlendMode mode, ShaderClass shader, bool skinned) {
+    // kBlendMode, kFlagMask, kFlagSet in shaders/mesh.slang.
+    struct Constants {
+        int32_t blend;
+        uint32_t flagMask;
+        uint32_t flagSet;
+    } constants{static_cast<int32_t>(mode), 0xFFFFFFFFu, 0u};
+    constexpr auto kTextures = static_cast<uint32_t>(kMapBaseColor) | static_cast<uint32_t>(kMapNormal);
+    switch (shader) {
+    case ShaderClass::Plain: constants.flagMask = kTextures; break;
+    case ShaderClass::Surface: constants = {constants.blend, kTextures, static_cast<uint32_t>(kMapSurface)}; break;
+    case ShaderClass::Molten: constants = {constants.blend, kTextures, static_cast<uint32_t>(kMapMolten)}; break;
+    case ShaderClass::Sky: constants = {constants.blend, 0u, static_cast<uint32_t>(kMapSky)}; break;
+    case ShaderClass::Mist: constants = {constants.blend, 0u, static_cast<uint32_t>(kMapMist)}; break;
+    case ShaderClass::Any:
+    case ShaderClass::Count: break;
+    }
+    const std::array<VkSpecializationMapEntry, 3> entries{{
+        {0, offsetof(Constants, blend), sizeof(int32_t)},
+        {1, offsetof(Constants, flagMask), sizeof(uint32_t)},
+        {2, offsetof(Constants, flagSet), sizeof(uint32_t)},
+    }};
+    VkSpecializationInfo spec{static_cast<uint32_t>(entries.size()), entries.data(), sizeof(constants), &constants};
     const std::array<VkPipelineShaderStageCreateInfo, 2> stages = {
         shaderStage(VK_SHADER_STAGE_VERTEX_BIT, skinned ? skinnedVertModule_ : vertModule_),
         shaderStage(VK_SHADER_STAGE_FRAGMENT_BIT, fragModule_, &spec),
@@ -769,6 +827,7 @@ VkPipeline Renderer::createMeshPipeline(BlendMode mode, bool skinned) {
     base.depth.depthTestEnable = VK_TRUE;
     base.depth.depthCompareOp = VK_COMPARE_OP_LESS;
     base.depth.depthWriteEnable = mode == BlendMode::Opaque ? VK_TRUE : VK_FALSE;
+    base.addDepthDynamicState(); // depends on whether a depth pre-pass ran
 
     auto& b = base.blendAttachment;
     if (mode == BlendMode::Alpha) {
@@ -790,6 +849,21 @@ VkPipeline Renderer::createMeshPipeline(BlendMode mode, bool skinned) {
     }
     return buildPipeline(device_.device(), base.info(stages.data(), 2, &vertexInput.state, pipelineLayout_),
                          "mesh");
+}
+
+VkPipeline Renderer::createDepthPipeline(bool skinned) {
+    const VkPipelineShaderStageCreateInfo stage =
+        shaderStage(VK_SHADER_STAGE_VERTEX_BIT, skinned ? skinnedDepthVertModule_ : depthVertModule_);
+    MeshVertexInput vertexInput(skinned, true);
+    PipelineBase base;
+    base.rendering.depthAttachmentFormat = depthImage_.format;
+    base.setColorFormat(kHdrFormat); // same render pass as the colour draws
+    base.blendAttachment.colorWriteMask = 0;
+    base.msaa.rasterizationSamples = sceneSamples_;
+    base.depth.depthTestEnable = VK_TRUE;
+    base.depth.depthWriteEnable = VK_TRUE;
+    base.depth.depthCompareOp = VK_COMPARE_OP_LESS;
+    return buildPipeline(device_.device(), base.info(&stage, 1, &vertexInput.state, pipelineLayout_), "depth");
 }
 
 VkPipeline Renderer::createShadowPipeline(bool skinned) {
@@ -832,23 +906,28 @@ VkPipeline Renderer::createFullscreenPipeline(VkShaderModule frag, VkFormat form
 }
 
 void Renderer::createPipelines() {
-    VkPushConstantRange push{kMeshPushStages, 0, sizeof(MeshPush)};
     std::array<VkDescriptorSetLayout, 2> setLayouts = {frameSetLayout_, materialSetLayout_};
     VkPipelineLayoutCreateInfo layoutInfo{VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO};
     layoutInfo.setLayoutCount = static_cast<uint32_t>(setLayouts.size());
     layoutInfo.pSetLayouts = setLayouts.data();
-    layoutInfo.pushConstantRangeCount = 1;
-    layoutInfo.pPushConstantRanges = &push;
     vkCreatePipelineLayout(device_.device(), &layoutInfo, nullptr, &pipelineLayout_);
 
-    pipeline_ = createMeshPipeline(BlendMode::Opaque);
-    alphaPipeline_ = createMeshPipeline(BlendMode::Alpha);
-    additivePipeline_ = createMeshPipeline(BlendMode::Additive);
-    shadowPipeline_ = createShadowPipeline();
-    skinnedPipeline_ = createMeshPipeline(BlendMode::Opaque, true);
-    skinnedAlphaPipeline_ = createMeshPipeline(BlendMode::Alpha, true);
-    skinnedAdditivePipeline_ = createMeshPipeline(BlendMode::Additive, true);
-    skinnedShadowPipeline_ = createShadowPipeline(true);
+    const auto make = [this](BlendMode blend, ShaderClass shader, bool skinned) {
+        meshPipelines_[static_cast<size_t>(blend)][static_cast<size_t>(shader)][skinned ? 1 : 0] =
+            createMeshPipeline(blend, shader, skinned);
+    };
+    for (const bool skinned : {false, true}) {
+        for (const BlendMode blend : {BlendMode::Opaque, BlendMode::Alpha, BlendMode::Additive}) {
+            make(blend, ShaderClass::Any, skinned);
+        }
+        for (const ShaderClass shader : {ShaderClass::Plain, ShaderClass::Surface, ShaderClass::Molten}) {
+            make(BlendMode::Opaque, shader, skinned);
+        }
+        depthPipelines_[skinned ? 1 : 0] = createDepthPipeline(skinned);
+        shadowPipelines_[skinned ? 1 : 0] = createShadowPipeline(skinned);
+    }
+    make(BlendMode::Opaque, ShaderClass::Sky, false);
+    make(BlendMode::Alpha, ShaderClass::Mist, false);
     bloomDownPipeline_ = createFullscreenPipeline(bloomDownModule_, kHdrFormat, false);
     bloomUpPipeline_ = createFullscreenPipeline(bloomUpModule_, kHdrFormat, true);
     compositePipeline_ = createFullscreenPipeline(compositeModule_, swapchain_.format(), false);
@@ -857,14 +936,22 @@ void Renderer::createPipelines() {
 }
 
 void Renderer::destroyPipelines() {
-    for (VkPipeline* pipeline : {&pipeline_, &alphaPipeline_, &additivePipeline_, &shadowPipeline_, &skinnedPipeline_,
-                                 &skinnedAlphaPipeline_, &skinnedAdditivePipeline_, &skinnedShadowPipeline_,
-                                 &bloomDownPipeline_, &bloomUpPipeline_, &compositePipeline_, &aoPipeline_,
-                                 &aoBlurPipeline_}) {
-        if (*pipeline) {
-            vkDestroyPipeline(device_.device(), *pipeline, nullptr);
-            *pipeline = VK_NULL_HANDLE;
+    const auto destroy = [this](VkPipeline& pipeline) {
+        if (pipeline) {
+            vkDestroyPipeline(device_.device(), pipeline, nullptr);
+            pipeline = VK_NULL_HANDLE;
         }
+    };
+    for (auto& byShader : meshPipelines_) {
+        for (auto& bySkin : byShader) {
+            std::for_each(bySkin.begin(), bySkin.end(), destroy);
+        }
+    }
+    std::for_each(depthPipelines_.begin(), depthPipelines_.end(), destroy);
+    std::for_each(shadowPipelines_.begin(), shadowPipelines_.end(), destroy);
+    for (VkPipeline* pipeline :
+         {&bloomDownPipeline_, &bloomUpPipeline_, &compositePipeline_, &aoPipeline_, &aoBlurPipeline_}) {
+        destroy(*pipeline);
     }
     if (pipelineLayout_) {
         vkDestroyPipelineLayout(device_.device(), pipelineLayout_, nullptr);
@@ -947,26 +1034,34 @@ void Renderer::drawScene(const Camera& camera, const RenderScene& scene) {
     constants.lightColor = Vec4{scene.lightColor, scene.lightWrap};
     constants.fogColor = Vec4{scene.fogColor, scene.fogDensity};
     constants.fogParams = Vec4{scene.fogHeightDensity, scene.fogHeightFalloff, scene.fogBaseHeight, scene.fogMax};
-    const size_t lightCount = std::min(scene.pointLights.size(), static_cast<size_t>(kMaxPointLights));
-    constants.ambientColor = Vec4{scene.ambientColor, static_cast<float>(lightCount)};
+    constants.ambientColor = Vec4{scene.ambientColor, static_cast<float>(uploadLights(camera, scene, constants))};
     constants.ambientGround = Vec4{scene.ambientGroundColor, 0.0f};
     constants.shadowParams = Vec4{1.0f / static_cast<float>(kShadowMapSize), scene.shadow.depthBias,
                                   scene.shadow.normalOffset, 0.0f};
     constants.fillDir = Vec4{glm::normalize(scene.fillDir), 0.0f};
     constants.fillColor = Vec4{scene.fillColor, 0.0f};
     constants.skyGlow = Vec4{scene.skyGlow, scene.skyClouds};
-    for (size_t i = 0; i < lightCount; ++i) {
-        const PointLight& light = scene.pointLights[i];
-        constants.pointLights[i].posRadius = Vec4{light.position, std::max(light.radius, 0.01f)};
-        constants.pointLights[i].colorIntensity = Vec4{light.color, light.intensity};
-    }
     std::memcpy(frame.frameUbo.info.pMappedData, &constants, sizeof(constants));
     uploadSkinPalettes(scene);
 
+    DrawList::View view;
+    view.viewProj = constants.viewProj;
+    view.eye = camera.position();
+    view.lightViewProj = constants.lightViewProj;
+    view.shadowMapSize = kShadowMapSize;
+    view.cull = toggles_.cull;
+    view.batch = toggles_.batch;
+    view.specialize = toggles_.shaders;
+    view.prepass = toggles_.prepass;
+    drawList_.build(scene, skinOffsets_, view);
+    uploadDraws();
+
     stats_.drawItems = static_cast<uint32_t>(scene.draws.size());
-    recordShadowPass(frame.cmd, scene);
+    vkCmdBindDescriptorSets(frame.cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipelineLayout_, 0, 1,
+                            &frameSets_[frameIndex_], 0, nullptr);
+    recordShadowPass(frame.cmd);
     profiler_.mark(frame.cmd, GpuPass::Shadow);
-    recordMainPass(frame.cmd, camera, scene);
+    recordMainPass(frame.cmd, scene);
     profiler_.mark(frame.cmd, GpuPass::Blended);
     recordAo(frame.cmd, camera, scene);
     profiler_.mark(frame.cmd, GpuPass::Ao);
@@ -1009,22 +1104,104 @@ void Renderer::uploadSkinPalettes(const RenderScene& scene) {
     }
 }
 
-int32_t Renderer::skinOffset(const RenderScene& scene, const DrawItem& item) const {
-    const auto index = static_cast<size_t>(&item - scene.draws.data());
-    return index < skinOffsets_.size() ? skinOffsets_[index] : -1;
+void Renderer::uploadDraws() {
+    FrameData& frame = frames_[frameIndex_];
+    const std::vector<DrawData>& data = drawList_.data();
+    if (data.size() > frame.drawCapacity) {
+        // Only this frame uses the buffer and set, and its fence has signalled.
+        device_.destroyBuffer(frame.drawBuffer);
+        frame.drawCapacity = std::bit_ceil(static_cast<uint32_t>(data.size()));
+        frame.drawBuffer = device_.createBuffer(sizeof(DrawData) * frame.drawCapacity,
+                                                VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, VMA_MEMORY_USAGE_AUTO,
+                                                kDynamicBuffer);
+        writeFrameBuffer(static_cast<int>(frameIndex_), 3, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, frame.drawBuffer);
+    }
+    std::memcpy(frame.drawBuffer.info.pMappedData, data.data(), sizeof(DrawData) * data.size());
 }
 
-void Renderer::recordShadowPass(VkCommandBuffer cmd, const RenderScene& scene) {
-    // Always run (even when disabled) so the map is cleared and in the sampled layout.
-    transitionImage(cmd, shadowImage_.image, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL,
-                    VK_IMAGE_ASPECT_DEPTH_BIT, VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT, 0,
-                    VK_PIPELINE_STAGE_2_EARLY_FRAGMENT_TESTS_BIT | VK_PIPELINE_STAGE_2_LATE_FRAGMENT_TESTS_BIT,
-                    VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT | VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_READ_BIT);
+uint32_t Renderer::uploadLights(const Camera& camera, const RenderScene& scene, FrameConstants& constants) {
+    const Frustum frustum(camera.viewProjection());
+    uint32_t count = 0;
+    for (const PointLight& light : scene.pointLights) {
+        const float radius = std::max(light.radius, 0.01f);
+        // A light out of view lights nothing in view, so it shouldn't take one of the slots.
+        if (count == kMaxPointLights ||
+            (toggles_.cull && !frustum.intersects({light.position - radius, light.position + radius}))) {
+            continue;
+        }
+        constants.pointLights[count].posRadius = Vec4{light.position, radius};
+        constants.pointLights[count].colorIntensity = Vec4{light.color, light.intensity};
+        ++count;
+    }
+    if (toggles_.lights) {
+        lightClusters_.build({constants.pointLights, count}, camera.view(), camera.projection());
+    } else {
+        lightClusters_.fill(count);
+    }
+    constants.clusterParams = LightClusters::params(static_cast<float>(hdrImage_.extent.width),
+                                                    static_cast<float>(hdrImage_.extent.height));
+    std::memcpy(frames_[frameIndex_].lightBuffer.info.pMappedData, lightClusters_.masks().data(),
+                sizeof(LightClusters::Mask) * lightClusters_.masks().size());
+    return count;
+}
 
+void Renderer::drawBatches(VkCommandBuffer cmd, const std::vector<DrawBatch>& batches, MeshPass pass) {
+    VkPipeline boundPipeline = VK_NULL_HANDLE;
+    VkDescriptorSet boundMaterial = VK_NULL_HANDLE;
+    const GpuMesh* boundMesh = nullptr;
+    for (const DrawBatch& batch : batches) {
+        const size_t skinned = batch.skinned ? 1 : 0;
+        const bool sky = batch.shader == ShaderClass::Sky;
+        const VkPipeline pipeline =
+            pass == MeshPass::Shadow  ? shadowPipelines_[skinned]
+            : pass == MeshPass::Depth ? depthPipelines_[skinned]
+                                      : meshPipelines_[static_cast<size_t>(batch.blend)]
+                                                      [static_cast<size_t>(batch.shader)][skinned];
+        if (pipeline != boundPipeline) {
+            vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline);
+            boundPipeline = pipeline;
+            if (pass == MeshPass::Color) {
+                const bool depthDone = toggles_.prepass && batch.blend == BlendMode::Opaque && !sky;
+                vkCmdSetDepthCompareOp(cmd, depthDone ? VK_COMPARE_OP_EQUAL : VK_COMPARE_OP_LESS);
+                vkCmdSetDepthWriteEnable(cmd, batch.blend == BlendMode::Opaque && !depthDone);
+            }
+        }
+        if (pass == MeshPass::Color) {
+            const VkDescriptorSet material = batch.materialSet ? batch.materialSet : defaultMaterialSet_;
+            if (material != boundMaterial) {
+                vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipelineLayout_, 1, 1, &material, 0,
+                                        nullptr);
+                boundMaterial = material;
+            }
+        }
+        if (batch.mesh != boundMesh) {
+            const bool color = pass == MeshPass::Color;
+            const std::array<VkBuffer, 2> buffers = {
+                color ? batch.mesh->vertexBuffer.buffer : batch.mesh->positionBuffer.buffer,
+                batch.mesh->skinBuffer.buffer};
+            const std::array<VkDeviceSize, 2> offsets = {0, 0};
+            vkCmdBindVertexBuffers(cmd, 0, batch.mesh->skinned() ? 2u : 1u, buffers.data(), offsets.data());
+            vkCmdBindIndexBuffer(cmd, color ? batch.mesh->indexBuffer.buffer : batch.mesh->depthIndexBuffer.buffer, 0,
+                                 VK_INDEX_TYPE_UINT32);
+            boundMesh = batch.mesh;
+        }
+        vkCmdDrawIndexed(cmd, batch.indexCount, batch.instanceCount, batch.firstIndex, 0, batch.firstInstance);
+        const uint64_t triangles = static_cast<uint64_t>(batch.indexCount / 3) * batch.instanceCount;
+        if (pass == MeshPass::Shadow) {
+            ++stats_.shadowDrawCalls;
+            stats_.shadowTriangles += triangles;
+        } else if (pass == MeshPass::Color) {
+            ++stats_.drawCalls;
+            stats_.triangles += triangles;
+        }
+    }
+}
+
+void Renderer::beginShadowRendering(VkCommandBuffer cmd, const AllocatedImage& target, VkAttachmentLoadOp load) {
     VkRenderingAttachmentInfo depthAttachment{VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO};
-    depthAttachment.imageView = shadowImage_.view;
+    depthAttachment.imageView = target.view;
     depthAttachment.imageLayout = VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL;
-    depthAttachment.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
+    depthAttachment.loadOp = load;
     depthAttachment.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
     depthAttachment.clearValue.depthStencil = {1.0f, 0};
 
@@ -1034,46 +1211,74 @@ void Renderer::recordShadowPass(VkCommandBuffer cmd, const RenderScene& scene) {
     rendering.pDepthAttachment = &depthAttachment;
     vkCmdBeginRendering(cmd, &rendering);
 
-    if (scene.shadow.enabled) {
-        VkViewport viewport{0.0f, 0.0f, static_cast<float>(kShadowMapSize), static_cast<float>(kShadowMapSize),
-                            0.0f, 1.0f};
-        vkCmdSetViewport(cmd, 0, 1, &viewport);
-        VkRect2D scissor{{0, 0}, {kShadowMapSize, kShadowMapSize}};
-        vkCmdSetScissor(cmd, 0, 1, &scissor);
-        vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipelineLayout_, 0, 1,
-                                &frameSets_[frameIndex_], 0, nullptr);
-        VkPipeline boundPipeline = VK_NULL_HANDLE;
-        for (const DrawItem& item : scene.draws) {
-            if (!item.mesh || item.mesh->indexCount == 0 || item.blend != BlendMode::Opaque || !item.castShadow) {
-                continue;
-            }
-            const int32_t skin = skinOffset(scene, item);
-            VkPipeline pipeline = skin >= 0 ? skinnedShadowPipeline_ : shadowPipeline_;
-            if (pipeline != boundPipeline) {
-                vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline);
-                boundPipeline = pipeline;
-            }
-            MeshPush push{item.transform, item.material};
-            push.material.emissive.w = static_cast<float>(std::max(skin, 0));
-            vkCmdPushConstants(cmd, pipelineLayout_, kMeshPushStages, 0, sizeof(push), &push);
-            const std::array<VkBuffer, 2> buffers = {item.mesh->vertexBuffer.buffer, item.mesh->skinBuffer.buffer};
-            const std::array<VkDeviceSize, 2> offsets = {0, 0};
-            vkCmdBindVertexBuffers(cmd, 0, skin >= 0 ? 2u : 1u, buffers.data(), offsets.data());
-            vkCmdBindIndexBuffer(cmd, item.mesh->indexBuffer.buffer, 0, VK_INDEX_TYPE_UINT32);
-            vkCmdDrawIndexed(cmd, item.mesh->indexCount, 1, 0, 0, 0);
-            ++stats_.shadowDrawCalls;
-            stats_.shadowTriangles += item.mesh->indexCount / 3;
-        }
-    }
-    vkCmdEndRendering(cmd);
-
-    transitionImage(cmd, shadowImage_.image, VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL,
-                    VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, VK_IMAGE_ASPECT_DEPTH_BIT,
-                    VK_PIPELINE_STAGE_2_LATE_FRAGMENT_TESTS_BIT, VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT,
-                    VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
+    constexpr auto kSize = static_cast<float>(kShadowMapSize);
+    const VkViewport viewport{0.0f, 0.0f, kSize, kSize, 0.0f, 1.0f};
+    vkCmdSetViewport(cmd, 0, 1, &viewport);
+    const VkRect2D scissor{{0, 0}, {kShadowMapSize, kShadowMapSize}};
+    vkCmdSetScissor(cmd, 0, 1, &scissor);
 }
 
-void Renderer::recordMainPass(VkCommandBuffer cmd, const Camera& camera, const RenderScene& scene) {
+void Renderer::recordShadowPass(VkCommandBuffer cmd) {
+    // The static casters are drawn once into an image of their own. Each frame the map only gets back, from
+    // there, the patches that last frame's moving casters drew over; then this frame's are drawn on top.
+    // Depth keeps the nearest surface whatever the order, so the map equals one drawn from scratch.
+    constexpr VkPipelineStageFlags2 kDepthStages =
+        VK_PIPELINE_STAGE_2_EARLY_FRAGMENT_TESTS_BIT | VK_PIPELINE_STAGE_2_LATE_FRAGMENT_TESTS_BIT;
+    constexpr VkAccessFlags2 kDepthAccess =
+        VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT | VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_READ_BIT;
+
+    const bool first = !staticShadowKey_;
+    if (first || *staticShadowKey_ != drawList_.staticSignature() || !toggles_.shadowCache) {
+        transitionImage(cmd, staticShadowImage_.image, VK_IMAGE_LAYOUT_UNDEFINED,
+                        VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL, VK_IMAGE_ASPECT_DEPTH_BIT,
+                        VK_PIPELINE_STAGE_2_COPY_BIT, 0, kDepthStages, kDepthAccess);
+        beginShadowRendering(cmd, staticShadowImage_, VK_ATTACHMENT_LOAD_OP_CLEAR);
+        drawBatches(cmd, drawList_.staticShadows(), MeshPass::Shadow);
+        vkCmdEndRendering(cmd);
+        transitionImage(cmd, staticShadowImage_.image, VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL,
+                        VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, VK_IMAGE_ASPECT_DEPTH_BIT, kDepthStages,
+                        VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT, VK_PIPELINE_STAGE_2_COPY_BIT,
+                        VK_ACCESS_2_TRANSFER_READ_BIT);
+        staticShadowKey_ = drawList_.staticSignature();
+        constexpr auto kSize = static_cast<int32_t>(kShadowMapSize);
+        dirtyShadowRects_ = {{0, 0, kSize, kSize}};
+    }
+
+    transitionImage(cmd, shadowImage_.image,
+                    first ? VK_IMAGE_LAYOUT_UNDEFINED : VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
+                    VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_ASPECT_DEPTH_BIT,
+                    VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT, 0, VK_PIPELINE_STAGE_2_COPY_BIT,
+                    VK_ACCESS_2_TRANSFER_WRITE_BIT);
+    if (!dirtyShadowRects_.empty()) {
+        std::vector<VkImageCopy> regions;
+        regions.reserve(dirtyShadowRects_.size());
+        for (const ShadowRect& r : dirtyShadowRects_) {
+            VkImageCopy region{};
+            region.srcSubresource = {VK_IMAGE_ASPECT_DEPTH_BIT, 0, 0, 1};
+            region.dstSubresource = region.srcSubresource;
+            region.srcOffset = region.dstOffset = {r.x0, r.y0, 0};
+            region.extent = {static_cast<uint32_t>(r.x1 - r.x0), static_cast<uint32_t>(r.y1 - r.y0), 1};
+            regions.push_back(region);
+        }
+        vkCmdCopyImage(cmd, staticShadowImage_.image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, shadowImage_.image,
+                       VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, static_cast<uint32_t>(regions.size()), regions.data());
+    }
+    transitionImage(cmd, shadowImage_.image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+                    VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL, VK_IMAGE_ASPECT_DEPTH_BIT, VK_PIPELINE_STAGE_2_COPY_BIT,
+                    VK_ACCESS_2_TRANSFER_WRITE_BIT, kDepthStages, kDepthAccess);
+
+    beginShadowRendering(cmd, shadowImage_, VK_ATTACHMENT_LOAD_OP_LOAD);
+    drawBatches(cmd, drawList_.movingShadows(), MeshPass::Shadow);
+    vkCmdEndRendering(cmd);
+    dirtyShadowRects_ = drawList_.movingRects();
+
+    transitionImage(cmd, shadowImage_.image, VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL,
+                    VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, VK_IMAGE_ASPECT_DEPTH_BIT, kDepthStages,
+                    VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT, VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT,
+                    VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
+}
+
+void Renderer::recordMainPass(VkCommandBuffer cmd, const RenderScene& scene) {
     const bool msaa = sceneSamples_ != VK_SAMPLE_COUNT_1_BIT;
     toColorTarget(cmd, hdrImage_.image);
     if (msaa) {
@@ -1133,67 +1338,13 @@ void Renderer::recordMainPass(VkCommandBuffer cmd, const Camera& camera, const R
     VkRect2D scissor{{0, 0}, extent};
     vkCmdSetScissor(cmd, 0, 1, &scissor);
 
-    vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipelineLayout_, 0, 1, &frameSets_[frameIndex_],
-                            0, nullptr);
-
-    VkPipeline boundPipeline = VK_NULL_HANDLE;
-    VkDescriptorSet boundMaterial = VK_NULL_HANDLE;
-    const auto draw = [&](const DrawItem& item) {
-        const int32_t skin = skinOffset(scene, item);
-        VkPipeline pipeline = VK_NULL_HANDLE;
-        if (skin >= 0) {
-            pipeline = item.blend == BlendMode::Alpha      ? skinnedAlphaPipeline_
-                       : item.blend == BlendMode::Additive ? skinnedAdditivePipeline_
-                                                           : skinnedPipeline_;
-        } else {
-            pipeline = item.blend == BlendMode::Alpha      ? alphaPipeline_
-                       : item.blend == BlendMode::Additive ? additivePipeline_
-                                                           : pipeline_;
-        }
-        if (pipeline != boundPipeline) {
-            vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline);
-            boundPipeline = pipeline;
-        }
-        VkDescriptorSet matSet = item.materialSet ? item.materialSet : defaultMaterialSet_;
-        if (matSet != boundMaterial) {
-            vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipelineLayout_, 1, 1, &matSet, 0,
-                                    nullptr);
-            boundMaterial = matSet;
-        }
-        MeshPush push{item.transform, item.material};
-        if (skin >= 0) {
-            push.material.emissive.w = static_cast<float>(skin);
-        }
-        vkCmdPushConstants(cmd, pipelineLayout_, kMeshPushStages, 0, sizeof(push), &push);
-        const std::array<VkBuffer, 2> buffers = {item.mesh->vertexBuffer.buffer, item.mesh->skinBuffer.buffer};
-        const std::array<VkDeviceSize, 2> offsets = {0, 0};
-        vkCmdBindVertexBuffers(cmd, 0, skin >= 0 ? 2u : 1u, buffers.data(), offsets.data());
-        vkCmdBindIndexBuffer(cmd, item.mesh->indexBuffer.buffer, 0, VK_INDEX_TYPE_UINT32);
-        vkCmdDrawIndexed(cmd, item.mesh->indexCount, 1, 0, 0, 0);
-        ++stats_.drawCalls;
-        stats_.triangles += item.mesh->indexCount / 3;
-    };
-
-    // Opaque first (submission order), then blended draws sorted far-to-near.
-    std::vector<std::pair<float, const DrawItem*>> blended;
-    const Vec3 eye = camera.position();
-    for (const DrawItem& item : scene.draws) {
-        if (!item.mesh || item.mesh->indexCount == 0) {
-            continue;
-        }
-        if (item.blend == BlendMode::Opaque) {
-            draw(item);
-        } else {
-            const Vec3 d = Vec3{item.transform[3]} - eye;
-            blended.emplace_back(glm::dot(d, d), &item);
-        }
+    if (toggles_.prepass) {
+        drawBatches(cmd, drawList_.depth(), MeshPass::Depth);
+        profiler_.mark(cmd, GpuPass::Depth);
     }
+    drawBatches(cmd, drawList_.opaque(), MeshPass::Color);
     profiler_.mark(cmd, GpuPass::Opaque);
-    std::stable_sort(blended.begin(), blended.end(),
-                     [](const auto& a, const auto& b) { return a.first > b.first; });
-    for (const auto& [dist, item] : blended) {
-        draw(*item);
-    }
+    drawBatches(cmd, drawList_.blended(), MeshPass::Color);
 
     vkCmdEndRendering(cmd);
     colorToSampled(cmd, hdrImage_.image);

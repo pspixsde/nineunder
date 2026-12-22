@@ -581,6 +581,11 @@ void GameApp::onRender(float alpha) {
     applySceneMood(scene);
     scene.draws = arena_.draws;
     scene.draws.insert(scene.draws.end(), ground_.draws.begin(), ground_.draws.end());
+    const auto markStatic = [&scene](size_t first) {
+        std::for_each(scene.draws.begin() + static_cast<std::ptrdiff_t>(first), scene.draws.end(),
+                      [](nu::DrawItem& d) { d.isStatic = true; });
+    };
+    markStatic(0);
     {
         // The gate sinks into the ground once the arena is cleared; its runes flare as it goes.
         const float t = encounter_.gateOpen;
@@ -600,7 +605,9 @@ void GameApp::onRender(float alpha) {
 
     const bool editorView = screen_ == AppScreen::MapEditor;
     const bool menu = screen_ == AppScreen::MainMenu || (screen_ == AppScreen::Settings && settingsReturn_ == AppScreen::MainMenu);
+    const size_t firstObject = scene.draws.size();
     drawMapObjects(scene, editorView || menu);
+    markStatic(firstObject); // props stand still; whatever casts no shadow doesn't care
     const SpriteView sprites(camera(), envArt_.sprite());
     appendMist(sprites, arena_, scene.time, scene.draws);
     appendWindowLight(sprites, arena_, scene.lightDir, scene.draws);

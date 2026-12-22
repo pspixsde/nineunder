@@ -20,6 +20,9 @@ set(NU_ENGINE_SOURCES
     render/src/screenshot.cpp
     render/src/shader.cpp
     render/src/mesh.cpp
+    render/src/culling.cpp
+    render/src/draw_list.cpp
+    render/src/light_clusters.cpp
     render/src/camera.cpp
     render/src/material.cpp
     # assets

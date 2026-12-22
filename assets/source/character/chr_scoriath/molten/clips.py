@@ -586,11 +586,89 @@ def wake():
     return ground(*hold(ch, n, hands))
 
 
+FINISHER_DUR = 1.9
+# Seconds into the clip (game: finisher.hpp). The Imp's half is made from this one: chr_imp/finished.py.
+FINISHER_GRAB, FINISHER_BLOW, FINISHER_RIP, FINISHER_SLAM = 0.20, 0.72, 1.02, 1.26
+FINISHER_GAP = 1.28  # from him to the Imp, metres
+
+
+def finisher():
+    """One stride in, the left claw shuts on the Imp's throat and hoists it off its feet; a beat; the right
+    claw goes through its chest and stays there while the ink burns; then he tears it out, turns his whole
+    weight over and breaks the body on the ground across his front."""
+    from solver import solve
+    d = FINISHER_DUR
+    g, b, r, s = FINISHER_GRAB, FINISHER_BLOW, FINISHER_RIP, FINISHER_SLAM
+    stand = _feet((.42, 0, 0, 0, .05), (-.34, .05, 26, 26, .08))
+    keys = [
+        (0.0, dict(py=-.08, ppitch=8, sp=6)),
+        (0.10, dict(py=-.22, pz=.04, ppitch=16, sp=-2, hp=-6, pyaw=-6, sy=-16, **_feet((.42, .13, -12, 0, .0), (-.55, .10, 46, 30, .02)))),
+        (g, dict(py=-.17, pz=.06, ppitch=8, sp=-10, hp=-8, pyaw=-8, sy=-20, sr=-3, **stand)),
+        (g + .07, dict(py=-.20, pz=.06, ppitch=8, sp=-6, hp=-6, sy=-18, sr=-2, **stand)),
+        # up it goes, the chest opening under it
+        (.46, dict(py=.02, pz=.10, ppitch=-2, sp=-22, hp=-15, pyaw=-10, sy=-26, sr=-7, hy=10, **stand)),
+        (.60, dict(py=.0, pz=.04, ppitch=-4, sp=-20, hp=-13, pyaw=-13, sy=-34, sr=-8, hy=18, hr=5, **stand)),
+        (b, dict(py=-.08, pz=.12, ppitch=-2, sp=-18, hp=-13, pyaw=2, sy=8, sr=5, hy=-4, hr=-3, **stand)),
+        (b + .05, dict(py=-.10, pz=.16, ppitch=-1, sp=-15, hp=-11, pyaw=3, sy=11, sr=5, hy=-5, hr=-4, **stand)),
+        (b + .18, dict(py=-.05, pz=.12, ppitch=-3, sp=-21, hp=-15, pyaw=2, sy=7, sr=3, hy=-4, hr=-8, **stand)),
+        (r - .05, dict(py=-.02, pz=.11, ppitch=-4, sp=-23, hp=-17, pyaw=2, sy=6, sr=3, hy=-4, hr=-9, **stand)),
+        (r + .06, dict(py=.02, pz=.08, ppitch=-6, sp=-22, hp=-12, pyaw=-6, sy=-20, sr=-6, hy=6, hr=0, **stand)),
+        (s, dict(py=-.36, pz=.16, ppitch=26, sp=30, hp=6, pyaw=10, sy=22, sr=8, hy=2, **stand)),
+        (s + .10, dict(py=-.38, pz=.16, ppitch=27, sp=32, hp=2, pyaw=11, sy=23, sr=8, hy=2, **stand)),
+        (s + .24, dict(py=-.26, pz=.06, ppitch=18, sp=20, hp=-6, pyaw=7, sy=13, sr=4, hy=0, **_feet((.22, 0, 0, 0, .04), (-.26, .06, 18, 14, .06)))),
+        (s + .42, dict(py=-.05, pz=.0, ppitch=1, sp=-3, hp=-5, pyaw=1, sy=2, sr=0, **_feet((.05, .05, 4, 0, .02), (-.04, .03, 6, 4, .02)))),
+        # claws: open for the throat, shut on it, open over the ground; the right one flat like a spade
+        (0.0, left(cu=6, cf=10)),
+        (g - .08, left(cu=14, cf=22, wf=-14, wd=24, fc=-22, fs=20, tc=-16, ex=.5, ey=-.7, ez=.6)),
+        (g + .03, left(cu=12, cf=20, wf=-6, wd=20, fc=18, fs=8, tc=22, ex=.6, ey=-.8, ez=.8)),
+        (.46, left(cu=24, cf=14, wf=-4, wd=14, fc=22, fs=8, tc=26, ex=.3, ey=-1.0, ez=.9)),
+        (r, left(cu=24, cf=14, wf=-4, wd=14, fc=22, fs=8, tc=26, ex=.3, ey=-1.0, ez=.9)),
+        (s, left(cu=2, cf=18, wf=0, wd=30, fc=22, fs=8, tc=26, ex=.1, ey=0, ez=0)),
+        (s + .10, left(cu=2, cf=16, wf=0, wd=28, fc=14, fs=10, tc=16, ex=.1, ey=0, ez=0)),
+        (s + .20, left(cu=6, cf=4, wf=-14, wd=10, fc=-18, fs=16, tc=-10, ex=0, ey=0, ez=0)),
+        (g, right(cu=4, cf=-8, wf=8, wd=-6, fc=8, fs=0, tc=0, ex=0, ey=.1, ez=0)),
+        (.46, right(cu=14, cf=-22, wf=-10, wd=10, fc=-14, fs=12, tc=-8, ex=.3, ey=.2, ez=-.2)),
+        (.60, right(cu=18, cf=-26, wf=-8, wd=20, fc=-14, fs=6, tc=0, ex=.4, ey=.2, ez=-.2)),
+        (b, right(cu=14, cf=28, wf=0, wd=-6, fc=-20, fs=2, tc=10, ex=.2, ey=-.7, ez=.3)),
+        (b + .12, right(cu=14, cf=28, wf=0, wd=-6, fc=-16, fs=10, tc=6, ex=.2, ey=-.7, ez=.3)),
+        (r - .02, right(cu=16, cf=26, wf=0, wd=-4, fc=14, fs=6, tc=10, ex=.2, ey=-.7, ez=.3)),
+        (r + .10, right(cu=16, cf=-14, wf=-16, wd=10, fc=10, fs=14, tc=6, ex=.2, ey=-.2, ez=.1)),
+        (s, right(cu=12, cf=-10, wf=-10, wd=6, fc=-6, fs=14, tc=0, ex=.2, ey=.1, ez=0)),
+    ]
+    merged = {}
+    for at, pose in keys:
+        merged.setdefault(round(at, 4), {}).update(pose)
+    ch, n = poses(d, sorted(merged.items(), key=lambda k: k[0]), lag=0.0)
+    t = np.arange(n) / FPS
+    _, _, _, X = solve(ch, n)
+    own = {k: X[0, rig.INDEX[f"hand_{k}"]] * [1 if k == "l" else -1, 1, 1] for k in "lr"}
+    grip = track(n, [(0, own["l"]), (.10, (.30, 1.20, .72)), (g, (.12, 1.34, 1.06)), (g + .06, (.12, 1.31, 1.05)),
+                     (.46, (.16, 1.88, 1.02)), (.60, (.17, 1.92, 1.02)), (b - .02, (.17, 1.92, 1.02)), (b + .05, (.18, 1.88, 1.12)),
+                     (b + .18, (.18, 1.91, 1.08)), (r, (.18, 1.93, 1.07)), (r + .08, (.14, 2.02, .96)), (r + .15, (.32, 1.66, .98)),
+                     (s, (.62, .44, .88)), (s + .14, (.63, .41, .88)), (s + .30, (.62, .72, .66)), (d, own["l"])])
+    fist = track(n, [(0, own["r"]), (g, (.62, 1.00, .10)), (.46, (.70, 1.38, -.18)), (.60, (.72, 1.48, -.28)),
+                     (b - .045, (.44, 1.50, .42)), (b, (.24, 1.62, 1.08)), (b + .05, (.20, 1.64, 1.18)), (b + .18, (.21, 1.68, 1.13)),
+                     (r - .03, (.21, 1.70, 1.11)), (r + .07, (.52, 1.52, .36)), (r + .15, (.68, 1.36, .10)), (s, (.80, 1.06, -.12)),
+                     (s + .14, (.78, 1.00, -.10)), (d, own["r"])])
+
+    def fade(a, z):
+        u = np.interp(t, [a, z], [1, 0])
+        return u * u * (3 - 2 * u)
+
+    into = np.interp(t, [0, .06], [0, 1])
+    ch, n = hold(ch, n, {"l": (grip, into * fade(s + .24, d - .06)), "r": (fist, into * fade(s + .06, d - .10))})
+    # the arm that carries the weight trembles; the one inside it turns
+    load = np.interp(t, [.44, .54, b, b + .10, r - .05, r], [0, .6, .6, 1, 1, 0])
+    shake = np.sin(2 * np.pi * 11 * t) + .5 * np.sin(2 * np.pi * 17 * t + 1)
+    return add(ch, sr=.35 * load * shake, hh_l=.006 * load * np.roll(shake, 2), hh_r=.007 * load * np.roll(shake, 4)), n
+
+
 CLIPS = {
     "idle": idle, "run_fwd": run_fwd, "run_back": run_back, "stop": stop,
     "turn_l": lambda: turn(1), "turn_r": lambda: turn(-1),
     "cast": lambda: cast("l"), "cast_r": lambda: cast("r"),
     "lava_wave": lava_wave, "dash_fwd": dash_fwd, "barrier": barrier, "reload": reload, "reload_run": reload_run, "ult": ult,
     "hit": hit, "hit_heavy": hit_heavy, "death": death, "wake": wake,
+    "finisher": finisher,
 }
 LOOPS = {"idle", "run_fwd", "run_back"}

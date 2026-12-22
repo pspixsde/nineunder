@@ -11,6 +11,7 @@
     "death": 2.4,
     "spit_windup": 0.667,
     "spit": 0.4,
-    "rise": 0.7
+    "rise": 0.7,
+    "finished": 1.9
   }
 }

@@ -31,6 +31,7 @@
   "hit": 0.45,
   "hit_heavy": 0.95,
   "death": 2.4,
-  "wake": 5.4
+  "wake": 5.4,
+  "finisher": 1.9
  }
 }

@@ -45,10 +45,13 @@ void Application::initSystems() {
 
     renderer_ = std::make_unique<Renderer>();
     renderer_->init(window_->sdlWindow(), static_cast<uint32_t>(window_->width()),
-                    static_cast<uint32_t>(window_->height()));
+                    static_cast<uint32_t>(window_->height()), argValue("--vsync") != "0");
 
     imgui_ = std::make_unique<ImGuiLayer>();
     imgui_->init(window_->sdlWindow(), *renderer_);
+    if (fixedStep_) {
+        imgui_->setFixedDelta(kFixedDt);
+    }
 
     audio_ = std::make_unique<AudioEngine>();
     audio_->init();
@@ -157,6 +160,19 @@ void Application::updateScreenshots(float frameDt) {
     }
 }
 
+void Application::updatePerfLog(const PerfLog::Frame& frame) {
+    if (!perfPath_) {
+        return;
+    }
+    perfElapsed_ += frame.frameMs * 0.001f;
+    if (perfElapsed_ >= perfAfter_ + perfFor_) {
+        perf_.write(*perfPath_);
+        requestQuit();
+    } else if (perfElapsed_ >= perfAfter_) {
+        perf_.add(frame);
+    }
+}
+
 void Application::onEscapePressed() {
     requestQuit();
 }
@@ -236,13 +252,22 @@ int Application::run(int argc, char** argv) {
     if (auto path = argValue("--screenshot")) {
         autoShotPath_ = std::filesystem::path(*path);
     }
-    if (auto after = argValue("--screenshot-after")) {
-        try {
-            autoShotAfter_ = std::stof(*after);
-        } catch (const std::exception&) {
-            // Keep the default delay on malformed input.
+    const auto seconds = [this](std::string_view name, float& out) {
+        if (auto value = argValue(name)) {
+            try {
+                out = std::stof(*value);
+            } catch (const std::exception&) {
+                // Keep the default on malformed input.
+            }
         }
+    };
+    seconds("--screenshot-after", autoShotAfter_);
+    if (auto path = argValue("--perf")) {
+        perfPath_ = std::filesystem::path(*path);
     }
+    seconds("--perf-after", perfAfter_);
+    seconds("--perf-for", perfFor_);
+    fixedStep_ = argValue("--fixedstep") == "1";
 
     try {
         initSystems();
@@ -260,7 +285,9 @@ int Application::run(int argc, char** argv) {
         FrameMark;
 #endif
         processEvents();
-        const float frameDt = clock_.tick();
+        const float wallDt = clock_.tick();
+        const float frameDt = fixedStep_ ? kFixedDt : wallDt;
+        const double simStart = wallSeconds();
         accumulator += frameDt;
 
         int steps = 0;
@@ -276,8 +303,13 @@ int Application::run(int argc, char** argv) {
 
         onVariableUpdate(frameDt);
         const float alpha = accumulator / kFixedDt;
+        const double renderStart = wallSeconds();
         onRender(alpha);
+        const double renderEnd = wallSeconds();
         updateScreenshots(frameDt);
+        const FrameStats& stats = renderer_->stats();
+        updatePerfLog({wallDt * 1000.0f, static_cast<float>((renderStart - simStart) * 1000.0),
+                       static_cast<float>((renderEnd - renderStart) * 1000.0) - stats.waitMs, stats});
     }
 
     shutdownSystems();

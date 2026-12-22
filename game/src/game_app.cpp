@@ -42,6 +42,9 @@ void GameApp::configureCharacter(nu::CharacterDesc& desc) {
 void GameApp::onInit() {
     NU_GAME_INFO("Game init - Arena I (The Grey Threshold) v{}.{}.{}", NU_VERSION_MAJOR, NU_VERSION_MINOR,
                  NU_VERSION_PATCH);
+    if (deterministic()) {
+        rng_.seed(1u);
+    }
     loadTuningFile(false);
     loadSkillTreeFile(false);
     arenaMap_ = makeDefaultArenaMap();

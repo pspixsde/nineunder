@@ -19,6 +19,8 @@ public:
     void shutdown();
 
     void beginFrame();
+    /// > 0 replaces the measured frame time (repeatable runs).
+    void setFixedDelta(float delta) { fixedDelta_ = delta; }
     void endFrame(VkCommandBuffer cmd);
     void processEvent(const SDL_Event& event);
 
@@ -32,6 +34,7 @@ public:
 
 private:
     bool ready_ = false;
+    float fixedDelta_ = 0.0f;
     std::unordered_map<std::string, ImFont*> fonts_;
     Renderer* renderer_ = nullptr;
     VkDescriptorPool imguiPool_ = VK_NULL_HANDLE;

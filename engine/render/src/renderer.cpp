@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <array>
+#include <chrono>
 #include <cmath>
 #include <cstring>
 #include <stdexcept>
@@ -93,16 +94,21 @@ static_assert(sizeof(MeshPush) == 128, "Mesh push constants must fit the guarant
 
 constexpr VkShaderStageFlags kMeshPushStages = VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT;
 
+[[nodiscard]] float msSince(std::chrono::steady_clock::time_point start) {
+    return std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - start).count();
+}
+
 } // namespace
 
 Renderer::~Renderer() {
     shutdown();
 }
 
-void Renderer::init(SDL_Window* window, uint32_t width, uint32_t height) {
+void Renderer::init(SDL_Window* window, uint32_t width, uint32_t height, bool vsync) {
     extent_ = {width, height};
     device_.init(window);
-    swapchain_.init(device_, width, height);
+    swapchain_.init(device_, width, height, vsync);
+    profiler_.init(device_, kFramesInFlight);
     shaders_.init(&device_);
     meshFactory_ = std::make_unique<MeshFactory>(device_, kFramesInFlight);
 
@@ -147,6 +153,7 @@ void Renderer::shutdown() {
     destroySwapchainSync();
     destroyFrameResources();
     destroyTargets();
+    profiler_.shutdown();
     shaders_.shutdown();
     meshFactory_.reset();
     swapchain_.shutdown();
@@ -885,6 +892,7 @@ void Renderer::beginFrame() {
     }
 
     FrameData& frame = frames_[frameIndex_];
+    const auto waitStart = std::chrono::steady_clock::now();
     vkWaitForFences(device_.device(), 1, &frame.inFlight, VK_TRUE, UINT64_MAX);
 
     auto image = swapchain_.acquireNext(frame.imageAvailable);
@@ -903,6 +911,8 @@ void Renderer::beginFrame() {
         imagesInFlight_[imageIndex_] = frame.inFlight;
     }
 
+    stats_.waitMs = msSince(waitStart);
+
     device_.collectRetiredBuffers();
     vkResetFences(device_.device(), 1, &frame.inFlight);
     vkResetCommandBuffer(frame.cmd, 0);
@@ -910,6 +920,9 @@ void Renderer::beginFrame() {
     VkCommandBufferBeginInfo begin{VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO};
     begin.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
     vkBeginCommandBuffer(frame.cmd, &begin);
+    profiler_.beginFrame(frame.cmd, frameIndex_, stats_);
+    stats_.drawItems = stats_.drawCalls = stats_.shadowDrawCalls = 0;
+    stats_.triangles = stats_.shadowTriangles = 0;
     frameActive_ = true;
 }
 
@@ -951,11 +964,17 @@ void Renderer::drawScene(const Camera& camera, const RenderScene& scene) {
     std::memcpy(frame.frameUbo.info.pMappedData, &constants, sizeof(constants));
     uploadSkinPalettes(scene);
 
+    stats_.drawItems = static_cast<uint32_t>(scene.draws.size());
     recordShadowPass(frame.cmd, scene);
+    profiler_.mark(frame.cmd, GpuPass::Shadow);
     recordMainPass(frame.cmd, camera, scene);
+    profiler_.mark(frame.cmd, GpuPass::Blended);
     recordAo(frame.cmd, camera, scene);
+    profiler_.mark(frame.cmd, GpuPass::Ao);
     recordBloom(frame.cmd, scene.post);
+    profiler_.mark(frame.cmd, GpuPass::Bloom);
     recordComposite(frame.cmd, scene);
+    profiler_.mark(frame.cmd, GpuPass::Composite);
 }
 
 void Renderer::uploadSkinPalettes(const RenderScene& scene) {
@@ -1043,6 +1062,8 @@ void Renderer::recordShadowPass(VkCommandBuffer cmd, const RenderScene& scene) {
             vkCmdBindVertexBuffers(cmd, 0, skin >= 0 ? 2u : 1u, buffers.data(), offsets.data());
             vkCmdBindIndexBuffer(cmd, item.mesh->indexBuffer.buffer, 0, VK_INDEX_TYPE_UINT32);
             vkCmdDrawIndexed(cmd, item.mesh->indexCount, 1, 0, 0, 0);
+            ++stats_.shadowDrawCalls;
+            stats_.shadowTriangles += item.mesh->indexCount / 3;
         }
     }
     vkCmdEndRendering(cmd);
@@ -1147,6 +1168,8 @@ void Renderer::recordMainPass(VkCommandBuffer cmd, const Camera& camera, const R
         vkCmdBindVertexBuffers(cmd, 0, skin >= 0 ? 2u : 1u, buffers.data(), offsets.data());
         vkCmdBindIndexBuffer(cmd, item.mesh->indexBuffer.buffer, 0, VK_INDEX_TYPE_UINT32);
         vkCmdDrawIndexed(cmd, item.mesh->indexCount, 1, 0, 0, 0);
+        ++stats_.drawCalls;
+        stats_.triangles += item.mesh->indexCount / 3;
     };
 
     // Opaque first (submission order), then blended draws sorted far-to-near.
@@ -1163,6 +1186,7 @@ void Renderer::recordMainPass(VkCommandBuffer cmd, const Camera& camera, const R
             blended.emplace_back(glm::dot(d, d), &item);
         }
     }
+    profiler_.mark(cmd, GpuPass::Opaque);
     std::stable_sort(blended.begin(), blended.end(),
                      [](const auto& a, const auto& b) { return a.first > b.first; });
     for (const auto& [dist, item] : blended) {
@@ -1303,6 +1327,7 @@ void Renderer::endFrame(const std::function<void(VkCommandBuffer)>& imguiDraw) {
         vkCmdEndRendering(frame.cmd);
 
         (void)swapImage;
+        profiler_.mark(frame.cmd, GpuPass::Ui);
     }
 
     if (pendingScreenshot_ && !screenshotRecorded_) {
@@ -1338,7 +1363,9 @@ void Renderer::endFrame(const std::function<void(VkCommandBuffer)>& imguiDraw) {
 
     vkQueueSubmit2(device_.graphicsQueue(), 1, &submit, frame.inFlight);
 
+    const auto presentStart = std::chrono::steady_clock::now();
     const VkResult presentResult = swapchain_.present(device_.graphicsQueue(), imageIndex_, renderFinished);
+    stats_.waitMs += msSince(presentStart);
     if (presentResult == VK_ERROR_OUT_OF_DATE_KHR || presentResult == VK_SUBOPTIMAL_KHR) {
         framebufferResized_ = true;
     }

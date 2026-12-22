@@ -1,6 +1,7 @@
 #pragma once
 
 #include "nu/render/camera.hpp"
+#include "nu/render/gpu_profiler.hpp"
 #include "nu/render/material.hpp"
 #include "nu/render/mesh.hpp"
 #include "nu/render/shader.hpp"
@@ -108,7 +109,7 @@ public:
     Renderer() = default;
     ~Renderer();
 
-    void init(SDL_Window* window, uint32_t width, uint32_t height);
+    void init(SDL_Window* window, uint32_t width, uint32_t height, bool vsync = true);
     void shutdown();
     void resize(uint32_t width, uint32_t height);
     /// Block until the GPU finishes all submitted work (safe to destroy GPU resources).
@@ -134,6 +135,7 @@ public:
         return extent_.height > 0 ? static_cast<float>(extent_.width) / static_cast<float>(extent_.height) : 1.0f;
     }
     [[nodiscard]] bool ready() const { return ready_; }
+    [[nodiscard]] const FrameStats& stats() const { return stats_; }
 
     /// Capture the next presented frame (scene + UI) to a PNG at `path`.
     void requestScreenshot(std::filesystem::path path);
@@ -190,6 +192,8 @@ private:
     Swapchain swapchain_;
     ShaderCache shaders_;
     std::unique_ptr<MeshFactory> meshFactory_;
+    GpuProfiler profiler_;
+    FrameStats stats_{};
 
     VkPipelineLayout pipelineLayout_ = VK_NULL_HANDLE;
     VkPipeline pipeline_ = VK_NULL_HANDLE;

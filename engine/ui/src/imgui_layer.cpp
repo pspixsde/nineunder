@@ -169,6 +169,9 @@ void ImGuiLayer::beginFrame() {
     }
     ImGui_ImplVulkan_NewFrame();
     ImGui_ImplSDL3_NewFrame();
+    if (fixedDelta_ > 0.0f) {
+        ImGui::GetIO().DeltaTime = fixedDelta_;
+    }
     ImGui::NewFrame();
 }
 

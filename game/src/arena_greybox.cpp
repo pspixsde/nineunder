@@ -48,9 +48,11 @@ void scaleArena(ArenaGreybox& arena, float s) {
     for (nu::DrawItem& d : arena.draws) {
         d.transform = m * d.transform;
     }
-    for (nu::PointLight& l : arena.lights) {
-        l.position *= s;
-        l.radius *= s;
+    for (auto* lights : {&arena.lights, &arena.valeLights}) {
+        for (nu::PointLight& l : *lights) {
+            l.position *= s;
+            l.radius *= s;
+        }
     }
     arena.gateCenter *= s;
     arena.gateHalfExtents *= s;
@@ -184,16 +186,16 @@ ArenaGreybox buildArenaOneGreybox(nu::MeshFactory& meshes, nu::PhysicsWorld& phy
     const float wallRel = (wallZ - island.center.y) / kIslandRadiusZ;
     const float islandHalfSpan = kIslandRadiusX * std::sqrt(std::max(0.0f, 1.0f - wallRel * wallRel));
     const float wallHalf = (islandHalfSpan + 3.0f - 2.2f) * 0.5f; // from the gate posts past the island edge
+    phys.use = BodyUse::Movement; // shots hit the stone as it is drawn, and fly out through a breach
     for (const float side : {-1.0f, 1.0f}) {
         phys.addBox({wallHalf, 3.5f, 0.35f}, {side * (2.2f + wallHalf), 3.5f, wallFace}, true);
         for (int k = 0; k < 12; ++k) { // pilasters
             phys.addBox({0.55f, 3.75f, 0.55f}, {side * (kBayWidth * (0.75f + static_cast<float>(k))), 3.75f, wallFace + 0.45f}, true);
         }
-        phys.use = BodyUse::Movement; // they stand proud of the drawn wall, which stops shots itself
         phys.addBox({0.5f, 3.6f, 0.5f}, {side * 2.7f, 3.6f, wallFace + 0.2f}, true); // gate jambs
-        phys.use = BodyUse::All;
-        arena.lights.push_back({{side * 1.25f * kBayWidth, 4.0f, wallZ + 1.3f}, 7.5f, {1.0f, 0.93f, 0.55f}, 2.4f}); // vale light
+        arena.valeLights.push_back({{side * 1.25f * kBayWidth, 4.0f, wallZ + 1.3f}, 7.5f, {1.0f, 0.93f, 0.55f}, 2.4f});
     }
+    phys.use = BodyUse::All;
     arena.gateHalfExtents = {2.25f, 2.6f, 0.3f};
     arena.gateCenter = {0.0f, 2.6f, wallFace};
     arena.lights.push_back({{0.0f, 3.6f, wallZ + 0.8f}, 9.0f, {1.0f, 0.4f, 0.12f}, 3.0f});
@@ -333,31 +335,37 @@ ArenaGreybox buildArenaOneGreybox(nu::MeshFactory& meshes, nu::PhysicsWorld& phy
     };
     place("gatewall", 0.0f);
     for (const float side : {-1.0f, 1.0f}) {
-        place(side < 0.0f ? "window_0" : "window_1", side * 1.25f * bay);
-        place(side < 0.0f ? "bay_0" : "bay_1", side * 2.25f * bay);
-        for (int k = 0; k < 3; ++k) { // the bays beyond bring their own (at their +x end)
-            if (k < 2 || side > 0.0f) {
-                place((k + (side < 0.0f ? 0 : 1)) % 2 == 0 ? "pilaster_0" : "pilaster_1", side * (0.75f + static_cast<float>(k)) * bay);
+        const int left = side < 0.0f ? 1 : 0;
+        for (int k = 0; k < 12; ++k) { // on past the island, until the mist takes it
+            const bool close = k < 5;
+            static constexpr const char* kPiers[] = {"pilaster_0", "pilaster_1", "pilaster_2"};
+            place(close ? kPiers[(k * 2 + left) % 3] : "pier_far", side * (0.75f + static_cast<float>(k)) * bay, 0.0f, close);
+            if (k == 0) {
+                continue; // the gate's own bay
             }
+            const char* const piece = k == 1 ? (left != 0 ? "window_0" : "window_1")
+                                      : close ? ((k + left) % 2 == 0 ? "bay_0" : "bay_1")
+                                             : ((k + left) % 2 == 0 ? "bay_far_0" : "bay_far_1");
+            place(piece, side * (0.25f + static_cast<float>(k)) * bay, 0.0f, close);
         }
-        for (int k = 3; k < 12; ++k) { // on past the island, until the mist takes it
-            place("bay_far", side * (0.25f + static_cast<float>(k)) * bay, 0.0f, k < 5);
-        }
-        // Sun-Glint Vale, glimpsed through the bars.
-        MeshBuilder vale;
-        constexpr float kHalf = 3.7f;
-        vale.quad({-kHalf, 3.2f, 0.0f}, {kHalf, 3.2f, 0.0f}, {kHalf, 8.4f, 0.0f}, {-kHalf, 8.4f, 0.0f}, nu::Vec3{1.0f});
-        constexpr nu::Vec2 kUv[4] = {{0, 1}, {1, 1}, {1, 0}, {0, 0}};
-        for (size_t i = 0; i < 4; ++i) {
-            vale.verts[i].uv = kUv[i];
-        }
-        nu::DrawItem d;
-        d.mesh = pool.add(meshes, vale);
-        d.transform = trs({side * 1.25f * bay, 0.0f, faceZ - 1.3f}, 0.0f, nu::Vec3{1.0f});
-        art.dressVale(d);
-        arena.draws.push_back(d);
+        // Sun-Glint Vale behind the bars: a pane in the depth of each opening.
         for (const float half : {-1.32f, 1.32f}) {
-            arena.windows.push_back({side * 1.25f * bay + half, 4.6f, faceZ + 0.2f});
+            const nu::Vec3 at{side * 1.25f * bay + half, 4.6f, faceZ};
+            MeshBuilder pane;
+            constexpr nu::Vec2 kLo{-0.66f, -0.95f};
+            constexpr nu::Vec2 kHi{0.66f, 1.06f};
+            pane.quad({kLo.x, kLo.y, 0.0f}, {kHi.x, kLo.y, 0.0f}, {kHi.x, kHi.y, 0.0f}, {kLo.x, kHi.y, 0.0f}, nu::Vec3{1.0f});
+            for (nu::Vertex& v : pane.verts) {
+                v.uv = nu::Vec2{at.x + v.position.x, v.position.y}; // both windows of a bay look out on one view
+            }
+            nu::DrawItem d;
+            d.mesh = pool.add(meshes, pane);
+            d.transform = trs(at - nu::Vec3{0.0f, 0.0f, 0.28f}, 0.0f, nu::Vec3{1.0f});
+            art.dressVale(d);
+            arena.vale.push_back(d);
+            arena.windows.push_back(at + nu::Vec3{0.0f, 0.0f, 0.2f});
+            // The bars are too close for a fireball.
+            physics.setUserData(physics.addBox({0.6f, 0.95f, 0.05f}, at, true), surfaceUserData(Surface::Iron, BodyUse::Shots));
         }
     }
     const nu::Mat4 gateAt = glm::translate(nu::Mat4{1.0f}, arena.gateCenter);

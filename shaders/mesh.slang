@@ -754,10 +754,24 @@ float4 fragmentMain(VsOut i) : SV_Target
         }
         return float4(lerp(mist, mistColor(i.worldPos, fogFactor(i.worldPos)), fogFactor(i.worldPos)), albedo.a);
     }
+    float fog = fogFactor(i.worldPos);
+    if ((mapFlags & 8192u) != 0u) {
+        float3 look = i.worldPos - uFrame.cameraPos.xyz;
+        if (look.z > -0.05) {
+            discard; // from behind there is only the hole in the wall
+        }
+        float2 seen = i.uv + look.xy * min(16.0 / -look.z, 6.0); // where the line of sight meets the view, 16 m out
+        float across = 1.0 - abs(frac(seen.x / 48.0 + 0.25) * 2.0 - 1.0);
+        float3 view = uEmissive.SampleLevel(float2(across, clamp(0.62 - (seen.y - 2.0) / 13.0, 0.03, 0.97)), 0.0).rgb * gDraw.emissiveMapScale;
+        float left = gDraw.baseColor.a;
+        float hold = fbm(float3(i.uv * 2.3, 4.0), 4) * 0.8 + 0.1; // it goes in patches, each with a last glow
+        float a = smoothstep(hold - 0.10, hold, left);
+        view *= 1.0 + 2.0 * (1.0 - smoothstep(hold, hold + 0.16, left));
+        return float4(lerp(view, mistColor(i.worldPos, fog), fog), a);
+    }
     if ((mapFlags & 1u) != 0u) {
         albedo *= uBaseColor.Sample(i.uv);
     }
-    float fog = fogFactor(i.worldPos);
 
     // Additive: unlit glow (VFX). Fades out with fog instead of turning fog-coloured.
     // rim.w blends towards an edge-only (fresnel) glow, e.g. shells and auras.

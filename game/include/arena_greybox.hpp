@@ -46,10 +46,12 @@ struct IslandShape {
 /// Procedural Arena I — The Grey Threshold: island, cliff skirt, wall + gate, path, shore.
 struct ArenaGreybox {
     std::vector<nu::DrawItem> draws;    ///< Static scenery.
-    std::vector<nu::PointLight> lights; ///< Static lights (vale windows, shore, waterfall).
+    std::vector<nu::PointLight> lights; ///< Static lights (gate, shore, waterfall).
     IslandShape island;
     std::vector<nu::DrawItem> gate;      ///< The doors; sunk by the encounter once the arena is cleared.
     std::vector<nu::DrawItem> gateRunes; ///< Ember sigils burnt into them.
+    std::vector<nu::DrawItem> vale;       ///< Sun-Glint Vale, a pane in each window. It is gone once he has left through the gate.
+    std::vector<nu::PointLight> valeLights;
     std::vector<nu::Vec3> windows;       ///< Centres of the lit windows (world).
     nu::Vec3 gateCenter{};
     nu::Vec3 gateHalfExtents{};

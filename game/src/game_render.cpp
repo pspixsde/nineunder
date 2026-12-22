@@ -579,6 +579,10 @@ void GameApp::applySceneMood(nu::RenderScene& scene) const {
 
     // Static lights: vale windows, gate runes, the ink shore and the ink fall.
     scene.pointLights.insert(scene.pointLights.end(), arena_.lights.begin(), arena_.lights.end());
+    for (nu::PointLight light : arena_.valeLights) {
+        light.intensity *= encounter_.valeLeft;
+        scene.pointLights.push_back(light);
+    }
 }
 
 void GameApp::drawEnemy(nu::RenderScene& scene, size_t index) {
@@ -714,7 +718,13 @@ void GameApp::onRender(float alpha) {
     if (gate > 0.0f || editorView) { // the closed gate hides it
         appendFallSpray(sprites, arena_, scene.time, scene.draws);
     }
-    appendWindowLight(sprites, arena_, scene.lightDir, scene.draws);
+    if (encounter_.valeLeft > 0.0f) {
+        appendWindowLight(sprites, arena_, scene.lightDir, encounter_.valeLeft, scene.draws);
+        for (nu::DrawItem pane : arena_.vale) {
+            pane.material.baseColor.a = encounter_.valeLeft;
+            scene.draws.push_back(pane);
+        }
+    }
     if (editorView) {
         drawAggroRadii(scene);
         drawEditorTerrainHighlight(scene);

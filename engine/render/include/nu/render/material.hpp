@@ -31,6 +31,9 @@ inline constexpr float kMapLavaPool = 2048.0f;
 /// One puff of burning gas on a camera-facing quad, meant to overlap many others: it curls, thins to
 /// filaments and burns out as `metallic` (its age) goes 0..1. Rises toward v = 0. BlendMode::Alpha.
 inline constexpr float kMapFire = 4096.0f;
+/// A pane facing +Z that looks out on the emissive map as if it lay far behind it (uv in metres, y up).
+/// baseColor.a = how much of the view is left (1 .. 0, it dissolves). BlendMode::Alpha.
+inline constexpr float kMapWindow = 8192.0f;
 /// Sprite flags: MaterialGpu::emissive.w seeds the noise so no two sprites match.
 
 struct MaterialGpu {

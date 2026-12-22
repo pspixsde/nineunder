@@ -39,7 +39,8 @@ constexpr std::array<EnvSurface, kEnvMatCount> kSurfaces{{
 }};
 
 constexpr const char* kKitFiles[] = {"arena_columns", "arena_arches", "arena_ruins", "arena_iron", "arena_urns",
-                                       "arena_husk",    "arena_tally",  "arena_wall", "arena_gate"};
+                                       "arena_husk",    "arena_tally",  "arena_wall",
+                                       "arena_windows", "arena_piers", "arena_gate"};
 constexpr const char* kMaps[] = {"albedo", "normal", "orm"};
 
 [[nodiscard]] std::optional<EnvMat> matByName(std::string_view name) {
@@ -300,10 +301,9 @@ void EnvArt::dress(nu::DrawItem& draw, EnvMat mat) const {
 
 void EnvArt::dressVale(nu::DrawItem& draw) const {
     draw.materialSet = valeSet_;
-    draw.material.baseColor = {0.0f, 0.0f, 0.0f, 1.0f};
-    draw.material.roughness = 1.0f;
-    draw.material.mapFlags = nu::kMapSurface;
+    draw.material.mapFlags = nu::kMapWindow;
     draw.material.emissiveMapScale = 1.9f;
+    draw.blend = nu::BlendMode::Alpha;
     draw.castShadow = false;
 }
 

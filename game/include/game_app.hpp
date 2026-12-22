@@ -71,6 +71,7 @@ struct EncounterState {
     float phaseTimer = 0.0f;
     std::vector<InkRise> rising;
     float gateOpen = 0.0f; ///< 0 closed .. 1 fully sunk
+    float valeLeft = 1.0f; ///< Sun-Glint Vale in the windows: it dissolves once he steps through the gate (1 .. 0).
     float bannerTimer = 0.0f;
     float bannerDuration = 1.0f;
     const char* banner = nullptr;

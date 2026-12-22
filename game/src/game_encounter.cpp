@@ -112,6 +112,10 @@ void GameApp::updateEncounter(float dt) {
         if (gateBody_.valid && exitOpen()) {
             setGateClosed(false); // solid until it is down
         }
+        if (e.valeLeft < 1.0f || (exitOpen() && character().position().z < arena_.gateCenter.z)) {
+            constexpr float kDissolve = 2.5f; // seconds
+            e.valeLeft = std::max(0.0f, e.valeLeft - dt / kDissolve);
+        }
         break;
     }
 }

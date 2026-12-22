@@ -258,15 +258,16 @@ void appendGateDust(const SpriteView& view, const ArenaGreybox& arena, float tim
     }
 }
 
-void appendWindowLight(const SpriteView& view, const ArenaGreybox& arena, const nu::Vec3& sunDir, std::vector<nu::DrawItem>& out) {
+void appendWindowLight(const SpriteView& view, const ArenaGreybox& arena, const nu::Vec3& sunDir, float strength,
+                       std::vector<nu::DrawItem>& out) {
     // The real sun is low; the shafts fall steeper, so they reach the floor by the wall.
     const nu::Vec3 dir = glm::normalize(nu::Vec3{sunDir.x * 0.4f, sunDir.y * 1.5f, sunDir.z});
     for (const nu::Vec3& w : arena.windows) {
         constexpr float kLength = 7.0f;
         nu::DrawItem d = view.along(w + dir * (kLength * 0.42f), dir, 1.9f, kLength * 1.25f);
-        additive(d, nu::kMapSoftSprite, {0.085f, 0.082f, 0.042f, 1.0f}, 1.0f);
+        additive(d, nu::kMapSoftSprite, {nu::Vec3{0.085f, 0.082f, 0.042f} * strength, 1.0f}, 1.0f);
         out.push_back(d);
-        appendGlow(view, w + nu::Vec3{0.0f, 0.0f, 0.6f}, 3.4f, {0.10f, 0.10f, 0.045f}, out);
+        appendGlow(view, w + nu::Vec3{0.0f, 0.0f, 0.6f}, 3.4f, nu::Vec3{0.10f, 0.10f, 0.045f} * strength, out);
     }
 }
 

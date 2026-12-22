@@ -197,8 +197,20 @@ void GameApp::pyroclasmBlast(const nu::Vec3& center, const Enemy* skip) {
         const nu::Vec3 spread{unit(rng_), 0.4f + 0.6f * (unit(rng_) + 1.0f) * 0.5f, unit(rng_)};
         part.velocity = glm::normalize(spread) * (4.0f + 3.0f * (unit(rng_) + 1.0f));
         part.lifetime = 0.5f + 0.2f * unit(rng_);
-        part.scale = 0.09f + 0.03f * unit(rng_);
+        part.scale = 0.15f + 0.05f * unit(rng_);
         impactParticles_.push_back(part);
+    }
+    for (int i = 0; i < 26; ++i) { // a ball of fire that rolls upward as it dies
+        const nu::Vec3 off = nu::Vec3{unit(rng_), 0.8f * unit(rng_), unit(rng_)} * 0.8f;
+        const float rim = std::min(glm::length(off), 1.0f); // small and short-lived at the rim
+        TrailParticle fire;
+        fire.position = center + off;
+        fire.axis = glm::normalize(nu::Vec3{0.0f, 1.0f, 0.0f} + off * 0.45f);
+        fire.scale = 0.44f - 0.2f * rim + 0.08f * unit(rng_);
+        fire.stretch = 1.15f + 0.25f * unit(rng_);
+        fire.lifetime = 0.5f - 0.2f * rim + 0.08f * unit(rng_); // gone soon: it hides what he shot at
+        fire.clearAim = false;
+        trailParticles_.push_back(fire);
     }
     if (impactFlashes_.size() >= 6) {
         impactFlashes_.erase(impactFlashes_.begin());

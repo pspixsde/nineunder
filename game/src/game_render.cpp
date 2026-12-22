@@ -775,7 +775,7 @@ void GameApp::onRender(float alpha) {
             const float t = std::clamp(p.age / p.lifetime, 0.0f, 1.0f);
             // Licks of flame off the scorched ground.
             appendFire(sprites, p.position + nu::Vec3{0.0f, 0.5f * t, 0.0f}, p.axis, p.scale * 2.6f, p.scale * 2.6f * p.stretch,
-                       1.0f, 0.8f, t, 7.0f * (p.position.x + p.position.z), scene.draws);
+                       1.0f, 0.8f, t, 7.0f * (p.position.x + p.position.z), scene.draws, p.clearAim);
         }
 
         drawLavaWaves(scene);

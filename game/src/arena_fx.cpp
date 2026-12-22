@@ -110,11 +110,11 @@ void appendLavaPool(const SpriteView& view, const nu::Vec3& at, const nu::Vec3& 
 }
 
 void appendFire(const SpriteView& view, const nu::Vec3& at, const nu::Vec3& axis, float width, float height,
-                float brightness, float alpha, float age, float seed, std::vector<nu::DrawItem>& out) {
+                float brightness, float alpha, float age, float seed, std::vector<nu::DrawItem>& out, bool clearAim) {
     float side = 1.0f;
     const nu::Vec3 seen = view.flameAxis(at, axis, side);
     const float tall = height * glm::mix(0.6f, 1.0f, side);
-    const float clear = view.aimClearance(at - seen * (tall * 0.5f), at + seen * (tall * 0.5f)); // never over what he aims at
+    const float clear = clearAim ? view.aimClearance(at - seen * (tall * 0.5f), at + seen * (tall * 0.5f)) : 1.0f;
     if (clear < 0.02f) {
         return;
     }

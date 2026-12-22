@@ -109,6 +109,7 @@ struct TrailParticle {
     float scale = 0.14f;
     nu::Vec3 axis{0.0f, 1.0f, 0.0f}; ///< Which way the flame lies.
     float stretch = 1.9f;            ///< Its length over its width.
+    bool clearAim = true;            ///< Fades out where it would cover the crosshair (not a blast: it lands there).
 };
 
 /// Embers or ink thrown off where a shot hits the world (PLAYTEST #5a).

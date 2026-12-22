@@ -54,8 +54,9 @@ void appendLavaPool(const SpriteView& view, const nu::Vec3& at, const nu::Vec3& 
                     float alpha, std::vector<nu::DrawItem>& out);
 
 /// One puff of a body of fire (many must overlap), `age` 0..1 through its life, rising along `axis`.
+/// With `clearAim` it fades out where it would cover the crosshair.
 void appendFire(const SpriteView& view, const nu::Vec3& at, const nu::Vec3& axis, float width, float height,
-                float brightness, float alpha, float age, float seed, std::vector<nu::DrawItem>& out);
+                float brightness, float alpha, float age, float seed, std::vector<nu::DrawItem>& out, bool clearAim = true);
 
 /// A glowing speck: a hard bright point `size` across, smeared along `travel`. It never gets thinner than
 /// a pixel or so: further off it dims instead, so it neither flickers nor swells into a blob.

@@ -338,15 +338,16 @@ void GameApp::rebuildMapCollisions() {
     navObstacles_.clear();
     const SceneryModels models = sceneryModels();
     for (const MapObject& obj : arenaMap_.objects) {
-        // Shots hit the stone you see; the plain shapes stand in where there is no kit piece. They
-        // also close a cage: a fireball is too big for the gaps between its bars.
+        // Shots hit the stone you see; the plain shapes stand in where there is no kit piece. They also
+        // close cages and braziers: a fireball is too big for the gaps between bars and legs.
         bool exact = false;
         if (models.overrides[static_cast<size_t>(obj.kind)] == nullptr) {
             for (const std::string& piece : propPieces(obj)) {
                 exact |= envArt_.addShotBodies(piece, obj.position, glm::radians(obj.yaw), std::max(0.1f, obj.scale), physics(), &mapBodies_);
             }
         }
-        const BodyUse use = exact && obj.kind != MapObjectKind::Cage ? BodyUse::Movement : BodyUse::All;
+        const bool gaps = obj.kind == MapObjectKind::Cage || obj.kind == MapObjectKind::Brazier;
+        const BodyUse use = exact && !gaps ? BodyUse::Movement : BodyUse::All;
         std::vector<PropCollider> colliders;
         appendPropColliders(obj, colliders);
         for (const PropCollider& c : colliders) {

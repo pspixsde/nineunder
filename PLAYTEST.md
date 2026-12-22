@@ -159,9 +159,9 @@ None open. Answered 2026-12-14:
 - **Map:** one change, the broken column on the east terrace is turned from 40° to 315°.
 - **Checked by the agent:**
   - All 74 tests pass. A new one fails if any part of a prop in the arena hangs over a ledge; it found only that column.
-  - Scripted shots land on the beam, a mooring post, a boulder outside, the side of a ramp, the wall above the gate,
-    the far wall, and a terrace wall from arm's length.
-  - What is drawn against what shots hit (`--shotview`), from eight places. Nothing solid is missing.
+  - Scripted shots land on the beam, a mooring post, a boulder and a ruin outside, the side of a ramp, a brazier's
+    legs, the wall above and beside the gate, the far wall, and a terrace wall from arm's length.
+  - What is drawn against what shots hit (`--shotview`), from twelve places. Nothing solid is missing.
   - The walk through the gate still finishes the arena. The ground probe finds no holes and no leaks.
   - Frame time is the same (3.0 ms, release build).
 - **Not yet checked by hand**

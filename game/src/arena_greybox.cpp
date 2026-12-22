@@ -34,11 +34,12 @@ struct ScaledPhysics {
     nu::PhysicsWorld& world;
     float s;
     Surface surface = Surface::Stone; ///< Given to the bodies added next.
+    BodyUse use = BodyUse::All;       ///< The same.
     void addBox(const nu::Vec3& half, const nu::Vec3& at, bool isStatic) {
-        world.setUserData(world.addBox(half * s, at * s, isStatic), surfaceUserData(surface));
+        world.setUserData(world.addBox(half * s, at * s, isStatic), surfaceUserData(surface, use));
     }
     void addBox(const nu::Vec3& half, const nu::Vec3& at, const nu::Quat& q, bool isStatic) {
-        world.setUserData(world.addBox(half * s, at * s, q, isStatic), surfaceUserData(surface));
+        world.setUserData(world.addBox(half * s, at * s, q, isStatic), surfaceUserData(surface, use));
     }
 };
 
@@ -186,7 +187,9 @@ ArenaGreybox buildArenaOneGreybox(nu::MeshFactory& meshes, nu::PhysicsWorld& phy
         for (int k = 0; k < 12; ++k) { // pilasters
             phys.addBox({0.55f, 3.75f, 0.55f}, {side * (kBayWidth * (0.75f + static_cast<float>(k))), 3.75f, wallFace + 0.45f}, true);
         }
+        phys.use = BodyUse::Movement; // they stand proud of the drawn wall, which stops shots itself
         phys.addBox({0.5f, 3.6f, 0.5f}, {side * 2.7f, 3.6f, wallFace + 0.2f}, true); // gate jambs
+        phys.use = BodyUse::All;
         arena.lights.push_back({{side * 1.25f * kBayWidth, 4.0f, wallZ + 1.3f}, 7.5f, {1.0f, 0.93f, 0.55f}, 2.4f}); // vale light
     }
     arena.gateHalfExtents = {2.25f, 2.6f, 0.3f};

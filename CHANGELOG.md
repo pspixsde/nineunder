@@ -11,9 +11,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Shots hit what you see.** Fireballs and spit now stop on the stone, wood and iron as they are drawn, not on
   rough boxes around them. They used to fly through the beam on top of the arch, the sides of ramps, the wall
   above the gate, and nearly everything outside the arena: boulders, mooring posts, the pier, the distant ruins,
-  the far wall and the cliffs. They also burst on empty air beside broken walls. The crosshair aims at the same
-  surfaces, and a shot fired right against a wall no longer starts behind it. Loading takes about half a second
-  longer.
+  the far wall and the cliffs. They also burst on empty air beside the gate and broken walls. Only the gaps in
+  cages and between brazier legs stay closed: a fireball is too big for them. The crosshair aims at the same
+  surfaces, and a shot fired right against a wall no longer starts behind it. The game starts about 0.6 s slower.
 - The broken column on the east terrace no longer has a piece floating past the edge. Fallen column drums now
   block you where they lie; their collision was turned the wrong way.
 - **No more stutter at high frame rates.** Every third frame waited for the graphics card twice, so frames

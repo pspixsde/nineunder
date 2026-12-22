@@ -25,6 +25,7 @@
 #include <cmath>
 #include <cstdio>
 #include <filesystem>
+#include <fstream>
 #include <iterator>
 #include <limits>
 #include <optional>
@@ -106,11 +107,12 @@ void GameApp::onInit() {
     // Dev/automation: `--at x,z[,yaw[,pitch]]` puts Scoriath there (on the surface); `--cam
     // x,y,z,yaw,pitch` places the editor camera; `--nav 1` shows the nav grid in the editor;
     // `--autofire secs` holds Fire that long in play (scripted impact checks); `--aidebug 1`
-    // draws enemy paths and AI states; `--wave N` starts at wave N; `--autoability
+    // draws enemy paths and AI states and logs where shots land; `--wave N` starts at wave N; `--autoability
     // q@1.5,dash@3,dashleft@5` uses abilities at those seconds into play (dashleft / dashright
     // steer the dash as if A / D were held; also barrier, ult, reload; walk / walkturn walk 1.6 s straight
     // or curving; shot takes a screenshot at that play time next to `--screenshot`, which itself
-    // fires later and quits); `--level N` starts at level N;
+    // fires later and quits); `--level N` starts at level N; `--shotview file.ppm` paints what shots hit
+    // from the camera, to hold against a screenshot: scenery that is missing there lets shots through;
     // `--skills id,id` owns those skill tree nodes.
     const auto floats = [](const std::string& text) {
         std::vector<float> v;
@@ -142,6 +144,9 @@ void GameApp::onInit() {
     }
     if (argValue("--probe")) {
         probeGround();
+    }
+    if (const auto path = argValue("--shotview")) {
+        writeShotView(*path);
     }
     if (const auto fire = argValue("--autofire")) {
         devAutoFire_ = std::strtof(fire->c_str(), nullptr);
@@ -313,6 +318,10 @@ void GameApp::rebuildWorld() {
         terrainBodies_.push_back(physics().addBox(box.halfExtents, box.center, box.rotation, true));
         physics().setUserData(terrainBodies_.back(), surfaceUserData(Surface::Stone));
     }
+    addShotBodies(ground_.pieces, 1.0f, physics(), &terrainBodies_);
+    addShotBodies(ground_.litter, 1.0f, physics(), &terrainBodies_);
+    ground_.pieces = SceneBuilder{};
+    ground_.litter = SceneBuilder{};
     ground_.collisionVertices.clear();
     ground_.collisionIndices.clear();
     rebuildMapCollisions();
@@ -327,13 +336,23 @@ void GameApp::rebuildMapCollisions() {
     mapBodies_.clear();
     obstacles_.clear();
     navObstacles_.clear();
+    const SceneryModels models = sceneryModels();
     for (const MapObject& obj : arenaMap_.objects) {
+        // Shots hit the stone you see; the plain shapes stand in where there is no kit piece. They
+        // also close a cage: a fireball is too big for the gaps between its bars.
+        bool exact = false;
+        if (models.overrides[static_cast<size_t>(obj.kind)] == nullptr) {
+            for (const std::string& piece : propPieces(obj)) {
+                exact |= envArt_.addShotBodies(piece, obj.position, glm::radians(obj.yaw), std::max(0.1f, obj.scale), physics(), &mapBodies_);
+            }
+        }
+        const BodyUse use = exact && obj.kind != MapObjectKind::Cage ? BodyUse::Movement : BodyUse::All;
         std::vector<PropCollider> colliders;
         appendPropColliders(obj, colliders);
         for (const PropCollider& c : colliders) {
             mapBodies_.push_back(c.round ? physics().addCylinder(c.halfExtents.y, c.halfExtents.x, c.center)
                                          : physics().addBox(c.halfExtents, c.center, procgen::yawQuat(c.yaw), true));
-            physics().setUserData(mapBodies_.back(), surfaceUserData(propSurface(obj.kind)));
+            physics().setUserData(mapBodies_.back(), surfaceUserData(propSurface(obj.kind), use));
             const float bottom = c.center.y - c.halfExtents.y;
             const float top = c.center.y + c.halfExtents.y;
             obstacles_.push_back({{c.center.x, c.center.z}, std::max(c.halfExtents.x, c.halfExtents.z) * 0.95f, bottom, top});
@@ -380,9 +399,9 @@ void GameApp::probeGround() {
             ++samples;
             const float expected = terrain_.surfaceHeight(p);
             // Start just above the surface, so a wall top or a lintel overhead is not the "ground".
-            auto hit = physics().raycast({x, expected + 0.6f, z}, {0.0f, -1.0f, 0.0f}, kFromAbove, blocksShots);
+            auto hit = physics().raycast({x, expected + 0.6f, z}, {0.0f, -1.0f, 0.0f}, kFromAbove, blocksCamera);
             if (!hit) { // a basin rim slopes across the 0.4 m band: the ray began under it
-                hit = physics().raycast({x, expected + 2.5f, z}, {0.0f, -1.0f, 0.0f}, kFromAbove, blocksShots);
+                hit = physics().raycast({x, expected + 2.5f, z}, {0.0f, -1.0f, 0.0f}, kFromAbove, blocksCamera);
             }
             if (!hit) {
                 if (++holes <= 12) {
@@ -403,7 +422,7 @@ void GameApp::probeGround() {
     int leaks = 0;
     const auto outward = [&](const nu::Vec2& from, const nu::Vec2& dir, bool terraces = false) {
         for (const float y : {1.0f, terraces ? 4.6f : 1.8f}) {
-            if (!physics().raycast({from.x, y, from.y}, {dir.x, 0.0f, dir.y}, 4.0f) && ++leaks <= 12) {
+            if (!physics().raycast({from.x, y, from.y}, {dir.x, 0.0f, dir.y}, 4.0f, blocksMovement) && ++leaks <= 12) {
                 NU_LOG_WARN("probe: nothing holds him in at ({:.2f}, {:.2f}), height {:.1f}", from.x, from.y, y);
             }
         }
@@ -424,6 +443,34 @@ void GameApp::probeGround() {
     }
     outward({0.0f, island.pathMin.y + 1.0f}, {0.0f, -1.0f});
     NU_GAME_INFO("probe: {} leaks around the edge", leaks);
+}
+
+void GameApp::writeShotView(const std::filesystem::path& path) {
+    constexpr int kWidth = 800;
+    constexpr int kHeight = 450;
+    const nu::Vec3 forward = camera().forward();
+    const nu::Vec3 right = camera().right();
+    const nu::Vec3 up = glm::cross(right, forward);
+    const float tall = std::tan(glm::radians(kCameraFov) * 0.5f);
+    constexpr nu::Vec3 kColors[] = {{0.8f, 0.8f, 0.8f}, {0.9f, 0.55f, 0.2f}, {0.4f, 0.6f, 1.0f}, {1.0f, 0.95f, 0.6f}, {0.7f, 0.3f, 0.9f}}; // by Surface
+    std::ofstream file(path, std::ios::binary);
+    file << "P6\n" << kWidth << " " << kHeight << "\n255\n";
+    for (int y = 0; y < kHeight; ++y) {
+        for (int x = 0; x < kWidth; ++x) {
+            const float u = (2.0f * (static_cast<float>(x) + 0.5f) - kWidth) / kHeight;
+            const float v = 1.0f - 2.0f * (static_cast<float>(y) + 0.5f) / kHeight;
+            const nu::Vec3 dir = glm::normalize(forward + right * (u * tall) + up * (v * tall));
+            nu::Vec3 color{0.0f};
+            if (const auto hit = physics().raycast(camera().position(), dir, 300.0f, blocksShots)) {
+                const float light = 0.25f + 0.75f * std::max(0.0f, glm::dot(hit->normal, glm::normalize(nu::Vec3{0.4f, 0.8f, 0.5f})));
+                color = kColors[static_cast<size_t>(surfaceFromUserData(hit->userData))] * light;
+            }
+            for (int c = 0; c < 3; ++c) {
+                file.put(static_cast<char>(static_cast<unsigned char>(color[c] * 255.0f)));
+            }
+        }
+    }
+    NU_GAME_INFO("Shot view written to {}", path.string());
 }
 
 SceneryModels GameApp::sceneryModels() const {
@@ -943,7 +990,7 @@ void GameApp::updateCameraCollision(float dt) {
     const float wanted = camera().distance();
     const nu::Vec3 back = -camera().forward();
     float reach = 1.0e6f;
-    if (const auto hit = physics().raycast(pivot, back, wanted + kClearance, blocksShots)) {
+    if (const auto hit = physics().raycast(pivot, back, wanted + kClearance, blocksCamera)) {
         reach = std::max(0.6f, hit->distance - kClearance);
     }
     if (reach < cameraReach_) {

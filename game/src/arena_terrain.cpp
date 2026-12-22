@@ -525,7 +525,7 @@ ArenaGround buildArenaGround(nu::MeshFactory& factory, MeshPool& pool, const Env
     }
 
     // ---- Terrain pieces -----------------------------------------------------------------------
-    const SceneBuilder pieces = piecesJob.get();
+    SceneBuilder pieces = piecesJob.get();
     terrain.appendColliders(result.colliders);
 
     // ---- GPU meshes and draws -----------------------------------------------------------------
@@ -541,6 +541,10 @@ ArenaGround buildArenaGround(nu::MeshFactory& factory, MeshPool& pool, const Env
     result.draws.push_back(land);
     art.upload(factory, dressing, pool, result.draws, false);
     art.upload(factory, pieces, pool, result.draws);
+    result.pieces = std::move(pieces);
+    for (const EnvMat mat : {EnvMat::Limestone, EnvMat::Rock}) { // not the flat paving, not the grass
+        result.litter[mat] = std::move(dressing[mat]);
+    }
     if (!veins.empty()) {
         nu::DrawItem d; // a wet seep: a film of ink that mirrors the sky
         d.mesh = pool.add(factory, veins);

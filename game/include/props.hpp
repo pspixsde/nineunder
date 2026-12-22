@@ -7,6 +7,7 @@
 #include "nu/render/renderer.hpp"
 
 #include <array>
+#include <string>
 #include <vector>
 
 namespace nu {
@@ -45,7 +46,11 @@ struct Obstacle {
 void appendPropDraws(const MapObject& obj, const SceneryModels& models, float time, bool highlight,
                      std::vector<nu::DrawItem>& draws, std::vector<nu::PointLight>& lights);
 
-/// Collision boxes for a set-dressing object (none for bones).
+/// The kit pieces a prop is drawn from; shots hit the same pieces. (A brazier's coals are extra.)
+[[nodiscard]] std::vector<std::string> propPieces(const MapObject& obj);
+
+/// Plain shapes that stop bodies and the camera (none for bones). Shots use them only where the
+/// prop has no kit piece.
 void appendPropColliders(const MapObject& obj, std::vector<PropCollider>& out);
 
 /// One block of the stone rim around an ink pool, in the pool's own space.

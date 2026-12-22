@@ -228,10 +228,12 @@ ArenaGreybox buildArenaOneGreybox(nu::MeshFactory& meshes, nu::PhysicsWorld& phy
         buildShore(rocks, art, island);
         buildExitPath(rocks, art, island);
         art.upload(meshes, rocks, pool, arena.draws);
+        addShotBodies(rocks, kArenaScaleV2, physics);
 
         SceneBuilder ruins(kArenaScaleV2);
         buildDistantRuins(ruins, art, island);
         art.upload(meshes, ruins, pool, arena.draws, false);
+        addShotBodies(ruins, kArenaScaleV2, physics);
     }
     // Inkin: one still, black sheet to the horizon. It starts at the island's edge (the land
     // above it hides it inland), so it never fills a sunken court.
@@ -273,6 +275,13 @@ ArenaGreybox buildArenaOneGreybox(nu::MeshFactory& meshes, nu::PhysicsWorld& phy
         buildInkFall(fall, island);
         nu::DrawItem d;
         d.mesh = pool.add(meshes, fall);
+        std::vector<nu::Vec3> curtain;
+        for (const nu::Vertex& v : fall.verts) {
+            curtain.push_back(v.position);
+        }
+        physics.setUserData(physics.addMesh(nu::PhysicsWorld::buildMesh(curtain, fall.indices), nu::Vec3{0.0f},
+                                            nu::Quat{1.0f, 0.0f, 0.0f, 0.0f}, kArenaScaleV2, false),
+                            surfaceUserData(Surface::Ink, BodyUse::Shots));
         d.material.baseColor = {1.0f, 1.0f, 1.0f, 0.97f};
         d.material.mapFlags = nu::kMapInkFall;
         d.blend = nu::BlendMode::Alpha;
@@ -287,6 +296,7 @@ ArenaGreybox buildArenaOneGreybox(nu::MeshFactory& meshes, nu::PhysicsWorld& phy
     const float faceZ = wallFace * kArenaScaleV2;
     const auto place = [&](const char* piece, float x, float yaw = 0.0f, bool shadow = true) {
         art.append(piece, trs({x, 0.0f, faceZ}, yaw, nu::Vec3{1.0f}), arena.draws, nu::Vec4{0.0f}, shadow);
+        art.addShotBodies(piece, {x, 0.0f, faceZ}, yaw, 1.0f, physics);
     };
     place("gatewall", 0.0f);
     for (const float side : {-1.0f, 1.0f}) {

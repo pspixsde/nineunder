@@ -101,11 +101,14 @@ runs repeatable, for picture comparisons. Time the `release` preset: `dev` spend
 
 - Jolt Physics.
 - Player: `CharacterVirtual` capsule, keyboard/mouse or gamepad.
-- Collision layers: static, dynamic, character, trigger (ink pools later).
-- Static bodies: boxes, upright cylinders (column shafts) and triangle meshes (the ground).
-  Each body can carry a `uint64` of user data; the game stores the surface it is made of
-  (`game/include/surface.hpp`), and `raycast` takes a filter on it (shots and the camera
-  pass through the invisible walls).
+- Two object layers: solid bodies, and bodies only raycasts find.
+- Static bodies: boxes, upright cylinders (column shafts) and triangle meshes, which bodies can share
+  (`CollisionMeshPtr`). Raycasts hit triangles from the front only, as they are drawn.
+- Each body can carry a `uint64` of user data; the game stores the surface it is made of and what
+  it stops (`game/include/surface.hpp`), and `raycast` takes a filter on it.
+- Scenery collides twice. Shots hit the drawn triangles (`EnvArt::addShotBodies`, not solid); walking and the
+  camera use plain shapes (`prop_shapes.cpp`, `terrain.cpp`, the wall in `arena_greybox.cpp`). New scenery needs
+  `addShotBodies` next to its draw. Check with `--shotview <file.ppm>`: it paints what shots hit from the camera.
 
 ## Threading (initial)
 
@@ -130,6 +133,7 @@ runs repeatable, for picture comparisons. Time the `release` preset: `dev` spend
 | `game_menus.cpp` | Menus, Settings (incl. rebinding capture), HUD model, menu camera |
 | `game_editor.cpp` | Map editor (props and terrain pieces, live rebuild, nav overlay) |
 | `arena_greybox.cpp`, `arena_dressing.cpp` | The island, wall, gate, path, outskirts and Inkin; paving and puddles |
+| `props.cpp`, `prop_shapes.cpp` | Prop draws; their kit pieces, movement colliders and pool rims (no GPU code, tested) |
 | `arena_terrain.cpp` | The ground grid mesh (render + physics) and terrain piece meshes |
 | `env_art.cpp`, `mesh_builder.cpp` | The environment surfaces (`EnvMat`), the art kit and its merging into scene meshes; bevelled, chipped blocks and slabs |
 | `arena_fx.cpp`, `ambient_fx.cpp` | Sky, mist, flames, window light, ink rise, exit sigils; ash and sparks |
@@ -161,7 +165,7 @@ Data the game is built around:
   `applySkillEffects` turns the file's tuning plus the owned nodes into the tuning that
   plays; majors are `SkillFlag`s the game code checks (`GameApp::hasSkill`) (v0.12).
 
-`NineUnderLogic` (static library: tuning, input actions, map data, terrain + nav grid, navigation, kit math, progression, skill tree) has no GPU / window code and is
+`NineUnderLogic` (static library: tuning, input actions, map data, terrain + nav grid, navigation, kit math, progression, skill tree, prop shapes) has no GPU / window code and is
 linked by both the game and `nu_tests`.
 
 ## Naming & includes

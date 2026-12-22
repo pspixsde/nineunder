@@ -87,7 +87,10 @@ void GameApp::tryFireProjectile() {
     const bool heavy = hasSkill(SkillFlag::Pyroclasm) && !ultActive() &&
                        player_.shotsInClip + 1 >= tuning_.player.clipSize;
     Projectile proj;
-    proj.position = shoulder + dir * 0.8f;
+    // It appears a little ahead of him, unless something stands closer than that.
+    constexpr float kMuzzleReach = 0.8f;
+    const auto close = physics().raycast(shoulder, dir, kMuzzleReach, blocksShots);
+    proj.position = shoulder + dir * (close ? std::max(0.0f, close->distance - 0.02f) : kMuzzleReach);
     proj.velocity = dir * tuning_.player.fireball.speed;
     proj.lifetime = tuning_.player.fireball.lifetime;
     proj.damage = currentFireDamage() * (heavy ? tuning_.skills.pyroclasm.damageMul : 1.0f);

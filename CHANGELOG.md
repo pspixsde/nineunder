@@ -8,6 +8,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- **Shots hit what you see.** Fireballs and spit now stop on the stone, wood and iron as they are drawn, not on
+  rough boxes around them. They used to fly through the beam on top of the arch, the sides of ramps, the wall
+  above the gate, and nearly everything outside the arena: boulders, mooring posts, the pier, the distant ruins,
+  the far wall and the cliffs. They also burst on empty air beside broken walls. The crosshair aims at the same
+  surfaces, and a shot fired right against a wall no longer starts behind it. Loading takes about half a second
+  longer.
+- The broken column on the east terrace no longer has a piece floating past the edge. Fallen column drums now
+  block you where they lie; their collision was turned the wrong way.
 - **No more stutter at high frame rates.** Every third frame waited for the graphics card twice, so frames
   came in a 19 / 2 / 9 ms rhythm even when the average was fine. The longest frames in a fight went from
   26 to 14 ms. With vsync at 240 Hz, frames still alternate between one and two screen refreshes.

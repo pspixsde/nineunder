@@ -1,5 +1,8 @@
 #include "env_art.hpp"
 
+#include "procgen.hpp"
+#include "surface.hpp"
+
 #include "nu/assets/gltf_loader.hpp"
 #include "nu/assets/texture_loader.hpp"
 #include "nu/core/log.hpp"
@@ -71,6 +74,33 @@ void computeTangents(std::vector<nu::Vertex>& verts, const std::vector<uint32_t>
     }
 }
 
+[[nodiscard]] nu::CollisionMeshPtr collisionMesh(const std::vector<nu::Vertex>& verts, const std::vector<uint32_t>& indices) {
+    std::vector<nu::Vec3> positions;
+    positions.reserve(verts.size());
+    for (const nu::Vertex& v : verts) {
+        positions.push_back(v.position);
+    }
+    return nu::PhysicsWorld::buildMesh(positions, indices);
+}
+
+[[nodiscard]] Surface shotSurface(EnvMat mat) {
+    switch (mat) {
+    case EnvMat::Wood:
+        return Surface::Wood;
+    case EnvMat::Iron:
+        return Surface::Iron;
+    case EnvMat::Bone:
+        return Surface::Bone;
+    default:
+        return Surface::Stone;
+    }
+}
+
+struct KitScene {
+    std::optional<nu::GltfSceneData> scene;
+    std::vector<nu::CollisionMeshPtr> shotMeshes; ///< One per mesh of the scene.
+};
+
 } // namespace
 
 float envTileSize(EnvMat mat) {
@@ -109,16 +139,18 @@ void EnvArt::load(nu::Renderer& renderer) {
         }
     }
     auto vale = decode("vale.jpg");
-    std::vector<std::future<std::optional<nu::GltfSceneData>>> kits;
+    std::vector<std::future<KitScene>> kits;
     for (const char* file : kKitFiles) {
         kits.push_back(std::async(std::launch::async, [path = nu::Paths::resolveData(std::string("models/env/") + file + ".glb")] {
-            auto scene = nu::loadGltf(path);
-            if (scene) {
-                for (nu::GltfMeshData& m : scene->meshes) {
+            KitScene kit{nu::loadGltf(path), {}};
+            if (kit.scene) {
+                for (nu::GltfMeshData& m : kit.scene->meshes) {
                     computeTangents(m.vertices, m.indices);
+                    const bool passable = m.name.starts_with("grass") || m.name.ends_with(":glow");
+                    kit.shotMeshes.push_back(passable ? nullptr : collisionMesh(m.vertices, m.indices));
                 }
             }
-            return scene;
+            return kit;
         }));
     }
 
@@ -147,13 +179,15 @@ void EnvArt::load(nu::Renderer& renderer) {
 
     size_t triangles = 0;
     for (size_t k = 0; k < kits.size(); ++k) {
-        auto scene = kits[k].get();
+        KitScene kit = kits[k].get();
+        auto& scene = kit.scene;
         if (!scene) {
             NU_LOG_ERROR("Arena kit missing: models/env/{}.glb (build it with assets/source/env/kit.py)", kKitFiles[k]);
             continue;
         }
         const bool scatter = std::string_view{kKitFiles[k]} == "arena_ruins";
-        for (nu::GltfMeshData& m : scene->meshes) { // "<piece>:<surface>"
+        for (size_t i = 0; i < scene->meshes.size(); ++i) { // "<piece>:<surface>"
+            nu::GltfMeshData& m = scene->meshes[i];
             const size_t colon = m.name.find(':');
             const auto mat = colon == std::string::npos ? std::nullopt : matByName(std::string_view{m.name}.substr(colon + 1));
             if (!mat) {
@@ -163,6 +197,7 @@ void EnvArt::load(nu::Renderer& renderer) {
             Part part;
             part.mesh = renderer.meshes().create(m.vertices, m.indices);
             part.mat = *mat;
+            part.shotMesh = kit.shotMeshes[i];
             triangles += m.indices.size() / 3;
             if (scatter) {
                 part.verts = std::move(m.vertices);
@@ -283,6 +318,41 @@ void EnvArt::upload(nu::MeshFactory& factory, const SceneBuilder& scene, MeshPoo
         dress(d, static_cast<EnvMat>(i));
         d.castShadow = castShadow;
         out.push_back(d);
+    }
+}
+
+bool EnvArt::addShotBodies(std::string_view piece, const nu::Vec3& at, float yaw, float scale, nu::PhysicsWorld& physics,
+                           std::vector<nu::PhysicsBodyId>* bodies) const {
+    const auto it = pieces_.find(piece);
+    if (it == pieces_.end()) {
+        return false;
+    }
+    for (const Part& p : it->second) {
+        const nu::PhysicsBodyId body = physics.addMesh(p.shotMesh, at, procgen::yawQuat(yaw), scale, false);
+        physics.setUserData(body, surfaceUserData(shotSurface(p.mat), BodyUse::Shots));
+        if (bodies != nullptr && body.valid) {
+            bodies->push_back(body);
+        }
+    }
+    return true;
+}
+
+void addShotBodies(const SceneBuilder& scene, float scale, nu::PhysicsWorld& physics, std::vector<nu::PhysicsBodyId>* bodies) {
+    std::array<std::future<nu::CollisionMeshPtr>, kEnvMatCount> jobs;
+    for (size_t i = 0; i < kEnvMatCount; ++i) {
+        if (!scene.parts[i].empty()) {
+            jobs[i] = std::async(std::launch::async, [&part = scene.parts[i]] { return collisionMesh(part.verts, part.indices); });
+        }
+    }
+    for (size_t i = 0; i < kEnvMatCount; ++i) {
+        if (!jobs[i].valid()) {
+            continue;
+        }
+        const nu::PhysicsBodyId body = physics.addMesh(jobs[i].get(), nu::Vec3{0.0f}, nu::Quat{1.0f, 0.0f, 0.0f, 0.0f}, scale, false);
+        physics.setUserData(body, surfaceUserData(shotSurface(static_cast<EnvMat>(i)), BodyUse::Shots));
+        if (bodies != nullptr && body.valid) {
+            bodies->push_back(body);
+        }
     }
 }
 

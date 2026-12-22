@@ -354,6 +354,9 @@ void GameApp::spawnImpact(const nu::Vec3& position, const nu::Vec3& normal, Surf
     std::uniform_real_distribution<float> unit(0.0f, 1.0f);
     const bool fire = owner == ProjectileOwner::Player;
     const bool inkSurface = surface == Surface::Ink;
+    if (aiDebug_) {
+        NU_GAME_INFO("Shot hit surface {} at ({:.2f}, {:.2f}, {:.2f})", static_cast<int>(surface), position.x, position.y, position.z);
+    }
     const nu::Vec3 n = glm::length(normal) > 1.0e-4f ? glm::normalize(normal) : nu::Vec3{0.0f, 1.0f, 0.0f};
 
     // Burst: embers from a fireball, black-green droplets from spit or anything landing in ink.

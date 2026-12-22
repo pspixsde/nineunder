@@ -229,6 +229,8 @@ private:
     /// `--probe 1` (dev): casts down over everything walkable and logs holes and steps that do
     /// not match the surface height the game uses.
     void probeGround();
+    /// `--shotview`: a picture of what shots hit from the camera (PPM).
+    void writeShotView(const std::filesystem::path& path);
     /// Enemies: move by `delta` (x, z) where the nav grid allows, sliding along walls; feet on the surface.
     void moveEnemy(Enemy& enemy, const nu::Vec3& delta);
     // Enemy navigation (game_enemy_ai.cpp)

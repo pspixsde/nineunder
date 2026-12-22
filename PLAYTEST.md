@@ -163,13 +163,14 @@ of `fix/arena-breakables` and `fix/scoriath-look` is now one branch, `phase/v0.1
   had only thin embers and a flash left. It now bursts into a ball of fire, the one flame that may cover the crosshair.
 - **Checked by the agent** (scripted runs and still frames, not hands-on play):
   - `dev` build and all tests pass; no Vulkan or error messages in the captured runs.
-  - A walk from the gate to the ink fall finishes the arena. A wave 2 fight with fireballs, a dash and a death.
+  - A walk from the gate to the ink fall finishes the arena. Wave 2 fights with fireballs, Q, Shift, E and Space, and a death.
   - The wall from inside, outside and through the gate; the ink fall from far to close; the vale dissolving.
   - `--shotview`: shots hit the wall, the window bars and the gate as drawn, and go through the breaches.
   - `--probe`: one spot reported at (-33.5, -13.6), also before these changes. The ground ends a few centimetres short there, behind
     the invisible fence, where nobody can stand.
-  - Frame time in the `release` build at 1600x900, `main` → this branch: spawn 4.0 → 4.7 ms, a wave 2 fight 4.0 → 4.7,
-    the wall 3.3 → 3.6, near the ink fall 2.7 → 3.1. Most of it is the wall, which has more stones and a modelled back.
+  - Frame time in the `release` build at 1600x900, `main` → this branch: spawn 4.0 → 4.7 ms, the wall 3.3 → 3.6,
+    near the ink fall 2.7 → 3.1. Most of it is the wall, which has more stones and a modelled back. This branch alone, six
+    seconds of close fight in wave 2 with every ability: 4.2 and 4.9 ms in two runs, 99 % of frames under about 6 ms, the slowest 14.5.
 - **Not yet checked by hand**
   - How any of it feels in play: the get-up above all, then the reload on the run and the dash flames.
   - The sound of the ink fall. It was built and mixed, but nobody has listened to it in the game.

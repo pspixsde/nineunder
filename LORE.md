@@ -32,9 +32,17 @@ The world resembles **medieval times** in broad strokes, but sits on its **own m
 
 **The Dread Pit** is this setting’s answer to **hell or purgatory**: a prison of suffering and broken minds.
 
-When **mortals** arrive there, they are **fated** to infinite torture. There is no heaven after the Pit — only lack of existence. The Dread Pit keeps the souls of the arrived intact so that torture may continue.
+When **mortals** arrive there, they are **bound to torture** until their punishment is complete. There is **no eternal heaven** and no higher afterlife waiting at the end: a soul that has finished its punishment simply **ceases to exist**. Until then, the Dread Pit keeps the souls of the arrived intact so that torture may continue.
 
 The Pit has **many dwellers** and is said to contain **nine circles** (structure and geography to be expanded later).
+
+### Souls and the Ferryman
+
+When a mortal dies, the soul is left **lost and without direction**. Souls drift, scatter and skirmish in the **void between worlds**.
+
+**The Ferryman** has one duty: to guide them and deliver them to **Arena I**, the entrance to the Dread Pit. He carries them across **Inkin**, and nobody else crosses it. A soul he fails to deliver stays adrift, and most likely **vanishes into the abyss** altogether. Nobody in the Pit knows what he is, and nobody has seen him leave the boat.
+
+**The sorting** — Once a soul is inside Arena I, moving on takes no effort. A pressure that belongs to the Dread Pit itself, something like a **divine aura or a binding spell**, takes hold of it and weighs the **nature and gravity of its sins**. It then draws the soul **upward, downward or through the gates**, into the arena where it must endure its punishment.
 
 ### The Nine Arenas (draft)
 
@@ -44,11 +52,11 @@ The Dread Pit is currently conceived as **nine arenas**. Details are still in pr
 
 **Atmosphere & geography** — The first arena exists in a state of permanent, stagnant dawn. The sky is perpetually caught in the moment just before sunrise — slightly brighter than pitch black, but the sun never ascends. The entire arena is a massive, isolated island-platform enveloped in dense mist and bordered by **Ink**.
 
+**A threshold** — Arena I is a **limbo**, neither fully here nor there: the place where souls are sorted (see *Souls and the Ferryman*). Very few of them stay for long.
+
 One side of the platform forms a distinct shore against the river **Inkin** (also known as **Sinner Man's River**): a vast body of **Ink** so wide that the opposite bank is entirely invisible. Even the most hardened, ancient denizens of the Pit feel an absolute, paralyzing terror at the thought of entering it.
 
-**The Ferryman** carries every fresh mortal soul across Inkin to the shore of Arena I. From there, moving on to the other arenas, by sin and by person, is easy: it is part of how the Dread Pit is built. **The river is the obstacle**, and only the Ferryman crosses it. Nobody in the Pit knows what he is, and nobody has seen him leave the boat.
-
-On the **opposite side** of the floating arena lies **Sun-Glint Vale**. It is a green, beautiful valley with fresh grass and a bright sky — separated from the main arena by a thick, layered wall of cobblestone, brick, and something that resembles bone. Small openings in the wall are barred like windows; through them the vale seems as distant as a dream, yet enough of its beauty shows through. In the middle of the wall stands a great closed **gate** that no one can pass. The far end of the valley is not visible; it is the closest thing to heaven that residents of the Pit can ever see.
+On the **opposite side** of the floating arena lies **Sun-Glint Vale**. It is a green, beautiful valley with fresh grass and a bright sky — separated from the main arena by a thick, layered wall of cobblestone, brick, and something that resembles bone. Small openings in the wall are barred like windows; through them the vale seems as distant as a dream, yet enough of its beauty shows through. In the middle of the wall stands a great closed **gate** that no one can walk through. *(TBD: why sorted souls are drawn through the gates while Scoriath has to have one opened.)* The far end of the valley is not visible; it is the closest thing to heaven that residents of the Pit can ever see.
 
 Rumors and half-seen visions suggest **unbaptized infants drifting overhead** (TBD: whether this is literal, symbolic, or both).
 
@@ -58,7 +66,7 @@ This is the game’s **start location**: relatively small, suited to onboarding 
 
 **Vareth and the gate** — As the protagonist arrives in the Pit, they hear a voice and recognize it almost immediately: **Vareth**. For Scoriath the recognition runs the other way: Vareth knows **an exile of the Fourth** the moment one crawls out of the river, and he does not seem surprised. In the world of the living, Vareth is treated like a children’s boogeyman. Myth says he was the **first sinner**, one whose crimes — often tied to dark magic — were so severe that the universe did not wait for death: he was dragged into the Pit **alive**.
 
-In the Pit, he is real and present, and his reputation is contradictory. The protagonist does not know whether he serves the Pit, governs part of it, or suffers under it like everyone else. They only know one thing with certainty: **something is wrong about their arrival**, and Vareth is tied to it.
+In the Pit, he is real and present, and his reputation is contradictory. The protagonist does not know whether he serves the Pit, governs part of it, or suffers under it like everyone else. They only know one thing with certainty: **something is wrong about their arrival**, and Vareth is tied to it. *(Parked on purpose: his true motive and role, whether servant, willing participant or something else, belong to the wider story.)*
 
 When the arena is **cleared of all its enemies**, Vareth opens the gate. To Scoriath he says only: *“Go on, exile. I counted every one.”* He counts the Imps the way he once counted the centuries Scoriath spent in the river. Crossing it, the vale dissolves like a mirage into an empty continuation of the arena’s ground — a narrow path that leads to what seems like a cliff. **Ink** pours down from within the ground like a waterfall, as vast and dreadful as Inkin itself. The protagonist must endure the liquid, fight the fear, and pass through it to reach the next arena: weakened, but alive.
 
@@ -73,6 +81,10 @@ Visual tone: mostly dark, with muted palettes and sickly organic textures — br
 #### 4. Arena IV — (name TBD)
 
 Scoriath's old arena, and the one that banished him. Its **ruler** (name TBD) judged him too destructive for the arena to function, and sentenced him to drift in Inkin forever. Arena IV is where his revenge is aimed. *(Atmosphere, rules and the ruler: to expand.)*
+
+#### 7. Arena VII — (name TBD)
+
+Deep within the Dread Pit. Somewhere in it is the **nightmarish laboratory** of **the Crafter**, who builds the Pit's abominations there (see *Bosses*). The Hellhounds come from here. *(Atmosphere, sin and rules: to expand.)*
 
 ---
 
@@ -114,7 +126,7 @@ He **collapsed** over their bodies and **died**.
 
 In **Arena IV** Scoriath stood near the top. What he was there (keeper, torturer, general) is for the arena's own chapter to tell. What the Pit remembers is that he was **too much**: he did not torment the damned so much as **unmake** them, and everything around them. Walls, wardens and the arena's own order went down with them. A place built to keep suffering going **cannot afford** a thing that ends it.
 
-So the **ruler of Arena IV** chose his punishment with care. Sending a soul *onward* through the Pit is easy. Every fresh soul that crosses **Inkin** drifts from Arena I to wherever its sin belongs, and the Pit is built to let it. **The river is the only real obstacle.** So the ruler put Scoriath **in the river**: not across it, not under it, but adrift in it, forever. Inkin saps strength and fills the mind with dread. A lesser being would have dissolved. Scoriath **floated**: **weakened**, **trapped**, **in pain**, unable to reach either bank.
+So the **ruler of Arena IV** chose his punishment with care. Sending a soul *onward* through the Pit is easy. Every fresh soul that crosses **Inkin** is drawn from Arena I to wherever its sin belongs; the Pit itself sees to that. **The river is the only real obstacle.** So the ruler put Scoriath **in the river**: not across it, not under it, but adrift in it, forever. Inkin saps strength and fills the mind with dread. A lesser being would have dissolved. Scoriath **floated**: **weakened**, **trapped**, **in pain**, unable to reach either bank.
 
 He did not dissolve. He **raged**. His fury ran so hot that he **began to melt**, his own body burning away and **tearing itself apart** to slip the river's hold. For **centuries** he burned himself down, piece by piece, while the Ferryman's boat passed him by on its crossings.
 
@@ -133,10 +145,24 @@ He did not dissolve. He **raged**. His fury ran so hot that he **began to melt**
 
 
 
+## Bosses
+
+### The Crafter of Arena VII *(working title, name TBD)*
+
+One of the major bosses: a massive, grotesque abomination, a **patchwork of flesh, blood, bile and protruding bone**. Limbs and hands sprout from him in numbers, holding **knives, scissors and scraps of fabric**. He is a **twisted crafter**, a mad scientist at work in his laboratory in Arena VII, and the Dread Pit's monstrous abominations are **his creations**.
+
+He does not command them, and they share no hive mind. He **builds them and sets them loose**. The **Hellhounds** are his **obsession**: not necessarily his greatest masterpiece, but the thing he compulsively makes again and again.
+
+*(Parked: his deeper motive.)*
+
+---
+
+
+
 ## Enemy types
 
 - **Imp** — The oldest and weakest residents of the Dread Pit. Once ordinary mortal souls, they have been tortured and corrupted for so many eons that absolutely nothing human remains. Their inner anatomy is completely ruined; despite the Pit’s unnatural power to preserve a soul’s shape for continuous torment, their entrails have dissolved into a black, abstract sludge resembling rotten blood. Their mental state is completely severed — so warped that they can no longer comprehend the purpose or consequence of their existence. Now reduced to mindless bottom-feeders, they aimlessly roam the wastes, violently vomiting their corrosive insides at any passersby.
-- **Hellhound** *(proposal, edit freely)* — Not every soul that sinks through Inkin was a person. A beast that dies with a **curse** still in it (the kind of thing the Undead Hunter met in the black boar) is too heavy for the river to carry anywhere, and it settles on the bottom of the Pit. The Pit does not waste what falls to it. It strips the beast to hide, rib and appetite, lets the curse smoulder under the charred skin as a dull ember, and keeps it as a **hunter**. In Arena I the hounds run down whatever tries to crawl **back out of the river**, which is why they came for Scoriath the moment he woke on the shore, and why they seem to know his scent. Where the Imps have forgotten everything, the hounds remember **one thing: the chase**. They circle, they wait for the moment their quarry stops moving, and then they leap.
+- **Hellhound** — Not a damned soul. A **soulless, cursed beast**, built by the **Crafter of Arena VII** (see *Bosses*), who turns them out compulsively and sends them off. Nobody commands them. With no soul there is nothing for the Pit to sort, so no circle holds them, and they have **spread through nearly every arena** of the Dread Pit. They are little more than charred hide, rib and appetite, with a dull ember smouldering under the skin. They circle, they wait for the moment their quarry stops moving, and then they leap. *(Parked: which arenas have none.)*
 
 ---
 
@@ -154,7 +180,7 @@ Gear and consumables in play tie into **rarity**, **curses**, and **“pure”**
 
 - **Regions and landmarks** — To expand alongside maps and campaign beats.
 - **Sun-Glint Vale** — A mirage-heaven visible through the arena wall; see Arena I.
-- **Inkin (Sinner Man's River)** — The river of Ink between the living and Arena I. The Ferryman carries souls across; Scoriath drifted in it for centuries.
+- **Inkin (Sinner Man's River)** — The river of Ink on the shore of Arena I. The Ferryman carries souls across it; Scoriath drifted in it for centuries.
 - **Sallow Reach** — Bad ground at the edge of the Undead Hunter's woods; the black boar was seen there.
 - **Old Casket** — Gameplay anchor; narrative significance TBD.
 

@@ -102,9 +102,8 @@ proportions.
 
 **Gameplay:** a fast melee hunter with a longer aggro range than the Imp. It lunges after
 a readable wind-up. Scale: shoulder height ~1.1 m, body length ~2 m, so it is a threat
-next to Scoriath, not a pet. **Lore:** `LORE.md` → Hellhound (proposal, `v0.10.0`): cursed
-beasts that sank through Inkin, kept by the Pit as hunters of whatever leaves the river; the
-curse smoulders under charred hide. In game since `v0.10.0` as a placeholder built from
+next to Scoriath, not a pet. **Lore:** `LORE.md` → Hellhound.
+In game since `v0.10.0` as a placeholder built from
 boxes; this image is what replaces it.
 
 **Prompt**

@@ -490,7 +490,7 @@ def footing(p, x0, x1, seed):
         k += 1
 
 
-def fallen(p, breaches, seed, outside=False):
+def collapse(p, breaches, seed, outside=False):
     """What came down out of a breach, at the foot of the wall."""
     r = rnd(seed)
     for c, half, low in breaches:
@@ -614,8 +614,8 @@ def masonry(p, half, seed, top, breaches, hole, y=STRING, res=.085, plastered=.6
         plaster(q, -half + .6, half - .6, .9 if out else .3, min(y - .2, low - .3), seed + 4 + k, plastered + .03 * k, bare, res=.06 if not out else .09)
     crest(p, -half, half, top, seed, res, shift=slide)
     footing(Behind(p), -half, half, seed + 70)
-    fallen(p, breaches, seed + 80)
-    fallen(Behind(p), [(-c, h, low) for c, h, low in breaches], seed + 85, outside=True)
+    collapse(p, breaches, seed + 80)
+    collapse(Behind(p), [(-c, h, low) for c, h, low in breaches], seed + 85, outside=True)
 
 
 def bay(name, seed, windows, breaches, thr=.60):

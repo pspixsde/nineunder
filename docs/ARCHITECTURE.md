@@ -42,6 +42,7 @@ Fixed simulation at **60 Hz**, variable render with interpolation:
 
 ```
 while running:
+  wait until the GPU can take a frame   # first, so input and clock are fresh
   pump input / events
   accumulate wall time
   while accumulator >= dt:
@@ -59,10 +60,36 @@ while running:
 
 - Vulkan 1.3: dynamic rendering, synchronization2.
 - Forward shading into an HDR target with 4x MSAA, then ambient occlusion, bloom and an ACES / grade composite.
-- One directional light with a single shadow map; the first 32 point lights; rim light; height fog.
+- One directional light with a single shadow map; up to 64 point lights in view; rim light; height fog.
 - PBR metallic-roughness (glTF 2.0). Static and skinned meshes. Opaque, alpha and additive pipelines
   (`nu::BlendMode`).
-- No frustum culling yet: every mesh is drawn each frame.
+
+### Performance
+
+A frame, in order. Each step can be switched off with `--render-off <name>,...` to measure it or to compare pictures.
+
+| Step | What it does | Name |
+|------|--------------|------|
+| Culling (`culling.hpp`, `mesh.hpp`) | Big meshes are split into chunks of up to 4096 triangles at load. Chunks, props and characters outside the view are skipped; characters use bounds that follow their joints. | `cull` |
+| Batching (`draw_list.hpp`) | Equal mesh + material = one instanced draw. Per-draw data is in a storage buffer, not push constants. | `batch` |
+| Shadows | Casters marked `DrawItem::isStatic` are drawn once into a kept map; each frame restores and redraws only the patches moving casters touch. | `shadowcache` |
+| Lights (`light_clusters.hpp`) | The view is cut into 24 x 14 x 24 cells; a pixel only looks at the lights that reach its cell. | `lights` |
+| Depth pre-pass | Opaque depth first, from a positions-only vertex stream, so covered surfaces are never shaded. | `prepass` |
+| Material pipelines | One pipeline per kind of material (`ShaderClass`) instead of one shader that branches. | `shaders` |
+
+Keep in mind when adding things:
+
+- Set `isStatic` on anything that never moves, and never on something that does: the whole kept shadow map
+  would be redrawn every frame.
+- The colour pass only shades where its depth equals the pre-pass's to the last bit. All vertex positions go through
+  `transform()` in `mesh.slang`; a second way of computing them gives holes.
+- Surfaces in exactly the same place are decided by submission order: the first one wins.
+- Nothing on the game thread may wait for the GPU or open files during play. Sounds that start in play are
+  preloaded, UI glyphs upload inside the frame, log lines are written by a thread of their own.
+
+Measuring: `--perf <csv>` logs CPU time, GPU time per pass, draws and triangles for every frame and prints a summary;
+`--perf-after <s>` and `--perf-for <s>` pick the stretch. `--vsync 0` lifts the frame cap. `--fixedstep 1` makes
+runs repeatable, for picture comparisons. Time the `release` preset: `dev` spends several times more CPU per frame.
 
 ## Assets
 
@@ -83,6 +110,7 @@ while running:
 ## Threading (initial)
 
 - Main thread: input, simulation, submit.
+- Log thread: writes the log lines.
 - Optional worker pool in `core` for asset decode / cooking (expand later).
 - Tracy zones on hot paths.
 

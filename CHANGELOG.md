@@ -10,6 +10,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - **No more stutter at high frame rates.** Every third frame waited for the graphics card twice, so frames
   came in a 19 / 2 / 9 ms rhythm even when the average was fine. They now arrive evenly.
+- **No more single-frame hitches** when the ultimate starts, when new text or damage numbers appear, or
+  when the game writes to its log.
 - **Motion is smooth above 60 FPS.** The hero, enemies, projectiles and fire move on every drawn frame
   instead of 60 times a second, and so does the camera.
 - **The mouse no longer loses movement** on frames without a simulation step. Turning is more direct, and
@@ -24,6 +26,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- **Much faster, same picture.** The game draws only what is in view, shades only what is visible, keeps the
+  shadows of things that don't move and draws equal props together. On the RTX 4060 Laptop at 2560x1600: about
+  105 to 185 FPS in the arena, 87 to 160 in a fight. Up to 64 lights can be in view (was 32 in total).
+- Dev: `--perf <csv>` logs where each frame's time goes, `--render-off` switches single optimizations off
+  (`docs/ARCHITECTURE.md`, *Performance*).
 - **Scoriath is new from the ground up:** body, rig, surface and every animation. He is slabs of rock
   over a molten core. The rock is rigid and never stretches; when he moves, the cracks open and the
   lava shows. Flames lick out of his back and shoulders and trail his movement, embers shake loose, and

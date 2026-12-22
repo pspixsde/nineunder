@@ -7,7 +7,7 @@ or when the tech / content footprint changes in a meaningful way.
 |-------|--------|
 | **Game version** | `v0.15.0` |
 | **Codename / slice** | "Creatures of the Pit" — modelled, animated Imp and Hellhound |
-| **Last updated** | 2026-12-22 (Arena I art and the new Scoriath, unreleased) |
+| **Last updated** | 2026-12-22 (Arena I art, the new Scoriath and the faster renderer, unreleased) |
 | **Primary platform** | Windows (MSVC / x64) |
 | **Engine** | Custom C++20 + Vulkan 1.3 (`nu_engine`) |
 | **Genre / camera** | Action-roguelite, third person |
@@ -58,7 +58,7 @@ own art kit (unreleased), and lava and fire have real materials.
   menus) with OFL fonts; screenshot capture (F12, `--screenshot`); `--start <state>` dev flag.
   Before/after shots in `docs/screenshots/`.
 - Render foundation: HDR target → bloom → ACES /
-  grade composite; directional shadow map; 32 point lights; rim light; height fog; additive /
+  grade composite; directional shadow map; 64 point lights (clustered); rim light; height fog; additive /
   alpha pipelines (`nu::BlendMode`); Slang-only shaders built by CMake. Game sets the mood in
   `GameApp::applySceneMood`. Shots in `docs/screenshots/stage_b/`.
 - Unreleased: tiling PBR environment textures with mipmaps, 4x MSAA, ambient occlusion, wet ground and
@@ -170,8 +170,8 @@ See `README.md`. Short path: VS Developer shell → `cmake --preset dev` →
 - Enemy hit volumes are unchanged by the models: the Imp's idle stoop puts the top of its head
   around 1.2–1.3 m inside a 1.8 m volume, and shots at a hound's head or tail tip can pass through.
 - Impact marks are flat discs; on curved or very uneven surfaces their edges can float.
-- The renderer has no frustum culling: every arena mesh is drawn each frame, and only the first 32
-  point lights are used.
+- The renderer has no levels of detail and no occlusion culling: a distant enemy costs as many triangles as
+  a near one, and things behind a wall are still sent to the GPU (their pixels are not shaded).
 - The Imp reads darker in the arena than in its pale reference image.
 - Scoriath has no foot IK: on stairs and slopes a foot can hang or sink a little. He has three fingers
   and a thumb per hand. The Tripo mold is no longer in the game but is still in the repo; its

@@ -6,8 +6,19 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- **A causeway to the ink fall.** Behind the gate, the way out is now about 34 m long instead of 11. Old paving
+  thins out over bare earth, columns and a broken arch stand on piers to both sides, crags close in, and lone
+  pillars and mooring posts lean in Inkin. The ink fall is in view as soon as the gate drops.
+
 ### Fixed
 
+- **The ink fall lands.** It no longer runs through the floor. It pours over a rock lip between cliffs and strikes
+  Inkin behind three broken steps, with froth, spray and black drops where it hits.
+- **The gate has somewhere to go.** It drops into a stone slot with iron lips and guide rails, and kicks up dust.
+- **Grass grows out of earth.** Tufts stand in low patches of soil where a flagstone is missing. They no longer
+  poke through slabs, columns or walls.
 - **Shots hit what you see.** Fireballs and spit now stop on the stone, wood and iron as they are drawn, not on
   rough boxes around them. They used to fly through the beam on top of the arch, the sides of ramps, the wall
   above the gate, and nearly everything outside the arena: boulders, mooring posts, the pier, the distant ruins,

@@ -347,9 +347,9 @@ void GameApp::drawImpacts(nu::RenderScene& scene) {
             const float cool = 1.0f - t;
             const nu::Vec3 at = p.position - p.velocity * renderBack_;
             if (p.lava) {
-                appendStreak(sprites, at, p.velocity * 0.030f, p.scale * 1.0f, nu::Vec3{4.6f, 1.0f, 0.08f} * cool, scene.draws);
+                appendStreak(sprites, at, p.velocity * 0.024f, p.scale * 0.45f, nu::Vec3{8.0f, 1.9f, 0.14f} * cool, scene.draws);
             } else {
-                appendSpark(sprites, at, p.velocity * 0.022f, p.scale * 0.20f, nu::Vec3{15.0f, 4.6f, 0.6f} * (cool * cool), scene.draws);
+                appendSpark(sprites, at, p.velocity * 0.020f, p.scale * 0.13f, nu::Vec3{15.0f, 4.6f, 0.6f} * (cool * cool), scene.draws);
             }
             continue;
         }

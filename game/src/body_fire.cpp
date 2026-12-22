@@ -191,12 +191,8 @@ void BodyFire::appendDraws(const SpriteView& view, float alpha, std::vector<nu::
         const nu::Vec3 at = p.position - p.velocity * back;
         const float size = p.size * (0.55f + 0.75f * std::sqrt(age)); // it spreads as it burns out
         const float height = size * p.stretch * 1.7f;
-        // His shoulder is right under the crosshair: flames there would hide what he aims at.
-        const float clear = view.aimClearance(at - p.axis * (height * 0.5f), at + p.axis * (height * 0.5f));
-        if (clear > 0.02f) {
-            const float fade = std::min(age * 7.0f, 1.0f);
-            appendFire(view, at, p.axis, size * 1.5f, height, 1.0f, 0.80f * fade * clear, age, p.seed, out);
-        }
+        const float fade = std::min(age * 7.0f, 1.0f);
+        appendFire(view, at, p.axis, size * 1.5f, height, 1.0f, 0.80f * fade, age, p.seed, out);
     }
     for (const Ember& e : embers_) {
         const float life = e.age / e.lifetime;

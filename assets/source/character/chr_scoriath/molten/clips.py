@@ -93,7 +93,7 @@ def ground(ch, n):
     from solver import solve
     probes = {"hh": [("hand", (0, -.05, 0)), ("hand", (0, -.14, .06)), ("hand", (0, .04, .06))]
               + [(f"{f}_03", None) for f in rig.FINGERS + ("thumb",)],
-              "fh": [("ball", (0, -.06, .18)), ("ball", (.1, -.05, .1)), ("ball", (-.1, -.05, .1)), ("ball", (0, .04, .19)), ("foot", (0, -.17, -.12))]}
+              "fh": [("ball", (0, -.06, .18)), ("ball", (.1, -.05, .1)), ("ball", (-.1, -.05, .1)), ("ball", (0, 0, .16)), ("foot", (0, -.17, -.12))]}
     for _ in range(5):
         _, _, R, X = solve(ch, n)
         for c, pts in probes.items():
@@ -535,10 +535,10 @@ def wake():
         (3.00, dict(py=-.50, pz=-.36, pyaw=0, ppitch=50, proll=0, sp=-14, sy=0, sr=0, hp=34, hy=0, hr=0, **fours)),
         # weight over the right knee, and the left foot is dragged through
         (3.24, dict(py=-.45, pz=-.34, pyaw=-7, ppitch=44, proll=-6, sp=-2, sy=4, sr=3, hp=30, hr=2, **_feet((-.44, .14, 26, 0, .12), (-.74, .06, 58, 40, .08)))),
-        (3.50, dict(py=-.46, pz=-.24, pyaw=-8, ppitch=32, proll=-3, sp=14, sy=6, sr=2, hp=28, hr=2, **kneel)),
+        (3.50, dict(py=-.46, pz=-.24, pyaw=-8, ppitch=18, proll=-3, sp=0, sy=6, sr=2, hp=30, hr=2, **kneel)),
         # on one knee: the weight sinks, one long breath
-        (3.80, dict(py=-.50, pz=-.22, pyaw=-8, ppitch=30, proll=-3, sp=20, sy=6, sr=2, hp=30, hr=0, **kneel)),
-        (4.10, dict(py=-.47, pz=-.20, pyaw=-8, ppitch=27, proll=-3, sp=12, sy=6, sr=2, hp=10, hr=0, **kneel)),
+        (3.80, dict(py=-.50, pz=-.22, pyaw=-8, ppitch=15, proll=-3, sp=6, sy=6, sr=2, hp=34, hr=0, **kneel)),
+        (4.10, dict(py=-.47, pz=-.20, pyaw=-8, ppitch=15, proll=-3, sp=2, sy=6, sr=2, hp=12, hr=0, **kneel)),
         # the front leg takes him up; the back foot only follows
         (4.46, dict(py=-.24, pz=.02, pyaw=-5, ppitch=26, proll=-2, sp=16, sy=3, sr=1, hp=14, **_feet((.10, 0, 0, 0, .06), (-.58, .10, 42, 30, .06)))),
         (4.72, dict(py=-.06, pz=.06, pyaw=-1, ppitch=12, proll=2, sp=10, sy=0, sr=0, hp=8, **_feet((.10, 0, 0, 0, .06), (-.24, .12, 18, 6, .05)))),
@@ -553,8 +553,8 @@ def wake():
         (1.22, left(fc=-10, fs=12, cu=20, cf=4)),
         (1.36, left(fc=4, fs=10, cu=20, cf=6, gw=1, gt=14, gy=8, ex=.8, ey=.5, ez=-.1)), (1.56, left(fc=24)),
         (1.98, both(cu=2, cf=10)), (2.28, {**left(cu=26, cf=0), **right(cu=16, cf=10)}), (3.00, both(cu=8, cf=12, ex=.5, ey=.2, ez=-.1)),
-        (3.10, left(gw=1, gt=14, fc=24)), (3.30, left(gw=0, fc=2, wf=0, wd=30)), (3.52, left(fc=14, wf=-4, wd=52, cu=12, cf=10, ex=.5, ey=.1, ez=0)),
-        (4.10, {**left(fc=16, wf=-4, wd=52, cu=14, cf=10, ex=.5, ey=.1, ez=0), **right(gw=1, gt=14, fc=26, cu=14, cf=12, ex=.4, ey=.1, ez=-.1)}),
+        (3.10, left(gw=1, gt=14, fc=24)), (3.34, left(gw=0, fc=2, wf=0, wd=26, ex=.1, ey=.3, ez=.5)), (3.62, left(fc=14, wf=-4, wd=44, cu=12, cf=10, ex=0, ey=.3, ez=.65)),
+        (4.10, {**left(fc=16, wf=-4, wd=44, cu=14, cf=10, ex=0, ey=.3, ez=.65), **right(gw=1, gt=14, fc=26, cu=14, cf=12, ex=.4, ey=.1, ez=-.1)}),
         (4.22, right(gw=1, fc=30)), (4.46, {**right(gw=0, fc=20, wf=10), **left(fc=10, wd=36)}),
         (4.94, both(hx=.12, hh=.10, hz=-.04, cu=12, cf=-10, wf=-14, wd=6, fc=-16, fs=12, ex=0, ey=0, ez=0)),
         (5.16, both(hx=.03, hh=.02, hz=.03, cu=-2, cf=4, wf=5, wd=0, fc=6, fs=0)),
@@ -570,14 +570,14 @@ def wake():
 
     _, _, _, X = solve(ch, n)
     own = {s: X[0, rig.INDEX[f"hand_{s}"]] * [1 if s == "l" else -1, 1, 1] for s in "lr"}
-    knee = X[:, rig.INDEX["calf_l"]] + [.02, .17, .02]
+    knee = X[:, rig.INDEX["calf_l"]] + [-.08, .18, .16]
     hands = {}
     for s, (on, off, at) in WAKE_PLANTS.items():
         at = np.array(at)
         ks = [(0, own[s]), (on - .42, own[s]), (on - .16, (own[s] + at) / 2 + [.02, .13, .06]), (on, at), (off, at)]
         ks += [(off + .20, at + [-.05, .24, -.06]), (d, at + [-.05, .30, -.1])]
         hands[s] = [track(n, ks), np.interp(t, [off + .02, off + .42], [1, 0])]
-    rest = np.interp(t, [3.14, 3.52], [0, 1])
+    rest = np.interp(t, [3.12, 3.62], [0, 1])
     rest = (rest * rest * (3 - 2 * rest))[:, None]
     hands["l"] = [hands["l"][0] * (1 - rest) + knee * rest, np.interp(t, [4.34, 4.80], [1, 0])]
     for s in "lr":

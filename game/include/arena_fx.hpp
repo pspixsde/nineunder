@@ -25,6 +25,8 @@ public:
     /// Turns about `axis` (its height runs along it) to show the camera its face.
     [[nodiscard]] nu::DrawItem along(const nu::Vec3& at, const nu::Vec3& axis, float width, float height) const;
     [[nodiscard]] const nu::Vec3& eye() const { return eye_; }
+    /// How a flame streaming along `axis` stands on the screen. `side` = 1 seen from the side .. 0 streaming at the lens.
+    [[nodiscard]] nu::Vec3 flameAxis(const nu::Vec3& at, const nu::Vec3& axis, float& side) const;
     /// How far a sprite from `base` to `tip` stays off the crosshair: 0 on it, 1 well clear.
     [[nodiscard]] float aimClearance(const nu::Vec3& base, const nu::Vec3& tip) const;
 

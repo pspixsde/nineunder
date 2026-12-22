@@ -49,6 +49,15 @@ nu::DrawItem SpriteView::along(const nu::Vec3& at, const nu::Vec3& axis, float w
     return quad(at, x * width, y * height);
 }
 
+nu::Vec3 SpriteView::flameAxis(const nu::Vec3& at, const nu::Vec3& axis, float& side) const {
+    // Streaming straight at the lens a card would be squashed to a blob; a real flame has depth and still stands up.
+    const nu::Vec3 to = glm::normalize(eye_ - at);
+    const nu::Vec3 across = axis - to * glm::dot(axis, to);
+    side = std::clamp(glm::length(across), 0.0f, 1.0f);
+    const nu::Vec3 up = nu::Vec3{0.0f, 1.0f, 0.0f} - to * to.y;
+    return glm::normalize(across + up * (1.0f - glm::smoothstep(0.25f, 0.95f, side)));
+}
+
 float SpriteView::aimClearance(const nu::Vec3& base, const nu::Vec3& tip) const {
     constexpr float kCovered = 0.03f; // tangent of the angle off the view axis (the screen is about 1.1 high)
     constexpr float kClear = 0.11f;
@@ -102,13 +111,15 @@ void appendLavaPool(const SpriteView& view, const nu::Vec3& at, const nu::Vec3& 
 
 void appendFire(const SpriteView& view, const nu::Vec3& at, const nu::Vec3& axis, float width, float height,
                 float brightness, float alpha, float age, float seed, std::vector<nu::DrawItem>& out) {
-    // Streaming straight at the lens a card would be squashed to a blob; a real flame has depth and still stands up.
-    const nu::Vec3 to = glm::normalize(view.eye() - at);
-    const nu::Vec3 across = axis - to * glm::dot(axis, to);
-    const nu::Vec3 up = nu::Vec3{0.0f, 1.0f, 0.0f} - to * to.y;
-    const nu::Vec3 seen = across + up * (1.0f - glm::smoothstep(0.25f, 0.95f, glm::length(across)));
-    const float side = std::clamp(glm::length(across), 0.0f, 1.0f);
-    nu::DrawItem d = view.along(at, seen, width, height * glm::mix(0.6f, 1.0f, side));
+    float side = 1.0f;
+    const nu::Vec3 seen = view.flameAxis(at, axis, side);
+    const float tall = height * glm::mix(0.6f, 1.0f, side);
+    const float clear = view.aimClearance(at - seen * (tall * 0.5f), at + seen * (tall * 0.5f)); // never over what he aims at
+    if (clear < 0.02f) {
+        return;
+    }
+    alpha *= clear;
+    nu::DrawItem d = view.along(at, seen, width, tall);
     d.material.baseColor = {0.0f, 0.0f, 0.0f, alpha * glm::mix(0.6f, 1.0f, side)}; // end-on they all stack up
     d.material.emissive = {brightness, brightness, brightness, seed};
     d.material.metallic = age;

@@ -134,6 +134,21 @@ struct EncounterTuning {
     float gateOpenSeconds = 3.0f;
 };
 
+/// Props his attacks break (breakables.hpp): fireballs that land before each one goes, and how many
+/// of them his other attacks are worth.
+struct BreakableTuning {
+    int urnHits = 2;
+    int bonesHits = 1;
+    int huskHits = 2;
+    int tallyHits = 3;
+    int brazierHits = 4;
+    int cageHits = 5;
+    int waveHits = 3;  ///< The lava wave.
+    int blastHits = 2; ///< Pyroclasm's burst, on top of the shot itself.
+    int novaHits = 2;  ///< The barrier's nova.
+    float shardSeconds = 7.0f; ///< The pieces lie around this long, then sink.
+};
+
 /// XP, levels and Nox (PLAYTEST #18; BALANCE.md -> Progression). Kills give XP (enemies.<id>.xp),
 /// levels give Nox.
 struct EconomyTuning {
@@ -167,6 +182,7 @@ struct Tuning {
     SkillTuning skills{};
     EnemyArchetypes enemies = defaultEnemyArchetypes();
     EncounterTuning encounter{};
+    BreakableTuning breakables{};
     EconomyTuning economy{};
     FeelTuning feel{};
 };

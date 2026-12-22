@@ -4,6 +4,7 @@
 // (PLAYTEST #5a), and lets shots, the aim ray and the camera pass through invisible walls.
 // Stored in the body's user data (nu::PhysicsWorld::setUserData).
 
+#include <cstddef>
 #include <cstdint>
 
 namespace nine {
@@ -14,6 +15,7 @@ enum class Surface : uint8_t {
     Iron,      ///< Cages, braziers.
     Bone,      ///< Bone piles.
     Ink,       ///< Ink pools, the ink fall and Inkin.
+    Clay,      ///< Urns.
     Invisible, ///< Keeps Scoriath on the island; nothing else hits it.
     Count
 };
@@ -26,8 +28,17 @@ enum class BodyUse : uint8_t {
     Movement, ///< Walking and the camera only: another body stands in for shots.
 };
 
-[[nodiscard]] constexpr uint64_t surfaceUserData(Surface surface, BodyUse use = BodyUse::All) {
-    return (static_cast<uint64_t>(surface) + 1u) | (static_cast<uint64_t>(use) << 8u); // 0 stays "no user data"
+/// `object`: which placed map object the body belongs to, if a hit should find it again.
+inline constexpr size_t kNoObject = static_cast<size_t>(-1);
+
+[[nodiscard]] constexpr uint64_t surfaceUserData(Surface surface, BodyUse use = BodyUse::All, size_t object = kNoObject) {
+    return (static_cast<uint64_t>(surface) + 1u) | (static_cast<uint64_t>(use) << 8u) | // 0 stays "no user data"
+           (static_cast<uint64_t>(object + 1u) << 16u);
+}
+
+/// Index into the map's objects, -1 for everything else.
+[[nodiscard]] constexpr int objectFromUserData(uint64_t userData) {
+    return static_cast<int>((userData >> 16u) & 0xFFFFu) - 1;
 }
 
 [[nodiscard]] constexpr Surface surfaceFromUserData(uint64_t userData) {

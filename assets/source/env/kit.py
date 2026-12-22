@@ -1,7 +1,7 @@
 """Builds the Arena I model kit (assets/models/env/arena_<group>.glb).
 
     python assets/source/env/textures.py            # first: the wall is displaced by its texture
-    blender -b --factory-startup -P assets/source/env/kit.py -- columns ruins iron wall gate
+    blender -b --factory-startup -P assets/source/env/kit.py -- columns arches ruins iron urns husk tally wall gate
 
 Sizes follow the scale contract in docs/LEVELS.md and the colliders in game/src/prop_shapes.cpp.
 """
@@ -12,6 +12,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import numpy as np
 from kit_lib import *
+from kit_breakables import IRON, husk, iron, tally, urns
 
 PI = math.pi
 STONE = (1.0, .99, .96)
@@ -265,110 +266,6 @@ def distant():
     beam = entablature(6.4, False, 9)
     p.add(decimate(remesh(beam, .09), 1500), 'limestone', (.95, .94, .91), loc=(0, 6.3, 0))
     out.append(p)
-    return out
-
-
-def femur(length, seed):
-    r = .033
-    m = join(tube([(-length / 2, 0, 0), (-length / 4, .012, 0), (0, .018, 0), (length / 4, .012, 0), (length / 2, 0, 0)], [r * 1.15, r * .85, r * .8, r * .85, r * 1.2], 10),
-             move(ball(r * 1.5, 2), (length / 2, 0, r * .8)), move(ball(r * 1.35, 2), (length / 2, 0, -r * .8)),
-             move(ball(r * 1.55, 2), (-length / 2, .01, r * .9)), move(ball(r * 1.15, 2), (-length / 2 + .02, 0, -r * .8)))
-    return decimate(remesh(m, .011), 420)
-
-
-def skull(seed):
-    """A horned lesser-demon skull, 0.42 m long, face toward +Z, resting on its jaw."""
-    head = join(move(ball(.155, 3, (1, .95, 1.12)), (0, .21, -.05)), move(ball(.10, 3, (1.05, .8, 1.2)), (0, .13, .10)),
-                move(box(.15, .07, .16, .02, 2), (0, .075, .15)), move(ball(.05, 2, (1.2, .7, 1)), (.09, .17, .09)), move(ball(.05, 2, (1.2, .7, 1)), (-.09, .17, .09)),
-                move(box(.23, .035, .06, .012, 2), (0, .235, .095)))
-    head = remesh(head, .013)
-    head = cut(head, move(ball(.044, 2, (1.1, .95, 1.3)), (.062, .185, .15)), move(ball(.044, 2, (1.1, .95, 1.3)), (-.062, .185, .15)),
-               move(ball(.024, 2, (.8, 1.3, 1.5)), (0, .12, .215)), move(box(.12, .012, .1), (0, .066, .20)))
-    v, f = remesh(head, .009)
-    v = v + normals((v, f)) * ((fbm(v, 26, seed) - .5) * .008)[:, None]
-    return decimate((v, f), 1500)
-
-
-def bones(name, count, skulls, spread, seed):
-    p = Piece(name, reach=.35)
-    r = rnd(seed)
-    tone = lambda: tuple(np.array([.98, .93, .80]) * r.uniform(.72, 1.0))
-    for k in range(count):
-        a, d = r.uniform(0, 2 * PI), r.uniform(0, spread)
-        p.add(femur(r.uniform(.38, .66), k), 'bone', tone(), loc=(math.cos(a) * d, .04 + .03 * (k % 3), math.sin(a) * d), rot=(r.uniform(0, 6), r.uniform(0, PI), r.normal(0, .08)))
-    for k in range(count):  # ribs
-        a, d, s = r.uniform(0, 2 * PI), r.uniform(0, spread), r.uniform(.16, .24)
-        arc = [(math.cos(t) * s, .012 * math.sin(3 * t), math.sin(t) * s * 1.2) for t in np.linspace(.2, 2.6, 9)]
-        p.add(tube(arc, np.linspace(.013, .007, 9), 6), 'bone', tone(), loc=(math.cos(a) * d, .025, math.sin(a) * d), rot=(r.normal(0, .3), r.uniform(0, 6), r.normal(0, .3)))
-    for k in range(skulls):
-        a, d = r.uniform(0, 2 * PI), spread * r.uniform(.25, .7)
-        yaw, tilt = r.uniform(-1.2, 1.2), r.normal(0, .18)
-        at = (math.cos(a) * d, 0, math.sin(a) * d)
-        p.add(skull(seed + k), 'bone', (.95, .90, .78), loc=at, rot=(tilt, yaw, r.normal(0, .15)))
-        for s in (-1, 1):
-            horn = [(s * (.10 + .17 * math.sin(t)), .28 + .13 * t, -.06 - .16 * t * t) for t in np.linspace(0, 1.5 if k or s > 0 else .8, 9)]
-            p.add(tube(horn, np.linspace(.034, .006, 9), 8), 'bone', (.42, .38, .33), loc=at, rot=(tilt, yaw, 0))
-    return p
-
-
-# ---- Iron --------------------------------------------------------------------------------------------
-
-IRON = (.95, .93, .92)
-
-
-def iron():
-    out = []
-    b = Piece('brazier')  # tripod fire bowl, rim at 1.3 m
-    bowl = [(.05, .84), (.24, .87), (.42, .97), (.545, 1.11), (.60, 1.25), (.625, 1.255), (.63, 1.31), (.585, 1.315), (.565, 1.24), (.49, 1.12), (.36, 1.02), (.05, .97)]
-    b.add(lathe(bowl, 36), 'iron', IRON, sharp=30, uv=('cyl', .5))
-    for k in range(3):
-        a = k * 2 * PI / 3 + .3
-        c, s = math.cos(a), math.sin(a)
-        leg = [(.50, 1.02), (.55, .86), (.44, .66), (.30, .46), (.29, .28), (.40, .12), (.52, .03)]
-        b.add(tube([(c * d, y, s * d) for d, y in leg], [.034, .038, .036, .034, .034, .038, .03], 8), 'iron', IRON, sharp=60)
-        b.add(move(ball(.055, 2, (1.2, .55, 1.2)), (c * .54, .03, s * .54)), 'iron', IRON)
-        b.add(tube([(c * .60, 1.27, s * .60), (c * .70, 1.32, s * .70), (c * .73, 1.42, s * .73), (c * .67, 1.50, s * .67)], [.03, .026, .02, .004], 7), 'iron', IRON, sharp=60)
-    b.add(tube([(math.cos(a) * .285, .40, math.sin(a) * .285) for a in np.linspace(0, 2 * PI, 25)], .022, 6), 'iron', IRON, sharp=60)
-    for k in range(18):
-        a = k * PI / 9
-        b.add(move(ball(.02, 1), (math.cos(a) * .625, 1.28, math.sin(a) * .625)), 'iron', IRON)
-    out.append(b)
-    c = Piece('coals', ground=False, reach=.2)
-    r = rnd(3)
-    for k in range(34):
-        a, d = r.uniform(0, 2 * PI), math.sqrt(r.random()) * .48
-        s = r.uniform(.10, .19)
-        c.add(rock(300 + k, (s, s * .8, s), 7, 44), 'rock', (.5, .45, .42), loc=(math.cos(a) * d, 1.17 + .09 * (1 - d / .5) + r.uniform(0, .03), math.sin(a) * d), rot=(r.uniform(0, 6), r.uniform(0, 6), 0))
-    out.append(c)
-
-    for variant in (0, 1):
-        g = Piece(f'cage_{variant}')
-        half, top = .8, 2.3
-        for y in (.07, 1.18, top - .05):
-            for s in (-1, 1):
-                g.add(box(half * 2 + .13, .11 if y != 1.18 else .07, .05, .008), 'iron', IRON, loc=(0, y, s * (half + .02)))
-                g.add(box(.05, .11 if y != 1.18 else .07, half * 2 + .13, .008), 'iron', IRON, loc=(s * (half + .02), y, 0))
-        g.add(box(half * 2, .05, half * 2, .01), 'iron', IRON, loc=(0, .04, 0))
-        r = rnd(11 + variant)
-        for side in range(4):
-            for k in range(8):
-                t = -half + (k + .5) * half / 4
-                bend = r.normal(0, .02) + (.16 if variant and side == 0 and k in (3, 4) else 0) * (1 if k == 4 else -1)
-                pts = [(t + bend * math.sin(PI * h), .07 + h * (top - .1), half + r.normal(0, .004)) for h in np.linspace(0, 1, 6)]
-                if variant and side == 0 and k == 5:
-                    pts = pts[:3]
-                g.add(tube(pts, .021, 7), 'iron', IRON, rot=(0, side * PI / 2, 0), sharp=60, shift=(r.random(), r.random()))
-        for x in (-1, 1):
-            for z in (-1, 1):
-                g.add(box(.075, top, .075, .01), 'iron', IRON, loc=(x * half, top / 2, z * half))
-                g.add(tube([(x * half, top, z * half), (x * half * .75, top + .2, z * half * .75), (x * .1, top + .36, z * .1), (0, top + .38, 0)], .026, 7), 'iron', IRON, sharp=60)
-                for y in (.07, 1.18, top - .05):
-                    g.add(move(ball(.03, 1), (x * (half + .045), y, z * (half - .1))), 'iron', IRON)
-                    g.add(move(ball(.03, 1), (x * (half - .1), y, z * (half + .045))), 'iron', IRON)
-        g.add(tube([(math.cos(a) * .1, top + .48 + math.sin(a) * .1, 0) for a in np.linspace(0, 2 * PI, 17)], .02, 6), 'iron', IRON, sharp=60)
-        g.add(box(.16, .22, .07, .015), 'iron', IRON, loc=(.5, 1.18, half + .07))  # lock
-        out.append(g)
-    out += [bones('bones_0', 7, 1, .75, 41), bones('bones_1', 9, 2, .85, 57), bones('cage_bones', 5, 1, .42, 73)]
     return out
 
 
@@ -693,7 +590,7 @@ def gate():
     return [p, d, g]
 
 
-GROUPS = dict(columns=columns, arches=arches, ruins=ruins, iron=iron, wall=wall, gate=gate)
+GROUPS = dict(columns=columns, arches=arches, ruins=ruins, iron=iron, urns=urns, husk=husk, tally=tally, wall=wall, gate=gate)
 
 if __name__ == '__main__':
     for name in sys.argv[sys.argv.index('--') + 1:] or GROUPS:

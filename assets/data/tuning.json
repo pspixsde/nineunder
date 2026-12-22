@@ -135,6 +135,18 @@
     "riseStagger": 0.45,
     "gateOpenSeconds": 3
   },
+  "breakables": {
+    "urnHits": 2,
+    "bonesHits": 1,
+    "huskHits": 2,
+    "tallyHits": 3,
+    "brazierHits": 4,
+    "cageHits": 5,
+    "waveHits": 3,
+    "blastHits": 2,
+    "novaHits": 2,
+    "shardSeconds": 7
+  },
   "economy": {
     "xpFirstLevel": 40,
     "xpLevelStep": 10,

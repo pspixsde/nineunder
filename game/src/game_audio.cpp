@@ -38,21 +38,22 @@ void GameApp::rescanSounds() {
 }
 
 void GameApp::restartWorldLoops() {
-    for (nu::SoundHandle& handle : worldLoops_) {
-        audio().stopLoop(handle, 0.5f);
+    for (WorldLoop& loop : worldLoops_) {
+        audio().stopLoop(loop.handle, 0.5f);
     }
     worldLoops_.clear();
-    for (const MapObject& obj : arenaMap_.objects) {
+    for (size_t i = 0; i < arenaMap_.objects.size(); ++i) {
+        const MapObject& obj = arenaMap_.objects[i];
         nu::SoundHandle handle = 0;
         if (obj.kind == MapObjectKind::Brazier) {
-            const nu::Vec3 at = brazierFirePosition(obj);
+            const nu::Vec3 at = brazierFirePosition(propPose(i).at);
             handle = sounds_.startLoop(Loop::Brazier, 2.0f, &at);
         } else if (obj.kind == MapObjectKind::InkPool) {
             const nu::Vec3 at = obj.position + nu::Vec3{0.0f, 0.2f, 0.0f};
             handle = sounds_.startLoop(Loop::InkPool, 2.0f, &at);
         }
         if (handle != 0) {
-            worldLoops_.push_back(handle);
+            worldLoops_.push_back({handle, i});
         }
     }
 }

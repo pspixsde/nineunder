@@ -323,7 +323,7 @@ ArenaGreybox buildArenaOneGreybox(nu::MeshFactory& meshes, nu::PhysicsWorld& phy
     const float faceZ = wallFace * kArenaScaleV2;
     const auto place = [&](const char* piece, float x, float yaw = 0.0f, bool shadow = true) {
         art.append(piece, trs({x, 0.0f, faceZ}, yaw, nu::Vec3{1.0f}), arena.draws, nu::Vec4{0.0f}, shadow);
-        art.addShotBodies(piece, {x, 0.0f, faceZ}, yaw, 1.0f, physics);
+        art.addShotBodies(piece, {x, 0.0f, faceZ}, procgen::yawQuat(yaw), 1.0f, physics);
     };
     place("gatewall", 0.0f);
     for (const float side : {-1.0f, 1.0f}) {

@@ -133,4 +133,8 @@ struct NavGrid {
                                   nu::Vec2 boundsMax, const std::function<bool(nu::Vec2)>& inArena,
                                   float cellSize = kNavCellSize);
 
+/// Bakes the cells between two corners (x, z) again, after an obstacle there has gone.
+void updateNavGrid(NavGrid& grid, const Terrain& terrain, const std::vector<NavObstacle>& obstacles, nu::Vec2 lo,
+                   nu::Vec2 hi, const std::function<bool(nu::Vec2)>& inArena);
+
 } // namespace nine

@@ -2,6 +2,7 @@
 
 #include "ambient_fx.hpp"
 #include "body_fire.hpp"
+#include "breakables.hpp"
 #include "arena_greybox.hpp"
 #include "arena_terrain.hpp"
 #include "enemy.hpp"
@@ -115,6 +116,7 @@ struct ImpactParticle {
     float lifetime = 0.5f;
     float scale = 0.08f;
     bool ink = false;
+    bool black = false; ///< Ink of the Pit's own (an urn's), not an Imp's burning spit.
     bool lava = false;
     bool rock = false; ///< A tumbling chunk of glowing crust.
 };
@@ -154,6 +156,20 @@ struct LavaWave {
     bool burns = false;             ///< Cast during the ultimate: hits apply burn.
     bool felt = false;              ///< Hit feel and hit sound already played.
     std::vector<size_t> hit;        ///< enemies_ indices already struck.
+    std::vector<size_t> props;      ///< Map objects already struck.
+};
+
+/// A piece of a broken prop on its way to the ground.
+struct PropShard {
+    Shard body{};
+    const EnvArt::Shard* piece = nullptr;
+    float scale = 1.0f;
+};
+
+/// A looping sound and the map object it belongs to.
+struct WorldLoop {
+    nu::SoundHandle handle = 0;
+    size_t object = 0;
 };
 
 struct DamageNumber {
@@ -228,6 +244,22 @@ private:
     void snapMapToTerrain();
     void rebuildMapCollisions();
     void bakeNavGrid();
+    // Breakable props (game_breakables.cpp)
+    /// How a placed prop is drawn now: leaning, cracked or down to its pile.
+    [[nodiscard]] PropPose propPose(size_t index) const;
+    /// Gives a prop the bodies that match its state (again).
+    void addPropBodies(size_t index);
+    void rebuildObstacles();
+    /// Everything stands again (a new run).
+    void restoreProps();
+    /// The prop a shot hit: from the body, or a bone pile under the point. -1: none.
+    [[nodiscard]] int propAt(const nu::Vec3& position, uint64_t userData) const;
+    /// `power` hits on a prop from `dir`; does nothing to what does not break.
+    void strikeProp(size_t index, int power, const nu::Vec3& dir);
+    void strikePropsAround(const nu::Vec3& center, float radius, float height, int power);
+    void breakProp(size_t index, const nu::Mat4& at, const nu::Vec3& dir);
+    void updateBreakables(float dt);
+    void drawShards(nu::RenderScene& scene);
     /// `--probe 1` (dev): casts down over everything walkable and logs holes and steps that do
     /// not match the surface height the game uses.
     void probeGround();
@@ -267,7 +299,6 @@ private:
     [[nodiscard]] nu::Vec3 playerRenderPosition();
     /// Dev overlay (`--aidebug`): paths and AI state markers.
     void drawAiDebug(nu::RenderScene& scene);
-    void tryLoadUrns();
     void loadEnvModels();
     [[nodiscard]] SceneryModels sceneryModels() const;
     void setupHotReload();
@@ -502,14 +533,15 @@ private:
     std::vector<nu::PhysicsBodyId> terrainBodies_;
     bool meshesReady_ = false;
 
-    std::optional<nu::ModelAsset> urnProp_;
     EnemyAnimator enemyAnim_;
     PlayerAnimator playerAnim_; ///< Scoriath; falls back to the capsule if the model is missing.
     /// Optional authored / CC0 replacements for prop stand-ins (models/env/<kind>.glb).
     std::array<std::optional<nu::ModelAsset>, static_cast<size_t>(MapObjectKind::Count)> envModels_{};
     nu::AssetHotReload hotReload_;
 
-    std::vector<nu::PhysicsBodyId> mapBodies_;
+    std::vector<std::vector<nu::PhysicsBodyId>> mapBodies_; ///< Per object of arenaMap_.
+    std::vector<Breakable> breakables_;                     ///< The same.
+    std::vector<PropShard> shards_;
     std::vector<Obstacle> obstacles_;
     nu::PhysicsBodyId gateBody_{};
     EncounterState encounter_{};
@@ -521,7 +553,7 @@ private:
     nu::SoundHandle musicLoop_ = 0;
     Loop musicPlaying_ = Loop::Count;
     nu::SoundHandle ultLoop_ = 0;
-    std::vector<nu::SoundHandle> worldLoops_; // braziers, ink pools
+    std::vector<WorldLoop> worldLoops_; // braziers, ink pools
     nu::Vec3 lastStepPos_{0.0f};
     float stepDistance_ = 0.0f;
     float hurtSoundCooldown_ = 0.0f;
@@ -583,6 +615,8 @@ private:
     float abilityInputLockout_ = 0.0f; ///< > 0: ability / fire input ignored (just after the intro)
     bool requireFireRelease_ = false;
     float devAutoFire_ = 0.0f; ///< `--autofire secs` (dev): hold Fire this long, for scripted impact checks.
+    int devSmashHits_ = 0; ///< `--smash hits,secs` (dev): strikes every breakable once.
+    float devSmashTimer_ = 0.0f;
     struct DevAbilityUse {
         std::string ability; ///< q, dash, dashleft, dashright, barrier, ult
         float at = 0.0f;     ///< Seconds of play.
@@ -590,6 +624,7 @@ private:
     std::vector<DevAbilityUse> devAbilityPlan_; ///< `--autoability` (dev): scripted ability checks.
     float devPlayTime_ = 0.0f;
     float devSteer_ = 0.0f; ///< -1 / +1: the scripted dash steers as if A / D were held.
+    std::vector<float> devView_;  ///< `--cam` in play: x, y, z, yaw, pitch.
     std::vector<float> devOrbit_; ///< `--orbit`: yaw offset, pitch, distance, height.
     float devWalkTimer_ = 0.0f; ///< `walk` / `walkturn` items: seconds of scripted walking left.
     float devWalkTurn_ = 0.0f;  ///< Radians per second the scripted walk curves (walkturn).

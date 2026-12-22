@@ -125,6 +125,7 @@ runs repeatable, for picture comparisons. Time the `release` preset: `dev` spend
 |------|-------|
 | `game_app.cpp` | Init / shutdown, asset loading, hot reload, settings + controls apply, screen transitions, intro, fixed / variable update |
 | `game_abilities.cpp` | Fire, Q (the lava wave and its hits), the sprint-dash (steering, `moveOverride_`), barrier, ultimate, reload; cooldowns; reads the input actions; `--autoability` |
+| `game_breakables.cpp`, `breakables.cpp` | Props that break: strikes, bodies per state, flying pieces, what a break changes; the rules and shard motion (no GPU code, tested) |
 | `game_combat.cpp` | Damage, hit feel, projectiles (swept against the world and bodies), impacts, scorch / burn ticks, VFX, damage numbers, crosshair aim, camera shake (`shakeCamera`) |
 | `cloth_sim.cpp` | The cloth round Scoriath's hips (in `NineUnderLogic`, tested) |
 | `game_enemies.cpp` | Enemy spawning from the map, wind-up, spit, death |

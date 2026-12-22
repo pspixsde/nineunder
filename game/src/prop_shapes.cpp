@@ -28,10 +28,22 @@ constexpr float kArchHalfSpan = 2.4f;
 } // namespace
 
 Surface propSurface(MapObjectKind kind) {
-    return kind == MapObjectKind::Cage || kind == MapObjectKind::Brazier ? Surface::Iron : Surface::Stone;
+    switch (kind) {
+    case MapObjectKind::Cage:
+    case MapObjectKind::Brazier:
+        return Surface::Iron;
+    case MapObjectKind::Urn:
+        return Surface::Clay;
+    case MapObjectKind::Husk:
+    case MapObjectKind::Bones:
+        return Surface::Bone;
+    default:
+        return Surface::Stone;
+    }
 }
 
-std::vector<std::string> propPieces(const MapObject& obj) {
+std::vector<std::string> propPieces(const MapObject& obj, PropStage stage) {
+    const std::string state = stage == PropStage::Hurt ? "_hurt" : stage == PropStage::Broken ? "_rest" : "";
     const auto variant = [&](const char* name, int variants) {
         return std::string(name) + "_" + std::to_string(std::clamp(obj.variant, 0, variants - 1));
     };
@@ -43,12 +55,18 @@ std::vector<std::string> propPieces(const MapObject& obj) {
     case MapObjectKind::Arch:
         return {variant("arch", 2)};
     case MapObjectKind::Brazier:
-        return {"brazier"};
+        return {"brazier" + state};
     case MapObjectKind::Bones:
-        return {variant("bones", 2)};
+        return {variant("bones", 2) + state};
     case MapObjectKind::Cage:
-        return obj.variant == 0 ? std::vector<std::string>{"cage_0", "cage_bones"} : std::vector<std::string>{variant("cage", 2)};
-    default: // urns are always a model; Imps, ink pools and terrain are not props
+        return obj.variant == 0 ? std::vector<std::string>{"cage_0" + state, "cage_bones"} : std::vector<std::string>{variant("cage", 2) + state};
+    case MapObjectKind::Urn:
+        return {variant("urn", 2) + state};
+    case MapObjectKind::Husk:
+        return {"husk" + state};
+    case MapObjectKind::Tally:
+        return {"tally" + state};
+    default: // Imps, ink pools and terrain are not props
         return {};
     }
 }
@@ -135,7 +153,17 @@ void appendPropColliders(const MapObject& obj, std::vector<PropCollider>& out) {
         round({0.0f, 0.65f, 0.0f}, 0.55f, 0.65f);
         break;
     case MapObjectKind::Urn:
-        round({0.0f, 0.44f, 0.0f}, 0.29f, 0.44f);
+        if (obj.variant == 0) {
+            round({0.0f, 0.48f, 0.0f}, 0.29f, 0.48f);
+        } else {
+            round({0.0f, 0.34f, 0.0f}, 0.31f, 0.34f);
+        }
+        break;
+    case MapObjectKind::Husk:
+        round({0.0f, 0.38f, 0.0f}, 0.34f, 0.38f);
+        break;
+    case MapObjectKind::Tally:
+        add({0.0f, 0.62f, 0.0f}, {0.46f, 0.62f, 0.13f});
         break;
     case MapObjectKind::Cage:
         add({0.0f, 1.2f, 0.0f}, {0.85f, 1.2f, 0.85f});

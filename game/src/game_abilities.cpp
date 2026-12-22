@@ -249,6 +249,17 @@ void GameApp::updateLavaWaves(float dt) {
             NU_GAME_INFO("Lava wave hit {} for {} (HP {:.0f}{})", arch.name, w.damage, enemy.hp,
                          broke ? ", broke its attack" : "");
         }
+        for (size_t i = 0; i < breakables_.size(); ++i) {
+            const MapObject& obj = arenaMap_.objects[i];
+            const float radius = breakableRadius(obj.kind) * std::max(0.1f, obj.scale);
+            if (radius <= 0.0f || breakables_[i].broken || std::find(wave.props.begin(), wave.props.end(), i) != wave.props.end() ||
+                !waveSweepHits(wave.origin, wave.dir, front0, wave.front, half, obj.position, radius) ||
+                std::abs(obj.position.y - crestGround) > kReachHeight) {
+                continue;
+            }
+            wave.props.push_back(i);
+            strikeProp(i, tuning_.breakables.waveHits, wave.dir);
+        }
     }
     lavaWaves_.erase(std::remove_if(lavaWaves_.begin(), lavaWaves_.end(),
                                     [](const LavaWave& wave) { return wave.settled >= kLavaWaveCool; }),
@@ -489,6 +500,8 @@ void GameApp::triggerBarrierNova() {
             moveEnemy(imp, push * tuning_.abilities.barrier.novaKnockback);
         }
     }
+    strikePropsAround(origin - nu::Vec3{0.0f, kPlayerFootOffset, 0.0f}, tuning_.abilities.barrier.novaRadius, kReachHeight,
+                      tuning_.breakables.novaHits);
     triggerHitFeel(true);
     sounds_.play(Sfx::BarrierNova);
 }

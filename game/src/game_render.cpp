@@ -349,6 +349,23 @@ void GameApp::drawImpacts(nu::RenderScene& scene) {
                          p.lava ? nu::Vec3{4.2f, 0.95f, 0.08f} * cool : nu::Vec3{4.5f, 1.5f, 0.2f} * cool, scene.draws);
             continue;
         }
+        if (p.black) { // a gobbet of ink, drawn out along its flight
+            const float speed = glm::length(p.velocity);
+            const nu::Vec3 along = speed > 0.1f ? p.velocity / speed : nu::Vec3{0.0f, 1.0f, 0.0f};
+            const nu::Vec3 hinge = glm::cross(nu::Vec3{0.0f, 1.0f, 0.0f}, along);
+            const nu::Quat turn = glm::length(hinge) > 1.0e-3f
+                                      ? glm::angleAxis(std::acos(std::clamp(along.y, -1.0f, 1.0f)), glm::normalize(hinge))
+                                      : nu::Quat{1.0f, 0.0f, 0.0f, 0.0f};
+            nu::DrawItem drop;
+            drop.mesh = &basaltMesh_;
+            drop.transform = glm::translate(nu::Mat4{1.0f}, p.position - p.velocity * renderBack_) *
+                             glm::mat4_cast(turn) *
+                             glm::scale(nu::Mat4{1.0f}, nu::Vec3{1.0f, 1.0f + 0.3f * speed, 1.0f} * (p.scale * std::min(1.0f, (1.0f - t) * 3.0f)));
+            drop.material.baseColor = {0.010f, 0.009f, 0.014f, 1.0f};
+            drop.material.roughness = 0.08f;
+            scene.draws.push_back(drop);
+            continue;
+        }
         nu::DrawItem bit;
         bit.mesh = &projectileMesh_;
         bit.transform = glm::translate(nu::Mat4{1.0f}, p.position - p.velocity * renderBack_) *
@@ -423,9 +440,14 @@ void GameApp::drawMapObjects(nu::RenderScene& scene, bool editorView) {
             pool.castShadow = false;
             scene.draws.push_back(pool);
         } else if (isPropKind(obj.kind)) {
-            appendPropDraws(obj, scenery, time, selected, scene.draws, scene.pointLights);
-            if (obj.kind == MapObjectKind::Brazier) {
-                appendFlames(sprites, brazierFirePosition(obj), std::max(0.1f, obj.scale),
+            const PropPose pose = propPose(i);
+            const size_t first = scene.draws.size();
+            appendPropDraws(obj, pose, scenery, time, selected, scene.draws, scene.pointLights);
+            for (size_t d = first; d < scene.draws.size(); ++d) {
+                scene.draws[d].isStatic = !pose.moving;
+            }
+            if (obj.kind == MapObjectKind::Brazier && pose.stage != PropStage::Broken) {
+                appendFlames(sprites, brazierFirePosition(pose.at), std::max(0.1f, obj.scale),
                              brazierFlicker(time, procgen::seedFrom(obj.position)), procgen::seedFrom(obj.position), scene.draws);
             }
         } else if (editorView && isEnemyKind(obj.kind) &&
@@ -663,9 +685,8 @@ void GameApp::onRender(float alpha) {
 
     const bool editorView = screen_ == AppScreen::MapEditor;
     const bool menu = screen_ == AppScreen::MainMenu || (screen_ == AppScreen::Settings && settingsReturn_ == AppScreen::MainMenu);
-    const size_t firstObject = scene.draws.size();
     drawMapObjects(scene, editorView || menu);
-    markStatic(firstObject); // props stand still; whatever casts no shadow doesn't care
+    drawShards(scene);
     const SpriteView sprites(camera(), envArt_.sprite());
     appendMist(sprites, arena_, scene.time, scene.draws);
     const float gate = encounter_.gateOpen;

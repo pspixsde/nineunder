@@ -187,6 +187,8 @@ void GameApp::pyroclasmBlast(const nu::Vec3& center, const Enemy* skip) {
         ++hits;
     }
 
+    strikePropsAround(center, p.blastRadius, p.blastRadius, tuning_.breakables.blastHits);
+
     // A burst of embers, a big flash, a boom.
     std::uniform_real_distribution<float> unit(-1.0f, 1.0f);
     for (int i = 0; i < 40 && impactParticles_.size() < 400; ++i) {
@@ -268,10 +270,12 @@ void GameApp::updateProjectiles(float dt) {
         float worldT = std::numeric_limits<float>::infinity();
         nu::Vec3 worldNormal = kUp;
         Surface worldSurface = Surface::Stone;
+        int worldObject = -1;
         if (const auto hit = physics().raycast(from, dir, len, blocksShots)) {
             worldT = hit->distance;
             worldNormal = hit->normal;
             worldSurface = shotSurfaceAt(hit->position, hit->normal, surfaceFromUserData(hit->userData));
+            worldObject = propAt(hit->position, hit->userData);
         }
         if (dir.y < -1.0e-4f && from.y >= water && proj.position.y < water) {
             const float t = (water - from.y) / dir.y;
@@ -280,6 +284,7 @@ void GameApp::updateProjectiles(float dt) {
                 worldT = t;
                 worldNormal = kUp;
                 worldSurface = Surface::Ink;
+                worldObject = -1;
             }
         }
 
@@ -332,6 +337,9 @@ void GameApp::updateProjectiles(float dt) {
         if (worldT <= len) {
             proj.position = from + dir * worldT;
             spawnImpact(proj.position, worldNormal, worldSurface, proj.owner);
+            if (worldObject >= 0 && proj.owner == ProjectileOwner::Player) {
+                strikeProp(static_cast<size_t>(worldObject), 1, dir);
+            }
             if (proj.heavy) {
                 pyroclasmBlast(proj.position + worldNormal * 0.2f, nullptr);
             }
@@ -352,7 +360,7 @@ Surface GameApp::shotSurfaceAt(const nu::Vec3& position, const nu::Vec3& normal,
     if (bodySurface != Surface::Stone || normal.y < 0.5f) {
         return bodySurface;
     }
-    // Ink pools and bone piles have no bodies of their own: the shot hit the ground under them.
+    // Ink pools have no body of their own, and bone piles have gaps: the shot hit the ground under them.
     for (const MapObject& obj : arenaMap_.objects) {
         if (std::abs(position.y - obj.position.y) > 0.5f) {
             continue;
@@ -445,6 +453,9 @@ void GameApp::spawnImpact(const nu::Vec3& position, const nu::Vec3& normal, Surf
         break;
     case Surface::Ink:
         material = Sfx::InkSplat;
+        break;
+    case Surface::Clay:
+        material = Sfx::ImpactClay;
         break;
     default:
         break;

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "breakables.hpp"
 #include "map_data.hpp"
 #include "surface.hpp"
 
@@ -21,7 +22,7 @@ class EnvArt;
 /// Where set dressing gets its models (owned by GameApp).
 struct SceneryModels {
     const EnvArt* art = nullptr; ///< The arena kit.
-    /// Authored models per kind (models/env/<kind>.glb, the ink urn); they replace the kit's piece.
+    /// Authored models per kind (models/env/<kind>.glb); they replace the kit's piece.
     std::array<const nu::ModelAsset*, static_cast<size_t>(MapObjectKind::Count)> overrides{};
 };
 
@@ -41,13 +42,20 @@ struct Obstacle {
     float top = 0.0f;
 };
 
+/// Where a prop stands and what is left of it.
+struct PropPose {
+    nu::Mat4 at{1.0f};
+    PropStage stage = PropStage::Whole;
+    bool moving = false; ///< Still rocking from a hit.
+};
+
 /// Appends the draws (and lights, e.g. brazier fire) for a set-dressing object.
 /// `highlight` tints it for the map editor selection.
-void appendPropDraws(const MapObject& obj, const SceneryModels& models, float time, bool highlight,
+void appendPropDraws(const MapObject& obj, const PropPose& pose, const SceneryModels& models, float time, bool highlight,
                      std::vector<nu::DrawItem>& draws, std::vector<nu::PointLight>& lights);
 
 /// The kit pieces a prop is drawn from; shots hit the same pieces. (A brazier's coals are extra.)
-[[nodiscard]] std::vector<std::string> propPieces(const MapObject& obj);
+[[nodiscard]] std::vector<std::string> propPieces(const MapObject& obj, PropStage stage = PropStage::Whole);
 
 /// Plain shapes that stop bodies and the camera (none for bones). Shots use them only where the
 /// prop has no kit piece.
@@ -64,13 +72,13 @@ struct CurbBlock {
 /// Turns a pool's rim, so two pools of one size don't match.
 [[nodiscard]] float poolCurbYaw(const MapObject& pool);
 
-/// What a prop is made of (iron cages and braziers, stone otherwise); see surface.hpp.
+/// What a prop is mostly made of; see surface.hpp.
 [[nodiscard]] Surface propSurface(MapObjectKind kind);
 
 /// Brightness of a brazier's fire at `time`, about 0.6 .. 1.
 [[nodiscard]] float brazierFlicker(float time, int seed);
 
-/// World position of a brazier's fire (embers rise from here).
-[[nodiscard]] nu::Vec3 brazierFirePosition(const MapObject& obj);
+/// World position of the fire of a brazier standing at `at` (embers rise from here).
+[[nodiscard]] nu::Vec3 brazierFirePosition(const nu::Mat4& at);
 
 } // namespace nine

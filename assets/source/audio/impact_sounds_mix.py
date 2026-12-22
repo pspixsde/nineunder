@@ -1,5 +1,5 @@
-"""Builds the world-impact sounds audio/sfx/impact_{stone,wood,iron,bone}_01..03 and
-ink_splat_01..03 (.ogg) from the CC0 Kenney Impact Sounds pack, so a fireball or Imp spit that
+"""Builds the world-impact sounds audio/sfx/impact_{stone,wood,iron,bone,clay}_01..03,
+ink_splat_01..03 and the props going to pieces, break_{clay,stone,iron,bone}_01..03 (.ogg), from the CC0 Kenney Impact Sounds pack, so a fireball or Imp spit that
 hits a column, a wall, a cage or the ground is heard by what it hit (PLAYTEST #5a).
 
 Usage (repo root; needs numpy and ffmpeg on PATH):
@@ -15,6 +15,13 @@ Usage (repo root; needs numpy and ffmpeg on PATH):
                    loudest 50 ms at -18 dB
   ink_splat_0N     impactSoft_heavy_00{0,1,2} x0.7 + impactSoft_medium_00{0,1,2} x0.85,
                    lowpassed, loudest 50 ms at -17 dB
+  impact_clay_0N   impactPlate_heavy_00{0,1,2} x0.85 + impactPunch_medium_00{0,1,2} x0.8,
+                   lowpassed, loudest 50 ms at -17 dB
+  break_*_0N       a crack, then pieces landing over about a second (`clatter`), at -15 dB:
+                   clay  impactPlate_heavy / impactPlate_medium, _light
+                   stone impactMining + impactPunch_heavy / impactMining
+                   iron  impactMetal_heavy + impactTin_medium / impactMetal_medium, _light
+                   bone  impactWood_medium + impactPlank_medium / impactWood_light, impactPlate_light
 """
 import subprocess, sys, numpy as np
 SR = 44100
@@ -77,3 +84,40 @@ for n in range(3):
     splat = load(f"{impact}/impactSoft_heavy_00{n}.ogg", 0.7, "lowpass=f=2500")
     slap = load(f"{impact}/impactSoft_medium_00{n}.ogg", 0.85, "lowpass=f=3500")
     finish(layer((splat, 0, 1.0), (slap, int(0.02 * SR), 0.6)), -17, 0.45, f"ink_splat_{n + 1:02d}")
+
+    plate = load(f"{impact}/impactPlate_heavy_00{n}.ogg", 0.85, "lowpass=f=5500")
+    knock = load(f"{impact}/impactPunch_medium_00{n}.ogg", 0.8, "lowpass=f=1500")
+    finish(layer((plate, 0, 1.0), (knock, 0, 0.6)), -17, 0.4, f"impact_clay_{n + 1:02d}")
+
+
+def clatter(seed, names, count, span, rates, lowpass):
+    """Pieces landing: many small hits, thinning out and getting quieter."""
+    r = np.random.default_rng(seed)
+    parts = []
+    for k in range(count):
+        t = span * (k / count) ** 1.5 + r.uniform(0, 0.04)
+        hit = load(f"{impact}/{names[k % len(names)]}_00{r.integers(5)}.ogg", r.uniform(*rates), f"lowpass=f={lowpass}")
+        parts.append((hit, int((0.03 + t) * SR), 0.62 * (1 - 0.75 * k / count) * r.uniform(0.6, 1.0)))
+    return parts
+
+
+for n in range(3):
+    crack = load(f"{impact}/impactPlate_heavy_00{n + 1}.ogg", 0.72, "lowpass=f=6000")
+    thump = load(f"{impact}/impactPunch_heavy_00{n}.ogg", 0.8, "lowpass=f=900")
+    finish(layer((crack, 0, 1.0), (thump, 0, 0.7), *clatter(10 + n, ["impactPlate_medium", "impactPlate_light"], 11, 0.75, (0.7, 1.1), 6500)),
+           -15, 1.3, f"break_clay_{n + 1:02d}")
+
+    crack = load(f"{impact}/impactMining_00{n + 1}.ogg", 0.62, "lowpass=f=4500")
+    thump = load(f"{impact}/impactPunch_heavy_00{n}.ogg", 0.55, "lowpass=f=700")
+    finish(layer((crack, 0, 1.0), (thump, 0, 1.0), *clatter(20 + n, ["impactMining", "footstep_concrete"], 9, 0.8, (0.6, 0.85), 4000)),
+           -15, 1.4, f"break_stone_{n + 1:02d}")
+
+    crash = load(f"{impact}/impactMetal_heavy_00{n}.ogg", 0.62, "lowpass=f=5500")
+    tin = load(f"{impact}/impactTin_medium_00{n}.ogg", 0.7, "lowpass=f=4000")
+    finish(layer((crash, 0, 1.0), (tin, int(0.02 * SR), 0.6), *clatter(30 + n, ["impactMetal_medium", "impactMetal_light"], 12, 1.0, (0.6, 0.95), 5500)),
+           -15, 1.8, f"break_iron_{n + 1:02d}")
+
+    snap = load(f"{impact}/impactWood_medium_00{n}.ogg", 1.25)
+    plank = load(f"{impact}/impactPlank_medium_00{n}.ogg", 1.2)
+    finish(layer((snap, 0, 1.0), (plank, 0, 0.6), *clatter(40 + n, ["impactWood_light", "impactPlate_light"], 10, 0.7, (1.1, 1.5), 7000)),
+           -16, 1.1, f"break_bone_{n + 1:02d}")

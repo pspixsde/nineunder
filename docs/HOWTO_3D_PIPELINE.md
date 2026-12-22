@@ -260,7 +260,8 @@ If one pass still ruins the lid: undo, grow `KEEP_DETAIL`, or decimate in **two 
 ## C.7 See it in the game
 
 Rebuild / run Nine Under. Staging copies `assets/` → `data/`.  
-Arena I loads two `prop_ink_urn` instances. Add more spawns via code or level empties ([`LEVELS.md`](LEVELS.md)).
+Add spawns via code or level empties ([`LEVELS.md`](LEVELS.md)). (`prop_ink_urn` is only the worked example here: the
+game's urns come from the art kit, `assets/source/env/kit_breakables.py`.)
 
 ---
 

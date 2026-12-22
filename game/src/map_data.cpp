@@ -104,6 +104,10 @@ const char* mapObjectKindName(MapObjectKind kind) {
         return "basin";
     case MapObjectKind::Hellhound:
         return "hellhound";
+    case MapObjectKind::Husk:
+        return "husk";
+    case MapObjectKind::Tally:
+        return "tally";
     case MapObjectKind::Count:
         break;
     }

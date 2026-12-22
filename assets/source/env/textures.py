@@ -358,6 +358,24 @@ def plaster():
     return save(t, 'plaster', h, c, .88 + .08 * fine)
 
 
+def clay():
+    """Low-fired dark clay, thrown on a wheel: crazed slip, soot, salt bloom. 1 m."""
+    t = Tile(1024, 1.0, 101)
+    broad, mid, fine = t.noise(1, 7, 1.2), t.noise(5, 70, 1.3), t.noise(60, 480, .8)
+    rings = t.blur(np.repeat(t.rng.standard_normal((t.n, 1)).astype('f4'), t.n, 1), .006)     # finger ridges
+    rings = rings / rings.std()
+    craze = t.cracks(20, .0030, .55, .04)
+    lost = ss(.60, .64, t.warp(t.noise(3, 60, 1.3), .02))                                     # slip flaked off
+    h = (broad - .5) * .006 + (mid - .5) * .004 + (fine - .5) * .0010 + rings * .0007 - lost * .0016 - craze * .0022 + t.pits(60, .006, .0014)
+    c = ramp(mid * .5 + broad * .5, (.215, .165, .135), (.33, .245, .19), (.43, .325, .25))
+    c = mix(c, rgb(.47, .345, .255), lost * .7)                                               # raw body under it
+    c = mix(c, rgb(.115, .10, .095), ss(.50, .80, t.noise(1, 14, 1.2)) * .75)                 # soot from the kiln
+    c = mix(c, rgb(.56, .53, .48), ss(.66, .90, t.noise(3, 90, 1.0)) * .4)                    # salt bloom
+    c = mix(c, rgb(.07, .06, .055), craze * .8)
+    c *= (.88 + .24 * fine)[..., None]
+    return save(t, 'clay', h, c, .62 + .22 * lost + .12 * mid, cavity=.6)
+
+
 def vale():
     """Sun-Glint Vale as seen through the wall's windows: hills and trees dissolving into gold haze."""
     w, h = 1024, 720
@@ -395,7 +413,7 @@ def vale():
     return 'vale'
 
 
-ALL = dict(vale=vale, limestone=limestone, rubble=rubble, mud=mud, slate=slate, rock=rock, wood=wood, iron=iron, plaster=plaster)
+ALL = dict(vale=vale, limestone=limestone, rubble=rubble, mud=mud, slate=slate, rock=rock, wood=wood, iron=iron, plaster=plaster, clay=clay)
 
 
 def run(name):

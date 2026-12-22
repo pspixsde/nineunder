@@ -209,6 +209,25 @@ outright. The 0.7 s landing is the moment to hit back.
 
 ---
 
+## Breakable props
+
+Only Scoriath's attacks break things. A hit in the second half of its count shows the cracked or bent model.
+
+| Stat | Key | Current | Suggested | Notes |
+|------|-----|---------|-----------|-------|
+| Ink urn (hits) | `breakables.urnHits` | 2 | | The first leaves it cracked and leaning |
+| Bone pile (hits) | `breakables.bonesHits` | 1 | | |
+| Husk (hits) | `breakables.huskHits` | 2 | | |
+| Tally slab (hits) | `breakables.tallyHits` | 3 | | |
+| Brazier (hits) | `breakables.brazierHits` | 4 | | Puts its fire and light out |
+| Cage (hits) | `breakables.cageHits` | 5 | | |
+| Lava wave counts as (hits) | `breakables.waveHits` | 3 | | |
+| Pyroclasm burst counts as (hits) | `breakables.blastHits` | 2 | | On top of the shot itself |
+| Barrier nova counts as (hits) | `breakables.novaHits` | 2 | | |
+| Pieces lie around (s) | `breakables.shardSeconds` | 7 | | Then they sink; a low pile stays |
+
+---
+
 ## Feel / juice
 
 | Stat | Key | Current | Suggested | Notes |

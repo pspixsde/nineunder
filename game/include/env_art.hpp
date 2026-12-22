@@ -1,6 +1,7 @@
 #pragma once
 
 #include "mesh_builder.hpp"
+#include "surface.hpp"
 
 #include "nu/physics/physics_world.hpp"
 #include "nu/render/renderer.hpp"
@@ -16,7 +17,7 @@
 namespace nine {
 
 /// Surfaces the arena is built from (assets/textures/env, made by assets/source/env/textures.py).
-enum class EnvMat : uint8_t { Limestone, Rubble, Mud, Slate, Rock, Wood, Iron, Plaster, Bone, Glow, Count };
+enum class EnvMat : uint8_t { Limestone, Rubble, Mud, Slate, Rock, Wood, Iron, Plaster, Bone, Glow, Clay, Count };
 inline constexpr size_t kEnvMatCount = static_cast<size_t>(EnvMat::Count);
 
 /// Metres one texture tile covers. Must match TILE in assets/source/env/kit_lib.py.
@@ -60,8 +61,19 @@ public:
 
     /// Makes shots hit a kit piece, triangle for triangle (BodyUse::Shots; nothing walks into it).
     /// Returns false when the kit has no such piece.
-    bool addShotBodies(std::string_view piece, const nu::Vec3& at, float yaw, float scale, nu::PhysicsWorld& physics,
-                       std::vector<nu::PhysicsBodyId>* bodies = nullptr) const;
+    /// `object`: the map object it belongs to (surface.hpp).
+    bool addShotBodies(std::string_view piece, const nu::Vec3& at, const nu::Quat& turn, float scale, nu::PhysicsWorld& physics,
+                       std::vector<nu::PhysicsBodyId>* bodies = nullptr, size_t object = kNoObject) const;
+
+    /// One part a breakable piece flies apart into (kit pieces `<piece>_shard_<k>`, `<piece>_ember_<k>`).
+    struct Shard {
+        std::string name;
+        nu::Vec3 center{0.0f}; ///< Of its bounds, in the piece's space (where it sat before).
+        nu::Vec3 half{0.0f};
+        bool ember = false; ///< Burning coal.
+    };
+    /// Empty for what does not break. The addresses stay valid until destroy().
+    [[nodiscard]] const std::vector<Shard>& shards(std::string_view piece) const;
 
     /// A camera-facing quad, 1 x 1, centred, uv (0,0) top left: for the procedural sprites.
     [[nodiscard]] const nu::GpuMesh* sprite() const { return &sprite_; }
@@ -79,6 +91,7 @@ private:
         nu::CollisionMeshPtr shotMesh; ///< Null for what shots pass (grass, glowing runes).
     };
     std::map<std::string, std::vector<Part>, std::less<>> pieces_;
+    std::map<std::string, std::vector<Shard>, std::less<>> shards_;
     std::array<VkDescriptorSet, kEnvMatCount> sets_{};
     VkDescriptorSet valeSet_ = VK_NULL_HANDLE;
     std::vector<nu::AllocatedImage> images_;

@@ -1,6 +1,5 @@
 #include "env_art.hpp"
 
-#include "procgen.hpp"
 #include "surface.hpp"
 
 #include "nu/assets/gltf_loader.hpp"
@@ -36,9 +35,11 @@ constexpr std::array<EnvSurface, kEnvMatCount> kSurfaces{{
     {"plaster", 2.0f},
     {"bone", 2.0f, nu::Vec3{1.15f, 1.05f, 0.88f}, 0.75f, 0.0f, "limestone"},
     {"glow", 1.0f, nu::Vec3{0.02f}},
+    {"clay", 1.0f, nu::Vec3{0.60f, 0.66f, 0.72f}},
 }};
 
-constexpr const char* kKitFiles[] = {"arena_columns", "arena_arches", "arena_ruins", "arena_iron", "arena_wall", "arena_gate"};
+constexpr const char* kKitFiles[] = {"arena_columns", "arena_arches", "arena_ruins", "arena_iron", "arena_urns",
+                                       "arena_husk",    "arena_tally",  "arena_wall", "arena_gate"};
 constexpr const char* kMaps[] = {"albedo", "normal", "orm"};
 
 [[nodiscard]] std::optional<EnvMat> matByName(std::string_view name) {
@@ -91,9 +92,17 @@ void computeTangents(std::vector<nu::Vertex>& verts, const std::vector<uint32_t>
         return Surface::Iron;
     case EnvMat::Bone:
         return Surface::Bone;
+    case EnvMat::Clay:
+        return Surface::Clay;
     default:
         return Surface::Stone;
     }
+}
+
+/// Where "_shard_<k>" or "_ember_<k>" starts in a flying part's name (npos: not one).
+[[nodiscard]] size_t shardMark(std::string_view name) {
+    const size_t shard = name.find("_shard_");
+    return shard != std::string_view::npos ? shard : name.find("_ember_");
 }
 
 struct KitScene {
@@ -146,7 +155,7 @@ void EnvArt::load(nu::Renderer& renderer) {
             if (kit.scene) {
                 for (nu::GltfMeshData& m : kit.scene->meshes) {
                     computeTangents(m.vertices, m.indices);
-                    const bool passable = m.name.starts_with("grass") || m.name.ends_with(":glow");
+                    const bool passable = m.name.starts_with("grass") || m.name.ends_with(":glow") || shardMark(m.name) != std::string::npos;
                     kit.shotMeshes.push_back(passable ? nullptr : collisionMesh(m.vertices, m.indices));
                 }
             }
@@ -203,7 +212,26 @@ void EnvArt::load(nu::Renderer& renderer) {
                 part.verts = std::move(m.vertices);
                 part.indices = std::move(m.indices);
             }
-            pieces_[m.name.substr(0, colon)].push_back(std::move(part));
+            const std::string piece = m.name.substr(0, colon);
+            if (const size_t mark = shardMark(piece); mark != std::string::npos) {
+                std::vector<Shard>& shards = shards_[piece.substr(0, mark)];
+                nu::Vec3 lo{1.0e6f};
+                nu::Vec3 hi{-1.0e6f};
+                for (const nu::Vertex& v : m.vertices) {
+                    lo = glm::min(lo, v.position);
+                    hi = glm::max(hi, v.position);
+                }
+                if (shards.empty() || shards.back().name != piece) {
+                    shards.push_back({piece, (lo + hi) * 0.5f, (hi - lo) * 0.5f, piece.compare(mark, 7, "_ember_") == 0});
+                } else { // another surface of the same part
+                    Shard& s = shards.back();
+                    lo = glm::min(lo, s.center - s.half);
+                    hi = glm::max(hi, s.center + s.half);
+                    s.center = (lo + hi) * 0.5f;
+                    s.half = (hi - lo) * 0.5f;
+                }
+            }
+            pieces_[piece].push_back(std::move(part));
         }
     }
 
@@ -238,6 +266,7 @@ void EnvArt::destroy(nu::Renderer& renderer) {
         }
     }
     pieces_.clear();
+    shards_.clear();
     for (nu::GpuMesh* m : {&sprite_, &dome_}) {
         if (m->indexCount > 0) {
             renderer.meshes().destroy(*m);
@@ -321,15 +350,21 @@ void EnvArt::upload(nu::MeshFactory& factory, const SceneBuilder& scene, MeshPoo
     }
 }
 
-bool EnvArt::addShotBodies(std::string_view piece, const nu::Vec3& at, float yaw, float scale, nu::PhysicsWorld& physics,
-                           std::vector<nu::PhysicsBodyId>* bodies) const {
+const std::vector<EnvArt::Shard>& EnvArt::shards(std::string_view piece) const {
+    static const std::vector<Shard> kNone;
+    const auto it = shards_.find(piece);
+    return it != shards_.end() ? it->second : kNone;
+}
+
+bool EnvArt::addShotBodies(std::string_view piece, const nu::Vec3& at, const nu::Quat& turn, float scale, nu::PhysicsWorld& physics,
+                           std::vector<nu::PhysicsBodyId>* bodies, size_t object) const {
     const auto it = pieces_.find(piece);
     if (it == pieces_.end()) {
         return false;
     }
     for (const Part& p : it->second) {
-        const nu::PhysicsBodyId body = physics.addMesh(p.shotMesh, at, procgen::yawQuat(yaw), scale, false);
-        physics.setUserData(body, surfaceUserData(shotSurface(p.mat), BodyUse::Shots));
+        const nu::PhysicsBodyId body = physics.addMesh(p.shotMesh, at, turn, scale, false);
+        physics.setUserData(body, surfaceUserData(shotSurface(p.mat), BodyUse::Shots, object));
         if (bodies != nullptr && body.valid) {
             bodies->push_back(body);
         }

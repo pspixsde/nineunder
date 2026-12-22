@@ -251,6 +251,22 @@ NavGrid bakeNavGrid(const Terrain& terrain, const std::vector<NavObstacle>& obst
     const size_t count = static_cast<size_t>(grid.width) * static_cast<size_t>(grid.depth);
     grid.heights.assign(count, 0.0f);
     grid.walkable.assign(count, uint8_t{0});
+    updateNavGrid(grid, terrain, obstacles, boundsMin, boundsMax, inArena);
+    return grid;
+}
+
+void updateNavGrid(NavGrid& grid, const Terrain& terrain, const std::vector<NavObstacle>& obstacles, nu::Vec2 lo,
+                   nu::Vec2 hi, const std::function<bool(nu::Vec2)>& inArena) {
+    const auto cell = [&grid](float at, float origin, int cells) {
+        return std::clamp(static_cast<int>(std::floor((at - origin) / grid.cellSize)), 0, std::max(0, cells - 1));
+    };
+    if (!grid.valid()) {
+        return;
+    }
+    const int x0 = cell(lo.x, grid.origin.x, grid.width);
+    const int x1 = cell(hi.x, grid.origin.x, grid.width);
+    const int z0 = cell(lo.y, grid.origin.y, grid.depth);
+    const int z1 = cell(hi.y, grid.origin.y, grid.depth);
 
     // Points around a cell centre at the agent's radius: a wall rising above any of them is too close.
     constexpr int kRing = 8;
@@ -260,12 +276,13 @@ NavGrid bakeNavGrid(const Terrain& terrain, const std::vector<NavObstacle>& obst
         ring[i] = nu::Vec2{std::cos(a), std::sin(a)} * kNavAgentRadius;
     }
 
-    for (int z = 0; z < grid.depth; ++z) {
-        for (int x = 0; x < grid.width; ++x) {
+    for (int z = z0; z <= z1; ++z) {
+        for (int x = x0; x <= x1; ++x) {
             const nu::Vec2 c = grid.cellCenter(x, z);
             const size_t i = static_cast<size_t>(z * grid.width + x);
             const float h = terrain.surfaceHeight(c);
             grid.heights[i] = h;
+            grid.walkable[i] = 0;
             if (inArena && !inArena(c)) {
                 continue;
             }
@@ -294,7 +311,6 @@ NavGrid bakeNavGrid(const Terrain& terrain, const std::vector<NavObstacle>& obst
             grid.walkable[i] = ok ? 1 : 0;
         }
     }
-    return grid;
 }
 
 } // namespace nine

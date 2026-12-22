@@ -1,0 +1,307 @@
+// Props that shots break: striking them, their bodies as they lean and fail, the pieces flying off,
+// and what a break changes in the world (paths, sound loops, fire). Rules: breakables.hpp.
+#include "game_app.hpp"
+
+#include "game_constants.hpp"
+#include "procgen.hpp"
+
+#include "nu/core/log.hpp"
+
+#include <algorithm>
+#include <cmath>
+
+namespace nine {
+namespace {
+
+constexpr size_t kMaxShards = 220;
+constexpr float kEmberCool = 5.0f; ///< Seconds a brazier's spilt coals keep glowing.
+
+[[nodiscard]] float propScale(const MapObject& obj) {
+    return std::max(0.1f, obj.scale);
+}
+
+/// The kit piece whose shards the prop breaks into.
+[[nodiscard]] std::string shardPiece(const MapObject& obj) {
+    return propPieces(obj).front();
+}
+
+} // namespace
+
+PropPose GameApp::propPose(size_t index) const {
+    const MapObject& obj = arenaMap_.objects[index];
+    PropPose pose;
+    pose.at = procgen::trs(obj.position, glm::radians(obj.yaw), nu::Vec3{propScale(obj)});
+    if (index >= breakables_.size()) {
+        return pose; // just placed in the editor
+    }
+    const Breakable& b = breakables_[index];
+    pose.stage = propStage(b, hitsToBreak(obj.kind, tuning_.breakables));
+    if (b.touched() && !b.broken) {
+        const LeanPose lean = leanPose(obj.kind, b.lean - b.leanVelocity * renderBack_, propScale(obj));
+        pose.at = glm::translate(nu::Mat4{1.0f}, obj.position + lean.shift) * glm::mat4_cast(lean.turn) *
+                  glm::translate(nu::Mat4{1.0f}, -obj.position) * pose.at;
+        pose.moving = b.moving();
+    }
+    return pose;
+}
+
+void GameApp::addPropBodies(size_t index) {
+    const MapObject& obj = arenaMap_.objects[index];
+    std::vector<nu::PhysicsBodyId>& bodies = mapBodies_[index];
+    for (nu::PhysicsBodyId& id : bodies) {
+        physics().removeBody(id);
+    }
+    bodies.clear();
+    const Breakable& b = breakables_[index];
+    const PropStage stage = propStage(b, hitsToBreak(obj.kind, tuning_.breakables));
+    const float scale = propScale(obj);
+    // Shots hit the stone you see; the plain shapes stand in where there is no kit piece. They also
+    // close cages and braziers: a fireball is too big for the gaps between bars and legs.
+    bool exact = false;
+    if (sceneryModels().overrides[static_cast<size_t>(obj.kind)] == nullptr) {
+        const LeanPose lean = leanPose(obj.kind, b.leanRest, scale);
+        const nu::Quat turn = lean.turn * procgen::yawQuat(glm::radians(obj.yaw));
+        for (const std::string& piece : propPieces(obj, stage)) {
+            exact |= envArt_.addShotBodies(piece, obj.position + lean.shift, turn, scale, physics(), &bodies, index);
+        }
+    }
+    if (stage == PropStage::Broken) {
+        return; // you walk over what is left
+    }
+    const bool gaps = obj.kind == MapObjectKind::Cage || obj.kind == MapObjectKind::Brazier;
+    const BodyUse use = exact && !gaps ? BodyUse::Movement : BodyUse::All;
+    std::vector<PropCollider> colliders;
+    appendPropColliders(obj, colliders);
+    for (const PropCollider& c : colliders) {
+        bodies.push_back(c.round ? physics().addCylinder(c.halfExtents.y, c.halfExtents.x, c.center)
+                                 : physics().addBox(c.halfExtents, c.center, procgen::yawQuat(c.yaw), true));
+        physics().setUserData(bodies.back(), surfaceUserData(propSurface(obj.kind), use, index));
+    }
+    if (obj.kind == MapObjectKind::InkPool) { // low enough to step over, so not a nav obstacle
+        const nu::Mat4 pool = procgen::trs(obj.position, poolCurbYaw(obj), nu::Vec3{1.0f});
+        for (const CurbBlock& block : poolCurbBlocks(obj.radius)) {
+            const nu::Mat4 at = pool * block.at;
+            bodies.push_back(physics().addBox(block.size * 0.5f, nu::Vec3{at[3]}, glm::quat_cast(nu::Mat3{at}), true));
+            physics().setUserData(bodies.back(), surfaceUserData(Surface::Stone));
+        }
+    }
+}
+
+void GameApp::rebuildObstacles() {
+    obstacles_.clear();
+    navObstacles_.clear();
+    for (size_t i = 0; i < arenaMap_.objects.size(); ++i) {
+        if (breakables_[i].broken) {
+            continue;
+        }
+        std::vector<PropCollider> colliders;
+        appendPropColliders(arenaMap_.objects[i], colliders);
+        for (const PropCollider& c : colliders) {
+            const float bottom = c.center.y - c.halfExtents.y;
+            const float top = c.center.y + c.halfExtents.y;
+            obstacles_.push_back({{c.center.x, c.center.z}, std::max(c.halfExtents.x, c.halfExtents.z) * 0.95f, bottom, top});
+            navObstacles_.push_back({{c.center.x, c.center.z}, {c.halfExtents.x, c.halfExtents.z}, c.yaw, bottom, top});
+        }
+    }
+}
+
+void GameApp::restoreProps() {
+    shards_.clear();
+    if (std::none_of(breakables_.begin(), breakables_.end(), [](const Breakable& b) { return b.touched(); })) {
+        return;
+    }
+    rebuildMapCollisions();
+    bakeNavGrid();
+    restartWorldLoops(); // broken braziers burn again
+}
+
+int GameApp::propAt(const nu::Vec3& position, uint64_t userData) const {
+    if (const int index = objectFromUserData(userData); index >= 0) {
+        return index;
+    }
+    // Bone piles are full of gaps: a shot into the ground between them counts too.
+    for (size_t i = 0; i < arenaMap_.objects.size(); ++i) {
+        const MapObject& obj = arenaMap_.objects[i];
+        if (obj.kind == MapObjectKind::Bones && std::abs(position.y - obj.position.y) < 0.5f &&
+            glm::length(nu::Vec2{position.x - obj.position.x, position.z - obj.position.z}) <= breakableRadius(obj.kind) * propScale(obj)) {
+            return static_cast<int>(i);
+        }
+    }
+    return -1;
+}
+
+void GameApp::strikeProp(size_t index, int power, const nu::Vec3& dir) {
+    if (index >= breakables_.size() || breakables_[index].broken) {
+        return;
+    }
+    const MapObject& obj = arenaMap_.objects[index];
+    Breakable& b = breakables_[index];
+    const int needed = hitsToBreak(obj.kind, tuning_.breakables);
+    if (needed <= 0) {
+        return;
+    }
+    const nu::Mat4 before = propPose(index).at; // the pieces start where he last saw them
+    if (strikeBreakable(b, obj.kind, needed, power, dir)) {
+        breakProp(index, before, dir);
+    } else {
+        addPropBodies(index);
+        motes_.puffAsh(obj.position + nu::Vec3{0.0f, 0.2f, 0.0f}, 4);
+    }
+    NU_GAME_INFO("Hit {} {} ({} of {}){}", mapObjectKindName(obj.kind), index, std::min(b.hits, needed), needed,
+                 b.broken ? ": broken" : "");
+}
+
+void GameApp::strikePropsAround(const nu::Vec3& center, float radius, float height, int power) {
+    for (size_t i = 0; i < breakables_.size(); ++i) {
+        const MapObject& obj = arenaMap_.objects[i];
+        const float reach = breakableRadius(obj.kind) * propScale(obj);
+        const nu::Vec3 away = obj.position - center;
+        if (reach > 0.0f && glm::length(nu::Vec2{away.x, away.z}) <= radius + reach && std::abs(away.y) <= height) {
+            strikeProp(i, power, away);
+        }
+    }
+}
+
+void GameApp::breakProp(size_t index, const nu::Mat4& at, const nu::Vec3& dir) {
+    const MapObject& obj = arenaMap_.objects[index];
+    const float scale = propScale(obj);
+    std::uniform_real_distribution<float> unit(-1.0f, 1.0f);
+    nu::Vec3 push{dir.x, 0.0f, dir.z};
+    push = glm::length(push) > 1.0e-4f ? glm::normalize(push) : nu::Vec3{0.0f};
+
+    addPropBodies(index);
+    rebuildObstacles();
+    nu::Vec2 lo{obj.position.x, obj.position.z};
+    updateNavGrid(nav_, terrain_, navObstacles_, lo - nu::Vec2{2.5f * scale}, lo + nu::Vec2{2.5f * scale},
+                  [this](nu::Vec2 p) { return arena_.island.walkable(p, 0.8f, false); });
+
+    // Its pieces, from where they sat: along the blow, and outward from its middle.
+    const nu::Quat turn = glm::normalize(glm::quat_cast(nu::Mat3{at} / scale));
+    const nu::Vec3 middle = nu::Vec3{at * nu::Vec4{0.0f, 0.4f, 0.0f, 1.0f}};
+    const bool iron = propSurface(obj.kind) == Surface::Iron;
+    for (const EnvArt::Shard& piece : envArt_.shards(shardPiece(obj))) {
+        if (shards_.size() >= kMaxShards) {
+            shards_.erase(shards_.begin());
+        }
+        PropShard s;
+        s.piece = &piece;
+        s.scale = scale;
+        s.body.position = nu::Vec3{at * nu::Vec4{piece.center, 1.0f}};
+        s.body.rotation = turn;
+        s.body.half = glm::max(piece.half * scale, nu::Vec3{0.01f});
+        const float size = glm::length(s.body.half);
+        const float ease = std::clamp(0.45f / std::max(size, 0.05f), 0.3f, 1.0f) * (iron ? 0.75f : 1.0f); // big and iron parts are heavy
+        nu::Vec3 out = s.body.position - middle;
+        out.y = 0.0f;
+        out = glm::length(out) > 0.02f ? glm::normalize(out) : nu::Vec3{unit(rng_), 0.0f, unit(rng_)};
+        s.body.velocity = (push * (2.6f + 1.2f * unit(rng_)) + out * (1.7f + 0.8f * unit(rng_)) +
+                           nu::Vec3{0.0f, 2.3f + 1.3f * unit(rng_), 0.0f}) * ease;
+        s.body.spin = nu::Vec3{unit(rng_), unit(rng_), unit(rng_)} * (9.0f * ease);
+        s.body.lifetime = tuning_.breakables.shardSeconds + 1.5f * unit(rng_);
+        shards_.push_back(s);
+    }
+
+    motes_.puffAsh(obj.position + nu::Vec3{0.0f, 0.2f, 0.0f}, iron ? 5 : 9);
+    const auto droplets = [&](int count, bool ink) {
+        for (int i = 0; i < count && impactParticles_.size() < 400; ++i) {
+            ImpactParticle p;
+            p.position = middle + nu::Vec3{unit(rng_), unit(rng_), unit(rng_)} * 0.15f;
+            p.velocity = push * (1.8f + unit(rng_)) + nu::Vec3{unit(rng_) * 2.4f, 2.6f + 1.8f * unit(rng_), unit(rng_) * 2.4f};
+            p.ink = p.black = ink;
+            p.lifetime = ink ? 1.0f + 0.3f * unit(rng_) : 0.7f + 0.3f * unit(rng_);
+            p.scale = (ink ? 0.055f : 0.06f) + 0.03f * unit(rng_);
+            impactParticles_.push_back(p);
+        }
+    };
+    switch (obj.kind) {
+    case MapObjectKind::Urn:
+        droplets(26, true);
+        sounds_.playAt(Sfx::BreakClay, middle);
+        sounds_.playAt(Sfx::InkSplat, obj.position, 0.8f);
+        break;
+    case MapObjectKind::Husk:
+        droplets(10, true);
+        sounds_.playAt(Sfx::BreakBone, middle);
+        sounds_.playAt(Sfx::InkSplat, obj.position, 0.5f);
+        break;
+    case MapObjectKind::Bones:
+        sounds_.playAt(Sfx::BreakBone, middle);
+        break;
+    case MapObjectKind::Brazier: {
+        droplets(34, false);
+        ImpactFlash flash;
+        flash.position = middle + nu::Vec3{0.0f, 0.6f, 0.0f};
+        flash.color = {1.0f, 0.5f, 0.15f};
+        flash.radius = 9.0f;
+        flash.intensity = 10.0f;
+        flash.lifetime = 0.3f;
+        impactFlashes_.push_back(flash);
+        sounds_.playAt(Sfx::BreakIron, middle);
+        break;
+    }
+    case MapObjectKind::Cage:
+        sounds_.playAt(Sfx::BreakIron, middle);
+        break;
+    default:
+        sounds_.playAt(Sfx::BreakStone, middle);
+        break;
+    }
+    for (WorldLoop& loop : worldLoops_) {
+        if (loop.object == index) {
+            audio().stopLoop(loop.handle, 0.6f);
+        }
+    }
+}
+
+void GameApp::updateBreakables(float dt) {
+    for (size_t i = 0; i < breakables_.size(); ++i) {
+        if (breakables_[i].touched()) {
+            updateBreakable(breakables_[i], dt);
+        }
+    }
+    for (PropShard& s : shards_) {
+        updateShard(s.body, terrain_.surfaceHeight(s.body.position), dt);
+    }
+    std::erase_if(shards_, [](const PropShard& s) { return s.body.age > s.body.lifetime + kShardSink; });
+
+    if (devSmashHits_ > 0 && isSimulating()) { // --smash
+        devSmashTimer_ -= dt;
+        if (devSmashTimer_ <= 0.0f) {
+            for (size_t i = 0; i < breakables_.size(); ++i) {
+                const nu::Vec3 at = arenaMap_.objects[i].position;
+                if (devView_.size() < 3 || glm::length(at - nu::Vec3{devView_[0], devView_[1], devView_[2]}) < 9.0f) {
+                    strikeProp(i, devSmashHits_, {0.35f, 0.0f, -1.0f});
+                }
+            }
+            devSmashHits_ = 0;
+        }
+    }
+}
+
+void GameApp::drawShards(nu::RenderScene& scene) {
+    for (const PropShard& s : shards_) {
+        const Shard& b = s.body;
+        const float sink = std::clamp((b.age - b.lifetime) / kShardSink, 0.0f, 1.0f);
+        nu::Vec3 at = b.position - b.velocity * renderBack_;
+        at.y -= sink * sink * (0.1f + 2.0f * std::min({b.half.x, b.half.y, b.half.z}));
+        const nu::Mat4 world = glm::translate(nu::Mat4{1.0f}, at) * glm::mat4_cast(b.rotation) *
+                               glm::scale(nu::Mat4{1.0f}, nu::Vec3{s.scale}) * glm::translate(nu::Mat4{1.0f}, -s.piece->center);
+        const float heat = s.piece->ember ? std::max(0.0f, 1.0f - b.age / kEmberCool) : 0.0f;
+        const size_t first = scene.draws.size();
+        envArt_.append(s.piece->name, world, scene.draws, {2.6f * heat * heat, 0.62f * heat * heat, 0.09f * heat * heat, 1.0f});
+        if (s.piece->ember) {
+            for (size_t i = first; i < scene.draws.size(); ++i) {
+                scene.draws[i].material.baseColor = {0.5f, 0.3f, 0.25f, 1.0f};
+            }
+        }
+    }
+    for (size_t i = 0; i < breakables_.size(); ++i) { // spilt coals light the ground until they are cold
+        const Breakable& b = breakables_[i];
+        if (b.broken && b.brokenAge < kEmberCool && arenaMap_.objects[i].kind == MapObjectKind::Brazier) {
+            const float heat = 1.0f - b.brokenAge / kEmberCool;
+            scene.pointLights.push_back({arenaMap_.objects[i].position + nu::Vec3{0.0f, 0.5f, 0.0f}, 6.0f, {1.0f, 0.42f, 0.12f}, 4.0f * heat * heat});
+        }
+    }
+}
+
+} // namespace nine

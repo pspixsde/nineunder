@@ -56,7 +56,6 @@ void GameApp::onInit() {
         saveArenaMap(mapPath, arenaMap_);
     }
     buildArenaOne();
-    tryLoadUrns();
     loadEnvModels();
     playerAnim_.load(renderer(), nu::Paths::resolveData("models/character/chr_scoriath.glb"));
     enemyAnim_.load(renderer(), tuning_.enemies);
@@ -105,7 +104,7 @@ void GameApp::onInit() {
         }
     }
     // Dev/automation: `--at x,z[,yaw[,pitch]]` puts Scoriath there (on the surface); `--cam
-    // x,y,z,yaw,pitch` places the editor camera; `--nav 1` shows the nav grid in the editor;
+    // x,y,z,yaw,pitch` places the editor camera (in play: the picture is taken from there, without the HUD); `--nav 1` shows the nav grid in the editor;
     // `--autofire secs` holds Fire that long in play (scripted impact checks); `--aidebug 1`
     // draws enemy paths and AI states and logs where shots land; `--wave N` starts at wave N; `--autoability
     // q@1.5,dash@3,dashleft@5` uses abilities at those seconds into play (dashleft / dashright
@@ -143,6 +142,9 @@ void GameApp::onInit() {
             camera().update();
         }
     }
+    if (const auto cam = argValue("--cam"); cam && screen_ == AppScreen::Playing) {
+        devView_ = floats(*cam);
+    }
     if (const auto orbit = argValue("--orbit")) {
         devOrbit_ = floats(*orbit);
     }
@@ -151,6 +153,12 @@ void GameApp::onInit() {
     }
     if (const auto path = argValue("--shotview")) {
         writeShotView(*path);
+    }
+    // `--smash hits,secs` strikes every breakable prop that many times after `secs` of play.
+    if (const auto smash = argValue("--smash")) {
+        devSmashHits_ = std::atoi(smash->c_str());
+        const size_t comma = smash->find(',');
+        devSmashTimer_ = comma == std::string::npos ? 1.0f : std::strtof(smash->c_str() + comma + 1, nullptr);
     }
     if (const auto fire = argValue("--autofire")) {
         devAutoFire_ = std::strtof(fire->c_str(), nullptr);
@@ -232,10 +240,6 @@ void GameApp::onShutdown() {
     destroyAbilityIcons();
     enemyAnim_.destroy(renderer());
     playerAnim_.destroy(renderer());
-    if (urnProp_) {
-        urnProp_->destroy(renderer());
-        urnProp_.reset();
-    }
     for (std::optional<nu::ModelAsset>& model : envModels_) {
         if (model) {
             model->destroy(renderer());
@@ -333,45 +337,20 @@ void GameApp::rebuildWorld() {
 }
 
 void GameApp::rebuildMapCollisions() {
-    // Rebuilt on play entry and when leaving the editor so colliders match what is drawn.
-    for (nu::PhysicsBodyId& id : mapBodies_) {
-        physics().removeBody(id);
-    }
-    mapBodies_.clear();
-    obstacles_.clear();
-    navObstacles_.clear();
-    const SceneryModels models = sceneryModels();
-    for (const MapObject& obj : arenaMap_.objects) {
-        // Shots hit the stone you see; the plain shapes stand in where there is no kit piece. They also
-        // close cages and braziers: a fireball is too big for the gaps between bars and legs.
-        bool exact = false;
-        if (models.overrides[static_cast<size_t>(obj.kind)] == nullptr) {
-            for (const std::string& piece : propPieces(obj)) {
-                exact |= envArt_.addShotBodies(piece, obj.position, glm::radians(obj.yaw), std::max(0.1f, obj.scale), physics(), &mapBodies_);
-            }
-        }
-        const bool gaps = obj.kind == MapObjectKind::Cage || obj.kind == MapObjectKind::Brazier;
-        const BodyUse use = exact && !gaps ? BodyUse::Movement : BodyUse::All;
-        std::vector<PropCollider> colliders;
-        appendPropColliders(obj, colliders);
-        for (const PropCollider& c : colliders) {
-            mapBodies_.push_back(c.round ? physics().addCylinder(c.halfExtents.y, c.halfExtents.x, c.center)
-                                         : physics().addBox(c.halfExtents, c.center, procgen::yawQuat(c.yaw), true));
-            physics().setUserData(mapBodies_.back(), surfaceUserData(propSurface(obj.kind), use));
-            const float bottom = c.center.y - c.halfExtents.y;
-            const float top = c.center.y + c.halfExtents.y;
-            obstacles_.push_back({{c.center.x, c.center.z}, std::max(c.halfExtents.x, c.halfExtents.z) * 0.95f, bottom, top});
-            navObstacles_.push_back({{c.center.x, c.center.z}, {c.halfExtents.x, c.halfExtents.z}, c.yaw, bottom, top});
-        }
-        if (obj.kind == MapObjectKind::InkPool) { // low enough to step over, so not a nav obstacle
-            const nu::Mat4 pool = procgen::trs(obj.position, poolCurbYaw(obj), nu::Vec3{1.0f});
-            for (const CurbBlock& block : poolCurbBlocks(obj.radius)) {
-                const nu::Mat4 at = pool * block.at;
-                mapBodies_.push_back(physics().addBox(block.size * 0.5f, nu::Vec3{at[3]}, glm::quat_cast(nu::Mat3{at}), true));
-                physics().setUserData(mapBodies_.back(), surfaceUserData(Surface::Stone));
-            }
+    // Rebuilt on play entry and when leaving the editor so colliders match what is drawn. Everything
+    // that was broken stands again.
+    for (std::vector<nu::PhysicsBodyId>& bodies : mapBodies_) {
+        for (nu::PhysicsBodyId& id : bodies) {
+            physics().removeBody(id);
         }
     }
+    shards_.clear();
+    mapBodies_.assign(arenaMap_.objects.size(), {});
+    breakables_.assign(arenaMap_.objects.size(), {});
+    for (size_t i = 0; i < arenaMap_.objects.size(); ++i) {
+        addPropBodies(i);
+    }
+    rebuildObstacles();
 }
 
 void GameApp::bakeNavGrid() {
@@ -457,7 +436,7 @@ void GameApp::writeShotView(const std::filesystem::path& path) {
     const nu::Vec3 right = camera().right();
     const nu::Vec3 up = glm::cross(right, forward);
     const float tall = std::tan(glm::radians(kCameraFov) * 0.5f);
-    constexpr nu::Vec3 kColors[] = {{0.8f, 0.8f, 0.8f}, {0.9f, 0.55f, 0.2f}, {0.4f, 0.6f, 1.0f}, {1.0f, 0.95f, 0.6f}, {0.7f, 0.3f, 0.9f}}; // by Surface
+    constexpr nu::Vec3 kColors[] = {{0.8f, 0.8f, 0.8f}, {0.9f, 0.55f, 0.2f}, {0.4f, 0.6f, 1.0f}, {1.0f, 0.95f, 0.6f}, {0.7f, 0.3f, 0.9f}, {0.8f, 0.4f, 0.25f}}; // by Surface
     std::ofstream file(path, std::ios::binary);
     file << "P6\n" << kWidth << " " << kHeight << "\n255\n";
     for (int y = 0; y < kHeight; ++y) {
@@ -486,10 +465,6 @@ SceneryModels GameApp::sceneryModels() const {
             m.overrides[k] = &*envModels_[k];
         }
     }
-    const size_t urn = static_cast<size_t>(MapObjectKind::Urn);
-    if (!m.overrides[urn] && urnProp_) {
-        m.overrides[urn] = &*urnProp_;
-    }
     return m;
 }
 
@@ -512,23 +487,6 @@ void GameApp::loadEnvModels() {
             NU_GAME_INFO("Loaded env model {}", path.string());
         }
     }
-}
-
-void GameApp::tryLoadUrns() {
-    const auto path = nu::Paths::resolveData("models/prop/prop_ink_urn.glb");
-    if (!std::filesystem::exists(path)) {
-        NU_GAME_INFO("No urn prop at {} (arena will run without urns)", path.string());
-        return;
-    }
-
-    auto model = nu::ModelAsset::load(renderer(), path);
-    if (!model) {
-        NU_GAME_INFO("Failed to load urn {}", path.string());
-        return;
-    }
-    // Drawn wherever the map places an Urn (colliders come from the map, see props.cpp).
-    urnProp_ = std::move(*model);
-    NU_GAME_INFO("Loaded prop_ink_urn");
 }
 
 std::filesystem::path GameApp::tuningPath() const {
@@ -624,14 +582,7 @@ void GameApp::setupHotReload() {
 #endif
     const auto modelsDir = nu::Paths::resolveData("models");
     hotReload_.watchDirectory(modelsDir, ".glb", [this](const std::filesystem::path& path) {
-        if (path.filename() == "prop_ink_urn.glb") {
-            renderer().waitIdle();
-            if (urnProp_) {
-                urnProp_->destroy(renderer());
-                urnProp_.reset();
-            }
-            tryLoadUrns();
-        } else if (path.parent_path().filename() == "env") {
+        if (path.parent_path().filename() == "env") {
             renderer().waitIdle();
             loadEnvModels();
         }
@@ -906,6 +857,7 @@ void GameApp::resetEncounter() {
     playerAnim_.reset(playerAnimInput());
     bodyFire_.reset();
     syncEnemiesFromMap();
+    restoreProps();
     resetEncounterState();
 }
 
@@ -1041,6 +993,14 @@ void GameApp::beginInterpolatedView(float alpha) {
         return; // the other cameras already move every frame
     }
     camera().setTarget(playerRenderPosition());
+    if (devView_.size() >= 5) {
+        camera().setMode(nu::CameraMode::Free);
+        camera().setPosition({devView_[0], devView_[1], devView_[2]});
+        camera().yaw = devView_[3];
+        camera().pitch = devView_[4];
+        camera().update();
+        return;
+    }
     if (devOrbit_.size() >= 3) {
         camera().setPivot(devOrbit_.size() >= 4 ? devOrbit_[3] : 0.3f, 0.0f, 0.0f);
         camera().yaw += devOrbit_[0];
@@ -1113,6 +1073,7 @@ void GameApp::onFixedUpdate(float dt) {
     updateLavaWaves(dt);
     updateZonesAndBurns(dt);
     updateVfx(dt);
+    updateBreakables(dt);
     updateDamageNumbers(dt);
     updateNextLevelTrigger();
     enemyAnim_.update(dt, enemies_, tuning_);
@@ -1132,9 +1093,11 @@ void GameApp::onVariableUpdate(float dt) {
     }
     updateMenuCamera(dt);
     updateIntro(dt);
-    for (const MapObject& obj : arenaMap_.objects) {
-        if (obj.kind == MapObjectKind::Brazier) {
-            motes_.emitEmbers(brazierFirePosition(obj), 6.0f, dt);
+    for (size_t i = 0; i < arenaMap_.objects.size(); ++i) {
+        if (arenaMap_.objects[i].kind == MapObjectKind::Brazier) {
+            if (const PropPose pose = propPose(i); pose.stage != PropStage::Broken) {
+                motes_.emitEmbers(brazierFirePosition(pose.at), 6.0f, dt);
+            }
         }
     }
     motes_.update(dt);

@@ -48,6 +48,11 @@ enum class Sfx : std::uint8_t {
     ImpactIron,  ///< a shot hits iron (cages, braziers)
     ImpactBone,  ///< a shot hits a bone pile
     InkSplat,    ///< Imp spit or a shot lands in ink
+    ImpactClay,  ///< a shot hits an urn
+    BreakClay,   ///< props going to pieces (breakables.hpp)
+    BreakStone,
+    BreakIron,
+    BreakBone,
     UiHover,   ///< pointer moves onto a menu widget
     UiConfirm, ///< any menu / editor / skill-tree widget click
     UiBack,    ///< leaving a menu (BACK, Esc)

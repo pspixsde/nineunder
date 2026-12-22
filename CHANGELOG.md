@@ -8,6 +8,17 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- **You can break things.** Urns, bone piles, cages and braziers go to pieces when Scoriath hits them. The first
+  hits crack them, bend them and tip them over; the last one sends the pieces flying, and a low pile stays behind.
+  An urn takes 2 fireballs, a brazier 4, a cage 5, bones 1. The Lava Wave, Pyroclasm and the barrier's nova count
+  for more. A broken urn spills ink; a broken brazier spills its coals and goes dark. Each material has its own
+  sound, enemies walk through where the prop stood, and a new run puts everything back (`BALANCE.md` →
+  *Breakable props*).
+- **Two new props from the lore.** Husks: the split shells souls leave behind when they are pressed into Imps
+  (2 hits). Tally slabs: a Warden's count of the dead, in strokes of five (3 hits).
+- **New urns.** The old model is gone. In its place are two in dark, fire-crazed clay: a tall one with two handles
+  and a squat one with a lid.
+
 - **A causeway to the ink fall.** Behind the gate, the way out is now about 34 m long instead of 11. Old paving
   thins out over bare earth, columns and an arch stand on piers to both sides, crags close in, and lone
   pillars and mooring posts lean in Inkin. The ink fall is in view as soon as the gate drops.

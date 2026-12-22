@@ -317,6 +317,9 @@ ui::HudModel GameApp::buildHudModel() {
 }
 
 void GameApp::drawGameplayHud() {
+    if (!devView_.empty()) {
+        return;
+    }
     hud_.draw(buildHudModel(), gui());
     drawSkillTreePanel();
 }

@@ -61,7 +61,9 @@ Fallback = what plays if the event's own files are removed (a pitch-shifted othe
 | `impact_stone` (3 variants) | a fireball or spit hits stone: ground, terraces, walls, columns, ruins | at impact | `fireball_hit` ×0.7 | CC0 (Kenney), layered |
 | `impact_wood` (3) | a shot hits the gate | at impact | `impact_stone` ×0.85 | CC0 (Kenney), layered |
 | `impact_iron` (3) | a shot hits a cage or a brazier | at impact | `impact_stone` ×1.2 | CC0 (Kenney), layered |
-| `impact_bone` (3) | a shot lands on a bone pile | at impact | `impact_stone` ×1.3 | CC0 (Kenney), layered |
+| `impact_bone` (3) | a shot lands on a bone pile or a husk | at impact | `impact_stone` ×1.3 | CC0 (Kenney), layered |
+| `impact_clay` (3) | a shot hits an urn | at impact | `impact_stone` ×1.3 | CC0 (Kenney), layered |
+| `break_clay` / `break_stone` / `break_iron` / `break_bone` (3 each) | an urn / a tally slab / a cage or brazier / bones or a husk go to pieces | at the prop | that material's `impact_*`, slower | CC0 (Kenney), layered |
 | `ink_splat` (3) | Imp spit hits anything but Scoriath; any shot lands in ink | at impact | `step_ink` ×0.8 | CC0 (Kenney), layered |
 | `ui_hover` (3 variants) | pointer moves onto a menu / editor / skill-tree widget | UI | — | CC0 (Kenney), layered |
 | `ui_confirm` | any menu / editor / skill-tree widget click | UI | — | CC0 (Kenney) + own sizzle, layered |

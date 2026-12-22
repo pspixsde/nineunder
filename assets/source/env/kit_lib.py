@@ -19,7 +19,7 @@ ROOT = Path(__file__).resolve().parents[3]
 OUT = ROOT / 'assets' / 'models' / 'env'
 CACHE = ROOT / 'build' / 'env'
 # Tile sizes in metres; must match kEnvTiles in game/src/env_art.cpp.
-TILE = dict(limestone=2.0, rubble=3.77, mud=3.0, slate=2.0, rock=4.0, wood=1.0, iron=1.0, plaster=2.0, bone=2.0, glow=1.0)
+TILE = dict(limestone=2.0, rubble=3.77, mud=3.0, slate=2.0, rock=4.0, wood=1.0, iron=1.0, plaster=2.0, bone=2.0, glow=1.0, clay=1.0)
 
 
 # ---- Noise ------------------------------------------------------------------------------------------
@@ -66,11 +66,14 @@ def from_bm(bm):
     return v, f
 
 
+def euler(rot):
+    return np.array(Matrix.Rotation(rot[2], 3, 'Z') @ Matrix.Rotation(rot[1], 3, 'Y') @ Matrix.Rotation(rot[0], 3, 'X'))
+
+
 def move(m, loc=(0, 0, 0), rot=(0, 0, 0)):
     """Rotate (euler XYZ, radians) then translate."""
     v, f = m
-    r = np.array(Matrix.Rotation(rot[2], 3, 'Z') @ Matrix.Rotation(rot[1], 3, 'Y') @ Matrix.Rotation(rot[0], 3, 'X'))
-    return v @ r.T + np.array(loc), f
+    return v @ euler(rot).T + np.array(loc), f
 
 
 def join(*ms):
@@ -177,19 +180,36 @@ def remesh(m, voxel):
     return _evaluated(ob)
 
 
-def cut(m, *tools):
-    """Subtract closed meshes."""
+def cut(m, *tools, crossing=False):
+    """Subtract closed meshes. `crossing`: a tool may run through itself (slower)."""
     ob = _object(m)
     others = []
     for t in tools:
         o = _object(t)
         others.append(o)
         mod = ob.modifiers.new('b', 'BOOLEAN')
-        mod.operation, mod.object, mod.solver = 'DIFFERENCE', o, 'EXACT'
+        mod.operation, mod.object, mod.solver, mod.use_self = 'DIFFERENCE', o, 'EXACT', crossing
     out = _evaluated(ob)
     for o in others:
         bpy.data.objects.remove(o)
     return out
+
+
+def largest(m):
+    """Drops loose crumbs: only the biggest connected part stays."""
+    v, f = m
+    label = np.arange(len(v))
+    while True:
+        low = label[f].min(1)
+        new = label.copy()
+        for k in range(3):
+            np.minimum.at(new, f[:, k], low)
+        new = new[new]
+        if (new == label).all():
+            break
+        label = new
+    keep = np.bincount(label).argmax()
+    return _compact(v, f[label[f[:, 0]] == keep])
 
 
 def decimate(m, tris):
@@ -273,6 +293,66 @@ def rock(seed, size=(1, .7, .9), cuts=11, tris=420, rough=.10):
     return decimate((v * np.array(size) * .5 / .8, f), tris)
 
 
+def fracture(solids, seeds):
+    """Breaks closed meshes into the cells around `seeds`: per seed [(solid, outer faces, broken faces)]."""
+    seeds = np.array(seeds, float)
+    out = []
+    for i, s in enumerate(seeds):
+        others = sorted((j for j in range(len(seeds)) if j != i), key=lambda j: np.linalg.norm(seeds[j] - s))
+        cell = []
+        for which, (v, f) in enumerate(solids):
+            bm = bmesh.new()
+            vs = [bm.verts.new(q) for q in v]
+            for t in f:
+                try:
+                    bm.faces.new([vs[k] for k in t])
+                except ValueError:
+                    pass
+            cutl = bm.faces.layers.int.new('cut')
+            for j in others:
+                n = Vector(seeds[j] - s).normalized()
+                r = bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], dist=1e-6, plane_co=Vector((seeds[j] + s) / 2),
+                                           plane_no=n, clear_outer=True)
+                if not bm.faces:
+                    break
+                edges = [e for e in r['geom_cut'] if isinstance(e, bmesh.types.BMEdge) and e.is_valid and e.is_boundary]
+                if edges:
+                    for g in bmesh.ops.triangle_fill(bm, edges=edges, use_beauty=True, normal=n)['geom']:
+                        if isinstance(g, bmesh.types.BMFace):
+                            g[cutl] = 1
+                            g.normal_update()
+                            if g.normal.dot(n) < 0:
+                                g.normal_flip()
+            if bm.faces:
+                bmesh.ops.triangulate(bm, faces=bm.faces)
+                bm.verts.index_update()
+                cutl = bm.faces.layers.int['cut']
+                p = np.array([x.co[:] for x in bm.verts])
+                tri = np.array([[x.index for x in t.verts] for t in bm.faces])
+                broken = np.array([t[cutl] for t in bm.faces], bool)
+                cell.append((which, *[_compact(p, tri[m]) for m in (~broken, broken)]))
+            bm.free()
+        out.append(cell)
+    return out
+
+
+def _compact(v, f):
+    used, inv = np.unique(f, return_inverse=True)
+    return v[used], inv.reshape(-1, 3)
+
+
+def spread(points, n, seed, first=()):
+    """`n` well-spaced points out of `points`, starting from `first`."""
+    r = np.random.default_rng(seed)
+    pts = np.asarray(points, float)
+    pts = pts[r.choice(len(pts), min(len(pts), 900), replace=False)]
+    out = [np.array(q, float) for q in first] or [pts[0]]
+    while len(out) < n:
+        d = np.min([np.linalg.norm(pts - q, axis=1) for q in out], axis=0) * r.uniform(.55, 1, len(pts))
+        out.append(pts[np.argmax(d)])
+    return out
+
+
 # ---- Pieces: triangles with normals, texture coordinates and baked colour ------------------------------------
 
 class Piece:
@@ -281,8 +361,10 @@ class Piece:
         self.parts = []
 
     def add(self, m, mat, tint=(1, 1, 1), loc=(0, 0, 0), rot=(0, 0, 0), sharp=38, uv='box', shift=None, seed=0, wet=0.0,
-            keep_uv=False, up=False):
-        """`uv`: 'box' (planar per face, before loc / rot so grain follows a board) or ('cyl', radius)."""
+            keep_uv=False, up=False, ao=None, paint=None):
+        """`uv`: 'box' (planar per face, before loc / rot so grain follows a board) or ('cyl', radius).
+        `rot`: euler angles or a 3 x 3 matrix. `ao`: a fixed occlusion instead of the traced one.
+        `paint(points, normals)` gives (colour factor, wetness) before loc / rot: stains."""
         v, f = m
         if len(f) == 0:
             return self
@@ -305,8 +387,12 @@ class Piece:
         if shift is None:
             shift = (0, 0)
         t = t + np.array(shift)
-        r = np.array(Matrix.Rotation(rot[2], 3, 'Z') @ Matrix.Rotation(rot[1], 3, 'Y') @ Matrix.Rotation(rot[0], 3, 'X'))
-        self.parts.append((mat, p @ r.T + np.array(loc), nrm @ r.T, t, np.broadcast_to(np.array(tint, float), p.shape), wet))
+        r = rot if isinstance(rot, np.ndarray) else euler(rot)
+        tint, wet = np.broadcast_to(np.array(tint, float), p.shape), np.full(len(p), float(wet))
+        if paint is not None:
+            stain, soaked = paint(p, nrm)
+            tint, wet = tint * stain, np.maximum(wet, soaked)
+        self.parts.append((mat, p @ r.T + np.array(loc), nrm @ r.T, t, tint, wet, ao))
         return self
 
     @staticmethod
@@ -362,18 +448,21 @@ class Piece:
             return cache[key]
 
         out = {}
-        for mat, p, n, t, tint, wet in self.parts:
-            ao = np.array([open_sky(a, b) for a, b in zip(p, n)]) if mat != 'glow' else np.ones(len(p))
+        for mat, p, n, t, tint, wet, fixed in self.parts:
+            if mat == 'glow' or fixed is not None:
+                ao = np.full(len(p), 1.0 if fixed is None else fixed)
+            else:
+                ao = np.array([open_sky(a, b) for a, b in zip(p, n)])
             shade = .32 + .68 * ao
             col = tint * shade[:, None]
-            if mat in ('limestone', 'rubble', 'plaster', 'rock', 'slate', 'bone'):
+            if mat in ('limestone', 'rubble', 'plaster', 'rock', 'slate', 'bone', 'clay'):
                 blotch = fbm(p, .9, 3)
                 if self.ground:  # splashed mud and rising damp
                     damp = smooth(1.1, .0, p[:, 1] + (blotch - .5) * 1.1)[:, None]
                     col = col * (1 - damp * .42 * np.array([.82, 1.0, 1.25]))
                 dust = (smooth(.55, .95, n[:, 1]) * .16)[:, None]   # ash settles on ledges
                 col = col * (1 + dust) * (.86 + .28 * blotch)[:, None]
-            rgba = np.concatenate((np.clip(col, 0, 1.0), np.full((len(p), 1), 1 - wet)), 1)
+            rgba = np.concatenate((np.clip(col, 0, 1.0), (1 - wet)[:, None]), 1)
             row = np.concatenate((p, n, t, rgba), 1).astype('f4')
             out.setdefault(mat, []).append(row)
         done = {}

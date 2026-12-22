@@ -12,7 +12,7 @@ enum class MapObjectKind {
     Imp,
     InkPool,
     Ruin,
-    // Set dressing (all solid except bones).
+    // Set dressing (all solid except bones; breakables.hpp says which ones break).
     Pillar,
     Arch,
     Brazier,
@@ -25,6 +25,8 @@ enum class MapObjectKind {
     Stairs,  ///< Broken flight of steps, like a ramp.
     Basin,   ///< Sunken court cut into the ground; `size.y` = depth.
     Hellhound, ///< A placed Hellhound (PLAYTEST #7); Imps are `Imp` above.
+    Husk,      ///< Set dressing: the shell a soul left when it became an Imp (LORE.md).
+    Tally,     ///< Set dressing: a Warden's tally slab (LORE.md).
     Count
 };
 

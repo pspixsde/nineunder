@@ -71,6 +71,12 @@ The Dread Pit is currently conceived as **nine arenas**. Details are still in pr
 - Some wander off, or are **eaten by roaming Hellhounds**.
 - Some are simply **forgotten**, and stay for centuries until the aura compresses them into **Imps**.
 
+**What lies around** *(proposals, edit freely)* —
+
+- **Husks.** When the aura finally presses a forgotten soul into an Imp, something is left behind: the shape it sat in for centuries, hugging its knees, dried hollow, the back split open where the Imp climbed out. They are brittle. Nobody comes to clear them away.
+- **Tally slabs.** The Wardens were meant to count every soul that crossed the threshold, and scratched the count into slabs, five strokes at a time. On each slab the strokes stop halfway.
+- **Urns.** Clay jars for ink drawn from the river, black inside. What the Wardens wanted with it is open.
+
 One side of the platform forms a distinct shore against the river **Inkin** (also known as **Sinner Man's River**): a vast body of **Ink** so wide that the opposite bank is entirely invisible. Even the most hardened, ancient denizens of the Pit feel an absolute, paralyzing terror at the thought of entering it.
 
 On the **opposite side** of the floating arena lies **Sun-Glint Vale**. It is a green, beautiful valley with fresh grass and a bright sky — separated from the main arena by a thick, layered wall of cobblestone, brick, and something that resembles bone. Small openings in the wall are barred like windows; through them the vale seems as distant as a dream, yet enough of its beauty shows through. In the middle of the wall stands a great closed **gate** that no one can walk through. It is built to keep **every inmate of Arena I sealed inside**, and it is far too strong to smash. The far end of the valley is not visible; it is the closest thing to heaven that residents of the Pit can ever see.

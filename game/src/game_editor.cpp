@@ -55,6 +55,7 @@ void GameApp::enterMapEditor() {
     editorSelection_ = -3;
     editorDragging_ = false;
     editorTerrainDirty_ = false;
+    restoreProps();
     if (editorShowNav_) {
         rebuildNavOverlay();
     }
@@ -288,7 +289,8 @@ void GameApp::drawMapEditorUi() {
         {"Pillar", MapObjectKind::Pillar},   {"Arch", MapObjectKind::Arch},        {"Brazier", MapObjectKind::Brazier},
         {"Bones", MapObjectKind::Bones},     {"Urn", MapObjectKind::Urn},          {"Cage", MapObjectKind::Cage},
         {"Terrace", MapObjectKind::Terrace}, {"Ramp", MapObjectKind::Ramp},        {"Stairs", MapObjectKind::Stairs},
-        {"Basin", MapObjectKind::Basin},     {"Hellhound", MapObjectKind::Hellhound},
+        {"Basin", MapObjectKind::Basin},     {"Hellhound", MapObjectKind::Hellhound}, {"Husk", MapObjectKind::Husk},
+        {"Tally slab", MapObjectKind::Tally},
     };
     ImGui::TextDisabled("Add at the centre of the view");
     const float cellW = (ImGui::GetContentRegionAvail().x - ImGui::GetStyle().ItemSpacing.x * 2.0f) / 3.0f;

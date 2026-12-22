@@ -68,8 +68,20 @@ struct PostSettings {
     Vec3 gain{1.0f};
 };
 
+/// Burnt into the environment surfaces (kMapSurface) themselves, not laid over them: the stone within
+/// `halfWidth` of the line from..to chars and cracks, and lava stands in its cracks and joints.
+struct BurnMark {
+    Vec3 from{0.0f};
+    Vec3 to{0.0f}; ///< Same as `from`: a round mark.
+    float halfWidth = 0.5f;
+    float seed = 0.0f;
+    Vec2 heat{1.0f};    ///< At from / to: 1 = open melt, 0 = cold.
+    Vec2 charring{1.0f}; ///< At from / to: 1 = burnt black, 0 = nothing to see.
+};
+
 struct RenderScene {
     std::vector<DrawItem> draws;
+    std::vector<BurnMark> burns; ///< The last kMaxBurnMarks are used. Neighbours in the list should be neighbours in the world.
     std::vector<PointLight> pointLights; ///< First kMaxPointLights are used.
     Vec3 lightDir{-0.35f, -0.85f, -0.25f};
     Vec3 lightColor{1.4f, 1.15f, 0.85f}; // dawn

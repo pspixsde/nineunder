@@ -34,6 +34,14 @@ inline constexpr float kMapFire = 4096.0f;
 /// A pane facing +Z that looks out on the emissive map as if it lay far behind it (uv in metres, y up).
 /// baseColor.a = how much of the view is left (1 .. 0, it dissolves). BlendMode::Alpha.
 inline constexpr float kMapWindow = 8192.0f;
+/// A sheath of fire round something flying: a closed mesh about its own Z axis (nose toward +Z). The flames
+/// run back along it, swirl and tear off toward the tail. rim = (swirl, how far back they are torn, 0, 0),
+/// emissive.rgb = brightness. BlendMode::Alpha.
+inline constexpr float kMapFireSheath = 16384.0f;
+/// One piece of a burning trail on a camera-facing quad (v = 0 at its younger end). metallic / roughness = its age
+/// 0..1 at the younger / older end, rim = (metres along the trail at the younger, older end, width there as a
+/// share of the quad's, the same at the older end). BlendMode::Alpha.
+inline constexpr float kMapFireTrail = 32768.0f;
 /// Sprite flags: MaterialGpu::emissive.w seeds the noise so no two sprites match.
 
 struct MaterialGpu {
@@ -56,6 +64,16 @@ struct PointLightGpu {
     Vec4 colorIntensity; // rgb, w = intensity
 };
 
+inline constexpr int kMaxBurnMarks = 128;
+inline constexpr float kBurnReach = 1.6f; ///< Ragged edges and ash reach this many half widths out. As in mesh.slang.
+inline constexpr int kBurnGroupSize = 8; ///< Marks are skipped eight at a time by a sphere round them.
+
+struct BurnMarkGpu {
+    Vec4 from; // xyz, w = half width (m)
+    Vec4 to;   // xyz, w = seed; the same point: a round mark
+    Vec4 look; // heat at from, heat at to, char at from, char at to
+};
+
 /// Frame UBO (set 0, binding 0). Must match FrameConstants in shaders/mesh.slang (std140).
 struct FrameConstants {
     Mat4 viewProj;
@@ -74,6 +92,9 @@ struct FrameConstants {
     Vec4 skyGlow;       // rgb light over the wall (north, -Z), w = cloud amount
     Vec4 clusterParams; // LightClusters::params()
     PointLightGpu pointLights[kMaxPointLights];
+    Vec4 burnInfo; // x = groups in use
+    Vec4 burnGroups[kMaxBurnMarks / kBurnGroupSize]; // xyz centre, w = radius
+    BurnMarkGpu burnMarks[kMaxBurnMarks];
 };
 
 } // namespace nu

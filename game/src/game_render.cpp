@@ -287,6 +287,16 @@ void GameApp::drawImpacts(nu::RenderScene& scene) {
     const SpriteView sprites(camera(), envArt_.sprite());
     for (const ImpactDecal& d : impactDecals_) {
         const float t = d.age / d.lifetime;
+        if (!d.ink) { // burnt into the stone itself
+            nu::BurnMark burn;
+            burn.from = burn.to = d.position;
+            burn.halfWidth = d.radius;
+            burn.seed = d.spin * 6.0f;
+            burn.heat = nu::Vec2{std::pow(std::max(0.0f, 1.0f - d.age / (0.45f * d.lifetime)), 1.5f)};
+            burn.charring = nu::Vec2{std::min(1.0f, 2.2f * (1.0f - t))};
+            scene.burns.push_back(burn);
+            continue;
+        }
         const float fade = 1.0f - std::clamp((t - 0.6f) / 0.4f, 0.0f, 1.0f);
         const float glow = std::pow(std::max(0.0f, 1.0f - d.age / (d.ink ? 0.5f : 0.9f)), 2.0f);
         const nu::Vec3 n = d.normal;
@@ -303,10 +313,6 @@ void GameApp::drawImpacts(nu::RenderScene& scene) {
         basis[1] = nu::Vec4{n * 0.02f, 0.0f};
         basis[2] = nu::Vec4{rz * size * 0.8f, 0.0f};
         basis[3] = nu::Vec4{d.position, 1.0f};
-        if (!d.ink) {
-            appendLavaPool(sprites, d.position + n * 0.015f, rx * (size * 0.75f), rz * (size * 0.75f), 0.9f * glow, 0.9f * fade, scene.draws);
-            continue;
-        }
         nu::DrawItem mark;
         mark.mesh = &cylinderMesh_;
         mark.transform = basis;
@@ -753,15 +759,16 @@ void GameApp::onRender(float alpha) {
         }
 
         for (const Projectile& proj : projectiles_) {
-            // A white-hot gobbet dragging its own fire (or the enemies' burning ink).
             const bool ours = proj.owner == ProjectileOwner::Player;
-            const float size = proj.heavy ? 0.85f : ours ? 0.44f : 0.5f; // heavy: Pyroclasm, the clip's last shot
-            const nu::Vec3 hot = ours ? nu::Vec3{9.0f, 3.6f, 0.7f} : nu::Vec3{1.0f, 5.0f, 0.8f};
-            const nu::Vec3 deep = ours ? nu::Vec3{2.6f, 0.5f, 0.05f} : nu::Vec3{0.25f, 1.6f, 0.25f};
             const nu::Vec3 at = proj.position + proj.muzzle - proj.velocity * renderBack_;
             const nu::Vec3 dir = proj.velocity / std::max(glm::length(proj.velocity), 1.0e-3f);
-            appendStreak(sprites, at - dir * (size * 0.9f), dir * (size * 1.5f), size * 1.5f, deep, scene.draws);
-            appendStreak(sprites, at, dir * (size * 0.35f), size * 0.8f, hot, scene.draws);
+            if (ours) {
+                abilityFx_.appendShot(sprites, at, dir, shotPower(proj), proj.wake, scene.time, scene.draws);
+            } else { // the enemies' burning ink
+                constexpr float kSize = 0.5f;
+                appendStreak(sprites, at - dir * (kSize * 0.9f), dir * (kSize * 1.5f), kSize * 1.5f, {0.25f, 1.6f, 0.25f}, scene.draws);
+                appendStreak(sprites, at, dir * (kSize * 0.35f), kSize * 0.8f, {1.0f, 5.0f, 0.8f}, scene.draws);
+            }
             if (proj.heavy) {
                 scene.pointLights.push_back({at, 10.0f, {1.0f, 0.6f, 0.2f}, 9.0f});
             } else if (ours) {
@@ -779,6 +786,9 @@ void GameApp::onRender(float alpha) {
         }
 
         drawLavaWaves(scene);
+        abilityFx_.appendDraws(sprites, renderBack_, scene.draws);
+        abilityFx_.appendBurns(scene.burns);
+        abilityFx_.appendLights(scene.pointLights);
     }
 
     motes_.appendDraws(sprites, scene.draws);

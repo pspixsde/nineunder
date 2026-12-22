@@ -19,6 +19,16 @@ struct PointLight {
     float4 colorIntensity; // rgb colour, w = intensity
 };
 
+static const int kMaxBurnMarks = 128;
+static const int kBurnGroupSize = 8;
+static const float kBurnReach = 1.6; // ragged edges and ash reach this many half widths out (material.hpp)
+
+struct BurnMark {
+    float4 from; // xyz, w = half width; 0 = unused
+    float4 to;   // xyz, w = seed
+    float4 look; // heat at from, heat at to, char at from, char at to
+};
+
 struct FrameConstants {
     float4x4 viewProj;
     float4x4 view;
@@ -36,6 +46,9 @@ struct FrameConstants {
     float4 skyGlow;       // rgb light over the wall (toward -Z), w = cloud amount
     float4 clusterParams; // tiles per pixel (x, y), slices per doubling of depth
     PointLight pointLights[kMaxPointLights];
+    float4 burnInfo; // x = groups in use
+    float4 burnGroups[kMaxBurnMarks / kBurnGroupSize]; // xyz centre, w = radius
+    BurnMark burnMarks[kMaxBurnMarks];
 };
 
 struct DrawData {
@@ -470,6 +483,140 @@ float3 lavaColor(float h)
     return c * h * h;
 }
 
+// ---- Burnt ground --------------------------------------------------------------------------------
+
+float2 hash22(float2 c)
+{
+    return float2(hash31(float3(c, 3.0)), hash31(float3(c, 11.0)));
+}
+
+// Cracked slabs: x = distance to the nearest crack (in cells), yz = this slab's own random pair.
+float3 slabs(float2 p)
+{
+    float2 c = floor(p);
+    float2 f = p - c;
+    float2 nearest = 0.0;
+    float2 toNearest = 0.0;
+    float best = 8.0;
+    for (int y = -1; y <= 1; ++y) {
+        for (int x = -1; x <= 1; ++x) {
+            float2 g = float2(x, y);
+            float2 r = g + 0.12 + 0.76 * hash22(c + g) - f;
+            float d = dot(r, r);
+            if (d < best) {
+                best = d;
+                nearest = g;
+                toNearest = r;
+            }
+        }
+    }
+    float edge = 8.0;
+    for (int y = -1; y <= 1; ++y) {
+        for (int x = -1; x <= 1; ++x) {
+            float2 g = nearest + float2(x, y);
+            float2 r = g + 0.12 + 0.76 * hash22(c + g) - f;
+            float2 apart = r - toNearest;
+            if (dot(apart, apart) > 1e-4) {
+                edge = min(edge, dot(0.5 * (toNearest + r), normalize(apart)));
+            }
+        }
+    }
+    return float3(edge, hash22(c + nearest + 31.0));
+}
+
+// Chars, cracks and melts the surface where something has burnt it. Returns the light it gives off.
+float3 burnSurface(VsOut i, inout float3 albedo, inout float3 orm, inout float3 N, float3 Ng, inout float dry)
+{
+    float3 p = i.worldPos;
+    float strongest = 0.0;
+    float r = 9.0;
+    float heat = 0.0;
+    float left = 0.0;
+    float seed = 0.0;
+    float along = 0.0; // 1 on a track, 0 on a round mark
+    float3 out_ = 0.0;
+    int groups = int(uFrame.burnInfo.x + 0.5);
+    for (int g = 0; g < groups; ++g) {
+        float4 ball = uFrame.burnGroups[g];
+        float3 toBall = p - ball.xyz;
+        if (dot(toBall, toBall) > ball.w * ball.w) {
+            continue;
+        }
+        for (int k = 0; k < kBurnGroupSize; ++k) {
+            BurnMark m = uFrame.burnMarks[g * kBurnGroupSize + k];
+            if (m.from.w <= 0.0) {
+                continue;
+            }
+            float3 ab = m.to.xyz - m.from.xyz;
+            float len2 = dot(ab, ab);
+            float t = len2 > 1e-5 ? saturate(dot(p - m.from.xyz, ab) / len2) : 0.0;
+            float3 d = p - (m.from.xyz + ab * t);
+            float reach = length(d) / m.from.w;
+            float charred = lerp(m.look.z, m.look.w, t);
+            float weight = (kBurnReach - reach) * (0.2 + charred);
+            if (charred > 0.0 && weight > strongest) {
+                strongest = weight;
+                r = reach;
+                heat = lerp(m.look.x, m.look.y, t);
+                left = charred;
+                seed = m.to.w;
+                along = len2 > 1e-5 ? 1.0 : 0.0;
+                out_ = d / max(length(d), 1e-3);
+            }
+        }
+    }
+    if (strongest <= 0.0) {
+        return 0.0;
+    }
+    float time = uFrame.cameraPos.w;
+    float ragged = fbm(p * 2.1 + seed, 3) - 0.5;
+    float grain = vnoise(p * 23.0);
+    r += ragged * 0.85 + (1.0 - along) * (vnoise(out_ * 3.3 + seed) - 0.5) * 1.1 * saturate(r); // round marks throw rays
+    r = max(r, 0.0);
+    // It goes in patches: the stone shows through again here first, there last.
+    float stays = smoothstep(-0.18, 0.18, left * 1.36 - 0.18 - (0.5 + ragged * 1.1) * 0.999);
+    float burnt = smoothstep(1.08, 0.55, r) * stays;
+    float ash = smoothstep(1.55, 1.05, r) * (1.0 - burnt) * stays;
+
+    float3 side = abs(Ng);
+    float2 q = side.y > 0.6 ? p.xz : side.x > side.z ? p.zy : p.xy;
+    q += (float2(vnoise(p * 3.7), vnoise(p * 3.7 + 9.0)) - 0.5) * 0.22;
+    float3 slab = slabs(q * 3.1);
+    float gape = 0.115 * smoothstep(1.15, 0.15, r) + 0.012;
+    float crack = smoothstep(gape, gape * 0.35, slab.x) * smoothstep(1.2, 0.8, r) * stays;
+    float joint = smoothstep(0.30, 0.75, 1.0 - orm.r) * smoothstep(1.35, 0.6, r) * stays; // the paving's own hollows
+
+    // The open melt down the middle closes over as it cools.
+    float open_ = 0.66 * sqrt(saturate(heat));
+    float melt = smoothstep(open_ + 0.05, open_ - 0.10, r + (slab.y - 0.5) * 0.34) * step(0.01, heat) * stays;
+    float3 warp = float3(vnoise(p * 1.9 + float3(0, -time * 0.22, 0)), vnoise(p * 1.9 + float3(5.0, time * 0.17, 2.0)), 0.5);
+    float flow = fbm(p * 2.7 + warp * 2.1 + float3(0, -time * 0.16, 0), 4);
+    float seam = saturate(1.0 - abs(flow * 2.0 - 1.0) * lerp(6.5, 2.3, saturate(heat)));
+    float melted = heat * (0.30 * heat + 1.25 * seam * seam + 0.45 * (vnoise(p * 9.0 + warp * 4.0) - 0.5));
+
+    float glow = melt * max(melted, 0.0);
+    float deep = pow(saturate(heat), 0.55);
+    glow = max(glow, crack * deep * (1.25 - 0.55 * saturate(r)) * lerp(0.75, 1.1, grain));
+    glow = max(glow, joint * deep * 0.85);
+
+    float slope = exp(-pow((r - open_ - 0.02) / 0.10, 2.0)) - 0.55 * exp(-pow((r - open_ - 0.30) / 0.17, 2.0));
+    float rim = saturate(burnt * 1.4);
+    N = normalize(N - out_ * (slope * 0.75 * rim * step(0.02, open_)) +
+                  (float3(slab.y, 0.5, slab.z) - 0.5) * (0.85 * burnt * (1.0 - melt))); // slabs lifted and tipped
+    N = normalize(lerp(N, Ng + (float3(warp.x, 0.5, flow) - 0.5) * 1.1, melt));
+
+    albedo = lerp(albedo, albedo * 0.10 + 0.006 + 0.010 * grain * slab.z, burnt * 0.95);
+    albedo = lerp(albedo, albedo * 0.45 + float3(0.055, 0.052, 0.050) * grain, ash * 0.75);
+    albedo *= 1.0 - 0.75 * crack;
+    albedo = lerp(albedo, float3(0.018, 0.013, 0.012), melt);
+    orm = lerp(orm, float3(orm.r, 0.95, 0.0), burnt);
+    orm = lerp(orm, float3(1.0, 0.62, 0.0), melt);
+    dry = saturate((burnt + ash) * 1.6);
+
+    float3 lit = lavaColor(glow) * 1.9;
+    return lit + float3(1.0, 0.13, 0.012) * (0.16 * heat * smoothstep(1.5, 0.3, r) * stays); // the stone itself, red hot
+}
+
 // Basalt plates over a molten core. Vertex colour: r = closeness to a plate's edge, g = 0 rock /
 // 0.5 cloth / 1 core, b = depth down a crack's wall. The emissive map holds the lava's heat.
 // Everything moves in the rest pose, so it creeps through him and never swims over him.
@@ -691,6 +838,50 @@ float2 fireShape(float2 uv, float seed, float t, float age)
     return float2(cover, heat);
 }
 
+// Dull red where it thins out, orange, and yellow only deep inside.
+float3 fireColor(float heat)
+{
+    float3 fire = lerp(float3(0.42, 0.030, 0.003), float3(1.9, 0.36, 0.030), smoothstep(0.05, 0.50, heat));
+    return lerp(fire, float3(4.6, 1.95, 0.42), smoothstep(0.50, 1.0, heat));
+}
+
+// Fire wrapped round something flying (kMapFireSheath): coverage and heat.
+float2 sheathShape(VsOut i, float t)
+{
+    float seed = gDraw.emissive.w;
+    float v = i.uv.y; // 0 nose .. 1 tail
+    float turn = gDraw.rim.x * (v * 2.4 - t * 5.5) + seed;
+    float2 a = normalize(i.restPos.xy + 1e-5);
+    a = float2(a.x * cos(turn) - a.y * sin(turn), a.x * sin(turn) + a.y * cos(turn));
+    // Long licks from nose to tail, so that from behind they stream outward and never close into rings.
+    float3 q = float3(a * 2.7, v * 0.85 + t * -4.5 + seed);
+    q += (float3(vnoise(q * 1.3 + 4.0), vnoise(q * 1.3 + 9.0), 0.5) - 0.5) * 1.3;
+    float n = fbm(q, 4);
+    float lick = vnoise(float3(a * 1.6, seed * 3.1 - t * 9.0)); // some sides burn long, others hardly
+    float sheet = pow(saturate(1.0 - abs(n * 2.0 - 1.0) * 1.8), 1.4);
+    float nv = abs(dot(normalize(i.normal), normalize(uFrame.cameraPos.xyz - i.worldPos)));
+    float burn = 0.80 - v * gDraw.rim.y + (n - 0.5) * 2.4 + (lick - 0.5) * 1.5;
+    float cover = smoothstep(0.0, 0.55, burn) * lerp(0.25, 1.0, sheet) * smoothstep(0.02, 0.45, nv);
+    return float2(cover, saturate(burn * 0.60 + sheet * 0.55 - v * 0.35));
+}
+
+// The burning wake of a shot (kMapFireTrail): coverage and heat.
+float2 trailShape(float2 uv, float t)
+{
+    float seed = gDraw.emissive.w;
+    float age = saturate(lerp(gDraw.metallic, gDraw.roughness, uv.y));
+    float s = lerp(gDraw.rim.x, gDraw.rim.y, uv.y);
+    float x = (uv.x - 0.5) * 2.0 / max(lerp(gDraw.rim.z, gDraw.rim.w, uv.y), 0.02);
+    x += (vnoise(float3(s * 0.8, seed, t * 1.8)) - 0.5) * 0.7 * age; // it wanders as it dies
+    float3 q = float3(x * 1.9 + seed, s * 2.1 + t * 3.0, seed * 1.7 + age * 1.6);
+    q.x += (vnoise(q * float3(0.6, 1.3, 1.0) + 7.0) - 0.5) * 2.0;
+    float n = fbm(q, 4);
+    float sheet = pow(saturate(1.0 - abs(n * 2.0 - 1.0) * 1.9), 1.5);
+    float burn = (1.0 - x * x) * 0.95 + (n - 0.5) * 3.2 - lerp(-0.10, 1.15, age); // it tears into licks, then shreds
+    float cover = smoothstep(0.0, 0.55, burn) * lerp(0.22, 1.0, sheet) * smoothstep(1.0, 0.75, abs(x)) * (1.0 - age * age);
+    return float2(cover, saturate(burn * 0.55 + sheet * 0.55 - age * 0.55));
+}
+
 float mistShape(float2 uv, float seed, float t)
 {
     float2 c = (uv - 0.5) * 2.0;
@@ -729,10 +920,15 @@ float4 fragmentMain(VsOut i) : SV_Target
         if (kBlendMode != 0 && a < 0.003) {
             discard;
         }
-        // Dull red where it thins out, orange, and yellow only deep inside.
-        float3 fire = lerp(float3(0.42, 0.030, 0.003), float3(1.9, 0.36, 0.030), smoothstep(0.05, 0.50, f.y));
-        fire = lerp(fire, float3(4.6, 1.95, 0.42), smoothstep(0.50, 1.0, f.y));
-        return float4(fire * emissive * (1.0 - fogFactor(i.worldPos)), a);
+        return float4(fireColor(f.y) * emissive * (1.0 - fogFactor(i.worldPos)), a);
+    }
+    if ((mapFlags & (16384u | 32768u)) != 0u) {
+        float2 f = (mapFlags & 16384u) != 0u ? sheathShape(i, time) : trailShape(i.uv, time);
+        float a = f.x * gDraw.baseColor.a * smoothstep(0.5, 1.6, length(uFrame.cameraPos.xyz - i.worldPos));
+        if (kBlendMode != 0 && a < 0.003) {
+            discard;
+        }
+        return float4(fireColor(f.y) * emissive * (1.0 - fogFactor(i.worldPos)), a);
     }
     if ((mapFlags & 64u) != 0u) {
         // Fades out as the camera nears it, so no card ever slices across the view.
@@ -802,7 +998,10 @@ float4 fragmentMain(VsOut i) : SV_Target
     }
     if ((mapFlags & 8u) != 0u) {
         float3 Ng = normalize(i.normal);
-        float3 surface = shadeSurface(i, albedo.rgb, orm, N, Ng, true);
+        float dry = 0.0;
+        float3 burning = uFrame.burnInfo.x > 0.0 ? burnSurface(i, albedo.rgb, orm, N, Ng, dry) : float3(0.0);
+        i.color.a = lerp(i.color.a, 1.0, dry);
+        float3 surface = shadeSurface(i, albedo.rgb, orm, N, Ng, true) + burning;
         surface += emissive + uEmissive.Sample(i.uv).rgb * gDraw.emissiveMapScale;
         return float4(lerp(surface, mistColor(i.worldPos, fog), fog), 1.0);
     }

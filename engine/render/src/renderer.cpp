@@ -1041,6 +1041,7 @@ void Renderer::drawScene(const Camera& camera, const RenderScene& scene) {
     constants.fillDir = Vec4{glm::normalize(scene.fillDir), 0.0f};
     constants.fillColor = Vec4{scene.fillColor, 0.0f};
     constants.skyGlow = Vec4{scene.skyGlow, scene.skyClouds};
+    writeBurnMarks(scene, constants);
     std::memcpy(frame.frameUbo.info.pMappedData, &constants, sizeof(constants));
     uploadSkinPalettes(scene);
 
@@ -1117,6 +1118,26 @@ void Renderer::uploadDraws() {
         writeFrameBuffer(static_cast<int>(frameIndex_), 3, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, frame.drawBuffer);
     }
     std::memcpy(frame.drawBuffer.info.pMappedData, data.data(), sizeof(DrawData) * data.size());
+}
+
+void Renderer::writeBurnMarks(const RenderScene& scene, FrameConstants& constants) {
+    const size_t count = std::min(scene.burns.size(), static_cast<size_t>(kMaxBurnMarks));
+    const size_t skip = scene.burns.size() - count;
+    for (size_t first = 0; first < count; first += kBurnGroupSize) {
+        const size_t last = std::min(first + kBurnGroupSize, count);
+        Vec3 lo{1.0e9f};
+        Vec3 hi{-1.0e9f};
+        for (size_t i = first; i < last; ++i) {
+            const BurnMark& m = scene.burns[skip + i];
+            constants.burnMarks[i] = {Vec4{m.from, std::max(m.halfWidth, 0.01f)}, Vec4{m.to, m.seed},
+                                      Vec4{m.heat.x, m.heat.y, m.charring.x, m.charring.y}};
+            const Vec3 reach{m.halfWidth * kBurnReach};
+            lo = glm::min(lo, glm::min(m.from, m.to) - reach);
+            hi = glm::max(hi, glm::max(m.from, m.to) + reach);
+        }
+        constants.burnGroups[first / kBurnGroupSize] = Vec4{(lo + hi) * 0.5f, glm::length(hi - lo) * 0.5f};
+    }
+    constants.burnInfo.x = static_cast<float>((count + kBurnGroupSize - 1) / kBurnGroupSize);
 }
 
 uint32_t Renderer::uploadLights(const Camera& camera, const RenderScene& scene, FrameConstants& constants) {

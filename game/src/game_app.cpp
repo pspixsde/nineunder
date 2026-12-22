@@ -256,6 +256,7 @@ void GameApp::onShutdown() {
     if (navOverlayMesh_.indexCount > 0) {
         renderer().meshes().destroy(navOverlayMesh_);
     }
+    abilityFx_.destroy(renderer().meshes());
     renderer().meshes().destroy(basaltMesh_);
     renderer().meshes().destroy(currentMesh_);
     renderer().meshes().destroy(cubeMesh_);
@@ -283,6 +284,7 @@ void GameApp::buildArenaOne() {
     cubeMesh_ = factory.createCube(1.0f);
     cylinderMesh_ = factory.createCylinder(0.5f, 0.5f, 1.0f, 16);
     createLavaMeshes(factory);
+    abilityFx_.create(factory);
     playerMesh_ = factory.createCapsule(0.4f, 0.5f, 10);
     impMesh_ = factory.createCapsule(0.35f, 0.45f, 10);
     projectileMesh_ = factory.createCube(1.0f);
@@ -840,6 +842,7 @@ void GameApp::resetEncounter() {
     moveOverride_.reset();
     projectiles_.clear();
     scorchZones_.clear();
+    abilityFx_.reset();
     trailParticles_.clear();
     impactParticles_.clear();
     impactDecals_.clear();

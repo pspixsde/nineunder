@@ -255,6 +255,10 @@ nu::Vec3 GameApp::crosshairAimPoint() {
     return origin + dir * bestT;
 }
 
+float GameApp::shotPower(const Projectile& shot) const {
+    return shot.heavy ? 2.6f : ultActive() ? 1.35f : 1.0f;
+}
+
 void GameApp::updateProjectiles(float dt) {
     const float water = kInkWaterLevel * kArenaScaleV2;
     constexpr nu::Vec3 kUp{0.0f, 1.0f, 0.0f};
@@ -269,7 +273,9 @@ void GameApp::updateProjectiles(float dt) {
         }
         proj.position += proj.velocity * dt;
         proj.lifetime -= dt;
-        proj.muzzle *= std::exp(-9.0f * dt);
+        proj.travelled += glm::length(proj.velocity) * dt;
+        const float apart = 1.0f - std::min(1.0f, proj.travelled / proj.converge);
+        proj.muzzle = proj.muzzleStart * (apart * apart * (3.0f - 2.0f * apart));
         const nu::Vec3 step = proj.position - from;
         const float len = glm::length(step);
         if (len < 1.0e-5f) {
@@ -301,17 +307,6 @@ void GameApp::updateProjectiles(float dt) {
         }
 
         if (proj.owner == ProjectileOwner::Player) {
-            proj.trailEmitTimer -= dt;
-            if (proj.trailEmitTimer <= 0.0f) {
-                TrailParticle p;
-                p.position = proj.position + proj.muzzle;
-                p.scale = 0.12f + 0.06f * std::uniform_real_distribution<float>(0.0f, 1.0f)(rng_);
-                p.lifetime = 0.24f;
-                p.axis = -glm::normalize(proj.velocity); // end to end they make one ragged streak behind the shot
-                p.stretch = 3.8f;
-                trailParticles_.push_back(p);
-                proj.trailEmitTimer = 0.028f;
-            }
             Enemy* target = nullptr;
             float targetT = std::min(worldT, len);
             for (Enemy& imp : enemies_) {
@@ -328,6 +323,8 @@ void GameApp::updateProjectiles(float dt) {
             }
             if (target != nullptr) {
                 const nu::Vec3 hitAt = from + dir * targetT;
+                abilityFx_.extendWake(proj.wake, hitAt);
+                abilityFx_.burst(hitAt, -dir, shotPower(proj), true, terrain_.surfaceHeight(hitAt));
                 damageEnemy(*target, proj.damage, hitAt, proj.appliesBurn);
                 triggerHitFeel(proj.heavyFeel);
                 // Hit confirm: non-positional so it never fades out with camera distance.
@@ -352,6 +349,11 @@ void GameApp::updateProjectiles(float dt) {
         if (worldT <= len) {
             proj.position = from + dir * worldT;
             spawnImpact(proj.position, worldNormal, worldSurface, proj.owner);
+            if (proj.owner == ProjectileOwner::Player) {
+                abilityFx_.extendWake(proj.wake, proj.position);
+                abilityFx_.burst(proj.position, worldNormal, shotPower(proj), false,
+                                 worldNormal.y > 0.7f ? proj.position.y : terrain_.surfaceHeight(proj.position));
+            }
             if (worldObject >= 0 && proj.owner == ProjectileOwner::Player) {
                 strikeProp(static_cast<size_t>(worldObject), 1, dir);
             }
@@ -361,6 +363,8 @@ void GameApp::updateProjectiles(float dt) {
             proj.lifetime = 0.0f;
         } else if (proj.position.y < water - 6.0f) {
             proj.lifetime = 0.0f; // fell out of the world without hitting anything
+        } else if (proj.owner == ProjectileOwner::Player) {
+            abilityFx_.extendWake(proj.wake, proj.position + proj.muzzle);
         }
     }
 
@@ -403,17 +407,17 @@ void GameApp::spawnImpact(const nu::Vec3& position, const nu::Vec3& normal, Surf
     }
     const nu::Vec3 n = glm::length(normal) > 1.0e-4f ? glm::normalize(normal) : nu::Vec3{0.0f, 1.0f, 0.0f};
 
-    // Burst: embers from a fireball, black-green droplets from spit or anything landing in ink.
-    const int count = fire ? (inkSurface ? 8 : 16) : 12;
+    // Droplets, black-green, from spit or anything landing in ink. (A fireball's burst: AbilityFx.)
+    const int count = fire ? (inkSurface ? 6 : 0) : 12;
     for (int i = 0; i < count && impactParticles_.size() < kMaxParticles; ++i) {
         const nu::Vec3 spread{unit(rng_) * 2.0f - 1.0f, unit(rng_) * 2.0f - 1.0f, unit(rng_) * 2.0f - 1.0f};
         ImpactParticle p;
         p.position = position + n * 0.05f;
-        p.ink = !fire || (inkSurface && i % 2 == 0);
-        const float speed = p.ink ? 1.5f + 2.5f * unit(rng_) : 2.5f + 4.5f * unit(rng_);
+        p.ink = true;
+        const float speed = 1.5f + 2.5f * unit(rng_);
         p.velocity = glm::normalize(n * 1.2f + spread) * speed;
-        p.lifetime = p.ink ? 0.45f + 0.35f * unit(rng_) : 0.35f + 0.45f * unit(rng_);
-        p.scale = p.ink ? 0.07f + 0.06f * unit(rng_) : 0.05f + 0.05f * unit(rng_);
+        p.lifetime = 0.45f + 0.35f * unit(rng_);
+        p.scale = 0.07f + 0.06f * unit(rng_);
         impactParticles_.push_back(p);
     }
 
@@ -531,6 +535,7 @@ void GameApp::updateZonesAndBurns(float dt) {
 }
 
 void GameApp::updateVfx(float dt) {
+    abilityFx_.update(dt);
     for (TrailParticle& p : trailParticles_) {
         p.age += dt;
         p.position.y += 0.35f * dt;

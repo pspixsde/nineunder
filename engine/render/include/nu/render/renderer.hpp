@@ -128,6 +128,7 @@ private:
     void uploadSkinPalettes(const RenderScene& scene);
     /// Copies this frame's per-instance data to the GPU.
     void uploadDraws();
+    static void writeBurnMarks(const RenderScene& scene, FrameConstants& constants);
     /// Fills the light part of the constants and the cluster masks; returns the light count.
     uint32_t uploadLights(const Camera& camera, const RenderScene& scene, FrameConstants& constants);
     enum class MeshPass : uint8_t { Shadow, Depth, Color };

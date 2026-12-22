@@ -106,7 +106,9 @@ void GameApp::tryFireProjectile() {
     player_.fireCooldown = currentFireInterval();
     sounds_.play(Sfx::FireballCast, heavy ? 1.25f : 1.0f);
     playerAnim_.trigger(PlayerAction::Cast, nu::Vec3{0.0f}, player_.fireCooldown);
-    proj.muzzle = camera().right() * (-0.42f * playerAnim_.castSide()) - nu::Vec3{0.0f, 0.15f, 0.0f};
+    proj.muzzle = proj.muzzleStart = camera().right() * (-0.42f * playerAnim_.castSide()) - nu::Vec3{0.0f, 0.15f, 0.0f};
+    proj.converge = std::clamp(glm::length(aimPoint - proj.position), 0.5f, 14.0f);
+    proj.wake = abilityFx_.launch(proj.position + proj.muzzle, dir, character().velocity(), shotPower(proj));
     projectiles_.push_back(proj);
     ++player_.shotsInClip;
     if (player_.shotsInClip >= tuning_.player.clipSize) {

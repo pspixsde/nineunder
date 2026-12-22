@@ -1,6 +1,7 @@
 #pragma once
 
 #include "ambient_fx.hpp"
+#include "ability_fx.hpp"
 #include "body_fire.hpp"
 #include "breakables.hpp"
 #include "arena_greybox.hpp"
@@ -81,13 +82,16 @@ struct EncounterState {
 struct Projectile {
     nu::Vec3 position{};
     nu::Vec3 velocity{};
-    nu::Vec3 muzzle{};      ///< Drawn this far off at first (it leaves a claw), closing on the true path.
+    nu::Vec3 muzzle{};      ///< Drawn this far off (it leaves a claw), closing on the true path ...
+    nu::Vec3 muzzleStart{}; ///< ... from this ...
+    float converge = 1.0f;  ///< ... over this many metres,
+    float travelled = 0.0f; ///< of which it has flown these.
     float lifetime = 0.0f;
     float radius = 0.18f;
     float damage = 60.0f;
     float gravity = 0.0f;
     ProjectileOwner owner = ProjectileOwner::Player;
-    float trailEmitTimer = 0.0f;
+    int wake = 0;           ///< AbilityFx: the fire it drags behind it.
     bool appliesBurn = false;
     bool heavy = false;     ///< Pyroclasm: the last shot of a clip; bursts on impact.
     bool heavyFeel = false; ///< Heavy hitstop / camera kick on a hit (ult shots, heavy shots).
@@ -321,6 +325,8 @@ private:
     /// Lava wave charges he can hold (2 with Twin Flow).
     [[nodiscard]] int waveMaxCharges() const;
     /// Pyroclasm: the heavy shot bursts at `center`; `skip` (the enemy it hit) takes no blast.
+    /// How big a shot of his looks: 1 = a plain fireball.
+    [[nodiscard]] float shotPower(const Projectile& shot) const;
     void pyroclasmBlast(const nu::Vec3& center, const Enemy* skip);
     /// Cinder Rush: hits enemies the dash is passing through (once each per dash).
     void updateCinderRush();
@@ -551,6 +557,7 @@ private:
     EncounterState encounter_{};
     AmbientMotes motes_;
     BodyFire bodyFire_;
+    AbilityFx abilityFx_;
 
     SoundBank sounds_;
     nu::SoundHandle ambienceLoop_ = 0;

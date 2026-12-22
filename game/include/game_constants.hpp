@@ -28,7 +28,7 @@ inline constexpr float kReachHeight = 1.6f;
 /// The lava wave starts this far in front of his feet (where his hands meet the ground).
 inline constexpr float kLavaWaveStart = 0.6f;
 /// Seconds the lava wave's path glows after the crest stops.
-inline constexpr float kLavaWaveCool = 1.5f;
+inline constexpr float kLavaWaveCool = 3.2f;
 /// Seconds the "LEVEL n" toast stays up after a level-up.
 inline constexpr float kLevelToastSeconds = 3.2f;
 

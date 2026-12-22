@@ -16,9 +16,13 @@ set(NU_ENGINE_SOURCES
     render/src/vulkan_device.cpp
     render/src/swapchain.cpp
     render/src/renderer.cpp
+    render/src/gpu_profiler.cpp
     render/src/screenshot.cpp
     render/src/shader.cpp
     render/src/mesh.cpp
+    render/src/culling.cpp
+    render/src/draw_list.cpp
+    render/src/light_clusters.cpp
     render/src/camera.cpp
     render/src/material.cpp
     # assets
@@ -40,6 +44,7 @@ set(NU_ENGINE_SOURCES
     ui/src/imgui_layer.cpp
     # app glue
     src/application.cpp
+    src/perf_log.cpp
 )
 
 # Ensure consumers can include nu/* from all modules

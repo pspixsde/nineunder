@@ -3,12 +3,15 @@ add_executable(nu_tests
     src/test_handles.cpp
     src/test_keyvalues.cpp
     src/test_math.cpp
+    src/test_culling.cpp
     src/test_skinning.cpp
     src/test_enemy_anim.cpp
+    src/test_cloth.cpp
     src/test_time.cpp
     src/test_bindings.cpp
     src/test_tuning.cpp
     src/test_terrain.cpp
+    src/test_collision.cpp
     src/test_navigation.cpp
     src/test_kit.cpp
     src/test_progression.cpp

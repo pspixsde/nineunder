@@ -44,7 +44,7 @@
     {"type": "pillar", "pos": [-13, 0, 22], "aggroRadius": 16, "radius": 1, "yaw": 0, "scale": 1, "variant": 0},
     {"type": "pillar", "pos": [-17, 0, -16], "aggroRadius": 16, "radius": 1, "yaw": 0, "scale": 1, "variant": 0},
     {"type": "pillar", "pos": [17.5, 0, 6], "aggroRadius": 16, "radius": 1, "yaw": 0, "scale": 1, "variant": 2},
-    {"type": "pillar", "pos": [23, 2.6, -9], "aggroRadius": 16, "radius": 1, "yaw": 40, "scale": 1, "variant": 1},
+    {"type": "pillar", "pos": [23, 2.6, -9], "aggroRadius": 16, "radius": 1, "yaw": 315, "scale": 1, "variant": 1},
     {"type": "pillar", "pos": [-17, 1.8, 7], "aggroRadius": 16, "radius": 1, "yaw": 0, "scale": 1, "variant": 0},
     {"type": "ruin", "pos": [-28, 0, -9], "aggroRadius": 16, "radius": 1, "yaw": 20, "scale": 1, "variant": 1},
     {"type": "ruin", "pos": [28, 0, 8], "aggroRadius": 16, "radius": 1, "yaw": -35, "scale": 1, "variant": 0},

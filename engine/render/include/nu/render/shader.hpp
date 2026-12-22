@@ -28,12 +28,14 @@ public:
     [[nodiscard]] VkShaderModule loadSpirvFile(const std::filesystem::path& path);
     [[nodiscard]] VkShaderModule loadSpirvBytes(const uint32_t* words, size_t wordCount);
 
+    /// Call every frame: checks one file per call, and reloads all that changed once one has.
     /// Returns true if any watched shader was reloaded.
     bool pollHotReload();
 
 private:
     VulkanDevice* device_ = nullptr;
     std::unordered_map<std::string, ShaderModule> modules_;
+    size_t nextPoll_ = 0;
 };
 
 /// Compile GLSL to SPIR-V via glslangValidator if available; returns empty on failure.

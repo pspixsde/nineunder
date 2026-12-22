@@ -1,0 +1,131 @@
+#include "map_data.hpp"
+#include "props.hpp"
+#include "surface.hpp"
+#include "terrain.hpp"
+
+#include "nu/physics/character_controller.hpp"
+#include "nu/physics/physics_world.hpp"
+
+#include <doctest/doctest.h>
+
+#include <filesystem>
+
+namespace {
+
+struct World {
+    nu::PhysicsWorld physics;
+    World() { physics.init(); }
+};
+
+/// A unit cube around the origin, faces outward.
+nu::CollisionMeshPtr cube() {
+    const std::vector<nu::Vec3> v{{-.5f, -.5f, -.5f}, {.5f, -.5f, -.5f}, {.5f, .5f, -.5f}, {-.5f, .5f, -.5f},
+                                  {-.5f, -.5f, .5f},  {.5f, -.5f, .5f},  {.5f, .5f, .5f},  {-.5f, .5f, .5f}};
+    const std::vector<uint32_t> i{0, 2, 1, 0, 3, 2, 4, 5, 6, 4, 6, 7, 0, 1, 5, 0, 5, 4,
+                                  3, 7, 6, 3, 6, 2, 0, 4, 7, 0, 7, 3, 1, 2, 6, 1, 6, 5};
+    return nu::PhysicsWorld::buildMesh(v, i);
+}
+
+constexpr nu::Quat kNoTurn{1.0f, 0.0f, 0.0f, 0.0f};
+
+} // namespace
+
+TEST_CASE("collision: a body's user data carries its surface and what it stops") {
+    using nine::BodyUse;
+    using nine::Surface;
+    const uint64_t shots = nine::surfaceUserData(Surface::Wood, BodyUse::Shots);
+    CHECK(nine::surfaceFromUserData(shots) == Surface::Wood);
+    CHECK(nine::blocksShots(shots));
+    CHECK_FALSE(nine::blocksMovement(shots));
+    CHECK_FALSE(nine::blocksCamera(shots));
+    const uint64_t movement = nine::surfaceUserData(Surface::Iron, BodyUse::Movement);
+    CHECK_FALSE(nine::blocksShots(movement));
+    CHECK(nine::blocksMovement(movement));
+    CHECK(nine::blocksCamera(movement));
+    const uint64_t wall = nine::surfaceUserData(Surface::Invisible);
+    CHECK_FALSE(nine::blocksShots(wall));
+    CHECK(nine::blocksMovement(wall));
+    CHECK_FALSE(nine::blocksCamera(wall));
+    CHECK(nine::blocksShots(0));
+}
+
+TEST_CASE("collision: a placed mesh is hit where it stands, from outside only") {
+    World w;
+    const nu::PhysicsBodyId id =
+        w.physics.addMesh(cube(), {10.0f, 1.0f, 0.0f}, glm::angleAxis(0.7853982f, nu::Vec3{0.0f, 1.0f, 0.0f}), 2.0f, false);
+    REQUIRE(id.valid);
+    w.physics.setUserData(id, 42);
+    const auto hit = w.physics.raycast({0.0f, 1.0f, 0.0f}, {1.0f, 0.0f, 0.0f}, 50.0f);
+    REQUIRE(hit);
+    CHECK(hit->distance == doctest::Approx(10.0f - std::sqrt(2.0f)).epsilon(0.01)); // turned 45 degrees: a corner
+    CHECK(hit->userData == 42);
+    CHECK_FALSE(w.physics.raycast({10.0f, 1.0f, 0.0f}, {1.0f, 0.0f, 0.0f}, 50.0f));
+    CHECK_FALSE(w.physics.addMesh(nu::CollisionMeshPtr{}, {}, kNoTurn, 1.0f).valid);
+}
+
+TEST_CASE("collision: characters walk through a mesh that is not solid, and only that") {
+    for (const bool solid : {false, true}) {
+        World w;
+        w.physics.addPlane({0.0f, 0.0f, 0.0f});
+        w.physics.addMesh(cube(), {3.0f, 1.0f, 0.0f}, kNoTurn, 2.0f, solid);
+        nu::CharacterController c;
+        nu::CharacterDesc desc;
+        desc.initialPosition = {0.0f, 1.0f, 0.0f};
+        c.init(w.physics, desc);
+        for (int i = 0; i < 120; ++i) {
+            c.update(1.0f / 60.0f, {1.0f, 0.0f, 0.0f}, false);
+        }
+        CHECK((c.position().x > 5.0f) == !solid);
+        CHECK(w.physics.raycast({0.0f, 1.0f, 0.0f}, {1.0f, 0.0f, 0.0f}, 10.0f));
+    }
+}
+
+TEST_CASE("collision: the arch is closed at the top and open below") {
+    nine::MapObject arch{};
+    arch.kind = nine::MapObjectKind::Arch;
+    std::vector<nine::PropCollider> boxes;
+    nine::appendPropColliders(arch, boxes);
+    const auto covered = [&](const nu::Vec3& p) {
+        for (const nine::PropCollider& b : boxes) {
+            const nu::Vec3 d = glm::abs(p - b.center);
+            if (d.x <= b.halfExtents.x && d.y <= b.halfExtents.y && d.z <= b.halfExtents.z) {
+                return true;
+            }
+        }
+        return false;
+    };
+    CHECK(covered({0.0f, 7.2f, 0.0f}));
+    CHECK_FALSE(covered({0.0f, 3.0f, 0.0f}));
+}
+
+TEST_CASE("collision: no part of a prop in Arena I hangs over a ledge") {
+    nine::ArenaMap map;
+    REQUIRE(nine::loadArenaMap(std::filesystem::path{NU_TEST_SOURCE_DIR} / "assets/maps/arena_i.json", map));
+    nine::Terrain terrain;
+    terrain.build(map);
+    for (const nine::MapObject& obj : map.objects) {
+        if (!nine::isPropKind(obj.kind)) {
+            continue;
+        }
+        const float ground = terrain.surfaceHeight(obj.position);
+        nine::MapObject placed = obj;
+        placed.position.y = ground;
+        std::vector<nine::PropCollider> parts;
+        nine::appendPropColliders(placed, parts);
+        for (const nine::PropCollider& part : parts) {
+            if (part.center.y - part.halfExtents.y > ground + 0.1f) {
+                continue; // stands on another part
+            }
+            for (const nu::Vec2 corner : {nu::Vec2{0.0f}, nu::Vec2{0.8f, 0.8f}, nu::Vec2{-0.8f, 0.8f}, nu::Vec2{0.8f, -0.8f}, nu::Vec2{-0.8f, -0.8f}}) {
+                const nu::Vec3 local{corner.x * part.halfExtents.x, 0.0f, corner.y * part.halfExtents.z};
+                const nu::Vec3 at = part.center + glm::angleAxis(part.yaw, nu::Vec3{0.0f, 1.0f, 0.0f}) * local;
+                CAPTURE(nine::mapObjectKindName(obj.kind));
+                CAPTURE(obj.position.x);
+                CAPTURE(obj.position.z);
+                CAPTURE(at.x);
+                CAPTURE(at.z);
+                CHECK(terrain.surfaceHeight(at) == doctest::Approx(ground).epsilon(0.05));
+            }
+        }
+    }
+}

@@ -59,13 +59,14 @@ Vec3 Camera::pivot() const {
 }
 
 void Camera::update() {
+    const Vec3 up = roll == 0.0f ? Vec3{0.0f, 1.0f, 0.0f} : Vec3{glm::angleAxis(glm::radians(roll), forward()) * Vec3{0.0f, 1.0f, 0.0f}};
     if (mode_ == CameraMode::ThirdPerson) {
         const Vec3 orbitPivot = pivot();
         const float distance = std::min(distance_, maxDistance_);
         position_ = orbitPivot - forward() * distance + Vec3{0.0f, lift_ * std::min(1.0f, distance / std::max(distance_, 0.01f)), 0.0f};
-        view_ = lookAt(position_, orbitPivot, Vec3{0.0f, 1.0f, 0.0f});
+        view_ = lookAt(position_, orbitPivot, up);
     } else {
-        view_ = lookAt(position_, position_ + forward(), Vec3{0.0f, 1.0f, 0.0f});
+        view_ = lookAt(position_, position_ + forward(), up);
     }
 }
 

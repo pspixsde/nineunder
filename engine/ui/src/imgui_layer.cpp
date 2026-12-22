@@ -7,6 +7,8 @@
 #include <imgui_impl_vulkan.h>
 
 #include <algorithm>
+#include <cstddef>
+#include <cstring>
 #include <stdexcept>
 
 namespace nu {
@@ -116,6 +118,9 @@ void ImGuiLayer::shutdown() {
         return;
     }
     vkDeviceWaitIdle(renderer_->device().device());
+    for (ImTextureData* texture : ImGui::GetPlatformIO().Textures) {
+        destroyTexture(*texture);
+    }
     ImGui_ImplVulkan_Shutdown();
     ImGui_ImplSDL3_Shutdown();
     ImGui::DestroyContext();
@@ -169,6 +174,9 @@ void ImGuiLayer::beginFrame() {
     }
     ImGui_ImplVulkan_NewFrame();
     ImGui_ImplSDL3_NewFrame();
+    if (fixedDelta_ > 0.0f) {
+        ImGui::GetIO().DeltaTime = fixedDelta_;
+    }
     ImGui::NewFrame();
 }
 
@@ -177,7 +185,99 @@ void ImGuiLayer::endFrame(VkCommandBuffer cmd) {
         return;
     }
     ImGui::Render();
-    ImGui_ImplVulkan_RenderDrawData(ImGui::GetDrawData(), cmd);
+    // imgui's own backend submits each upload separately and waits for the whole GPU to finish it: several
+    // milliseconds whenever text appears in a new size. Here uploads are part of the frame.
+    for (ImTextureData* texture : ImGui::GetPlatformIO().Textures) {
+        if (texture->Status == ImTextureStatus_WantCreate || texture->Status == ImTextureStatus_WantUpdates) {
+            uploadTexture(cmd, *texture);
+        } else if (texture->Status == ImTextureStatus_WantDestroy &&
+                   texture->UnusedFrames > Renderer::kFramesInFlight) {
+            destroyTexture(*texture);
+        }
+    }
+}
+
+void ImGuiLayer::draw(VkCommandBuffer cmd) {
+    if (!ready_) {
+        return;
+    }
+    ImDrawData* data = ImGui::GetDrawData();
+    data->Textures = nullptr; // endFrame() took care of them
+    ImGui_ImplVulkan_RenderDrawData(data, cmd);
+}
+
+void ImGuiLayer::uploadTexture(VkCommandBuffer cmd, ImTextureData& texture) {
+    VulkanDevice& device = renderer_->device();
+    const bool create = texture.Status == ImTextureStatus_WantCreate;
+    if (create) {
+        auto* created = new Texture();
+        created->image = device.createImage(
+            {static_cast<uint32_t>(texture.Width), static_cast<uint32_t>(texture.Height), 1},
+            VK_FORMAT_R8G8B8A8_UNORM, VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT);
+        created->set = ImGui_ImplVulkan_AddTexture(created->image.view, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+        texture.SetTexID(reinterpret_cast<ImTextureID>(created->set));
+        texture.BackendUserData = created;
+    }
+    const VkImage image = static_cast<Texture*>(texture.BackendUserData)->image.image;
+
+    // A new texture is copied whole, which also clears it; later only the part that changed.
+    const ImTextureRect rect = create ? ImTextureRect{0, 0, static_cast<unsigned short>(texture.Width),
+                                                      static_cast<unsigned short>(texture.Height)}
+                                      : texture.UpdateRect;
+    const size_t rowBytes = static_cast<size_t>(rect.w) * static_cast<size_t>(texture.BytesPerPixel);
+    AllocatedBuffer staging = device.createBuffer(
+        rowBytes * rect.h, VK_BUFFER_USAGE_TRANSFER_SRC_BIT, VMA_MEMORY_USAGE_AUTO,
+        VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT | VMA_ALLOCATION_CREATE_MAPPED_BIT);
+    for (int row = 0; row < rect.h; ++row) {
+        std::memcpy(static_cast<std::byte*>(staging.info.pMappedData) + rowBytes * static_cast<size_t>(row),
+                    texture.GetPixelsAt(rect.x, rect.y + row), rowBytes);
+    }
+    vmaFlushAllocation(device.allocator(), staging.allocation, 0, VK_WHOLE_SIZE);
+
+    VkImageMemoryBarrier2 barrier{VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2};
+    barrier.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+    barrier.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+    barrier.image = image;
+    barrier.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
+    VkDependencyInfo dependency{VK_STRUCTURE_TYPE_DEPENDENCY_INFO};
+    dependency.imageMemoryBarrierCount = 1;
+    dependency.pImageMemoryBarriers = &barrier;
+
+    // The frame before this one may still be drawing text from it.
+    barrier.srcStageMask = VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT;
+    barrier.dstStageMask = VK_PIPELINE_STAGE_2_COPY_BIT;
+    barrier.dstAccessMask = VK_ACCESS_2_TRANSFER_WRITE_BIT;
+    barrier.oldLayout = create ? VK_IMAGE_LAYOUT_UNDEFINED : VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+    barrier.newLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
+    vkCmdPipelineBarrier2(cmd, &dependency);
+
+    VkBufferImageCopy region{};
+    region.imageSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
+    region.imageOffset = {rect.x, rect.y, 0};
+    region.imageExtent = {rect.w, rect.h, 1};
+    vkCmdCopyBufferToImage(cmd, staging.buffer, image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &region);
+
+    barrier.srcStageMask = VK_PIPELINE_STAGE_2_COPY_BIT;
+    barrier.srcAccessMask = VK_ACCESS_2_TRANSFER_WRITE_BIT;
+    barrier.dstStageMask = VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT;
+    barrier.dstAccessMask = VK_ACCESS_2_SHADER_SAMPLED_READ_BIT;
+    barrier.oldLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
+    barrier.newLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+    vkCmdPipelineBarrier2(cmd, &dependency);
+
+    device.retireBuffer(staging, Renderer::kFramesInFlight);
+    texture.SetStatus(ImTextureStatus_OK);
+}
+
+void ImGuiLayer::destroyTexture(ImTextureData& texture) {
+    if (auto* owned = static_cast<Texture*>(texture.BackendUserData)) {
+        ImGui_ImplVulkan_RemoveTexture(owned->set);
+        renderer_->device().destroyImage(owned->image);
+        delete owned;
+        texture.SetTexID(ImTextureID_Invalid);
+        texture.BackendUserData = nullptr;
+    }
+    texture.SetStatus(ImTextureStatus_Destroyed);
 }
 
 } // namespace nu

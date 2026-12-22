@@ -17,6 +17,17 @@
 
 namespace nine {
 
+/// Between two neighbouring ticks (a small step): good enough for transforms and skin palettes.
+[[nodiscard]] inline nu::Mat4 mixTransform(const nu::Mat4& a, const nu::Mat4& b, float t) {
+    return a + (b - a) * t;
+}
+
+/// Farther than anything moves in one tick: it was placed there, so don't draw it on the way.
+[[nodiscard]] inline bool jumped(const nu::Vec3& from, const nu::Vec3& to) {
+    const nu::Vec3 d = to - from;
+    return glm::dot(d, d) > 4.0f;
+}
+
 [[nodiscard]] inline bool projectWorldToScreen(const nu::Camera& camera, const nu::Vec3& world, float fbWidth,
                                         float fbHeight, nu::Vec2& outScreen) {
     const nu::Vec4 clip = camera.viewProjection() * nu::Vec4{world.x, world.y, world.z, 1.0f};

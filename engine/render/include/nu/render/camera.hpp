@@ -54,6 +54,7 @@ public:
 
     float yaw = -90.0f;
     float pitch = -20.0f;
+    float roll = 0.0f; ///< Degrees; tilts the picture only, never forward() or right().
 
 private:
     CameraMode mode_ = CameraMode::ThirdPerson;

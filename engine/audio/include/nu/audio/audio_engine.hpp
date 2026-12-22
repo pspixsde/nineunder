@@ -51,7 +51,8 @@ public:
     void playSound(const std::filesystem::path& path, float pitch = 1.0f);
     void playSound(const std::filesystem::path& path, const SoundParams& params);
 
-    /// Streamed looping sound; returns 0 on failure. Fades in over `fadeInSeconds`.
+    /// Looping sound; returns 0 on failure. Fades in over `fadeInSeconds`. Streamed from disk, unless the file
+    /// was preloaded: opening a stream takes 4-16 ms, so preload what starts in the middle of play.
     SoundHandle playLoop(const std::filesystem::path& path, const SoundParams& params, float fadeInSeconds = 0.0f);
     /// Fades out and releases the loop; `handle` is reset to 0. Safe on 0.
     void stopLoop(SoundHandle& handle, float fadeOutSeconds = 0.0f);

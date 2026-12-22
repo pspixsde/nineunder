@@ -1,6 +1,7 @@
 #pragma once
 
 #include "nu/math/math.hpp"
+#include "nu/render/culling.hpp"
 #include "nu/render/vulkan_device.hpp"
 
 #include <vector>
@@ -23,12 +24,33 @@ struct VertexSkin {
 };
 static_assert(sizeof(VertexSkin) == 24, "VertexSkin layout is shared with the skinned pipeline");
 
+/// A run of a mesh's triangles that lie close together, so parts out of view can be skipped.
+struct MeshChunk {
+    uint32_t firstIndex = 0;
+    uint32_t indexCount = 0;
+    Bounds bounds{};
+};
+
+/// Reorders `indices` into spatial chunks of at most `maxTriangles`. Within a chunk triangles keep their order.
+[[nodiscard]] std::vector<MeshChunk> splitIntoChunks(const std::vector<Vertex>& vertices,
+                                                     std::vector<uint32_t>& indices, uint32_t maxTriangles);
+/// Per joint: the box around the vertices it moves (bind pose). Empty for joints without any.
+[[nodiscard]] std::vector<Bounds> jointBounds(const std::vector<Vertex>& vertices, const std::vector<VertexSkin>& skin);
+
 struct GpuMesh {
     AllocatedBuffer vertexBuffer{};
     AllocatedBuffer indexBuffer{};
     AllocatedBuffer skinBuffer{}; ///< Optional VertexSkin stream (skinned meshes only).
+    /// For depth-only passes: positions alone, and the same triangles with vertices that differ only in
+    /// their other attributes shared. A quarter of the data to read, fewer vertices to transform.
+    AllocatedBuffer positionBuffer{};
+    AllocatedBuffer depthIndexBuffer{};
     uint32_t indexCount = 0;
     uint32_t vertexCount = 0;
+    uint32_t id = 0;                 ///< Never reused, unlike an address.
+    Bounds bounds{};                 ///< Bind pose.
+    std::vector<MeshChunk> chunks{}; ///< Cover every index. Skinned meshes have one.
+    std::vector<Bounds> jointBounds{};
 
     [[nodiscard]] bool skinned() const { return skinBuffer.buffer != VK_NULL_HANDLE; }
 };
@@ -53,7 +75,12 @@ public:
                                          int segments = 16);
 
 private:
+    GpuMesh upload(const std::vector<Vertex>& vertices, const std::vector<uint32_t>& indices,
+                   const std::vector<VertexSkin>& skin, std::vector<MeshChunk> chunks);
+    AllocatedBuffer uploadBuffer(const void* data, size_t bytes, VkBufferUsageFlags usage);
+
     VulkanDevice* device_ = nullptr;
+    uint32_t nextId_ = 1;
     int framesInFlight_ = 1;
 };
 

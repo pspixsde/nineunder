@@ -17,6 +17,7 @@ public:
 
     void watch(const std::filesystem::path& path, ReloadFn onChange);
     void watchDirectory(const std::filesystem::path& dir, const std::string& extension, ReloadFn onChange);
+    /// Call every frame: checks one file per call, so watching many costs no more than one.
     void poll();
 
 private:
@@ -26,6 +27,7 @@ private:
         ReloadFn onChange;
     };
     std::vector<WatchEntry> entries_;
+    size_t next_ = 0;
 };
 
 } // namespace nu

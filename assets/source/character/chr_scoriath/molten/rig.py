@@ -48,18 +48,39 @@ for _f, (_z, _dy) in _FINGER.items():
         (f"{_f}_02", f"{_f}_01", (0.280, -0.134 + _dy, _z)),
         (f"{_f}_03", f"{_f}_02", (0.248, -0.152 + _dy, _z)),
     ]
+# The clothes. Two stone plates hang on each hip; the cloth is four sheets, each a grid of joints
+# skirt_<sheet><column>_<row> (row 0 is sewn to the belt). The game moves the free rows (cloth.cpp).
 _CLOTH = [
-    ("cloth_f1", "pelvis", (0.0, 0.000, 0.088)),
-    ("cloth_f2", "cloth_f1", (0.0, -0.095, 0.090)),
-    ("cloth_f3", "cloth_f2", (0.0, -0.190, 0.078)),
-    ("cloth_b1", "pelvis", (0.0, 0.000, -0.095)),
-    ("cloth_b2", "cloth_b1", (0.0, -0.095, -0.098)),
-    ("cloth_b3", "cloth_b2", (0.0, -0.190, -0.095)),
-    ("tasset_l1", "pelvis", (0.105, 0.010, 0.0)),
-    ("tasset_l2", "tasset_l1", (0.150, -0.085, 0.0)),
-    ("tasset_r1", "pelvis", (-0.105, 0.010, 0.0)),
-    ("tasset_r2", "tasset_r1", (-0.150, -0.085, 0.0)),
+    ("tasset_l1", "pelvis", (0.126, 0.040, 0.0)),
+    ("tasset_l2", "tasset_l1", (0.146, -0.038, 0.0)),
+    ("tasset_r1", "pelvis", (-0.126, 0.040, 0.0)),
+    ("tasset_r2", "tasset_r1", (-0.146, -0.038, 0.0)),
 ]
+SKIRT_TOP = 0.036
+# sheet: middle and half width in degrees round the hips (0 = his left, 90 = front), columns, free rows,
+# length, radius at the belt (left-right, front-back) and how far it flares at the hem
+SHEETS = {
+    "f": (90, 40, 3, 4, .315, (.112, .112), .020),
+    "b": (270, 52, 4, 4, .290, (.120, .118), .026),
+    "l": (0, 50, 3, 3, .185, (.118, .110), .048),
+    "r": (180, 50, 3, 3, .185, (.118, .110), .048),
+}
+
+
+def on_sheet(sheet, u, v):
+    """Rest position on a sheet: u 0..1 across, v 0..1 down. Arrays welcome."""
+    mid, half, _, _, length, (rx, rz), flare = SHEETS[sheet]
+    a = np.radians(mid + (2 * np.asarray(u, float) - 1) * half)
+    v = np.asarray(v, float)
+    r = flare * np.sin(np.clip(v, 0, 1) * np.pi / 2)
+    return np.stack([np.cos(a) * (rx + r), np.broadcast_to(SKIRT_TOP - length * v, a.shape) * 1.0, np.sin(a) * (rz + r)], -1)
+
+
+for _s, (_, _, _cols, _rows, *_rest) in SHEETS.items():
+    for _c in range(_cols):
+        for _r in range(_rows + 1):
+            _p = "pelvis" if _r == 0 else f"skirt_{_s}{_c}_{_r - 1}"
+            _CLOTH.append((f"skirt_{_s}{_c}_{_r}", _p, tuple(on_sheet(_s, _c / (_cols - 1), _r / _rows))))
 
 
 def _build():

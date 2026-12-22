@@ -71,7 +71,7 @@ void GameApp::drawBarrierAura(nu::RenderScene& scene) {
     if (!active && player_.barrierFade <= 0.0f) {
         return;
     }
-    const auto centre = active ? character().position() : player_.barrierEndPos;
+    const auto centre = active ? playerRenderPosition() : player_.barrierEndPos;
     const float fade = active ? 1.0f : player_.barrierFade / 0.35f;
     const float age = tuning_.abilities.barrier.duration - player_.barrierTimer + (1.0f - fade) * .35f;
     const float shatter = player_.barrierShattered ? 1.0f - fade : 0.0f;
@@ -141,11 +141,11 @@ void GameApp::drawLavaWaves(nu::RenderScene& scene) {
     const SpriteView sprites(camera(), envArt_.sprite());
     const LavaWaveTuning& w = tuning_.abilities.lavaWave;
     const auto rock = [&](const nu::Vec3& at, const nu::Vec3& dir, float width, float length, float height,
-                           float heat, float alpha) {
+                           float heat, float alpha, const nu::Vec3& lean = nu::Vec3{0.0f}) {
         const nu::Vec3 side = glm::normalize(glm::cross(nu::Vec3{0, 1, 0}, dir));
         nu::Mat4 basis{1.0f};
         basis[0] = nu::Vec4{side * width, 0.0f};
-        basis[1] = nu::Vec4{0.0f, height, 0.0f, 0.0f};
+        basis[1] = nu::Vec4{glm::normalize(nu::Vec3{0.0f, 1.0f, 0.0f} + lean) * height, 0.0f};
         basis[2] = nu::Vec4{dir * length, 0.0f};
         nu::DrawItem d;
         d.mesh = &basaltMesh_;
@@ -161,8 +161,12 @@ void GameApp::drawLavaWaves(nu::RenderScene& scene) {
         scene.draws.push_back(d);
     };
 
-    for (const LavaWave& wave : lavaWaves_) {
+    for (LavaWave wave : lavaWaves_) {
         const float speed = std::max(0.1f, w.speed);
+        wave.age = std::max(0.0f, wave.age - renderBack_);
+        if (wave.settled <= 0.0f) {
+            wave.front = std::max(0.0f, wave.front - speed * renderBack_);
+        }
         const nu::Vec3 side = glm::cross(wave.dir, nu::Vec3{0.0f, 1.0f, 0.0f});
         const auto groundAt = [&](const nu::Vec3& p) { return nu::Vec3{p.x, terrain_.surfaceHeight(p), p.z}; };
         const auto halfAt = [&](float along) {
@@ -205,6 +209,37 @@ void GameApp::drawLavaWaves(nu::RenderScene& scene) {
                          .5f + .2f * jitter, .55f, .16f + .08f * jitter, .35f * glow, fade);
                 }
             }
+            // The ground breaks open: slabs heave up along both edges, stand a while and sink back.
+            const int step = static_cast<int>(std::lround(along / kSegment));
+            const float up = glm::smoothstep(0.0f, 0.10f, passed) * (1.0f - glm::smoothstep(0.9f, 2.4f, passed));
+            if (up > 0.02f) {
+                for (int j = 0; j < 4; ++j) {
+                    const int id = step * 4 + j;
+                    if (procgen::hash01(id, 701) < 0.35f) {
+                        continue; // gaps: broken ground, not a fence
+                    }
+                    const float edge = j < 2 ? -1.0f : 1.0f;
+                    const float size = procgen::hash01(id, 702) * procgen::hash01(id, 703); // mostly rubble, a few big ones
+                    const float low = std::min(1.0f, 0.45f + 0.35f * mid);                 // low beside him: he stays in view
+                    const nu::Vec3 at = groundAt(wave.origin + wave.dir * (mid + procgen::range(id, 704, -0.3f, 0.3f)) +
+                                                 side * (edge * halfAt(mid) * procgen::range(id, 705, 0.82f, 1.22f)));
+                    const nu::Vec3 lean = side * (edge * procgen::range(id, 706, 0.1f, 0.9f)) + wave.dir * procgen::range(id, 707, -0.3f, 0.7f);
+                    rock(at - nu::Vec3{0.0f, 0.1f, 0.0f}, glm::normalize(wave.dir + side * procgen::range(id, 708, -1.6f, 1.6f)),
+                         0.22f + 0.45f * size, 0.28f + 0.5f * size, (0.35f + 1.5f * size) * low * up, 0.10f + 0.45f * glow, 1.0f, lean);
+                }
+            }
+            // Fire stands on the fresh melt.
+            const float burn = 1.0f - passed / 1.1f;
+            if (burn > 0.0f && passed > 0.03f) {
+                for (int j = 0; j < 3; ++j) {
+                    const float seed = static_cast<float>(step * 3 + j);
+                    const float across = std::sin(seed * 7.7f) * 0.8f;
+                    const float height = (1.5f + 0.7f * std::sin(seed * 3.1f)) * std::sqrt(burn);
+                    const nu::Vec3 at = groundAt(wave.origin + wave.dir * mid + side * (halfAt(mid) * across));
+                    appendTongue(sprites, at + nu::Vec3{0.0f, height * 0.45f, 0.0f}, glm::normalize(nu::Vec3{0.0f, 1.0f, 0.0f} - wave.dir * 0.25f),
+                                 height * 0.6f, height, nu::Vec3{2.4f * burn}, seed, scene.draws);
+                }
+            }
         }
 
         // The crest: humps of molten rock across the front; it sinks once the wave stops.
@@ -221,17 +256,27 @@ void GameApp::drawLavaWaves(nu::RenderScene& scene) {
                 const float phase = wave.age * 13.0f + static_cast<float>(k) * 1.7f + wave.origin.x;
                 const float wobble = 0.5f + 0.5f * std::sin(phase);
                 const float rise = std::min(1.0f, wave.age / 0.12f); // erupts out of the ground
-                const float height = (joined ? 1.1f : 0.8f) * (0.75f + 0.45f * wobble) * rise * sink;
+                const float height = (joined ? 1.75f : 1.15f) * (0.75f + 0.45f * wobble) * rise * sink;
                 const auto at = joined ? groundAt(wave.origin + wave.dir * wave.front + side * lateral)
                                        : stream(k, wave.front);
                 rock(at, wave.dir, joined ? 1.23f : .92f, 1.15f, height, 1.0f, 1.0f);
                 const auto tilt = glm::normalize(wave.dir + side * (wobble - .5f));
                 rock(at + nu::Vec3{0, height * .25f, 0} - wave.dir * .12f, tilt,
                      .96f, .96f, height * .93f, .45f, 1.0f);
+                // Broken slabs ride its face, tipped the way it rolls.
+                rock(at + wave.dir * (.35f + .2f * wobble), tilt, .42f, .30f, height * (.75f + .5f * wobble), .22f, 1.0f, wave.dir * .8f);
+                appendTongue(sprites, at + nu::Vec3{0.0f, height * 1.05f, 0.0f}, glm::normalize(nu::Vec3{0.0f, 1.0f, 0.0f} - wave.dir * .5f),
+                             1.3f * sink, 2.1f * rise * sink, nu::Vec3{2.8f * sink}, static_cast<float>(k) * 9.7f, scene.draws);
             }
             const nu::Vec3 crest = groundAt(wave.origin + wave.dir * wave.front);
             scene.pointLights.insert(scene.pointLights.begin(),
-                                     {crest + nu::Vec3{0.0f, 1.0f, 0.0f}, 7.0f, {1.0f, 0.42f, 0.1f}, 7.0f * sink});
+                                     {crest + nu::Vec3{0.0f, 1.2f, 0.0f}, 10.0f, {1.0f, 0.42f, 0.1f}, 16.0f * sink});
+        }
+        // The path lights the ruins round it as it cools.
+        const float ember = std::clamp(1.0f - wave.settled / kLavaWaveCool, 0.0f, 1.0f);
+        for (const float part : {0.3f, 0.75f}) {
+            scene.pointLights.push_back({groundAt(wave.origin + wave.dir * (wave.front * part)) + nu::Vec3{0.0f, 0.7f, 0.0f}, 5.5f,
+                                         {1.0f, 0.34f, 0.06f}, 6.0f * ember * ember});
         }
     }
 }
@@ -284,15 +329,29 @@ void GameApp::drawImpacts(nu::RenderScene& scene) {
 
     for (const ImpactParticle& p : impactParticles_) {
         const float t = std::clamp(p.age / p.lifetime, 0.0f, 1.0f);
+        if (p.rock) { // a chunk of crust, tumbling and going dark
+            const nu::Vec3 axis = glm::normalize(nu::Vec3{p.velocity.z, 0.4f, -p.velocity.x} + nu::Vec3{0.01f});
+            nu::DrawItem chunk;
+            chunk.mesh = &basaltMesh_;
+            chunk.transform = glm::translate(nu::Mat4{1.0f}, p.position - p.velocity * renderBack_) *
+                              glm::rotate(nu::Mat4{1.0f}, (p.age - renderBack_) * 9.0f + p.lifetime * 40.0f, axis) *
+                              glm::scale(nu::Mat4{1.0f}, nu::Vec3{p.scale * 1.3f, p.scale * 0.8f, p.scale} * std::min(1.0f, (1.0f - t) * 4.0f));
+            chunk.material.emissive = {0.0f, 0.0f, 0.0f, 0.75f * (1.0f - t)};
+            chunk.material.mapFlags = nu::kMapLava;
+            chunk.material.roughness = 1.0f;
+            chunk.castShadow = false;
+            scene.draws.push_back(chunk);
+            continue;
+        }
         if (!p.ink) { // sparks and gobbets of melt, drawn out along their flight
             const float cool = 1.0f - t;
-            appendStreak(sprites, p.position, p.velocity * (p.lava ? 0.018f : 0.028f), p.scale * (p.lava ? 1.7f : 0.8f),
+            appendStreak(sprites, p.position - p.velocity * renderBack_, p.velocity * (p.lava ? 0.018f : 0.028f), p.scale * (p.lava ? 1.7f : 0.8f),
                          p.lava ? nu::Vec3{4.2f, 0.95f, 0.08f} * cool : nu::Vec3{4.5f, 1.5f, 0.2f} * cool, scene.draws);
             continue;
         }
         nu::DrawItem bit;
         bit.mesh = &projectileMesh_;
-        bit.transform = glm::translate(nu::Mat4{1.0f}, p.position) *
+        bit.transform = glm::translate(nu::Mat4{1.0f}, p.position - p.velocity * renderBack_) *
                         glm::scale(nu::Mat4{1.0f}, nu::Vec3{p.scale * (1.0f - t * 0.6f)});
         bit.material.baseColor = {0.04f, 0.1f, 0.05f, 1.0f - t * t};
         bit.material.emissive = {0.05f, 0.35f * (1.0f - t), 0.08f, 1.0f};
@@ -570,11 +629,18 @@ void GameApp::drawEnemy(nu::RenderScene& scene, size_t index) {
     scene.draws.push_back(impDraw);
 }
 
-void GameApp::onRender(float) {
+void GameApp::onRender(float alpha) {
+    const nu::Camera tickCamera = camera();
+    beginInterpolatedView(alpha);
     nu::RenderScene scene;
     applySceneMood(scene);
     scene.draws = arena_.draws;
     scene.draws.insert(scene.draws.end(), ground_.draws.begin(), ground_.draws.end());
+    const auto markStatic = [&scene](size_t first) {
+        std::for_each(scene.draws.begin() + static_cast<std::ptrdiff_t>(first), scene.draws.end(),
+                      [](nu::DrawItem& d) { d.isStatic = true; });
+    };
+    markStatic(0);
     {
         // The gate sinks into the ground once the arena is cleared; its runes flare as it goes.
         const float t = encounter_.gateOpen;
@@ -594,7 +660,9 @@ void GameApp::onRender(float) {
 
     const bool editorView = screen_ == AppScreen::MapEditor;
     const bool menu = screen_ == AppScreen::MainMenu || (screen_ == AppScreen::Settings && settingsReturn_ == AppScreen::MainMenu);
+    const size_t firstObject = scene.draws.size();
     drawMapObjects(scene, editorView || menu);
+    markStatic(firstObject); // props stand still; whatever casts no shadow doesn't care
     const SpriteView sprites(camera(), envArt_.sprite());
     appendMist(sprites, arena_, scene.time, scene.draws);
     appendWindowLight(sprites, arena_, scene.lightDir, scene.draws);
@@ -631,7 +699,7 @@ void GameApp::onRender(float) {
             const float size = proj.heavy ? 0.85f : ours ? 0.44f : 0.5f; // heavy: Pyroclasm, the clip's last shot
             const nu::Vec3 hot = ours ? nu::Vec3{9.0f, 3.6f, 0.7f} : nu::Vec3{1.0f, 5.0f, 0.8f};
             const nu::Vec3 deep = ours ? nu::Vec3{2.6f, 0.5f, 0.05f} : nu::Vec3{0.25f, 1.6f, 0.25f};
-            const nu::Vec3 at = proj.position + proj.muzzle;
+            const nu::Vec3 at = proj.position + proj.muzzle - proj.velocity * renderBack_;
             const nu::Vec3 dir = proj.velocity / std::max(glm::length(proj.velocity), 1.0e-3f);
             appendStreak(sprites, at - dir * (size * 0.9f), dir * (size * 1.5f), size * 1.5f, deep, scene.draws);
             appendStreak(sprites, at, dir * (size * 0.35f), size * 0.8f, hot, scene.draws);
@@ -660,7 +728,7 @@ void GameApp::onRender(float) {
         screen_ == AppScreen::Intro || (screen_ == AppScreen::Settings && settingsReturn_ == AppScreen::Paused)) {
         drawPlayer(scene);
         if (ultActive()) {
-            scene.pointLights.push_back({character().position() + nu::Vec3{0.0f, 1.0f, 0.0f}, 8.0f,
+            scene.pointLights.push_back({playerRenderPosition() + nu::Vec3{0.0f, 1.0f, 0.0f}, 8.0f,
                                          {1.0f, 0.45f, 0.12f}, 6.0f});
         }
         drawBarrierAura(scene);
@@ -668,6 +736,8 @@ void GameApp::onRender(float) {
 
     renderer().beginFrame();
     renderer().drawScene(camera(), scene);
+    viewCamera_ = camera();
+    camera() = tickCamera; // the simulation aims from its own
 
     imgui().beginFrame();
     updateScreenTransition();
@@ -702,7 +772,8 @@ void GameApp::onRender(float) {
     updateUiSounds();
     ui::drawScreenFade(screenFade_);
 
-    renderer().endFrame([this](VkCommandBuffer cmd) { imgui().endFrame(cmd); });
+    renderer().endFrame([this](VkCommandBuffer cmd) { imgui().endFrame(cmd); },
+                        [this](VkCommandBuffer cmd) { imgui().draw(cmd); });
 }
 
 } // namespace nine

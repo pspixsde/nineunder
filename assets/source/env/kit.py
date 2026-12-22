@@ -3,7 +3,7 @@
     python assets/source/env/textures.py            # first: the wall is displaced by its texture
     blender -b --factory-startup -P assets/source/env/kit.py -- columns ruins iron wall gate
 
-Sizes follow the scale contract in docs/LEVELS.md and the colliders in game/src/props.cpp.
+Sizes follow the scale contract in docs/LEVELS.md and the colliders in game/src/prop_shapes.cpp.
 """
 import math
 import sys

@@ -11,6 +11,7 @@
 
 #include <imgui.h>
 
+#include <algorithm>
 #include <chrono>
 #include <ctime>
 #include <filesystem>
@@ -26,7 +27,7 @@ Application::~Application() {
 }
 
 void Application::initSystems() {
-    Log::init(desc_.title);
+    Log::init(desc_.title, true);
     NU_LOG_INFO("Nine Under engine {}.{}.{}", NU_VERSION_MAJOR, NU_VERSION_MINOR, NU_VERSION_PATCH);
 
     WindowDesc winDesc;
@@ -45,10 +46,16 @@ void Application::initSystems() {
 
     renderer_ = std::make_unique<Renderer>();
     renderer_->init(window_->sdlWindow(), static_cast<uint32_t>(window_->width()),
-                    static_cast<uint32_t>(window_->height()));
+                    static_cast<uint32_t>(window_->height()), argValue("--vsync") != "0");
+    if (auto names = argValue("--render-off"); names && !renderer_->toggles().disable(*names)) {
+        NU_LOG_WARN("--render-off: unknown name in '{}'", *names);
+    }
 
     imgui_ = std::make_unique<ImGuiLayer>();
     imgui_->init(window_->sdlWindow(), *renderer_);
+    if (fixedStep_) {
+        imgui_->setFixedDelta(kFixedDt);
+    }
 
     audio_ = std::make_unique<AudioEngine>();
     audio_->init();
@@ -157,8 +164,37 @@ void Application::updateScreenshots(float frameDt) {
     }
 }
 
+void Application::updatePerfLog(const PerfLog::Frame& frame) {
+    if (!perfPath_) {
+        return;
+    }
+    perfElapsed_ += frame.frameMs * 0.001f;
+    if (perfElapsed_ >= perfAfter_ + perfFor_) {
+        perf_.write(*perfPath_);
+        requestQuit();
+    } else if (perfElapsed_ >= perfAfter_) {
+        perf_.add(frame);
+    }
+}
+
 void Application::onEscapePressed() {
     requestQuit();
+}
+
+void Application::updateLook(float frameDt) {
+    if (!gameplayActive_) {
+        return;
+    }
+    const Vec2 look = input_->lookAxis(frameDt);
+    if (freeCameraMode_) {
+        // Relative mouse (gameplay free-cam) or RMB-drag when the cursor is visible (map editor).
+        if (input_->relativeMouse() || input_->mouseDown(MouseButton::Right)) {
+            camera_.addYawPitch(look.x, -look.y);
+        }
+    } else {
+        camera_.addOrbit(look.x, -look.y);
+        camera_.addDistance(-input_->scrollDelta() * 0.75f);
+    }
 }
 
 void Application::onFixedUpdate(float dt) {
@@ -170,13 +206,8 @@ void Application::onFixedUpdate(float dt) {
     }
 
     const Vec2 move = input_->moveAxis();
-    const Vec2 look = input_->lookAxis();
 
     if (freeCameraMode_) {
-        // Relative mouse (gameplay free-cam) or RMB-drag when the cursor is visible (map editor).
-        if (input_->relativeMouse() || input_->mouseDown(MouseButton::Right)) {
-            camera_.addYawPitch(look.x, -look.y);
-        }
         Vec3 local{0.0f, 0.0f, 0.0f};
         local.z += move.y;
         local.x += move.x;
@@ -189,9 +220,6 @@ void Application::onFixedUpdate(float dt) {
         const float speed = input_->keyDown(Key::LeftShift) ? 24.0f : 10.0f;
         camera_.moveLocal(local * speed * dt);
     } else {
-        camera_.addOrbit(look.x, -look.y);
-        camera_.addDistance(-input_->scrollDelta() * 0.75f);
-
         const Vec3 forward = camera_.forward();
         const Vec3 flatForward = glm::normalize(Vec3{forward.x, 0.0f, forward.z});
         const Vec3 flatRight = glm::normalize(glm::cross(flatForward, Vec3{0, 1, 0}));
@@ -226,7 +254,8 @@ void Application::onRender(float) {
     ImGui::TextUnformatted("WASD move | Mouse look (no jump)");
     ImGui::End();
 
-    renderer_->endFrame([this](VkCommandBuffer cmd) { imgui_->endFrame(cmd); });
+    renderer_->endFrame([this](VkCommandBuffer cmd) { imgui_->endFrame(cmd); },
+                        [this](VkCommandBuffer cmd) { imgui_->draw(cmd); });
 }
 
 int Application::run(int argc, char** argv) {
@@ -236,13 +265,22 @@ int Application::run(int argc, char** argv) {
     if (auto path = argValue("--screenshot")) {
         autoShotPath_ = std::filesystem::path(*path);
     }
-    if (auto after = argValue("--screenshot-after")) {
-        try {
-            autoShotAfter_ = std::stof(*after);
-        } catch (const std::exception&) {
-            // Keep the default delay on malformed input.
+    const auto seconds = [this](std::string_view name, float& out) {
+        if (auto value = argValue(name)) {
+            try {
+                out = std::stof(*value);
+            } catch (const std::exception&) {
+                // Keep the default on malformed input.
+            }
         }
+    };
+    seconds("--screenshot-after", autoShotAfter_);
+    if (auto path = argValue("--perf")) {
+        perfPath_ = std::filesystem::path(*path);
     }
+    seconds("--perf-after", perfAfter_);
+    seconds("--perf-for", perfFor_);
+    fixedStep_ = argValue("--fixedstep") == "1";
 
     try {
         initSystems();
@@ -259,10 +297,15 @@ int Application::run(int argc, char** argv) {
 #ifdef TRACY_ENABLE
         FrameMark;
 #endif
+        renderer_->waitForFrame();
+        const float gpuWaitMs = renderer_->stats().waitMs;
         processEvents();
-        const float frameDt = clock_.tick();
+        const float wallDt = clock_.tick();
+        const float frameDt = fixedStep_ ? kFixedDt : wallDt;
+        const double simStart = wallSeconds();
         accumulator += frameDt;
 
+        updateLook(frameDt);
         int steps = 0;
         while (accumulator >= kFixedDt && steps < 8) {
             onFixedUpdate(kFixedDt);
@@ -275,9 +318,14 @@ int Application::run(int argc, char** argv) {
         }
 
         onVariableUpdate(frameDt);
-        const float alpha = accumulator / kFixedDt;
+        const float alpha = fixedStep_ ? 1.0f : std::min(accumulator / kFixedDt, 1.0f);
+        const double renderStart = wallSeconds();
         onRender(alpha);
+        const double renderEnd = wallSeconds();
         updateScreenshots(frameDt);
+        const FrameStats& stats = renderer_->stats();
+        updatePerfLog({wallDt * 1000.0f, static_cast<float>((renderStart - simStart) * 1000.0),
+                       static_cast<float>((renderEnd - renderStart) * 1000.0) - (stats.waitMs - gpuWaitMs), stats});
     }
 
     shutdownSystems();

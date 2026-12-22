@@ -209,17 +209,18 @@ Vec2 Input::moveAxis() const {
     return axis;
 }
 
-Vec2 Input::lookAxis() const {
+Vec2 Input::lookAxis(float seconds) const {
     Vec2 axis = mouseDelta_ * (0.12f * lookSensitivity_);
+    const float stick = 360.0f * seconds * lookSensitivity_;
     if (gamepad_) {
         const float rx = SDL_GetGamepadAxis(gamepad_, SDL_GAMEPAD_AXIS_RIGHTX) / 32767.0f;
         const float ry = SDL_GetGamepadAxis(gamepad_, SDL_GAMEPAD_AXIS_RIGHTY) / 32767.0f;
         constexpr float dead = 0.15f;
         if (std::fabs(rx) > dead) {
-            axis.x += rx * 6.0f * lookSensitivity_;
+            axis.x += rx * stick;
         }
         if (std::fabs(ry) > dead) {
-            axis.y += ry * 6.0f * lookSensitivity_;
+            axis.y += ry * stick;
         }
     }
     return axis;

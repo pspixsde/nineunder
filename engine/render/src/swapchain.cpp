@@ -6,8 +6,9 @@
 
 namespace nu {
 
-void Swapchain::init(VulkanDevice& device, uint32_t width, uint32_t height) {
+void Swapchain::init(VulkanDevice& device, uint32_t width, uint32_t height, bool vsync) {
     device_ = &device;
+    vsync_ = vsync;
     create(width, height);
 }
 
@@ -30,7 +31,8 @@ void Swapchain::create(uint32_t width, uint32_t height) {
     // UNORM: the mesh shader encodes sRGB itself, and ImGui's colours (authored in display
     // space) must not be gamma-encoded a second time by the hardware.
     auto ret = builder.set_desired_format({VK_FORMAT_B8G8R8A8_UNORM, VK_COLOR_SPACE_SRGB_NONLINEAR_KHR})
-                   .set_desired_present_mode(VK_PRESENT_MODE_FIFO_KHR)
+                   .set_desired_present_mode(vsync_ ? VK_PRESENT_MODE_FIFO_KHR : VK_PRESENT_MODE_IMMEDIATE_KHR)
+                   .add_fallback_present_mode(vsync_ ? VK_PRESENT_MODE_FIFO_KHR : VK_PRESENT_MODE_MAILBOX_KHR)
                    .set_desired_extent(width, height)
                    .add_image_usage_flags(VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT |
                                           VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT)

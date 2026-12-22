@@ -278,7 +278,8 @@ ui::HudModel GameApp::buildHudModel() {
     }
 
     const ImGuiViewport* viewport = ImGui::GetMainViewport();
-    for (const Enemy& imp : enemies_) {
+    for (size_t i = 0; i < enemies_.size(); ++i) {
+        const Enemy& imp = enemies_[i];
         if (!imp.alive) {
             continue;
         }
@@ -287,8 +288,8 @@ ui::HudModel GameApp::buildHudModel() {
             continue; // no bar until it is out of the ink
         }
         nu::Vec2 screen{};
-        if (!projectWorldToScreen(camera(), imp.position + nu::Vec3{0.0f, 2.0f * archetype(imp).halfHeight + 0.25f, 0.0f}, viewport->Size.x,
-                                  viewport->Size.y, screen)) {
+        if (!projectWorldToScreen(viewCamera_, imp.position + enemyAnim_.renderOffset(i) + nu::Vec3{0.0f, 2.0f * archetype(imp).halfHeight + 0.25f, 0.0f},
+                                  viewport->Size.x, viewport->Size.y, screen)) {
             continue;
         }
         ui::EnemyMarker marker;
@@ -301,7 +302,7 @@ ui::HudModel GameApp::buildHudModel() {
     if (settings_.showDamageNumbers) {
         for (const DamageNumber& dn : damageNumbers_) {
             nu::Vec2 screen{};
-            if (!projectWorldToScreen(camera(), dn.worldPos, viewport->Size.x, viewport->Size.y, screen)) {
+            if (!projectWorldToScreen(viewCamera_, dn.worldPos, viewport->Size.x, viewport->Size.y, screen)) {
                 continue;
             }
             ui::DamagePopup popup;

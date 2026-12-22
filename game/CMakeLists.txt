@@ -1,11 +1,13 @@
 # Game logic with no GPU / window dependency, shared with nu_tests.
 add_library(NineUnderLogic STATIC
+    src/cloth_sim.cpp
     src/enemy_clips.cpp
     src/input_actions.cpp
     src/kit_math.cpp
     src/map_data.cpp
     src/navigation.cpp
     src/progression.cpp
+    src/prop_shapes.cpp
     src/skill_tree.cpp
     src/terrain.cpp
     src/tuning.cpp

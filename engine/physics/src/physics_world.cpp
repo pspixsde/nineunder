@@ -9,11 +9,13 @@
 #include <Jolt/Physics/Body/BodyCreationSettings.h>
 #include <Jolt/Physics/Body/BodyLock.h>
 #include <Jolt/Physics/Collision/CastResult.h>
+#include <Jolt/Physics/Collision/CollisionCollectorImpl.h>
 #include <Jolt/Physics/Collision/RayCast.h>
 #include <Jolt/Physics/Body/BodyFilter.h>
 #include <Jolt/Physics/Collision/Shape/BoxShape.h>
 #include <Jolt/Physics/Collision/Shape/CylinderShape.h>
 #include <Jolt/Physics/Collision/Shape/MeshShape.h>
+#include <Jolt/Physics/Collision/Shape/ScaledShape.h>
 #include <Jolt/Physics/PhysicsSystem.h>
 #include <Jolt/RegisterTypes.h>
 
@@ -27,7 +29,16 @@ namespace nu {
 // Defined in character_controller.cpp
 void registerPhysicsSystemForCharacter(JPH::PhysicsSystem* system, JPH::TempAllocator* allocator);
 
+class CollisionMesh {
+public:
+    explicit CollisionMesh(JPH::ShapeRefC s) : shape(std::move(s)) {}
+    JPH::ShapeRefC shape;
+};
+
 namespace {
+
+constexpr JPH::ObjectLayer kSolidLayer = 0; ///< Also the characters' layer.
+constexpr JPH::ObjectLayer kQueryLayer = 1; ///< Found by raycasts only.
 
 static void joltTrace(const char* fmt, ...) {
     char buffer[1024];
@@ -88,7 +99,7 @@ void PhysicsWorld::init() {
     constexpr JPH::uint cMaxBodyPairs = 65536;
     constexpr JPH::uint cMaxContactConstraints = 10240;
 
-    // Broadphase / object layers — simple single-layer setup for graybox.
+    // One broadphase layer; two object layers: solid bodies, and bodies only raycasts find.
     class BPLayerInterface final : public JPH::BroadPhaseLayerInterface {
     public:
         JPH::uint GetNumBroadPhaseLayers() const override { return 1; }
@@ -107,7 +118,9 @@ void PhysicsWorld::init() {
 
     class ObjectLayerPair final : public JPH::ObjectLayerPairFilter {
     public:
-        bool ShouldCollide(JPH::ObjectLayer, JPH::ObjectLayer) const override { return true; }
+        bool ShouldCollide(JPH::ObjectLayer a, JPH::ObjectLayer b) const override {
+            return a == kSolidLayer && b == kSolidLayer;
+        }
     };
 
     static BPLayerInterface bpLayers;
@@ -210,9 +223,9 @@ PhysicsBodyId PhysicsWorld::addPlane(const Vec3& position, float size) {
     return addBox(Vec3{size * 0.5f, 0.25f, size * 0.5f}, position - Vec3{0.0f, 0.25f, 0.0f}, true);
 }
 
-PhysicsBodyId PhysicsWorld::addMesh(const std::vector<Vec3>& vertices, const std::vector<uint32_t>& indices) {
-    if (vertices.empty() || indices.size() < 3 || !impl_->bodyInterface) {
-        return {};
+CollisionMeshPtr PhysicsWorld::buildMesh(const std::vector<Vec3>& vertices, const std::vector<uint32_t>& indices) {
+    if (vertices.empty() || indices.size() < 3) {
+        return nullptr;
     }
     JPH::VertexList verts;
     verts.reserve(vertices.size());
@@ -225,14 +238,32 @@ PhysicsBodyId PhysicsWorld::addMesh(const std::vector<Vec3>& vertices, const std
         tris.push_back(JPH::IndexedTriangle(indices[i], indices[i + 1], indices[i + 2]));
     }
     JPH::MeshShapeSettings shapeSettings(std::move(verts), std::move(tris));
+    shapeSettings.mBuildQuality = JPH::MeshShapeSettings::EBuildQuality::FavorBuildSpeed; // few rays, many triangles
     shapeSettings.SetEmbedded();
     JPH::ShapeSettings::ShapeResult shapeResult = shapeSettings.Create();
     if (shapeResult.HasError()) {
         NU_LOG_WARN("Physics mesh not built: {}", shapeResult.GetError().c_str());
+        return nullptr;
+    }
+    return std::make_shared<const CollisionMesh>(shapeResult.Get());
+}
+
+PhysicsBodyId PhysicsWorld::addMesh(const std::vector<Vec3>& vertices, const std::vector<uint32_t>& indices) {
+    return addMesh(buildMesh(vertices, indices), Vec3{0.0f}, Quat{1.0f, 0.0f, 0.0f, 0.0f}, 1.0f);
+}
+
+PhysicsBodyId PhysicsWorld::addMesh(const CollisionMeshPtr& mesh, const Vec3& position, const Quat& rotation, float scale,
+                                    bool solid) {
+    if (!mesh || !impl_->bodyInterface) {
         return {};
     }
-    JPH::BodyCreationSettings settings(shapeResult.Get(), JPH::RVec3::sZero(), JPH::Quat::sIdentity(),
-                                       JPH::EMotionType::Static, 0);
+    JPH::ShapeRefC shape = mesh->shape;
+    if (scale != 1.0f) {
+        shape = new JPH::ScaledShape(shape, JPH::Vec3::sReplicate(scale));
+    }
+    JPH::BodyCreationSettings settings(shape, JPH::RVec3(position.x, position.y, position.z),
+                                       JPH::Quat(rotation.x, rotation.y, rotation.z, rotation.w).Normalized(),
+                                       JPH::EMotionType::Static, solid ? kSolidLayer : kQueryLayer);
     JPH::Body* body = impl_->bodyInterface->CreateBody(settings);
     if (body == nullptr) {
         return {};
@@ -282,11 +313,13 @@ std::optional<RayHit> PhysicsWorld::raycast(const Vec3& origin, const Vec3& dir,
     }
     const Vec3 d = dir / len * maxDistance;
     const JPH::RRayCast ray{JPH::RVec3{origin.x, origin.y, origin.z}, JPH::Vec3{d.x, d.y, d.z}};
-    JPH::RayCastResult result;
     const UserDataBodyFilter bodyFilter(filter);
-    if (!impl_->physicsSystem.GetNarrowPhaseQuery().CastRay(ray, result, {}, {}, bodyFilter)) {
+    JPH::ClosestHitCollisionCollector<JPH::CastRayCollector> closest;
+    impl_->physicsSystem.GetNarrowPhaseQuery().CastRay(ray, JPH::RayCastSettings{}, closest, {}, {}, bodyFilter);
+    if (!closest.HadHit()) {
         return std::nullopt;
     }
+    const JPH::RayCastResult& result = closest.mHit;
     const JPH::RVec3 p = ray.GetPointOnRay(result.mFraction);
     RayHit hit;
     hit.position = {static_cast<float>(p.GetX()), static_cast<float>(p.GetY()), static_cast<float>(p.GetZ())};

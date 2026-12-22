@@ -22,6 +22,9 @@ struct ArenaGround {
     std::vector<uint32_t> collisionIndices;
     /// Terraces, ramps, stairs and the spawn's landing slab.
     std::vector<TerrainBox> colliders;
+    /// What shots hit besides the ground (world units): the pieces' stonework, and loose stones.
+    SceneBuilder pieces{1.0f};
+    SceneBuilder litter{1.0f};
     /// Height of the landing slab's top above the ground (0 when there is no slab).
     float landingTop = 0.0f;
 };

@@ -8,6 +8,23 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- **Shots hit what you see.** Fireballs and spit now stop on the stone, wood and iron as they are drawn, not on
+  rough boxes around them. They used to fly through the beam on top of the arch, the sides of ramps, the wall
+  above the gate, and nearly everything outside the arena: boulders, mooring posts, the pier, the distant ruins,
+  the far wall and the cliffs. They also burst on empty air beside the gate and broken walls. Only the gaps in
+  cages and between brazier legs stay closed: a fireball is too big for them. The crosshair aims at the same
+  surfaces, and a shot fired right against a wall no longer starts behind it. The game starts about 0.6 s slower.
+- The broken column on the east terrace no longer has a piece floating past the edge. Fallen column drums now
+  block you where they lie; their collision was turned the wrong way.
+- **No more stutter at high frame rates.** Every third frame waited for the graphics card twice, so frames
+  came in a 19 / 2 / 9 ms rhythm even when the average was fine. The longest frames in a fight went from
+  26 to 14 ms. With vsync at 240 Hz, frames still alternate between one and two screen refreshes.
+- **No more single-frame hitches** when the ultimate starts, when new text or damage numbers appear, or
+  when the game writes to its log.
+- **Motion is smooth above 60 FPS.** The hero, enemies, projectiles and fire move on every drawn frame
+  instead of 60 times a second, and so does the camera.
+- **The mouse no longer loses movement** on frames without a simulation step. Turning is more direct, and
+  the same sensitivity setting now turns further. Lower it in the settings if it feels too fast.
 - **The way out has a floor.** Past the open gate you fell through the ground. The causeway to the
   ink fall is now solid from edge to edge, and walking to its end finishes the arena.
 - Fallen stones you can see now also block you: the loose block of a broken wall, the second drum of a
@@ -18,6 +35,22 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- **Lava Wave (Q) tears the ground open.** Scoriath rears up, drives both claws into the ground and rips it apart
+  with a roar. The wave is a wall of molten rock with fire on it; slabs of ground heave up along its path, chunks
+  fly, and the path glows for about 3 s. The camera shakes and the sound is deeper and longer. Shaking never moves
+  your aim. The wave now leaves 0.28 s after the key (was 0.15 s), and he stands rooted for 0.55 s; a dash breaks
+  him free. Damage, range and cooldown are unchanged.
+- **Reloading on the run has its own move.** He strikes his fists together in front of his chest, with sparks and a
+  crack of stone, instead of hitting the air. Standing still he slams the ground as before, now with a light shake.
+- **Scoriath's clothing is new.** A belt, hip plates and four torn cloths that hang, swing and trail, and that his
+  legs push aside instead of going through. The torso underneath is closed rock.
+- **Scoriath's head is solid.** A closed dragon skull with clean ram horns; the floating bits and hanging strings
+  are gone.
+- **Much faster, same picture.** The game draws only what is in view, shades only what is visible, keeps the
+  shadows of things that don't move and draws equal props together. On the RTX 4060 Laptop at 2560x1600: about
+  100 to 180 FPS in the arena, 86 to 150 in a fight, with vsync on. Up to 64 lights can be in view (was 32 in total).
+- Dev: `--perf <csv>` logs where each frame's time goes, `--render-off` switches single optimizations off
+  (`docs/ARCHITECTURE.md`, *Performance*).
 - **Scoriath is new from the ground up:** body, rig, surface and every animation. He is slabs of rock
   over a molten core. The rock is rigid and never stretches; when he moves, the cracks open and the
   lava shows. Flames lick out of his back and shoulders and trail his movement, embers shake loose, and

@@ -9,8 +9,9 @@ Usage (repo root; needs numpy and ffmpeg on PATH):
   ability_lava_wave_0N  the ground cracking open: impactPlate_heavy_00N x0.55 + impactMining_00N
                         x0.5 (lowpassed, stone), then the surge: ult_start x0.8 (lowpassed) +
                         a synthesised rolling rumble (brown noise, 40-160 Hz, swelling over
-                        0.5 s) + a lava crackle (sparse noise clicks, bandpassed); 1.1 s,
-                        loudest 50 ms at -14 dB
+                        0.4 s) + a lava crackle (sparse noise clicks, bandpassed), over a
+                        falling sub drop (74 -> 31 Hz) and a second, deeper crack as the wave
+                        breaks out; 2.0 s, loudest 50 ms at -11 dB
 
 Sources: Kenney Impact Sounds (CC0); ult_start (already in the game).
 """
@@ -81,13 +82,21 @@ def crackle(length, density):
     env = np.clip(1 - np.arange(n) / n, 0, 1) ** 0.5
     return filt(clicks * env, "bandpass=f=2600:w=2200")[:n]
 
+def drop(length, high, low):
+    """A falling sub: the ground giving way."""
+    t = np.arange(int(length * SR)) / SR
+    f = low + (high - low) * np.exp(-t * 6)
+    return (np.sin(2 * np.pi * np.cumsum(f) / SR) * np.minimum(1, t / .006) * np.exp(-t * 2.6)).astype(np.float32)
+
 impact = f"{kenney}/impact-sounds/Audio"
 
 for n in range(3):
     crack = load(f"{impact}/impactPlate_heavy_00{n}.ogg", 0.55 + 0.04 * n, "lowpass=f=2500")
     stone = load(f"{impact}/impactMining_00{n}.ogg", 0.5 + 0.03 * n, "lowpass=f=1800")
-    surge = load(f"{sfx}/ult_start.ogg", 0.8 - 0.03 * n, "lowpass=f=3000")[:int(1.0 * SR)]
-    roll = rumble(1.1, 0.25 + 0.05 * n, 0.5)
-    spit = crackle(0.9, 70 + 15 * n)
+    surge = load(f"{sfx}/ult_start.ogg", 0.8 - 0.03 * n, "lowpass=f=3000")[:int(1.3 * SR)]
+    roll = rumble(2.0, 0.22 + 0.04 * n, 1.2)
+    spit = crackle(1.8, 80 + 15 * n)
+    deep = load(f"{impact}/impactMining_00{(n + 1) % 3}.ogg", 0.32 + 0.02 * n, "lowpass=f=900")
     finish(layer((crack, 0, 1.0), (stone, int(0.03 * SR), 0.7), (surge, int(0.06 * SR), 0.6),
-                 (roll, 0, 0.9), (spit, int(0.15 * SR), 0.35)), -14, 1.1, f"ability_lava_wave_{n + 1:02d}")
+                 (roll, 0, 1.0), (spit, int(0.12 * SR), 0.35), (drop(1.5, 74 - 3 * n, 31), 0, 1.1),
+                 (deep, int(0.07 * SR), 0.8)), -11, 2.0, f"ability_lava_wave_{n + 1:02d}")

@@ -5,8 +5,8 @@
 
 namespace nu {
 
-/// Per-draw material, pushed as push constants after the model matrix (64 + 64 = 128 bytes,
-/// the guaranteed push-constant limit). Must match PushConstants in shaders/mesh.slang.
+/// Per-draw material, stored after the model matrix in the frame's draw buffer (DrawData in
+/// draw_list.hpp). Must match DrawData in shaders/mesh.slang.
 /// MaterialGpu::mapFlags bits (stored as a float so the struct stays 64 bytes).
 inline constexpr float kMapBaseColor = 1.0f;
 inline constexpr float kMapNormal = 2.0f;
@@ -41,9 +41,9 @@ struct MaterialGpu {
     Vec4 rim{0.0f, 0.0f, 0.0f, 0.0f};      // rgb tint, w = strength (fresnel rim light);
                                            // Additive draws: w = 0..1 edge-only (fresnel) glow
 };
-static_assert(sizeof(MaterialGpu) == 64, "MaterialGpu must stay 64 bytes (push-constant budget)");
+static_assert(sizeof(MaterialGpu) == 64, "MaterialGpu layout is shared with shaders/mesh.slang");
 
-inline constexpr int kMaxPointLights = 32;
+inline constexpr int kMaxPointLights = 64; ///< A multiple of 32: LightClusters keeps one bit each.
 
 struct PointLightGpu {
     Vec4 posRadius;      // xyz, w = range
@@ -66,6 +66,7 @@ struct FrameConstants {
     Vec4 fillDir;       // xyz: direction the soft fill light travels
     Vec4 fillColor;     // rgb; environment surfaces only (kMapSurface)
     Vec4 skyGlow;       // rgb light over the wall (north, -Z), w = cloud amount
+    Vec4 clusterParams; // LightClusters::params()
     PointLightGpu pointLights[kMaxPointLights];
 };
 

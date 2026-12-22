@@ -12,7 +12,8 @@ namespace nu {
 
 class Swapchain {
 public:
-    void init(VulkanDevice& device, uint32_t width, uint32_t height);
+    /// Without `vsync` frames are shown as soon as they are done (measurements).
+    void init(VulkanDevice& device, uint32_t width, uint32_t height, bool vsync = true);
     void resize(uint32_t width, uint32_t height);
     void shutdown();
 
@@ -31,6 +32,7 @@ private:
     void destroy();
 
     VulkanDevice* device_ = nullptr;
+    bool vsync_ = true;
     VkSwapchainKHR swapchain_ = VK_NULL_HANDLE;
     VkFormat format_ = VK_FORMAT_B8G8R8A8_UNORM;
     VkExtent2D extent_{};

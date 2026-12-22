@@ -40,7 +40,8 @@ Fallback = what plays if the event's own files are removed (a pitch-shifted othe
 | `barrier_nova` | Major 2 nova | player | `fireball_hit` ×0.78 | ElevenLabs |
 | `ult_start` | Space | player | — | ElevenLabs |
 | `reload` / `reload_fast` | reload starts (auto or R) | player | - | Synthesized pressure |
-| `reload_impact` | both palms recoil at 55% | player | - | Kenney Impact Sounds + synth |
+| `reload_impact` | both palms recoil at 55% (standing); his claws go into the ground on Q | player | - | Kenney Impact Sounds + synth |
+| `reload_clash` | reload on the run: his fists meet at 55% | player | `reload_impact` ×1.35 | Kenney Impact Sounds + synth |
 | `reload_done` | reload finished | player | - | Synthesized fire |
 | `empty_click` | LMB pressed while reloading | player | — | CC0 (Kenney) |
 | `step_heavy` (6) | each foot plant of his run (v0.13.0) | player | `step_ash` ×0.85 | Own mix (`step_ash` + `impact_stone` + synth) |
@@ -122,8 +123,8 @@ Full packs (with `License.txt`) are in `assets/source/audio/kenney/<pack>/`:
 - **Lava wave (v0.11.0)** — `assets/source/audio/lava_wave_mix.py`, three variants, no new
   recordings or generation. `ability_lava_wave` = the ground cracking (`impactPlate_heavy`
   ×0.55 + `impactMining` ×0.5, low-passed) + the surge (`ult_start` ×0.8, low-passed) + a
-  synthesised rolling rumble (brown noise, 40–160 Hz) + a sparse lava crackle. 1.1 s;
-  loudest 50 ms at −14 dB.
+  synthesised rolling rumble (brown noise, 40–160 Hz) + a sparse lava crackle, over a falling
+  sub drop (74 → 31 Hz) and a second, deeper crack. 2.0 s; loudest 50 ms at −11 dB.
 - **Level up (v0.12.0)** — `assets/source/audio/level_up_mix.py`, one file, no new recordings
   or generation. `level_up` = a low swell (`ult_start` ×0.7, low-passed) + a struck low-metal
   chord rising A2 → E3 → A3 (synthesised bell partials) + `skill_unlock` ×0.85 under the last

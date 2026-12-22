@@ -1,5 +1,7 @@
 #include "enemy_animator.hpp"
 
+#include "game_math.hpp"
+
 #include "nu/core/log.hpp"
 #include "nu/core/paths.hpp"
 
@@ -132,6 +134,10 @@ void EnemyAnimator::update(float dt, std::span<const Enemy> enemies, const Tunin
         const bool retreat = e.ai == EnemyAiState::Engage &&
                              glm::dot(delta, nu::Vec2{std::sin(state.yaw), std::cos(state.yaw)}) < -0.2f * dt;
         state.lastPosition = e.position;
+        const float rise = std::clamp(e.riseTimer / std::max(arch.riseDuration, 0.001f), 0.0f, 1.0f);
+        nu::Vec3 feet = e.position;
+        feet.y -= (e.type == EnemyType::Imp ? 1.9f : 1.3f) * std::pow(rise, 1.5f) + state.sink * 0.95f;
+        state.root = placement(feet, state.yaw, e.type);
         const auto choice = enemyClipPhase(e, arch, speed, retreat, c.fall);
         const auto* clip = c.model->findAnimation(choice.name);
         if (!clip) {
@@ -163,6 +169,32 @@ void EnemyAnimator::update(float dt, std::span<const Enemy> enemies, const Tunin
     }
 }
 
+void EnemyAnimator::holdPoses() {
+    for (EnemyPoseState& state : poses_) {
+        state.heldPalette = state.palette;
+        state.heldRoot = state.root;
+    }
+}
+
+void EnemyAnimator::setRenderAlpha(float alpha) {
+    for (EnemyPoseState& state : poses_) {
+        state.renderPalette = state.palette;
+        state.renderRoot = state.root;
+        if (alpha >= 1.0f || state.heldPalette.size() != state.palette.size() ||
+            jumped(nu::Vec3{state.heldRoot[3]}, nu::Vec3{state.root[3]})) {
+            continue;
+        }
+        state.renderRoot = mixTransform(state.heldRoot, state.root, alpha);
+        for (size_t i = 0; i < state.palette.size(); ++i) {
+            state.renderPalette[i] = mixTransform(state.heldPalette[i], state.palette[i], alpha);
+        }
+    }
+}
+
+nu::Vec3 EnemyAnimator::renderOffset(size_t index) const {
+    return index < poses_.size() ? nu::Vec3{poses_[index].renderRoot[3]} - nu::Vec3{poses_[index].root[3]} : nu::Vec3{0.0f};
+}
+
 bool EnemyAnimator::appendDraws(std::vector<nu::DrawItem>& draws, size_t index, const Enemy& e,
                                 const Tuning& tuning) const {
     const size_t type = static_cast<size_t>(e.type);
@@ -170,18 +202,15 @@ bool EnemyAnimator::appendDraws(std::vector<nu::DrawItem>& draws, size_t index, 
     if (!c.model) {
         return false;
     }
-    if (index >= poses_.size() || poses_[index].palette.empty()) {
+    if (index >= poses_.size() || poses_[index].renderPalette.empty()) {
         return !e.alive || appendMarker(draws, e.type, e.position, e.yaw, false);
     }
     const auto& state = poses_[index];
     if (state.sink >= 1.0f || (!e.alive && e.deathTime < 0.0f)) {
         return true;
     }
-    const float rise = std::clamp(e.riseTimer / std::max(tuning.enemies[type].riseDuration, 0.001f), 0.0f, 1.0f);
-    nu::Vec3 feet = e.position;
-    feet.y -= (e.type == EnemyType::Imp ? 1.9f : 1.3f) * std::pow(rise, 1.5f) + state.sink * 0.95f;
     const size_t first = draws.size();
-    c.model->appendDraws(draws, placement(feet, state.yaw, e.type), 0, state.palette);
+    c.model->appendDraws(draws, state.renderRoot, 0, state.renderPalette);
     tint(std::span{draws}.subspan(first), e, tuning);
     return true;
 }

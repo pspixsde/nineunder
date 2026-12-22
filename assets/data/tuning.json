@@ -21,7 +21,9 @@
       "startWidth": 2.4,
       "endWidth": 5,
       "knockback": 2.8,
-      "stagger": 0.8
+      "stagger": 0.8,
+      "windup": 0.28,
+      "brace": 0.55
     },
     "dash": {
       "cooldown": 5,
@@ -150,6 +152,10 @@
     "corpseHold": 1,
     "corpseSink": 0.8,
     "footfallKick": 0.35,
-    "footfallAsh": 9
+    "footfallAsh": 9,
+    "shakeDegrees": 2.2,
+    "shakeFade": 1.5,
+    "shakeSlam": 0.5,
+    "shakeWave": 1.0
   }
 }

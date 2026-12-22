@@ -6,6 +6,7 @@
 
 #include <cstdlib>
 #include <cstring>
+#include <iterator>
 
 namespace nu {
 
@@ -69,6 +70,16 @@ VkShaderModule ShaderCache::loadSpirvFile(const std::filesystem::path& path) {
 }
 
 bool ShaderCache::pollHotReload() {
+    if (modules_.empty()) {
+        return false;
+    }
+    nextPoll_ = (nextPoll_ + 1) % modules_.size();
+    const ShaderModule& probe = std::next(modules_.begin(), static_cast<std::ptrdiff_t>(nextPoll_))->second;
+    const uint64_t written = probe.sourcePath.empty() ? 0 : fileWriteTimeNanos(probe.sourcePath);
+    if (written == 0 || written == probe.lastWriteNanos) {
+        return false;
+    }
+
     bool reloaded = false;
     for (auto& [key, mod] : modules_) {
         if (mod.sourcePath.empty()) {

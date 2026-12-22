@@ -1,5 +1,6 @@
 #include "nu/core/log.hpp"
 
+#include <spdlog/async.h>
 #include <spdlog/sinks/basic_file_sink.h>
 #include <spdlog/sinks/stdout_color_sinks.h>
 
@@ -10,7 +11,7 @@ namespace nu {
 std::shared_ptr<spdlog::logger> Log::engineLogger_;
 std::shared_ptr<spdlog::logger> Log::gameLogger_;
 
-void Log::init(std::string_view appName) {
+void Log::init(std::string_view appName, bool background) {
     std::vector<spdlog::sink_ptr> sinks;
     sinks.push_back(std::make_shared<spdlog::sinks::stdout_color_sink_mt>());
     try {
@@ -19,8 +20,17 @@ void Log::init(std::string_view appName) {
         // File sink optional (read-only cwd, etc.)
     }
 
-    engineLogger_ = std::make_shared<spdlog::logger>("engine", sinks.begin(), sinks.end());
-    gameLogger_ = std::make_shared<spdlog::logger>("game", sinks.begin(), sinks.end());
+    if (background) {
+        spdlog::init_thread_pool(8192, 1);
+    }
+    const auto make = [&](const char* name) -> std::shared_ptr<spdlog::logger> {
+        if (background) {
+            return std::make_shared<spdlog::async_logger>(name, sinks.begin(), sinks.end(), spdlog::thread_pool());
+        }
+        return std::make_shared<spdlog::logger>(name, sinks.begin(), sinks.end());
+    };
+    engineLogger_ = make("engine");
+    gameLogger_ = make("game");
 
     engineLogger_->set_level(spdlog::level::trace);
     gameLogger_->set_level(spdlog::level::trace);

@@ -2,6 +2,7 @@
 
 #include "mesh_builder.hpp"
 
+#include "nu/physics/physics_world.hpp"
 #include "nu/render/renderer.hpp"
 
 #include <array>
@@ -57,6 +58,11 @@ public:
     void upload(nu::MeshFactory& factory, const SceneBuilder& scene, MeshPool& pool, std::vector<nu::DrawItem>& out,
                 bool castShadow = true) const;
 
+    /// Makes shots hit a kit piece, triangle for triangle (BodyUse::Shots; nothing walks into it).
+    /// Returns false when the kit has no such piece.
+    bool addShotBodies(std::string_view piece, const nu::Vec3& at, float yaw, float scale, nu::PhysicsWorld& physics,
+                       std::vector<nu::PhysicsBodyId>* bodies = nullptr) const;
+
     /// A camera-facing quad, 1 x 1, centred, uv (0,0) top left: for the procedural sprites.
     [[nodiscard]] const nu::GpuMesh* sprite() const { return &sprite_; }
     /// A sphere seen from inside, radius 1 (the cloud dome).
@@ -70,6 +76,7 @@ private:
         EnvMat mat = EnvMat::Limestone;
         std::vector<nu::Vertex> verts; ///< Kept only for scatter pieces (merge).
         std::vector<uint32_t> indices;
+        nu::CollisionMeshPtr shotMesh; ///< Null for what shots pass (grass, glowing runes).
     };
     std::map<std::string, std::vector<Part>, std::less<>> pieces_;
     std::array<VkDescriptorSet, kEnvMatCount> sets_{};
@@ -78,5 +85,9 @@ private:
     nu::GpuMesh sprite_{};
     nu::GpuMesh dome_{};
 };
+
+/// The same for merged scenery: one body per surface. `scale`: metres per unit of its vertices.
+void addShotBodies(const SceneBuilder& scene, float scale, nu::PhysicsWorld& physics,
+                   std::vector<nu::PhysicsBodyId>* bodies = nullptr);
 
 } // namespace nine

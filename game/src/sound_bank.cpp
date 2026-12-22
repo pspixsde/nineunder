@@ -41,6 +41,7 @@ constexpr std::array<SfxDef, static_cast<size_t>(Sfx::Count)> kSfxDefs{{
     {"reload", 0.60f, 0.95f, 1.05f, kSfx, 4.0f, 30.0f, nullptr, 1.0f},
     {"reload_fast", 0.60f, 0.97f, 1.03f, kSfx, 4.0f, 30.0f, "reload", 2.2f},
     {"reload_impact", 0.85f, 0.96f, 1.04f, kSfx, 4.0f, 30.0f, nullptr, 1.0f},
+    {"reload_clash", 0.85f, 0.95f, 1.05f, kSfx, 4.0f, 30.0f, "reload_impact", 1.35f},
     {"reload_done", 0.50f, 0.97f, 1.03f, kSfx, 4.0f, 30.0f, nullptr, 1.0f},
     {"empty_click", 0.50f, 0.95f, 1.05f, kSfx, 4.0f, 30.0f, nullptr, 1.0f},
     {"step_heavy", 0.16f, 0.92f, 1.06f, kSfx, 3.0f, 25.0f, "step_ash", 0.85f}, // v0.13: his weight
@@ -75,16 +76,17 @@ struct LoopDef {
     nu::AudioBus bus;
     float minDistance;
     float maxDistance;
+    bool startsInPlay; ///< Kept in memory, so starting it costs no frame time; the long beds stream.
 };
 
 // Order must match `Loop`. Files: audio/<folder>/<stem>[_NN].{ogg,wav,flac,mp3}
 constexpr std::array<LoopDef, static_cast<size_t>(Loop::Count)> kLoopDefs{{
-    {"amb", "amb_arena", 0.60f, nu::AudioBus::Ambience, 0.0f, 0.0f},
-    {"amb", "loop_brazier", 0.55f, nu::AudioBus::Ambience, 1.5f, 12.0f},
-    {"amb", "loop_ink_pool", 0.50f, nu::AudioBus::Ambience, 1.5f, 10.0f},
-    {"sfx", "loop_ult", 0.60f, nu::AudioBus::Sfx, 0.0f, 0.0f},
-    {"music", "music_menu", 0.70f, nu::AudioBus::Music, 0.0f, 0.0f},
-    {"music", "music_arena", 0.50f, nu::AudioBus::Music, 0.0f, 0.0f},
+    {"amb", "amb_arena", 0.60f, nu::AudioBus::Ambience, 0.0f, 0.0f, false},
+    {"amb", "loop_brazier", 0.55f, nu::AudioBus::Ambience, 1.5f, 12.0f, true},
+    {"amb", "loop_ink_pool", 0.50f, nu::AudioBus::Ambience, 1.5f, 10.0f, true},
+    {"sfx", "loop_ult", 0.60f, nu::AudioBus::Sfx, 0.0f, 0.0f, true},
+    {"music", "music_menu", 0.70f, nu::AudioBus::Music, 0.0f, 0.0f, false},
+    {"music", "music_arena", 0.50f, nu::AudioBus::Music, 0.0f, 0.0f, false},
 }};
 
 bool isAudioFile(const std::filesystem::path& p) {
@@ -153,6 +155,11 @@ void SoundBank::scan(nu::AudioEngine& audio, const std::filesystem::path& audioR
             it = folders.emplace(def.folder, listAudio(audioRoot / def.folder)).first;
         }
         loopFiles_[i] = filesFor(it->second, def.stem);
+        if (def.startsInPlay) {
+            for (const auto& p : loopFiles_[i]) {
+                audio.preload(p);
+            }
+        }
     }
     NU_LOG_INFO("Sound bank: {}", summary());
 }

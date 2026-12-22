@@ -42,6 +42,7 @@ Fixed simulation at **60 Hz**, variable render with interpolation:
 
 ```
 while running:
+  wait until the GPU can take a frame   # first, so input and clock are fresh
   pump input / events
   accumulate wall time
   while accumulator >= dt:
@@ -59,10 +60,36 @@ while running:
 
 - Vulkan 1.3: dynamic rendering, synchronization2.
 - Forward shading into an HDR target with 4x MSAA, then ambient occlusion, bloom and an ACES / grade composite.
-- One directional light with a single shadow map; the first 32 point lights; rim light; height fog.
+- One directional light with a single shadow map; up to 64 point lights in view; rim light; height fog.
 - PBR metallic-roughness (glTF 2.0). Static and skinned meshes. Opaque, alpha and additive pipelines
   (`nu::BlendMode`).
-- No frustum culling yet: every mesh is drawn each frame.
+
+### Performance
+
+A frame, in order. Each step can be switched off with `--render-off <name>,...` to measure it or to compare pictures.
+
+| Step | What it does | Name |
+|------|--------------|------|
+| Culling (`culling.hpp`, `mesh.hpp`) | Big meshes are split into chunks of up to 4096 triangles at load. Chunks, props and characters outside the view are skipped; characters use bounds that follow their joints. | `cull` |
+| Batching (`draw_list.hpp`) | Equal mesh + material = one instanced draw. Per-draw data is in a storage buffer, not push constants. | `batch` |
+| Shadows | Casters marked `DrawItem::isStatic` are drawn once into a kept map; each frame restores and redraws only the patches moving casters touch. | `shadowcache` |
+| Lights (`light_clusters.hpp`) | The view is cut into 24 x 14 x 24 cells; a pixel only looks at the lights that reach its cell. | `lights` |
+| Depth pre-pass | Opaque depth first, from a positions-only vertex stream, so covered surfaces are never shaded. | `prepass` |
+| Material pipelines | One pipeline per kind of material (`ShaderClass`) instead of one shader that branches. | `shaders` |
+
+Keep in mind when adding things:
+
+- Set `isStatic` on anything that never moves, and never on something that does: the whole kept shadow map
+  would be redrawn every frame.
+- The colour pass only shades where its depth equals the pre-pass's to the last bit. All vertex positions go through
+  `transform()` in `mesh.slang`; a second way of computing them gives holes.
+- Surfaces in exactly the same place are decided by submission order: the first one wins.
+- Nothing on the game thread may wait for the GPU or open files during play. Sounds that start in play are
+  preloaded, UI glyphs upload inside the frame, log lines are written by a thread of their own.
+
+Measuring: `--perf <csv>` logs CPU time, GPU time per pass, draws and triangles for every frame and prints a summary;
+`--perf-after <s>` and `--perf-for <s>` pick the stretch. `--vsync 0` lifts the frame cap. `--fixedstep 1` makes
+runs repeatable, for picture comparisons. Time the `release` preset: `dev` spends several times more CPU per frame.
 
 ## Assets
 
@@ -74,15 +101,19 @@ while running:
 
 - Jolt Physics.
 - Player: `CharacterVirtual` capsule, keyboard/mouse or gamepad.
-- Collision layers: static, dynamic, character, trigger (ink pools later).
-- Static bodies: boxes, upright cylinders (column shafts) and triangle meshes (the ground).
-  Each body can carry a `uint64` of user data; the game stores the surface it is made of
-  (`game/include/surface.hpp`), and `raycast` takes a filter on it (shots and the camera
-  pass through the invisible walls).
+- Two object layers: solid bodies, and bodies only raycasts find.
+- Static bodies: boxes, upright cylinders (column shafts) and triangle meshes, which bodies can share
+  (`CollisionMeshPtr`). Raycasts hit triangles from the front only, as they are drawn.
+- Each body can carry a `uint64` of user data; the game stores the surface it is made of and what
+  it stops (`game/include/surface.hpp`), and `raycast` takes a filter on it.
+- Scenery collides twice. Shots hit the drawn triangles (`EnvArt::addShotBodies`, not solid); walking and the
+  camera use plain shapes (`prop_shapes.cpp`, `terrain.cpp`, the wall in `arena_greybox.cpp`). New scenery needs
+  `addShotBodies` next to its draw. Check with `--shotview <file.ppm>`: it paints what shots hit from the camera.
 
 ## Threading (initial)
 
 - Main thread: input, simulation, submit.
+- Log thread: writes the log lines.
 - Optional worker pool in `core` for asset decode / cooking (expand later).
 - Tracy zones on hot paths.
 
@@ -94,7 +125,8 @@ while running:
 |------|-------|
 | `game_app.cpp` | Init / shutdown, asset loading, hot reload, settings + controls apply, screen transitions, intro, fixed / variable update |
 | `game_abilities.cpp` | Fire, Q (the lava wave and its hits), the sprint-dash (steering, `moveOverride_`), barrier, ultimate, reload; cooldowns; reads the input actions; `--autoability` |
-| `game_combat.cpp` | Damage, hit feel, projectiles (swept against the world and bodies), impacts, scorch / burn ticks, VFX, damage numbers, crosshair aim |
+| `game_combat.cpp` | Damage, hit feel, projectiles (swept against the world and bodies), impacts, scorch / burn ticks, VFX, damage numbers, crosshair aim, camera shake (`shakeCamera`) |
+| `cloth_sim.cpp` | The cloth round Scoriath's hips (in `NineUnderLogic`, tested) |
 | `game_enemies.cpp` | Enemy spawning from the map, wind-up, spit, death |
 | `game_enemy_ai.cpp` | Enemy decisions and movement: roam, chase along nav paths, separation; Imps check their spit arc and reposition for a clear shot; Hellhounds flank, wind up and lunge; `--aidebug` overlay |
 | `game_encounter.cpp` | Waves rising from the ink, the gate, keeping bodies on the island and on walkable ground (`moveEnemy`), how far the lava wave rolls (`groundReach`) |
@@ -102,6 +134,7 @@ while running:
 | `game_menus.cpp` | Menus, Settings (incl. rebinding capture), HUD model, menu camera |
 | `game_editor.cpp` | Map editor (props and terrain pieces, live rebuild, nav overlay) |
 | `arena_greybox.cpp`, `arena_dressing.cpp` | The island, wall, gate, path, outskirts and Inkin; paving and puddles |
+| `props.cpp`, `prop_shapes.cpp` | Prop draws; their kit pieces, movement colliders and pool rims (no GPU code, tested) |
 | `arena_terrain.cpp` | The ground grid mesh (render + physics) and terrain piece meshes |
 | `env_art.cpp`, `mesh_builder.cpp` | The environment surfaces (`EnvMat`), the art kit and its merging into scene meshes; bevelled, chipped blocks and slabs |
 | `arena_fx.cpp`, `ambient_fx.cpp` | Sky, mist, flames, window light, ink rise, exit sigils; ash and sparks |
@@ -133,7 +166,7 @@ Data the game is built around:
   `applySkillEffects` turns the file's tuning plus the owned nodes into the tuning that
   plays; majors are `SkillFlag`s the game code checks (`GameApp::hasSkill`) (v0.12).
 
-`NineUnderLogic` (static library: tuning, input actions, map data, terrain + nav grid, navigation, kit math, progression, skill tree) has no GPU / window code and is
+`NineUnderLogic` (static library: tuning, input actions, map data, terrain + nav grid, navigation, kit math, progression, skill tree, prop shapes) has no GPU / window code and is
 linked by both the game and `nu_tests`.
 
 ## Naming & includes

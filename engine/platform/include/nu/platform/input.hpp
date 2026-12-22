@@ -173,7 +173,8 @@ public:
     /// Keys for moveAxis(): forward, back, left, right (default W, S, A, D).
     void setMoveBindings(InputBinding forward, InputBinding back, InputBinding left, InputBinding right);
     [[nodiscard]] Vec2 moveAxis() const;   // move bindings / left stick
-    [[nodiscard]] Vec2 lookAxis() const;   // mouse delta / right stick
+    /// Degrees to turn this frame: mouse motion since the last frame, plus the right stick held for `seconds`.
+    [[nodiscard]] Vec2 lookAxis(float seconds) const;
 
     void setRelativeMouse(bool enabled);
     [[nodiscard]] bool relativeMouse() const { return relativeMouse_; }

@@ -1,5 +1,7 @@
 #include "player_animator.hpp"
 
+#include "game_math.hpp"
+#include "kit_math.hpp"
 #include "player_body.hpp"
 
 #include "nu/core/log.hpp"
@@ -141,27 +143,26 @@ bool PlayerAnimator::load(nu::Renderer& renderer, const std::filesystem::path& p
                     {skeleton.find("spine_03"), {-0.20f, 0.06f, -0.26f}},
                     {skeleton.find("lowerarm_l"), {0.12f, -0.06f, -0.06f}},
                     {skeleton.find("lowerarm_r"), {-0.12f, -0.06f, -0.06f}}}};
-    thighs_ = {{{skeleton.find("thigh_l"), skeleton.find("calf_l")}, {skeleton.find("thigh_r"), skeleton.find("calf_r")}}};
+    pelvis_ = skeleton.find("pelvis");
+    legs_ = {{{skeleton.find("thigh_l"), skeleton.find("calf_l"), skeleton.find("foot_l")},
+              {skeleton.find("thigh_r"), skeleton.find("calf_r"), skeleton.find("foot_r")}}};
 
-    // The loincloth hangs loose; the stone plates on his hips barely give.
-    cloth_.clear();
+    plates_.clear();
     for (const int j : skeleton.order) {
-        const std::string& name = skeleton.joints[static_cast<size_t>(j)].name;
-        const bool loose = name.starts_with("cloth_");
-        if (!loose && !name.starts_with("tasset_")) {
+        if (!skeleton.joints[static_cast<size_t>(j)].name.starts_with("tasset_")) {
             continue;
         }
-        ClothJoint c;
-        c.joint = j;
-        c.bone = nu::Vec3{0.0f, -0.25f, 0.0f};
+        HangingPlate plate;
+        plate.joint = j;
+        plate.bone = nu::Vec3{skeleton.joints[static_cast<size_t>(j)].name.starts_with("tasset_l") ? 0.08f : -0.08f, -0.21f, 0.0f};
         for (const nu::SkeletonJoint& child : skeleton.joints) {
             if (child.parent == j) {
-                c.bone = child.rest.translation;
+                plate.bone = child.rest.translation;
             }
         }
-        c.stiffness = loose ? 26.0f : 240.0f;
-        cloth_.push_back(c);
+        plates_.push_back(plate);
     }
+    cloth_.load(skeleton);
     return true;
 }
 
@@ -172,7 +173,8 @@ void PlayerAnimator::destroy(nu::Renderer& renderer) {
     }
     idle_ = runFwd_ = runBack_ = stop_ = nullptr;
     turn_ = {};
-    cloth_.clear();
+    plates_.clear();
+    cloth_ = ClothSim{};
     palette_.clear();
     globals_.clear();
 }
@@ -197,7 +199,8 @@ void PlayerAnimator::reset(const PlayerAnimInput& input) {
     stopTime_ = -1.0f;
     turnTime_ = -1.0f;
     castHand_ = 0;
-    clothSettled_ = false;
+    platesSettled_ = false;
+    cloth_.reset();
     cut_ = false;
     carryTime_ = -1.0f;
     shown_.clear();
@@ -450,11 +453,43 @@ void PlayerAnimator::carryOver(float dt) {
     shown_ = pose_;
 }
 
-void PlayerAnimator::swingCloth(float dt) {
+std::array<ClothCapsule, 5> PlayerAnimator::legs() const {
+    // Measured on the bind pose (left side, metres from the joint): the flesh does not sit on the bone's line.
+    constexpr nu::Vec3 kThigh{-0.043f, 0.0f, -0.01f}; // a quarter of the way down
+    constexpr nu::Vec3 kKnee{0.0f, 0.0f, 0.04f};
+    constexpr nu::Vec3 kShin{0.0f, 0.0f, -0.02f};
+    constexpr nu::Vec3 kAnkle{-0.02f, 0.0f, -0.065f};
+    const auto place = [&](int joint, const nu::Vec3& offset) {
+        return nu::Vec3{modelTransform_ * globals_[static_cast<size_t>(joint)] * nu::Vec4{offset, 1.0f}};
+    };
+    std::array<ClothCapsule, 5> out{};
+    for (size_t side = 0; side < legs_.size(); ++side) {
+        const auto [hip, knee, ankle] = legs_[side];
+        if (hip < 0 || knee < 0 || ankle < 0) {
+            continue;
+        }
+        const nu::Vec3 mirror{side == 0 ? 1.0f : -1.0f, 1.0f, 1.0f};
+        // The knee's own offset turns with the thigh here and with the shin below.
+        const nu::Vec3 kneeInThigh = model_->skeleton().joints[static_cast<size_t>(knee)].rest.translation;
+        const nu::Vec3 ankleInShin = model_->skeleton().joints[static_cast<size_t>(ankle)].rest.translation;
+        out[side * 2] = {place(hip, kneeInThigh * 0.25f + kThigh * mirror), place(hip, kneeInThigh + kKnee * mirror), 0.2f, 0.175f, mirror.x};
+        out[side * 2 + 1] = {place(knee, kShin * mirror), place(knee, ankleInShin + kAnkle * mirror), 0.185f, 0.135f, mirror.x};
+    }
+    if (pelvis_ >= 0) {
+        out[4] = {place(pelvis_, {-0.08f, 0.0f, -0.02f}), place(pelvis_, {0.08f, 0.0f, -0.02f}), 0.225f, 0.225f};
+    }
+    return out;
+}
+
+void PlayerAnimator::swingPlates(float dt) {
+    constexpr float kStiffness = 240.0f; // toward the animated direction, 1/s^2: they barely give
+    constexpr float kDamping = 16.0f;    // 1/s
+    constexpr float kOffThigh = 0.09f;   // m: his skirt lies in between
     const nu::Skeleton& skeleton = model_->skeleton();
     const nu::Mat4 toModel = glm::inverse(modelTransform_);
-    constexpr float kThighRadius = 0.2f;
-    for (ClothJoint& c : cloth_) {
+    const auto body = legs();
+    const nu::Vec3 left = nu::Vec3{modelTransform_[0]};
+    for (HangingPlate& c : plates_) {
         const auto j = static_cast<size_t>(c.joint);
         const auto parent = static_cast<size_t>(skeleton.joints[j].parent);
         const nu::Mat4 local = glm::translate(nu::Mat4{1.0f}, pose_[j].translation) * glm::mat4_cast(pose_[j].rotation);
@@ -462,33 +497,26 @@ void PlayerAnimator::swingCloth(float dt) {
         const nu::Vec3 hinge{modelTransform_ * hung[3]};
         const nu::Vec3 rest = nu::Vec3{modelTransform_ * (hung * nu::Vec4{c.bone, 1.0f})};
         const float length = glm::length(c.bone);
-        if (!clothSettled_ || glm::length(c.tip - rest) > 1.5f) {
+        if (!platesSettled_ || glm::length(c.tip - rest) > 1.5f) {
             c.tip = rest;
             c.velocity = nu::Vec3{0.0f};
         }
         const nu::Vec3 before = c.tip;
-        c.velocity += ((rest - c.tip) * c.stiffness + nu::Vec3{0.0f, -9.0f, 0.0f}) * dt;
-        c.velocity *= std::exp(-(c.stiffness > 100.0f ? 16.0f : 3.2f) * dt);
+        c.velocity += ((rest - c.tip) * kStiffness + nu::Vec3{0.0f, -9.0f, 0.0f}) * dt;
+        c.velocity *= std::exp(-kDamping * dt);
         c.tip += c.velocity * dt;
-        // Never through his thighs.
-        for (const auto& [hip, knee] : thighs_) {
-            if (hip < 0 || knee < 0 || c.stiffness > 100.0f) {
-                continue;
-            }
-            const nu::Vec3 a{modelTransform_ * globals_[static_cast<size_t>(hip)][3]};
-            const nu::Vec3 ab = nu::Vec3{modelTransform_ * globals_[static_cast<size_t>(knee)][3]} - a;
-            const float t = std::clamp(glm::dot(c.tip - a, ab) / std::max(glm::dot(ab, ab), 1.0e-4f), 0.0f, 1.0f);
-            const nu::Vec3 out = c.tip - (a + ab * t);
-            const float d = glm::length(out);
-            if (d < kThighRadius && d > 1.0e-4f) {
-                c.tip += out * ((kThighRadius - d) / d);
-            }
+        // Never into his thigh: outward only, as the cloth under it.
+        const float side = c.bone.x > 0.0f ? 1.0f : -1.0f;
+        const ClothCapsule& thigh = body[side > 0.0f ? 0 : 2];
+        const nu::Vec3 ab = thigh.b - thigh.a;
+        const float t = std::clamp(glm::dot(c.tip - thigh.a, ab) / std::max(glm::dot(ab, ab), 1.0e-4f), 0.0f, 1.0f);
+        const nu::Vec3 out = c.tip - (thigh.a + ab * t);
+        const float radius = glm::mix(thigh.radiusA, thigh.radiusB, t) + kOffThigh;
+        if (const float d2 = glm::dot(out, out); d2 < radius * radius) {
+            const float along = glm::dot(out, left) * side;
+            c.tip += left * (side * (std::sqrt(radius * radius - d2 + along * along) - along));
         }
-        c.tip.y = std::max(c.tip.y, modelTransform_[3].y + 0.05f); // nor through the ground
-        nu::Vec3 dir = c.tip - hinge;
-        // A dash may throw it back, not up over his shoulders.
-        const nu::Vec3 level{dir.x, 0.0f, dir.z};
-        dir.y = std::min(dir.y, -0.25f * glm::length(level));
+        const nu::Vec3 dir = c.tip - hinge;
         c.tip = hinge + dir * (length / std::max(glm::length(dir), 1.0e-4f));
         if (dt > 0.0f) {
             c.velocity = (c.tip - before) / dt;
@@ -502,7 +530,17 @@ void PlayerAnimator::swingCloth(float dt) {
         globals_[j] = globals_[parent] * glm::translate(nu::Mat4{1.0f}, pose_[j].translation) *
                       glm::mat4_cast(pose_[j].rotation);
     }
-    clothSettled_ = true;
+    platesSettled_ = true;
+}
+
+void PlayerAnimator::swingCloth(float dt) {
+    if (cloth_.empty() || pelvis_ < 0) {
+        return;
+    }
+    const auto hips = static_cast<size_t>(pelvis_);
+    const auto body = legs();
+    cloth_.step(dt, modelTransform_ * globals_[hips] * model_->skeleton().joints[hips].inverseBind, body, modelTransform_[3].y);
+    cloth_.writeJoints(glm::inverse(modelTransform_), globals_);
 }
 
 bool PlayerAnimator::consumeFootfall() {
@@ -533,7 +571,7 @@ void PlayerAnimator::update(float dt, const PlayerAnimInput& input) {
     updateFacing(dt, input, speed, speed > 0.3f ? std::atan2(velocity.x, velocity.z) : yaw_);
 
     const float moveTarget = dead_ ? 0.0f : std::clamp(speed / 1.2f, 0.0f, 1.0f);
-    moveBlend_ = approach(moveBlend_, moveTarget, dead_ ? 20.0f : 10.0f, dt);
+    moveBlend_ = approach(moveBlend_, moveTarget, dead_ || (upper_.active && upper_.action == PlayerAction::LavaWave) ? 20.0f : 10.0f, dt);
 
     // Out of a real run he cannot just stand there: the mass has to be braked.
     if (speed > 4.0f && !input.dashing) {
@@ -616,19 +654,38 @@ void PlayerAnimator::update(float dt, const PlayerAnimInput& input) {
                       glm::rotate(nu::Mat4{1.0f}, yaw_, nu::Vec3{0.0f, 1.0f, 0.0f}) *
                       glm::scale(nu::Mat4{1.0f}, nu::Vec3{kModelScale});
     nu::computeSkinPalette(skeleton, pose_, globals_, palette_);
-    if (!cloth_.empty()) {
-        swingCloth(dt);
-        nu::computeSkinPalette(skeleton, pose_, globals_, palette_);
+    swingPlates(dt);
+    swingCloth(dt);
+    for (size_t j = 0; j < globals_.size(); ++j) {
+        palette_[j] = globals_[j] * skeleton.joints[j].inverseBind;
+    }
+}
+
+void PlayerAnimator::holdPose() {
+    heldPalette_ = palette_;
+    heldTransform_ = modelTransform_;
+}
+
+void PlayerAnimator::setRenderAlpha(float alpha) {
+    renderTransform_ = modelTransform_;
+    renderPalette_ = palette_;
+    if (alpha >= 1.0f || heldPalette_.size() != palette_.size() ||
+        jumped(nu::Vec3{heldTransform_[3]}, nu::Vec3{modelTransform_[3]})) {
+        return;
+    }
+    renderTransform_ = mixTransform(heldTransform_, modelTransform_, alpha);
+    for (size_t i = 0; i < palette_.size(); ++i) {
+        renderPalette_[i] = mixTransform(heldPalette_[i], palette_[i], alpha);
     }
 }
 
 void PlayerAnimator::appendDraws(std::vector<nu::DrawItem>& draws, const nu::Vec4& rim, const nu::Vec3& emissive,
                                  float emberScale) const {
-    if (!ready() || palette_.empty()) {
+    if (!ready() || renderPalette_.empty()) {
         return;
     }
     const size_t first = draws.size();
-    model_->appendDraws(draws, modelTransform_, 0, palette_);
+    model_->appendDraws(draws, renderTransform_, 0, renderPalette_);
     for (size_t i = first; i < draws.size(); ++i) {
         draws[i].material.mapFlags += nu::kMapMolten;
         draws[i].material.rim = rim;
@@ -666,13 +723,19 @@ void PlayerAnimator::syncReload(float remaining, float duration) {
     }
     // Preserve the sweep / cross even when the last shot starts an automatic reload.
     // Rejoin the running timer at its actual phase so the impact never replays.
-    if (upper_.active && (upper_.action == PlayerAction::Reload ||
-                          (upper_.action == PlayerAction::Barrier && upper_.player.time() < 0.45f) ||
-                          (upper_.action == PlayerAction::LavaWave && upper_.player.time() < 0.44f))) {
+    const bool reloading = upper_.active && upper_.action == PlayerAction::Reload;
+    const float phase = std::clamp(1.0f - remaining / duration, 0.0f, 1.0f);
+    const bool running = clip("reload_run") && moveBlend_ > (reloading && reloadRunning_ ? 0.35f : 0.6f);
+    if (reloading && (running == reloadRunning_ || phase > kReloadImpact - 0.08f)) {
         return;
     }
-    if (const auto* c = clip("reload")) {
-        const float phase = std::clamp(1.0f - remaining / duration, 0.0f, 1.0f);
+    if (upper_.active && ((upper_.action == PlayerAction::Barrier && upper_.player.time() < 0.45f) ||
+                          (upper_.action == PlayerAction::LavaWave && upper_.player.time() < 0.75f))) {
+        return;
+    }
+    const auto* onTheRun = running ? clip("reload_run") : nullptr;
+    if (const auto* c = onTheRun ? onTheRun : clip("reload")) {
+        reloadRunning_ = onTheRun != nullptr;
         startLayer(upper_, PlayerAction::Reload, c, c->duration / duration, phase * c->duration, false, 1.0f);
     }
 }

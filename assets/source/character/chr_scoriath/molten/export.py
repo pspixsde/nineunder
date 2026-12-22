@@ -81,7 +81,8 @@ def main():
                              "output": g.add(v[:1] if still else v, kind, 5126)})
             channels.append({"sampler": len(samplers) - 1, "target": {"node": node, "path": path}})
         for i in range(J):
-            track(i, "rotation", q[:, i], "VEC4")
+            if not rig.NAMES[i].startswith("skirt"):  # the game moves the cloth
+                track(i, "rotation", q[:, i], "VEC4")
         track(rig.INDEX["pelvis"], "translation", t[:, rig.INDEX["pelvis"]], "VEC3")
         anims.append({"name": name, "samplers": samplers, "channels": channels})
         meta[name] = round((n - 1) / clips.FPS, 3)

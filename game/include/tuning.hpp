@@ -39,6 +39,8 @@ struct LavaWaveTuning { ///< Q: a wave of molten rock rolling forward (PLAYTEST 
     float endWidth = 5.0f;   ///< ...and at full range.
     float knockback = 2.8f;  ///< Metres an enemy is carried along the wave.
     float stagger = 0.8f;    ///< Seconds a hit enemy can't attack (a wind-up or lunge is broken).
+    float windup = 0.28f;    ///< Seconds from the key to the wave: he rears up and drives his claws into the ground.
+    float brace = 0.55f;     ///< Seconds he stands rooted for it (a dash breaks free).
 };
 
 struct DashTuning { ///< Shift: a short sprint he can see and steer (PLAYTEST #13), not a blink.
@@ -153,6 +155,10 @@ struct FeelTuning {
     float corpseSink = 0.8f; ///< Seconds to sink out of sight.
     float footfallKick = 0.35f; ///< Degrees the camera dips on each of his steps (v0.13: was 0.18).
     int footfallAsh = 9;        ///< Ash motes kicked up by each step (v0.13: was 5).
+    float shakeDegrees = 2.2f;  ///< Camera shake at full strength; it never moves the aim.
+    float shakeFade = 1.5f;     ///< Strength lost per second.
+    float shakeSlam = 0.5f;     ///< Strength (0..1) when his claws or fists hit the ground.
+    float shakeWave = 1.0f;     ///< Strength when the lava wave breaks out.
 };
 
 struct Tuning {

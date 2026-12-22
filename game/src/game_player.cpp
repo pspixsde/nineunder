@@ -50,15 +50,71 @@ PlayerAnimInput GameApp::playerAnimInput() {
 void GameApp::updatePlayerAnimation(float dt) {
     playerAnim_.syncReload(player_.reloadTimer, player_.reloadDuration);
     const float before = playerAnim_.actionPhase(PlayerAction::Reload);
+    const float waveBefore = playerAnim_.actionPhase(PlayerAction::LavaWave);
     playerAnim_.update(dt, playerAnimInput());
     const float ground = playerAnim_.modelTransform()[3].y;
     bodyFire_.update(dt, playerAnim_, screen_ == AppScreen::Death ? 0.0f : emberScale(), ground);
     if (player_.reloading && crossedReloadImpact(before, playerAnim_.actionPhase(PlayerAction::Reload))) {
-        sounds_.play(Sfx::ReloadImpact);
-        for (const auto& palm : playerAnim_.palms()) {
-            burstLava(nu::Vec3{palm[3]}, nu::Vec3{palm[1]});
-            bodyFire_.splash(nu::Vec3{palm[3]}, 9);
+        const auto palms = playerAnim_.palms();
+        if (playerAnim_.reloadsOnGround()) {
+            sounds_.play(Sfx::ReloadImpact);
+            shakeCamera(tuning_.feel.shakeSlam);
+            for (const auto& palm : palms) {
+                burstLava(nu::Vec3{palm[3]}, nu::Vec3{palm[1]});
+                bodyFire_.splash(nu::Vec3{palm[3]}, 9);
+            }
+        } else {
+            sounds_.play(Sfx::ReloadClash);
+            shakeCamera(tuning_.feel.shakeSlam * 0.7f);
+            const nu::Vec3 between = (nu::Vec3{palms[0][3]} + nu::Vec3{palms[1][3]}) * 0.5f;
+            burstSparks(between);
+            bodyFire_.splash(between, 8);
         }
+    }
+    if (crossed(kWavePlunge, waveBefore, playerAnim_.actionPhase(PlayerAction::LavaWave))) {
+        sounds_.play(Sfx::ReloadImpact);
+        shakeCamera(tuning_.feel.shakeSlam);
+        for (const auto& palm : playerAnim_.palms()) {
+            const nu::Vec3 at{palm[3].x, terrain_.surfaceHeight(nu::Vec3{palm[3]}), palm[3].z};
+            burstLava(at, nu::Vec3{0.0f, 1.0f, 0.0f});
+            motes_.puffAsh(at, 14);
+        }
+    }
+}
+
+void GameApp::burstSparks(const nu::Vec3& at) {
+    if (impactFlashes_.size() >= 6) {
+        impactFlashes_.erase(impactFlashes_.begin());
+    }
+    impactFlashes_.push_back({at, {1.0f, 0.42f, 0.09f}, 4.0f, 14.0f, 0.0f, 0.25f});
+    for (int i = 0; i < 46 && impactParticles_.size() < 400; ++i) {
+        const float up = 1.0f - 2.0f * (static_cast<float>(i) + 0.5f) / 46.0f; // an even ball of directions
+        const float a = static_cast<float>(i) * 2.4f;
+        const float flat = std::sqrt(1.0f - up * up);
+        ImpactParticle p;
+        p.position = at;
+        p.lava = i % 4 == 0;
+        p.velocity = nu::Vec3{flat * std::cos(a), up + 0.25f, flat * std::sin(a)} * (3.5f + 1.1f * static_cast<float>(i % 5));
+        p.velocity += character().velocity() * 0.8f; // struck on the run: they keep up with him
+        p.scale = 0.04f + 0.016f * static_cast<float>(i % 4);
+        p.lifetime = 0.28f + 0.05f * static_cast<float>(i % 6);
+        impactParticles_.push_back(p);
+    }
+}
+
+void GameApp::eruptGround(const nu::Vec3& at, const nu::Vec3& direction, float power) {
+    std::uniform_real_distribution<float> unit(-1.0f, 1.0f);
+    const int count = static_cast<int>(16.0f * power);
+    for (int i = 0; i < count && impactParticles_.size() < 600; ++i) {
+        ImpactParticle p;
+        p.position = at + nu::Vec3{0.45f * unit(rng_), 0.1f, 0.45f * unit(rng_)};
+        p.rock = i % 4 == 0;
+        p.lava = !p.rock && i % 3 != 0;
+        p.velocity = direction * (1.6f + 1.4f * unit(rng_)) +
+                     nu::Vec3{1.5f * unit(rng_), (6.5f + 2.6f * unit(rng_)) * std::sqrt(power), 1.5f * unit(rng_)};
+        p.scale = p.rock ? 0.20f + 0.09f * unit(rng_) : 0.10f + 0.04f * unit(rng_);
+        p.lifetime = (p.rock ? 1.0f : 0.7f) + 0.2f * unit(rng_);
+        impactParticles_.push_back(p);
     }
 }
 
@@ -85,7 +141,7 @@ void GameApp::drawPlayer(nu::RenderScene& scene) {
     if (!playerAnim_.ready()) {
         nu::DrawItem player;
         player.mesh = &playerMesh_;
-        player.transform = glm::translate(nu::Mat4{1.0f}, character().position());
+        player.transform = glm::translate(nu::Mat4{1.0f}, playerRenderPosition());
         player.material.baseColor =
             ultActive() ? nu::Vec4{0.95f, 0.45f, 0.18f, 1.0f} : nu::Vec4{0.72f, 0.28f, 0.22f, 1.0f};
         player.material.emissive = ultActive() ? nu::Vec4{1.6f, 0.55f, 0.1f, 1.0f} : nu::Vec4{0.0f};
@@ -104,21 +160,22 @@ void GameApp::drawPlayer(nu::RenderScene& scene) {
     }
     playerAnim_.appendDraws(scene.draws, rim, emissive, emberScale());
 
-    bodyFire_.appendDraws(SpriteView(camera(), envArt_.sprite()), scene.draws);
+    bodyFire_.appendDraws(SpriteView(camera(), envArt_.sprite()), renderAlpha_, scene.draws);
+    const nu::Vec3 offset = playerAnim_.renderOffset();
     const float phase = playerAnim_.actionPhase(PlayerAction::Reload);
     if (phase > 0.0f) {
         const float heat = std::clamp(std::min(phase / kReloadImpact, (0.8f - phase) * 4.0f), 0.0f, 1.0f);
         for (const auto& palm : playerAnim_.palms()) {
-            scene.pointLights.push_back({nu::Vec3{palm[3]}, 1.55f, {1.0f, 0.28f, 0.04f}, 5.0f * heat});
+            scene.pointLights.push_back({nu::Vec3{palm[3]} + offset, 1.55f, {1.0f, 0.28f, 0.04f}, 5.0f * heat});
         }
     }
     // He lights the ground he walks on.
-    scene.pointLights.push_back({nu::Vec3{playerAnim_.modelTransform()[3]} + nu::Vec3{0.0f, 0.9f, 0.0f}, 3.4f,
+    scene.pointLights.push_back({nu::Vec3{playerAnim_.modelTransform()[3]} + offset + nu::Vec3{0.0f, 0.9f, 0.0f}, 3.4f,
                                  {1.0f, 0.34f, 0.07f}, 0.9f * emberScale()});
     // A coal held in the casting hand; it flares on every cast.
     const float flash = playerAnim_.castFlash();
     scene.pointLights.push_back(
-        {playerAnim_.castHandPosition(), 2.6f + 2.0f * flash, {1.0f, 0.5f, 0.16f}, 1.0f + 7.0f * flash});
+        {playerAnim_.castHandPosition() + offset, 2.6f + 2.0f * flash, {1.0f, 0.5f, 0.16f}, 1.0f + 7.0f * flash});
 }
 
 } // namespace nine

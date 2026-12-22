@@ -57,7 +57,9 @@ public:
     void waitForFrame();
     void beginFrame();
     void drawScene(const Camera& camera, const RenderScene& scene);
-    void endFrame(const std::function<void(VkCommandBuffer)>& imguiDraw = {});
+    /// `prepareUi` may record uploads; `drawUi` draws over the finished picture.
+    void endFrame(const std::function<void(VkCommandBuffer)>& prepareUi = {},
+                  const std::function<void(VkCommandBuffer)>& drawUi = {});
 
     [[nodiscard]] VulkanDevice& device() { return device_; }
     [[nodiscard]] MeshFactory& meshes() { return *meshFactory_; }

@@ -27,7 +27,7 @@ Application::~Application() {
 }
 
 void Application::initSystems() {
-    Log::init(desc_.title);
+    Log::init(desc_.title, true);
     NU_LOG_INFO("Nine Under engine {}.{}.{}", NU_VERSION_MAJOR, NU_VERSION_MINOR, NU_VERSION_PATCH);
 
     WindowDesc winDesc;
@@ -254,7 +254,8 @@ void Application::onRender(float) {
     ImGui::TextUnformatted("WASD move | Mouse look (no jump)");
     ImGui::End();
 
-    renderer_->endFrame([this](VkCommandBuffer cmd) { imgui_->endFrame(cmd); });
+    renderer_->endFrame([this](VkCommandBuffer cmd) { imgui_->endFrame(cmd); },
+                        [this](VkCommandBuffer cmd) { imgui_->draw(cmd); });
 }
 
 int Application::run(int argc, char** argv) {

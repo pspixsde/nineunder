@@ -717,7 +717,8 @@ void GameApp::onRender(float alpha) {
     updateUiSounds();
     ui::drawScreenFade(screenFade_);
 
-    renderer().endFrame([this](VkCommandBuffer cmd) { imgui().endFrame(cmd); });
+    renderer().endFrame([this](VkCommandBuffer cmd) { imgui().endFrame(cmd); },
+                        [this](VkCommandBuffer cmd) { imgui().draw(cmd); });
 }
 
 } // namespace nine

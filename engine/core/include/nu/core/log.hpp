@@ -9,7 +9,9 @@ namespace nu {
 
 class Log {
 public:
-    static void init(std::string_view appName = "NineUnder");
+    /// `background`: a thread of its own writes the lines, so logging never holds up a frame. It needs a
+    /// shutdown() before the process ends, or the last lines are lost.
+    static void init(std::string_view appName = "NineUnder", bool background = false);
     static void shutdown();
 
     static spdlog::logger& engine();

@@ -75,16 +75,17 @@ struct LoopDef {
     nu::AudioBus bus;
     float minDistance;
     float maxDistance;
+    bool startsInPlay; ///< Kept in memory, so starting it costs no frame time; the long beds stream.
 };
 
 // Order must match `Loop`. Files: audio/<folder>/<stem>[_NN].{ogg,wav,flac,mp3}
 constexpr std::array<LoopDef, static_cast<size_t>(Loop::Count)> kLoopDefs{{
-    {"amb", "amb_arena", 0.60f, nu::AudioBus::Ambience, 0.0f, 0.0f},
-    {"amb", "loop_brazier", 0.55f, nu::AudioBus::Ambience, 1.5f, 12.0f},
-    {"amb", "loop_ink_pool", 0.50f, nu::AudioBus::Ambience, 1.5f, 10.0f},
-    {"sfx", "loop_ult", 0.60f, nu::AudioBus::Sfx, 0.0f, 0.0f},
-    {"music", "music_menu", 0.70f, nu::AudioBus::Music, 0.0f, 0.0f},
-    {"music", "music_arena", 0.50f, nu::AudioBus::Music, 0.0f, 0.0f},
+    {"amb", "amb_arena", 0.60f, nu::AudioBus::Ambience, 0.0f, 0.0f, false},
+    {"amb", "loop_brazier", 0.55f, nu::AudioBus::Ambience, 1.5f, 12.0f, true},
+    {"amb", "loop_ink_pool", 0.50f, nu::AudioBus::Ambience, 1.5f, 10.0f, true},
+    {"sfx", "loop_ult", 0.60f, nu::AudioBus::Sfx, 0.0f, 0.0f, true},
+    {"music", "music_menu", 0.70f, nu::AudioBus::Music, 0.0f, 0.0f, false},
+    {"music", "music_arena", 0.50f, nu::AudioBus::Music, 0.0f, 0.0f, false},
 }};
 
 bool isAudioFile(const std::filesystem::path& p) {
@@ -153,6 +154,11 @@ void SoundBank::scan(nu::AudioEngine& audio, const std::filesystem::path& audioR
             it = folders.emplace(def.folder, listAudio(audioRoot / def.folder)).first;
         }
         loopFiles_[i] = filesFor(it->second, def.stem);
+        if (def.startsInPlay) {
+            for (const auto& p : loopFiles_[i]) {
+                audio.preload(p);
+            }
+        }
     }
     NU_LOG_INFO("Sound bank: {}", summary());
 }

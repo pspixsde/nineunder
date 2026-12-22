@@ -238,12 +238,14 @@ SoundHandle AudioEngine::playLoop(const std::filesystem::path& path, const Sound
         impl_->failed.insert(key);
         return 0;
     }
-    ma_uint32 flags = MA_SOUND_FLAG_STREAM;
-    if (!params.spatial) {
-        flags |= MA_SOUND_FLAG_NO_SPATIALIZATION;
-    }
+    const ma_uint32 flags = params.spatial ? 0u : static_cast<ma_uint32>(MA_SOUND_FLAG_NO_SPATIALIZATION);
     auto* sound = new ma_sound();
-    if (initFromFile(&impl_->engine, path, flags, impl_->bus(params.bus), sound) != MA_SUCCESS) {
+    const auto preloaded = impl_->cache.find(key);
+    const ma_result opened =
+        preloaded != impl_->cache.end()
+            ? ma_sound_init_copy(&impl_->engine, preloaded->second.get(), flags, impl_->bus(params.bus), sound)
+            : initFromFile(&impl_->engine, path, flags | MA_SOUND_FLAG_STREAM, impl_->bus(params.bus), sound);
+    if (opened != MA_SUCCESS) {
         NU_LOG_ERROR("Failed to open loop {}", path.string());
         impl_->failed.insert(key);
         delete sound;

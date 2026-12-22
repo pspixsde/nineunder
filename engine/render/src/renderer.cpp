@@ -1453,13 +1453,17 @@ void Renderer::recordComposite(VkCommandBuffer cmd, const RenderScene& scene) {
     // Left in COLOR_ATTACHMENT_OPTIMAL for the ImGui pass in endFrame().
 }
 
-void Renderer::endFrame(const std::function<void(VkCommandBuffer)>& imguiDraw) {
+void Renderer::endFrame(const std::function<void(VkCommandBuffer)>& prepareUi,
+                        const std::function<void(VkCommandBuffer)>& drawUi) {
     FrameData& frame = frames_[frameIndex_];
     if (!frameActive_ || !frame.cmd) {
         return;
     }
 
-    if (imguiDraw) {
+    if (prepareUi) {
+        prepareUi(frame.cmd);
+    }
+    if (drawUi) {
         // ImGui draws into the swapchain image in COLOR_ATTACHMENT layout after main pass.
         VkImage swapImage = swapchain_.images()[imageIndex_];
         VkImageView swapView = swapchain_.views()[imageIndex_];
@@ -1476,7 +1480,7 @@ void Renderer::endFrame(const std::function<void(VkCommandBuffer)>& imguiDraw) {
         rendering.colorAttachmentCount = 1;
         rendering.pColorAttachments = &colorAttachment;
         vkCmdBeginRendering(frame.cmd, &rendering);
-        imguiDraw(frame.cmd);
+        drawUi(frame.cmd);
         vkCmdEndRendering(frame.cmd);
 
         (void)swapImage;

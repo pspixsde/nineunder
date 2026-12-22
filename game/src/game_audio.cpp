@@ -56,6 +56,10 @@ void GameApp::restartWorldLoops() {
             worldLoops_.push_back({handle, i});
         }
     }
+    const nu::Vec3 fall{0.0f, 2.0f, arena_.island.fallZ};
+    if (const nu::SoundHandle handle = sounds_.startLoop(Loop::InkFall, 2.0f, &fall)) {
+        worldLoops_.push_back({handle, kNoObject});
+    }
 }
 
 void GameApp::updateAudio(float) {

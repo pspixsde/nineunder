@@ -156,11 +156,11 @@ void appendFallSpray(const SpriteView& view, const ArenaGreybox& arena, float ti
     const float ink = kInkWaterLevel * kArenaScaleV2;
     const nu::Vec3 foot{0.0f, ink, arena.island.fallZ + 0.9f};
     const auto bow = [](float x) { return 0.027f * x * x; }; // the curtain's sides stand forward
-    for (int k = 0; k < 12; ++k) { // spray boiling up along its foot and rolling outward
+    for (int k = 0; k < 12; ++k) { // black vapour rolling out from its foot
         const float phase = std::fmod(time * range(k, 571, 0.16f, 0.26f) + hash01(k, 572), 1.0f);
         const float x = -6.6f + 13.2f * (static_cast<float>(k) + 0.5f) / 12.0f + range(k, 573, -0.5f, 0.5f);
         nu::DrawItem d = view.along(foot + nu::Vec3{x, 0.35f + 1.5f * phase, bow(x) + 0.2f + 1.5f * phase}, {0.0f, 1.0f, 0.0f}, 3.4f + 2.4f * phase, 1.7f + 1.9f * phase);
-        d.material.baseColor = {1.5f, 1.5f, 1.55f, 0.85f * std::sin(phase * 3.14159f)};
+        d.material.baseColor = {0.20f, 0.17f, 0.25f, 0.62f * std::sin(phase * 3.14159f)};
         d.material.emissive = {0.0f, 0.0f, 0.0f, static_cast<float>(k) * 2.9f + 11.0f};
         d.material.mapFlags = nu::kMapMist;
         d.blend = nu::BlendMode::Alpha;
@@ -180,7 +180,7 @@ void appendFallSpray(const SpriteView& view, const ArenaGreybox& arena, float ti
         }
         const float size = range(id, 587, 0.07f, 0.17f);
         nu::DrawItem d = view.along(p, v, size, size + 0.05f * glm::length(v));
-        const bool lit = k % 3 == 0;
+        const bool lit = k % 9 == 0;
         d.material.baseColor = lit ? nu::Vec4{0.34f, 0.38f, 0.43f, 0.75f} : nu::Vec4{0.01f, 0.011f, 0.015f, 0.95f};
         d.material.mapFlags = nu::kMapSoftSprite;
         d.material.roughness = 1.0f;
@@ -284,14 +284,14 @@ void appendExitMarker(const SpriteView& view, const EnvArt& art, const nu::Vec3&
                            glm::translate(nu::Mat4{1.0f}, nu::Vec3{0.0f, -0.57f, 0.0f});
         art.append("gate_runes", m, out, nu::Vec4{violet * (2.6f * pulse * strength), 1.0f}, false);
     }
-    for (int k = 0; k < 26; ++k) { // motes rising off them, drawn toward the fall
+    for (int k = 0; k < 14; ++k) { // sparks lifting off them, drawn toward the fall
         const float phase = std::fmod(time * range(k, 561, 0.16f, 0.34f) + hash01(k, 562), 1.0f);
         const nu::Vec3 p = at + nu::Vec3{range(k, 563, -2.0f, 2.0f) + 0.15f * std::sin(time + static_cast<float>(k)),
                                          0.05f + 2.4f * phase, range(k, 564, -0.7f, 0.7f) - 1.6f * phase * phase};
         const float glow = std::sin(phase * 3.14159f) * strength;
-        appendGlow(view, p, range(k, 565, 0.06f, 0.15f), violet * (3.0f * glow), out);
+        appendGlow(view, p, range(k, 565, 0.025f, 0.05f), violet * (2.4f * glow), out);
     }
-    appendGlow(view, at + nu::Vec3{0.0f, 0.5f, 0.0f}, 5.0f, violet * (0.055f * pulse * strength), out);
+    appendGlow(view, at + nu::Vec3{0.0f, 0.3f, 0.0f}, 3.6f, violet * (0.022f * pulse * strength), out);
 }
 
 } // namespace nine

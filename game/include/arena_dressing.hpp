@@ -87,11 +87,16 @@ inline constexpr float kPathPiers[] = {8.0f, 15.5f, 21.0f};
 [[nodiscard]] std::vector<nu::Vec4> buildExitPath(SceneBuilder& out, const EnvArt& art, const IslandShape& island);
 
 // The ink fall (kMapInkFall). Both meshes stand at z = 0 and are drawn at IslandShape::fallZ, so
-// blended sprites sort against them. Vertex colour: r = solid, g = near the landing.
+// blended sprites sort against them. Vertex colour: see shadeInkFall in
+// shaders/mesh.slang.
 
 /// The curtain, from the lip down to Inkin.
 void buildInkFall(MeshBuilder& out);
-/// Inkin churning where the curtain lands: froth and rings running outward (it faces up).
+/// Thin streams beside it, running down the cliffs in `rock` (v1 units, `fallZ` is the curtain's z).
+void buildInkStreams(MeshBuilder& out, const MeshBuilder& rock, float fallZ);
+/// Ink creeping back over the last of the causeway (it faces up).
+void buildInkSeep(MeshBuilder& out, const IslandShape& island);
+/// Inkin churning where the curtain lands: slow swells running outward (it faces up).
 void buildInkChurn(MeshBuilder& out);
 
 } // namespace nine

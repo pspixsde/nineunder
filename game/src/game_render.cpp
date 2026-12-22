@@ -560,6 +560,19 @@ void GameApp::applySceneMood(nu::RenderScene& scene) const {
     scene.post.lift = {0.004f, 0.006f, 0.009f}; // cold shadows
     scene.post.gain = {1.0f, 1.0f, 1.02f};
 
+    // The nearer he comes to the ink fall, the more it takes: light, colour, the edges of his sight.
+    if (screen_ == AppScreen::Playing || screen_ == AppScreen::Paused) {
+        const float from = arena_.island.wallZ - 12.0f;
+        const float t = std::clamp((from - viewZ_) / (from - arenaMap_.nextLevelPoint.z), 0.0f, 1.0f);
+        const float dread = t * t * (3.0f - 2.0f * t);
+        scene.fogColor = scene.fogColor * glm::mix(nu::Vec3{1.0f}, nu::Vec3{0.50f, 0.47f, 0.56f}, dread);
+        scene.fogDensity += 0.006f * dread;
+        scene.post.exposure *= 1.0f - 0.14f * dread;
+        scene.post.saturation -= 0.22f * dread;
+        scene.post.vignette += 0.30f * dread;
+        scene.post.grain += 0.03f * dread;
+    }
+
     // Static lights: vale windows, gate runes, the ink shore and the ink fall.
     scene.pointLights.insert(scene.pointLights.end(), arena_.lights.begin(), arena_.lights.end());
 }
@@ -654,6 +667,7 @@ void GameApp::drawEnemy(nu::RenderScene& scene, size_t index) {
 void GameApp::onRender(float alpha) {
     const nu::Camera tickCamera = camera();
     beginInterpolatedView(alpha);
+    viewZ_ = devView_.empty() ? playerRenderPosition().z : camera().position().z;
     nu::RenderScene scene;
     applySceneMood(scene);
     if (exitOpen() && character().position().z < kLeavingZ) {

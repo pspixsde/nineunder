@@ -555,6 +555,122 @@ float2 flameShape(float2 uv, float seed, float t)
     return float2(cover, heat);
 }
 
+// ---- Falling ink (the exit of Arena I) -----------------------------------------------------------
+
+// 1 along the middle of a rope, falling off to both sides, round on top (no crease).
+float inkRope(float n)
+{
+    float d = n * 2.0 - 1.0;
+    return 1.0 - sqrt(d * d + 0.012);
+}
+
+// Thickness of the sheet, 0..1, `q` = (metres across, metres below the lip). The pattern is laid
+// out in the time the ink has been falling, so folds stretch as they speed up, the way a heavy
+// liquid does: slower than water, never as slow as paste.
+float inkSheet(float2 q, float time)
+{
+    const float v0 = 1.5;
+    const float g = 2.4;
+    float fallen = max(q.y, 0.0);
+    float f = (sqrt(v0 * v0 + 2.0 * g * fallen) - v0) / g - time;
+    // Ropes wander sideways, run together and split.
+    float loose = smoothstep(0.0, 5.0, fallen);
+    float x = q.x + (vnoise(float3(q.x * 0.33, f * 1.1, 3.0)) - 0.5) * 2.0 * loose
+                  + (vnoise(float3(q.x * 1.2 + f * 0.4, f * 2.6, 9.0)) - 0.5) * 0.75 * (0.35 + 0.65 * loose);
+    float broad = vnoise(float3(x * 0.62 + 3.0, f * 0.9, 1.0));
+    float surge = vnoise(float3(q.x * 0.35 + 5.0, f * 3.1, 11.0)); // a thicker gulp, coming down as one
+    float rope = inkRope(vnoise(float3(x * 1.35, f * 1.5, 5.0)));
+    float cord = inkRope(vnoise(float3(x * 3.7 + 40.0, f * 2.2, 15.0)));
+    float bead = vnoise(float3(x * 2.6, f * 6.0, 7.0));   // ropes swell into drops on the way down
+    float run = vnoise(float3(x * 7.5, f * 4.5, 23.0));    // fine runnels over all of it
+    return broad * 0.33 + surge * 0.19 + rope * rope * (0.20 + 0.22 * bead) + cord * cord * (0.05 + 0.06 * bead) + run * 0.030;
+}
+
+// Swells running out over Inkin from where it lands; q = (metres across, metres out).
+float inkSwell(float2 q, float time)
+{
+    float wide = vnoise(float3(q.x * 0.33, q.y * 0.40 - time * 0.28, time * 0.10));
+    float ring = sin(q.y * 2.5 - time * 1.9 + wide * 7.0);
+    float cross_ = sin(q.x * 1.3 + q.y * 1.7 - time * 1.2 + wide * 9.0);
+    float boil = vnoise(float3(q.x * 1.1, q.y * 1.2 - time * 0.9, time * 0.7));
+    float near = exp(-max(q.y, 0.0) * 0.45);
+    return (ring * 0.10 + cross_ * 0.05) * (0.25 + near) + boil * 0.34 * near;
+}
+
+// Black, wet and heavy: nearly all of what is seen is the reflected sky and whatever burns nearby.
+float3 inkGloss(VsOut i, float3 N, float thin)
+{
+    float3 V = normalize(uFrame.cameraPos.xyz - i.worldPos);
+    float nv = saturate(dot(N, V));
+    float3 R = reflect(-V, N);
+    float3 env = skyColor(normalize(float3(R.x, abs(R.y) + 0.03, R.z)), 2) * smoothstep(-0.55, 0.35, R.y);
+    float fresnel = 0.045 + 0.75 * pow(1.0 - nv, 4.0);
+    float3 sheen = lerp(float3(0.80, 0.68, 1.15), float3(0.85, 1.0, 1.0), nv); // the bruise-coloured film on it
+    float3 ink = float3(0.0030, 0.0026, 0.0045) + float3(0.010, 0.005, 0.017) * thin;
+    ink += env * sheen * fresnel;
+    float3 Lf = normalize(-uFrame.fillDir.xyz);
+    ink += uFrame.fillColor.rgb * sheen * (pow(saturate(dot(N, normalize(Lf + V))), 70.0) * 0.55);
+    uint2 mask = lightMask(i);
+    for (uint word = 0; word < 2; ++word) {
+        for (uint bits = mask[word]; bits != 0u; bits &= bits - 1u) {
+            PointLight pl = uFrame.pointLights[word * 32u + firstbitlow(bits)];
+            float3 toL = pl.posRadius.xyz - i.worldPos;
+            float d = length(toL);
+            float window = saturate(1.0 - pow(d / pl.posRadius.w, 4.0));
+            float3 H = normalize(toL / max(d, 1e-3) + V);
+            ink += pl.colorIntensity.rgb * (pl.colorIntensity.w * window * window / (d * d + 1.0) * pow(saturate(dot(N, H)), 48.0) * 1.4);
+        }
+    }
+    return ink;
+}
+
+// Vertex colour: r = solid (0 at the sides), g rises to 1 where it lands, b = which surface: the
+// front sheet (0), streams down the cliffs (0.35), the sheet behind (0.5), ink that has crept onto the causeway (1, lying flat).
+float4 shadeInkFall(VsOut i, float alpha)
+{
+    float2 q = i.uv;
+    float time = uFrame.cameraPos.w;
+    float solid = i.color.r;
+    float landing = i.color.g;
+    if (i.color.b > 0.75) {
+        // Seeping back over the stones, toward whoever comes: veins that run together into a pool.
+        float2 w = q + (float2(vnoise(float3(q * 0.9, 2.0)), vnoise(float3(q * 0.9, 8.0))) - 0.5) * 1.5;
+        float vein = min(abs(vnoise(float3(w * 0.75, 21.0)) - 0.5), abs(vnoise(float3(w * 1.7, 33.0)) - 0.5) * 1.5);
+        float breath = 0.05 * sin(time * 0.7 - q.y * 0.9 + vnoise(float3(q * 0.4, 1.0)) * 6.0);
+        float width = 0.30 * landing * landing + 0.045 * landing + breath * landing * 0.4;
+        float cover = smoothstep(width, width * 0.55, vein) * smoothstep(0.0, 0.10, landing) * solid;
+        float edge = smoothstep(width * 0.3, width, vein); // it stands proud of the stone, rounded at the rim
+        float3 N = normalize(float3((vnoise(float3(q * 3.1, time * 0.12)) - 0.5) * 0.10, 1.0, (vnoise(float3(q * 3.1 + 9.0, time * 0.12)) - 0.5) * 0.10 + edge * 0.18));
+        return float4(inkGloss(i, N, edge), alpha * cover);
+    }
+    float e = clamp(length(uFrame.cameraPos.xyz - i.worldPos) * 0.0022, 0.02, 0.12);
+    if (i.normal.y > 0.7) {
+        float h = inkSwell(q, time);
+        float2 slope = float2(inkSwell(q + float2(e, 0.0), time) - h, inkSwell(q + float2(0.0, e), time) - h) / e;
+        float3 N = normalize(float3(-slope.x, 1.0, -slope.y));
+        float3 ink = inkGloss(i, N, landing * 0.6);
+        // Drawn-out films of scum turning on it, not froth.
+        float film = 1.0 - abs(fbm(float3(q.x * 0.55 + h * 1.6, q.y * 0.7 - time * 0.24, time * 0.05), 3) * 2.0 - 1.0);
+        ink += uFrame.fogColor.rgb * float3(0.16, 0.13, 0.20) * pow(film, 12.0) * landing;
+        return float4(ink, alpha * solid * smoothstep(0.0, 0.45, landing));
+    }
+    bool behind = i.color.b > 0.25;
+    float h = inkSheet(q, time);
+    float hx = inkSheet(q + float2(e, 0.0), time);
+    float hy = inkSheet(q + float2(0.0, e), time);
+    // It thins as it falls and tears between the ropes; the sheet behind it stays whole.
+    float tear = lerp(-0.1, behind ? 0.24 : 0.39, smoothstep(0.8, 8.0, q.y)) + (1.0 - solid) * 0.55;
+    tear -= landing * 0.05;
+    float cover = smoothstep(tear, tear + 0.035, h);
+    float rim = 1.0 - smoothstep(tear, tear + 0.14, h); // surface tension rounds the torn edge
+    float3 Ng = normalize(float3(i.normal.x, 0.0, max(abs(i.normal.z), 0.2)));
+    float depth = 1.15 + 0.9 * rim;
+    float3 N = normalize(Ng + float3(-(hx - h), (hy - h), 0.0) * (depth / e));
+    float3 ink = inkGloss(i, N, saturate(rim + 0.25));
+    ink *= behind && i.color.b > 0.4 ? 0.45 : 1.0;
+    return float4(ink, alpha * cover);
+}
+
 float mistShape(float2 uv, float seed, float t)
 {
     float2 c = (uv - 0.5) * 2.0;
@@ -654,34 +770,9 @@ float4 fragmentMain(VsOut i) : SV_Target
         return float4(lerp(molten, mistColor(i.worldPos, fog), fog), 1.0);
     }
     if ((mapFlags & 256u) != 0u) {
-        // Falling ink: strands of different speeds, each a ridge that catches the sky. The vertex
-        // colour's green rises to 1 where it lands on Inkin.
-        float2 q = i.uv;
-        float landing = i.color.g;
-        if (i.normal.y > 0.7) {
-            // Inkin churning there (uv.y = metres out from the curtain): froth torn into streaks and
-            // rings, thinning as it runs outward.
-            float wide = fbm(float3(q.x * 0.8, q.y * 0.9 - time * 0.85, time * 0.22), 4);
-            float fine = fbm(float3(q.x * 2.9 + 7.0, q.y * 3.2 - time * 1.9, time * 0.5), 3);
-            float ring = 0.5 + 0.5 * sin(q.y * 4.2 - time * 4.0 + wide * 9.0);
-            float froth = smoothstep(0.66 - 0.30 * landing, 0.86 - 0.24 * landing, wide * 0.5 + fine * 0.4 + ring * 0.16);
-            float3 churn = lerp(float3(0.004, 0.005, 0.007), uFrame.fogColor.rgb * 0.95, froth * 0.75);
-            float cover = i.color.r * saturate(landing * 1.8) * max(froth, smoothstep(0.7, 1.0, landing) * 0.85);
-            return float4(lerp(churn, mistColor(i.worldPos, fog), fog), albedo.a * cover);
-        }
-        float s1 = fbm(float3(q.x * 2.6, q.y * 0.16 - time * 0.55, 1.0), 4);
-        float s2 = fbm(float3(q.x * 7.5 + 9.0, q.y * 0.3 - time * 1.05, 5.0), 3);
-        float strand = s1 * 0.6 + s2 * 0.4;
-        float ridge = pow(saturate(1.0 - abs(strand - 0.5) * 5.5), 3.0);
-        float3 ink = lerp(float3(0.004, 0.005, 0.007), uFrame.fogColor.rgb * 0.85, ridge * 0.55);
-        float3 Vf = normalize(uFrame.cameraPos.xyz - i.worldPos);
-        ink += uFrame.fogColor.rgb * 0.5 * pow(1.0 - saturate(abs(dot(normalize(i.normal), Vf))), 3.0);
-        // It breaks up as it strikes: torn edges, and pale froth thrown up through it.
-        float torn = fbm(float3(q.x * 3.3, q.y * 1.4 - time * 2.6, time * 0.8 + 3.0), 3);
-        float froth = landing * landing * smoothstep(0.38, 0.72, torn + 0.18 * landing);
-        ink = lerp(ink, uFrame.fogColor.rgb * 0.95, froth * 0.7);
-        float alpha = albedo.a * smoothstep(0.16, 0.4, strand + i.color.r * 0.75 - 0.35) * lerp(1.0, smoothstep(0.2, 0.5, torn), landing * landing * 0.6);
-        return float4(lerp(ink, mistColor(i.worldPos, fog), fog), alpha);
+        float4 ink = shadeInkFall(i, albedo.a);
+        // The mist takes less of it than of anything else: it stays the darkest thing in sight.
+        return float4(lerp(ink.rgb, mistColor(i.worldPos, fog), fog * 0.6), ink.a);
     }
     bool water = (mapFlags & 4u) != 0u;
     if (water) {

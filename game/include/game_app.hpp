@@ -624,6 +624,7 @@ private:
     std::vector<DevAbilityUse> devAbilityPlan_; ///< `--autoability` (dev): scripted ability checks.
     float devPlayTime_ = 0.0f;
     float devSteer_ = 0.0f; ///< -1 / +1: the scripted dash steers as if A / D were held.
+    float viewZ_ = 0.0f;         ///< How far along the way out he is this frame.
     std::vector<float> devView_;  ///< `--cam` in play: x, y, z, yaw, pitch.
     std::vector<float> devOrbit_; ///< `--orbit`: yaw offset, pitch, distance, height.
     float devWalkTimer_ = 0.0f; ///< `walk` / `walkturn` items: seconds of scripted walking left.

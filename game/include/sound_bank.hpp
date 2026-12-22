@@ -66,6 +66,7 @@ enum class Loop : std::uint8_t {
     ArenaAmbience,
     Brazier,
     InkPool,
+    InkFall,
     UltBurn,
     MenuMusic,
     ArenaMusic,

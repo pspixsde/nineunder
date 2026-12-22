@@ -20,7 +20,7 @@ inline constexpr float kMapSoftSprite = 16.0f; ///< Round, soft edged (embers, a
 inline constexpr float kMapFlame = 32.0f;      ///< Animated flame, base at v = 1.
 inline constexpr float kMapMist = 64.0f;       ///< Drifting mist wisp; fades near the camera.
 inline constexpr float kMapSky = 128.0f;       ///< Unfogged cloud dome (draw it around the camera).
-inline constexpr float kMapInkFall = 256.0f;   ///< Falling ink: dark strands streaming down (uv in metres).
+inline constexpr float kMapInkFall = 256.0f;   ///< Falling ink and where it lands (uv in metres; see shadeInkFall).
 /// Rock plates over a molten core (Scoriath): lit like kMapSurface; the emissive map's red holds
 /// lava heat, and the vertex colour says plate edge (r), cloth / core (g) and crack wall (b).
 inline constexpr float kMapMolten = 512.0f;

@@ -806,6 +806,11 @@ std::vector<nu::Vec4> buildExitPath(SceneBuilder& out, const EnvArt& art, const 
                    range(id, 450, 0.9f, 2.3f), nu::Vec3{0.6f}, 0.7f, 0.8f);
         }
     }
+    for (int r = 0; r < 6; ++r) { // the ends of the lip, where the sheet comes out from between the cliffs
+        const float side = r % 2 == 0 ? 1.0f : -1.0f;
+        rockAt(out, art, "rock", 6, 9220 + r, {side * (4.5f + 0.8f * static_cast<float>(r / 2)), 8.9f - 0.55f * static_cast<float>(r / 2), island.fallZ - 0.75f + 0.3f * static_cast<float>(r / 2)},
+               3.0f + 0.25f * static_cast<float>(r % 3), nu::Vec3{0.72f}, 0.45f);
+    }
     for (int r = 0; r < 8; ++r) { // the lip above, far enough back that the fall hangs clear
         const int id = 9200 + r;
         rockAt(out, art, "rock", 6, id, {-4.9f + 1.4f * static_cast<float>(r), 7.6f + range(id, 451, -0.3f, 0.6f), island.fallZ - 2.15f}, range(id, 452, 3.6f, 5.2f), nu::Vec3{0.75f}, 0.4f);
@@ -843,7 +848,7 @@ constexpr float kFallHalfWidth = 5.6f;
 
 void buildInkFall(MeshBuilder& out) {
     constexpr int kAcross = 28;
-    constexpr int kDown = 20;
+    constexpr int kDown = 24;
     constexpr float kLip = 8.6f;
     for (int layer = 0; layer < 2; ++layer) {
         const float half = kFallHalfWidth - 0.7f * static_cast<float>(layer);
@@ -851,11 +856,15 @@ void buildInkFall(MeshBuilder& out) {
         const auto landing = [&](float y) { return smooth(1.9f, 0.0f, y - kInkWaterLevel); };
         const auto at = [&](int i, int j) {
             const float u = static_cast<float>(i) / kAcross;
-            const float y = heightAt(j);
-            const float over = std::max(0.0f, 1.0f - (kLip - y) / 5.6f);
+            const float side = std::abs(u * 2.0f - 1.0f);
+            // The lip sags toward the sides, and the sheet comes out from under its rocks.
+            const float drop = 1.5f * smooth(0.55f, 1.0f, side) + 0.25f * std::sin(u * 23.0f);
+            const float y = heightAt(j) - drop * (1.0f - static_cast<float>(j) / kDown);
+            const float over = std::max(0.0f, 1.0f - (heightAt(0) - heightAt(j)) / 4.2f);
             const float land = landing(y);
             // It pours forward over the lip and kicks out where it strikes.
-            return nu::Vec3{(u * 2.0f - 1.0f) * half * (1.0f + 0.05f * land), y, fallBow(u, layer) - 1.2f * over * over + 0.4f * land * land * land};
+            return nu::Vec3{(u * 2.0f - 1.0f) * half * (1.0f + 0.05f * land - 0.07f * over), y,
+                            fallBow(u, layer) * (1.0f - over) - 1.7f * over * over + 0.4f * land * land * land};
         };
         for (int j = 0; j < kDown; ++j) {
             for (int i = 0; i < kAcross; ++i) {
@@ -867,9 +876,126 @@ void buildInkFall(MeshBuilder& out) {
                     const float u = static_cast<float>(ii[k]) / kAcross;
                     const nu::Vec3 p = out.verts[base + k].position;
                     const float solid = smooth(0.0f, 0.16f, std::min(u, 1.0f - u)); // ragged at the sides
-                    out.verts[base + k].uv = {p.x * out.unit + 13.0f * static_cast<float>(layer), -p.y * out.unit};
-                    out.verts[base + k].color = {solid, landing(heightAt(jj[k])), 0.0f, 1.0f};
+                    out.verts[base + k].uv = nu::Vec2{p.x + 13.0f * static_cast<float>(layer), kLip - p.y} * out.unit;
+                    out.verts[base + k].color = {solid, landing(heightAt(jj[k])), 0.5f * static_cast<float>(layer), 1.0f};
                 }
+            }
+        }
+    }
+}
+
+void buildInkStreams(MeshBuilder& out, const MeshBuilder& rock, float fallZ) {
+    // How far forward the cliffs stand, looked at from the causeway: the nearest rock in each cell.
+    constexpr float kCell = 0.15f;
+    constexpr float kHalf = 16.0f;
+    constexpr float kTop = 9.0f;
+    constexpr int kCols = static_cast<int>(2.0f * kHalf / kCell);
+    constexpr int kRows = static_cast<int>((kTop - kInkWaterLevel) / kCell) + 1;
+    constexpr float kNone = -100.0f;
+    std::vector<float> front(static_cast<size_t>(kCols * kRows), kNone);
+    for (size_t k = 0; k + 2 < rock.indices.size(); k += 3) {
+        const nu::Vec3 a = rock.verts[rock.indices[k]].position;
+        const nu::Vec3 b = rock.verts[rock.indices[k + 1]].position;
+        const nu::Vec3 c = rock.verts[rock.indices[k + 2]].position;
+        if (std::min({a.z, b.z, c.z}) > fallZ + 4.0f || std::max({a.z, b.z, c.z}) < fallZ - 6.0f) {
+            continue; // the crags along the causeway
+        }
+        const float area = (b.x - a.x) * (c.y - a.y) - (c.x - a.x) * (b.y - a.y);
+        if (std::abs(area) < 1.0e-6f) {
+            continue;
+        }
+        const auto col = [&](float x) { return static_cast<int>(std::floor((x + kHalf) / kCell)); };
+        const auto row = [&](float y) { return static_cast<int>(std::floor((kTop - y) / kCell)); };
+        for (int r = std::max(0, row(std::max({a.y, b.y, c.y}))); r <= std::min(kRows - 1, row(std::min({a.y, b.y, c.y}))); ++r) {
+            for (int q = std::max(0, col(std::min({a.x, b.x, c.x}))); q <= std::min(kCols - 1, col(std::max({a.x, b.x, c.x}))); ++q) {
+                const float x = (static_cast<float>(q) + 0.5f) * kCell - kHalf;
+                const float y = kTop - (static_cast<float>(r) + 0.5f) * kCell;
+                const float v = ((x - a.x) * (c.y - a.y) - (c.x - a.x) * (y - a.y)) / area;
+                const float w = ((b.x - a.x) * (y - a.y) - (x - a.x) * (b.y - a.y)) / area;
+                if (v >= -0.05f && w >= -0.05f && v + w <= 1.05f) {
+                    float& z = front[static_cast<size_t>(r * kCols + q)];
+                    z = std::max(z, a.z + v * (b.z - a.z) + w * (c.z - a.z));
+                }
+            }
+        }
+    }
+    struct Stream {
+        float x, top, half;
+    };
+    constexpr Stream kStreams[] = {{-7.6f, 6.3f, 0.75f}, {-9.9f, 4.6f, 0.45f}, {-12.6f, 5.6f, 0.95f}, {7.3f, 5.2f, 0.5f}, {8.9f, 6.6f, 0.85f}, {11.9f, 4.4f, 0.6f}, {14.0f, 5.8f, 0.8f}};
+    constexpr int kAcross = 6;
+    int seed = 0;
+    for (const Stream& s : kStreams) {
+        ++seed;
+        const int first = static_cast<int>((kTop - s.top) / kCell);
+        std::vector<nu::Vec3> grid;
+        std::vector<float> z(kAcross + 1, kNone);
+        float middle = s.x;
+        for (int r = first; r < kRows; ++r) {
+            const float y = std::max(kTop - static_cast<float>(r) * kCell, kInkWaterLevel - 0.03f);
+            const float fallen = s.top - y;
+            middle = s.x + 0.35f * std::sin(fallen * 0.8f + static_cast<float>(seed) * 2.1f);
+            const float half = s.half * (0.55f + 0.45f * smooth(0.0f, 2.0f, fallen));
+            for (int i = 0; i <= kAcross; ++i) {
+                const float x = middle + half * (2.0f * static_cast<float>(i) / kAcross - 1.0f);
+                const int q = std::clamp(static_cast<int>((x + kHalf) / kCell), 1, kCols - 2);
+                float rockZ = kNone;
+                for (int dq = -1; dq <= 1; ++dq) {
+                    rockZ = std::max(rockZ, front[static_cast<size_t>(r * kCols + q + dq)]);
+                }
+                // Down the face where there is one, straight down where it falls away.
+                float& at = z[static_cast<size_t>(i)];
+                at = std::max(at, rockZ + 0.05f);
+            }
+            for (int i = 1; i < kAcross; ++i) { // a skin across the cracks, not a ribbon folded into them
+                const auto k = static_cast<size_t>(i);
+                z[k] = std::max(z[k], 0.5f * (z[k - 1] + z[k + 1]));
+            }
+            for (int i = 0; i <= kAcross; ++i) {
+                grid.push_back({middle + half * (2.0f * static_cast<float>(i) / kAcross - 1.0f), y, z[static_cast<size_t>(i)] - fallZ});
+            }
+        }
+        const int rows = static_cast<int>(grid.size()) / (kAcross + 1);
+        for (int r = 0; r + 1 < rows; ++r) {
+            for (int i = 0; i < kAcross; ++i) {
+                const nu::Vec3 p[4] = {grid[static_cast<size_t>((r + 1) * (kAcross + 1) + i)], grid[static_cast<size_t>((r + 1) * (kAcross + 1) + i + 1)],
+                                       grid[static_cast<size_t>(r * (kAcross + 1) + i + 1)], grid[static_cast<size_t>(r * (kAcross + 1) + i)]};
+                if (std::min({p[0].z, p[1].z, p[2].z, p[3].z}) < -20.0f) {
+                    continue; // no rock up here yet: it starts lower
+                }
+                const size_t base = out.verts.size();
+                out.quad(p[0], p[1], p[2], p[3], nu::Vec3{1.0f});
+                const int ii[4] = {i, i + 1, i + 1, i};
+                for (size_t k = 0; k < 4; ++k) {
+                    const float u = static_cast<float>(ii[k]) / kAcross;
+                    const float fallen = s.top - p[k].y;
+                    out.verts[base + k].uv = nu::Vec2{p[k].x + 31.0f * static_cast<float>(seed), fallen + 1.0f} * out.unit;
+                    out.verts[base + k].color = {smooth(0.0f, 0.35f, std::min(u, 1.0f - u)) * smooth(0.0f, 0.9f, fallen), smooth(0.8f, 0.0f, p[k].y - kInkWaterLevel), 0.35f, 1.0f};
+                }
+            }
+        }
+    }
+}
+
+void buildInkSeep(MeshBuilder& out, const IslandShape& island) {
+    const float half = island.pathMax.x + 0.15f;
+    const float zEnd = island.pathMin.y - 0.7f;
+    constexpr float kReach = 8.5f;
+    constexpr int kRows = 24;
+    constexpr int kCols = 6;
+    for (int r = 0; r < kRows; ++r) {
+        for (int c = 0; c < kCols; ++c) {
+            const auto at = [&](int i, int j) {
+                return nu::Vec3{half * (2.0f * static_cast<float>(i) / kCols - 1.0f), 0.022f, zEnd + kReach * static_cast<float>(j) / kRows};
+            };
+            const size_t base = out.verts.size();
+            out.quad(at(c, r + 1), at(c + 1, r + 1), at(c + 1, r), at(c, r), nu::Vec3{1.0f});
+            for (size_t k = 0; k < 4; ++k) {
+                nu::Vertex& v = out.verts[base + k];
+                const float back = v.position.z - zEnd;
+                v.uv = nu::Vec2{v.position.x, back} * out.unit;
+                v.normal = {0.0f, 1.0f, 0.0f};
+                v.color = {smooth(half, half - 0.25f, std::abs(v.position.x)), 1.0f - back / kReach, 1.0f, 1.0f};
             }
         }
     }

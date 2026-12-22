@@ -89,6 +89,7 @@ constexpr std::array<LoopDef, static_cast<size_t>(Loop::Count)> kLoopDefs{{
     {"amb", "amb_arena", 0.60f, nu::AudioBus::Ambience, 0.0f, 0.0f, false},
     {"amb", "loop_brazier", 0.55f, nu::AudioBus::Ambience, 1.5f, 12.0f, true},
     {"amb", "loop_ink_pool", 0.50f, nu::AudioBus::Ambience, 1.5f, 10.0f, true},
+    {"amb", "loop_ink_fall", 0.90f, nu::AudioBus::Ambience, 6.0f, 38.0f, true},
     {"sfx", "loop_ult", 0.60f, nu::AudioBus::Sfx, 0.0f, 0.0f, true},
     {"music", "music_menu", 0.70f, nu::AudioBus::Music, 0.0f, 0.0f, false},
     {"music", "music_arena", 0.50f, nu::AudioBus::Music, 0.0f, 0.0f, false},

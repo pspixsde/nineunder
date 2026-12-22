@@ -32,9 +32,13 @@ The world resembles **medieval times** in broad strokes, but sits on its **own m
 
 **The Dread Pit** is this setting’s answer to **hell or purgatory**: a prison of suffering and broken minds.
 
-When **mortals** arrive there, they are **bound to torture** until their punishment is complete. There is **no eternal heaven** and no higher afterlife waiting at the end: a soul that has finished its punishment simply **ceases to exist**. Until then, the Dread Pit keeps the souls of the arrived intact so that torture may continue.
+When **mortals** arrive there, they are **bound to torture** until their punishment is complete. There is **no eternal heaven** and no higher afterlife waiting at the end: a soul that has finished its punishment simply **ceases to exist**. Until then, the Dread Pit sustains the souls of the arrived so that torture may continue.
 
 The Pit has **many dwellers** and is said to contain **nine circles** (structure and geography to be expanded later).
+
+It is **not built around any single religion**, and it is **not a well-oiled machine**. No higher council audits the arenas, and nobody checks whether they do their work.
+
+**The sustaining aura** — Every arena radiates an aura that keeps a soul from dying of old age or fading away after a few decades, so that it endures its whole sentence. It is a forced, **imperfect immortality**, and its energy is **not infinite**. When a punishment stretches on for centuries, the soul passes what the aura can cleanly sustain. It does not fade. It **corrupts and collapses inward**, overwriting and compressing itself until nothing coherent remains. That is how an **Imp** is made (see *Enemy types*).
 
 ### Souls and the Ferryman
 
@@ -52,11 +56,17 @@ The Dread Pit is currently conceived as **nine arenas**. Details are still in pr
 
 **Atmosphere & geography** — The first arena exists in a state of permanent, stagnant dawn. The sky is perpetually caught in the moment just before sunrise — slightly brighter than pitch black, but the sun never ascends. The entire arena is a massive, isolated island-platform enveloped in dense mist and bordered by **Ink**.
 
-**A threshold** — Arena I is a **limbo**, neither fully here nor there: the place where souls are sorted (see *Souls and the Ferryman*). Very few of them stay for long.
+**A threshold** — Arena I is where souls are sorted (see *Souls and the Ferryman*). It is no resting place for the virtuous; it is a **catch-all** that holds **whatever the sorting cannot process or send elsewhere**. Very few ordinary souls are found there.
+
+**The Wardens** — Wardens were meant to **oversee the threshold** and make sure fresh souls were properly routed and processed. They have grown **lazy, corrupt and indifferent**, and barely do their work. That is why almost no ordinary souls are left in Arena I:
+
+- Some slip through the cracks and are **tossed into random deeper arenas** too early.
+- Some wander off, or are **eaten by roaming Hellhounds**.
+- Some are simply **forgotten**, and stay for centuries until the aura compresses them into **Imps**.
 
 One side of the platform forms a distinct shore against the river **Inkin** (also known as **Sinner Man's River**): a vast body of **Ink** so wide that the opposite bank is entirely invisible. Even the most hardened, ancient denizens of the Pit feel an absolute, paralyzing terror at the thought of entering it.
 
-On the **opposite side** of the floating arena lies **Sun-Glint Vale**. It is a green, beautiful valley with fresh grass and a bright sky — separated from the main arena by a thick, layered wall of cobblestone, brick, and something that resembles bone. Small openings in the wall are barred like windows; through them the vale seems as distant as a dream, yet enough of its beauty shows through. In the middle of the wall stands a great closed **gate** that no one can walk through. *(TBD: why sorted souls are drawn through the gates while Scoriath has to have one opened.)* The far end of the valley is not visible; it is the closest thing to heaven that residents of the Pit can ever see.
+On the **opposite side** of the floating arena lies **Sun-Glint Vale**. It is a green, beautiful valley with fresh grass and a bright sky — separated from the main arena by a thick, layered wall of cobblestone, brick, and something that resembles bone. Small openings in the wall are barred like windows; through them the vale seems as distant as a dream, yet enough of its beauty shows through. In the middle of the wall stands a great closed **gate** that no one can walk through. It is built to keep **every inmate of Arena I sealed inside**, and it is far too strong to smash. The far end of the valley is not visible; it is the closest thing to heaven that residents of the Pit can ever see.
 
 Rumors and half-seen visions suggest **unbaptized infants drifting overhead** (TBD: whether this is literal, symbolic, or both).
 
@@ -68,7 +78,7 @@ This is the game’s **start location**: relatively small, suited to onboarding 
 
 In the Pit, he is real and present, and his reputation is contradictory. The protagonist does not know whether he serves the Pit, governs part of it, or suffers under it like everyone else. They only know one thing with certainty: **something is wrong about their arrival**, and Vareth is tied to it. *(Parked on purpose: his true motive and role, whether servant, willing participant or something else, belong to the wider story.)*
 
-When the arena is **cleared of all its enemies**, Vareth opens the gate. To Scoriath he says only: *“Go on, exile. I counted every one.”* He counts the Imps the way he once counted the centuries Scoriath spent in the river. Crossing it, the vale dissolves like a mirage into an empty continuation of the arena’s ground — a narrow path that leads to what seems like a cliff. **Ink** pours down from within the ground like a waterfall, as vast and dreadful as Inkin itself. The protagonist must endure the liquid, fight the fear, and pass through it to reach the next arena: weakened, but alive.
+When the arena is **cleared of all its enemies**, Vareth opens the gate. *(Open on purpose: how he does it, and why the arena has to be cleared first.)* To Scoriath he says only: *“Go on, exile. I counted every one.”* He counts the Imps the way he once counted the centuries Scoriath spent in the river. Crossing it, the vale dissolves like a mirage into an empty continuation of the arena’s ground — a narrow path that leads to what seems like a cliff. **Ink** pours down from within the ground like a waterfall, as vast and dreadful as Inkin itself. The protagonist must endure the liquid, fight the fear, and pass through it to reach the next arena: weakened, but alive.
 
 #### 2. Arena II — Obsession and Madness
 
@@ -80,7 +90,7 @@ Visual tone: mostly dark, with muted palettes and sickly organic textures — br
 
 #### 4. Arena IV — (name TBD)
 
-Scoriath's old arena, and the one that banished him. Its **ruler** (name TBD) judged him too destructive for the arena to function, and sentenced him to drift in Inkin forever. Arena IV is where his revenge is aimed. *(Atmosphere, rules and the ruler: to expand.)*
+Scoriath's old arena, and the one that banished him. Its **ruler** (name TBD) judged him too destructive for the arena to function, and had him cast into Inkin to die. Arena IV is where his revenge is aimed. *(Atmosphere, rules and the ruler: to expand.)*
 
 #### 7. Arena VII — (name TBD)
 
@@ -120,17 +130,17 @@ He **collapsed** over their bodies and **died**.
 
 ### Scoriath — the Exile of the Fourth
 
-**Summary** — Scoriath was **never human**. He was a **high-ranking member of Arena IV**, until his **madness** and his **uncontrollable drive to destroy** began to break the arena's own workings. Its ruler banished him, and not to some lesser arena: into **Inkin itself**, to drift forever, **weakened, trapped and in pain**. Over **centuries** he **melted and tore himself apart** to get out. He finally woke on the **shore of Arena I** with only a **fraction** of his old power. Not for long.
+**Summary** — Scoriath was **never human**. He was a **high-ranking member of Arena IV**, until his **madness** and his **uncontrollable drive to destroy** began to break the arena's own workings. Its ruler banished him, and not to some lesser arena: into **Inkin itself**, to die there, **weakened, trapped and in pain**. Over **centuries** he **melted and tore himself apart** to get out. He finally woke on the **shore of Arena I** with only a **fraction** of his old power. Not for long.
 
 **Backstory**
 
 In **Arena IV** Scoriath stood near the top. What he was there (keeper, torturer, general) is for the arena's own chapter to tell. What the Pit remembers is that he was **too much**: he did not torment the damned so much as **unmake** them, and everything around them. Walls, wardens and the arena's own order went down with them. A place built to keep suffering going **cannot afford** a thing that ends it.
 
-So the **ruler of Arena IV** chose his punishment with care. Sending a soul *onward* through the Pit is easy. Every fresh soul that crosses **Inkin** is drawn from Arena I to wherever its sin belongs; the Pit itself sees to that. **The river is the only real obstacle.** So the ruler put Scoriath **in the river**: not across it, not under it, but adrift in it, forever. Inkin saps strength and fills the mind with dread. A lesser being would have dissolved. Scoriath **floated**: **weakened**, **trapped**, **in pain**, unable to reach either bank.
+So the **ruler of Arena IV** chose his punishment with care. Sending a soul *onward* through the Pit is easy. Every fresh soul that crosses **Inkin** is drawn from Arena I to wherever its sin belongs; the Pit itself sees to that. **The river is the only real obstacle.** So the ruler put Scoriath **in the river**: not across it, not under it, but adrift in it, left to die. Inkin drains all strength and fills the mind with dread. An ordinary mortal caught in it could not move a single muscle, only suffer. A lesser being would have dissolved. Scoriath **floated**: **weakened**, **trapped**, **in pain**, unable to reach either bank.
 
 He did not dissolve. He **raged**. His fury ran so hot that he **began to melt**, his own body burning away and **tearing itself apart** to slip the river's hold. For **centuries** he burned himself down, piece by piece, while the Ferryman's boat passed him by on its crossings.
 
-**After** — One stagnant dawn, he **woke on the shore of Arena I**. He was **permanently weakened**, a fraction of what he was, a body of **cooling slag** held together by the fire still running in its cracks. But he was **out**. The game begins there: he grows stronger **arena by arena**, reaches **Arena IV** for his **revenge**, then keeps going through the Pit on a drive that is **reignited** and far more deadly and destructive than it ever was.
+**After** — One stagnant dawn, he **woke on the shore of Arena I**. He was **permanently weakened**, a fraction of what he was, a body of **cooling slag** held together by the fire still running in its cracks. But he was **out**, against all odds, carried by frenzy, madness and a craving for revenge. He is now **completely unhinged**: he wants to force his way back into his arena, grow stronger and **dominate everything in his path**. The first thing in his way is the gate of Arena I, which he cannot break; Vareth opens it for him. The game begins there: he grows stronger **arena by arena**, reaches **Arena IV** for his **revenge**, then keeps going through the Pit on a drive that is **reignited** and far more deadly and destructive than it ever was.
 
 **How he fights** — Everything he has is something the river did not take:
 
@@ -147,6 +157,14 @@ He did not dissolve. He **raged**. His fury ran so hot that he **began to melt**
 
 ## Bosses
 
+### The Unbound Warden — mini-boss of Arena I
+
+One of the Wardens who were meant to oversee the threshold (see *Arena I*). He cares nothing for the rules and nothing for the inmates. He does care about his **turf and his comfort**. To him, Scoriath is an **intruder**: a raging, molten **impostor** who crawled out of the river and is wrecking his quiet little corner of hell. That is reason enough to wake up and try to cave his skull in.
+
+**Look** *(rough design)* — A huge, heavy-bellied figure in **rusted, spiked plate**, wrapped in **chains**. A riveted hood of a helmet hides his face, except for dark eye holes and a **rotten, gaping mouth**. A ring of **large keys** hangs at his belt over torn cloth. One hand drags a long polearm with a barbed, crescent-shaped blade; the other carries a **caged lantern** burning orange.
+
+*(TBD: what the Wardens are, and what "Unbound" refers to.)*
+
 ### The Crafter of Arena VII *(working title, name TBD)*
 
 One of the major bosses: a massive, grotesque abomination, a **patchwork of flesh, blood, bile and protruding bone**. Limbs and hands sprout from him in numbers, holding **knives, scissors and scraps of fabric**. He is a **twisted crafter**, a mad scientist at work in his laboratory in Arena VII, and the Dread Pit's monstrous abominations are **his creations**.
@@ -161,7 +179,7 @@ He does not command them, and they share no hive mind. He **builds them and sets
 
 ## Enemy types
 
-- **Imp** — The oldest and weakest residents of the Dread Pit. Once ordinary mortal souls, they have been tortured and corrupted for so many eons that absolutely nothing human remains. Their inner anatomy is completely ruined; despite the Pit’s unnatural power to preserve a soul’s shape for continuous torment, their entrails have dissolved into a black, abstract sludge resembling rotten blood. Their mental state is completely severed — so warped that they can no longer comprehend the purpose or consequence of their existence. Now reduced to mindless bottom-feeders, they aimlessly roam the wastes, violently vomiting their corrosive insides at any passersby.
+- **Imp** — The weakest residents of the Dread Pit, and among its oldest. Each was once an **ordinary mortal soul** whose punishment outlasted what the **sustaining aura** could hold together (see *The Dread Pit*), and it collapsed in on itself over centuries until nothing human remained. The Imps of Arena I are the souls its Wardens forgot. Their inner anatomy is ruined: their entrails have dissolved into a black, abstract **sludge** resembling rotten blood, and they spit it up at any passerby. Their perception is **dimmer than that of bacteria**. They have no memory, no awareness and no idea what is happening to them. They simply **wander**.
 - **Hellhound** — Not a damned soul. A **soulless, cursed beast**, built by the **Crafter of Arena VII** (see *Bosses*), who turns them out compulsively and sends them off. Nobody commands them. With no soul there is nothing for the Pit to sort, so no circle holds them, and they have **spread through nearly every arena** of the Dread Pit. They are little more than charred hide, rib and appetite, with a dull ember smouldering under the skin. They circle, they wait for the moment their quarry stops moving, and then they leap. *(Parked: which arenas have none.)*
 
 ---

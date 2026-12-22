@@ -193,7 +193,8 @@ float fogFactor(float3 worldPos)
         float integral = abs(rdY) > 1e-4 ? (1.0 - exp(-falloff * rdY * dist)) / (falloff * rdY) : dist;
         optical += base * integral;
     }
-    return min(1.0 - exp(-optical), uFrame.fogParams.w);
+    float fog = min(1.0 - exp(-optical), uFrame.fogParams.w);
+    return lerp(fog, 1.0, smoothstep(130.0, 230.0, dist)); // gone before the sky dome (240 m) cuts it off
 }
 
 // Ripple normal for still water: a few drifting cosine waves in world space (y up).
@@ -266,7 +267,7 @@ float3 skyColor(float3 d, int octaves)
     float3 fog = uFrame.fogColor.rgb;
     float3 sky = lerp(fog, fog * float3(0.42, 0.46, 0.52), smoothstep(0.02, 0.6, up));
     float north = saturate(-d.z * 0.75 + 0.25);
-    sky += uFrame.skyGlow.rgb * north * north * exp(-up * 3.2);
+    sky += uFrame.skyGlow.rgb * north * north * exp(-abs(d.y) * 3.2);
     if (up > 0.005 && uFrame.skyGlow.w > 0.0) {
         float t = uFrame.cameraPos.w;
         float2 q = d.xz / (up + 0.16);

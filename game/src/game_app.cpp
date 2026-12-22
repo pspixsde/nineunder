@@ -20,6 +20,7 @@
 #include <imgui_internal.h> // ImGui::GetHoveredID (menu hover sound)
 
 #include <algorithm>
+#include <chrono>
 #include <cctype>
 #include <cmath>
 #include <cstdio>
@@ -290,10 +291,13 @@ void GameApp::snapMapToTerrain() {
 void GameApp::rebuildTerrainVisuals() {
     terrain_.build(arenaMap_);
     snapMapToTerrain();
+    const auto started = std::chrono::steady_clock::now();
     renderer().waitIdle(); // the old meshes may still be in flight
     terrainMeshes_.destroy(renderer().meshes());
     ground_ = buildArenaGround(renderer().meshes(), terrainMeshes_, envArt_, arena_.island, terrain_,
                                nu::Vec2{arenaMap_.spawnPoint.x, arenaMap_.spawnPoint.z});
+    NU_GAME_INFO("Ground rebuilt in {} ms", std::chrono::duration_cast<std::chrono::milliseconds>(
+                                                std::chrono::steady_clock::now() - started).count());
 }
 
 void GameApp::rebuildWorld() {
@@ -334,6 +338,14 @@ void GameApp::rebuildMapCollisions() {
             const float top = c.center.y + c.halfExtents.y;
             obstacles_.push_back({{c.center.x, c.center.z}, std::max(c.halfExtents.x, c.halfExtents.z) * 0.95f, bottom, top});
             navObstacles_.push_back({{c.center.x, c.center.z}, {c.halfExtents.x, c.halfExtents.z}, c.yaw, bottom, top});
+        }
+        if (obj.kind == MapObjectKind::InkPool) { // low enough to step over, so not a nav obstacle
+            const nu::Mat4 pool = procgen::trs(obj.position, poolCurbYaw(obj), nu::Vec3{1.0f});
+            for (const CurbBlock& block : poolCurbBlocks(obj.radius)) {
+                const nu::Mat4 at = pool * block.at;
+                mapBodies_.push_back(physics().addBox(block.size * 0.5f, nu::Vec3{at[3]}, glm::quat_cast(nu::Mat3{at}), true));
+                physics().setUserData(mapBodies_.back(), surfaceUserData(Surface::Stone));
+            }
         }
     }
 }

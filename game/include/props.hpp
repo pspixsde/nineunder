@@ -48,6 +48,17 @@ void appendPropDraws(const MapObject& obj, const SceneryModels& models, float ti
 /// Collision boxes for a set-dressing object (none for bones).
 void appendPropColliders(const MapObject& obj, std::vector<PropCollider>& out);
 
+/// One block of the stone rim around an ink pool, in the pool's own space.
+struct CurbBlock {
+    nu::Mat4 at{1.0f};
+    nu::Vec3 size{1.0f};
+    int id = 0;
+};
+/// The rim's blocks: drawn and collided from the same list.
+[[nodiscard]] std::vector<CurbBlock> poolCurbBlocks(float radius);
+/// Turns a pool's rim, so two pools of one size don't match.
+[[nodiscard]] float poolCurbYaw(const MapObject& pool);
+
 /// What a prop is made of (iron cages and braziers, stone otherwise); see surface.hpp.
 [[nodiscard]] Surface propSurface(MapObjectKind kind);
 

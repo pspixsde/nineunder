@@ -107,6 +107,31 @@ void appendPropDraws(const MapObject& obj, const SceneryModels& models, float ti
     }
 }
 
+std::vector<CurbBlock> poolCurbBlocks(float radius) {
+    const int key = static_cast<int>(std::lround(radius * 20.0f)); // 5 cm steps, as the meshes are cached
+    const float middle = static_cast<float>(key) / 20.0f + 0.22f;
+    const int count = std::max(10, static_cast<int>(middle * 6.2831853f / 0.9f));
+    const float chord = 2.0f * middle * std::sin(3.14159265f / static_cast<float>(count));
+    std::vector<CurbBlock> out;
+    for (int b = 0; b < count; ++b) {
+        const int id = key * 31 + b;
+        if (procgen::hash01(id, 71) < 0.08f) {
+            continue; // a block has gone
+        }
+        const float a = (static_cast<float>(b) + 0.5f) / static_cast<float>(count) * 6.2831853f;
+        const float height = procgen::range(id, 72, 0.40f, 0.47f); // 0.22-0.3 of it above ground
+        const nu::Mat4 at = procgen::trs({std::cos(a) * middle, height * 0.5f - 0.17f, std::sin(a) * middle},
+                                         -a + procgen::range(id, 73, -0.05f, 0.05f), nu::Vec3{1.0f}) *
+                            glm::rotate(nu::Mat4{1.0f}, procgen::range(id, 74, -0.05f, 0.05f), nu::Vec3{0.0f, 0.0f, 1.0f});
+        out.push_back({at, {0.46f, height, chord * 1.02f}, id});
+    }
+    return out;
+}
+
+float poolCurbYaw(const MapObject& pool) {
+    return procgen::hash01(procgen::seedFrom(pool.position), 70) * 6.2831853f;
+}
+
 void appendPropColliders(const MapObject& obj, std::vector<PropCollider>& out) {
     const float yaw = yawRadians(obj);
     const float s = std::max(0.1f, obj.scale);

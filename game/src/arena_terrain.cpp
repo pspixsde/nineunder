@@ -11,6 +11,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <future>
 #include <string>
 
 namespace nine {
@@ -494,6 +495,15 @@ ArenaGround buildArenaGround(nu::MeshFactory& factory, MeshPool& pool, const Env
     const nu::Vec2 landing = spawnXZ / s;
     const bool withLanding = !query.keepClear(landing, 1.6f) && std::abs(query.height(landing)) < 0.01f;
 
+    // The pieces only read the terrain, so they build beside the dressing (the editor rebuilds live).
+    std::future<SceneBuilder> piecesJob = std::async(std::launch::async, [&] {
+        SceneBuilder out;
+        for (const TerrainPiece& piece : terrain.pieces()) {
+            buildTerrainPiece(out, art, piece, terrain);
+        }
+        return out;
+    });
+
     SceneBuilder dressing(s);
     buildPaving(dressing, islandV1, landing, withLanding, query);
     buildLitter(dressing, art, islandV1, landing, query);
@@ -515,10 +525,7 @@ ArenaGround buildArenaGround(nu::MeshFactory& factory, MeshPool& pool, const Env
     }
 
     // ---- Terrain pieces -----------------------------------------------------------------------
-    SceneBuilder pieces;
-    for (const TerrainPiece& piece : terrain.pieces()) {
-        buildTerrainPiece(pieces, art, piece, terrain);
-    }
+    const SceneBuilder pieces = piecesJob.get();
     terrain.appendColliders(result.colliders);
 
     // ---- GPU meshes and draws -----------------------------------------------------------------

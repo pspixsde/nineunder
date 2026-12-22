@@ -326,25 +326,13 @@ const std::vector<nu::DrawItem>& GameApp::poolCurb(float radius) {
         return it->second;
     }
     SceneBuilder scene;
-    const float middle = static_cast<float>(key) / 20.0f + 0.22f;
-    const int blocks = std::max(10, static_cast<int>(middle * 6.2831853f / 0.9f));
-    for (int b = 0; b < blocks; ++b) {
-        const int id = key * 31 + b;
-        if (procgen::hash01(id, 71) < 0.08f) {
-            continue; // a block has gone
-        }
-        const float a = (static_cast<float>(b) + 0.5f) / static_cast<float>(blocks) * 6.2831853f;
-        const float chord = 2.0f * middle * std::sin(3.14159265f / static_cast<float>(blocks));
-        const float height = procgen::range(id, 72, 0.40f, 0.47f); // 0.22-0.3 of it above ground
-        const nu::Mat4 m = procgen::trs({std::cos(a) * middle, height * 0.5f - 0.17f, std::sin(a) * middle},
-                                        -a + procgen::range(id, 73, -0.05f, 0.05f), nu::Vec3{1.0f}) *
-                           glm::rotate(nu::Mat4{1.0f}, procgen::range(id, 74, -0.05f, 0.05f), nu::Vec3{0.0f, 0.0f, 1.0f});
+    for (const CurbBlock& block : poolCurbBlocks(radius)) {
         BlockStyle style;
-        style.seed = id;
+        style.seed = block.id;
         style.bevel = 0.045f;
         style.jitter = 0.015f;
         style.wet = 0.3f;
-        scene[EnvMat::Limestone].block(m, {0.46f, height, chord * 1.02f}, nu::Vec3{procgen::range(id, 75, 0.7f, 0.95f)}, style);
+        scene[EnvMat::Limestone].block(block.at, block.size, nu::Vec3{procgen::range(block.id, 75, 0.7f, 0.95f)}, style);
     }
     envArt_.upload(renderer().meshes(), scene, curbMeshes_, it->second);
     return it->second;
@@ -364,7 +352,7 @@ void GameApp::drawMapObjects(nu::RenderScene& scene, bool editorView) {
             pool.mesh = &cylinderMesh_;
             pool.transform = glm::translate(nu::Mat4{1.0f}, obj.position + nu::Vec3{0.0f, 0.1f, 0.0f}) *
                              glm::scale(nu::Mat4{1.0f}, nu::Vec3{obj.radius * 2.0f, 0.1f, obj.radius * 2.0f});
-            const nu::Mat4 at = procgen::trs(obj.position, procgen::hash01(procgen::seedFrom(obj.position), 70) * 6.2831853f, nu::Vec3{1.0f});
+            const nu::Mat4 at = procgen::trs(obj.position, poolCurbYaw(obj), nu::Vec3{1.0f});
             for (nu::DrawItem curb : poolCurb(obj.radius)) {
                 curb.transform = at;
                 if (selected) {

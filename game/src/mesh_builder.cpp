@@ -231,7 +231,6 @@ void MeshBuilder::append(const std::vector<nu::Vertex>& v, const std::vector<uin
     const nu::Mat3 tm{m};
     // A scaled copy keeps the texel density of its size: a boulder twice as big shows twice the rock.
     const float grow = glm::length(tm[0]) * unit;
-    verts.reserve(verts.size() + v.size());
     for (nu::Vertex q : v) {
         q.position = nu::Vec3{m * nu::Vec4{q.position, 1.0f}};
         q.normal = glm::normalize(nm * q.normal);
@@ -240,7 +239,6 @@ void MeshBuilder::append(const std::vector<nu::Vertex>& v, const std::vector<uin
         q.color = {nu::Vec3{q.color} * tint, q.color.w * (1.0f - wet)};
         verts.push_back(q);
     }
-    indices.reserve(indices.size() + i.size());
     for (uint32_t k : i) {
         indices.push_back(base + k);
     }

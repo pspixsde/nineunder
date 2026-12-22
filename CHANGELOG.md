@@ -11,7 +11,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **The way out has a floor.** Past the open gate you fell through the ground. The causeway to the
   ink fall is now solid from edge to edge, and walking to its end finishes the arena.
 - Fallen stones you can see now also block you: the loose block of a broken wall, the second drum of a
-  fallen column and the entablature under a broken arch.
+  fallen column and the entablature under a broken arch. The stone rims of the ink pools are solid too:
+  you step up onto them instead of wading through them.
 
 ### Changed
 

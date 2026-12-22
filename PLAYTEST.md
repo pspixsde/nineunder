@@ -416,16 +416,20 @@ None open. Answered 2026-12-14:
   - `dev` build and all 59 test cases pass.
   - A collision probe over the arena: 69,479 samples, no holes, no leaks around the edge.
   - A scripted walk from the gate to the exit along the centre and 2 m to each side. All three finish the arena.
-  - 22 camera views, with no validation errors in the logs. Before / after pairs are in
+    A fourth walk crosses an ink pool: he steps over its rim and does not get stuck.
+  - 24 camera views, with the Vulkan validation layer confirmed active and no errors in the logs. Before / after pairs are in
     `docs/screenshots/arena_i_art/`.
   - Frame rate at 2560x1600, single readings of the on-screen counter: 82–107 at spawn, the columns and the gate;
-    67–107 on the exit path, with one reading of 56. The readings vary a lot between runs.
+    67–107 on the exit path, with one reading of 56; 74 in wave 3 with five enemies up. The readings vary a
+    lot between runs. The new art costs frame rate: the old spawn view showed about 120.
+  - Editor: the live rebuild while dragging a terrain piece takes 50–70 ms, measured outside the editor.
 - **Not yet checked by hand**
   - A full run in play, from spawn through three waves to the exit.
-  - Frame rate during a real fight with a full wave.
+  - Frame rate over a whole fight, not single readings.
+  - Enemies walking over the pool rims: they follow the ground, so their feet pass through the stone.
   - Whether enemies stand out against the more detailed ground, above all the grey Imps.
   - Whether the new colliders catch you or an enemy in a fight.
-  - The map editor's live rebuild while dragging pieces. Only still views of the editor were checked.
+  - How dragging pieces feels in the map editor. Only still views of the editor were checked.
 - **Seen, not changed:** the soft stain behind the banner titles shows faint polygon edges against the sky. It
   belongs to the HUD and was there before.
 

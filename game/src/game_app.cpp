@@ -290,7 +290,6 @@ void GameApp::rebuildTerrainVisuals() {
     terrain_.build(arenaMap_);
     snapMapToTerrain();
     const auto started = std::chrono::steady_clock::now();
-    renderer().waitIdle(); // the old meshes may still be in flight
     terrainMeshes_.destroy(renderer().meshes());
     ground_ = buildArenaGround(renderer().meshes(), terrainMeshes_, envArt_, arena_.island, terrain_,
                                nu::Vec2{arenaMap_.spawnPoint.x, arenaMap_.spawnPoint.z});

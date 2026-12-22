@@ -415,6 +415,9 @@ None open. Answered 2026-12-14:
   skin is unchanged. `creature_surface.py` does the same on the next full rebuild, which has not been run.
 - **Banner and level-up message.** The shadow behind them no longer shows polygon edges.
 - **Build.** Changed character models are now copied into the build every time. Before, the game could run an old one.
+- **Vulkan errors in the terminal** (your note). Menu buttons that rebuild the arena deleted meshes the current frame was
+  still using. Deleted meshes are now kept until no frame needs them. A scripted pass through play, retry, editor, nav overlay
+  and back gave 75 errors before and none after. Not yet clicked through by hand.
 - **Checked by the agent** (scripted runs and still frames, not hands-on play):
   - `dev` build, `nu_tests` and `check.py` on all 17 clips pass. No errors or validation messages in the captured runs.
   - Crosshair clear while standing, firing and in the ultimate, looking level, up and down.

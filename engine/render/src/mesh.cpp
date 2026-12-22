@@ -49,9 +49,9 @@ GpuMesh MeshFactory::createSkinned(const std::vector<Vertex>& vertices, const st
 }
 
 void MeshFactory::destroy(GpuMesh& mesh) {
-    device_->destroyBuffer(mesh.vertexBuffer);
-    device_->destroyBuffer(mesh.indexBuffer);
-    device_->destroyBuffer(mesh.skinBuffer);
+    device_->retireBuffer(mesh.vertexBuffer, framesInFlight_);
+    device_->retireBuffer(mesh.indexBuffer, framesInFlight_);
+    device_->retireBuffer(mesh.skinBuffer, framesInFlight_);
     mesh = {};
 }
 

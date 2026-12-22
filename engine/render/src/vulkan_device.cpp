@@ -138,6 +138,10 @@ void VulkanDevice::shutdown() {
 
     vkDeviceWaitIdle(device_);
 
+    for (RetiredBuffer& retired : retiredBuffers_) {
+        destroyBuffer(retired.buffer);
+    }
+    retiredBuffers_.clear();
     if (immediateFence_) {
         vkDestroyFence(device_, immediateFence_, nullptr);
         immediateFence_ = VK_NULL_HANDLE;
@@ -195,6 +199,23 @@ void VulkanDevice::destroyBuffer(AllocatedBuffer& buffer) {
         vmaDestroyBuffer(allocator_, buffer.buffer, buffer.allocation);
         buffer = {};
     }
+}
+
+void VulkanDevice::retireBuffer(AllocatedBuffer& buffer, int frames) {
+    if (buffer.buffer) {
+        retiredBuffers_.push_back({buffer, frames});
+        buffer = {};
+    }
+}
+
+void VulkanDevice::collectRetiredBuffers() {
+    std::erase_if(retiredBuffers_, [this](RetiredBuffer& retired) {
+        if (--retired.framesLeft > 0) {
+            return false;
+        }
+        destroyBuffer(retired.buffer);
+        return true;
+    });
 }
 
 AllocatedImage VulkanDevice::createImage(VkExtent3D extent, VkFormat format, VkImageUsageFlags usage,

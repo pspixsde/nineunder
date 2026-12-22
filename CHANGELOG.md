@@ -13,6 +13,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Fallen stones you can see now also block you: the loose block of a broken wall, the second drum of a
   fallen column and the entablature under a broken arch. The stone rims of the ink pools are solid too:
   you step up onto them instead of wading through them.
+- No more Vulkan errors in the terminal when you start a run, rise again or leave the map editor. The old
+  ground was deleted while the current frame was still drawing it.
 
 ### Changed
 

@@ -49,6 +49,11 @@ public:
     AllocatedBuffer createBuffer(VkDeviceSize size, VkBufferUsageFlags usage, VmaMemoryUsage memoryUsage,
                                  VmaAllocationCreateFlags flags = 0);
     void destroyBuffer(AllocatedBuffer& buffer);
+    /// Destroy a buffer that a recording or in-flight frame may still use: it is freed after
+    /// `frames` more calls to collectRetiredBuffers().
+    void retireBuffer(AllocatedBuffer& buffer, int frames);
+    /// Once per frame, after waiting on that frame's fence.
+    void collectRetiredBuffers();
 
     AllocatedImage createImage(VkExtent3D extent, VkFormat format, VkImageUsageFlags usage,
                                VkImageAspectFlags aspect = VK_IMAGE_ASPECT_COLOR_BIT, uint32_t mipLevels = 1,
@@ -66,6 +71,11 @@ public:
     }
 
 private:
+    struct RetiredBuffer {
+        AllocatedBuffer buffer;
+        int framesLeft = 0;
+    };
+
     VkInstance instance_ = VK_NULL_HANDLE;
     VkDebugUtilsMessengerEXT debugMessenger_ = VK_NULL_HANDLE;
     VkPhysicalDevice physicalDevice_ = VK_NULL_HANDLE;
@@ -76,6 +86,7 @@ private:
     VmaAllocator allocator_ = VK_NULL_HANDLE;
     VkCommandPool commandPool_ = VK_NULL_HANDLE;
     VkFence immediateFence_ = VK_NULL_HANDLE;
+    std::vector<RetiredBuffer> retiredBuffers_;
 };
 
 } // namespace nu

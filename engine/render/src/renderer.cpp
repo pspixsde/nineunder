@@ -104,7 +104,7 @@ void Renderer::init(SDL_Window* window, uint32_t width, uint32_t height) {
     device_.init(window);
     swapchain_.init(device_, width, height);
     shaders_.init(&device_);
-    meshFactory_ = std::make_unique<MeshFactory>(device_);
+    meshFactory_ = std::make_unique<MeshFactory>(device_, kFramesInFlight);
 
     VkPhysicalDeviceProperties props{};
     vkGetPhysicalDeviceProperties(device_.physicalDevice(), &props);
@@ -903,6 +903,7 @@ void Renderer::beginFrame() {
         imagesInFlight_[imageIndex_] = frame.inFlight;
     }
 
+    device_.collectRetiredBuffers();
     vkResetFences(device_.device(), 1, &frame.inFlight);
     vkResetCommandBuffer(frame.cmd, 0);
 

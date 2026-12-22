@@ -35,12 +35,13 @@ struct GpuMesh {
 
 class MeshFactory {
 public:
-    explicit MeshFactory(VulkanDevice& device) : device_(&device) {}
+    MeshFactory(VulkanDevice& device, int framesInFlight) : device_(&device), framesInFlight_(framesInFlight) {}
 
     GpuMesh create(const std::vector<Vertex>& vertices, const std::vector<uint32_t>& indices);
     /// Like create(), plus a VertexSkin stream (one entry per vertex) for the skinned pipeline.
     GpuMesh createSkinned(const std::vector<Vertex>& vertices, const std::vector<VertexSkin>& skin,
                           const std::vector<uint32_t>& indices);
+    /// Safe at any time, also mid-frame: the buffers are freed once no frame can use them.
     void destroy(GpuMesh& mesh);
 
     [[nodiscard]] GpuMesh createTriangle();
@@ -53,6 +54,7 @@ public:
 
 private:
     VulkanDevice* device_ = nullptr;
+    int framesInFlight_ = 1;
 };
 
 } // namespace nu

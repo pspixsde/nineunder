@@ -93,7 +93,6 @@ void GameApp::screenRay(float screenX, float screenY, nu::Vec3& origin, nu::Vec3
 void GameApp::rebuildNavOverlay() {
     // Walkable cells, tinted by height (low blue, ground green, high amber); walls of a wall
     // foot or a prop are left out, so the gaps show where enemies cannot go.
-    renderer().waitIdle();
     if (navOverlayMesh_.indexCount > 0) {
         renderer().meshes().destroy(navOverlayMesh_);
     }

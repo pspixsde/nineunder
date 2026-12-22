@@ -105,7 +105,8 @@ void GameApp::drawBarrierAura(nu::RenderScene& scene) {
                 shard.mesh = &basaltMesh_;
                 shard.transform = glm::scale(local, nu::Vec3{.47f, .16f, .28f} * (1.0f - .15f * std::abs(f - 2)));
                 shard.material.baseColor = {.035f, .021f, .018f, .96f * fade};
-                shard.material.rim = {1.0f, .15f, .01f, .25f * heat};
+                shard.material.emissive.w = std::min(1.0f, .42f * heat);
+                shard.material.mapFlags = nu::kMapLava;
                 shard.blend = nu::BlendMode::Alpha;
                 shard.castShadow = false;
                 scene.draws.push_back(shard);
@@ -116,22 +117,15 @@ void GameApp::drawBarrierAura(nu::RenderScene& scene) {
 }
 
 void GameApp::drawScorchZones(nu::RenderScene& scene) {
+    const SpriteView sprites(camera(), envArt_.sprite());
     int index = 0;
     for (const ScorchZone& z : scorchZones_) {
         const float t = std::clamp(z.remaining / std::max(0.01f, z.duration), 0.0f, 1.0f);
-        nu::DrawItem patch;
-        patch.mesh = &projectileMesh_;
-        patch.transform = glm::translate(nu::Mat4{1.0f}, z.position) *
-                          glm::scale(nu::Mat4{1.0f}, nu::Vec3{z.radius * 1.6f, 0.05f, z.radius * 1.6f});
-        patch.material.baseColor = {0.35f, 0.08f, 0.04f, 1.0f};
-        patch.material.emissive = {2.6f * t, 0.7f * t, 0.12f * t, 1.0f};
-        if (z.molten) { // Molten Wake: deeper red than the dash's scorch, with a slow churn
-            const float churn = 0.8f + 0.2f * std::sin(static_cast<float>(ImGui::GetTime()) * 4.0f + z.position.x * 1.7f);
-            patch.material.baseColor = {0.30f, 0.06f, 0.03f, 1.0f};
-            patch.material.emissive = {2.2f * t * churn, 0.42f * t * churn, 0.06f * t, 1.0f};
-        }
-        patch.castShadow = false;
-        scene.draws.push_back(patch);
+        // Molten Wake keeps churning; the dash's scorch crusts over as it cools.
+        const float churn = z.molten ? 0.8f + 0.2f * std::sin(static_cast<float>(ImGui::GetTime()) * 4.0f + z.position.x * 1.7f) : 1.0f;
+        const float r = z.radius * 1.35f;
+        appendLavaPool(sprites, z.position + nu::Vec3{0.0f, 0.03f, 0.0f}, {r, 0.0f, 0.0f}, {0.0f, 0.0f, -r},
+                       (0.25f + 0.6f * t) * churn, std::min(1.0f, t * 5.0f), scene.draws);
         // A dash leaves 9 patches, a molten wake ~20: light a few of them to save the light budget.
         if (index++ % (z.molten ? 6 : 3) == 0) {
             scene.pointLights.push_back({z.position + nu::Vec3{0.0f, 0.6f, 0.0f}, z.radius * 3.5f,
@@ -144,6 +138,7 @@ void GameApp::drawLavaWaves(nu::RenderScene& scene) {
     // The two vents are fixed at release even if the player turns or runs away.
     constexpr float kMeet = 2.5f;     // metres from the start where the two flows join
     constexpr float kSegment = 0.5f;
+    const SpriteView sprites(camera(), envArt_.sprite());
     const LavaWaveTuning& w = tuning_.abilities.lavaWave;
     const auto rock = [&](const nu::Vec3& at, const nu::Vec3& dir, float width, float length, float height,
                            float heat, float alpha) {
@@ -155,9 +150,10 @@ void GameApp::drawLavaWaves(nu::RenderScene& scene) {
         nu::DrawItem d;
         d.mesh = &basaltMesh_;
         d.transform = glm::translate(nu::Mat4{1.0f}, at + nu::Vec3{0.0f, height * 0.5f, 0.0f}) * basis;
-        d.material.baseColor = {0.038f + 0.36f * heat, 0.022f + 0.08f * heat, 0.012f, alpha};
-        d.material.emissive = {2.65f * heat, 0.46f * heat, 0.018f * heat, 1.0f};
-        d.material.roughness = 0.9f;
+        d.material.baseColor.a = alpha;
+        d.material.emissive = {0.0f, 0.0f, 0.0f, heat};
+        d.material.mapFlags = nu::kMapLava;
+        d.material.roughness = 1.0f;
         d.castShadow = false;
         if (alpha < 0.999f) {
             d.blend = nu::BlendMode::Alpha;
@@ -194,18 +190,19 @@ void GameApp::drawLavaWaves(nu::RenderScene& scene) {
                     const float length = glm::length(delta);
                     const auto dir = length > .001f ? delta / length : wave.dir;
                     const float waviness = std::sin(mid * 9 + static_cast<float>(i));
-                    rock((a + b) * .5f, dir, .82f + .21f * waviness, length + .45f, .09f, .13f * glow, fade);
-                    rock((a + b) * .5f + side * (.09f * waviness), dir, .33f, length + .36f, .13f, glow, fade);
+                    const nu::Vec3 at = (a + b) * .5f + side * (.09f * waviness) + nu::Vec3{0.0f, .05f, 0.0f};
+                    appendLavaPool(sprites, at, side * (.62f + .12f * waviness), dir * (length * .5f + .5f), .3f + .7f * glow, fade, scene.draws);
                 }
             } else {
-                for (int j = -2; j <= 2; ++j) {
+                for (int j = -1; j <= 1; ++j) {
                     const float f = static_cast<float>(j);
                     const float jitter = std::sin(mid * 16 + f * 43);
-                    const float offset = halfAt(mid) * (f * .36f + jitter * .09f);
-                    const auto at = groundAt(wave.origin + wave.dir * mid + side * offset);
-                    const auto tilt = glm::normalize(wave.dir + side * jitter);
-                    rock(at, tilt, halfAt(mid) * .73f, .94f, .08f + .03f * jitter,
-                         glow * (.23f + .21f * jitter), fade);
+                    const auto at = groundAt(wave.origin + wave.dir * mid + side * (halfAt(mid) * (f * .58f + jitter * .06f)));
+                    appendLavaPool(sprites, at + nu::Vec3{0.0f, .05f + .008f * f, 0.0f}, side * (halfAt(mid) * .62f), wave.dir * .85f,
+                                   .25f + .75f * glow, fade, scene.draws);
+                    // Slabs of crust riding the flow.
+                    rock(at + side * (jitter * .4f) - nu::Vec3{0.0f, .04f, 0.0f}, glm::normalize(wave.dir + side * jitter),
+                         .5f + .2f * jitter, .55f, .16f + .08f * jitter, .35f * glow, fade);
                 }
             }
         }
@@ -227,10 +224,10 @@ void GameApp::drawLavaWaves(nu::RenderScene& scene) {
                 const float height = (joined ? 1.1f : 0.8f) * (0.75f + 0.45f * wobble) * rise * sink;
                 const auto at = joined ? groundAt(wave.origin + wave.dir * wave.front + side * lateral)
                                        : stream(k, wave.front);
-                rock(at, wave.dir, joined ? 1.23f : .92f, 1.15f, height, .70f, 1.0f);
+                rock(at, wave.dir, joined ? 1.23f : .92f, 1.15f, height, 1.0f, 1.0f);
                 const auto tilt = glm::normalize(wave.dir + side * (wobble - .5f));
                 rock(at + nu::Vec3{0, height * .25f, 0} - wave.dir * .12f, tilt,
-                     .96f, .96f, height * .93f, .01f, 1.0f);
+                     .96f, .96f, height * .93f, .45f, 1.0f);
             }
             const nu::Vec3 crest = groundAt(wave.origin + wave.dir * wave.front);
             scene.pointLights.insert(scene.pointLights.begin(),
@@ -242,6 +239,7 @@ void GameApp::drawLavaWaves(nu::RenderScene& scene) {
 void GameApp::drawImpacts(nu::RenderScene& scene) {
     // Marks first (they sit on surfaces), then the burst, then the flash lights. Flashes go to
     // the front of the light list so a busy frame never drops them past kMaxPointLights.
+    const SpriteView sprites(camera(), envArt_.sprite());
     for (const ImpactDecal& d : impactDecals_) {
         const float t = d.age / d.lifetime;
         const float fade = 1.0f - std::clamp((t - 0.6f) / 0.4f, 0.0f, 1.0f);
@@ -254,24 +252,22 @@ void GameApp::drawImpacts(nu::RenderScene& scene) {
         const float sn = std::sin(d.spin);
         const nu::Vec3 rx = tx * c + tz * sn;
         const nu::Vec3 rz = glm::cross(rx, n);
-        const float size = d.radius * 2.0f * (d.ink ? 1.0f : 0.85f + 0.15f * std::min(1.0f, d.age * 8.0f));
+        const float size = d.radius * 2.0f;
         nu::Mat4 basis{1.0f};
         basis[0] = nu::Vec4{rx * size, 0.0f};
         basis[1] = nu::Vec4{n * 0.02f, 0.0f};
-        basis[2] = nu::Vec4{rz * size * (d.ink ? 0.8f : 1.0f), 0.0f};
+        basis[2] = nu::Vec4{rz * size * 0.8f, 0.0f};
         basis[3] = nu::Vec4{d.position, 1.0f};
+        if (!d.ink) {
+            appendLavaPool(sprites, d.position + n * 0.015f, rx * (size * 0.75f), rz * (size * 0.75f), 0.9f * glow, 0.9f * fade, scene.draws);
+            continue;
+        }
         nu::DrawItem mark;
         mark.mesh = &cylinderMesh_;
         mark.transform = basis;
-        if (d.ink) {
-            mark.material.baseColor = {0.03f, 0.07f, 0.04f, 0.85f * fade};
-            mark.material.emissive = {0.08f * glow, 0.45f * glow, 0.1f * glow, 1.0f};
-            mark.material.roughness = 0.15f; // wet
-        } else {
-            mark.material.baseColor = {0.03f, 0.022f, 0.018f, 0.8f * fade};
-            mark.material.emissive = {1.3f * glow, 0.35f * glow, 0.05f * glow, 1.0f};
-            mark.material.roughness = 0.95f;
-        }
+        mark.material.baseColor = {0.03f, 0.07f, 0.04f, 0.85f * fade};
+        mark.material.emissive = {0.08f * glow, 0.45f * glow, 0.1f * glow, 1.0f};
+        mark.material.roughness = 0.15f; // wet
         mark.blend = nu::BlendMode::Alpha;
         mark.castShadow = false;
         // A wider, fainter halo just behind the core softens the edge of the disc.
@@ -288,24 +284,20 @@ void GameApp::drawImpacts(nu::RenderScene& scene) {
 
     for (const ImpactParticle& p : impactParticles_) {
         const float t = std::clamp(p.age / p.lifetime, 0.0f, 1.0f);
+        if (!p.ink) { // sparks and gobbets of melt, drawn out along their flight
+            const float cool = 1.0f - t;
+            appendStreak(sprites, p.position, p.velocity * (p.lava ? 0.018f : 0.028f), p.scale * (p.lava ? 1.7f : 0.8f),
+                         p.lava ? nu::Vec3{4.2f, 0.95f, 0.08f} * cool : nu::Vec3{4.5f, 1.5f, 0.2f} * cool, scene.draws);
+            continue;
+        }
         nu::DrawItem bit;
-        bit.mesh = p.lava ? &basaltMesh_ : &projectileMesh_;
+        bit.mesh = &projectileMesh_;
         bit.transform = glm::translate(nu::Mat4{1.0f}, p.position) *
                         glm::scale(nu::Mat4{1.0f}, nu::Vec3{p.scale * (1.0f - t * 0.6f)});
-        if (p.ink) {
-            bit.material.baseColor = {0.04f, 0.1f, 0.05f, 1.0f - t * t};
-            bit.material.emissive = {0.05f, 0.35f * (1.0f - t), 0.08f, 1.0f};
-            bit.material.roughness = 0.2f;
-            bit.blend = nu::BlendMode::Alpha;
-        } else if (p.lava) {
-            bit.material.baseColor = {.48f, .055f, .006f, 1.0f - t * t};
-            bit.material.emissive = {4.0f * (1 - t), .77f * (1 - t), .02f, 1.0f};
-            bit.blend = nu::BlendMode::Alpha;
-        } else {
-            bit.material.baseColor = {1.0f, 0.5f + 0.35f * (1.0f - t), 0.1f, 1.0f - t};
-            bit.material.emissive = {(1.0f - t) * 4.5f, (1.0f - t) * 1.6f, 0.15f, 1.0f};
-            bit.blend = nu::BlendMode::Additive;
-        }
+        bit.material.baseColor = {0.04f, 0.1f, 0.05f, 1.0f - t * t};
+        bit.material.emissive = {0.05f, 0.35f * (1.0f - t), 0.08f, 1.0f};
+        bit.material.roughness = 0.2f;
+        bit.blend = nu::BlendMode::Alpha;
         bit.castShadow = false;
         scene.draws.push_back(bit);
     }
@@ -634,42 +626,27 @@ void GameApp::onRender(float) {
         }
 
         for (const Projectile& proj : projectiles_) {
-            nu::DrawItem shot;
-            shot.mesh = &projectileMesh_;
-            float scale = proj.owner == ProjectileOwner::Player ? 0.22f : 0.26f;
+            // A white-hot gobbet dragging its own fire (or the enemies' burning ink).
+            const bool ours = proj.owner == ProjectileOwner::Player;
+            const float size = proj.heavy ? 0.85f : ours ? 0.44f : 0.5f; // heavy: Pyroclasm, the clip's last shot
+            const nu::Vec3 hot = ours ? nu::Vec3{9.0f, 3.6f, 0.7f} : nu::Vec3{1.0f, 5.0f, 0.8f};
+            const nu::Vec3 deep = ours ? nu::Vec3{2.6f, 0.5f, 0.05f} : nu::Vec3{0.25f, 1.6f, 0.25f};
+            const nu::Vec3 dir = proj.velocity / std::max(glm::length(proj.velocity), 1.0e-3f);
+            appendStreak(sprites, proj.position - dir * (size * 0.9f), dir * (size * 1.5f), size * 1.5f, deep, scene.draws);
+            appendStreak(sprites, proj.position, dir * (size * 0.35f), size * 0.8f, hot, scene.draws);
             if (proj.heavy) {
-                scale = 0.42f; // Pyroclasm: the last shot of the clip
-            }
-            shot.transform =
-                glm::translate(nu::Mat4{1.0f}, proj.position) * glm::scale(nu::Mat4{1.0f}, nu::Vec3{scale});
-            if (proj.heavy) {
-                shot.material.baseColor = {1.0f, 0.75f, 0.35f, 1.0f};
-                shot.material.emissive = {11.0f, 4.5f, 0.9f, 1.0f};
                 scene.pointLights.push_back({proj.position, 10.0f, {1.0f, 0.6f, 0.2f}, 9.0f});
-            } else if (proj.owner == ProjectileOwner::Player) {
-                shot.material.baseColor = {1.0f, 0.55f, 0.15f, 1.0f};
-                shot.material.emissive = {6.0f, 2.2f, 0.4f, 1.0f};
+            } else if (ours) {
                 scene.pointLights.push_back({proj.position, 7.0f, {1.0f, 0.5f, 0.15f}, 5.0f});
             } else {
-                shot.material.baseColor = {0.35f, 0.85f, 0.28f, 1.0f};
-                shot.material.emissive = {0.8f, 3.5f, 0.6f, 1.0f};
                 scene.pointLights.push_back({proj.position, 5.0f, {0.35f, 1.0f, 0.3f}, 3.0f});
             }
-            shot.castShadow = false;
-            scene.draws.push_back(shot);
         }
 
         for (const TrailParticle& p : trailParticles_) {
             const float t = std::clamp(p.age / p.lifetime, 0.0f, 1.0f);
-            const float sc = p.scale * (1.0f - t * 0.7f);
-            nu::DrawItem spark;
-            spark.mesh = &projectileMesh_;
-            spark.transform = glm::translate(nu::Mat4{1.0f}, p.position) * glm::scale(nu::Mat4{1.0f}, nu::Vec3{sc});
-            spark.material.baseColor = {1.0f, 0.45f + 0.3f * (1.0f - t), 0.08f, 1.0f - t};
-            spark.material.emissive = {(1.0f - t) * 3.5f, (1.0f - t) * 1.0f, 0.1f, 1.0f};
-            spark.blend = nu::BlendMode::Additive;
-            spark.castShadow = false;
-            scene.draws.push_back(spark);
+            const float cool = 1.0f - t;
+            appendGlow(sprites, p.position, p.scale * (1.5f - 0.6f * t), nu::Vec3{2.2f, 0.45f, 0.04f} * (cool * cool), scene.draws);
         }
 
         drawLavaWaves(scene);

@@ -244,7 +244,6 @@ void GameApp::onShutdown() {
     renderer().meshes().destroy(currentMesh_);
     renderer().meshes().destroy(cubeMesh_);
     renderer().meshes().destroy(cylinderMesh_);
-    renderer().meshes().destroy(taperMesh_);
     renderer().meshes().destroy(playerMesh_);
     renderer().meshes().destroy(impMesh_);
     renderer().meshes().destroy(projectileMesh_);
@@ -267,7 +266,6 @@ void GameApp::buildArenaOne() {
     auto& factory = renderer().meshes();
     cubeMesh_ = factory.createCube(1.0f);
     cylinderMesh_ = factory.createCylinder(0.5f, 0.5f, 1.0f, 16);
-    taperMesh_ = factory.createCylinder(0.5f, 0.2f, 1.0f, 12);
     createLavaMeshes(factory);
     playerMesh_ = factory.createCapsule(0.4f, 0.5f, 10);
     impMesh_ = factory.createCapsule(0.35f, 0.45f, 10);
@@ -793,6 +791,7 @@ void GameApp::finishIntro() {
     camera().pitch = kCameraPitch;
     camera().setDistance(kCameraDistance);
     playerAnim_.reset(playerAnimInput());
+    bodyFire_.reset();
     // The key or click that skipped must not also cast: drop every latched press, ignore
     // abilities for a moment, and don't fire until the mouse button has been let go.
     input().clearPressedLatches();
@@ -850,6 +849,7 @@ void GameApp::resetEncounter() {
     camera().setTarget(character().position());
     camera().update();
     playerAnim_.reset(playerAnimInput());
+    bodyFire_.reset();
     syncEnemiesFromMap();
     resetEncounterState();
 }

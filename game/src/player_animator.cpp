@@ -13,26 +13,40 @@ namespace nine {
 namespace {
 
 constexpr float kPi = 3.14159265f;
-constexpr float kModelScale = 1.0f;    // chr_scoriath is authored at 2.3 m
+constexpr float kModelScale = 1.0f;    // chr_scoriath is authored in metres
 constexpr float kFootOffset = kPlayerFootOffset;
-// Measured by rig_and_export.py (assets/source/character/chr_scoriath/clips.json).
-constexpr float kRunClipSpeed = 6.52f;              // run_fwd ground speed at 1x, m/s (v0.13.1 body)
-constexpr std::array<float, 2> kRunPlants{0.107f, 0.571f}; // left, right foot plants, phase of run_fwd
-constexpr float kTurnRate = 6.0f;      // facing catch-up (1/s, exponential): a heavy body (v0.13: was 10)
+// Authored in assets/source/character/chr_scoriath/molten/clips.py (numbers in clips.json).
+constexpr float kRunClipSpeed = 7.0f;  // run_fwd ground speed at 1x, m/s
+constexpr float kBackClipSpeed = 4.6f; // run_back
+constexpr std::array<float, 2> kRunPlants{0.06f, 0.44f}; // left, right foot plants, phase of run_fwd
+constexpr std::array<float, 2> kBackPlants{0.05f, 0.55f};
+constexpr float kCastStep = 0.32f;     // cast / cast_r: by then the other claw is drawn back
+constexpr float kTurnClipAngle = 1.2217f; // turn_l / turn_r carry him 70 degrees
+
+// Facing. A heavy body: it swings round, never snaps.
+constexpr float kRunTurnRate = 7.0f;   // 1/s, exponential, toward the run direction
+constexpr float kAimTurnRate = 10.0f;  // ... toward the aim while attacking
+constexpr float kMaxTurnSpeed = 9.5f;  // rad/s
+constexpr float kAimHold = 0.9f;       // seconds an attack keeps him turned to the aim
+constexpr float kMaxAimLegYaw = 1.22f; // 70 deg: attacking on the run, the legs turn this far off the aim
+constexpr float kMaxBackLegYaw = 0.8f;
+constexpr float kBackAngle = 1.95f;    // moving further off the aim than this while attacking: back away
+constexpr float kMaxTwist = 1.25f;     // spine, radians
+constexpr float kMaxLook = 0.85f;      // head, on top of the spine
+constexpr float kTurnStart = 1.05f;    // standing: 60 deg between body and camera before he turns
+constexpr float kTurnTime = 0.62f;
+
 // Weight shift (v0.13, PLAYTEST #10): the chest leans toward his ground acceleration: forward
 // as he sets off, back as he stops, into a turn.
 constexpr float kLeanPerAccel = 0.0065f; // radians per m/s^2
 constexpr float kMaxLean = 0.2f;         // ~11 deg
 constexpr float kAccelSmoothing = 7.0f;  // 1/s: the acceleration is noisy at 60 Hz
-constexpr float kLegTurnRate = 8.0f;   // legs swinging toward the move direction
-constexpr float kMaxLegYaw = 1.22f;    // 70 deg: legs never turn further from the aim than this
-constexpr float kMaxBackLegYaw = 0.7f; // 40 deg while backpedalling
-constexpr float kLayerFadeIn = 0.08f;
-constexpr float kLayerFadeOut = 0.15f;
+constexpr float kLayerFadeIn = 0.10f;
+constexpr float kLayerFadeOut = 0.28f;
 constexpr float kWakeSpeed = 0.6f;     // centuries in the river: he gets up slowly
 
 /// Joints that act out upper-body moves (others keep running). Names are prefixes, so the
-/// finger chains follow their hands. UAL rig (Quaternius Universal Animation Library).
+/// finger chains and the half-joints (upperarm_h_*, lowerarm_h_*) follow their limbs.
 struct MaskEntry {
     std::string_view prefix;
     float weight;
@@ -40,7 +54,7 @@ struct MaskEntry {
 constexpr MaskEntry kUpperBody[] = {
     {"spine_01", 0.3f}, {"spine_02", 0.6f}, {"spine_03", 1.0f}, {"neck_01", 1.0f}, {"Head", 1.0f},
     {"clavicle_", 1.0f}, {"upperarm_", 1.0f}, {"lowerarm_", 1.0f}, {"hand_", 1.0f},
-    {"thumb_", 1.0f}, {"index_", 1.0f}, {"middle_", 1.0f}, {"ring_", 1.0f}, {"pinky_", 1.0f},
+    {"thumb_", 1.0f}, {"index_", 1.0f}, {"middle_", 1.0f}, {"ring_", 1.0f},
 };
 /// The counter-twist that keeps his chest on the aim while his legs run elsewhere (also the
 /// weight-shift lean).
@@ -54,6 +68,21 @@ float wrapAngle(float a) {
         a += 2.0f * kPi;
     }
     return a;
+}
+
+float smooth01(float t) {
+    t = std::clamp(t, 0.0f, 1.0f);
+    return t * t * (3.0f - 2.0f * t);
+}
+
+nu::Quat rotationOf(const nu::Mat4& m) {
+    return glm::normalize(glm::quat_cast(nu::Mat3{m}));
+}
+
+/// Shortest rotation taking unit vector `a` to unit vector `b` (never opposite here).
+nu::Quat between(const nu::Vec3& a, const nu::Vec3& b) {
+    const nu::Vec3 c = glm::cross(a, b);
+    return glm::normalize(nu::Quat{std::max(1.0f + glm::dot(a, b), 1.0e-4f), c.x, c.y, c.z});
 }
 
 float approach(float current, float target, float rate, float dt) {
@@ -75,6 +104,9 @@ bool PlayerAnimator::load(nu::Renderer& renderer, const std::filesystem::path& p
     }
     idle_ = clip("idle");
     runFwd_ = clip("run_fwd");
+    runBack_ = clip("run_back");
+    stop_ = clip("stop");
+    turn_ = {clip("turn_l"), clip("turn_r")};
     if (!idle_ || !runFwd_ || runFwd_->duration <= 0.0f) {
         NU_LOG_WARN("Player model {} lacks idle/run_fwd clips (drawing the capsule)", path.string());
         destroy(renderer);
@@ -98,8 +130,38 @@ bool PlayerAnimator::load(nu::Renderer& renderer, const std::filesystem::path& p
         }
     }
     actionMask_ = upperMask_;
-    hands_ = {skeleton.find("hand_l"), skeleton.find("hand_r")}; // Spell_Simple_Shoot thrusts the left palm
+    hands_ = {skeleton.find("hand_l"), skeleton.find("hand_r")};
     feet_ = {skeleton.find("foot_l"), skeleton.find("foot_r")};
+    neck_ = skeleton.find("neck_01");
+    head_ = skeleton.find("Head");
+    ventJoints_ = {{{skeleton.find("clavicle_l"), {0.34f, 0.18f, -0.08f}},
+                    {skeleton.find("clavicle_r"), {-0.34f, 0.18f, -0.08f}},
+                    {skeleton.find("spine_03"), {0.0f, 0.24f, -0.24f}},
+                    {skeleton.find("spine_03"), {0.20f, 0.06f, -0.26f}},
+                    {skeleton.find("spine_03"), {-0.20f, 0.06f, -0.26f}},
+                    {skeleton.find("lowerarm_l"), {0.12f, -0.06f, -0.06f}},
+                    {skeleton.find("lowerarm_r"), {-0.12f, -0.06f, -0.06f}}}};
+    thighs_ = {{{skeleton.find("thigh_l"), skeleton.find("calf_l")}, {skeleton.find("thigh_r"), skeleton.find("calf_r")}}};
+
+    // The loincloth hangs loose; the stone plates on his hips barely give.
+    cloth_.clear();
+    for (const int j : skeleton.order) {
+        const std::string& name = skeleton.joints[static_cast<size_t>(j)].name;
+        const bool loose = name.starts_with("cloth_");
+        if (!loose && !name.starts_with("tasset_")) {
+            continue;
+        }
+        ClothJoint c;
+        c.joint = j;
+        c.bone = nu::Vec3{0.0f, -0.25f, 0.0f};
+        for (const nu::SkeletonJoint& child : skeleton.joints) {
+            if (child.parent == j) {
+                c.bone = child.rest.translation;
+            }
+        }
+        c.stiffness = loose ? 26.0f : 240.0f;
+        cloth_.push_back(c);
+    }
     return true;
 }
 
@@ -108,7 +170,9 @@ void PlayerAnimator::destroy(nu::Renderer& renderer) {
         model_->destroy(renderer);
         model_.reset();
     }
-    idle_ = runFwd_ = nullptr;
+    idle_ = runFwd_ = runBack_ = stop_ = nullptr;
+    turn_ = {};
+    cloth_.clear();
     palette_.clear();
     globals_.clear();
 }
@@ -123,11 +187,17 @@ void PlayerAnimator::reset(const PlayerAnimInput& input) {
     idleTime_ = 0.0f;
     runPhase_ = 0.0f;
     moveBlend_ = 0.0f;
-    moveDir_ = {0.0f, 1.0f};
     castFlash_ = 0.0f;
     dead_ = false;
-    legYaw_ = 0.0f;
+    twist_ = 0.0f;
+    look_ = 0.0f;
+    aimTime_ = 0.0f;
     backBlend_ = 0.0f;
+    runTime_ = 0.0f;
+    stopTime_ = -1.0f;
+    turnTime_ = -1.0f;
+    castHand_ = 0;
+    clothSettled_ = false;
     wakeHold_ = 0.0f;
     footfall_ = false;
     footfallFoot_ = 0;
@@ -144,7 +214,7 @@ void PlayerAnimator::startLayer(ActionLayer& layer, PlayerAction action, const n
         return;
     }
     // Already acting: crossfade inside the layer; otherwise the layer itself fades in over the base.
-    layer.player.play(clip, layer.active ? 0.08f : 0.0f, false, speed, startTime);
+    layer.player.play(clip, layer.active ? 0.1f : 0.0f, false, speed, startTime);
     if (!layer.active) {
         layer.age = 0.0f;
     }
@@ -158,17 +228,21 @@ void PlayerAnimator::trigger(PlayerAction action, const nu::Vec3& direction, flo
     if (!ready() || (dead_ && action != PlayerAction::Death)) {
         return;
     }
+    if (action == PlayerAction::Cast || action == PlayerAction::LavaWave || action == PlayerAction::Barrier) {
+        aimTime_ = kAimHold;
+    }
     switch (action) {
     case PlayerAction::Cast: {
         // Shots still fire and flash while a two-handed gesture owns the torso.
+        castFlash_ = 1.0f;
         if (upper_.active && (upper_.action == PlayerAction::LavaWave || upper_.action == PlayerAction::Barrier)) {
-            castFlash_ = 1.0f;
             return;
         }
-        // Rapid fire restarts from just before the release instead of the full wind-up.
-        const bool chaining = upper_.active && upper_.action == PlayerAction::Cast;
-        startLayer(upper_, action, clip("cast"), 1.5f, chaining ? 0.22f : 0.1f, false, 1.0f);
-        castFlash_ = 1.0f;
+        // The claws take turns. Each cast ends with the other one drawn back, so at any rate of fire
+        // the next one carries straight on.
+        castHand_ = upper_.active && upper_.action == PlayerAction::Cast ? 1 - castHand_ : 0;
+        const float speed = duration > 0.0f ? std::clamp(kCastStep / duration, 1.0f, 2.7f) : 1.0f;
+        startLayer(upper_, action, clip(castHand_ == 0 ? "cast" : "cast_r"), speed, 0.0f, false, 1.0f);
         break;
     }
     case PlayerAction::LavaWave:
@@ -178,7 +252,7 @@ void PlayerAnimator::trigger(PlayerAction action, const nu::Vec3& direction, flo
         startLayer(upper_, action, clip("barrier"), 1.0f, 0.0f, false, 1.0f);
         break;
     case PlayerAction::Ult:
-        startLayer(upper_, action, clip("ult"), 1.1f, 0.0f, false, 1.0f);
+        startLayer(upper_, action, clip("ult"), 1.0f, 0.0f, false, 1.0f);
         break;
     case PlayerAction::Reload:
         syncReload(duration, duration);
@@ -186,7 +260,7 @@ void PlayerAnimator::trigger(PlayerAction action, const nu::Vec3& direction, flo
     case PlayerAction::Hit:
         // Flinches never cut an attack short.
         if (!upper_.active || upper_.action == PlayerAction::Hit) {
-            startLayer(upper_, action, clip("hit"), 1.2f, 0.0f, false, 0.7f);
+            startLayer(upper_, action, clip("hit"), 1.0f, 0.0f, false, 0.8f);
         }
         break;
     case PlayerAction::Dash:
@@ -226,9 +300,9 @@ void PlayerAnimator::updateLayer(ActionLayer& layer, float dt) {
     layer.age += dt;
     const nu::AnimationClip* c = layer.player.clip();
     const float remaining = c ? std::max(0.0f, c->duration - layer.player.time()) : 0.0f;
-    float w = layer.strength * std::min(1.0f, layer.age / kLayerFadeIn);
+    float w = layer.strength * smooth01(layer.age / kLayerFadeIn);
     if (!layer.hold) {
-        w = std::min(w, layer.strength * std::min(1.0f, remaining / kLayerFadeOut));
+        w = std::min(w, layer.strength * smooth01(remaining / (kLayerFadeOut * std::max(layer.player.speed(), 0.1f))));
         if (layer.player.finished()) {
             layer.active = false;
         }
@@ -239,14 +313,23 @@ void PlayerAnimator::updateLayer(ActionLayer& layer, float dt) {
 void PlayerAnimator::sampleLocomotion(nu::Pose& out) {
     const nu::Skeleton& skeleton = model_->skeleton();
     nu::sampleClip(skeleton, *idle_, idleTime_, true, out);
+    if (stopTime_ >= 0.0f) {
+        nu::sampleClip(skeleton, *stop_, stopTime_, false, scratch_);
+        nu::blendPoses(out, scratch_, smooth01((stop_->duration - stopTime_) / 0.25f), out);
+    }
+    if (turnTime_ >= 0.0f) {
+        if (const nu::AnimationClip* turn = turn_[turnAngle_ > 0.0f ? 0 : 1]) {
+            nu::sampleClip(skeleton, *turn, turnTime_ * turn->duration, false, scratch_);
+            nu::blendPoses(out, scratch_, std::min(1.0f, std::abs(turnAngle_) / kTurnClipAngle), out);
+        }
+    }
     if (moveBlend_ <= 0.001f) {
         return;
     }
-    // One forward run; the legs are turned toward the move direction by legYaw_ (see update)
-    // and the same run played in reverse is the backpedal.
+    // Both runs share one phase, so crossing from one to the other never tangles his feet.
     nu::sampleClip(skeleton, *runFwd_, runPhase_ * runFwd_->duration, true, scratch_);
-    if (backBlend_ > 0.001f) {
-        nu::sampleClip(skeleton, *runFwd_, (1.0f - runPhase_) * runFwd_->duration, true, scratch2_);
+    if (backBlend_ > 0.001f && runBack_) {
+        nu::sampleClip(skeleton, *runBack_, runPhase_ * runBack_->duration, true, scratch2_);
         nu::blendPoses(scratch_, scratch2_, backBlend_, scratch_);
     }
     nu::blendPoses(out, scratch_, moveBlend_, out);
@@ -261,18 +344,135 @@ nu::Quat PlayerAnimator::modelRotation(int joint) const {
     return q;
 }
 
-void PlayerAnimator::bendSpine(const nu::Vec3& axis, float angle) {
-    if (std::abs(angle) < 1.0e-4f) {
+void PlayerAnimator::bendJoint(int joint, const nu::Vec3& axis, float angle) {
+    if (joint < 0 || std::abs(angle) < 1.0e-4f) {
         return;
     }
-    const nu::Skeleton& skeleton = model_->skeleton();
+    const int parent = model_->skeleton().joints[static_cast<size_t>(joint)].parent;
+    const nu::Quat parentRot = parent >= 0 ? modelRotation(parent) : nu::Quat{1.0f, 0.0f, 0.0f, 0.0f};
+    nu::JointPose& jp = pose_[static_cast<size_t>(joint)];
+    jp.rotation = glm::normalize(glm::inverse(parentRot) * glm::angleAxis(angle, axis) * parentRot * jp.rotation);
+}
+
+void PlayerAnimator::bendSpine(const nu::Vec3& axis, float angle) {
     for (const auto& [joint, share] : spineTwist_) {
-        const int parent = skeleton.joints[static_cast<size_t>(joint)].parent;
-        const nu::Quat parentRot = parent >= 0 ? modelRotation(parent) : nu::Quat{1.0f, 0.0f, 0.0f, 0.0f};
-        const nu::Quat twist = glm::angleAxis(angle * share, axis);
-        nu::JointPose& jp = pose_[static_cast<size_t>(joint)];
-        jp.rotation = glm::normalize(glm::inverse(parentRot) * twist * parentRot * jp.rotation);
+        bendJoint(joint, axis, angle * share);
     }
+}
+
+void PlayerAnimator::updateFacing(float dt, const PlayerAnimInput& input, float speed, float moveYaw) {
+    aimTime_ = std::max(0.0f, aimTime_ - dt);
+    if (input.dashing && glm::dot(input.dashDir, input.dashDir) > 1.0e-6f) {
+        dashYaw_ = std::atan2(input.dashDir.x, input.dashDir.z);
+    }
+    const float aimYaw = std::atan2(input.aimForward.x, input.aimForward.z);
+    const bool moving = speed > 1.0f;
+    const bool aiming = aimTime_ > 0.0f;
+    const auto swing = [&](float target, float rate, float limit) {
+        const float step = wrapAngle(target - yaw_) * (1.0f - std::exp(-rate * dt));
+        yaw_ = wrapAngle(yaw_ + std::clamp(step, -limit * dt, limit * dt));
+    };
+
+    bool backing = false;
+    if (dead_ || (full_.action == PlayerAction::Wake && full_.active)) {
+        turnTime_ = -1.0f;
+    } else if (input.dashing) {
+        turnTime_ = -1.0f;
+        swing(dashYaw_, 30.0f, 40.0f);
+    } else if (moving) {
+        turnTime_ = -1.0f;
+        const float off = wrapAngle(moveYaw - aimYaw);
+        backing = aiming && std::abs(off) > kBackAngle - (backBlend_ > 0.5f ? 0.2f : 0.0f);
+        float target = moveYaw;
+        if (backing) {
+            target = aimYaw + std::clamp(wrapAngle(off - kPi), -kMaxBackLegYaw, kMaxBackLegYaw);
+        } else if (aiming) {
+            target = aimYaw + std::clamp(off, -kMaxAimLegYaw, kMaxAimLegYaw);
+        }
+        swing(target, aiming ? kAimTurnRate : kRunTurnRate, kMaxTurnSpeed);
+    } else if (aiming) {
+        turnTime_ = -1.0f;
+        swing(aimYaw, kAimTurnRate, kMaxTurnSpeed);
+    } else {
+        const float off = wrapAngle(aimYaw - yaw_);
+        if (turnTime_ < 0.0f && std::abs(off) > kTurnStart && moveBlend_ < 0.3f) {
+            turnTime_ = 0.0f;
+            turnFrom_ = yaw_;
+            turnAngle_ = std::clamp(off, -1.6f, 1.6f);
+        }
+        if (turnTime_ >= 0.0f) {
+            // Same curve as the clip's planted feet counter (clips.py: turn).
+            turnTime_ += dt / kTurnTime;
+            yaw_ = wrapAngle(turnFrom_ + turnAngle_ * smooth01(turnTime_));
+            if (turnTime_ >= 1.0f) {
+                turnTime_ = -1.0f;
+            }
+        }
+    }
+    backBlend_ = approach(backBlend_, backing ? 1.0f : 0.0f, 10.0f, dt);
+
+    // What the body leaves over, the spine turns (attacking) or only the head looks at.
+    const float off = wrapAngle(aimYaw - yaw_);
+    const bool still = dead_ || input.dashing || full_.weight > 0.5f;
+    const float twist = still ? 0.0f : aiming ? std::clamp(off, -kMaxTwist, kMaxTwist) : std::clamp(off * 0.25f, -0.28f, 0.28f);
+    const float look = still || std::abs(off) > 2.2f ? 0.0f : std::clamp(off - twist, -kMaxLook, kMaxLook);
+    twist_ = approach(twist_, twist, aiming ? 16.0f : 6.0f, dt);
+    look_ = approach(look_, look, 6.0f, dt);
+}
+
+void PlayerAnimator::swingCloth(float dt) {
+    const nu::Skeleton& skeleton = model_->skeleton();
+    const nu::Mat4 toModel = glm::inverse(modelTransform_);
+    constexpr float kThighRadius = 0.2f;
+    for (ClothJoint& c : cloth_) {
+        const auto j = static_cast<size_t>(c.joint);
+        const auto parent = static_cast<size_t>(skeleton.joints[j].parent);
+        const nu::Mat4 local = glm::translate(nu::Mat4{1.0f}, pose_[j].translation) * glm::mat4_cast(pose_[j].rotation);
+        const nu::Mat4 hung = globals_[parent] * local;
+        const nu::Vec3 hinge{modelTransform_ * hung[3]};
+        const nu::Vec3 rest = nu::Vec3{modelTransform_ * (hung * nu::Vec4{c.bone, 1.0f})};
+        const float length = glm::length(c.bone);
+        if (!clothSettled_ || glm::length(c.tip - rest) > 1.5f) {
+            c.tip = rest;
+            c.velocity = nu::Vec3{0.0f};
+        }
+        const nu::Vec3 before = c.tip;
+        c.velocity += ((rest - c.tip) * c.stiffness + nu::Vec3{0.0f, -9.0f, 0.0f}) * dt;
+        c.velocity *= std::exp(-(c.stiffness > 100.0f ? 16.0f : 3.2f) * dt);
+        c.tip += c.velocity * dt;
+        // Never through his thighs.
+        for (const auto& [hip, knee] : thighs_) {
+            if (hip < 0 || knee < 0 || c.stiffness > 100.0f) {
+                continue;
+            }
+            const nu::Vec3 a{modelTransform_ * globals_[static_cast<size_t>(hip)][3]};
+            const nu::Vec3 ab = nu::Vec3{modelTransform_ * globals_[static_cast<size_t>(knee)][3]} - a;
+            const float t = std::clamp(glm::dot(c.tip - a, ab) / std::max(glm::dot(ab, ab), 1.0e-4f), 0.0f, 1.0f);
+            const nu::Vec3 out = c.tip - (a + ab * t);
+            const float d = glm::length(out);
+            if (d < kThighRadius && d > 1.0e-4f) {
+                c.tip += out * ((kThighRadius - d) / d);
+            }
+        }
+        c.tip.y = std::max(c.tip.y, modelTransform_[3].y + 0.05f); // nor through the ground
+        nu::Vec3 dir = c.tip - hinge;
+        // A dash may throw it back, not up over his shoulders.
+        const nu::Vec3 level{dir.x, 0.0f, dir.z};
+        dir.y = std::min(dir.y, -0.25f * glm::length(level));
+        c.tip = hinge + dir * (length / std::max(glm::length(dir), 1.0e-4f));
+        if (dt > 0.0f) {
+            c.velocity = (c.tip - before) / dt;
+        }
+        // Turn the joint so its bone points at the tip.
+        const nu::Vec3 want = glm::normalize(nu::Vec3{toModel * nu::Vec4{c.tip - hinge, 0.0f}});
+        const nu::Quat hungRot = rotationOf(hung);
+        const nu::Vec3 have = glm::normalize(hungRot * c.bone);
+        const nu::Quat turned = glm::normalize(between(have, want) * hungRot);
+        pose_[j].rotation = glm::normalize(glm::inverse(rotationOf(globals_[parent])) * turned);
+        globals_[j] = globals_[parent] * glm::translate(nu::Mat4{1.0f}, pose_[j].translation) *
+                      glm::mat4_cast(pose_[j].rotation);
+    }
+    clothSettled_ = true;
 }
 
 bool PlayerAnimator::consumeFootfall() {
@@ -287,17 +487,6 @@ void PlayerAnimator::update(float dt, const PlayerAnimInput& input) {
     }
     castFlash_ = std::max(0.0f, castFlash_ - dt * 6.0f);
 
-    // Facing follows the aim (the camera), smoothly; during the dash, the (steered) dash.
-    const bool dashing = input.dashing;
-    if (dashing && glm::dot(input.dashDir, input.dashDir) > 1.0e-6f) {
-        dashYaw_ = std::atan2(input.dashDir.x, input.dashDir.z);
-    }
-    if (!dead_ && glm::dot(input.aimForward, input.aimForward) > 1.0e-6f) {
-        const float target = dashing ? dashYaw_ : std::atan2(input.aimForward.x, input.aimForward.z);
-        const float rate = dashing ? 30.0f : kTurnRate;
-        yaw_ = wrapAngle(yaw_ + wrapAngle(target - yaw_) * (1.0f - std::exp(-rate * dt)));
-    }
-
     // Velocity from the position delta (a respawn jump is ignored).
     nu::Vec3 delta = input.position - lastPosition_;
     delta.y = 0.0f;
@@ -311,33 +500,38 @@ void PlayerAnimator::update(float dt, const PlayerAnimInput& input) {
         accel_ = glm::mix(accel_, (velocity - lastVelocity_) / dt, 1.0f - std::exp(-kAccelSmoothing * dt));
         lastVelocity_ = velocity;
     }
-    const nu::Vec3 fwd{std::sin(yaw_), 0.0f, std::cos(yaw_)};
-    const nu::Vec3 right{-fwd.z, 0.0f, fwd.x};
+    updateFacing(dt, input, speed, speed > 0.3f ? std::atan2(velocity.x, velocity.z) : yaw_);
 
     const float moveTarget = dead_ ? 0.0f : std::clamp(speed / 1.2f, 0.0f, 1.0f);
     moveBlend_ = approach(moveBlend_, moveTarget, dead_ ? 20.0f : 10.0f, dt);
-    if (speed > 0.3f) {
-        const nu::Vec2 local = nu::Vec2{glm::dot(velocity, right), glm::dot(velocity, fwd)} / speed;
-        moveDir_ = glm::normalize(glm::mix(moveDir_, local, 1.0f - std::exp(-12.0f * dt)) + nu::Vec2{0.0f, 1.0e-4f});
-    }
-    // Legs: run toward the move direction (up to 70 deg off the aim), or backpedal facing it.
-    const float moveAngle = std::atan2(moveDir_.x, moveDir_.y); // 0 forward, +pi/2 right
-    const bool backward = std::abs(moveAngle) > kPi * 0.56f;
-    backBlend_ = approach(backBlend_, backward ? 1.0f : 0.0f, 8.0f, dt);
-    float legTarget = backward ? std::clamp(wrapAngle(moveAngle - kPi), -kMaxBackLegYaw, kMaxBackLegYaw)
-                               : std::clamp(moveAngle, -kMaxLegYaw, kMaxLegYaw);
-    if (moveBlend_ < 0.05f || dead_ || full_.weight > 0.5f) {
-        legTarget = 0.0f;
-    }
-    legYaw_ = approach(legYaw_, legTarget, kLegTurnRate, dt);
 
-    const float groundSpeed = kRunClipSpeed * kModelScale;
+    // Out of a real run he cannot just stand there: the mass has to be braked.
+    if (speed > 4.0f && !input.dashing) {
+        runTime_ = std::min(runTime_ + dt, 1.0f);
+        stopTime_ = -1.0f;
+    } else if (speed < 1.0f) {
+        if (runTime_ > 0.3f && stop_ && !dead_) {
+            stopTime_ = 0.0f;
+        }
+        runTime_ = 0.0f;
+    }
+    if (stopTime_ >= 0.0f) {
+        stopTime_ += dt;
+        if (stopTime_ >= stop_->duration) {
+            stopTime_ = -1.0f;
+        }
+    }
+
+    const bool backing = backBlend_ > 0.5f && runBack_;
+    const nu::AnimationClip& stride = backing ? *runBack_ : *runFwd_;
+    const float groundSpeed = (backing ? kBackClipSpeed : kRunClipSpeed) * kModelScale;
     const float rate = speed > 0.3f ? std::clamp(speed / groundSpeed, 0.55f, 2.0f) : 1.0f;
     const float lastPhase = runPhase_;
-    runPhase_ = std::fmod(runPhase_ + dt * rate / runFwd_->duration, 1.0f);
+    runPhase_ = std::fmod(runPhase_ + dt * rate / stride.duration, 1.0f);
     if (moveBlend_ > 0.5f && full_.weight < 0.5f) {
-        for (size_t foot = 0; foot < kRunPlants.size(); ++foot) {
-            const float p = backBlend_ > 0.5f ? 1.0f - kRunPlants[foot] : kRunPlants[foot];
+        const std::array<float, 2>& plants = backing ? kBackPlants : kRunPlants;
+        for (size_t foot = 0; foot < plants.size(); ++foot) {
+            const float p = plants[foot];
             const bool wrapped = runPhase_ < lastPhase;
             if ((!wrapped && lastPhase < p && p <= runPhase_) || (wrapped && (p > lastPhase || p <= runPhase_))) {
                 footfall_ = true;
@@ -366,14 +560,14 @@ void PlayerAnimator::update(float dt, const PlayerAnimInput& input) {
         upper_.player.evaluate(skeleton, scratch_);
         nu::blendPoses(pose_, scratch_, upper_.weight, pose_, actionMask_);
     }
-    // The legs carry the whole model round by legYaw_; the spine turns the chest back to the aim.
-    // (Model yaw is measured the other way round from the move angle: +yaw turns toward -x.)
-    bendSpine(nu::Vec3{0.0f, 1.0f, 0.0f}, legYaw_);
+    // The body carries his legs; the spine turns the chest, and the head the rest of the way.
+    bendSpine(nu::Vec3{0.0f, 1.0f, 0.0f}, twist_);
+    bendJoint(neck_, nu::Vec3{0.0f, 1.0f, 0.0f}, look_ * 0.4f);
+    bendJoint(head_, nu::Vec3{0.0f, 1.0f, 0.0f}, look_ * 0.6f);
     // Weight shift: lean the chest toward the acceleration, in the frame the model is drawn in.
     if (!dead_) {
-        const float modelYaw = yaw_ - legYaw_;
-        const nu::Vec3 modelFwd{std::sin(modelYaw), 0.0f, std::cos(modelYaw)};
-        const nu::Vec3 modelLeft{std::cos(modelYaw), 0.0f, -std::sin(modelYaw)}; // model +X
+        const nu::Vec3 modelFwd{std::sin(yaw_), 0.0f, std::cos(yaw_)};
+        const nu::Vec3 modelLeft{std::cos(yaw_), 0.0f, -std::sin(yaw_)}; // model +X
         const float pitch = std::clamp(glm::dot(accel_, modelFwd) * kLeanPerAccel, -kMaxLean, kMaxLean);
         const float roll = std::clamp(glm::dot(accel_, modelLeft) * kLeanPerAccel, -kMaxLean, kMaxLean);
         bendSpine(nu::Vec3{1.0f, 0.0f, 0.0f}, pitch); // +X: the top tips toward +Z (forward)
@@ -383,12 +577,16 @@ void PlayerAnimator::update(float dt, const PlayerAnimInput& input) {
         full_.player.evaluate(skeleton, scratch_);
         nu::blendPoses(pose_, scratch_, full_.weight, pose_);
     }
-    nu::computeSkinPalette(skeleton, pose_, globals_, palette_);
 
     const nu::Vec3 feet = input.position - nu::Vec3{0.0f, kFootOffset, 0.0f};
     modelTransform_ = glm::translate(nu::Mat4{1.0f}, feet) *
-                      glm::rotate(nu::Mat4{1.0f}, yaw_ - legYaw_, nu::Vec3{0.0f, 1.0f, 0.0f}) *
+                      glm::rotate(nu::Mat4{1.0f}, yaw_, nu::Vec3{0.0f, 1.0f, 0.0f}) *
                       glm::scale(nu::Mat4{1.0f}, nu::Vec3{kModelScale});
+    nu::computeSkinPalette(skeleton, pose_, globals_, palette_);
+    if (!cloth_.empty()) {
+        swingCloth(dt);
+        nu::computeSkinPalette(skeleton, pose_, globals_, palette_);
+    }
 }
 
 void PlayerAnimator::appendDraws(std::vector<nu::DrawItem>& draws, const nu::Vec4& rim, const nu::Vec3& emissive,
@@ -399,6 +597,7 @@ void PlayerAnimator::appendDraws(std::vector<nu::DrawItem>& draws, const nu::Vec
     const size_t first = draws.size();
     model_->appendDraws(draws, modelTransform_, 0, palette_);
     for (size_t i = first; i < draws.size(); ++i) {
+        draws[i].material.mapFlags += nu::kMapMolten;
         draws[i].material.rim = rim;
         draws[i].material.emissive.x += emissive.x;
         draws[i].material.emissive.y += emissive.y;
@@ -435,8 +634,8 @@ void PlayerAnimator::syncReload(float remaining, float duration) {
     // Preserve the sweep / cross even when the last shot starts an automatic reload.
     // Rejoin the running timer at its actual phase so the impact never replays.
     if (upper_.active && (upper_.action == PlayerAction::Reload ||
-                          (upper_.action == PlayerAction::Barrier && upper_.player.time() < 0.32f) ||
-                          (upper_.action == PlayerAction::LavaWave && upper_.player.time() < 0.30f))) {
+                          (upper_.action == PlayerAction::Barrier && upper_.player.time() < 0.45f) ||
+                          (upper_.action == PlayerAction::LavaWave && upper_.player.time() < 0.44f))) {
         return;
     }
     if (const auto* c = clip("reload")) {
@@ -450,14 +649,29 @@ std::array<nu::Mat4, 2> PlayerAnimator::palms() const {
     for (size_t i = 0; i < hands_.size(); ++i) {
         const auto j = static_cast<size_t>(hands_[i]);
         result[i] = j < globals_.size()
-                        ? glm::translate(modelTransform_ * globals_[j], nu::Vec3{0.0f, 0.12f, 0.0f})
+                        ? glm::translate(modelTransform_ * globals_[j], nu::Vec3{0.0f, -0.2f, 0.05f})
                         : glm::translate(modelTransform_, nu::Vec3{i == 0 ? 0.6f : -0.6f, 1.1f, 0.0f});
     }
     return result;
 }
 
+std::array<nu::Vec3, PlayerAnimator::kVentCount> PlayerAnimator::vents() const {
+    std::array<nu::Vec3, kVentCount> at;
+    at.fill(nu::Vec3{modelTransform_[3]});
+    for (size_t i = 0; i < ventJoints_.size(); ++i) {
+        const auto& [joint, offset] = ventJoints_[i];
+        if (joint >= 0 && static_cast<size_t>(joint) < globals_.size()) {
+            at[i] = nu::Vec3{modelTransform_ * globals_[static_cast<size_t>(joint)] * nu::Vec4{offset, 1.0f}};
+        }
+    }
+    const auto claws = palms();
+    at[kVentCount - 2] = nu::Vec3{claws[0][3]};
+    at[kVentCount - 1] = nu::Vec3{claws[1][3]};
+    return at;
+}
+
 nu::Vec3 PlayerAnimator::castHandPosition() const {
-    return nu::Vec3{palms()[0][3]};
+    return nu::Vec3{palms()[castHand_][3]};
 }
 
 } // namespace nine

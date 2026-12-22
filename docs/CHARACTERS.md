@@ -73,7 +73,38 @@ Files without a skin load exactly as before (node transforms ignored, as the exi
 expect). Limits: one skin per file, 4 weights per vertex, 4096 joints per frame, no morph
 targets, no root motion.
 
-### Scoriath (`chr_scoriath`) — in progress
+### Scoriath (`chr_scoriath`) — rock over a molten core
+
+After `references/latest_reference_scoriath.jpeg`; he moves after `references/ref_video_rough.mp4`.
+2.3 m in his hunch, 83k tris, 65 joints, 17 clips at 60 fps, 2048 textures. Everything is in
+`assets/source/character/chr_scoriath/molten/`, run in this order with Python (numpy, scipy,
+scikit-image, fast-simplification, xatlas, moderngl, Pillow):
+
+| Script | Job |
+|--------|-----|
+| `clean_sculpt.py` | The raw generated sculpt (double walls, pinholes) to one clean surface: `sculpt.npz`, `sculpt_colour.npz`. Only needed for a new sculpt |
+| `build_body.py` | Cuts the surface into about 310 plates along its lava veins, fits them together in his hunched stance, puts a smooth core underneath, skins it all |
+| `bake.py [size]` | UVs and textures: albedo, normal, ORM, and lava heat in the emissive slot |
+| `export.py` | `assets/models/character/chr_scoriath.glb` and `clips.json` |
+| `check.py` | Measures every clip: rock stretch, foot slide, loop seams, floor, wrist and finger range. Fails on a broken limit |
+| `preview.py` | Contact sheets without the game |
+
+**Why he does not stretch:** each plate has one set of weights, nearly all on one joint, so it rides
+as a rigid piece. Only the core underneath bends, and it is lava.
+
+**Clips** (`clips.py`) are key poses on the control channels of `solver.py` (hips, spine, shoulders,
+hand and foot targets, wrists, claws). The spine trails the hips, the shoulders the spine, the claws
+come last. To change a clip, edit its keys, then run `check.py` and `export.py`. The game relies on
+these times: Lava Wave releases at 0.15 s, the reload hits at 55 %, the run is 7.0 m/s.
+
+**Surface:** `kMapMolten` in `shaders/mesh.slang`. Vertex colour r = nearness to a plate's edge, g = rock /
+cloth / core, b = depth down a crack. Fire, embers and drops: `game/src/body_fire.cpp`. Lava in the
+world: `kMapLava` and `kMapLavaPool`.
+
+**In the game** (`PlayerAnimator`): he faces his run; for 0.9 s after an attack his body stays within
+70 degrees of the aim and the spine does the rest. The loincloth is simulated there too.
+
+### Scoriath v0.7–v0.15 (replaced; the scripts still serve the Imp and Hellhound)
 
 The protagonist (lore: `LORE.md`): a 2.3 m horned basalt demon with glowing magma cracks,
 after `references/scoriath_SECOND_REFERENCE.jpeg` (v0.13 redesign, PLAYTEST #10;

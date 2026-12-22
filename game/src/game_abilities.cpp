@@ -102,7 +102,7 @@ void GameApp::tryFireProjectile() {
 
     player_.fireCooldown = currentFireInterval();
     sounds_.play(Sfx::FireballCast, heavy ? 1.25f : 1.0f);
-    playerAnim_.trigger(PlayerAction::Cast);
+    playerAnim_.trigger(PlayerAction::Cast, nu::Vec3{0.0f}, player_.fireCooldown);
     ++player_.shotsInClip;
     if (player_.shotsInClip >= tuning_.player.clipSize) {
         tryReload();
@@ -530,11 +530,26 @@ void GameApp::runDevAbilityPlan(float dt) {
                 std::snprintf(suffix, sizeof(suffix), "_%.2f", it->at);
                 renderer().requestScreenshot(p.parent_path() / (p.stem().string() + suffix + p.extension().string()));
             }
-        } else if (it->ability == "walk" || it->ability == "walkturn") {
+        } else if (it->ability == "die") {
+            it = devAbilityPlan_.erase(it);
+            killPlayer();
+            return;
+        } else if (it->ability == "hurt") {
+            damagePlayer(10.0f, character().position() + playerFlatForward());
+        } else if (it->ability == "look") {
+            camera().yaw += 120.0f; // standing: he should turn after the camera
+        } else if (it->ability == "fire") {
+            tryFireProjectile();
+        } else if (it->ability.starts_with("walk")) { // walk, walkturn, walkback, walkside
             devWalkTimer_ = 1.6f;
             devWalkLog_ = false;
             devWalkTurn_ = it->ability == "walkturn" ? 1.6f : 0.0f; // ~90 deg a second
             devWalkDir_ = playerFlatForward();
+            if (it->ability == "walkback") {
+                devWalkDir_ = -devWalkDir_;
+            } else if (it->ability == "walkside") {
+                devWalkDir_ = nu::Vec3{-devWalkDir_.z, 0.0f, devWalkDir_.x};
+            }
         } else if (it->ability == "exitwalk") {
             // Straight ahead for up to 8 s, logging where he is: the walk through the gate.
             devWalkTimer_ = 8.0f;

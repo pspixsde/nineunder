@@ -54,6 +54,44 @@ void appendGlow(const SpriteView& view, const nu::Vec3& at, float size, const nu
     out.push_back(d);
 }
 
+void appendStreak(const SpriteView& view, const nu::Vec3& at, const nu::Vec3& travel, float size, const nu::Vec3& color,
+                  std::vector<nu::DrawItem>& out) {
+    const float len = glm::length(travel);
+    nu::DrawItem d = len > 1.0e-4f ? view.along(at, travel, size, size + len * 2.0f) : view.facing(at, size, size);
+    additive(d, nu::kMapSoftSprite, {color, 1.0f}, 1.0f);
+    out.push_back(d);
+}
+
+void appendPool(const SpriteView& view, const nu::Vec3& at, float size, const nu::Vec3& color, std::vector<nu::DrawItem>& out) {
+    nu::DrawItem d = view.facing(at, size, size);
+    d.transform[0] = {size, 0.0f, 0.0f, 0.0f};
+    d.transform[1] = {0.0f, 0.0f, -size, 0.0f};
+    d.transform[2] = {0.0f, 1.0f, 0.0f, 0.0f};
+    additive(d, nu::kMapSoftSprite, {color, 1.0f}, 1.0f);
+    out.push_back(d);
+}
+
+void appendLavaPool(const SpriteView& view, const nu::Vec3& at, const nu::Vec3& x, const nu::Vec3& y, float heat,
+                    float alpha, std::vector<nu::DrawItem>& out) {
+    nu::DrawItem d = view.facing(at, 1.0f, 1.0f);
+    d.transform[0] = nu::Vec4{x * 2.0f, 0.0f};
+    d.transform[1] = nu::Vec4{y * 2.0f, 0.0f};
+    d.transform[2] = nu::Vec4{glm::normalize(glm::cross(x, y)), 0.0f};
+    d.material.baseColor.a = alpha;
+    d.material.emissive = {0.0f, 0.0f, 0.0f, heat};
+    d.material.mapFlags = nu::kMapLavaPool;
+    d.material.roughness = 1.0f;
+    d.blend = nu::BlendMode::Alpha;
+    out.push_back(d);
+}
+
+void appendTongue(const SpriteView& view, const nu::Vec3& at, const nu::Vec3& axis, float width, float height,
+                  const nu::Vec3& color, float seed, std::vector<nu::DrawItem>& out) {
+    nu::DrawItem d = view.along(at, axis, width, height);
+    additive(d, nu::kMapFlame, {color, seed}, 1.0f);
+    out.push_back(d);
+}
+
 void appendSky(const EnvArt& art, const nu::Vec3& eye, std::vector<nu::DrawItem>& out) {
     nu::DrawItem d;
     d.mesh = art.dome();

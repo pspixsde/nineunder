@@ -1,0 +1,35 @@
+{
+ "fps": 60,
+ "run_speed": 7.0,
+ "run_plants": [
+  0.06,
+  0.44
+ ],
+ "back_speed": 4.6,
+ "back_plants": [
+  0.05,
+  0.55
+ ],
+ "turn_degrees": 70.0,
+ "joints": 65,
+ "triangles": 82993,
+ "clips": {
+  "idle": 6.0,
+  "run_fwd": 0.8,
+  "run_back": 0.85,
+  "stop": 0.75,
+  "turn_l": 0.617,
+  "turn_r": 0.617,
+  "cast": 0.8,
+  "cast_r": 0.8,
+  "lava_wave": 1.0,
+  "dash_fwd": 0.65,
+  "barrier": 1.05,
+  "reload": 1.5,
+  "ult": 2.2,
+  "hit": 0.45,
+  "hit_heavy": 0.95,
+  "death": 2.4,
+  "wake": 2.5
+ }
+}

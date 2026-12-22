@@ -25,6 +25,7 @@ phase · **XL** split before starting.
 
 > One line: the first thing to do when you sit down next time.
 
+- Play a run as the new Scoriath and note any move that still looks wrong, by name (run, stop, turn, backing off, fireball, Q, Shift, E, reload, Space, hit, death, waking).
 - Walk Arena I from spawn through the gate to the ink fall (current build, still labelled `v0.15.0`). Write what still looks unfinished in the Inbox, then say what to finish next. The `v0.15.0` creature checks below are still open.
 
 ---
@@ -314,8 +315,9 @@ shape and rebuilds its surface and rig (`build_from_mold.py`); no new systems.
 
 - **The map** 🔄 built, waiting for your playtest: the exit floor, missing colliders, models,
   materials and atmosphere. The layout is unchanged.
-- **What else needs finishing:** yours to name. Combat effects (projectiles, trails, impacts) still
-  use simple shapes.
+- **Scoriath** 🔄 rebuilt, waiting for your playtest: body, surface, fire, every animation, and the look of his
+  lava and fireballs.
+- **What else needs finishing:** yours to name.
 
 **Done when:** you have walked Arena I from spawn to the ink fall and nothing on it looks like a
 placeholder.
@@ -401,6 +403,30 @@ None open. Answered 2026-12-14:
 ---
 
 ## Session log
+
+### 2026-12-22 — Scoriath rebuilt (toward `v0.16.0`, not released)
+
+- **Your notes:** a clay figure with weak effects and textures; chopped or human-looking animations; dead wrists
+  and fingers; an elastic torso. New references: `references/latest_reference_scoriath.jpeg` and
+  `references/ref_video_rough.mp4`.
+- **Body.** About 310 rigid rock plates over a molten core, from a new sculpt made on your PC with free tools.
+- **Animation.** 17 new clips; none of the old human ones is left. New: backing off, a stop, turns on the spot and a second
+  casting hand.
+- **Effects.** Fire, embers and dripping melt on him; a lava material for his wave, dash trail, scorch marks and
+  barrier rocks; streaks instead of cubes for shots and sparks.
+- **Checked by the agent:**
+  - `dev` build and all 59 test cases pass. No validation-layer messages in the captured runs.
+  - `check.py` on all 17 clips: 99.6 % of the rock edges keep at least 94 % of their length, planted feet slide at most 4 cm,
+    loops close, wrists turn 14 to 87 degrees and claws 13 to 57.
+  - Frame sequences from the game for the run, stop, turn, backing off, running sideways while firing, fireballs, Q,
+    Shift, E, reload, Space, a light hit, waking and death (`docs/screenshots/scoriath_reborn/`).
+  - About 100 FPS at 2560x1600, two single readings of the on-screen counter during scripted moves.
+- **Not yet checked by hand**
+  - How any of it feels with a hand on the keys: everything above was scripted.
+  - `hit_heavy` is ready but nothing in the game plays it yet (same as before).
+  - A whole fight: readability against enemies, frame rate with a full wave.
+  - Feet on stairs and slopes (there is no foot IK).
+  - Molten Wake and the last-shot fireball (Pyroclasm) with their new look.
 
 ### 2026-12-22 — Arena I, finished: the map (toward `v0.16.0`, not released)
 

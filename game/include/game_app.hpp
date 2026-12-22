@@ -1,6 +1,7 @@
 #pragma once
 
 #include "ambient_fx.hpp"
+#include "body_fire.hpp"
 #include "arena_greybox.hpp"
 #include "arena_terrain.hpp"
 #include "enemy.hpp"
@@ -467,7 +468,6 @@ private:
     nu::GpuMesh currentMesh_{};
     nu::GpuMesh cubeMesh_{};
     nu::GpuMesh cylinderMesh_{};
-    nu::GpuMesh taperMesh_{};
     nu::GpuMesh playerMesh_{};
     nu::GpuMesh impMesh_{};
     nu::GpuMesh projectileMesh_{};
@@ -496,6 +496,7 @@ private:
     nu::PhysicsBodyId gateBody_{};
     EncounterState encounter_{};
     AmbientMotes motes_;
+    BodyFire bodyFire_;
 
     SoundBank sounds_;
     nu::SoundHandle ambienceLoop_ = 0;

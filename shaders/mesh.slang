@@ -40,7 +40,8 @@ struct PushConstants {
     float metallic;
     float roughness;
     float mapFlags;         // see MaterialGpu (material.hpp): bit 0 base colour map, bit 1 normal map,
-                            // bit 2 water, bit 3 environment surface, bits 4-8 sprites, sky, ink fall
+                            // bit 2 water, bit 3 environment surface, bits 4-8 sprites, sky, ink fall,
+                            // bit 9 molten rock
     float emissiveMapScale; // multiplier on the emissive texture
     float4 emissive; // rgb HDR (values > 1 bloom); w = joint-palette offset on skinned draws
     float4 rim;      // rgb tint, w = strength
@@ -94,6 +95,7 @@ struct VsOut {
     [[vk::location(3)]] float4 color : COLOR;
     [[vk::location(4)]] float3 tangent : TANGENT;
     [[vk::location(5)]] float tangentW : TANGENTW;
+    [[vk::location(6)]] float3 restPos : RESTPOS; // before skinning: patterns that must stick to a body
 };
 
 VsOut transformVertex(float4x4 model, VsIn input)
@@ -105,6 +107,7 @@ VsOut transformVertex(float4x4 model, VsIn input)
     o.normal = mul(normalMat, input.normal);
     o.tangent = mul(normalMat, input.tangent.xyz);
     o.tangentW = input.tangent.w;
+    o.restPos = input.position;
     o.uv = input.uv;
     o.color = input.color * uPush.baseColor;
     o.pos = mul(uFrame.viewProj, world);
@@ -301,18 +304,22 @@ float schlick(float f0, float c)
 
 float3 waterNormal(float2 p, float t);
 
-float3 shadeSurface(VsOut i, float3 albedo, float3 orm, float3 N, float3 Ng)
+float3 shadeSurface(VsOut i, float3 albedo, float3 orm, float3 N, float3 Ng, bool varied)
 {
     float3 V = normalize(uFrame.cameraPos.xyz - i.worldPos);
     float ao = orm.r;
     float roughness = clamp(uPush.roughness * orm.g, 0.05, 1.0);
     float metallic = saturate(uPush.metallic * orm.b);
 
-    // Large-scale variation, so no tile of stone or earth repeats across the arena.
-    float broad = vnoise(i.worldPos * 0.23 + 3.7);
-    float mid = vnoise(i.worldPos * 1.1 + 11.0);
-    albedo *= lerp(0.74, 1.24, broad * 0.65 + mid * 0.35);
-    albedo = lerp(albedo, albedo * float3(1.08, 1.0, 0.88), smoothstep(0.55, 0.85, vnoise(i.worldPos * 0.41 + 29.0)) * 0.6);
+    // Large-scale variation, so no tile of stone or earth repeats across the arena. (Not on
+    // things that walk through it.)
+    float mid = 0.5;
+    if (varied) {
+        float broad = vnoise(i.worldPos * 0.23 + 3.7);
+        mid = vnoise(i.worldPos * 1.1 + 11.0);
+        albedo *= lerp(0.74, 1.24, broad * 0.65 + mid * 0.35);
+        albedo = lerp(albedo, albedo * float3(1.08, 1.0, 0.88), smoothstep(0.55, 0.85, vnoise(i.worldPos * 0.41 + 29.0)) * 0.6);
+    }
 
     // Damp soaks in (darker, glossier); where it stands, a film of dark water covers the hollows
     // of the surface first (ao stands in for height).
@@ -382,6 +389,80 @@ float3 shadeSurface(VsOut i, float3 albedo, float3 orm, float3 N, float3 Ng)
                            ggxSpecular(N, V, Lp, a2, k, nv) * schlick(f0s, dot(V, Hp)) * specColor);
     }
     return lit;
+}
+
+// ---- Molten rock (Scoriath) ----------------------------------------------------------------------
+
+// Black-body-ish: dull red, orange, and yellow only where it is really hot. h may exceed 1.
+float3 lavaColor(float h)
+{
+    float3 c = lerp(float3(1.0, 0.045, 0.003), float3(1.0, 0.15, 0.012), smoothstep(0.15, 0.8, h));
+    c = lerp(c, float3(1.0, 0.42, 0.08), smoothstep(0.8, 2.0, h));
+    return c * h * h;
+}
+
+// Basalt plates over a molten core. Vertex colour: r = closeness to a plate's edge, g = 0 rock /
+// 0.5 cloth / 1 core, b = depth down a crack's wall. The emissive map holds the lava's heat.
+// Everything moves in the rest pose, so it creeps through him and never swims over him.
+float3 shadeMolten(VsOut i, float3 N, float3 Ng, float3 orm)
+{
+    float t = uFrame.cameraPos.w;
+    float3 p = i.restPos;
+    i.color = saturate(i.color); // MSAA may sample just outside a triangle
+    float core = saturate(i.color.g * 2.0 - 1.0);
+    float rock = saturate(1.0 - i.color.g * 2.0);
+    float wall = i.color.b;
+    float3 warp = float3(vnoise(p * 2.6 + float3(0, -t * 0.10, 0)), vnoise(p * 2.6 + float3(7.0, t * 0.08, 3.0)), 0.5);
+    float flow = fbm(p * 6.5 + warp * 2.2 + float3(0, t * 0.22, 0), 3);
+    float pulse = 0.82 + 0.36 * vnoise(float3(p.y * 1.4 - t * 0.9, p.x * 0.8, t * 0.35)); // surges climb him
+
+    float heat = uEmissive.Sample(i.uv).r * lerp(0.62, 1.38, flow) * pulse;
+    heat += rock * pow(i.color.r, 5.0) * (1.0 - wall) * 0.30 * pulse;           // edges soak up the core's heat
+    heat = lerp(heat, lerp(0.16, 0.95, wall * wall) * pulse, step(0.999, i.color.r) * saturate(wall * 8.0));
+
+    float3 albedo = uBaseColor.Sample(i.uv).rgb;
+    if (core > 0.5) {
+        // Crust drifting on the melt: dark skins split by bright seams.
+        float seam = 1.0 - abs(flow * 2.0 - 1.0) * 2.3;
+        float cells = fbm(p * 17.0 + warp * 4.0 - float3(0, t * 0.35, 0), 2);
+        heat = (0.10 + 0.95 * smoothstep(0.25, 1.0, seam) + 0.45 * (cells - 0.5)) * pulse;
+        albedo = float3(0.018, 0.013, 0.012);
+        orm = float3(1.0, lerp(0.75, 0.35, saturate(heat)), 0.0);
+    }
+
+    i.color = float4(1.0);
+    float3 lit = shadeSurface(i, albedo, orm, N, Ng, false);
+    float3 V = normalize(uFrame.cameraPos.xyz - i.worldPos);
+    // Just enough edge to hold his silhouette against dark ground; more when he burns.
+    lit += uPush.rim.rgb * uPush.rim.w * pow(1.0 - saturate(dot(Ng, V)), 4.0);
+    lit += lavaColor(heat) * uPush.emissiveMapScale * 1.5;
+    lit += uPush.emissive.rgb * (0.035 + heat * 1.8); // hurt and ultimate flare out of the cracks
+    return lit;
+}
+
+// Lava loose in the world: the same melt and crust, cooling as uPush.emissive.w falls to 0.
+float4 shadeLava(VsOut i, float3 N, bool pool)
+{
+    float t = uFrame.cameraPos.w;
+    float hot = saturate(uPush.emissive.w);
+    float3 p = i.worldPos * 1.5;
+    float3 warp = float3(vnoise(p * 0.8 + float3(0, -t * 0.25, 0)), vnoise(p * 0.8 + float3(5.0, t * 0.2, 2.0)), 0.5);
+    float flow = fbm(p + warp * 1.8 - float3(0, t * 0.35, 0), 4);
+    float seam = saturate(1.0 - abs(flow * 2.0 - 1.0) * lerp(9.0, 1.9, hot));
+    float heat = hot * (0.22 * hot + 1.25 * seam * seam + 0.5 * (fbm(p * 4.3 + warp * 3.0, 2) - 0.5));
+    float alpha = uPush.baseColor.a;
+    if (pool) {
+        float r = length(i.uv - 0.5) * 2.0 + (fbm(p * 1.6, 3) - 0.5) * 0.9;
+        alpha *= smoothstep(1.0, 0.72, r);
+        heat *= smoothstep(1.02, 0.6, r); // the rim cools first
+        if (alpha < 0.004) {
+            discard;
+        }
+    }
+    i.color = float4(1.0);
+    float3 bumped = normalize(N + (float3(warp.x, 0.5, flow) - 0.5) * 0.9);
+    float3 lit = shadeSurface(i, float3(0.020, 0.015, 0.013), float3(1.0, 0.85, 0.0), bumped, N, false);
+    return float4(lit + lavaColor(max(heat, 0.0)) * 1.9, alpha);
 }
 
 // ---- Procedural sprites (camera-facing quads, uv 0..1) -------------------------------------------
@@ -484,9 +565,17 @@ float4 fragmentMain(VsOut i) : SV_Target
     }
     if ((mapFlags & 8u) != 0u) {
         float3 Ng = normalize(i.normal);
-        float3 surface = shadeSurface(i, albedo.rgb, orm, N, Ng);
+        float3 surface = shadeSurface(i, albedo.rgb, orm, N, Ng, true);
         surface += emissive + uEmissive.Sample(i.uv).rgb * uPush.emissiveMapScale;
         return float4(lerp(surface, mistColor(i.worldPos, fog), fog), 1.0);
+    }
+    if ((mapFlags & 3072u) != 0u) {
+        float4 lava = shadeLava(i, normalize(i.normal), (mapFlags & 2048u) != 0u);
+        return float4(lerp(lava.rgb, mistColor(i.worldPos, fog), fog), lava.a);
+    }
+    if ((mapFlags & 512u) != 0u) {
+        float3 molten = shadeMolten(i, N, normalize(i.normal), orm);
+        return float4(lerp(molten, mistColor(i.worldPos, fog), fog), 1.0);
     }
     if ((mapFlags & 256u) != 0u) {
         // Falling ink: strands of different speeds, each a ridge that catches the sky.

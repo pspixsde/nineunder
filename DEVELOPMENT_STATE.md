@@ -7,7 +7,7 @@ or when the tech / content footprint changes in a meaningful way.
 |-------|--------|
 | **Game version** | `v0.15.0` |
 | **Codename / slice** | "Creatures of the Pit" — modelled, animated Imp and Hellhound |
-| **Last updated** | 2026-12-22 (Arena I art, unreleased) |
+| **Last updated** | 2026-12-22 (Arena I art and the new Scoriath, unreleased) |
 | **Primary platform** | Windows (MSVC / x64) |
 | **Engine** | Custom C++20 + Vulkan 1.3 (`nu_engine`) |
 | **Genre / camera** | Action-roguelite, third person |
@@ -29,12 +29,11 @@ him down and lunge. Waves mix both. Scoriath's kit is final in mechanics (graybo
 rolls a lava wave that breaks attacks, Shift is a sprint he can steer, and the numbers come
 from one stat model (`BALANCE.md`). Kills give XP and levels give Nox to spend in a 28-node
 skill tree (a pannable constellation) whose majors change how an ability plays. Scoriath has
-his v0.13.1 body (a sculpted mold, top-heavy, basalt plates with lava in the grooves, glowing
-eyes) and moves like it: slow turns, a lean
-into his acceleration, heavy footfalls. The Imp and the Hellhound are modelled, rigged
+a new body and all new animations (unreleased): rigid rock plates over a molten core, on fire,
+with a hunched, lunging, heavy way of moving. The Imp and the Hellhound are modelled, rigged
 creatures whose clips follow the AI (wind-up, lunge, stagger, death and a sinking corpse). On v0.8.0's foundations (rebindable controls,
 `tuning.json`, `Enemy` archetypes, `RunState`). Arena I has its
-own art kit (unreleased); combat effects are still simple shapes.
+own art kit (unreleased), and lava and fire have real materials.
 
 ---
 
@@ -101,11 +100,10 @@ own art kit (unreleased); combat effects are still simple shapes.
   (`models/character/chr_pyre_keeper.glb`, built by
   `assets/source/character/chr_pyre_keeper/build_glb.py`) is driven by `PlayerAnimator`
   (`game/src/player_animator.cpp`, glue in `game_player.cpp`) on the 60 Hz sim.
-- Scoriath (`chr_scoriath.glb`, v0.13.1 body: the owner's Tripo mold of
-  `references/scoriath_SECOND_REFERENCE.jpeg`, surface rebuilt by `build_from_mold.py`):
-  2.3 m, top-heavy, 26k tris, rigid claw hands, UAL rig and 12 clips, built by the scripts in
-  `assets/source/character/chr_scoriath/` (`docs/CHARACTERS.md`). Heavy movement in
-  `PlayerAnimator`: turn rate 6, a chest lean toward the smoothed ground acceleration
+- Scoriath (`chr_scoriath.glb`, unreleased rebuild): 2.3 m, 83k tris, 65 joints, 17 clips authored
+  in code, built by the scripts in `assets/source/character/chr_scoriath/molten/`
+  (`docs/CHARACTERS.md`). His fire is `BodyFire` (`game/src/body_fire.cpp`). In
+  `PlayerAnimator`: he faces his run and twists to the aim, turns on the spot, swings his cloth, a chest lean toward the smoothed ground acceleration
   (`bendSpine`), footfalls at the run's foot plants with the `step_heavy` mix, an ash puff at
   the planted foot and a camera dip (`feel.footfallKick` / `feel.footfallAsh`).
 - Map Editor: place / drag Imps, Hellhounds, ink pools, props and terrain pieces (size, height, yaw,
@@ -175,14 +173,11 @@ See `README.md`. Short path: VS Developer shell → `cmake --preset dev` →
 - The renderer has no frustum culling: every arena mesh is drawn each frame, and only the first 32
   point lights are used.
 - Imps are still capsules and the Hellhound a box; their models are `v0.15` (reference
-  images are in `references/`). The player is Scoriath (`chr_scoriath.glb`, 2.3 m, UAL rig and
-  clips).
-- Scoriath's v0.13.1 body: its shapes are as soft as the generated mold (the plates are lumps,
-  not cut slabs); the hands are rigid claws (no finger curl in any clip); the license of the
-  Tripo mold depends on the owner's plan and is still to confirm (`assets/THIRD_PARTY.md`).
-- The run cadence is the UAL jog's: slowing it for a longer stride would slide the feet (no
-  foot IK). There is still one run clip: strafes come from leg yaw plus spine twist, and the
-  backpedal is the run reversed. The old KayKit body (`chr_pyre_keeper.glb`) is no longer
+  images are in `references/`). The player is Scoriath (`chr_scoriath.glb`, 2.3 m).
+- Scoriath has no foot IK: on stairs and slopes a foot can hang or sink a little. He has three fingers
+  and a thumb per hand. The Tripo mold is no longer in the game but is still in the repo; its
+  license is still to confirm (`assets/THIRD_PARTY.md`).
+- The old KayKit body (`chr_pyre_keeper.glb`) is no longer
   loaded but stays until the owner signs off.
 - No root motion or foot IK: run playback follows speed, but feet can slide a little at
   very low or very high speeds.

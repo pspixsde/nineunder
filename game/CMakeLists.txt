@@ -35,6 +35,7 @@ add_executable(NineUnder
     src/mesh_builder.cpp
     src/props.cpp
     src/ambient_fx.cpp
+    src/body_fire.cpp
     src/game_encounter.cpp
     src/game_audio.cpp
     src/game_player.cpp

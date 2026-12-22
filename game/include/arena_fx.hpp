@@ -38,6 +38,20 @@ private:
 /// A soft round glow (additive).
 void appendGlow(const SpriteView& view, const nu::Vec3& at, float size, const nu::Vec3& color, std::vector<nu::DrawItem>& out);
 
+/// The same glow drawn out along `travel` (a spark's motion), at least `size` long.
+void appendStreak(const SpriteView& view, const nu::Vec3& at, const nu::Vec3& travel, float size, const nu::Vec3& color,
+                  std::vector<nu::DrawItem>& out);
+/// The same glow lying flat on the ground.
+void appendPool(const SpriteView& view, const nu::Vec3& at, float size, const nu::Vec3& color, std::vector<nu::DrawItem>& out);
+
+/// Molten ground: a ragged pool, `x` and `y` its half-axes on the surface. `heat` 1 fresh .. 0 crust.
+void appendLavaPool(const SpriteView& view, const nu::Vec3& at, const nu::Vec3& x, const nu::Vec3& y, float heat,
+                    float alpha, std::vector<nu::DrawItem>& out);
+
+/// One flame tongue centred on `at`, burning along `axis`; `seed` keeps neighbours from matching.
+void appendTongue(const SpriteView& view, const nu::Vec3& at, const nu::Vec3& axis, float width, float height,
+                  const nu::Vec3& color, float seed, std::vector<nu::DrawItem>& out);
+
 /// The overcast sky; draw it last of the opaque scene, so covered sky costs nothing.
 void appendSky(const EnvArt& art, const nu::Vec3& eye, std::vector<nu::DrawItem>& out);
 

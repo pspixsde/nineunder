@@ -16,6 +16,19 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- **Scoriath is new from the ground up:** body, rig, surface and every animation. He is slabs of rock
+  over a molten core. The rock is rigid and never stretches; when he moves, the cracks open and the
+  lava shows. Flames lick out of his back and shoulders and trail his movement, embers shake loose, and
+  drops of melt fall from his claws and cool on the ground. The fire goes out when he dies.
+- **He moves like his weight.** A deep hunch, a lunging lope with dragging claws, a braced stop, stomping
+  turns on the spot and his own way of backing off. He runs facing where he goes and twists his spine
+  back to the aim to attack. Fireballs alternate between the claws. Wrists and fingers move in every
+  clip, and the loincloth swings. Damage, cooldowns and timings are unchanged.
+- **Lava looks like lava.** Lava Wave, the dash trail, Molten Wake, scorch marks and the barrier's rocks are
+  glowing seams under dark crust that cool as they age. Fireballs, sparks and trails are streaks of
+  fire instead of cubes. Enemy spit has the same shape in green.
+- Dev: `--autoability` also takes `fire@t`, `walkback@t`, `walkside@t`, `look@t` (camera swings 120 degrees)
+  `hurt@t` and `die@t`.
 - **Arena I has its real surfaces.** Same layout, new models and materials: chipped stone blocks,
   fluted columns, a brick-and-rubble wall with a barred gate, cracked flagstones with wet mud
   and puddles between them, ledged boulders, dead grass, wooden piles and ruins out in the Inkin.

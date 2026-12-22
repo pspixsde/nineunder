@@ -84,6 +84,7 @@ public:
               float startTime = 0.0f);
     void update(float dt);
     void setSpeed(float speed) { current_.speed = speed; }
+    [[nodiscard]] float speed() const { return current_.speed; }
     /// Writes the blended local pose (rest pose when nothing plays).
     void evaluate(const Skeleton& skeleton, Pose& out);
 

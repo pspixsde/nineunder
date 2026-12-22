@@ -1,0 +1,484 @@
+"""Every Scoriath clip, authored as key poses on the solver's control channels.
+
+He is a slab of rock on a molten core: everything starts in the hips, the spine whips after them,
+the shoulders after that, and the arms and claws drag behind (LAG). Nothing pops, and nothing is
+upright: BASE is a deep hunch that every clip leaves from and falls back to.
+"""
+import numpy as np
+from scipy.interpolate import CubicSpline, PchipInterpolator
+
+import rig
+from solver import BASE
+
+FPS = 60
+# Seconds each group trails the hips.
+LAG = {"sp": .02, "sy": .02, "sr": .02, "cu": .035, "cf": .035, "hp": .05, "hy": .05, "hr": .05,
+       "hx": .05, "hh": .05, "hz": .05, "ex": .05, "ey": .05, "ez": .05,
+       "wf": .085, "wd": .085, "wt": .07, "fc": .11, "fs": .11, "tc": .11}
+
+
+def _lag(ch):
+    return LAG.get(ch[:-2] if ch[-2:] in ("_l", "_r") else ch, 0.0)
+
+
+def both(**k):
+    return {f"{a}_{s}": v for a, v in k.items() for s in "lr"}
+
+
+def left(**k):
+    return {f"{a}_l": v for a, v in k.items()}
+
+
+def right(**k):
+    return {f"{a}_r": v for a, v in k.items()}
+
+
+def mirror(ch):
+    """Swap sides of a channel dict (arrays or key poses)."""
+    out = {}
+    for k, v in ch.items():
+        if k[-2:] in ("_l", "_r"):
+            out[k[:-1] + ("r" if k[-1] == "l" else "l")] = v
+        elif k in ("px", "pyaw", "proll", "sy", "sr", "hy", "hr"):
+            out[k] = -v
+        else:
+            out[k] = v
+    return out
+
+
+def poses(dur, keys, lag=1.0, end_base=True, rel=True):
+    """keys: [(t, {channel: offset from BASE}), ...]. A channel is keyed only where it is named;
+    it starts at 0 unless the first pose names it, and returns to 0 at the end if end_base."""
+    n = int(round(dur * FPS)) + 1
+    t = np.arange(n) / FPS
+    names = {c for _, p in keys for c in p}
+    out = {}
+    for c in names:
+        ks = [(kt, p[c]) for kt, p in keys if c in p]
+        if ks[0][0] > 0:
+            ks.insert(0, (0.0, 0.0))
+        if end_base and ks[-1][0] < dur:
+            ks.append((dur, 0.0))
+        d = _lag(c) * lag
+        kt = np.array([k[0] for k in ks], float)
+        # the drag fades in and out so the first and last frames stay exact
+        inner = (kt > 0) & (kt < dur)
+        kt[inner] = np.minimum(kt[inner] + d, dur - 1e-3 * (len(kt) - np.arange(len(kt)))[inner])
+        kt = np.maximum.accumulate(kt + np.arange(len(kt)) * 1e-6)
+        v = np.array([k[1] for k in ks], float)
+        y = PchipInterpolator(kt, v)(np.minimum(t, kt[-1])) if len(kt) > 1 else np.full(n, v[0])
+        out[c] = y + (BASE[c] if rel else 0)
+    return out, n
+
+
+def loop(dur, keys, lag=1.0):
+    """Like poses(), but periodic: keys are smooth closed splines, the drag is a phase shift."""
+    n = int(round(dur * FPS)) + 1
+    t = np.arange(n) / FPS
+    out = {}
+    for c in {c for _, p in keys for c in p}:
+        ks = [(kt, p[c]) for kt, p in keys if c in p]
+        if len(ks) == 1:
+            out[c] = np.full(n, ks[0][1] + BASE[c])
+            continue
+        kt = np.array([k[0] for k in ks] + [ks[0][0] + dur])
+        v = np.array([k[1] for k in ks] + [ks[0][1]], float)
+        s = CubicSpline(kt, v, bc_type="periodic")
+        out[c] = s((t - _lag(c) * lag - kt[0]) % dur + kt[0]) + BASE[c]
+    return out, n
+
+
+def ground(ch, n):
+    """Lifts claws and toes that a pose pushed below the floor, just enough to rest on it."""
+    from solver import solve
+    probes = {"hh": [("hand", (0, -.05, 0)), ("hand", (0, -.14, .06)), ("hand", (0, .04, .06))]
+              + [(f"{f}_03", None) for f in rig.FINGERS + ("thumb",)],
+              "fh": [("ball", (0, -.06, .18)), ("ball", (.1, -.05, .1)), ("ball", (-.1, -.05, .1)), ("ball", (0, .04, .19)), ("foot", (0, -.17, -.12))]}
+    for _ in range(5):
+        _, _, R, X = solve(ch, n)
+        for c, pts in probes.items():
+            for s in "lr":
+                y = []
+                for j, off in pts:
+                    i = rig.INDEX[f"{j}_{s}"]
+                    p = rig.PARENT[i]
+                    y.append(X[:, i, 1] + (R[:, i] @ np.array(off))[:, 1] if off else 2.4 * X[:, i, 1] - 1.4 * X[:, p, 1] - .02)
+                deep = np.maximum(-.01 - np.min(y, 0), 0)
+                soft = np.convolve(np.pad(deep, 4, mode="edge"), np.hanning(11)[1:-1] / np.hanning(11).sum(), "valid")
+                key = f"{c}_{s}"
+                ch[key] = ch.get(key, BASE[key]) + np.maximum(deep, soft) / (rig.SCALE / 2.62)
+    return ch, n
+
+
+def add(ch, **waves):
+    for k, v in waves.items():
+        ch[k] = ch.get(k, BASE[k]) + v
+    return ch
+
+
+# ---- locomotion ----------------------------------------------------------------------------------
+
+RUN_SPEED = 7.0
+RUN_DUR = 0.80
+# (plant phase, stance seconds, foot z where it lands, planted width offset)
+RUN_FEET = {"l": (0.06, 0.200, 0.78, -0.09), "r": (0.44, 0.185, 0.66, -0.07)}
+ANKLE_Z = rig.rest("foot_l")[2]
+
+
+def _run_foot(s, dur, speed, plant, stance, land, width, n, lift=0.42, back=False):
+    """Foot track in the body's frame: on the ground it moves back at exactly `speed`."""
+    t = np.arange(n) / FPS
+    u = (t - plant * dur) % dur
+    z0, z1 = land, land - speed * stance
+    swing = dur - stance
+    q = np.clip((u - stance) / swing, 0, 1)
+    on = u <= stance
+    v = -speed * swing                    # leave and land at ground speed: no skid, no snap
+    h00, h10 = 2 * q**3 - 3 * q**2 + 1, q**3 - 2 * q**2 + q
+    h01, h11 = -2 * q**3 + 3 * q**2, q**3 - q**2
+    m1 = v * 0.45
+    z = np.where(on, z0 - speed * u, h00 * z1 + h10 * v * 0.55 + h01 * z0 + h11 * m1)
+    p = np.clip(u / stance, 0, 1)
+    up = np.sin(np.pi * q) ** 1.1 * lift * (1 - 0.25 * q)
+    if back:
+        roll = np.where(on, np.interp(p, [0, .35, 1], [26, 0, -4]), np.interp(q, [0, .4, 1], [-4, 16, 26]))
+        toe = np.where(on, np.interp(p, [0, .35, 1], [26, 0, 0]), np.interp(q, [0, .5, 1], [0, 0, 26]))
+    else:
+        roll = np.where(on, np.interp(p, [0, .22, .55, 1], [-14, 0, 6, 44]),
+                        np.interp(q, [0, .25, .6, 1], [44, 62, 12, -14]))
+        toe = np.where(on, np.interp(p, [0, .5, 1], [0, 4, 40]), np.interp(q, [0, .3, 1], [40, 8, 0]))
+    # heel or toe rolls lift the ankle around the contact point
+    r = np.radians(roll)
+    lever_f, lever_b = 0.25, 0.07
+    rock = np.where(r > 0, lever_f * np.sin(r), lever_b * np.sin(-r))
+    h, f = rig.rest(f"foot_{s}")[1] - rig.rest(f"ball_{s}")[1], rig.rest(f"ball_{s}")[2] - rig.rest(f"foot_{s}")[2]
+    zr = np.where(r > 0, h * np.sin(r) + f * (1 - np.cos(r)), 0.0)  # the ball holds the ground, not the ankle
+    return {f"fz_{s}": z + zr - ANKLE_Z, f"fh_{s}": np.where(on, rock, np.maximum(up, 0) + rock),
+            f"fp_{s}": roll, f"tb_{s}": toe, f"fx_{s}": np.full(n, width), f"fy_{s}": np.full(n, 6.0)}
+
+
+def run_fwd():
+    """A bounding, lopsided lope: he falls onto the long left lunge, the right leg catches up under
+    him, and the whole mass heaves forward again. The claws drag and swing late."""
+    d = RUN_DUR
+    P = lambda p: p * d  # noqa: E731
+    keys = [
+        (P(.06), dict(py=-.04, pz=.10, pyaw=-15, ppitch=16, proll=-5, sp=2, sy=17, sr=5, hp=3, hr=4)),
+        (P(.22), dict(py=-.21, pz=.05, pyaw=-6, ppitch=22, proll=-8, sp=16, sy=5, sr=8, hp=9, hr=3)),
+        (P(.40), dict(py=-.09, pz=.04, pyaw=11, ppitch=17, proll=1, sp=10, sy=-13, sr=0, hp=4, hr=-2)),
+        (P(.56), dict(py=-.17, pz=.03, pyaw=8, ppitch=21, proll=7, sp=14, sy=-9, sr=-7, hp=7, hr=-4)),
+        (P(.74), dict(py=.01, pz=.12, pyaw=-3, ppitch=13, proll=3, sp=-4, sy=3, sr=-3, hp=-2, hr=0)),
+        (P(.90), dict(py=.05, pz=.15, pyaw=-13, ppitch=11, proll=-2, sp=-7, sy=15, sr=2, hp=-3, hr=3)),
+    ]
+    arms = [
+        # right arm reaches with the left leg, then is left behind; the left one answers, later and lower
+        (P(.06), {**right(hx=.02, hh=.10, hz=.38, cu=9, cf=14, wf=-16, wd=10, fc=-10, fs=9, ez=.1, ey=.2),
+                  **left(hx=.16, hh=.12, hz=-.50, cu=12, cf=-14, wf=16, wd=-14, fc=8, fs=0, ez=-.2, ey=.3)}),
+        (P(.26), {**right(hx=.04, hh=-.04, hz=.12, cu=2, cf=8, wf=4, wd=0, fc=6, fs=2, ez=0, ey=.1),
+                  **left(hx=.13, hh=.02, hz=-.30, cu=14, cf=-6, wf=10, wd=-6, fc=14, fs=0, ez=0, ey=.2)}),
+        (P(.50), {**right(hx=.15, hh=.10, hz=-.46, cu=10, cf=-12, wf=18, wd=-14, fc=12, fs=0, ez=-.2, ey=.3),
+                  **left(hx=.02, hh=.08, hz=.30, cu=5, cf=14, wf=-10, wd=10, fc=-8, fs=8, ez=.1, ey=.1)}),
+        (P(.78), {**right(hx=.14, hh=.10, hz=-.16, cu=16, cf=0, wf=-6, wd=-10, fc=0, fs=4, ez=0, ey=.3),
+                  **left(hx=.08, hh=-.02, hz=.02, cu=8, cf=2, wf=12, wd=4, fc=12, fs=2, ez=0, ey=.2)}),
+    ]
+    ch, n = loop(d, keys + arms, lag=0.8)
+    for s, (p, st, land, w) in RUN_FEET.items():
+        ch.update(_run_foot(s, d, RUN_SPEED, p, st, land, w, n))
+    return ch, n
+
+
+BACK_SPEED = 4.6
+BACK_DUR = 0.85  # a whole number of frames, or the loop hitches
+BACK_FEET = {"l": (0.05, 0.27), "r": (0.55, 0.27)}
+
+
+def run_back():
+    """Grudging, braced retreat: chest low toward the enemy, hips swinging the legs back."""
+    d = BACK_DUR
+    P = lambda p: p * d  # noqa: E731
+    a = dict(py=-.05, pz=-.12, pyaw=9, ppitch=8, proll=4, sp=5, sy=-9, sr=-4, hp=0, hr=-2)
+    b = dict(py=-.15, pz=-.10, pyaw=4, ppitch=11, proll=7, sp=10, sy=-4, sr=-7, hp=2, hr=-3)
+    ma, mb = mirror(a), mirror(b)
+    arm = {**left(hx=.10, hh=.10, hz=.16, cu=6, cf=6, wf=-8, wd=8, fc=-6, fs=6),
+           **right(hx=.14, hh=.06, hz=-.12, cu=9, cf=-6, wf=10, wd=-6, fc=8, fs=2)}
+    ch, n = loop(d, [(P(.05), a), (P(.22), b), (P(.55), ma), (P(.72), mb), (P(.12), arm), (P(.62), mirror(arm))])
+    for s, (p, st) in BACK_FEET.items():
+        land = -0.62
+        f = _run_foot(s, d, -BACK_SPEED, p, st, land, 0.05, n, lift=.26, back=True)
+        ch.update(f)
+    return ch, n
+
+
+def idle():
+    """Slow furnace breathing: the back swells, weight grinds from one leg to the other, claws work."""
+    d = 6.0
+    keys = [
+        (0.0, dict(py=0, sp=0, ppitch=0, **both(cu=0, cf=0))),
+        (1.3, dict(py=.028, sp=-6, ppitch=-2, **both(cu=7, cf=-5))),
+        (3.0, dict(py=-.012, sp=1.5, ppitch=.5, **both(cu=-1, cf=1))),
+        (4.3, dict(py=.024, sp=-5, ppitch=-2, **both(cu=6, cf=-4))),
+    ]
+    sway = [
+        (0.6, dict(px=.045, proll=2.2, pyaw=3, sr=-3, sy=-3, hr=2, hy=2)),
+        (2.4, dict(px=.02, proll=1, pyaw=1, sr=-1, sy=2, hr=0, hy=9)),
+        (3.7, dict(px=-.045, proll=-2.2, pyaw=-3, sr=3, sy=3, hr=-2, hy=-2)),
+        (5.2, dict(px=-.02, proll=-1, pyaw=-1, sr=1, sy=-3, hr=0, hy=-8)),
+        (0.7, dict(hp=0)), (2.0, dict(hp=-4)), (3.6, dict(hp=2)), (4.8, dict(hp=-3)),
+    ]
+    arms = [
+        (0.4, left(hx=.00, hz=.03, hh=.02, wf=0, wd=0, fc=-4, fs=2, tc=0)),
+        (1.7, left(hx=.05, hz=-.04, hh=.06, wf=8, wd=-6, fc=9, fs=0, tc=6)),
+        (2.6, left(hx=.03, hz=.01, hh=.03, wf=-6, wd=4, fc=-10, fs=9, tc=-6)),
+        (4.4, left(hx=.02, hz=.06, hh=.05, wf=4, wd=3, fc=4, fs=2, tc=3)),
+        (1.0, right(hx=.03, hz=-.03, hh=.05, wf=6, wd=-4, fc=5, fs=0, tc=4)),
+        (2.9, right(hx=.00, hz=.05, hh=.01, wf=-3, wd=5, fc=-5, fs=4, tc=-2)),
+        (4.2, right(hx=.05, hz=-.02, hh=.06, wf=10, wd=-6, fc=16, fs=0, tc=8)),
+        (5.1, right(hx=.04, hz=.02, hh=.04, wf=-8, wd=4, fc=-11, fs=10, tc=-6)),
+    ]
+    return loop(d, keys + sway + arms, lag=2.5)
+
+
+TURN_DEG, TURN_DUR = 70.0, 0.62
+
+
+def turn(sign):
+    """In-place turn, two heavy steps. The game turns the model by TURN_DEG * ease(t); planted feet
+    counter that exactly, so they hold the ground. sign +1: to his left."""
+    n = int(round(TURN_DUR * FPS)) + 1
+    t = np.arange(n) / (n - 1)
+    ease = t * t * (3 - 2 * t)
+    psi = sign * TURN_DEG * ease
+    k = lambda a, b: np.clip((t - a) / (b - a), 0, 1)  # noqa: E731
+    sm = lambda x: x * x * (3 - 2 * x)  # noqa: E731
+    lead, trail = ("l", "r") if sign > 0 else ("r", "l")
+    ch = {}
+    for s, (a, b) in ((lead, (.02, .48)), (trail, (.46, .96))):
+        sx = 1 if s == "l" else -1
+        q = k(a, b)
+        w = np.radians(sign * TURN_DEG * sm(q) - psi)  # foot yaw left over in the model's frame
+        r = rig.rest(f"foot_{s}")
+        x0, z0 = r[0] + sx * BASE[f"fx_{s}"], r[2]
+        x = x0 * np.cos(w) + z0 * np.sin(w)
+        z = -x0 * np.sin(w) + z0 * np.cos(w)
+        ch[f"fx_{s}"] = sx * (x - r[0])
+        ch[f"fz_{s}"] = z - r[2]
+        ch[f"fy_{s}"] = BASE[f"fy_{s}"] + sx * np.degrees(w)
+        ch[f"fh_{s}"] = .17 * np.sin(np.pi * q) ** 1.3
+        ch[f"fp_{s}"] = 12 * np.sin(np.pi * q)
+    e = np.sin(np.pi * t)
+    e2 = np.sin(2 * np.pi * t)
+    add(ch, py=-.06 * e - .02 * np.abs(e2), px=-sign * .07 * e2, proll=-sign * 4 * e2, pyaw=sign * 9 * e,
+        sy=sign * 16 * np.sin(np.pi * t ** .8), sp=6 * e, sr=sign * 5 * e2, hy=sign * 12 * e)
+    late = np.sin(np.pi * t ** 1.4)
+    for s in "lr":
+        out = 1 if s == trail else .4
+        add(ch, **{f"hx_{s}": .16 * out * late, f"hz_{s}": (.10 if s == trail else -.14) * late,
+                   f"hh_{s}": .06 * late, f"wf_{s}": -26 * late, f"fc_{s}": -22 * late, f"fs_{s}": 12 * late,
+                   f"cu_{s}": 6 * e})
+    return ch, n
+
+
+def stop():
+    """He cannot simply stop: feet brace, the mass slides on over them, heaves back and settles."""
+    ch, n = poses(0.75, [
+        (0.0, dict(py=-.06, pz=.0, ppitch=8, sp=-2, hp=0, pyaw=-8, sy=10,
+                   **left(fz=.34, fx=.08, hz=-.24, hh=.08, hx=.12, cf=-8), **right(fz=-.26, fx=.06, hz=.10, fp=16, tb=14, fh=.06))),
+        (0.12, dict(py=-.17, pz=.10, ppitch=18, sp=18, hp=6, pyaw=-6, sy=8, proll=-3,
+                    **left(fz=.34, fx=.08, hz=.28, hh=.02, hx=.10, cf=14, wf=-18, fc=-12, fs=8),
+                    **right(fz=-.26, fx=.06, hz=.34, hh=.03, hx=.08, cf=14, wf=-16, fc=-12, fs=8, fp=16, tb=14, fh=.06))),
+        (0.34, dict(py=-.02, pz=-.05, ppitch=-5, sp=-10, hp=-5, pyaw=-3, sy=3, proll=2,
+                    **left(fz=.34, fx=.08, hz=-.10, hh=.05, hx=.08, cf=-8, wf=12, fc=10, fs=0),
+                    **right(fz=-.20, fh=.10, fx=.06, hz=-.08, hh=.05, hx=.08, cf=-8, wf=12, fc=10, fs=0, fp=8, tb=4))),
+        (0.50, dict(py=-.05, pz=.0, ppitch=3, sp=5, **left(fz=.20, fh=.09), **right(fz=0, fh=0, fp=0, tb=0))),
+        (0.62, dict(py=-.03, **left(fz=0, fh=0, fx=0), **right(fx=0))),
+    ])
+    return ch, n
+
+
+# ---- attacks -------------------------------------------------------------------------------------
+
+CAST_STEP = 0.32  # the fire interval: at this time one hand's cast has coiled the other for its own
+
+
+def _coil(s):
+    """Claw drawn back by the ribs, chest wound up behind it (s: the casting hand)."""
+    sg = 1 if s == "l" else -1
+    c = left if s == "l" else right
+    o = right if s == "l" else left
+    return {**dict(pyaw=sg * 6, sy=sg * 24, sr=sg * 4, sp=-2, py=-.02, pz=-.04, ppitch=-2, hp=-4, carry=-.55, hy=-sg * 12),
+            **c(hx=.10, hh=.42, hz=-.30, cu=14, cf=-16, ex=.1, ey=.25, ez=-.35, wf=-30, wd=24, wt=0, fc=6, fs=4),
+            **o(hx=.04, hh=.24, hz=.26, cu=4, cf=10, ex=0, ey=.1, ez=0, wf=10, wd=0, wt=0, fc=10, fs=0)}
+
+
+def _fling(s):
+    """Claw thrown out from the hips through the shoulder, fingers splayed at the target."""
+    sg = 1 if s == "l" else -1
+    c = left if s == "l" else right
+    o = right if s == "l" else left
+    return {**dict(pyaw=-sg * 7, sy=-sg * 26, sr=-sg * 5, sp=10, py=-.07, pz=.07, ppitch=5, hp=0, carry=-.55, hy=sg * 14),
+            **c(hx=.10, hh=.92, hz=.50, cu=20, cf=22, ex=.2, ey=-.25, ez=0, wf=-8, wd=74, wt=0, fc=-20, fs=16),
+            **o(hx=.12, hh=.16, hz=-.24, cu=8, cf=-10, ex=0, ey=.2, ez=0, wf=14, wd=-6, wt=0, fc=14, fs=0)}
+
+
+def cast(s):
+    drop = _fling(s)
+    c = "_" + s
+    sg = 1 if s == "l" else -1
+    drop.update({"hh" + c: .74, "hz" + c: .46, "wd" + c: 46, "fc" + c: -6, "sp": 13, "sy": -sg * 22, "py": -.08})
+    return poses(0.80, [(0.0, _coil(s)), (0.115, _fling(s)), (0.18, drop),
+                        (CAST_STEP, _coil("r" if s == "l" else "l")),
+                        (0.50, dict(sp=3, py=-.03, **both(hh=.14, hx=.05, fc=6, wf=6)))], lag=0.12)
+
+
+def lava_wave():
+    """Both claws rake through the ground and heave it forward. Released at 0.15 s, claws low in
+    front; the momentum then rears him up."""
+    dig = both(fx=.05)
+    return poses(1.0, [
+        (0.0, dict(py=-.05, sp=2, **both(hz=-.20, hx=.12, hh=.10), **dig)),
+        (0.06, dict(py=-.20, pz=-.06, ppitch=12, sp=22, hp=8, **both(hx=.12, hh=.06, hz=-.34, cf=-8, cu=6, wf=8, wd=-20, fc=-6, fs=10))),
+        (0.15, dict(py=-.24, pz=.10, ppitch=15, sp=20, hp=2, **both(hx=-.02, hh=.02, hz=.30, cf=20, cu=0, wf=0, wd=16, fc=8, fs=14))),
+        (0.30, dict(py=.05, pz=.10, ppitch=-10, sp=-24, hp=-12, **both(hx=.06, hh=.98, hz=.42, cf=14, cu=22, wf=-6, wd=66, fc=-20, fs=18, ez=.3, **{}))),
+        (0.44, dict(py=.04, pz=.04, ppitch=-11, sp=-26, hp=-12, **both(hx=.16, hh=1.00, hz=.26, cf=6, cu=22, wf=-4, wd=50, fc=-14, fs=16, ez=.3))),
+        (0.70, dict(py=-.09, pz=.0, ppitch=5, sp=9, hp=3, **both(hx=.08, hh=.10, hz=.14, cf=8, cu=2, wf=10, wd=0, fc=12, fs=0, ez=0), **dig)),
+    ], lag=0.0)
+
+
+def barrier():
+    """Forearms slam together, then he tears the air open: a wall of rock and fire."""
+    return poses(1.05, [
+        (0.0, dict(sp=4, **both(hh=.10, hz=.06))),
+        (0.12, dict(py=-.16, ppitch=6, sp=16, hp=8, **both(hx=-.32, hh=.62, hz=.34, cf=26, cu=16, wf=14, wd=20, fc=22, fs=0, ey=-.3, ez=.5, fx=.06))),
+        (0.30, dict(py=.02, ppitch=-9, sp=-22, hp=-8, **both(hx=.42, hh=.80, hz=.22, cf=-16, cu=18, wf=-24, wd=44, fc=-20, fs=18, ey=-.2, ez=.1, fx=.08))),
+        (0.58, dict(py=-.01, ppitch=-8, sp=-19, hp=-6, **both(hx=.40, hh=.72, hz=.24, cf=-14, cu=14, wf=-18, wd=38, fc=-14, fs=16, ey=-.2, ez=.1, fx=.08))),
+        (0.82, dict(py=-.07, ppitch=3, sp=7, hp=2, **both(hx=.08, hh=.08, hz=.08, cf=6, cu=2, wf=8, wd=0, fc=10, fs=0, ey=0, ez=0, fx=.02))),
+    ], lag=0.25)
+
+
+RELOAD_IMPACT = 0.55
+
+
+def reload():
+    """Rears up with both fists overhead, the whole spine bent like a bow, and breaks them on the
+    ground: fresh lava bursts out. Impact at RELOAD_IMPACT of the clip."""
+    d = 1.5
+    i = RELOAD_IMPACT * d
+    return poses(d, [
+        (0.16, dict(py=-.14, ppitch=6, sp=12, hp=4, **both(hx=.12, hh=.10, hz=-.10, cu=0, cf=0, wf=6, wd=0, fc=14, fs=0, fx=.06))),
+        (0.50, dict(py=.07, pz=-.04, ppitch=-14, sp=-30, hp=-18, **both(hx=.04, hh=1.32, hz=-.02, cu=30, cf=0, wf=0, wd=40, fc=30, fs=0, ex=.3, ey=.6, ez=.9, fx=.09))),
+        (0.67, dict(py=.09, pz=-.06, ppitch=-16, sp=-36, hp=-20, **both(hx=.02, hh=1.34, hz=-.14, cu=34, cf=-4, wf=0, wd=40, fc=38, fs=0, ex=.3, ey=.6, ez=.9, fx=.10))),
+        (i - .055, dict(sp=6, ppitch=10, **both(hx=-.06, hh=.85, hz=.50, wd=20))),
+        (i, dict(py=-.36, pz=-.04, ppitch=26, sp=34, hp=4, **both(hx=-.08, hh=.10, hz=.20, cu=-4, cf=20, wf=4, wd=0, fc=40, fs=0, ex=.1, ey=.1, ez=0, fx=.12))),
+        (i + .13, dict(py=-.31, pz=-.03, ppitch=23, sp=29, hp=6, **both(hx=-.06, hh=.12, hz=.20, cu=8, cf=18, wf=10, wd=0, fc=36, fs=0, ex=0, ey=.1, ez=0, fx=.12))),
+        (i + .36, dict(py=-.03, pz=.0, ppitch=-2, sp=-6, hp=-5, **both(hx=.10, hh=.14, hz=-.04, cu=8, cf=-4, wf=-10, wd=6, fc=-10, fs=8, fx=.06))),
+    ], lag=0.0)
+
+
+def ult():
+    """Eruption: he folds shut around the core, then bursts open and roars at the roof of the Pit."""
+    d = 2.2
+    ch, n = poses(d, [
+        (0.24, dict(py=-.26, pz=-.04, ppitch=16, sp=30, hp=16, **both(hx=-.20, hh=.34, hz=.16, cu=12, cf=26, wf=26, wd=0, fc=34, fs=0, fx=.05))),
+        (0.48, dict(py=.07, pz=.02, ppitch=-17, sp=-42, hp=-40, **both(hx=.44, hh=.42, hz=-.10, cu=20, cf=-26, wf=-26, wd=30, fc=-22, fs=20, ez=.4, ey=-.1, fx=.12))),
+        (1.10, dict(py=.05, pz=.0, ppitch=-15, sp=-38, hp=-37, **both(hx=.47, hh=.50, hz=-.04, cu=22, cf=-24, wf=-20, wd=34, fc=-14, fs=18, ez=.4, ey=-.1, fx=.12))),
+        (1.45, dict(py=.03, pz=.0, ppitch=-13, sp=-34, hp=-32, **both(hx=.44, hh=.46, hz=.0, cu=20, cf=-20, wf=-16, wd=28, fc=-18, fs=18, ez=.4, ey=-.1, fx=.12))),
+        (1.80, dict(py=-.10, pz=.0, ppitch=6, sp=11, hp=2, **both(hx=.10, hh=.08, hz=.10, cu=4, cf=8, wf=12, wd=0, fc=12, fs=0, ez=0, ey=0, fx=.05))),
+    ], lag=0.6)
+    t = np.arange(n) / FPS
+    env = np.clip((t - .45) / .15, 0, 1) * np.clip((1.55 - t) / .3, 0, 1)
+    shake = np.sin(2 * np.pi * 8.5 * t) * env
+    return add(ch, sy=1.6 * shake, hr=3.0 * np.roll(shake, 2), hh_l=.012 * shake, hh_r=-.012 * shake,
+               fc_l=5 * shake, fc_r=-5 * shake), n
+
+
+def dash_fwd():
+    """Falls into a flat lunge and throws the whole body along the ground, one giant stride."""
+    d = 0.65
+    ch, n = poses(d, [
+        (0.0, dict(py=-.10, sp=8, ppitch=10)),
+        (0.09, dict(py=-.26, pz=.10, ppitch=34, sp=12, hp=-6, pyaw=-8, sy=10, **both(hx=.10, hh=.24, hz=-.58, cu=8, cf=-22, wf=14, wd=-24, fc=-4, fs=6),
+                    **left(fz=.50, fh=.10, fp=-10, tb=0, fx=-.06), **right(fz=-.85, fh=.22, fp=55, tb=30, fx=-.04))),
+        (0.27, dict(py=-.22, pz=.16, ppitch=36, sp=6, hp=-10, pyaw=6, sy=-8, **both(hx=.16, hh=.30, hz=-.62, cu=12, cf=-24, wf=18, wd=-26, fc=4, fs=4),
+                    **left(fz=-.80, fh=.24, fp=58, tb=30, fx=-.05), **right(fz=.42, fh=.16, fp=6, tb=0, fx=-.06))),
+        (0.40, dict(py=-.18, pz=.10, ppitch=22, sp=8, hp=-4, pyaw=2, sy=-4, **both(hx=.12, hh=.12, hz=-.20, cu=10, cf=-6, wf=-8, wd=-8, fc=-10, fs=8),
+                    **left(fz=.10, fh=.20, fp=20, tb=6, fx=.02), **right(fz=.36, fh=0, fp=0, tb=0, fx=.02))),
+        (0.52, dict(py=-.22, pz=.04, ppitch=12, sp=15, hp=4, **both(hx=.08, hh=.06, hz=.24, cu=2, cf=14, wf=-12, wd=10, fc=-12, fs=8),
+                    **left(fz=.06, fh=0, fp=0, tb=0), **right(fz=.16, fh=.02))),
+    ], lag=0.25)
+    return ch, n
+
+
+# ---- damage, death, waking -----------------------------------------------------------------------
+
+
+def hit():
+    return poses(0.45, [
+        (0.06, dict(pz=-.05, py=-.05, ppitch=-6, sp=-15, sy=13, sr=6, hp=-14, hr=8, hy=8, **both(hx=.10, hh=.10, hz=.10, cu=14, cf=-8, wf=-14, fc=-14, fs=8))),
+        (0.20, dict(pz=.0, py=-.06, ppitch=3, sp=8, sy=4, sr=2, hp=5, hr=3, hy=2, **both(hx=.03, hh=.03, hz=.05, cu=2, cf=6, wf=8, fc=10, fs=0))),
+    ], lag=0.5)
+
+
+def hit_heavy():
+    return poses(0.95, [
+        (0.09, dict(pz=-.18, py=-.10, ppitch=-14, sp=-26, sy=22, sr=10, hp=-24, hr=12, hy=10, **both(hx=.22, hh=.30, hz=.16, cu=16, cf=-14, wf=-24, wd=14, fc=-18, fs=14),
+                    **left(fz=.05), **right(fz=-.10, fh=.08))),
+        (0.26, dict(pz=-.20, py=-.22, ppitch=6, sp=14, sy=8, sr=4, hp=6, hr=6, hy=0, **both(hx=.10, hh=.06, hz=.18, cu=2, cf=10, wf=10, wd=0, fc=10, fs=0),
+                    **left(fz=.05), **right(fz=-.36, fh=0))),
+        (0.55, dict(pz=-.08, py=-.12, ppitch=4, sp=8, sy=2, hp=4, **left(fz=.02), **right(fz=-.36, fh=0))),
+        (0.75, dict(py=-.04, **right(fz=-.10, fh=.08))),
+    ], lag=0.6)
+
+
+# lying prone, one arm folded under him (death's last pose and wake's first)
+_LIE = dict(py=-.82, pz=-.42, px=.0, pyaw=4, ppitch=66, proll=4, sp=-34, sy=8, sr=6, hp=40, hy=26, hr=12, hw=1.0, carry=1.0,
+            **left(hx=.22, hh=.52, hz=.50, cu=16, cf=10, ex=.6, ey=.5, ez=0, wf=-14, wd=84, wt=0, fc=-2, fs=8, fz=-1.02, fh=.07, fp=66, tb=0, fx=.10, fy=10, kx=.3),
+            **right(hx=.44, hh=.50, hz=.16, cu=8, cf=8, ex=.5, ey=.5, ez=0, wf=-10, wd=80, wt=0, fc=6, fs=4, fz=-.90, fh=.08, fp=62, tb=0, fx=.20, fy=20, kx=.9))
+
+
+def _feet(l, r):
+    ks = ("fz", "fh", "fp", "tb", "fx")
+    return {**{f"{k}_l": v for k, v in zip(ks, l)}, **{f"{k}_r": v for k, v in zip(ks, r)}}
+
+
+def death():
+    """The core goes out: he staggers, drops to his knees, holds a moment on his claws, and topples."""
+    knee = _feet((-.42, .06, 58, 40, .06), (-.46, .06, 58, 40, .08))
+    return ground(*poses(2.4, [
+        (0.16, dict(pz=-.16, py=-.05, ppitch=-14, sp=-30, sy=14, sr=8, hp=-34, hr=10, **both(hx=.30, hh=.44, hz=.10, cu=18, cf=-16, wf=-26, wd=20, fc=-20, fs=16), **_feet((0, 0, 0, 0, 0), (-.14, .05, 0, 0, 0)))),
+        (0.46, dict(pz=-.10, py=-.26, ppitch=4, sp=6, sy=4, sr=2, hp=8, hr=4, **both(hx=.08, hh=.10, hz=.16, cu=-4, cf=8, wf=10, wd=0, fc=12, fs=0), **_feet((-.10, .02, 20, 18, 0), (-.30, .04, 30, 30, 0)))),
+        (0.74, dict(pz=-.06, py=-.66, ppitch=8, sp=18, sy=0, sr=-2, hp=18, hr=0, **both(hx=.06, hh=.16, hz=.24, cu=-8, cf=14, wf=-20, wd=40, fc=-4, fs=8), **knee)),
+        (1.16, dict(pz=-.04, py=-.60, ppitch=2, sp=2, sy=-4, sr=-4, hp=-8, hr=-6, **both(hx=.08, hh=.14, hz=.16, cu=2, cf=6, wf=0, wd=20, fc=6, fs=2), **knee)),
+        (1.52, dict(pz=-.10, py=-.74, ppitch=44, sp=10, sy=2, sr=2, hp=30, hr=4, hy=10, **both(hx=.16, hh=.22, hz=.40, cu=6, cf=10, wf=-14, wd=60, fc=-8, fs=8), **_feet((-.70, .06, 60, 20, .08), (-.66, .06, 60, 20, .14)))),
+        (1.74, _LIE),
+        (1.86, {**_LIE, "py": -.795, "hp": 34, "sp": -37}),
+        (2.02, _LIE),
+        (2.4, _LIE),
+    ], lag=0.0, end_base=False))
+
+
+def wake():
+    """Prises himself off the shore: claws dig in, the back heaves up first, a knee, then all of him."""
+    push = {**both(hx=.16, hh=.16, hz=.34, cu=22, cf=6, ex=.3, ey=.3, ez=0, wf=-20, wd=66, wt=0, fc=6, fs=10)}
+    return ground(*poses(2.5, [
+        (0.0, _LIE),
+        (0.18, {**_LIE, "hp": 26, "hy": 10, "sp": -38}),
+        (0.62, dict(py=-.68, pz=-.32, px=0, pyaw=2, ppitch=46, proll=2, sp=-6, sy=2, sr=2, hp=28, hy=0, hr=2, hw=1, **push, **_feet((-.86, .06, 64, 24, .10), (-.80, .06, 62, 24, .14)), kx_l=.2, kx_r=.5, fy_l=6, fy_r=10)),
+        (0.95, dict(py=-.62, pz=-.20, ppitch=40, sp=14, hp=26, proll=-4, **push, **_feet((-.30, .16, 20, 0, .10), (-.72, .06, 60, 34, .12)))),
+        (1.22, dict(py=-.52, pz=-.12, pyaw=-4, ppitch=30, proll=-4, sp=20, sy=6, sr=-4, hp=16, hy=0, hr=0,
+                    **left(hx=.10, hh=.10, hz=.34, cu=4, cf=10, wf=0, wd=20, fc=16, fs=0), **right(hx=.12, hh=.12, hz=.26, cu=18, cf=8, wf=-14, wd=50, fc=4, fs=8),
+                    **_feet((.14, 0, 0, 0, .06), (-.62, .06, 56, 40, .08)), kx_l=0, kx_r=0, fy_l=0, fy_r=0)),
+        (1.55, dict(py=-.24, pz=-.02, ppitch=14, sp=20, hp=8, **both(hx=.06, hh=.04, hz=.10, cu=-4, cf=10, wf=8, wd=0, fc=14, fs=0, ex=0, ey=0), **_feet((.14, 0, 0, 0, .06), (-.40, .08, 34, 24, .04)))),
+        (1.88, dict(py=.05, pz=-.02, ppitch=-11, sp=-28, hp=-20, pyaw=0, proll=0, sr=0, sy=0, hw=0, carry=0,
+                    **both(hx=.24, hh=.22, hz=-.12, cu=16, cf=-18, wf=-20, wd=14, fc=-18, fs=16, ez=0), **_feet((.08, 0, 0, 0, .06), (-.06, 0, 0, 0, .04)))),
+        (2.22, dict(py=-.05, pz=0, ppitch=3, sp=7, hp=2, **both(hx=.02, hh=.03, hz=.05, cu=0, cf=4, wf=6, wd=0, fc=8, fs=0), **_feet((0, 0, 0, 0, .0), (0, 0, 0, 0, 0)))),
+    ], lag=0.0))
+
+
+CLIPS = {
+    "idle": idle, "run_fwd": run_fwd, "run_back": run_back, "stop": stop,
+    "turn_l": lambda: turn(1), "turn_r": lambda: turn(-1),
+    "cast": lambda: cast("l"), "cast_r": lambda: cast("r"),
+    "lava_wave": lava_wave, "dash_fwd": dash_fwd, "barrier": barrier, "reload": reload, "ult": ult,
+    "hit": hit, "hit_heavy": hit_heavy, "death": death, "wake": wake,
+}
+LOOPS = {"idle", "run_fwd", "run_back"}

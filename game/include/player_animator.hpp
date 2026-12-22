@@ -22,10 +22,12 @@ struct PlayerAnimInput {
     nu::Vec3 dashDir{0.0f};
 };
 
-/// Scoriath's skinned model (models/character/chr_scoriath.glb, Quaternius UAL rig): idle and a
-/// forward run whose legs turn toward the move direction while the spine twists back to the aim
-/// (the run reversed for backpedalling), an upper-body action layer (full-body when standing), a
-/// full-body layer for dash, death and the intro wake-up, and smoothed facing. 60 Hz sim.
+/// Scoriath's skinned model (models/character/chr_scoriath.glb, built by
+/// assets/source/character/chr_scoriath/molten): rock plates over a molten core. He runs facing
+/// where he goes; while he attacks, his body stays within reach of the aim and the spine twists the
+/// rest (backing away has its own clip). Standing, he holds his ground and only his head follows the
+/// camera, until it is far enough round for a stomping turn. On top: an upper-body action layer
+/// (full-body when standing), a full-body layer (dash, death, waking) and cloth that swings. 60 Hz sim.
 class PlayerAnimator {
 public:
     bool load(nu::Renderer& renderer, const std::filesystem::path& path);
@@ -34,7 +36,8 @@ public:
 
     /// Back to idle facing `input.aimForward` at `input.position`, actions cleared, pose ready.
     void reset(const PlayerAnimInput& input);
-    /// Direction and duration drive the dash. For Wake, duration is the initial hold.
+    /// Direction and duration drive the dash. For Wake, duration is the initial hold; for Cast, the
+    /// time to the next shot (0 = the usual interval): the claws alternate at that pace.
     void trigger(PlayerAction action, const nu::Vec3& direction = nu::Vec3{0.0f}, float duration = 0.0f);
     void update(float dt, const PlayerAnimInput& input);
 
@@ -46,9 +49,13 @@ public:
     [[nodiscard]] nu::Mat4 modelTransform() const { return modelTransform_; }
     /// World transforms at the centres of the claws, left then right.
     [[nodiscard]] std::array<nu::Mat4, 2> palms() const;
+    /// Where fire breaks out of him (world): two shoulders, three on the upper back, two forearms
+    /// and the two claws.
+    static constexpr size_t kVentCount = 9;
+    [[nodiscard]] std::array<nu::Vec3, kVentCount> vents() const;
     [[nodiscard]] float actionPhase(PlayerAction action) const;
     void syncReload(float remaining, float duration);
-    /// World position of the casting (left) hand.
+    /// World position of the hand that cast last.
     [[nodiscard]] nu::Vec3 castHandPosition() const;
     /// 1 right after a cast, fading out: drives the hand flash.
     [[nodiscard]] float castFlash() const { return castFlash_; }
@@ -76,26 +83,55 @@ private:
     /// Rotates the spine about a model-space `axis` by `angle` (radians), spread over its joints:
     /// up = the counter-twist, horizontal axes = the weight-shift lean.
     void bendSpine(const nu::Vec3& axis, float angle);
+    /// Rotates one joint about a model-space axis, leaving its place alone.
+    void bendJoint(int joint, const nu::Vec3& axis, float angle);
+    void updateFacing(float dt, const PlayerAnimInput& input, float speed, float moveYaw);
+    void swingCloth(float dt);
     [[nodiscard]] nu::Quat modelRotation(int joint) const;
 
     std::optional<nu::ModelAsset> model_;
     const nu::AnimationClip* idle_ = nullptr;
     const nu::AnimationClip* runFwd_ = nullptr;
+    const nu::AnimationClip* runBack_ = nullptr;
+    const nu::AnimationClip* stop_ = nullptr;
+    std::array<const nu::AnimationClip*, 2> turn_{}; ///< to his left, to his right
     std::vector<float> upperMask_; ///< 1 upper body, 0 legs/hips (per joint).
     std::vector<float> actionMask_; ///< upperMask_ with the legs joining in when standing still.
     std::array<int, 2> hands_{-1, -1};
     std::array<int, 2> feet_{-1, -1}; ///< foot_l, foot_r
     std::vector<std::pair<int, float>> spineTwist_; ///< (joint, share of the counter-twist)
+    std::array<std::pair<int, nu::Vec3>, kVentCount - 2> ventJoints_{}; ///< (joint, offset from it)
+    int neck_ = -1;
+    int head_ = -1;
+
+    /// One hanging joint: its lower end is a point with inertia, on a string.
+    struct ClothJoint {
+        int joint = -1;
+        nu::Vec3 bone{0.0f};       ///< Joint to lower end, bind pose.
+        float stiffness = 0.0f;    ///< Pull toward the animated direction (1/s).
+        nu::Vec3 tip{0.0f};        ///< World.
+        nu::Vec3 velocity{0.0f};
+    };
+    std::vector<ClothJoint> cloth_; ///< Parents first.
+    std::array<std::array<int, 2>, 2> thighs_{}; ///< (hip, knee) joints per side, cloth collides.
+    bool clothSettled_ = false;     ///< False after a reset: tips start where the pose puts them.
 
     ActionLayer upper_;
     ActionLayer full_;
     float idleTime_ = 0.0f;
     float runPhase_ = 0.0f;   ///< 0..1, shared by the run clips.
     float moveBlend_ = 0.0f;  ///< 0 idle .. 1 running.
-    nu::Vec2 moveDir_{0.0f, 1.0f}; ///< Smoothed local move direction (x right, y forward).
-    float yaw_ = 0.0f;        ///< Facing (aim), smoothed.
-    float legYaw_ = 0.0f;     ///< Legs' turn away from the aim toward the move direction.
-    float backBlend_ = 0.0f;  ///< 0 running forward .. 1 backpedalling.
+    float yaw_ = 0.0f;        ///< Where the body faces, smoothed.
+    float twist_ = 0.0f;      ///< Spine turn from the body to the aim.
+    float look_ = 0.0f;       ///< Head turn on top of it.
+    float aimTime_ = 0.0f;    ///< Seconds he keeps his body turned to the aim after an attack.
+    float backBlend_ = 0.0f;  ///< 0 running forward .. 1 backing away.
+    float runTime_ = 0.0f;    ///< Seconds at speed: only a real run needs a braking stop.
+    float stopTime_ = -1.0f;  ///< Into the stop clip; < 0 when it is not playing.
+    float turnTime_ = -1.0f;  ///< 0..1 through a standing turn; < 0 when he holds still.
+    float turnFrom_ = 0.0f;
+    float turnAngle_ = 0.0f;
+    size_t castHand_ = 0;     ///< Index into hands_ of the claw that cast last.
     float dashYaw_ = 0.0f;    ///< He faces his dash while the dash clip plays.
     float wakeHold_ = 0.0f;   ///< Intro: seconds left lying down before the wake-up plays.
     bool footfall_ = false;

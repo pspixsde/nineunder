@@ -21,6 +21,13 @@ inline constexpr float kMapFlame = 32.0f;      ///< Animated flame, base at v = 
 inline constexpr float kMapMist = 64.0f;       ///< Drifting mist wisp; fades near the camera.
 inline constexpr float kMapSky = 128.0f;       ///< Unfogged cloud dome (draw it around the camera).
 inline constexpr float kMapInkFall = 256.0f;   ///< Falling ink: dark strands streaming down (uv in metres).
+/// Rock plates over a molten core (Scoriath): lit like kMapSurface; the emissive map's red holds
+/// lava heat, and the vertex colour says plate edge (r), cloth / core (g) and crack wall (b).
+inline constexpr float kMapMolten = 512.0f;
+/// Procedural lava, no textures: crust split by glowing seams, fixed in the world so overlapping
+/// pieces join up. emissive.w = heat (0 cold crust .. 1 fresh). A pool fades raggedly to its uv rim.
+inline constexpr float kMapLava = 1024.0f;
+inline constexpr float kMapLavaPool = 2048.0f;
 /// Sprite flags: MaterialGpu::emissive.w seeds the noise so no two sprites match.
 
 struct MaterialGpu {

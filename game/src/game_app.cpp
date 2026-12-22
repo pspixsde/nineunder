@@ -300,7 +300,7 @@ void GameApp::rebuildTerrainVisuals() {
     const auto started = std::chrono::steady_clock::now();
     terrainMeshes_.destroy(renderer().meshes());
     ground_ = buildArenaGround(renderer().meshes(), terrainMeshes_, envArt_, arena_.island, terrain_,
-                               nu::Vec2{arenaMap_.spawnPoint.x, arenaMap_.spawnPoint.z});
+                               nu::Vec2{arenaMap_.spawnPoint.x, arenaMap_.spawnPoint.z}, arenaMap_.objects);
     NU_GAME_INFO("Ground rebuilt in {} ms", std::chrono::duration_cast<std::chrono::milliseconds>(
                                                 std::chrono::steady_clock::now() - started).count());
 }

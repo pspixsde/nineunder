@@ -1,5 +1,6 @@
 #include "arena_fx.hpp"
 
+#include "arena_dressing.hpp"
 #include "arena_greybox.hpp"
 #include "procgen.hpp"
 
@@ -144,9 +145,76 @@ void appendMist(const SpriteView& view, const ArenaGreybox& arena, float time, s
         const float a = range(k, 521, 0.0f, kTau);
         card({c.x + std::cos(a) * rx * 0.55f, 0.35f, c.y + std::sin(a) * rz * 0.5f}, range(k, 522, 8.0f, 13.0f), 1.5f, 0.32f, k + 60);
     }
-    for (int k = 0; k < 4; ++k) { // spray where the ink comes down
-        card({-3.6f + 2.4f * static_cast<float>(k), 0.2f + 0.3f * static_cast<float>(k % 2), arena.island.pathMin.y - 1.0f - 0.4f * static_cast<float>(k % 3)},
-             5.5f, 2.6f, 0.6f, k + 80);
+    for (int k = 0; k < 8; ++k) { // over the ink on both sides of the causeway
+        const float along = (static_cast<float>(k) + 0.5f) / 8.0f;
+        card({(k % 2 == 0 ? -1.0f : 1.0f) * range(k, 514, 6.5f, 12.0f), range(k, 515, 0.2f, 0.9f), glm::mix(arena.island.wallZ - 4.0f, arena.island.fallZ + 3.0f, along)},
+             range(k, 516, 9.0f, 14.0f), range(k, 517, 2.2f, 3.6f), 0.5f, k + 80);
+    }
+}
+
+void appendFallSpray(const SpriteView& view, const ArenaGreybox& arena, float time, std::vector<nu::DrawItem>& out) {
+    const float ink = kInkWaterLevel * kArenaScaleV2;
+    const nu::Vec3 foot{0.0f, ink, arena.island.fallZ + 0.9f};
+    const auto bow = [](float x) { return 0.027f * x * x; }; // the curtain's sides stand forward
+    for (int k = 0; k < 12; ++k) { // spray boiling up along its foot and rolling outward
+        const float phase = std::fmod(time * range(k, 571, 0.16f, 0.26f) + hash01(k, 572), 1.0f);
+        const float x = -6.6f + 13.2f * (static_cast<float>(k) + 0.5f) / 12.0f + range(k, 573, -0.5f, 0.5f);
+        nu::DrawItem d = view.along(foot + nu::Vec3{x, 0.35f + 1.5f * phase, bow(x) + 0.2f + 1.5f * phase}, {0.0f, 1.0f, 0.0f}, 3.4f + 2.4f * phase, 1.7f + 1.9f * phase);
+        d.material.baseColor = {1.5f, 1.5f, 1.55f, 0.85f * std::sin(phase * 3.14159f)};
+        d.material.emissive = {0.0f, 0.0f, 0.0f, static_cast<float>(k) * 2.9f + 11.0f};
+        d.material.mapFlags = nu::kMapMist;
+        d.blend = nu::BlendMode::Alpha;
+        out.push_back(d);
+    }
+    for (int k = 0; k < 44; ++k) { // drops thrown up and out: black ink, some catching the light
+        const float life = range(k, 581, 0.55f, 0.95f);
+        const float turn = time / life + hash01(k, 582) * 7.0f;
+        const int id = k + 97 * (static_cast<int>(turn) % 64); // somewhere else each time
+        const float t = (turn - std::floor(turn)) * life;
+        const float up = range(id, 583, 2.2f, 4.4f);
+        const float x = range(id, 584, -6.4f, 6.4f);
+        const nu::Vec3 v{range(id, 585, -0.8f, 0.8f), up - 9.0f * t, range(id, 586, 0.5f, 2.2f)};
+        const nu::Vec3 p = foot + nu::Vec3{x + v.x * t, up * t - 4.5f * t * t, bow(x) + v.z * t};
+        if (p.y < ink) {
+            continue;
+        }
+        const float size = range(id, 587, 0.07f, 0.17f);
+        nu::DrawItem d = view.along(p, v, size, size + 0.05f * glm::length(v));
+        const bool lit = k % 3 == 0;
+        d.material.baseColor = lit ? nu::Vec4{0.34f, 0.38f, 0.43f, 0.75f} : nu::Vec4{0.01f, 0.011f, 0.015f, 0.95f};
+        d.material.mapFlags = nu::kMapSoftSprite;
+        d.material.roughness = 1.0f;
+        d.blend = nu::BlendMode::Alpha;
+        out.push_back(d);
+    }
+}
+
+void appendGateDust(const SpriteView& view, const ArenaGreybox& arena, float time, float strength, std::vector<nu::DrawItem>& out) {
+    const nu::Vec3 slot{0.0f, 0.0f, arena.gateCenter.z};
+    for (int k = 0; k < 14; ++k) { // rolling out of the slot, toward him and away
+        const float phase = std::fmod(time * range(k, 591, 0.45f, 0.75f) + hash01(k, 592), 1.0f);
+        const float side = k % 3 == 0 ? -1.0f : 1.0f;
+        const float x = -2.7f + 5.4f * (static_cast<float>(k) + 0.5f) / 14.0f;
+        nu::DrawItem d = view.along(slot + nu::Vec3{x, 0.15f + 0.55f * phase, side * (0.25f + 1.3f * phase)}, {0.0f, 1.0f, 0.0f}, 1.3f + 1.8f * phase, 0.7f + 1.0f * phase);
+        d.material.baseColor = {1.9f, 1.7f, 1.4f, 1.0f * strength * std::sin(phase * 3.14159f)};
+        d.material.emissive = {0.0f, 0.0f, 0.0f, static_cast<float>(k) * 4.3f + 5.0f};
+        d.material.mapFlags = nu::kMapMist;
+        d.blend = nu::BlendMode::Alpha;
+        out.push_back(d);
+    }
+    for (int k = 0; k < 30; ++k) { // grit shaken from the arch
+        const float phase = std::fmod(time * range(k, 595, 0.8f, 1.2f) + hash01(k, 596), 1.0f);
+        const float a = range(k, 597, 0.05f, 3.09f);
+        const nu::Vec3 p = slot + nu::Vec3{std::cos(a) * 2.8f, 3.8f + std::sin(a) * 2.8f - 6.0f * phase * phase, range(k, 598, -0.4f, 0.45f)};
+        if (p.y < 0.02f) {
+            continue;
+        }
+        nu::DrawItem d = view.facing(p, 0.05f, 0.09f);
+        d.material.baseColor = {0.20f, 0.18f, 0.15f, 0.9f * strength};
+        d.material.mapFlags = nu::kMapSoftSprite;
+        d.material.roughness = 1.0f;
+        d.blend = nu::BlendMode::Alpha;
+        out.push_back(d);
     }
 }
 

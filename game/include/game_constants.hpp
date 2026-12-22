@@ -10,6 +10,7 @@
 namespace nine {
 
 inline constexpr float kNextLevelRadius = 1.6f;
+inline constexpr float kLeavingZ = -14.0f; // north of this, with the gate open, the shadows cover the way out
 inline constexpr float kCameraDistance = 6.0f;
 inline constexpr float kCameraPitch = -12.0f; // near eye level: the arena reads full-size, not as a diorama
 inline constexpr float kCameraFov = 55.0f;

@@ -6,6 +6,7 @@
 
 #include "arena_dressing.hpp"
 #include "procgen.hpp"
+#include "props.hpp"
 
 #include "nu/core/log.hpp"
 
@@ -424,7 +425,7 @@ void buildTerrainPiece(SceneBuilder& out, const EnvArt& art, const TerrainPiece&
 } // namespace
 
 ArenaGround buildArenaGround(nu::MeshFactory& factory, MeshPool& pool, const EnvArt& art, const IslandShape& island,
-                             const Terrain& terrain, nu::Vec2 spawnXZ) {
+                             const Terrain& terrain, nu::Vec2 spawnXZ, std::span<const MapObject> props) {
     ArenaGround result;
     const float s = kArenaScaleV2;
     const IslandShape islandV1 = island.scaled(1.0f / s);
@@ -505,8 +506,29 @@ ArenaGround buildArenaGround(nu::MeshFactory& factory, MeshPool& pool, const Env
     });
 
     SceneBuilder dressing(s);
-    buildPaving(dressing, islandV1, landing, withLanding, query);
-    buildLitter(dressing, art, islandV1, landing, query);
+    std::vector<nu::Vec3> footprints; // x, z, radius: grass grows beside a column, never through it
+    for (const MapObject& prop : props) {
+        if (prop.kind == MapObjectKind::InkPool) {
+            footprints.push_back({prop.position.x, prop.position.z, prop.radius + 0.45f});
+        }
+        std::vector<PropCollider> colliders;
+        if (isPropKind(prop.kind)) {
+            appendPropColliders(prop, colliders);
+        }
+        for (const PropCollider& c : colliders) {
+            if (c.center.y - c.halfExtents.y < prop.position.y + 0.5f) { // not the beam overhead
+                footprints.push_back({c.center.x, c.center.z, glm::length(nu::Vec2{c.halfExtents.x, c.halfExtents.z}) * (c.round ? 0.71f : 1.0f)});
+            }
+        }
+    }
+    query.occupied = [&](nu::Vec2 p, float margin) {
+        return std::any_of(footprints.begin(), footprints.end(), [&](const nu::Vec3& f) {
+            return glm::length(nu::Vec2{f.x, f.y} - p * s) < f.z + margin * s;
+        });
+    };
+    const std::vector<SoilPatch> soil = soilPatches(islandV1, landing, query);
+    buildPaving(dressing, islandV1, landing, withLanding, query, soil);
+    buildLitter(dressing, art, islandV1, landing, query, soil);
     MeshBuilder veins;
     buildVeins(veins, islandV1, query);
     for (MeshBuilder& mb : dressing.parts) {

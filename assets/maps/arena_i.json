@@ -1,7 +1,7 @@
 {
   "version": 4,
   "spawn": [0, 2, 36],
-  "nextLevel": [0, 0.05, -41.5],
+  "nextLevel": [0, 0.05, -64.1],
   "objects": [
     {"type": "basin", "pos": [0, 0, 2], "aggroRadius": 16, "radius": 1, "yaw": 0, "variant": 0, "size": [16, 1.6, 12]},
     {"type": "stairs", "pos": [0, -1.6, 5.5], "aggroRadius": 16, "radius": 1, "yaw": 0, "variant": 0, "size": [4, 1.6, 5]},
@@ -59,7 +59,13 @@
     {"type": "urn", "pos": [5.5, 0, -30.5], "aggroRadius": 16, "radius": 1, "yaw": 0, "scale": 1, "variant": 0},
     {"type": "bones", "pos": [-18, 0, 28], "aggroRadius": 16, "radius": 1, "yaw": 0, "scale": 1, "variant": 1},
     {"type": "bones", "pos": [16, 0, -18], "aggroRadius": 16, "radius": 1, "yaw": 70, "scale": 1, "variant": 0},
-    {"type": "bones", "pos": [-2, 0, -8], "aggroRadius": 16, "radius": 1, "yaw": 0, "scale": 0.8, "variant": 0}
+    {"type": "bones", "pos": [-2, 0, -8], "aggroRadius": 16, "radius": 1, "yaw": 0, "scale": 0.8, "variant": 0},
+    {"type": "arch", "pos": [0, 0, -42.9], "aggroRadius": 16, "radius": 1, "yaw": 0, "scale": 1.4, "variant": 0},
+    {"type": "pillar", "pos": [-4.1, 0, -52.65], "aggroRadius": 16, "radius": 1, "yaw": 0, "scale": 1, "variant": 0},
+    {"type": "pillar", "pos": [4.1, 0, -52.65], "aggroRadius": 16, "radius": 1, "yaw": 60, "scale": 1, "variant": 2},
+    {"type": "cage", "pos": [-4.1, 0, -59.8], "aggroRadius": 16, "radius": 1, "yaw": 20, "scale": 1, "variant": 0},
+    {"type": "pillar", "pos": [4.1, 0, -59.8], "aggroRadius": 16, "radius": 1, "yaw": 130, "scale": 1, "variant": 2},
+    {"type": "bones", "pos": [1.5, 0, -48.2], "aggroRadius": 16, "radius": 1, "yaw": 130, "scale": 0.8, "variant": 1}
   ],
   "waves": [{"imp": 2, "hellhound": 2}, {"imp": 3, "hellhound": 2}]
 }

@@ -654,8 +654,21 @@ float4 fragmentMain(VsOut i) : SV_Target
         return float4(lerp(molten, mistColor(i.worldPos, fog), fog), 1.0);
     }
     if ((mapFlags & 256u) != 0u) {
-        // Falling ink: strands of different speeds, each a ridge that catches the sky.
+        // Falling ink: strands of different speeds, each a ridge that catches the sky. The vertex
+        // colour's green rises to 1 where it lands on Inkin.
         float2 q = i.uv;
+        float landing = i.color.g;
+        if (i.normal.y > 0.7) {
+            // Inkin churning there (uv.y = metres out from the curtain): froth torn into streaks and
+            // rings, thinning as it runs outward.
+            float wide = fbm(float3(q.x * 0.8, q.y * 0.9 - time * 0.85, time * 0.22), 4);
+            float fine = fbm(float3(q.x * 2.9 + 7.0, q.y * 3.2 - time * 1.9, time * 0.5), 3);
+            float ring = 0.5 + 0.5 * sin(q.y * 4.2 - time * 4.0 + wide * 9.0);
+            float froth = smoothstep(0.66 - 0.30 * landing, 0.86 - 0.24 * landing, wide * 0.5 + fine * 0.4 + ring * 0.16);
+            float3 churn = lerp(float3(0.004, 0.005, 0.007), uFrame.fogColor.rgb * 0.95, froth * 0.75);
+            float cover = i.color.r * saturate(landing * 1.8) * max(froth, smoothstep(0.7, 1.0, landing) * 0.85);
+            return float4(lerp(churn, mistColor(i.worldPos, fog), fog), albedo.a * cover);
+        }
         float s1 = fbm(float3(q.x * 2.6, q.y * 0.16 - time * 0.55, 1.0), 4);
         float s2 = fbm(float3(q.x * 7.5 + 9.0, q.y * 0.3 - time * 1.05, 5.0), 3);
         float strand = s1 * 0.6 + s2 * 0.4;
@@ -663,7 +676,11 @@ float4 fragmentMain(VsOut i) : SV_Target
         float3 ink = lerp(float3(0.004, 0.005, 0.007), uFrame.fogColor.rgb * 0.85, ridge * 0.55);
         float3 Vf = normalize(uFrame.cameraPos.xyz - i.worldPos);
         ink += uFrame.fogColor.rgb * 0.5 * pow(1.0 - saturate(abs(dot(normalize(i.normal), Vf))), 3.0);
-        float alpha = albedo.a * smoothstep(0.16, 0.4, strand + i.color.r * 0.75 - 0.35);
+        // It breaks up as it strikes: torn edges, and pale froth thrown up through it.
+        float torn = fbm(float3(q.x * 3.3, q.y * 1.4 - time * 2.6, time * 0.8 + 3.0), 3);
+        float froth = landing * landing * smoothstep(0.38, 0.72, torn + 0.18 * landing);
+        ink = lerp(ink, uFrame.fogColor.rgb * 0.95, froth * 0.7);
+        float alpha = albedo.a * smoothstep(0.16, 0.4, strand + i.color.r * 0.75 - 0.35) * lerp(1.0, smoothstep(0.2, 0.5, torn), landing * landing * 0.6);
         return float4(lerp(ink, mistColor(i.worldPos, fog), fog), alpha);
     }
     bool water = (mapFlags & 4u) != 0u;

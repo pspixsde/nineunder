@@ -634,6 +634,9 @@ void GameApp::onRender(float alpha) {
     beginInterpolatedView(alpha);
     nu::RenderScene scene;
     applySceneMood(scene);
+    if (exitOpen() && character().position().z < kLeavingZ) {
+        scene.shadow.center.z = -34.0f; // the causeway and the ground behind him, instead of the whole arena
+    }
     scene.draws = arena_.draws;
     scene.draws.insert(scene.draws.end(), ground_.draws.begin(), ground_.draws.end());
     const auto markStatic = [&scene](size_t first) {
@@ -642,10 +645,10 @@ void GameApp::onRender(float alpha) {
     };
     markStatic(0);
     {
-        // The gate sinks into the ground once the arena is cleared; its runes flare as it goes.
+        // The gate goes down into its slot once the arena is cleared; its runes flare as it goes.
         const float t = encounter_.gateOpen;
         const float eased = t * t * (3.0f - 2.0f * t);
-        const nu::Mat4 sink = glm::translate(nu::Mat4{1.0f}, nu::Vec3{0.0f, -(arena_.gateHalfExtents.y * 2.0f + 0.2f) * eased, 0.0f});
+        const nu::Mat4 sink = glm::translate(nu::Mat4{1.0f}, nu::Vec3{0.0f, -kGateTravel * eased, 0.0f});
         for (nu::DrawItem gate : arena_.gate) {
             gate.transform = sink * gate.transform;
             scene.draws.push_back(gate);
@@ -665,6 +668,13 @@ void GameApp::onRender(float alpha) {
     markStatic(firstObject); // props stand still; whatever casts no shadow doesn't care
     const SpriteView sprites(camera(), envArt_.sprite());
     appendMist(sprites, arena_, scene.time, scene.draws);
+    const float gate = encounter_.gateOpen;
+    if (gate > 0.0f && gate < 1.0f) {
+        appendGateDust(sprites, arena_, scene.time, std::min(1.0f, 6.0f * std::min(gate, 1.0f - gate)), scene.draws);
+    }
+    if (gate > 0.0f || editorView) { // the closed gate hides it
+        appendFallSpray(sprites, arena_, scene.time, scene.draws);
+    }
     appendWindowLight(sprites, arena_, scene.lightDir, scene.draws);
     if (editorView) {
         drawAggroRadii(scene);

@@ -61,6 +61,12 @@ void appendSky(const EnvArt& art, const nu::Vec3& eye, std::vector<nu::DrawItem>
 /// Drifting ground mist over the shore, the sunken court and the wall's foot.
 void appendMist(const SpriteView& view, const ArenaGreybox& arena, float time, std::vector<nu::DrawItem>& out);
 
+/// Where the ink fall lands: spray boiling up and drops thrown out of it.
+void appendFallSpray(const SpriteView& view, const ArenaGreybox& arena, float time, std::vector<nu::DrawItem>& out);
+
+/// Dust shaken out of the threshold while the gate grinds down (`strength` 0..1).
+void appendGateDust(const SpriteView& view, const ArenaGreybox& arena, float time, float strength, std::vector<nu::DrawItem>& out);
+
 /// Shafts of vale light slanting down from the windows. `sunDir`: where the light travels.
 void appendWindowLight(const SpriteView& view, const ArenaGreybox& arena, const nu::Vec3& sunDir, std::vector<nu::DrawItem>& out);
 

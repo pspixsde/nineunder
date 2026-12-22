@@ -564,8 +564,8 @@ void GameApp::runDevAbilityPlan(float dt) {
                 devWalkDir_ = nu::Vec3{-devWalkDir_.z, 0.0f, devWalkDir_.x};
             }
         } else if (it->ability == "exitwalk") {
-            // Straight ahead for up to 8 s, logging where he is: the walk through the gate.
-            devWalkTimer_ = 8.0f;
+            // Straight ahead for up to 14 s, logging where he is: the walk through the gate.
+            devWalkTimer_ = 14.0f;
             devWalkLog_ = true;
             devWalkTurn_ = 0.0f;
             devWalkDir_ = playerFlatForward();

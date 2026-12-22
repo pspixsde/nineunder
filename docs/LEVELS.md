@@ -56,6 +56,18 @@ props; check it with **Show where enemies can walk**.
 The camera sits near eye level behind his shoulder (pitch −12°, 6 m, FOV 55°). A higher,
 steeper camera makes the whole arena read as a diorama: keep it low when tuning.
 
+### The way out of Arena I
+
+Built in code (`buildGateSlot` and `buildExitPath` in `game/src/arena_dressing.cpp`), fixed to these numbers:
+
+| Item | Where | Keep in step with |
+|------|-------|-------------------|
+| Length, position of the ink fall | `kIslandPathLength`, `kInkFallSetback` in `arena_greybox.hpp` | `nextLevel` in the map |
+| Piers beside the path | `kPathPiers` in `arena_dressing.hpp` | the arch, pillars and cage standing on them in the map |
+| How far the gate sinks | `kGateTravel` in `arena_greybox.hpp` | the depth of the slot |
+
+The slot is only drawn: the floor above it stays solid, so nobody falls in.
+
 ### Environment art kit
 
 Two scripts write everything Arena I is dressed with. Edit them, not their output:

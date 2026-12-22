@@ -16,7 +16,12 @@ namespace nine {
 inline constexpr float kIslandRadiusX = 28.0f;
 inline constexpr float kIslandRadiusZ = 30.0f;
 inline constexpr float kIslandWallZ = -25.0f;
-inline constexpr float kIslandPathLength = 8.6f; ///< Behind the gate, to the ink fall.
+inline constexpr float kIslandPathLength = 26.0f; ///< Behind the gate, to the steps under the ink fall.
+inline constexpr float kInkFallSetback = 3.4f;    ///< The curtain lands this far past the path's end.
+inline constexpr float kGateSetback = 0.35f;      ///< The gate's plane (and the wall's middle) behind the wall line.
+/// How far the doors go down (metres): their crown ends up half a metre below the paving. The slot
+/// they go into (buildGateSlot) is deeper.
+inline constexpr float kGateTravel = 7.25f;
 
 /// Walkable footprint of Arena I in the XZ plane: an irregular island whose north edge is cut
 /// flat by the wall, plus the narrow path behind the gate.
@@ -26,6 +31,7 @@ struct IslandShape {
     float wallZ = kIslandWallZ;
     nu::Vec2 pathMin{-1.9f, kIslandWallZ - kIslandPathLength}; ///< Path behind the gate (x, z).
     nu::Vec2 pathMax{1.9f, kIslandWallZ};
+    float fallZ = kIslandWallZ - kIslandPathLength - kInkFallSetback; ///< Where the ink fall meets Inkin.
 
     /// Inside the island at least `margin` from the edge, or on the path when `includePath`.
     [[nodiscard]] bool walkable(nu::Vec2 p, float margin, bool includePath) const;

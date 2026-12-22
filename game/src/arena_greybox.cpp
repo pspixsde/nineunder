@@ -62,6 +62,7 @@ void scaleArena(ArenaGreybox& arena, float s) {
     is.wallZ *= s;
     is.pathMin *= s;
     is.pathMax *= s;
+    is.fallZ *= s;
 }
 
 } // namespace
@@ -84,6 +85,7 @@ IslandShape IslandShape::scaled(float s) const {
     out.wallZ *= s;
     out.pathMin *= s;
     out.pathMax *= s;
+    out.fallZ *= s;
     return out;
 }
 
@@ -177,7 +179,7 @@ ArenaGreybox buildArenaOneGreybox(nu::MeshFactory& meshes, nu::PhysicsWorld& phy
     phys.surface = Surface::Stone;
 
     // ---- Wall toward Sun-Glint Vale: colliders (the kit's bays are placed below) ---------------
-    const float wallFace = wallZ - 0.35f; // wall centre line
+    const float wallFace = wallZ - kGateSetback; // wall centre line
     // Where the wall meets the island's edge (the ellipse at the wall line).
     const float wallRel = (wallZ - island.center.y) / kIslandRadiusZ;
     const float islandHalfSpan = kIslandRadiusX * std::sqrt(std::max(0.0f, 1.0f - wallRel * wallRel));
@@ -229,7 +231,12 @@ ArenaGreybox buildArenaOneGreybox(nu::MeshFactory& meshes, nu::PhysicsWorld& phy
         SceneBuilder rocks(kArenaScaleV2);
         buildEdgeRocks(rocks, art, island);
         buildShore(rocks, art, island);
-        buildExitPath(rocks, art, island);
+        buildGateSlot(rocks, island);
+        phys.use = BodyUse::Movement; // shots hit the crags themselves
+        for (const nu::Vec4& crag : buildExitPath(rocks, art, island)) {
+            phys.addBox(nu::Vec3{crag.w * 0.62f}, nu::Vec3{crag}, true);
+        }
+        phys.use = BodyUse::All;
         art.upload(meshes, rocks, pool, arena.draws);
         addShotBodies(rocks, kArenaScaleV2, physics);
 
@@ -245,11 +252,16 @@ ArenaGreybox buildArenaOneGreybox(nu::MeshFactory& meshes, nu::PhysicsWorld& phy
         const nu::Vec3 ink{0.006f, 0.007f, 0.009f};
         const size_t n = island.outline.size();
         for (size_t i = 0; i < n; ++i) {
-            const nu::Vec2 a = island.outline[i];
-            const nu::Vec2 b = island.outline[(i + 1) % n];
+            nu::Vec2 a = island.outline[i];
+            nu::Vec2 b = island.outline[(i + 1) % n];
             const nu::Vec2 farA = island.center + glm::normalize(a - island.center) * 330.0f;
             const nu::Vec2 farB = island.center + glm::normalize(b - island.center) * 330.0f;
             const float y = kInkWaterLevel;
+            for (nu::Vec2* p : {&a, &b}) { // it starts behind the gate's slot, not across it
+                if (std::abs(p->x) < 4.2f && p->y < wallZ + 0.05f) {
+                    p->y = wallZ - 1.0f;
+                }
+            }
             inkin.quad({a.x, y, a.y}, {farA.x, y, farA.y}, {farB.x, y, farB.y}, {b.x, y, b.y}, ink);
         }
         // Face up whichever way the outline runs.
@@ -275,21 +287,33 @@ ArenaGreybox buildArenaOneGreybox(nu::MeshFactory& meshes, nu::PhysicsWorld& phy
     {
         MeshBuilder fall;
         fall.unit = kArenaScaleV2;
-        buildInkFall(fall, island);
-        nu::DrawItem d;
-        d.mesh = pool.add(meshes, fall);
+        buildInkFall(fall);
+        MeshBuilder churn;
+        churn.unit = kArenaScaleV2;
+        buildInkChurn(churn);
         std::vector<nu::Vec3> curtain;
         for (const nu::Vertex& v : fall.verts) {
             curtain.push_back(v.position);
         }
-        physics.setUserData(physics.addMesh(nu::PhysicsWorld::buildMesh(curtain, fall.indices), nu::Vec3{0.0f},
+        const nu::Vec3 at{0.0f, 0.0f, island.fallZ};
+        physics.setUserData(physics.addMesh(nu::PhysicsWorld::buildMesh(curtain, fall.indices), at * kArenaScaleV2,
                                             nu::Quat{1.0f, 0.0f, 0.0f, 0.0f}, kArenaScaleV2, false),
                             surfaceUserData(Surface::Ink, BodyUse::Shots));
-        d.material.baseColor = {1.0f, 1.0f, 1.0f, 0.97f};
-        d.material.mapFlags = nu::kMapInkFall;
-        d.blend = nu::BlendMode::Alpha;
-        d.castShadow = false;
-        arena.draws.push_back(d);
+        // Blended draws go back to front by their origins: the churn a touch behind the curtain.
+        for (const auto& [mesh, back] : {std::pair{&churn, 0.3f}, std::pair{&fall, 0.0f}}) {
+            for (nu::Vertex& v : mesh->verts) {
+                v.position.z += back;
+            }
+            nu::DrawItem d;
+            d.mesh = pool.add(meshes, *mesh);
+            d.transform = glm::translate(nu::Mat4{1.0f}, at - nu::Vec3{0.0f, 0.0f, back});
+            d.material.baseColor = {1.0f, 1.0f, 1.0f, 0.97f};
+            d.material.mapFlags = nu::kMapInkFall;
+            d.blend = nu::BlendMode::Alpha;
+            d.castShadow = false;
+            arena.draws.push_back(d);
+        }
+        arena.lights.push_back({at + nu::Vec3{0.0f, 2.2f, 2.6f}, 11.0f, {0.50f, 0.60f, 0.78f}, 3.0f}); // what the spray catches
     }
 
     scaleArena(arena, kArenaScaleV2);

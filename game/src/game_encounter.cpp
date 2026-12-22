@@ -1,6 +1,7 @@
 // Arena encounter loop: waves of Imps and Hellhounds rising from the ink, the gate, and keeping bodies on the island.
 #include "game_app.hpp"
 
+#include "game_constants.hpp"
 #include "nu/core/log.hpp"
 
 #include <imgui.h>
@@ -25,7 +26,7 @@ int GameApp::waveCount() const {
 }
 
 bool GameApp::exitOpen() const {
-    return encounter_.phase == EncounterPhase::Cleared && encounter_.gateOpen > 0.6f;
+    return encounter_.phase == EncounterPhase::Cleared && encounter_.gateOpen > kGateClear;
 }
 
 void GameApp::showBanner(const char* title, const char* sub, float seconds) {
@@ -74,7 +75,6 @@ void GameApp::updateEncounter(float dt) {
             showBanner("THE INK STIRS", sub, 2.8f);
         } else {
             e.phase = EncounterPhase::Cleared;
-            setGateClosed(false);
             showBanner("THE GATE OPENS", kGateLine, 4.5f);
             sounds_.play(Sfx::GateOpen);
             NU_GAME_INFO("Arena I cleared; gate opening");
@@ -109,6 +109,9 @@ void GameApp::updateEncounter(float dt) {
     }
     case EncounterPhase::Cleared:
         e.gateOpen = std::min(1.0f, e.gateOpen + dt / tuning_.encounter.gateOpenSeconds);
+        if (gateBody_.valid && exitOpen()) {
+            setGateClosed(false); // solid until it is down
+        }
         break;
     }
 }

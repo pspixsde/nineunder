@@ -11,6 +11,7 @@
 #include "nu/render/mesh.hpp"
 #include "nu/render/renderer.hpp"
 
+#include <span>
 #include <vector>
 
 namespace nine {
@@ -34,7 +35,9 @@ inline constexpr float kGroundCellSize = 0.5f;
 
 /// Builds the terrain-dependent arena; its meshes go into `pool`. `island` is in world units (ArenaGreybox::island);
 /// `spawnXZ` (world) gets the flat landing slab when it stands on open ground.
+/// `props`: the map's objects; no grass grows under them.
 [[nodiscard]] ArenaGround buildArenaGround(nu::MeshFactory& factory, MeshPool& pool, const EnvArt& art,
-                                           const IslandShape& island, const Terrain& terrain, nu::Vec2 spawnXZ);
+                                           const IslandShape& island, const Terrain& terrain, nu::Vec2 spawnXZ,
+                                           std::span<const MapObject> props);
 
 } // namespace nine

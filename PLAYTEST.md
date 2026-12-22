@@ -429,7 +429,7 @@ None open. Answered 2026-12-14:
   - Pyroclasm's impact. Wave 3's frame rate since the rebuild.
   - `hit_heavy` is ready but nothing in the game plays it.
 - **Seen, not changed:** the Imp is darker in the arena than in its pale reference. Its wind-up is a flat yellow tint and its
-  spit a soft green ball.
+  spit a soft green ball. Up close, a thin soft edge light remains on Imps and hounds.
 
 ### 2026-12-22 — Scoriath rebuilt (toward `v0.16.0`, not released)
 

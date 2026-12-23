@@ -15,12 +15,12 @@
 namespace nine {
 
 /// One-off moves the player model acts out on top of locomotion.
-enum class PlayerAction : std::uint8_t { Cast, LavaWave, Dash, Barrier, Ult, Reload, Hit, Death, Wake };
+enum class PlayerAction : std::uint8_t { Cast, LavaWave, Dash, Barrier, Ult, Reload, Hit, Death, Wake, Finisher };
 
 struct PlayerAnimInput {
     nu::Vec3 position{0.0f}; ///< Character capsule centre (velocity comes from its change).
     nu::Vec3 aimForward{0.0f, 0.0f, 1.0f}; ///< Flat, normalised: the model turns to face it.
-    bool dashing = false;                  ///< He faces dashDir instead of the aim.
+    bool dashing = false;                  ///< He faces dashDir instead of the aim (the finisher too).
     nu::Vec3 dashDir{0.0f};
 };
 
@@ -62,6 +62,10 @@ public:
     /// and the two claws.
     static constexpr size_t kVentCount = 9;
     [[nodiscard]] std::array<nu::Vec3, kVentCount> vents() const;
+    /// What his left hand closes on in the finisher (world).
+    [[nodiscard]] nu::Vec3 gripPoint() const;
+    /// The finisher came to nothing: back out of its clip.
+    void dropFinisher();
     [[nodiscard]] float actionPhase(PlayerAction action) const;
     /// Standing he breaks his fists on the ground, on the run on each other: the two clips share
     /// their timing, so he may change his mind until they land.

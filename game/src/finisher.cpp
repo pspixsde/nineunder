@@ -1,0 +1,64 @@
+#include "finisher.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <limits>
+
+namespace nine {
+namespace {
+
+float ramp(float t, float from, float to) {
+    const float x = std::clamp((t - from) / (to - from), 0.0f, 1.0f);
+    return x * x * (3.0f - 2.0f * x);
+}
+
+} // namespace
+
+float Regen::step(float dt) {
+    const float hp = std::min(left, rate * dt);
+    left -= hp;
+    return hp;
+}
+
+bool finisherWeak(const Enemy& e, const FinisherTuning& tuning) {
+    return e.type == EnemyType::Imp && e.alive && !e.held() && e.riseTimer <= 0.0f && e.hp <= tuning.healthFraction * e.maxHp;
+}
+
+int pickFinisherTarget(std::span<const Enemy> enemies, const nu::Vec3& feet, const nu::Vec3& aim,
+                       const FinisherTuning& tuning, const std::function<bool(const Enemy&)>& clear) {
+    int best = -1;
+    float bestScore = std::numeric_limits<float>::max();
+    for (size_t i = 0; i < enemies.size(); ++i) {
+        const Enemy& e = enemies[i];
+        if (!finisherWeak(e, tuning) || std::abs(e.position.y - feet.y) > kFinisherMaxRise) {
+            continue;
+        }
+        const nu::Vec3 to{e.position.x - feet.x, 0.0f, e.position.z - feet.z};
+        const float distance = glm::length(to);
+        if (distance > tuning.reach) {
+            continue;
+        }
+        // One that is right on top of him counts as aimed at.
+        const float facing = distance > 0.3f ? glm::dot(to, aim) / distance : 1.0f;
+        if (facing < kFinisherMinAim) {
+            continue;
+        }
+        const float score = distance + 5.0f * (1.0f - facing);
+        if (score < bestScore && clear(e)) {
+            bestScore = score;
+            best = static_cast<int>(i);
+        }
+    }
+    return best;
+}
+
+Regen finisherHeal(float maxHp, const FinisherTuning& tuning) {
+    const float hp = std::max(0.0f, maxHp * tuning.healFraction);
+    return {hp, hp / std::max(tuning.healSeconds, 0.01f)};
+}
+
+float finisherView(float time) {
+    return ramp(time, 0.0f, 0.42f) * (1.0f - ramp(time, kFinisherSlam + 0.05f, kFinisherFree));
+}
+
+} // namespace nine

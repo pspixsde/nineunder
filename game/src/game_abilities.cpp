@@ -49,6 +49,10 @@ float GameApp::currentFireDamage() const {
 }
 
 void GameApp::updatePlayerMoveSpeed() {
+    if (player_.finisher.active()) {
+        character().setMoveSpeedMultiplier(player_.finisher.speed / kPlayerRunSpeed);
+        return;
+    }
     if (dashActive()) {
         character().setMoveSpeedMultiplier(dashSpeedNow() / kPlayerRunSpeed); // ink does not slow a dash
         return;
@@ -267,6 +271,9 @@ void GameApp::updateLavaWaves(float dt) {
 }
 
 bool GameApp::staggerEnemy(Enemy& enemy, float seconds) {
+    if (enemy.held()) {
+        return false;
+    }
     enemy.staggerTimer = enemy.staggerDuration = seconds;
     enemy.spitTimer = 0.0f;
     const bool interrupted = enemy.windingUp || enemy.ai == EnemyAiState::Lunge;
@@ -566,6 +573,20 @@ void GameApp::runDevAbilityPlan(float dt) {
             camera().yaw += 120.0f; // standing: he should turn after the camera
         } else if (it->ability == "fire") {
             tryFireProjectile();
+        } else if (it->ability == "finish") {
+            tryFinisher();
+        } else if (it->ability.starts_with("imp")) { // imp2.6: a badly hurt Imp that far in front of him
+            const float distance = std::strtof(it->ability.c_str() + 3, nullptr);
+            const auto imp = std::find_if(enemies_.begin(), enemies_.end(), [](const Enemy& e) {
+                return e.type == EnemyType::Imp && e.alive && e.riseTimer <= 0.0f;
+            });
+            if (imp != enemies_.end()) {
+                imp->position = character().position() + playerFlatForward() * std::max(0.1f, distance);
+                keepEnemyOnGround(*imp);
+                imp->hp = imp->maxHp * 0.2f;
+                imp->aggroed = true;
+                imp->ai = EnemyAiState::Engage;
+            }
         } else if (it->ability.starts_with("walk")) { // walk, walkturn, walkback, walkside
             devWalkTimer_ = 1.6f;
             devWalkLog_ = false;
@@ -642,7 +663,7 @@ void GameApp::updateCombat(float dt) {
     }
     hurtSoundCooldown_ = std::max(0.0f, hurtSoundCooldown_ - dt);
 
-    if (player_.reloading) {
+    if (player_.reloading && !player_.finisher.active()) { // his hands are full
         player_.reloadTimer -= dt;
         if (player_.reloadTimer <= 0.0f) {
             player_.reloading = false;
@@ -664,6 +685,20 @@ void GameApp::updateCombat(float dt) {
     }
     devAutoFire_ = std::max(0.0f, devAutoFire_ - dt);
     runDevAbilityPlan(dt);
+    if (player_.finisher.active()) {
+        // Committed: nothing pressed meanwhile counts, now or later.
+        for (const Action a : {Action::Fire, Action::Melee, Action::Dash, Action::Barrier, Action::Ultimate, Action::Reload,
+                               Action::Finisher}) {
+            (void)consumeActionPressed(a);
+        }
+        return;
+    }
+    if (consumeActionPressed(Action::Finisher)) {
+        tryFinisher();
+        if (player_.finisher.active()) {
+            return;
+        }
+    }
     if ((actionDown(Action::Fire) || devAutoFire_ > 0.0f) && !requireFireRelease_) {
         tryFireProjectile();
     }

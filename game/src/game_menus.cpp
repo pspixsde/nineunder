@@ -284,8 +284,8 @@ ui::HudModel GameApp::buildHudModel() {
             continue;
         }
         ++m.enemiesAlive;
-        if (imp.riseTimer > 0.0f) {
-            continue; // no bar until it is out of the ink
+        if (imp.riseTimer > 0.0f || imp.held()) {
+            continue; // no bar until it is out of the ink, or once he has it by the throat
         }
         nu::Vec2 screen{};
         if (!projectWorldToScreen(viewCamera_, imp.position + enemyAnim_.renderOffset(i) + nu::Vec3{0.0f, 2.0f * archetype(imp).halfHeight + 0.25f, 0.0f},
@@ -297,7 +297,16 @@ ui::HudModel GameApp::buildHudModel() {
         marker.hpPct = imp.maxHp > 0.0f ? imp.hp / imp.maxHp : 0.0f;
         marker.aggroed = imp.aggroed;
         marker.windingUp = imp.windingUp;
+        marker.finishable = finisherWeak(imp, tuning_.finisher);
         m.enemies.push_back(marker);
+        if (static_cast<int>(i) == player_.finisherPrompt && screen_ == AppScreen::Playing &&
+            projectWorldToScreen(viewCamera_, imp.position + enemyAnim_.renderOffset(i) + nu::Vec3{0.0f, 1.05f, 0.0f}, viewport->Size.x,
+                                 viewport->Size.y, screen)) {
+            const nu::InputBinding& key = settings_.controls[Action::Finisher];
+            m.finisher = {static_cast<int>(i), ImVec2{screen.x + viewport->Pos.x, screen.y + viewport->Pos.y},
+                          actionKeyLabels_[static_cast<size_t>(Action::Finisher)].c_str(),
+                          key == nu::InputBinding::mouse(nu::MouseButton::Right)};
+        }
     }
     if (settings_.showDamageNumbers) {
         for (const DamageNumber& dn : damageNumbers_) {
@@ -310,6 +319,7 @@ ui::HudModel GameApp::buildHudModel() {
             popup.amount = dn.amount;
             popup.age = dn.age;
             popup.lifetime = dn.lifetime;
+            popup.heal = dn.heal;
             m.popups.push_back(popup);
         }
     }

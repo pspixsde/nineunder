@@ -779,6 +779,7 @@ void GameApp::onRender(float alpha) {
         }
 
         drawLavaWaves(scene);
+        drawFinisherFx(scene);
     }
 
     motes_.appendDraws(sprites, scene.draws);

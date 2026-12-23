@@ -165,10 +165,16 @@ void GameApp::separateEnemies() {
 }
 
 void GameApp::updateEnemyAiOne(Enemy& enemy, float dt) {
+    if (enemy.finisherTime >= 0.0f) {
+        enemy.finisherTime += dt; // in step with his clip
+    }
     if (!enemy.alive) {
         if (enemy.deathTime >= 0.0f) {
             enemy.deathTime += dt;
         }
+        return;
+    }
+    if (enemy.held()) {
         return;
     }
     enemy.staggerTimer = std::max(0.0f, enemy.staggerTimer - dt);

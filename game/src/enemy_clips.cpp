@@ -1,5 +1,7 @@
 #include "enemy_clips.hpp"
 
+#include "finisher.hpp"
+
 #include <algorithm>
 
 namespace nine {
@@ -13,6 +15,9 @@ float phase(float left, float duration) {
 EnemyClipPhase enemyClipPhase(const Enemy& e, const EnemyArchetype& a, float speed, bool retreat,
                               float deathDuration) {
     const bool hound = e.type == EnemyType::Hellhound;
+    if (e.finisherTime >= 0.0f) {
+        return {"finished", std::min(e.finisherTime / kFinisherSeconds, 1.0f)};
+    }
     if (!e.alive) {
         return {"death", phase(deathDuration - e.deathTime, deathDuration)};
     }

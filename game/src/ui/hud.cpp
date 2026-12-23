@@ -60,6 +60,7 @@ void Hud::draw(const HudModel& m, float s) {
     } else {
         chipHp_ = std::max(m.hp, chipHp_ - m.maxHp * 0.6f * dt);
     }
+    healGlow_ = m.hp > lastHp_ + 0.01f ? 1.0f : std::max(0.0f, healGlow_ - dt * 1.4f);
     lastHp_ = m.hp;
 
     for (size_t i = 0; i < m.abilities.size(); ++i) {
@@ -86,6 +87,7 @@ void Hud::draw(const HudModel& m, float s) {
     drawScreenEffects(dl, m, s);
     drawEnemies(dl, m, s);
     drawPopups(dl, m, s);
+    drawFinisherPrompt(dl, m, s);
     drawCrosshair(dl, m, s);
     if (!m.skillTreeOpen) {
         drawObjective(dl, m, s); // the skill tree panel occupies the top centre
@@ -120,7 +122,13 @@ void Hud::drawVitals(ImDrawList* dl, const HudModel& m, float s) {
     if (low) {
         border = lerpColor(col::kBronze, col::kBloodBright, pulse(time_, 7.0f));
     }
-    tornBar(dl, barMin, barMax, hpPct, chipPct, IM_COL32(214, 52, 44, 255), IM_COL32(118, 14, 20, 255), border, s, 11,
+    if (healGlow_ > 0.0f) { // HP coming in: the bar burns
+        softShade(dl, ImVec2{(barMin.x + barMax.x) * 0.5f, (barMin.y + barMax.y) * 0.5f}, ImVec2{barW * 0.62f, barH * 2.6f},
+                  withAlpha(col::kEmber, 0.30f * healGlow_));
+        border = lerpColor(border, col::kGold, healGlow_);
+    }
+    tornBar(dl, barMin, barMax, hpPct, chipPct, lerpColor(IM_COL32(214, 52, 44, 255), IM_COL32(255, 176, 74, 255), healGlow_),
+            lerpColor(IM_COL32(118, 14, 20, 255), IM_COL32(214, 70, 22, 255), healGlow_), border, s, 11,
             dripAge_ < 1.0f ? dripAge_ + 0.001f : 0.0f);
 
     if (m.barrierPct > 0.0f) {
@@ -493,16 +501,65 @@ void Hud::drawEnemies(ImDrawList* dl, const HudModel& m, float s) {
         const float barH = 6.0f * s;
         const ImVec2 min{e.screen.x - barW * 0.5f, e.screen.y - barH * 0.5f};
         const ImVec2 max{min.x + barW, min.y + barH};
-        const ImU32 border = e.windingUp ? lerpColor(col::kBorderDim, col::kGold, pulse(time_, 30.0f))
-                                         : withAlpha(col::kBorderDim, 0.9f);
-        tornBar(dl, min, max, e.hpPct, e.hpPct, IM_COL32(170, 110, 230, 255), IM_COL32(78, 34, 120, 255), border,
-                s * 0.7f, seed);
+        const ImU32 border = e.windingUp    ? lerpColor(col::kBorderDim, col::kGold, pulse(time_, 30.0f))
+                             : e.finishable ? lerpColor(col::kEmberDeep, col::kEmber, pulse(time_, 7.5f))
+                                            : withAlpha(col::kBorderDim, 0.9f);
+        const ImU32 top = e.finishable ? lerpColor(col::kEmber, IM_COL32(255, 214, 140, 255), pulse(time_, 7.5f)) : IM_COL32(170, 110, 230, 255);
+        const ImU32 bottom = e.finishable ? col::kEmberDeep : IM_COL32(78, 34, 120, 255);
+        tornBar(dl, min, max, e.hpPct, e.hpPct, top, bottom, border, s * 0.7f, seed);
         if (e.aggroed) {
             const float size = (e.windingUp ? 26.0f : 20.0f) * s;
             const ImU32 c = e.windingUp ? col::kGold : col::kBloodBright;
             textCentered(dl, fonts().heading, size, e.screen.x, min.y - size - 4.0f * s, c, "!", 1.5f);
         }
     }
+}
+
+void Hud::drawFinisherPrompt(ImDrawList* dl, const HudModel& m, float s) {
+    const float dt = ImGui::GetIO().DeltaTime;
+    if (m.finisher.target >= 0) {
+        if (m.finisher.target != prompt_.target) {
+            promptShown_ = 0.0f;
+        }
+        prompt_ = m.finisher;
+        promptShown_ = std::min(1.0f, promptShown_ + dt / 0.16f);
+    } else {
+        promptShown_ = std::max(0.0f, promptShown_ - dt / 0.10f);
+        if (promptShown_ <= 0.0f) {
+            prompt_.target = -1;
+            return;
+        }
+    }
+    const float shown = promptShown_;
+    const float beat = pulse(time_, 7.5f);
+    // It lands a little large, then breathes with the Imp's glow.
+    const float k = s * (1.0f + 0.55f * (1.0f - shown) * (1.0f - shown) + 0.05f * beat);
+    const ImVec2 c = prompt_.screen;
+
+    softBlot(dl, c, 34.0f * k, 71, withAlpha(col::kVoid, 0.55f * shown), 4);
+    softBlot(dl, c, 26.0f * k, 72, withAlpha(col::kEmberDeep, (0.20f + 0.18f * beat) * shown), 3);
+
+    const ImU32 line = withAlpha(col::kBone, shown);
+    const ImU32 lit = withAlpha(lerpColor(col::kEmber, IM_COL32(255, 226, 160, 255), beat), shown);
+    if (prompt_.rightMouse) {
+        const float w = 11.0f * k; // half sizes
+        const float h = 16.0f * k;
+        const float split = c.y - 2.0f * k;
+        dl->AddRectFilled(ImVec2{c.x - w, c.y - h}, ImVec2{c.x + w, c.y + h}, withAlpha(IM_COL32(14, 11, 11, 255), 0.92f * shown), w);
+        dl->AddRectFilled(ImVec2{c.x, c.y - h}, ImVec2{c.x + w, split}, lit, w, ImDrawFlags_RoundCornersTopRight);
+        dl->AddRect(ImVec2{c.x - w, c.y - h}, ImVec2{c.x + w, c.y + h}, line, w, 0, 1.8f * k);
+        dl->AddLine(ImVec2{c.x - w, split}, ImVec2{c.x + w, split}, line, 1.5f * k);
+        dl->AddLine(ImVec2{c.x, c.y - h}, ImVec2{c.x, split}, line, 1.5f * k);
+    } else {
+        ImFont* font = fonts().bold;
+        const float size = 17.0f * k;
+        const ImVec2 ts = textSize(font, size, prompt_.key);
+        const ImVec2 half{std::max(13.0f * k, ts.x * 0.5f + 7.0f * k), 13.0f * k};
+        roughPanel(dl, ImVec2{c.x - half.x, c.y - half.y}, ImVec2{c.x + half.x, c.y + half.y}, 73, 0.7f * k, k,
+                   withAlpha(IM_COL32(14, 11, 11, 255), 0.92f * shown), withAlpha(IM_COL32(14, 11, 11, 255), 0.92f * shown), lit, 2.0f * k);
+        text(dl, font, size, ImVec2{c.x - ts.x * 0.5f, c.y - ts.y * 0.5f}, line, prompt_.key);
+    }
+    textCentered(dl, fonts().heading, 15.0f * k, c.x, c.y + 20.0f * k, lit, "FINISH", 1.5f);
 }
 
 void Hud::drawPopups(ImDrawList* dl, const HudModel& m, float s) {
@@ -520,8 +577,12 @@ void Hud::drawPopups(ImDrawList* dl, const HudModel& m, float s) {
             base = 15.0f;
             c = IM_COL32(255, 128, 56, 255);
         }
+        if (p.heal) {
+            base = 25.0f;
+            c = col::kGold;
+        }
         char label[16];
-        std::snprintf(label, sizeof(label), "%.0f", p.amount);
+        std::snprintf(label, sizeof(label), p.heal ? "+%.0f" : "%.0f", p.amount);
         const float size = base * pop * s;
         const ImVec2 ts = textSize(fonts().bold, size, label);
         const ImVec2 pos{p.screen.x - ts.x * 0.5f, p.screen.y - ts.y * 0.5f};

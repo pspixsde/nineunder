@@ -25,6 +25,15 @@ struct EnemyMarker {
     float hpPct = 1.0f;
     bool aggroed = false;
     bool windingUp = false;
+    bool finishable = false; // hurt enough for the finisher
+};
+
+/// The button to press, on the enemy the finisher would take now.
+struct FinisherPrompt {
+    int target = -1; // which enemy (-1: none); a new one pops in
+    ImVec2 screen{};
+    const char* key = "";
+    bool rightMouse = false; // drawn as a mouse with that button lit
 };
 
 struct DamagePopup {
@@ -32,6 +41,7 @@ struct DamagePopup {
     float amount = 0.0f;
     float age = 0.0f;      // seconds since spawn
     float lifetime = 1.0f;
+    bool heal = false;     // HP gained, not damage
 };
 
 /// Read-only snapshot of game state, rebuilt by GameApp every frame.
@@ -72,6 +82,7 @@ struct HudModel {
     float fps = 0.0f;
     std::vector<EnemyMarker> enemies;
     std::vector<DamagePopup> popups;
+    FinisherPrompt finisher;
 };
 
 class Hud {
@@ -89,6 +100,7 @@ private:
     void drawLevelToast(ImDrawList* dl, const HudModel& m, float s);
     void drawCrosshair(ImDrawList* dl, const HudModel& m, float s);
     void drawEnemies(ImDrawList* dl, const HudModel& m, float s);
+    void drawFinisherPrompt(ImDrawList* dl, const HudModel& m, float s);
     void drawPopups(ImDrawList* dl, const HudModel& m, float s);
     void drawScreenEffects(ImDrawList* dl, const HudModel& m, float s);
 
@@ -100,6 +112,9 @@ private:
     std::array<float, 4> readyFlash_{};
     std::array<bool, 4> wasCooling_{};
     float time_ = 0.0f;
+    FinisherPrompt prompt_{};  // the last one shown
+    float promptShown_ = 0.0f; // 0..1, pops in and fades out
+    float healGlow_ = 0.0f;    // 1 while the HP bar grows, then fading
 };
 
 } // namespace nine::ui

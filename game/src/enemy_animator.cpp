@@ -1,5 +1,6 @@
 #include "enemy_animator.hpp"
 
+#include "finisher.hpp"
 #include "game_math.hpp"
 
 #include "nu/core/log.hpp"
@@ -19,7 +20,9 @@ nu::Mat4 placement(const nu::Vec3& feet, float yaw, EnemyType type) {
     return type == EnemyType::Hellhound ? glm::translate(root, nu::Vec3{0.0f, 0.0f, -0.17f}) : root;
 }
 
-void tint(std::span<nu::DrawItem> draws, const Enemy& e, const Tuning& tuning) {
+constexpr float kFinisherBlend = 0.13f; // seconds, into `finished` and out of it
+
+void tint(std::span<nu::DrawItem> draws, const Enemy& e, const Tuning& tuning, float time) {
     const auto& feel = tuning.feel;
     const auto& arch = tuning.enemies[static_cast<size_t>(e.type)];
     const bool hound = e.type == EnemyType::Hellhound;
@@ -42,6 +45,19 @@ void tint(std::span<nu::DrawItem> draws, const Enemy& e, const Tuning& tuning) {
         glow = {0.55f, 0.18f, 0.04f};
     } else if (e.aggroed) {
         glow = {0.032f, 0.005f, 0.005f};
+    }
+    if (e.finisherTime >= 0.0f) {
+        // What burns in it flares up in his grip and goes out once his claw is through.
+        const float squeeze = std::clamp(e.finisherTime / kFinisherBlow, 0.0f, 1.0f);
+        const float out = std::clamp((e.finisherTime - kFinisherBlow) / (kFinisherSlam - kFinisherBlow), 0.0f, 1.0f);
+        scale = (1.0f + 3.0f * squeeze) * (1.0f - out);
+        glow = nu::Vec3{0.05f, 0.010f, 0.001f} * squeeze * std::pow(1.0f - out, 3.0f);
+    } else if (!e.windingUp && finisherWeak(e, tuning.finisher)) {
+        // Ripe for the finisher: it gutters like a dying coal.
+        const float beat = 0.5f + 0.5f * std::sin(time * 7.5f);
+        scale += 1.5f + 2.0f * beat;
+        glow += nu::Vec3{0.20f, 0.05f, 0.006f} * (0.35f + 0.65f * beat);
+        rim = {1.0f, 0.36f, 0.06f, 0.55f + 0.35f * beat};
     }
     for (auto& draw : draws) {
         draw.material.rim = rim;
@@ -85,6 +101,7 @@ void EnemyAnimator::load(nu::Renderer& renderer, const EnemyArchetypes& types) {
         // The last wind-up key and the first recoil key are identical. Cache that exact
         // pose for both LOS prediction and release, even before this tick's render update.
         if (i == static_cast<size_t>(EnemyType::Imp)) {
+            impSpine_ = skeleton.find("spine_03");
             const auto* spit = c.model->findAnimation("spit");
             const int jaw = skeleton.find("jaw");
             if (spit && jaw >= 0) {
@@ -112,6 +129,7 @@ nu::Vec3 EnemyAnimator::spitOrigin(const nu::Vec3& feet, float yaw) const {
 }
 
 void EnemyAnimator::update(float dt, std::span<const Enemy> enemies, const Tuning& tuning) {
+    time_ += dt;
     poses_.resize(enemies.size());
     for (size_t i = 0; i < enemies.size(); ++i) {
         const Enemy& e = enemies[i];
@@ -122,7 +140,9 @@ void EnemyAnimator::update(float dt, std::span<const Enemy> enemies, const Tunin
         }
         auto& state = poses_[i];
         const auto& feel = tuning.feel;
-        state.sink = e.alive ? 0.0f : corpseSinkPhase(e.deathTime, c.fall, feel.corpseHold, feel.corpseSink);
+        const bool finishing = e.finisherTime >= 0.0f;
+        const float fall = finishing ? kFinisherSeconds - kFinisherBlow : c.fall;
+        state.sink = e.alive ? 0.0f : corpseSinkPhase(e.deathTime, fall, feel.corpseHold, feel.corpseSink);
         if (state.sink >= 1.0f) {
             continue;
         }
@@ -137,7 +157,13 @@ void EnemyAnimator::update(float dt, std::span<const Enemy> enemies, const Tunin
         const float rise = std::clamp(e.riseTimer / std::max(arch.riseDuration, 0.001f), 0.0f, 1.0f);
         nu::Vec3 feet = e.position;
         feet.y -= (e.type == EnemyType::Imp ? 1.9f : 1.3f) * std::pow(rise, 1.5f) + state.sink * 0.95f;
-        state.root = placement(feet, state.yaw, e.type);
+        if (finishing != state.finishing) {
+            state.finishing = finishing;
+            state.carry = state.pose;
+            state.carryLeft = state.pose.empty() ? 0.0f : kFinisherBlend;
+            state.pin = nu::Vec3{0.0f};
+        }
+        state.root = glm::translate(nu::Mat4{1.0f}, state.pin) * placement(feet, state.yaw, e.type);
         const auto choice = enemyClipPhase(e, arch, speed, retreat, c.fall);
         const auto* clip = c.model->findAnimation(choice.name);
         if (!clip) {
@@ -165,8 +191,31 @@ void EnemyAnimator::update(float dt, std::span<const Enemy> enemies, const Tunin
                 nu::blendPoses(state.pose, state.layer, 0.8f * (1.0f - t), state.pose, c.hitMask);
             }
         }
+        if (state.carryLeft > 0.0f) {
+            state.carryLeft = std::max(0.0f, state.carryLeft - dt);
+            nu::blendPoses(state.pose, state.carry, state.carryLeft / kFinisherBlend, state.pose);
+        }
         nu::computeSkinPalette(skeleton, state.pose, state.globals, state.palette);
     }
+}
+
+void EnemyAnimator::pinThroat(size_t index, const nu::Vec3& grip, const nu::Vec3& weight) {
+    if (index >= poses_.size() || impSpine_ < 0 || static_cast<size_t>(impSpine_) >= poses_[index].palette.size()) {
+        return;
+    }
+    EnemyPoseState& state = poses_[index];
+    const nu::Vec3 throat{state.root * state.palette[static_cast<size_t>(impSpine_)] * nu::Vec4{kFinisherThroat, 1.0f}};
+    const nu::Vec3 pin = (state.pin + grip - throat) * weight;
+    state.root[3] += nu::Vec4{pin - state.pin, 0.0f};
+    state.pin = pin;
+}
+
+nu::Vec3 EnemyAnimator::chest(size_t index) const {
+    if (index >= poses_.size() || impSpine_ < 0 || static_cast<size_t>(impSpine_) >= poses_[index].palette.size()) {
+        return index < poses_.size() ? nu::Vec3{poses_[index].root[3]} + nu::Vec3{0.0f, 1.0f, 0.0f} : nu::Vec3{0.0f};
+    }
+    const EnemyPoseState& state = poses_[index];
+    return nu::Vec3{state.root * state.palette[static_cast<size_t>(impSpine_)] * nu::Vec4{0.0f, 1.28f, 0.04f, 1.0f}};
 }
 
 void EnemyAnimator::holdPoses() {
@@ -211,7 +260,7 @@ bool EnemyAnimator::appendDraws(std::vector<nu::DrawItem>& draws, size_t index, 
     }
     const size_t first = draws.size();
     c.model->appendDraws(draws, state.renderRoot, 0, state.renderPalette);
-    tint(std::span{draws}.subspan(first), e, tuning);
+    tint(std::span{draws}.subspan(first), e, tuning, time_);
     return true;
 }
 

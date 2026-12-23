@@ -24,6 +24,10 @@ struct EnemyPoseState {
     float yaw = 0.0f;
     float stridePhase = 0.0f;
     float sink = 0.0f;
+    bool finishing = false;  ///< Playing `finished`.
+    nu::Vec3 pin{0.0f};      ///< Shift that keeps its throat in his hand.
+    nu::Pose carry;          ///< The pose that `finished` cut into, or out of...
+    float carryLeft = 0.0f;  ///< ...and how long it still shows through, seconds.
 };
 
 class EnemyAnimator {
@@ -37,6 +41,10 @@ public:
     void setRenderAlpha(float alpha);
     /// From where the enemy is to where it is drawn.
     [[nodiscard]] nu::Vec3 renderOffset(size_t index) const;
+    /// Finisher: moves the Imp so that its throat lies at `grip` (world), `weight` 0..1 of the way per axis.
+    void pinThroat(size_t index, const nu::Vec3& grip, const nu::Vec3& weight);
+    /// The middle of an Imp's chest (world).
+    [[nodiscard]] nu::Vec3 chest(size_t index) const;
     [[nodiscard]] nu::Vec3 spitOrigin(const nu::Vec3& feet, float yaw) const;
     bool appendDraws(std::vector<nu::DrawItem>& draws, size_t index, const Enemy& enemy,
                      const Tuning& tuning) const;
@@ -54,6 +62,8 @@ private:
     // Same indices as enemies_. Only resize during update, before handing spans to the renderer.
     std::vector<EnemyPoseState> poses_;
     nu::Vec3 mouth_{0.0f, 1.25f, 0.0f};
+    int impSpine_ = -1; ///< Carries its chest and throat.
+    float time_ = 0.0f;
 };
 
 } // namespace nine

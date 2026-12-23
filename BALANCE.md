@@ -138,6 +138,22 @@ a burst. Space = clear a wave.
 
 ---
 
+## Finisher
+
+The only way to get HP back in a fight. It is a trade: he stands in the open for 1.6 s, can be hit all the while
+and cannot cancel. An Imp that sees him lands one spit in ~1.8 s, so with one other Imp firing he still comes out
+about 50 HP ahead, with two it is even, and with three, or a hound beside him, he loses HP. The timing comes from
+the clips (`game/include/finisher.hpp`), not from here.
+
+| Stat | Key | Current | Suggested | Notes |
+|------|-----|---------|-----------|-------|
+| Imp can be finished at (× its HP) | `finisher.healthFraction` | 0.3 | | 39 HP: after 3 fireballs, 2 ult shots, or Q + 1 |
+| Reach (m) | `finisher.reach` | 3.6 | | He charges the last of it in 0.2 s |
+| HP given back (× max HP) | `finisher.healFraction` | 0.15 | | 93 of 620: two spits. Grows with max HP skills |
+| HP arrives over (s) | `finisher.healSeconds` | 0.6 | | From the killing blow; dying before it gives nothing |
+
+---
+
 ## Imp
 
 Fodder tier: dies to 4 fireballs, chips 7.4 % of his HP per spit. Dangerous in numbers and
@@ -245,6 +261,8 @@ Only Scoriath's attacks break things. A hit in the second half of its count show
 | Camera shake fade (strength/s) | `feel.shakeFade` | 1.5 | | |
 | Shake, claws or fists on the ground (0..1) | `feel.shakeSlam` | 0.5 | | Felt as its square: a quarter of full |
 | Shake, lava wave (0..1) | `feel.shakeWave` | 1 | | Rumbles on while the wave rolls |
+| Hitstop, finisher (s) | `feel.hitstopFinisher` | 0.09 | tune by feel | The killing blow |
+| Shake, finisher (0..1) | `feel.shakeFinisher` | 0.75 | tune by feel | The Imp hits the ground; the blow and the grab get less |
 | HUD scale default | — | 1.5 | 1.25–1.75 | Settings → General (not in tuning.json) |
 
 ---
@@ -354,6 +372,7 @@ the fireball and its minors:
   repositioning? (If too fragile: Fodder = 5 D, HP 166.)
 - Is a 7 s lava wave cooldown short enough that Q is used every fight beat, not saved?
 - Should the barrier block reload, or stay ammo-neutral only?
+- Is 15 % of max HP worth 1.6 s of standing still, or does the finisher only get used on the last Imp?
 
 ---
 

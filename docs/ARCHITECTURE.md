@@ -128,6 +128,7 @@ runs repeatable, for picture comparisons. Time the `release` preset: `dev` spend
 | `game_breakables.cpp`, `breakables.cpp` | Props that break: strikes, bodies per state, flying pieces, what a break changes; the rules and shard motion (no GPU code, tested) |
 | `game_combat.cpp` | Damage, hit feel, projectiles (swept against the world and bodies), impacts, scorch / burn ticks, VFX, damage numbers, crosshair aim, camera shake (`shakeCamera`) |
 | `cloth_sim.cpp` | The cloth round Scoriath's hips (in `NineUnderLogic`, tested) |
+| `game_finisher.cpp`, `finisher.cpp` | The finisher on a weak Imp: picking it, the charge, the blow, the slam, the camera, the fire he draws out of it; the rules, healing and timing (`finisher.hpp`, no GPU code, tested) |
 | `game_enemies.cpp` | Enemy spawning from the map, wind-up, spit, death |
 | `game_enemy_ai.cpp` | Enemy decisions and movement: roam, chase along nav paths, separation; Imps check their spit arc and reposition for a clear shot; Hellhounds flank, wind up and lunge; `--aidebug` overlay |
 | `game_encounter.cpp` | Waves rising from the ink, the gate, keeping bodies on the island and on walkable ground (`moveEnemy`), how far the lava wave rolls (`groundReach`) |

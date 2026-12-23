@@ -26,12 +26,13 @@ struct EnemyMarker {
     bool aggroed = false;
     bool windingUp = false;
     bool finishable = false; // hurt enough for the finisher
+    bool prompted = false;   // the finisher's button stands over its bar
 };
 
 /// The button to press, on the enemy the finisher would take now.
 struct FinisherPrompt {
     int target = -1; // which enemy (-1: none); a new one pops in
-    ImVec2 screen{};
+    ImVec2 screen{}; // the enemy's HP bar; the button stands over it, clear of Scoriath's back
     const char* key = "";
     bool rightMouse = false; // drawn as a mouse with that button lit
 };

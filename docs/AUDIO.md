@@ -52,6 +52,10 @@ Fallback = what plays if the event's own files are removed (a pitch-shifted othe
 | `imp_windup` | Imp starts its spit | at Imp | — | Zapsplat |
 | `imp_spit` | Imp spits | at Imp | — | ElevenLabs |
 | `imp_death` | Imp dies | at Imp | — | Zapsplat |
+| `finisher_grab` | finisher: his hand closes on the Imp's throat | at the Imp | `slash_hit` ×1.25 | Own mix (CC0 Kenney + `imp_windup`) |
+| `finisher_blow` | finisher: his claws go through it, 0.72 s in | at the Imp | `slash_hit` ×0.75 | Own mix (CC0 Kenney + synth) |
+| `finisher_slam` | finisher: it hits the ground, 1.26 s in | at the Imp | `reload_impact` ×0.8 | Own mix (CC0 Kenney + synth) |
+| `finisher_heal` | finisher: its fire runs into him | player | `barrier_up` ×0.8 | Own mix (synth) |
 | `hellhound_growl` (3) | Hellhound starts its lunge wind-up | at hound | `imp_windup` ×0.55 | Own mix (synth growl + `imp_windup`) |
 | `hellhound_lunge` (3) | Hellhound leaps (snap at 0.16 s) | at hound | `slash_swing` ×1.2 | Own mix (`slash_swing` + CC0 Kenney) |
 | `hellhound_death` (3) | Hellhound dies | at hound | `imp_death` ×0.6 | Own mix (`imp_death` + synth + CC0 Kenney) |
@@ -132,6 +136,10 @@ Full packs (with `License.txt`) are in `assets/source/audio/kenney/<pack>/`:
   or generation. `level_up` = a low swell (`ult_start` ×0.7, low-passed) + a struck low-metal
   chord rising A2 → E3 → A3 (synthesised bell partials) + `skill_unlock` ×0.85 under the last
   step + an ember crackle. 1.6 s; loudest 50 ms at −16 dB.
+- **Finisher (v0.16.0)** — `assets/source/audio/finisher_mix.py`, one file each, no new recordings
+  or generation; the recipe is in the script's header. Loudest 50 ms: grab −15 dB, blow −11,
+  slam −12, heal −18. In ffmpeg, write `bandpass=…:t=h:w=…`: without `t=h` the width is a Q
+  factor and the filter whistles.
 - **Heavy footsteps (v0.13.0)** — `assets/source/audio/footstep_heavy_mix.py`, six variants,
   no new recordings or generation. `step_heavy` = a sub thump (48–58 Hz sine dropping in
   pitch, 90 ms decay) + `impact_stone` ×0.6, low-passed at 900 Hz + `step_ash` ×0.8 for the

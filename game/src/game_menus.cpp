@@ -298,12 +298,11 @@ ui::HudModel GameApp::buildHudModel() {
         marker.aggroed = imp.aggroed;
         marker.windingUp = imp.windingUp;
         marker.finishable = finisherWeak(imp, tuning_.finisher);
+        marker.prompted = static_cast<int>(i) == player_.finisherPrompt && screen_ == AppScreen::Playing;
         m.enemies.push_back(marker);
-        if (static_cast<int>(i) == player_.finisherPrompt && screen_ == AppScreen::Playing &&
-            projectWorldToScreen(viewCamera_, imp.position + enemyAnim_.renderOffset(i) + nu::Vec3{0.0f, 1.05f, 0.0f}, viewport->Size.x,
-                                 viewport->Size.y, screen)) {
+        if (marker.prompted) {
             const nu::InputBinding& key = settings_.controls[Action::Finisher];
-            m.finisher = {static_cast<int>(i), ImVec2{screen.x + viewport->Pos.x, screen.y + viewport->Pos.y},
+            m.finisher = {static_cast<int>(i), marker.screen,
                           actionKeyLabels_[static_cast<size_t>(Action::Finisher)].c_str(),
                           key == nu::InputBinding::mouse(nu::MouseButton::Right)};
         }

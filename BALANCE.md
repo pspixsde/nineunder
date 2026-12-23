@@ -140,7 +140,7 @@ a burst. Space = clear a wave.
 
 ## Finisher
 
-The only way to get HP back in a fight. It is a trade: he stands in the open for 1.6 s, can be hit all the while
+The only way to get HP back in a fight. It is a trade: he stands in the open for 1.8 s, can be hit all the while
 and cannot cancel. An Imp that sees him lands one spit in ~1.8 s, so with one other Imp firing he still comes out
 about 50 HP ahead, with two it is even, and with three, or a hound beside him, he loses HP. The timing comes from
 the clips (`game/include/finisher.hpp`), not from here.

@@ -510,7 +510,11 @@ void Hud::drawEnemies(ImDrawList* dl, const HudModel& m, float s) {
         if (e.aggroed) {
             const float size = (e.windingUp ? 26.0f : 20.0f) * s;
             const ImU32 c = e.windingUp ? col::kGold : col::kBloodBright;
-            textCentered(dl, fonts().heading, size, e.screen.x, min.y - size - 4.0f * s, c, "!", 1.5f);
+            if (e.prompted) { // the button has the place over the bar
+                textCentered(dl, fonts().heading, size, min.x - 15.0f * s, e.screen.y - size * 0.5f, c, "!", 1.5f);
+            } else {
+                textCentered(dl, fonts().heading, size, e.screen.x, min.y - size - 4.0f * s, c, "!", 1.5f);
+            }
         }
     }
 }
@@ -534,7 +538,7 @@ void Hud::drawFinisherPrompt(ImDrawList* dl, const HudModel& m, float s) {
     const float beat = pulse(time_, 7.5f);
     // It lands a little large, then breathes with the Imp's glow.
     const float k = s * (1.0f + 0.55f * (1.0f - shown) * (1.0f - shown) + 0.05f * beat);
-    const ImVec2 c = prompt_.screen;
+    const ImVec2 c{prompt_.screen.x, prompt_.screen.y - 48.0f * s};
 
     softBlot(dl, c, 34.0f * k, 71, withAlpha(col::kVoid, 0.55f * shown), 4);
     softBlot(dl, c, 26.0f * k, 72, withAlpha(col::kEmberDeep, (0.20f + 0.18f * beat) * shown), 3);

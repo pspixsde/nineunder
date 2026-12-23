@@ -8,6 +8,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- **Finish an Imp, get HP back.** An Imp below 30 % HP glows, and within 3.6 m the right mouse button appears over
+  it. Press it: Scoriath charges in, takes it by the throat, drives his claws through it and slams it into the
+  ground. Its fire runs into him and gives back 15 % of his max HP. It takes 1.8 s, he can be hit all the while and
+  he cannot stop, so mind who else is near. Dying before the blow gives nothing. The button can be changed in
+  Settings (`BALANCE.md` → *Finisher*).
 - **You can break things.** Urns, bone piles, cages and braziers go to pieces when Scoriath hits them. The first
   hits crack them, bend them and tip them over; the last one sends the pieces flying, and a low pile stays behind.
   An urn takes 2 fireballs, a brazier 4, a cage 5, bones 1. The Lava Wave, Pyroclasm and the barrier's nova count

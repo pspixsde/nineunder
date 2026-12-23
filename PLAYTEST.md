@@ -152,6 +152,21 @@ None open. Answered 2026-12-14:
 
 ## Session log
 
+### 2026-12-23 — The Hellhound, rebuilt (toward `v0.16.0`, not released)
+
+- **Your request:** fierce, detailed, muscle red, clearly a made thing and not a dog; all its animations redone. What changed:
+  `CHANGELOG.md`, *Unreleased*. How it is built: `docs/CHARACTERS.md`. One new number: `BALANCE.md`, its turn rate.
+- **Checked by the agent:**
+  - All tests pass, and so does its `check.py` on all 10 clips.
+  - Scripted fights on wave 2, filmed from several sides: out of the ink, the gallop on flat ground and down stairs, wind-up, leap, bite,
+    landing, turning back to him, death (forced, not by his fire). No Vulkan errors.
+  - Dev build, 2560x1600, two Hellhounds and three Imps: 7.1 ms a frame on average, 10.0 ms at the 99th percentile.
+- **Not yet checked by hand**
+  - The feel: whether it is still a threat now that it swings wide, and whether the wind-up reads early enough.
+  - Killing one with his own attacks, burning it, staggering it, roaming before it sees him, and running up ramps.
+  - Whether it hides as much as you want: Arena I is grey, so its red stands out there more than it blends in.
+  - Its sounds are the old ones.
+
 ### 2026-12-23 — Everything on one branch (toward `v0.16.0`, not released)
 
 - `phase/v0.16.0`, `fix/scoriath-abilities`, `fix/imp-finisher` and `chore/lore` are merged into `main`. The entries below still apply.

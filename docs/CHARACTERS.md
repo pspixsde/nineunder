@@ -118,7 +118,7 @@ world: `kMapLava` and `kMapLavaPool`. In the ultimate he boils over: `metallic` 
 hung from the belt, kept out of round capsules along his legs. Holes and torn edges are cut into the mesh, because the depth
 and shadow passes see only geometry. Judge it in the game: `preview.py` shows it stiff. The hip plates (`tasset_*`) swing in `PlayerAnimator`.
 
-### Scoriath v0.7–v0.15 (replaced; the scripts still serve the Imp and Hellhound)
+### Scoriath v0.7–v0.15 (replaced; the scripts still serve the Imp)
 
 The protagonist (lore: `LORE.md`): a 2.3 m horned basalt demon with glowing magma cracks,
 after `references/scoriath_SECOND_REFERENCE.jpeg` (v0.13 redesign, PLAYTEST #10;
@@ -248,25 +248,48 @@ The wind-up ends on the first spit key. Both the clear-arc test and the projecti
 transform a point at the lips by that key's jaw skin matrix and the current facing.
 Missing models use the old 1.25 m launch height.
 
-### Hellhound (`chr_hellhound`)
+### Hellhound (`chr_hellhound`) — flayed, and put together
 
-The 14,992-triangle body is 1.10 m at the shoulder. Its 37 joints include `root`, `pelvis`,
-`spine_1..3`, `chest`, `neck_1..2`, `head`, `jaw`, `ear_l/r` and `tail_1..5`.
-Each front leg has scapula, upper, lower, paw and toe bones. Each hind leg has thigh,
-shin, hock, paw and toe bones. The gait solver keys the elbows and stifles on opposite
-sides of the line to the planted foot. All clips are authored in the rig script.
+Not an animal (`LORE.md`): the Crafter's work. A flayed body with a skull bolted onto a neck that never fitted it, legs
+from other carcasses, scraps of burnt hide, iron staples along the joins, spines and a bony tail. It is muscle red, only its eyes
+glow. 1.1 m at the shoulder, 53k triangles, 34 joints, 10 clips at 60 fps, 2048 textures. Everything is in
+`assets/source/character/chr_hellhound/flayed/`, run in this order with the same Python as Scoriath's; work files go to `build/hound/`:
+
+| Script | Job |
+|--------|-----|
+| `sculpt_source/` | The two pictures the raw sculpts were generated from, and `generate.py`. Only needed for a new sculpt |
+| `clean_sculpt.py` | A raw sculpt to one closed skin: `sculpt_body.npz`, `sculpt_head.npz` (`sculpt_file.py` reads and writes them). Only needed for a new sculpt |
+| `build_body.py` | Bends the sculpt out of a dog's shape (hump, starved waist, one heavy foreleg), cuts the joins, adds staples, spines, spurs, hide and tail, skins it |
+| `bake.py` | UVs and textures. The colours are painted here, not taken from the sculpt: `MUSCLE`, `BONE`, `char` |
+| `check.py` | Measures every clip: torn or folded flesh, sliding feet, floor, jerks, loop seams, and that growl, lunge and recover join up. Fails on a broken limit |
+| `export.py` | `assets/models/character/chr_hellhound.glb` and `clips.json` |
+| `preview.py out.jpg [clip] [count]` | Pictures without the game |
+
+**Clips** (`clips.py`) are key poses on the control channels of `solver.py`. The feet are solved to the ground, so they do not slide at
+the clip's own speed. To change a clip, edit its keys, then run `check.py` and `export.py`.
 
 | Clip | Cue |
 |---|---|
-| `idle` | Breathing, ear twitch and tail sway |
-| `trot` | Diagonal pairs |
-| `gallop` | Rotary footfalls with spine flex |
-| `growl` | Crouch and open jaws, then load the hind legs and stiffen the tail at 70% |
-| `lunge` | Extend, bite and land |
-| `recover` | Absorb the landing and stand up |
+| `idle` | Breathing; the head weaves while the eyes stay on one spot |
+| `trot` | Roaming, 2.6 m/s: head slung under the shoulder blades |
+| `gallop` | The chase, 6.4 m/s: rotary, off the ground twice a stride, the back folding and stretching |
+| `turn` | Round on the spot to its left, 100 degrees a second; played backwards to its right |
+| `growl` | The wind-up: brakes, sinks onto its haunches, drawn and still from 70 % on |
+| `lunge` | Drives off the haunches, jaws wide at half way, shut at two thirds, lands on the forelegs |
+| `recover` | The haunches crash in under it, claws dig in, it shakes its head and stands |
 | `hit` | Flinch, also played full-body on stagger |
-| `death` | Fall onto one side |
-| `rise` | Claw out of the ink |
+| `death` | Forelegs buckle, the skull hits the stone, the rest topples over it |
+| `rise` | Claws out of the ink, one foreleg after the other |
+
+`growl`, `lunge` and `recover` start on the pose the last one ended on, so the game cuts between them.
+
+**In the game:** an archetype with a `turnRate` (`tuning.json`) has weight. `GameApp::stride` limits how fast it turns, slows
+it into a sharp bend, and makes it speed up and brake; it winds up only once it faces him. The leap starts fast and
+runs out into a slide, over the same distance and time as before. `EnemyAnimator` adds the rest on top of the clips (`carryWeight`,
+`bendInto`): it leans into turns, tilts on ramps, curls its spine, and its head stays on him.
+
+The scripts and `.blend` files directly in `chr_hellhound/` made the old body (v0.15.0). **Do not run the old `rig_and_export.py`: it writes
+over the new model.**
 
 ### Enemy playback and export
 
@@ -278,15 +301,13 @@ ground speed in each `clips.json`. The final death key holds for `feel.corpseHol
 seconds before the body sinks over `feel.corpseSink`. Death removes the enemy from
 combat and wave counts immediately.
 
-To rebuild from the approved bodies, use Blender 4.2 and the UAL files described
+To rebuild the Imp from its approved body, use Blender 4.2 and the UAL files described
 above. Run from the repository root in PowerShell.
 
 ```powershell
-foreach ($name in 'imp','hellhound') {
-    $dir = "assets/source/character/chr_$name"
-    & $env:NU_BLENDER -b "$dir/chr_${name}_model.blend" --python-exit-code 1 -P "$dir/rig_and_export.py" -- --sheets "build/dev/${name}_clips"
-}
-python assets/source/character/clip_sheets.py
+$dir = "assets/source/character/chr_imp"
+& $env:NU_BLENDER -b "$dir/chr_imp_model.blend" --python-exit-code 1 -P "$dir/rig_and_export.py" -- --sheets "build/dev/imp_clips"
+python assets/source/character/clip_sheets.py imp
 ```
 
 The last step uses Pillow. Compare the sheets in `docs/screenshots/v0.15.0/` and

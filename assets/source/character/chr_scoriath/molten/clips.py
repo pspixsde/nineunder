@@ -416,20 +416,23 @@ def ult():
 
 
 def dash_fwd():
-    """Falls into a flat lunge and throws the whole body along the ground, one giant stride."""
-    d = 0.65
+    """He drops and slides: one foot thrust out in front, the other knee nearly down, hips turned side on, and
+    the claw behind him dug into the ground, ripping it open. Held low the whole way, then he heaves up."""
+    d = 0.68
+    low = dict(py=-.62, pz=-.10, ppitch=-2, pyaw=-30, sp=2, sy=-16, sr=-10, hp=-14, hy=34, carry=-.4,
+               **left(fz=.98, fh=.03, fp=-16, tb=8, fx=.02, fy=-14), **right(fz=-.52, fh=.06, fp=52, tb=34, fx=.10, fy=12),
+               **left(hx=.22, hh=.52, hz=.36, cu=12, cf=10, wf=-14, wd=34, fc=-14, fs=16, ex=.3, ey=0, ez=.2),
+               **right(hx=.34, hh=-.10, hz=-.62, cu=-6, cf=-18, wf=-4, wd=-4, fc=16, fs=14, ex=.1, ey=.5, ez=-.2))
     ch, n = poses(d, [
-        (0.0, dict(py=-.10, sp=8, ppitch=10)),
-        (0.09, dict(py=-.26, pz=.10, ppitch=34, sp=12, hp=-6, pyaw=-8, sy=10, **both(hx=.10, hh=.24, hz=-.58, cu=8, cf=-22, wf=14, wd=-24, fc=-4, fs=6),
-                    **left(fz=.50, fh=.10, fp=-10, tb=0, fx=-.06), **right(fz=-.85, fh=.22, fp=55, tb=30, fx=-.04))),
-        (0.27, dict(py=-.22, pz=.16, ppitch=36, sp=6, hp=-10, pyaw=6, sy=-8, **both(hx=.16, hh=.30, hz=-.62, cu=12, cf=-24, wf=18, wd=-26, fc=4, fs=4),
-                    **left(fz=-.80, fh=.24, fp=58, tb=30, fx=-.05), **right(fz=.42, fh=.16, fp=6, tb=0, fx=-.06))),
-        (0.40, dict(py=-.18, pz=.10, ppitch=22, sp=8, hp=-4, pyaw=2, sy=-4, **both(hx=.12, hh=.12, hz=-.20, cu=10, cf=-6, wf=-8, wd=-8, fc=-10, fs=8),
-                    **left(fz=.10, fh=.20, fp=20, tb=6, fx=.02), **right(fz=.36, fh=0, fp=0, tb=0, fx=.02))),
-        (0.52, dict(py=-.22, pz=.04, ppitch=12, sp=15, hp=4, **both(hx=.08, hh=.06, hz=.24, cu=2, cf=14, wf=-12, wd=10, fc=-12, fs=8),
-                    **left(fz=.06, fh=0, fp=0, tb=0), **right(fz=.16, fh=.02))),
-    ], lag=0.25)
-    return ch, n
+        (0.0, dict(py=-.12, ppitch=8, sp=8)),
+        (0.075, low),
+        (0.22, dict(low, py=-.66, pz=-.14, ppitch=-6, sp=5, sy=-20, hp=-17, hh_l=.62, hz_l=.30, hz_r=-.68)),
+        (0.40, dict(low, py=-.60, pz=-.04, ppitch=2, sp=4, sy=-12, hh_l=.44, hz_l=.40, hz_r=-.58)),
+        (0.54, dict(py=-.24, pz=.10, ppitch=14, pyaw=-4, sp=14, sy=6, sr=0, hp=0, hy=4,
+                    **left(fz=.34, fh=0, fp=0, tb=0), **right(fz=.10, fh=.14, fp=20, tb=8),
+                    **both(hx=.08, hh=.10, hz=.16, cu=2, cf=8, wf=-10, wd=8, fc=-10, fs=8))),
+    ], lag=0.1)
+    return ground(ch, n)
 
 
 # ---- damage, death, waking -----------------------------------------------------------------------

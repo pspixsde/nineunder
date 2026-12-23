@@ -111,8 +111,8 @@ a burst. Space = clear a wave.
 | Lava wave wind-up (s) | `abilities.lavaWave.windup` | 0.28 | | From the key to the wave: he rears up and plunges. Was 0.15; longer reads heavier but costs reaction time |
 | Lava wave brace (s) | `abilities.lavaWave.brace` | 0.55 | | Rooted while his claws are in the ground; a dash breaks free |
 | Dash (Shift) cooldown (s) | `abilities.dash.cooldown` | 5 | | Up about once per hound lunge cycle (~3 s) plus a beat |
-| Dash speed (m/s) | `abilities.dash.speed` | 16 | | 2.3× his run (7): fast, but you can follow it (PLAYTEST #13) |
-| Dash duration (s) | `abilities.dash.duration` | 0.45 | | ~6.5 m with the ease-out; out of a 5 m lunge and its bite |
+| Dash speed (m/s) | `abilities.dash.speed` | 26 | | 3.7× his run (7): a long, fast slide you can still follow and steer (PLAYTEST #13); was 16 |
+| Dash duration (s) | `abilities.dash.duration` | 0.42 | | ~9.5 m with the ease-out (was ~6.5 m); well out of a 5 m lunge and its bite |
 | Dash turn rate (°/s) | `abilities.dash.turnRate` | 150 | | ~65° of curve over a dash: steer round a column, not a U-turn |
 | Dash momentum duration (s) | `abilities.dash.speedBuffDuration` | 2 | | Major skill |
 | Dash momentum speed × | `abilities.dash.speedBuffMul` | 1.5 | | Major skill |
@@ -189,7 +189,7 @@ outright. The 0.7 s landing is the moment to hit back.
 | Risen attack delay (s) | `enemies.hellhound.risenAttackDelay` | 1 | | Risen from the ink |
 | Rise duration (s) | `enemies.hellhound.riseDuration` | 0.7 | | Untouchable while climbing out |
 | Bite damage | `enemies.hellhound.attackDamage` | 84 | | Rule 3: 13.5 % of his HP, 8 to kill him; once per lunge |
-| Lunge distance (m) | `enemies.hellhound.lungeDistance` | 5 | | A dash (~6.5 m) clears it |
+| Lunge distance (m) | `enemies.hellhound.lungeDistance` | 5 | | A dash (~9.5 m) clears it |
 | Lunge duration (s) | `enemies.hellhound.lungeDuration` | 0.28 | | |
 | Lunge recovery (s) | `enemies.hellhound.lungeRecover` | 0.7 | | Stands still after landing: Q + shots |
 | Bite radius (m) | `enemies.hellhound.biteRadius` | 1 | | From its head |
@@ -321,7 +321,7 @@ minor at once**, moves a hits-to-kill breakpoint of the stat model: Imp 4 fireba
 | Long Flow | Q range +2 m (9 → 11) | Reaches the back of a pack |
 | Searing Flow | Q damage +10 % (68 → 75) | Q + 1 fireball (109) still short of an Imp (130) |
 | Short Breath | Dash cooldown −0.75 s | With Restless Embers: 5 → 3.75 s, never below 3 |
-| Long Stride | Dash duration +0.1 s | About 1.5 m more ground |
+| Long Stride | Dash duration +0.07 s | About 1.5 m more ground |
 | Lingering Ash | Scorch +1 s (3 → 4) | A trail that is still there when the hound comes round |
 | Cinder Soles | Scorch DPS +25 % (12 → 15) | Ground you leave behind matters, still not a kill on its own |
 | Thick Ward | Barrier absorbs +10 % of max HP (50 → 60 %) | One more bite before it breaks |

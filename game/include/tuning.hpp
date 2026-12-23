@@ -43,10 +43,10 @@ struct LavaWaveTuning { ///< Q: a wave of molten rock rolling forward (PLAYTEST 
     float brace = 0.55f;     ///< Seconds he stands rooted for it (a dash breaks free).
 };
 
-struct DashTuning { ///< Shift: a short sprint he can see and steer (PLAYTEST #13), not a blink.
+struct DashTuning { ///< Shift: a long, fast slide he can see and steer (PLAYTEST #13), not a blink.
     float cooldown = 5.0f;
-    float speed = 16.0f;    ///< m/s at full burst (he runs 7).
-    float duration = 0.45f; ///< Seconds; eases out over the last 30 %.
+    float speed = 26.0f;    ///< m/s at full burst (he runs 7).
+    float duration = 0.42f; ///< Seconds; eases out over the last 30 %.
     float turnRate = 150.0f; ///< Degrees per second he can steer while dashing.
     float speedBuffDuration = 2.0f; ///< Major skill "dash momentum".
     float speedBuffMul = 1.5f;

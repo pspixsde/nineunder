@@ -473,14 +473,14 @@ void AbilityFx::extendTrack(const nu::Vec3& feet, const nu::Vec3& direction) {
         s.floor = feet.y;
         addSpark(s);
     }
-    for (int i = 0; i < 3; ++i) {
-        const float edge = spread();
+    for (int i = 0; i < 2; ++i) { // the fire stands along the edges: down the middle one sees the melt
+        const float edge = (unit() < 0.5f ? -1.0f : 1.0f) * std::sqrt(unit());
         Flame f;
-        f.position = feet + side * (0.6f * edge * track.halfWidth) + kUp * 0.12f;
+        f.position = feet + side * (0.85f * edge * track.halfWidth) + kUp * 0.10f;
         f.velocity = direction * (2.5f * unit()) + side * (edge * 1.8f) + kUp * (0.8f + 1.6f * unit());
         f.axis = glm::normalize(kUp + side * (0.7f * edge) - direction * 0.5f);
         f.lifetime = 0.22f + 0.22f * unit();
-        f.size = 0.20f + 0.16f * unit();
+        f.size = 0.16f + 0.14f * unit();
         f.stretch = 1.5f + 0.6f * unit();
         f.brightness = 1.15f;
         addFlame(f);
@@ -512,7 +512,7 @@ void AbilityFx::heave(const nu::Vec3& at, const nu::Vec3& direction, float halfW
             c.angle = 0.25f + 0.75f * unit(); // tipped outward
             c.spin = 6.2831853f * unit();     // which way round it lies
             c.shape = {0.9f + 0.5f * unit(), 0.45f + 0.35f * unit(), 0.8f + 0.6f * unit()};
-            c.size = 0.055f + 0.05f * unit() + 0.20f * grand;
+            c.size = 0.07f + 0.08f * unit() + 0.30f * grand;
             c.lifetime = seconds + kTrackCharHold + kTrackCharFade * (0.2f + 0.5f * unit());
             c.cooling = seconds * (0.5f + 0.4f * unit());
             c.heat = 0.75f;
@@ -533,7 +533,7 @@ void AbilityFx::burnTrack(float dt) {
             // Low fire feeds on it while it is hot, thinning out to a flicker here and there.
             const float fresh = std::exp(-p.age / 0.8f);
             const nu::Vec3 somewhere{0.8f * track.halfWidth * spread(), 0.0f, 0.8f * track.halfWidth * spread()};
-            if (unit() < dt * (2.0f * heat + 9.0f * fresh)) {
+            if (unit() < dt * (2.0f * heat + 5.5f * fresh)) {
                 Flame f;
                 f.position = p.position + somewhere * 0.75f + kUp * 0.10f;
                 f.velocity = kUp * (0.35f + 0.5f * unit());

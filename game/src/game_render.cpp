@@ -120,14 +120,16 @@ void GameApp::drawScorchZones(nu::RenderScene& scene) {
     const SpriteView sprites(camera(), envArt_.sprite());
     int index = 0;
     for (const ScorchZone& z : scorchZones_) {
+        if (!z.molten) {
+            continue; // the dash's track: AbilityFx
+        }
         const float t = std::clamp(z.remaining / std::max(0.01f, z.duration), 0.0f, 1.0f);
-        // Molten Wake keeps churning; the dash's scorch crusts over as it cools.
-        const float churn = z.molten ? 0.8f + 0.2f * std::sin(static_cast<float>(ImGui::GetTime()) * 4.0f + z.position.x * 1.7f) : 1.0f;
+        const float churn = 0.8f + 0.2f * std::sin(static_cast<float>(ImGui::GetTime()) * 4.0f + z.position.x * 1.7f);
         const float r = z.radius * 1.35f;
         appendLavaPool(sprites, z.position + nu::Vec3{0.0f, 0.03f, 0.0f}, {r, 0.0f, 0.0f}, {0.0f, 0.0f, -r},
                        (0.25f + 0.6f * t) * churn, std::min(1.0f, t * 5.0f), scene.draws);
-        // A dash leaves 9 patches, a molten wake ~20: light a few of them to save the light budget.
-        if (index++ % (z.molten ? 6 : 3) == 0) {
+        // A molten wake leaves ~20 patches: light a few of them to save the light budget.
+        if (index++ % 6 == 0) {
             scene.pointLights.push_back({z.position + nu::Vec3{0.0f, 0.6f, 0.0f}, z.radius * 3.5f,
                                          {1.0f, 0.42f, 0.12f}, 3.5f * t});
         }

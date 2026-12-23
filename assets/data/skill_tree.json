@@ -204,7 +204,7 @@
       "links": ["ash_breath"],
       "desc": "The dash carries farther.",
       "effects": [
-        {"key": "abilities.dash.duration", "add": 0.1, "label": "Dash duration (s)"}
+        {"key": "abilities.dash.duration", "add": 0.07, "label": "Dash duration (s)"}
       ]
     },
     {

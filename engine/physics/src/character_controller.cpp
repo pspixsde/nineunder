@@ -82,7 +82,7 @@ void CharacterController::update(float dt, const Vec3& wishDir, bool jump) {
         dir.z /= len;
     }
 
-    const float speed = impl_->desc.moveSpeed * std::clamp(impl_->speedMul, 0.05f, 3.0f);
+    const float speed = impl_->desc.moveSpeed * std::clamp(impl_->speedMul, 0.05f, 5.0f);
 
     if (impl_->character && g_sharedPhysics.system && g_sharedPhysics.allocator) {
         const JPH::Vec3 joltWish(dir.x, 0.0f, dir.z);

@@ -420,6 +420,7 @@ private:
     [[nodiscard]] float dashSpeedNow() const;
     /// A scorch patch (burns and slows enemies). `duration` < 0: the scorch trail's. `molten`:
     /// laid by the lava wave (Molten Wake).
+    [[nodiscard]] nu::Vec3 groundUnder(const nu::Vec3& at) const;
     void layScorch(const nu::Vec3& at, float duration = -1.0f, bool molten = false);
     void tryBarrier();
     void tryUltimate();
@@ -594,6 +595,8 @@ private:
     float cameraKickPitch_ = 0.0f;
     float shake_ = 0.0f;     ///< Camera shake strength, 0..1.
     float heldShake_ = 0.0f;
+    float rush_ = 0.0f;      ///< 0..1: the view opens up while he slides.
+    float heldRush_ = 0.0f;
     float shakeTime_ = 0.0f;
     float cameraReach_ = 1.0e6f; ///< Current camera distance limit from collision (eases back out).
     float renderAlpha_ = 1.0f;

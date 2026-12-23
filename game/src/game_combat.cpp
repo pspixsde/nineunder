@@ -51,23 +51,26 @@ void GameApp::shakeCamera(float strength) {
 }
 
 void GameApp::applyCameraShake(float alpha) {
+    // This camera only lives for one drawn frame: the aim never feels any of it.
+    const float rush = glm::mix(heldRush_, rush_, alpha);
+    camera().setFovY(kCameraFov + 9.0f * rush);
     const float strength = glm::mix(heldShake_, shake_, alpha);
     if (strength <= 0.001f) {
         return;
     }
-    // This camera only lives for one drawn frame: the aim never feels any of it.
     const float t = shakeTime_ - (1.0f - alpha) * nu::kFixedDt;
     const auto wave = [t](float a, float b, float phase) { return 0.62f * std::sin(t * a + phase) + 0.38f * std::sin(t * b + phase * 2.3f); };
     const float amount = strength * strength * tuning_.feel.shakeDegrees;
     camera().pitch = std::clamp(camera().pitch + amount * wave(41.0f, 73.0f, 0.4f), -89.0f, 89.0f);
     camera().yaw += amount * 0.7f * wave(37.0f, 67.0f, 2.1f);
     camera().roll = amount * 0.8f * wave(31.0f, 59.0f, 4.2f);
-    camera().setFovY(kCameraFov + 5.0f * strength * strength); // the ground jumps at him
+    camera().setFovY(kCameraFov + 9.0f * rush + 5.0f * strength * strength); // the ground jumps at him
 }
 
 void GameApp::updateHitFeel(float dt) {
     shake_ = std::max(0.0f, shake_ - tuning_.feel.shakeFade * dt);
     shakeTime_ += dt;
+    rush_ += ((dashActive() ? 1.0f : 0.0f) - rush_) * std::min(1.0f, dt * (dashActive() ? 14.0f : 6.0f));
     if (hitstopTimer_ > 0.0f) {
         hitstopTimer_ = std::max(0.0f, hitstopTimer_ - dt);
     }

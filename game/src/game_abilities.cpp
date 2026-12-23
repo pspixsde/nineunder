@@ -290,7 +290,7 @@ void GameApp::tryDash() {
     const DashTuning& d = tuning_.abilities.dash;
     player_.dashCooldown = d.cooldown;
 
-    // A sprint, not a blink (PLAYTEST #13): updateDash drives him for d.duration seconds. He
+    // A slide, not a blink (PLAYTEST #13): updateDash drives him for d.duration seconds. He
     // starts toward his aim (or, with Directional Dash, the way he is moving) and can steer.
     const nu::Vec3 start = character().position();
     player_.dashDir = hasSkill(SkillFlag::DirectionalDash) ? playerFlatMoveDir() : playerFlatForward();
@@ -303,6 +303,9 @@ void GameApp::tryDash() {
     player_.dashBlockedTicks = 0;
     player_.dashScorchDistance = 0.0f;
     layScorch(start);
+    abilityFx_.beginTrack(0.85f * tuning_.abilities.scorch.radius, tuning_.abilities.scorch.duration);
+    abilityFx_.extendTrack(groundUnder(start), player_.dashDir);
+    shakeCamera(0.45f);
     sounds_.play(Sfx::Dash);
     playerAnim_.trigger(PlayerAction::Dash, player_.dashDir, player_.dashTimer);
 
@@ -346,10 +349,13 @@ float GameApp::dashSpeedNow() const {
     return d.speed + (kPlayerRunSpeed - d.speed) * ease;
 }
 
+nu::Vec3 GameApp::groundUnder(const nu::Vec3& at) const {
+    return {at.x, terrain_.surfaceHeight(at), at.z};
+}
+
 void GameApp::layScorch(const nu::Vec3& at, float duration, bool molten) {
     ScorchZone zone;
-    zone.position = at;
-    zone.position.y = terrain_.surfaceHeight(at) + 0.02f;
+    zone.position = groundUnder(at) + nu::Vec3{0.0f, 0.02f, 0.0f};
     zone.radius = tuning_.abilities.scorch.radius;
     zone.duration = duration >= 0.0f ? duration : tuning_.abilities.scorch.duration;
     zone.remaining = zone.duration;
@@ -361,6 +367,8 @@ void GameApp::endDash(const char* why) {
     const nu::Vec3 pos = character().position();
     NU_GAME_INFO("Dash ended ({}) after {:.1f} m", why,
                  glm::length(nu::Vec2{pos.x - player_.dashStart.x, pos.z - player_.dashStart.z}));
+    abilityFx_.extendTrack(groundUnder(pos), player_.dashDir);
+    abilityFx_.endTrack();
     player_.dashTimer = 0.0f;
     player_.dashBlockedTicks = 0;
     moveOverride_.reset();
@@ -391,21 +399,13 @@ void GameApp::updateDash(float dt) {
         updateCinderRush();
     }
 
-    // Scorch where he passed (PLAYTEST #13 keeps the trail), embers at his heels.
+    // Scorch where he passed (PLAYTEST #13 keeps the trail).
+    abilityFx_.extendTrack(groundUnder(pos), player_.dashDir);
     constexpr float kScorchSpacing = 0.8f;
     player_.dashScorchDistance += moved;
-    if (player_.dashScorchDistance >= kScorchSpacing) {
+    while (player_.dashScorchDistance >= kScorchSpacing) {
         player_.dashScorchDistance -= kScorchSpacing;
         layScorch(pos);
-    }
-    std::uniform_real_distribution<float> unit(-1.0f, 1.0f);
-    const nu::Vec3 feet = pos - nu::Vec3{0.0f, kPlayerFootOffset - 0.15f, 0.0f};
-    for (int i = 0; i < 2; ++i) {
-        TrailParticle p;
-        p.position = feet + nu::Vec3{unit(rng_) * 0.35f, 0.1f + 0.1f * (unit(rng_) + 1.0f), unit(rng_) * 0.35f};
-        p.lifetime = 0.35f + 0.15f * unit(rng_);
-        p.scale = 0.1f + 0.04f * unit(rng_);
-        trailParticles_.push_back(p);
     }
 
     player_.dashTimer = std::max(0.0f, player_.dashTimer - dt);
@@ -424,7 +424,7 @@ void GameApp::updateDash(float dt) {
     player_.dashDir = rotateToward(player_.dashDir, want, glm::radians(d.turnRate) * dt);
 
     // Stop at the shore (Inkin) or the cliff instead of running off the island.
-    const nu::Vec3 ahead = pos + player_.dashDir * 0.6f;
+    const nu::Vec3 ahead = pos + player_.dashDir * (0.35f + 2.0f * dashSpeedNow() * dt);
     if (!arena_.island.walkable({ahead.x, ahead.z}, 0.5f, exitOpen())) {
         endDash("shore");
         return;

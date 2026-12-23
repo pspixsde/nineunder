@@ -852,6 +852,7 @@ void GameApp::resetEncounter() {
     hitstopTimer_ = 0.0f;
     cameraKickPitch_ = 0.0f;
     shake_ = heldShake_ = 0.0f;
+    rush_ = heldRush_ = 0.0f;
     levelToastTimer_ = 0.0f;
     skillTreeOpen_ = false;
     character().setPosition(spawnPosition());
@@ -978,6 +979,7 @@ void GameApp::holdTick() {
     heldCameraReach_ = cameraReach_;
     heldCameraKick_ = cameraKickPitch_;
     heldShake_ = shake_;
+    heldRush_ = rush_;
     worldMoved_ = false;
     playerAnim_.holdPose();
     enemyAnim_.holdPoses();

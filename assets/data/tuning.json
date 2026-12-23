@@ -27,8 +27,8 @@
     },
     "dash": {
       "cooldown": 5,
-      "speed": 16,
-      "duration": 0.45,
+      "speed": 26,
+      "duration": 0.42,
       "turnRate": 150,
       "speedBuffDuration": 2,
       "speedBuffMul": 1.5

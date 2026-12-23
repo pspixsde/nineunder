@@ -1,0 +1,223 @@
+"""Turns the Brute's animation controls into joint rotations. All channels are arrays over frames, or numbers;
+angles in degrees, lengths in metres. Side channels take _l / _r / _t (the third arm); +x is always outward.
+
+The coffin is solved first: the right hand's target is the bar, not the wrist, and the fist turns with the bar.
+`cd` 1 lets the far end of the box lie on the floor, behind him (`cs` 1) or in front (-1), whatever height he holds
+it at; at `cd` 0 it points where `cp` says: 0 hangs, 90 straight back, 180 up, 270 straight ahead.
+The maths is Scoriath's."""
+import sys
+from pathlib import Path
+
+import numpy as np
+
+sys.path.append(str(Path(__file__).resolve().parent.parent / "chr_scoriath" / "molten"))
+
+import rig  # noqa: E402
+from rig import INDEX, NAMES, OFFSET, PARENT, REST  # noqa: E402
+
+
+def _scoriath():
+    """His rig.py and ours share a name: his modules are loaded under other ones."""
+    import importlib.util
+    ours, home = sys.modules["rig"], Path(__file__).resolve().parent.parent / "chr_scoriath" / "molten"
+    out = []
+    try:
+        for n in ("rig", "solver"):
+            spec = importlib.util.spec_from_file_location(f"scoriath_{n}", home / f"{n}.py")
+            m = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(m)
+            out.append(m)
+            sys.modules["rig"] = out[0]
+    finally:
+        sys.modules["rig"] = ours
+    return out
+
+
+_rig, _solver = _scoriath()
+rot, slerp_half, to_quat, unit, ypr, _limb = _rig.rot, _rig.slerp_half, _rig.to_quat, _rig.unit, _rig.ypr, _solver._limb
+
+# How he stands: legs apart, back bowed, head low and forward, the coffin at his side with its foot on the ground.
+BASE = {
+    "px": 0.0, "py": -0.10, "pz": -0.03, "pyaw": 0.0, "ppitch": 9.0, "proll": 0.0,
+    "sp": 24.0, "sy": 0.0, "sr": 0.0,                    # spine: curl forward, twist, side bend
+    "carry": 1.0,                                        # how much the chest's twist carries the hands round
+    "hp": 4.0, "hy": 0.0, "hr": 0.0, "hw": 0.9,          # head: pitch, yaw, roll; how level it stays
+    "jw": 0.0,                                           # jaw: + gapes, - shuts (0 = as sculpted)
+    "cd": 1.0, "cs": 1.0, "cp": 60.0, "cy": 0.0, "over": 0.0,   # the coffin; over: turns it has made over his head
+}
+_ARM = {"cu": 0.0, "cf": 6.0, "wf": 0.0, "wd": 0.0, "wt": 0.0, "fc": 10.0, "fs": 2.0, "tc": 0.0}
+_SIDE = {"l": _ARM | {"hx": 0.30, "hh": -0.70, "hz": 0.22, "ex": 1.0, "ey": 0.0, "ez": -0.7},
+         "r": _ARM | {"hx": 0.30, "hh": -0.93, "hz": -0.10, "ex": 1.0, "ey": 0.0, "ez": -0.8, "fc": 62.0, "fs": 0.0, "tc": 40.0},
+         "t": _ARM | {"hx": 0.13, "hh": -0.24, "hz": 0.30, "ex": 1.0, "ey": -0.2, "ez": -0.5, "wf": 6.0, "wd": 20.0}}
+_LEG = {"fx": 0.05, "fh": 0.0, "fz": 0.0,                # ankle from its bind place: out, up, forward
+        "fp": 0.0, "fy": 10.0, "fr": 0.0, "tb": 0.0,     # foot: toes down, toes out, roll; toes bent up
+        "kx": 0.35}                                      # knees splay
+for _s, _d in _SIDE.items():
+    for _k, _v in (_d | (_LEG if _s != "t" else {})).items():
+        BASE[f"{_k}_{_s}"] = _v
+
+BOX = np.array([(sx * w, y, sz * .245) for w, y in ((.255, -.135), (.365, -.575), (.215, -1.862)) for sx in (-1, 1) for sz in (-1, 1)])   # its corners
+
+
+def floor_angle(h):
+    """How far the box leans when the bar is h above the ground and its foot lies on it."""
+    a = np.linspace(0, 100, 401)
+    low = np.stack([(rot("x", a) @ p[:, None])[:, 1, 0] for p in BOX], 1).min(1)     # below the bar, per angle
+    first = np.maximum.accumulate(low)
+    return np.interp(-np.asarray(h), first, a)
+
+
+def smooth(x, w):
+    k = np.exp(-.5 * (np.arange(-2 * w, 2 * w + 1) / w) ** 2)
+    return np.convolve(np.pad(x, 2 * w, mode="edge"), k / k.sum(), "valid")
+
+
+def cloth(P, R, T, put, place):
+    """The skirt hangs plumb and trails; a leg that swings forward takes its sheet along."""
+    ring = T > 30 and np.linalg.norm(P[0, INDEX["pelvis"]] - P[-1, INDEX["pelvis"]]) < 1e-4
+    yaw = np.arctan2(R[:, INDEX["pelvis"], 0, 2], R[:, INDEX["pelvis"], 2, 2])
+    Y = rot("y", np.degrees(yaw))
+    down = lambda s: np.einsum("tba,tb->ta", Y, P[:, INDEX[f"calf_{s}"]] - P[:, INDEX[f"thigh_{s}"]])  # noqa: E731
+    leg = {s: down(s) for s in "lr"}
+    fore = {s: np.degrees(np.arctan2(v[:, 2], np.maximum(-v[:, 1], .12))) for s, v in leg.items()}
+    out = {s: np.degrees(np.arctan2(v[:, 0] * (1 if s == "l" else -1), np.maximum(-v[:, 1], .12))) for s, v in leg.items()}
+    tip = np.einsum("tab,b->ta", R[:, INDEX["pelvis"]], [0, 0, 1.0])
+    pitch = np.degrees(np.arcsin(np.clip(-tip[:, 1], -1, 1)))                     # hips tipped forward
+    f0, b0 = np.maximum(np.maximum(fore["l"], fore["r"]) * .80 + 2, 0), np.minimum(np.minimum(fore["l"], fore["r"]) * .80 - 2, 0)
+    want = {"f": f0, "b": np.minimum(b0, -np.maximum(pitch, 0) * .25), "l": np.maximum(out["l"] * .6 - 8, 0), "r": np.maximum(out["r"] * .6 - 8, 0)}
+    for s, a in want.items():
+        for k, share in enumerate((1.0, .92, .70)[:len(rig.SHEETS[s])]):
+            lag, w = 2 + 4 * k, 2 + 2 * k
+            v = np.concatenate([a[-41:-1], a, a[1:41]]) if ring else np.pad(a, 40, mode="edge")
+            v = smooth(np.roll(v, lag), w)[40:40 + T] * share
+            if k == 0 and s in "fb":
+                v = np.maximum(v, a * .85) if s == "f" else np.minimum(v, a * .85)
+            name = f"skirt_{s}{k + 1}"
+            place(name)
+            turn = rot("x", -v) if s in "fb" else rot("z", v * (1 if s == "l" else -1))
+            hip = R[:, INDEX["pelvis"]]
+            put(name, np.stack([slerp_half(hip[t], (Y @ turn)[t], (.75, .95, 1.0)[k]) for t in range(T)]))
+
+
+def solve(ch, frames):
+    """Returns (local quats (T,J,4) xyzw, local translations (T,J,3), global rotations, global positions)."""
+    T = frames
+    unknown = set(ch) - set(BASE)
+    assert not unknown, unknown
+    c = {k: np.broadcast_to(np.asarray(ch.get(k, v), float), (T,)).copy() for k, v in BASE.items()}
+    J = len(NAMES)
+    R = np.broadcast_to(np.eye(3), (T, J, 3, 3)).copy()
+    P = np.broadcast_to(REST, (T, J, 3)).copy()
+
+    def place(name):
+        i = INDEX[name]
+        p = PARENT[i]
+        P[:, i] = P[:, p] + (R[:, p] @ OFFSET[i][None, :, None])[..., 0]
+        return P[:, i]
+
+    def put(name, Rg):
+        R[:, INDEX[name]] = Rg
+
+    pel = ypr(c["pyaw"], c["ppitch"], c["proll"])
+    P[:, INDEX["pelvis"]] = rig.rest("pelvis") + np.stack([c["px"], c["py"], c["pz"]], -1)
+    put("pelvis", pel)
+    g = pel
+    for name, k in (("spine_01", .28), ("spine_02", .34), ("spine_03", .38)):
+        place(name)
+        g = g @ ypr(c["sy"] * k, c["sp"] * k, c["sr"] * k)
+        put(name, g)
+    chest = g
+    Yaw = rot("y", c["pyaw"] + c["sy"])
+    Hand = rot("y", c["pyaw"] + c["sy"] * c["carry"])
+    look = Yaw @ ypr(c["hy"], c["hp"], c["hr"])
+    ride = chest @ ypr(c["hy"], c["hp"] - 14, c["hr"])
+    head = np.stack([slerp_half(ride[t], look[t], c["hw"][t]) for t in range(T)])
+    place("neck_01")
+    put("neck_01", np.stack([slerp_half(chest[t], head[t], .5) for t in range(T)]))
+    place("Head")
+    put("Head", head)
+    place("jaw")
+    put("jaw", head @ rot("x", c["jw"]))
+
+    for s, sx in (("l", 1.0), ("r", -1.0), ("t", 1.0)):
+        S = np.array([sx, 1.0, 1.0])
+        q = lambda k: c[f"{k}_{s}"]  # noqa: E731
+        if s != "t":
+            place(f"clavicle_{s}")
+            put(f"clavicle_{s}", chest @ rot("z", sx * q("cu")) @ rot("y", -sx * q("cf")))
+        sh = place(f"upperarm_{s}")
+        v = np.stack([q("hx"), q("hh"), q("hz")], -1) * S
+        target = sh + (Hand @ v[..., None])[..., 0]
+        pole = (Yaw @ (np.stack([q("ex"), q("ey"), q("ez")], -1) * S)[..., None])[..., 0]
+        a0, b0 = OFFSET[INDEX[f"lowerarm_{s}"]], OFFSET[INDEX[f"hand_{s}"]]
+        ax = unit(b0)
+        K = np.array([[0, -ax[2], ax[1]], [ax[2], 0, -ax[0]], [-ax[1], ax[0], 0]])
+        turn = lambda d: np.eye(3) + np.sin(np.radians(d))[:, None, None] * K + (1 - np.cos(np.radians(d)))[:, None, None] * (K @ K)  # noqa: E731
+        if s == "r":
+            target[:, 1] = np.maximum(target[:, 1], .262)        # the bar when the box lies flat
+            lean = c["cs"] * floor_angle(target[:, 1]) + 360 * c["over"]
+            box = rot("y", c["cy"]) @ rot("x", c["cd"] * lean + (1 - c["cd"]) * c["cp"])
+            bar = box[:, :, 0]
+            hold = OFFSET[INDEX["coffin"]]
+            arm = unit(sh - target)
+            for _ in range(5):                                   # the fist lies on the bar, in line with the forearm
+                y = unit(arm - bar * (arm * bar).sum(-1, keepdims=True))
+                hand = np.stack([np.cross(y, bar), y, bar], -1)
+                Ra, Rb = _limb(sh, target - (hand @ hold[:, None])[..., 0], pole, a0, b0)
+                arm = -unit((Rb @ b0[:, None])[..., 0])
+            inner = np.einsum("tba,tbc->tac", Rb, hand)
+            twist = np.degrees(2 * np.arctan2(np.einsum("ab,tba->t", K, inner) * -1, 1 + np.einsum("tii->t", inner)))
+            twist = np.degrees(np.unwrap(np.radians(twist)))     # it may go over the top, but it may not jump
+        else:
+            Ra, Rb = _limb(sh, target, pole, a0, b0)
+            twist = sx * q("wt")
+            hand = Rb @ turn(twist) @ rot("z", -sx * q("wf")) @ rot("x", -q("wd"))
+        put(f"upperarm_{s}", Ra)
+        place(f"lowerarm_{s}")
+        put(f"lowerarm_{s}", Rb @ turn(twist * .5))              # half of the twist lies in the forearm
+        place(f"hand_{s}")
+        put(f"hand_{s}", hand)
+        for i, f in enumerate(rig.FINGERS):
+            stagger = 1.0 + (0 if s == "r" else (i - 1.5) * 0.14)
+            place(f"{f}_01_{s}")
+            g = hand @ rot("z", -sx * q("fc") * stagger) @ rot("x", -(1.5 - i) * q("fs"))
+            put(f"{f}_01_{s}", g)
+            place(f"{f}_02_{s}")
+            put(f"{f}_02_{s}", g @ rot("z", -sx * q("fc") * 1.2 * stagger))
+        place(f"thumb_01_{s}")
+        g = hand @ rot("z", sx * q("tc") * .6) @ rot("x", -.5 * q("fs"))
+        put(f"thumb_01_{s}", g)
+        place(f"thumb_02_{s}")
+        put(f"thumb_02_{s}", g @ rot("z", sx * q("tc")))
+        if s == "r":
+            place("coffin")
+            put("coffin", box)
+
+    for s, sx in (("l", 1.0), ("r", -1.0)):
+        q = lambda k: c[f"{k}_{s}"]  # noqa: E731
+        hip = place(f"thigh_{s}")
+        foot = ypr(sx * q("fy"), q("fp"), sx * q("fr"))
+        target = rig.rest(f"foot_{s}") + np.stack([sx * q("fx"), q("fh"), q("fz")], -1)
+        # the knee points between where the hips and the toes do, and swings with them when he goes down
+        pole = (rot("y", c["pyaw"] * 0.6 + sx * q("fy") * 0.5) @ rot("x", np.clip(c["ppitch"] - 30, 0, 90)) @
+                np.stack([sx * q("kx"), np.zeros(T), np.ones(T)], -1)[..., None])[..., 0]
+        Ra, Rb = _limb(hip, target, pole, OFFSET[INDEX[f"calf_{s}"]], OFFSET[INDEX[f"foot_{s}"]])
+        put(f"thigh_{s}", Ra)
+        place(f"calf_{s}")
+        put(f"calf_{s}", Rb)
+        place(f"foot_{s}")
+        put(f"foot_{s}", foot)
+        place(f"ball_{s}")
+        put(f"ball_{s}", foot @ rot("x", -q("tb")))
+    cloth(P, R, T, put, place)
+
+    L = np.empty_like(R)
+    for i, p in enumerate(PARENT):
+        L[:, i] = R[:, i] if p < 0 else np.swapaxes(R[:, p], -1, -2) @ R[:, i]
+    quats = to_quat(L)
+    for t in range(1, T):  # shortest path between frames
+        flip = (quats[t] * quats[t - 1]).sum(-1) < 0
+        quats[t][flip] *= -1
+    trans = np.broadcast_to(OFFSET, (T, J, 3)).copy()
+    trans[:, INDEX["pelvis"]] = P[:, INDEX["pelvis"]] - REST[INDEX["root"]]
+    return quats, trans, R, P

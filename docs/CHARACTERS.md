@@ -190,12 +190,48 @@ it into a sharp bend, and makes it speed up and brake; it winds up only once it 
 runs out into a slide; the leap itself covers the same distance in the same time as before, the braking before it (about 0.7 m) and the slide after it (about 0.4 m) are new. `EnemyAnimator` adds the rest on top of the clips (`carryWeight`,
 `bendInto`): it leans into turns, tilts on ramps, curls its spine, and its head stays on him.
 
+### Scavenger Brute (`chr_brute`)
+
+2.58 m tall, 129,748 triangles, 3072 maps, 68 joints, 11 clips at 60 fps. Three arms: his own right one drags a coffin, a
+lean one and a shorter grafted one hang on his left. Everything is in `assets/source/character/chr_brute/`, run in this
+order with the same Python as Scoriath's; work files go to `build/brute/`:
+
+| Script | Job |
+|--------|-----|
+| `sculpt_source/` | The three views the raw body was generated from, and `generate.py`. Only needed for a new sculpt |
+| `clean_sculpt.py raw.glb` | The raw sculpt without its cloth: one closed naked skin, `sculpt_body.npz`. Only needed for a new sculpt |
+| `build_body.py` | Skins the body and dresses it. `hood.py` models the head, `gear.py` the collar, apron, skirt, ropes, bones and staples, `coffin.py` the coffin, `shapes.py` the basic forms |
+| `bake.py` | UVs and textures, all painted here; a size as an argument for a quick look |
+| `check.py` | Measures every clip: torn skin, sliding feet, floor, jerks, loop seams, the coffin against the floor and his body, his fist on the bar, and that the three clips of the slam join up. Fails on a broken limit |
+| `export.py` | `assets/models/character/chr_brute.glb` and `clips.json` |
+| `preview.py out.jpg [clip] [count] [yaw]` | Pictures without the game |
+
+The generated head had its eyes and mouth shut, so the hood is modelled in code. `rig.py` holds the joints. In `solver.py` the coffin is solved first and the
+right arm follows its bar: `cd` 1 lets the far end lie on the floor, `cd` 0 points the coffin at `cp` (0 hangs, 90 straight
+back, 180 up, 270 straight ahead). `clips.py` is the acting; `slam_windup`, `slam` and `recover` are solved in one go and cut
+up after.
+
+| Clip | Cue |
+|---|---|
+| `idle` | Heavy breath, the coffin on the floor behind him |
+| `walk` / `stride` | Roaming at 1.30 m/s, the chase at 3.60 m/s, the coffin dragging. A planted foot stays put within 1 cm |
+| `turn` | Round on the spot to his left, 100 degrees a second; played backwards to his right |
+| `slam_windup` | Leans away and swings the coffin up over his head |
+| `slam` | Steps in and brings it down in front of him; it lands on the last key |
+| `recover` | Bent over it, then hauls it up and drops it behind him |
+| `hit` / `stagger` | Flinch; knocked back |
+| `death` | Knees give, falls on his face beside the coffin |
+| `rise` | The coffin comes out of the ink first, then he does |
+
+**In the game:** he moves with the Hellhound's weight (`GameApp::stride`). The blow is `GameApp::slamDown`: it hits a strip in front
+of him as long as the coffin (`slamReach`, `slamRadius`). `test_enemy_anim.cpp` checks that the clip lands it there.
+
 ### Enemy playback and export
 
 `EnemyAnimator` owns one model per type. Each enemy has its own pose and palette,
 indexed in spawn order. The editor and menu share the first idle frame. Fixed ticks
 sample wind-up, lunge, recover and rise by the fraction of the AI timer elapsed.
-Every change of clip blends for 0.07 to 0.13 s (`blendSeconds`), except into `rise` and from the wind-up into the spit.
+Every change of clip blends for 0.07 to 0.13 s (`blendSeconds`), except into `rise`, from the wind-up into the spit, and through the Brute's slam.
 Locomotion crossfades between loops and divides horizontal speed by the measured
 ground speed in each `clips.json`. The final death key holds for `feel.corpseHold`
 seconds before the body sinks over `feel.corpseSink`. Death removes the enemy from

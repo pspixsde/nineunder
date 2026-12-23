@@ -8,7 +8,7 @@ lists the source and output folders.
 
 | Task | Source and instructions |
 |---|---|
-| Rebuild Scoriath, the Imp or the Hellhound | [Character scripts and isolated export check](CHARACTERS.md). Start from the saved sculpts. |
+| Rebuild Scoriath, the Imp, the Hellhound or the Brute | [Character scripts and isolated export check](CHARACTERS.md). Start from the saved sculpts. |
 | Move props, change waves or edit terrain | [Level editor and scale](LEVELS.md). The map is `assets/maps/arena_i.json`. |
 | Change the Arena I art kit | [Environment rebuild](#environment-rebuild) below |
 | Rebuild or mix sounds | [Audio](AUDIO.md) |

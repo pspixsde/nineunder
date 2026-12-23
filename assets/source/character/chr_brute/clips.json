@@ -1,0 +1,21 @@
+{
+  "fps": 60,
+  "walk_speed": 1.3,
+  "stride_speed": 3.6,
+  "turn_degrees": 100.0,
+  "joints": 68,
+  "triangles": 129748,
+  "clips": {
+    "idle": 4.4,
+    "walk": 1.3,
+    "stride": 0.8,
+    "turn": 0.9,
+    "slam_windup": 0.95,
+    "slam": 0.3,
+    "recover": 1.2,
+    "hit": 0.333,
+    "stagger": 0.9,
+    "rise": 1.2,
+    "death": 2.1
+  }
+}

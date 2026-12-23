@@ -56,9 +56,23 @@ Warden and leave individual details for later.
 - The hood, spiked shoulders and round armoured belly identify the boss at a distance.
 - The chain follows one continuous path across views. Model the crescent polearm separately.
 
-### Scavenger Brute (working name)
+---
 
-Proposed look for the [third regular enemy](../PLAYTEST.md#parked-not-scheduled).
+## Generated & used
+
+| Image | Used for | Model |
+|-------|----------|-------|
+| `references/character 1 ref image.png` | Scoriath, v0.7.0 model: basalt plates, ram horns, magma cracks | Historical model |
+| `references/arena 1 reference image.jpeg` | Arena I mood and layout: blue-grey dawn, mist, ruined courtyard | `game/src/arena_greybox.cpp`, `arena_dressing.cpp` |
+| `references/scoriath_SECOND_REFERENCE.jpeg` | Scoriath, v0.13.0 redesign (#10): top-heavy rock body, lava seams, forearm shards | Historical model |
+| `references/latest_reference_scoriath.jpeg` | Scoriath, rebuilt after v0.15.0: rock plates over a molten core. `references/ref_video_rough.mp4` (only on the owner's PC, not in git) is the reference for how he moves | `assets/source/character/chr_scoriath/molten/` |
+| `references/imp.jpeg` | Imp, original and rebuilt | `assets/models/character/chr_imp.glb` |
+| `references/hellhound.jpeg` | Hellhound, original and rebuilt | `assets/models/character/chr_hellhound.glb` |
+| `references/brute-modelling-sheet-simple.jpeg` (shape), `-detailed.jpeg` (detail), `references/realistic-detailed-brute.jpeg` (mood, coffin) | Scavenger Brute | `assets/models/character/chr_brute.glb` |
+
+### The prompts that made them
+
+### Scavenger Brute → `references/brute-modelling-sheet-*.jpeg`
 
 **Prompt**
 
@@ -94,21 +108,6 @@ Proposed look for the [third regular enemy](../PLAYTEST.md#parked-not-scheduled)
 - Stitched sack hood, hunched shoulders and a wide, weight-bearing stance.
 - One braced right arm and two distinct left arms. Check the sides stay consistent from front to back.
 - The coffin club has a grip that fits the right hand and a clear outline for separate modelling.
-
----
-
-## Generated & used
-
-| Image | Used for | Model |
-|-------|----------|-------|
-| `references/character 1 ref image.png` | Scoriath, v0.7.0 model: basalt plates, ram horns, magma cracks | Historical model |
-| `references/arena 1 reference image.jpeg` | Arena I mood and layout: blue-grey dawn, mist, ruined courtyard | `game/src/arena_greybox.cpp`, `arena_dressing.cpp` |
-| `references/scoriath_SECOND_REFERENCE.jpeg` | Scoriath, v0.13.0 redesign (#10): top-heavy rock body, lava seams, forearm shards | Historical model |
-| `references/latest_reference_scoriath.jpeg` | Scoriath, rebuilt after v0.15.0: rock plates over a molten core. `references/ref_video_rough.mp4` (only on the owner's PC, not in git) is the reference for how he moves | `assets/source/character/chr_scoriath/molten/` |
-| `references/imp.jpeg` | Imp, original and rebuilt | `assets/models/character/chr_imp.glb` |
-| `references/hellhound.jpeg` | Hellhound, original and rebuilt | `assets/models/character/chr_hellhound.glb` |
-
-### The prompts that made them
 
 ### Scoriath — redesign (PLAYTEST #10) → `references/scoriath_SECOND_REFERENCE.jpeg`, phase `v0.13.0`
 

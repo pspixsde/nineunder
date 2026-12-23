@@ -133,11 +133,11 @@ Visual tone: mostly dark, with muted palettes and sickly organic textures — br
 
 #### 4. Arena IV — Wrath
 
-Scoriath's old arena, and the one that cast him out. The torture here is done by **servants**; overseers like Scoriath watch over it, and its ruler, **Vaelor**, stands above them all (see *Bosses*). Arena IV is where Scoriath meets him again. *(Name, atmosphere, rules and the servants: to expand.)*
+Scoriath's old arena, and the one that cast him out. The torture here is done by **servants**; overseers like Scoriath watch over it, and its ruler, **Haldrec**, stands above them all (see *Bosses*). Arena IV is where Scoriath meets him again. *(Name, atmosphere, rules and the servants: to expand.)*
 
 #### 7. Arena VII — Violence
 
-Deep within the Dread Pit. Somewhere in it is the **nightmarish laboratory** of **the Crafter**, who builds the Pit's abominations there (see *Bosses*). The Hellhounds come from here. *(Name, atmosphere and rules: to expand.)*
+Deep within the Dread Pit. Somewhere in it is the **nightmarish laboratory** of **the Crafter**, who builds the Pit's abominations there (see *Bosses*). The Hellhounds and the Scavenger Brutes come from here. *(Name, atmosphere and rules: to expand.)*
 
 ---
 
@@ -175,7 +175,7 @@ He **collapsed** over their bodies and **died**.
 
 ### Scoriath — the Exile of the Fourth
 
-**Summary** — Scoriath was **never human**. He was one of the Pit's own, an **overseer of Arena IV**: the middle rank of the council (see *The council*), under the arena's ruler. He did his duty for **centuries**, and the years drove him **mad with wrath**, until he began to step **out of line**. The ruler, **Vaelor**, his own master, banished him, and not to some lesser arena: into **Inkin itself**, to die there, **weakened, trapped and in pain**. Over **centuries** he **melted and tore himself apart** to get out. He finally woke on the **shore of Arena I** with only a **fraction** of his old power. Not for long.
+**Summary** — Scoriath was **never human**. He was one of the Pit's own, an **overseer of Arena IV**: the middle rank of the council (see *The council*), under the arena's ruler. He did his duty for **centuries**, and the years drove him **mad with wrath**, until he began to step **out of line**. The ruler, **Haldrec**, his own master, banished him, and not to some lesser arena: into **Inkin itself**, to die there, **weakened, trapped and in pain**. Over **centuries** he **melted and tore himself apart** to get out. He finally woke on the **shore of Arena I** with only a **fraction** of his old power. Not for long.
 
 **Backstory**
 
@@ -183,7 +183,7 @@ In **Arena IV**, the arena of **wrath**, Scoriath stood **in the middle**: well 
 
 What broke him was **time**. A creature of wrath in an arena of wrath, he watched over torment for **centuries** and grew **angrier and angrier**, and the anger made him **stronger and stronger**. He found no rest in it. He began to **defy** orders, to take a step too far, to fall out of line. In the Pit, even a small mistake can be enough to be damned for, and his were enough.
 
-The sentence did not come from deeper in the Pit, and nobody from below took his place by force. It was **his own ruler, Vaelor,** who cast him out, and who chose the punishment with care. Sending a soul *onward* through the Pit is easy. Every fresh soul that crosses **Inkin** is drawn from Arena I to wherever its sin belongs; the Pit itself sees to that. **For a soul, the river is the only real obstacle.** So the ruler put Scoriath **in the river**: not across it, not under it, but adrift in it, left to die. Inkin drains all strength and fills the mind with dread. An ordinary mortal caught in it could not move a single muscle, only suffer. A lesser being would have dissolved. Scoriath **floated**: **weakened**, **trapped**, **in pain**, unable to reach either bank.
+The sentence did not come from deeper in the Pit, and nobody from below took his place by force. It was **his own ruler, Haldrec,** who cast him out, and who chose the punishment with care. Sending a soul *onward* through the Pit is easy. Every fresh soul that crosses **Inkin** is drawn from Arena I to wherever its sin belongs; the Pit itself sees to that. **For a soul, the river is the only real obstacle.** So the ruler put Scoriath **in the river**: not across it, not under it, but adrift in it, left to die. Inkin drains all strength and fills the mind with dread. An ordinary mortal caught in it could not move a single muscle, only suffer. A lesser being would have dissolved. Scoriath **floated**: **weakened**, **trapped**, **in pain**, unable to reach either bank.
 
 He did not dissolve. He **raged**. His fury ran so hot that he **began to melt**, his own body burning away and **tearing itself apart** to slip the river's hold. For **centuries** he burned himself down, piece by piece, while the Ferryman's boat passed him by on its crossings.
 
@@ -214,7 +214,7 @@ They stay out of sight in a **hiding place** of their own in the arena, and come
 
 **Look** *(rough design)* — Huge, heavy-bellied figures in **rusted, spiked plate**, wrapped in **chains**. A riveted hood of a helmet hides the face, except for dark eye holes and a **rotten, gaping mouth**. They carry a long polearm with a barbed, crescent-shaped blade. A caged lantern is optional and purely cosmetic.
 
-### Vaelor — ruler of Arena IV
+### Haldrec — ruler of Arena IV
 
 Scoriath's former master, who cast him into Inkin.
 
@@ -240,7 +240,7 @@ From here on his silence is no longer arrogance but suffocating, desperate **sur
 
 One of the major bosses: a massive, grotesque abomination, a **patchwork of flesh, blood, bile and protruding bone**. Limbs and hands sprout from him in numbers, holding **knives, scissors and scraps of fabric**. He is a **twisted crafter**, a mad scientist at work in his laboratory in Arena VII, and the Dread Pit's monstrous abominations are **his creations**.
 
-He does not command them, and they share no hive mind. He **builds them and sets them loose**. The **Hellhounds** are his **obsession**: not necessarily his greatest masterpiece, but the thing he compulsively makes again and again.
+He does not command them, and they share no hive mind. He **builds them and sets them loose**. The **Hellhounds** are his **obsession**: not necessarily his greatest masterpiece, but the thing he compulsively makes again and again. The **Scavenger Brutes** are one of his **failures**, an idea he gave up on (see *Enemy types*).
 
 *(Parked: his deeper motive.)*
 
@@ -252,6 +252,10 @@ He does not command them, and they share no hive mind. He **builds them and sets
 
 - **Imp** — The weakest residents of the Dread Pit, and among its oldest. Each was once an **ordinary mortal soul** whose punishment outlasted what the **sustaining aura** could hold together (see *The Dread Pit*), and it collapsed in on itself over centuries until nothing human remained. The Imps of Arena I are the souls its Wardens forgot. Their inner anatomy is ruined: their entrails have dissolved into a black, abstract **sludge** resembling rotten blood, and they spit it up at any passerby. Their perception is **dimmer than that of bacteria**. They have no memory, no awareness and no idea what is happening to them. They simply **wander**.
 - **Hellhound** — Not a damned soul. A **soulless, cursed beast**, built by the **Crafter of Arena VII** (see *Bosses*), who turns them out compulsively and sends them off. Nobody commands them. With no soul there is nothing for the Pit to sort, so no circle holds them, and they have **spread through nearly every arena** of the Dread Pit. The Crafter staples a bare skull to a neck too narrow for it. He seldom gives a Hound two legs from the same carcass. What little hide remains clings in burnt strips between the spines on its back. The muscle beneath is raw and red. Only the eyes hold fire. They circle, they wait for the moment their quarry stops moving, and then they leap. *(Parked: which arenas have none.)*
+- **Scavenger Brute** — Another creation of the **Crafter of Arena VII**, and a **failed** one. He built the Brutes as **collectors**: they were to roam the arenas, gather **fresh material** for his work and fetch it back to him. But they have no gentleness in them. Whatever they touch, they **smash and break**, and nothing they brought back was of any use. In the end he gave up on the idea and stopped making them. The ones already made never stopped **looking**. They were built to seek the **freshest, most untouched material** in the Pit, so all of them are drawn to **Arena I**: it is the entrance, where mortals arrive unpunished or barely punished. At least, it is supposed to be. They see the search as their **duty**, and flock there because that is where they expect to find something good.
+  - **Behaviour** — They trudge slowly around the arena, searching for something to collect. In a fight they are slow and very hard to bring down. They wind up the coffin and bring it **crashing down in front of them**, and whoever stands there is badly hurt.
+  - **The coffin** — Their **collection bag**: a huge wooden coffin, strapped with iron and rope, dragged along by one hand. Everything they gather is meant to go in it.
+  - **Look** — A hulking, hunched body of **stitched flesh**, with bones lashed to one arm and shoulder and spikes and thorns through the skin. One thick arm drags the coffin; on the other side hang **two thinner arms** with grasping hands. A stitched sackcloth hood covers the head, with dull glowing eyes and a mouth sewn with thread. Rags, a chain belt, and small bones, feathers and hooks hang from the waist.
 
 ---
 

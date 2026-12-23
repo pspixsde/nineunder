@@ -1,7 +1,7 @@
 """The Imp's half of Scoriath's finisher: solves the clip `finished` against his `finisher` clip and splices
 it into assets/models/character/chr_imp.glb. Mesh, textures and the other clips stay byte for byte.
 
-Run it after rig_and_export.py, or after changing finisher() in chr_scoriath/molten/clips.py, with the
+Run it after export.py, or after changing finisher() in chr_scoriath/molten/clips.py, with the
 molten Python environment (docs/CHARACTERS.md):
 
     python assets/source/character/chr_imp/finished.py [--sheet DIR]     # DIR: contact sheets, needs build/scoriath
@@ -31,7 +31,7 @@ NAME = "finished"
 FPS = clips.FPS
 G, B, R, S = clips.FINISHER_GRAB, clips.FINISHER_BLOW, clips.FINISHER_RIP, clips.FINISHER_SLAM
 GRIP = np.array([-.045, -.175, .045])   # what his left hand closes on, in the hand joint (game: kFinisherGrip)
-THROAT = np.array([0, 1.505, .035])     # the same point on the Imp, bind pose (game: kFinisherThroat)
+THROAT = np.array([0, 1.530, .020])     # the same point on the Imp, bind pose (game: kFinisherThroat)
 LET_GO = .10                            # seconds after the slam (game: kFinisherLetGo)
 SUB = 8                                 # simulation steps per frame
 
@@ -262,6 +262,18 @@ def solve():
             turns.update({f"thigh_{s}": Ra[0], f"calf_{s}": Rb[0], f"foot_{s}": foot, f"ball_{s}": foot})
         if k % SUB == 0:
             i = k // SUB
+            # claws: splayed in panic, clenched at the blow, then slack
+            clench = -10 + 6 * np.sin(phase * 1.3) * a + 34 * snap[k] + 14 * late
+            for s, sx in (("l", 1.0), ("r", -1.0)):
+                for f in ("thumb", "index", "middle", "ring"):
+                    way = 1 if f == "thumb" else -1
+                    turns[f"{f}_01_{s}"] = turns[f"hand_{s}"] @ rot("z", way * sx * clench)[0]
+                    turns[f"{f}_02_{s}"] = turns[f"{f}_01_{s}"] @ rot("z", way * sx * clench * 1.2)[0]
+                    for m, up_ in ((f"{f}_01_{s}", f"hand_{s}"), (f"{f}_02_{s}", f"{f}_01_{s}")):
+                        pos[m] = pos[up_] + turns[up_] @ (at(m) - at(up_))
+            # the strings of sludge hang plumb until it lies on its back
+            pos["drool"] = pos["jaw"] + turns["jaw"] @ (at("drool") - at("jaw"))
+            turns["drool"] = rig.slerp_half(np.eye(3)[None], turns["jaw"][None], late)[0]
             for m, j in sk.index.items():
                 D[i, j], P[i, j] = turns[m], pos[m]
     return sk, D, P, his

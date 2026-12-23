@@ -8,6 +8,7 @@
 
 #include <array>
 #include <optional>
+#include <string_view>
 #include <vector>
 
 namespace nine {
@@ -26,8 +27,11 @@ struct EnemyPoseState {
     float sink = 0.0f;
     bool finishing = false;  ///< Playing `finished`.
     nu::Vec3 pin{0.0f};      ///< Shift that keeps its throat in his hand.
-    nu::Pose carry;          ///< The pose that `finished` cut into, or out of...
-    float carryLeft = 0.0f;  ///< ...and how long it still shows through, seconds.
+    std::string_view playing; ///< The clip on screen, and whether it loops.
+    bool looping = false;
+    nu::Pose carry;          ///< The pose that the last cut left behind...
+    float carryLeft = 0.0f;  ///< ...how long it still shows through, seconds...
+    float carryTime = 1.0f;  ///< ...of how many.
 };
 
 class EnemyAnimator {
@@ -45,6 +49,8 @@ public:
     void pinThroat(size_t index, const nu::Vec3& grip, const nu::Vec3& weight);
     /// The middle of an Imp's chest (world).
     [[nodiscard]] nu::Vec3 chest(size_t index) const;
+    /// An Imp's lips as posed now (world).
+    [[nodiscard]] nu::Vec3 mouth(size_t index) const;
     [[nodiscard]] nu::Vec3 spitOrigin(const nu::Vec3& feet, float yaw) const;
     bool appendDraws(std::vector<nu::DrawItem>& draws, size_t index, const Enemy& enemy,
                      const Tuning& tuning) const;
@@ -63,6 +69,7 @@ private:
     std::vector<EnemyPoseState> poses_;
     nu::Vec3 mouth_{0.0f, 1.25f, 0.0f};
     int impSpine_ = -1; ///< Carries its chest and throat.
+    int impJaw_ = -1;
     float time_ = 0.0f;
 };
 

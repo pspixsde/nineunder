@@ -1,0 +1,69 @@
+"""Measures every clip on the real body: sliding feet, loop seams, jerks, claws through the floor, torn skin.
+Prints a table; exits 1 when a limit is broken."""
+import sys
+
+import numpy as np
+
+import imp_clips as clips
+import imp_rig as rig
+import imp_solver as solver
+
+m = np.load(rig.OUT / "mesh.npz")
+P, I, J, W = m["P"], m["I"].reshape(-1, 3), m["J"], m["W"]
+rng = np.random.default_rng(0)
+some = I[rng.permutation(len(I))[:9000]]
+use, inv = np.unique(some, return_inverse=True)
+T = inv.reshape(-1, 3)
+E = np.concatenate([T[:, :2], T[:, 1:]])
+l0 = np.linalg.norm(P[use][E[:, 0]] - P[use][E[:, 1]], axis=1)
+E, l0 = E[l0 > .006], l0[l0 > .006]
+solid = J[use, W[use].argmax(1)] != rig.INDEX["drool"]    # sludge may run into the ground
+bad = []
+
+
+def skin(ids, R, X):
+    t = X - np.einsum("jab,jb->ja", R, rig.REST)
+    out = 0
+    for k in range(4):
+        j = J[ids, k]
+        out = out + W[ids, k:k + 1] * (np.einsum("vab,vb->va", R[j], P[ids]) + t[j])
+    return out
+
+
+def angle(A, B):
+    c = (np.einsum("...ab,...ab->...", A, B) - 1) / 2
+    return np.degrees(np.arccos(np.clip(c, -1, 1)))
+
+
+GAIT = {"walk": (clips.WALK_SPEED, clips.WALK_FEET), "run": (clips.RUN_SPEED, clips.RUN_FEET), "back": (-clips.BACK_SPEED, clips.BACK_FEET)}
+print(f"{'clip':12s} {'stretch':>13s} {'floor':>7s} {'turn deg/f':>10s}  {'jerk':24s} {'seam':>5s} {'slide':>6s}")
+for name, make in clips.CLIPS.items():
+    ch, n = make()
+    q, t, R, X = solver.solve(ch, n)
+    lo, hi, floor = 9, 0, 9
+    for f in np.unique(np.linspace(0, n - 1, 14).astype(int)):
+        s = skin(use, R[f], X[f])
+        r = np.linalg.norm(s[E[:, 0]] - s[E[:, 1]], axis=1) / l0
+        lo, hi, floor = min(lo, np.percentile(r, 1)), max(hi, np.percentile(r, 99)), min(floor, s[solid, 1].min())
+    L = np.stack([R[:, i] if p < 0 else np.swapaxes(R[:, p], -1, -2) @ R[:, i] for i, p in enumerate(rig.PARENT)], 1)
+    step = angle(L[1:], L[:-1])
+    acc = np.abs(np.diff(step, axis=0))
+    k = np.unravel_index(acc.argmax(), acc.shape)
+    seam = angle(R[0], R[-1]).max() if name in clips.LOOPS else np.nan
+    slide = np.nan
+    if name in GAIT:
+        speed, feet = GAIT[name]
+        dur, slide = (n - 1) / clips.FPS, 0
+        for s, (ph, st, *_) in feet.items():
+            u = np.array([((f / clips.FPS) - ph * dur) % dur for f in range(n - 1)])
+            on = (u > .02) & (u < st * .9)
+            slide = max(slide, np.ptp(X[:-1][on][:, rig.INDEX[f"ball_{s}"], 2] + speed * u[on]))
+    print(f"{name:12s} {lo:6.3f}-{hi:6.3f} {floor:7.3f} {step.max():10.1f}  {acc.max():5.1f} {rig.NAMES[k[1]]:11s}@{k[0] / clips.FPS:.2f} {seam:5.2f} {slide:6.3f}")
+    if seam > .5 or slide > .04:
+        bad.append(f"{name}: seam or sliding feet")
+    if acc.max() > 18:
+        bad.append(f"{name}: a joint jerks")
+    if floor < (-.06 if name != "rise" else -9):
+        bad.append(f"{name}: {-floor:.2f} m into the ground")
+print("\n".join(bad) or "all within limits")
+sys.exit(bool(bad))

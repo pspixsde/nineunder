@@ -25,7 +25,7 @@ inline constexpr float kFinisherSeconds = 1.9f;
 inline constexpr float kFinisherGap = 1.28f;
 /// What his left hand closes on, in the hand joint, and the same point on the Imp, bind pose.
 inline constexpr nu::Vec3 kFinisherGrip{-0.045f, -0.175f, 0.045f};
-inline constexpr nu::Vec3 kFinisherThroat{0.0f, 1.505f, 0.035f};
+inline constexpr nu::Vec3 kFinisherThroat{0.0f, 1.530f, 0.020f};
 /// The Imp may stand at most this far above or below him.
 inline constexpr float kFinisherMaxRise = 0.45f;
 /// A press a moment too early still counts, for this long (s).

@@ -50,7 +50,7 @@ TEST_CASE("Enemy cues follow the simulation timers, including the direction lock
     CHECK(sample().phase == doctest::Approx(0.25f));
 }
 
-TEST_CASE("Locomotion matches plant speed and reverses the Imp's retreat") {
+TEST_CASE("Locomotion matches plant speed and the Imp backs away on its own clip") {
     Enemy e;
     const auto types = defaultEnemyArchetypes();
     const auto sample = [&](float speed, bool back = false) {
@@ -58,10 +58,11 @@ TEST_CASE("Locomotion matches plant speed and reverses the Imp's retreat") {
     };
     CHECK(sample(0).name == "idle");
     CHECK(sample(1.7f).name == "walk");
-    CHECK(sample(1.7f).rate == doctest::Approx(1.7f / 0.992f));
-    CHECK(sample(2.1f, true).rate == doctest::Approx(-2.1f / 0.992f));
+    CHECK(sample(1.7f).rate == doctest::Approx(1.0f));
+    CHECK(sample(2.1f, true).name == "back");
+    CHECK(sample(2.1f, true).rate == doctest::Approx(1.0f));
     CHECK(sample(4.6f).name == "run");
-    CHECK(sample(4.6f).rate == doctest::Approx(4.6f / 5.815f));
+    CHECK(sample(4.6f).rate == doctest::Approx(1.0f));
     e.type = EnemyType::Hellhound;
     CHECK(sample(2.6f).name == "trot");
     CHECK(sample(2.6f).rate == doctest::Approx(2.6f / 2.110f));
@@ -120,12 +121,11 @@ TEST_CASE("Creature GLBs have a skin and playable clips") {
                 }
             }
             CHECK(glm::length(release - recoil) < 0.001f);
-            // The lurch drops the mouth below the idle stoop (1.04 m): measured 0.94 m. The old
-            // fixed launch height was 1.25 m; keep the release well above the knees.
+            // The retch drops the mouth from 1.43 m to 1.15 m; keep the release well above the knees.
             CHECK(release.y > 0.85f);
             CHECK(release.y < 1.55f);
             CHECK(release.z > 0.1f);
-            for (auto n : {"walk", "run", "spit_windup", "spit", "stagger", "finished"}) {
+            for (auto n : {"walk", "run", "back", "spit_windup", "spit", "stagger", "finished"}) {
                 checkClip(n);
             }
         } else {

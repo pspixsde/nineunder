@@ -20,13 +20,23 @@ nu::Mat4 placement(const nu::Vec3& feet, float yaw, EnemyType type) {
     return type == EnemyType::Hellhound ? glm::translate(root, nu::Vec3{0.0f, 0.0f, -0.17f}) : root;
 }
 
-constexpr float kFinisherBlend = 0.13f; // seconds, into `finished` and out of it
+/// Seconds in which one clip melts into another; 0 cuts. (Loops blend among themselves: AnimationPlayer.)
+float blendSeconds(std::string_view from, std::string_view to) {
+    if (to == "rise" || (from == "spit_windup" && to == "spit")) {
+        return 0.0f; // out of the ground there is nothing to blend from; the release is one pose in both
+    }
+    if (from == "finished" || to == "finished") {
+        return 0.13f;
+    }
+    return to == "stagger" || to == "hit" || to == "death" ? 0.07f : 0.12f; // blows land hard
+}
 
 void tint(std::span<nu::DrawItem> draws, const Enemy& e, const Tuning& tuning, float time) {
     const auto& feel = tuning.feel;
     const auto& arch = tuning.enemies[static_cast<size_t>(e.type)];
     const bool hound = e.type == EnemyType::Hellhound;
-    nu::Vec4 rim{0.55f, 0.62f, 0.7f, hound ? 0.28f : 0.45f};
+    // The Imp's is warm and thin: a cold one would wash its red-brown back into the grey of the paving.
+    nu::Vec4 rim = hound ? nu::Vec4{0.55f, 0.62f, 0.7f, 0.28f} : nu::Vec4{0.85f, 0.42f, 0.26f, 0.22f};
     nu::Vec3 glow{0.0f};
     float scale = 1.0f;
     if (e.alive && e.windingUp) {
@@ -35,16 +45,18 @@ void tint(std::span<nu::DrawItem> draws, const Enemy& e, const Tuning& tuning, f
             scale += 2.0f + 9.0f * windup;
             rim = {1.0f, 0.12f, 0.025f, 0.65f};
         } else {
+            // The outline and the eyes carry the warning; a glow over the whole skin would paint the body flat.
             rim = {1.0f, 0.76f, 0.10f, 0.95f};
             const float flash = std::clamp(e.windupFlashTimer / std::max(arch.windupFlashDuration, 0.001f), 0.0f, 1.0f);
-            glow = nu::Vec3{0.24f, 0.16f, 0.012f} * (0.35f + flash);
+            glow = nu::Vec3{0.055f, 0.035f, 0.003f} * (0.15f + flash);
+            scale += 3.0f + 4.0f * flash;
         }
     } else if (e.alive && e.hitFlashTimer > 0.0f) {
         glow = nu::Vec3{2.6f, 0.9f, 0.35f} * std::clamp(e.hitFlashTimer / std::max(feel.hitFlash, 0.001f), 0.0f, 1.0f);
     } else if (!e.burnStacks.empty()) {
         glow = {0.55f, 0.18f, 0.04f};
     } else if (e.aggroed) {
-        glow = {0.032f, 0.005f, 0.005f};
+        glow = hound ? nu::Vec3{0.032f, 0.005f, 0.005f} : nu::Vec3{0.010f, 0.002f, 0.001f};
     }
     if (e.finisherTime >= 0.0f) {
         // What burns in it flares up in his grip and goes out once his claw is through.
@@ -56,7 +68,7 @@ void tint(std::span<nu::DrawItem> draws, const Enemy& e, const Tuning& tuning, f
         // Ripe for the finisher: it gutters like a dying coal.
         const float beat = 0.5f + 0.5f * std::sin(time * 7.5f);
         scale += 1.5f + 2.0f * beat;
-        glow += nu::Vec3{0.20f, 0.05f, 0.006f} * (0.35f + 0.65f * beat);
+        glow += nu::Vec3{0.045f, 0.010f, 0.001f} * (0.2f + 0.8f * beat);
         rim = {1.0f, 0.36f, 0.06f, 0.55f + 0.35f * beat};
     }
     for (auto& draw : draws) {
@@ -103,7 +115,7 @@ void EnemyAnimator::load(nu::Renderer& renderer, const EnemyArchetypes& types) {
         if (i == static_cast<size_t>(EnemyType::Imp)) {
             impSpine_ = skeleton.find("spine_03");
             const auto* spit = c.model->findAnimation("spit");
-            const int jaw = skeleton.find("jaw");
+            const int jaw = impJaw_ = skeleton.find("jaw");
             if (spit && jaw >= 0) {
                 nu::sampleClip(skeleton, *spit, 0.0f, false, pose);
                 nu::computeSkinPalette(skeleton, pose, globals, palette);
@@ -159,8 +171,6 @@ void EnemyAnimator::update(float dt, std::span<const Enemy> enemies, const Tunin
         feet.y -= (e.type == EnemyType::Imp ? 1.9f : 1.3f) * std::pow(rise, 1.5f) + state.sink * 0.95f;
         if (finishing != state.finishing) {
             state.finishing = finishing;
-            state.carry = state.pose;
-            state.carryLeft = state.pose.empty() ? 0.0f : kFinisherBlend;
             state.pin = nu::Vec3{0.0f};
         }
         state.root = glm::translate(nu::Mat4{1.0f}, state.pin) * placement(feet, state.yaw, e.type);
@@ -169,6 +179,14 @@ void EnemyAnimator::update(float dt, std::span<const Enemy> enemies, const Tunin
         if (!clip) {
             state.palette = c.idle;
             continue;
+        }
+        if (choice.name != state.playing) {
+            if (!state.pose.empty() && !(choice.loop && state.looping)) {
+                state.carryTime = state.carryLeft = blendSeconds(state.playing, choice.name);
+                state.carry = state.pose;
+            }
+            state.playing = choice.name;
+            state.looping = choice.loop;
         }
         if (choice.loop) {
             if (state.movement.clip() != clip) {
@@ -193,7 +211,7 @@ void EnemyAnimator::update(float dt, std::span<const Enemy> enemies, const Tunin
         }
         if (state.carryLeft > 0.0f) {
             state.carryLeft = std::max(0.0f, state.carryLeft - dt);
-            nu::blendPoses(state.pose, state.carry, state.carryLeft / kFinisherBlend, state.pose);
+            nu::blendPoses(state.pose, state.carry, glm::smoothstep(0.0f, 1.0f, state.carryLeft / state.carryTime), state.pose);
         }
         nu::computeSkinPalette(skeleton, state.pose, state.globals, state.palette);
     }
@@ -216,6 +234,14 @@ nu::Vec3 EnemyAnimator::chest(size_t index) const {
     }
     const EnemyPoseState& state = poses_[index];
     return nu::Vec3{state.root * state.palette[static_cast<size_t>(impSpine_)] * nu::Vec4{0.0f, 1.28f, 0.04f, 1.0f}};
+}
+
+nu::Vec3 EnemyAnimator::mouth(size_t index) const {
+    if (index >= poses_.size() || impJaw_ < 0 || static_cast<size_t>(impJaw_) >= poses_[index].palette.size()) {
+        return index < poses_.size() ? nu::Vec3{poses_[index].root[3]} + nu::Vec3{0.0f, 1.25f, 0.0f} : nu::Vec3{0.0f};
+    }
+    const EnemyPoseState& state = poses_[index];
+    return nu::Vec3{state.root * state.palette[static_cast<size_t>(impJaw_)] * kImpLip};
 }
 
 void EnemyAnimator::holdPoses() {
@@ -273,7 +299,7 @@ bool EnemyAnimator::appendMarker(std::vector<nu::DrawItem>& draws, EnemyType typ
     const size_t first = draws.size();
     c.model->appendDraws(draws, placement(feet, yaw, type), 0, c.idle);
     for (size_t i = first; i < draws.size(); ++i) {
-        draws[i].material.rim = {0.55f, 0.62f, 0.7f, 0.4f};
+        draws[i].material.rim = type == EnemyType::Imp ? nu::Vec4{0.85f, 0.42f, 0.26f, 0.22f} : nu::Vec4{0.55f, 0.62f, 0.7f, 0.4f};
         if (selected) {
             draws[i].material.baseColor = {0.9f, 0.35f, 0.2f, 1.0f};
             draws[i].material.emissive = {0.5f, 0.15f, 0.05f, 1.0f};

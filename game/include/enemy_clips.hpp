@@ -8,7 +8,7 @@
 namespace nine {
 
 // Lip socket in the Imp's bind pose, in glTF coordinates.
-inline constexpr nu::Vec4 kImpLip{0.0f, 1.56f, 0.175f, 1.0f};
+inline constexpr nu::Vec4 kImpLip{0.0f, 1.555f, 0.160f, 1.0f};
 inline constexpr float kSpitRecoil = 0.4f;
 
 struct EnemyClipPhase {

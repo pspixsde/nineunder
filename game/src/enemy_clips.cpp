@@ -43,14 +43,14 @@ EnemyClipPhase enemyClipPhase(const Enemy& e, const EnemyArchetype& a, float spe
         return {"idle", 0.0f, 1.0f, true};
     }
 
-    // Plant speeds measured by each rig_and_export.py (chr_*/clips.json).
+    // The speed at which each gait's feet hold the ground (chr_*/clips.json).
     if (!hound && retreat) {
-        return {"walk", 0.0f, -speed / 0.992f, true};
+        return {"back", 0.0f, speed / 2.1f, true};
     }
     if (speed < (a.roamSpeed + a.chaseSpeed) * 0.5f) {
-        return {hound ? "trot" : "walk", 0.0f, speed / (hound ? 2.110f : 0.992f), true};
+        return {hound ? "trot" : "walk", 0.0f, speed / (hound ? 2.110f : 1.7f), true};
     }
-    return {hound ? "gallop" : "run", 0.0f, speed / (hound ? 5.804f : 5.815f), true};
+    return {hound ? "gallop" : "run", 0.0f, speed / (hound ? 5.804f : 4.6f), true};
 }
 
 float corpseSinkPhase(float elapsed, float fall, float hold, float sink) {

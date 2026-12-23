@@ -1,17 +1,21 @@
 {
-  "fps": 30,
-  "walk_speed": 0.992,
-  "run_speed": 5.815,
+  "fps": 60,
+  "walk_speed": 1.7,
+  "run_speed": 4.6,
+  "back_speed": 2.1,
+  "joints": 41,
+  "triangles": 46720,
   "clips": {
-    "idle": 1.333,
-    "walk": 1.333,
-    "run": 0.933,
-    "hit": 0.333,
-    "stagger": 0.833,
-    "death": 2.4,
-    "spit_windup": 0.667,
+    "idle": 4.0,
+    "walk": 0.85,
+    "run": 0.6,
+    "back": 0.7,
+    "spit_windup": 0.45,
     "spit": 0.4,
+    "hit": 0.333,
+    "stagger": 0.8,
     "rise": 0.7,
+    "death": 1.75,
     "finished": 1.9
   }
 }

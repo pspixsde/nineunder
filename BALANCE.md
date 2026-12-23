@@ -211,6 +211,7 @@ outright. The 0.7 s landing is the moment to hit back.
 | Lunge duration (s) | `enemies.hellhound.lungeDuration` | 0.28 | | |
 | Lunge recovery (s) | `enemies.hellhound.lungeRecover` | 0.7 | | Stands still after landing: Q + shots |
 | Bite radius (m) | `enemies.hellhound.biteRadius` | 1 | | From its head |
+| Turn rate (°/s) | `enemies.hellhound.turnRate` | 280 | | It runs where it faces and slows into a bend, so a sidestep makes it swing wide |
 | Body radius (m) | `enemies.hellhound.bodyRadius` | 0.6 | | Hit volume |
 | Body half-height (m) | `enemies.hellhound.halfHeight` | 0.6 | | Hit volume (1.2 m tall) |
 

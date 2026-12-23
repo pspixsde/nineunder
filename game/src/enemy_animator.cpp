@@ -20,7 +20,44 @@ nu::Mat4 placement(const nu::Vec3& feet, float yaw, EnemyType type) {
     return type == EnemyType::Hellhound ? glm::translate(root, nu::Vec3{0.0f, 0.0f, -0.17f}) : root;
 }
 
-constexpr float kFinisherBlend = 0.13f; // seconds, into `finished` and out of it
+/// Seconds in which one clip melts into another; 0 cuts. (Loops blend among themselves: AnimationPlayer.)
+float blendSeconds(std::string_view from, std::string_view to) {
+    if (to == "rise" || (from == "spit_windup" && to == "spit")) {
+        return 0.0f; // out of the ground there is nothing to blend from; the release is one pose in both
+    }
+    if (from == "finished" || to == "finished") {
+        return 0.13f;
+    }
+    return to == "stagger" || to == "hit" || to == "death" ? 0.07f : 0.12f; // blows land hard
+}
+
+constexpr float kLeanMax = 0.24f; // radians
+constexpr float kLookMax = 0.9f;
+
+/// Leaning, climbing, bending: what the way it moves does to a Hellhound's whole body.
+void carryWeight(EnemyPoseState& s, const Enemy& e, float speed, float rise, float dt) {
+    const auto ease = [dt](float& v, float to, float rate) { v += (to - v) * std::min(1.0f, dt * rate); };
+    const bool up = e.alive && e.staggerTimer <= 0.0f && e.ai != EnemyAiState::Lunge;
+    ease(s.pace, speed, 16.0f);
+    ease(s.swing, up ? e.yawRate : 0.0f, 12.0f);
+    ease(s.lean, up ? std::clamp(s.pace * s.swing * 0.014f, -kLeanMax, kLeanMax) : 0.0f, 9.0f);
+    if (speed > 0.6f && speed < 30.0f) {
+        ease(s.slope, std::clamp(std::atan(rise / speed), -0.5f, 0.5f), 7.0f);
+    }
+}
+
+/// The spine curls into the turn and the head gets there first.
+void bendInto(nu::Pose& pose, const EnemyPoseState& s, const Enemy& e, std::span<const int> spine, std::span<const int> neck) {
+    const auto yaw = [&pose](std::span<const int> joints, float angle) {
+        for (const int j : joints) {
+            auto& r = pose[static_cast<size_t>(j)].rotation;
+            r = glm::angleAxis(angle / static_cast<float>(joints.size()), nu::Vec3{0.0f, 1.0f, 0.0f}) * r;
+        }
+    };
+    const float bend = s.playing == "turn" ? 0.0f : std::clamp(s.swing * 0.13f, -0.55f, 0.55f);
+    yaw(spine, bend);
+    yaw(neck, std::clamp(e.lookYaw * 0.8f - bend * 0.6f, -kLookMax, kLookMax));
+}
 
 void tint(std::span<nu::DrawItem> draws, const Enemy& e, const Tuning& tuning, float time) {
     const auto& feel = tuning.feel;
@@ -29,6 +66,12 @@ void tint(std::span<nu::DrawItem> draws, const Enemy& e, const Tuning& tuning, f
     nu::Vec4 rim{0.55f, 0.62f, 0.7f, hound ? 0.28f : 0.45f};
     nu::Vec3 glow{0.0f};
     float scale = 1.0f;
+    if (hound) {
+        rim = {0.62f, 0.34f, 0.28f, 0.16f}; // its red sinks into the arena's own: only a hint of an edge
+        if (!e.alive) {
+            scale = std::max(0.0f, 1.0f - e.deathTime / 0.9f); // the coals behind its eyes go out
+        }
+    }
     if (e.alive && e.windingUp) {
         if (hound) {
             const float windup = std::clamp(1.0f - e.windupTimer / std::max(arch.windupDuration, 0.001f), 0.0f, 1.0f);
@@ -92,6 +135,14 @@ void EnemyAnimator::load(nu::Renderer& renderer, const EnemyArchetypes& types) {
                                n.starts_with("clavicle") || n.starts_with("upperarm") || n.starts_with("lowerarm") ||
                                n.starts_with("hand_");
             c.hitMask.push_back(upper ? 1.0f : 0.0f);
+            if (i == static_cast<size_t>(EnemyType::Hellhound)) {
+                const int index = static_cast<int>(c.hitMask.size()) - 1;
+                if (n.starts_with("spine_") || n == "chest") {
+                    c.spine.push_back(index);
+                } else if (n.starts_with("neck_") || n == "head") {
+                    c.neck.push_back(index);
+                }
+            }
         }
         nu::Pose pose;
         std::vector<nu::Mat4> globals, palette;
@@ -150,7 +201,13 @@ void EnemyAnimator::update(float dt, std::span<const Enemy> enemies, const Tunin
         const auto& arch = tuning.enemies[type];
         state.yaw = e.yaw; // faceToward already smooths this, including the direction lock.
         const nu::Vec2 delta{e.position.x - state.lastPosition.x, e.position.z - state.lastPosition.z};
-        const float speed = !state.palette.empty() && dt > 0.0f ? glm::length(delta) / dt : 0.0f;
+        const bool hound = e.type == EnemyType::Hellhound;
+        float speed = !state.palette.empty() && dt > 0.0f ? glm::length(delta) / dt : 0.0f;
+        if (hound) {
+            const float climb = speed > 0.0f ? (e.position.y - state.lastPosition.y) / dt : 0.0f;
+            carryWeight(state, e, speed, climb, dt);
+            speed = state.pace;
+        }
         const bool retreat = e.ai == EnemyAiState::Engage &&
                              glm::dot(delta, nu::Vec2{std::sin(state.yaw), std::cos(state.yaw)}) < -0.2f * dt;
         state.lastPosition = e.position;
@@ -159,16 +216,27 @@ void EnemyAnimator::update(float dt, std::span<const Enemy> enemies, const Tunin
         feet.y -= (e.type == EnemyType::Imp ? 1.9f : 1.3f) * std::pow(rise, 1.5f) + state.sink * 0.95f;
         if (finishing != state.finishing) {
             state.finishing = finishing;
-            state.carry = state.pose;
-            state.carryLeft = state.pose.empty() ? 0.0f : kFinisherBlend;
             state.pin = nu::Vec3{0.0f};
         }
         state.root = glm::translate(nu::Mat4{1.0f}, state.pin) * placement(feet, state.yaw, e.type);
+        if (hound) {
+            const float flat = state.sink > 0.0f || !e.alive ? 0.35f : 1.0f; // a corpse already lies along the ground
+            state.root *= glm::rotate(nu::Mat4{1.0f}, -state.slope * flat, nu::Vec3{1.0f, 0.0f, 0.0f}) *
+                          glm::rotate(nu::Mat4{1.0f}, -state.lean, nu::Vec3{0.0f, 0.0f, 1.0f});
+        }
         const auto choice = enemyClipPhase(e, arch, speed, retreat, c.fall);
         const auto* clip = c.model->findAnimation(choice.name);
         if (!clip) {
             state.palette = c.idle;
             continue;
+        }
+        if (choice.name != state.playing) {
+            if (!state.pose.empty() && !(choice.loop && state.looping)) {
+                state.carryTime = state.carryLeft = blendSeconds(state.playing, choice.name);
+                state.carry = state.pose;
+            }
+            state.playing = choice.name;
+            state.looping = choice.loop;
         }
         if (choice.loop) {
             if (state.movement.clip() != clip) {
@@ -184,6 +252,14 @@ void EnemyAnimator::update(float dt, std::span<const Enemy> enemies, const Tunin
         } else {
             nu::sampleClip(skeleton, *clip, choice.phase * clip->duration, false, state.pose);
         }
+        if (hound) {
+            if (state.playing == "lunge" || (state.playing == "recover" && choice.phase < 0.5f && e.recoverTimer > 0.0f)) {
+                state.carryLeft = std::min(state.carryLeft, 0.03f); // growl, lunge and recover run on from pose to pose
+            }
+            if (e.alive) {
+                bendInto(state.pose, state, e, c.spine, c.neck);
+            }
+        }
         if (e.alive && e.hitFlashTimer > 0.0f && e.staggerTimer <= 0.0f && e.spitTimer <= 0.0f && !e.windingUp) {
             if (const auto* hit = c.model->findAnimation("hit")) {
                 const float t = std::clamp(1.0f - e.hitFlashTimer / std::max(feel.hitFlash, 0.001f), 0.0f, 1.0f);
@@ -193,7 +269,7 @@ void EnemyAnimator::update(float dt, std::span<const Enemy> enemies, const Tunin
         }
         if (state.carryLeft > 0.0f) {
             state.carryLeft = std::max(0.0f, state.carryLeft - dt);
-            nu::blendPoses(state.pose, state.carry, state.carryLeft / kFinisherBlend, state.pose);
+            nu::blendPoses(state.pose, state.carry, glm::smoothstep(0.0f, 1.0f, state.carryLeft / state.carryTime), state.pose);
         }
         nu::computeSkinPalette(skeleton, state.pose, state.globals, state.palette);
     }

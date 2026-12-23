@@ -8,6 +8,7 @@
 
 #include <array>
 #include <optional>
+#include <string_view>
 #include <vector>
 
 namespace nine {
@@ -22,12 +23,19 @@ struct EnemyPoseState {
     nu::Mat4 renderRoot{1.0f};
     nu::Vec3 lastPosition{0.0f};
     float yaw = 0.0f;
+    float pace = 0.0f;  ///< Hellhound: its speed, without the jolts of a shove.
+    float lean = 0.0f;  ///< Hellhound: radians into the bend (+ to its left)...
+    float slope = 0.0f; ///< ...nose up on a ramp...
+    float swing = 0.0f; ///< ...and its turn rate, eased, for the spine.
     float stridePhase = 0.0f;
     float sink = 0.0f;
     bool finishing = false;  ///< Playing `finished`.
     nu::Vec3 pin{0.0f};      ///< Shift that keeps its throat in his hand.
-    nu::Pose carry;          ///< The pose that `finished` cut into, or out of...
-    float carryLeft = 0.0f;  ///< ...and how long it still shows through, seconds.
+    std::string_view playing; ///< The clip on screen, and whether it loops.
+    bool looping = false;
+    nu::Pose carry;          ///< The pose that the last cut left behind...
+    float carryLeft = 0.0f;  ///< ...how long it still shows through, seconds...
+    float carryTime = 1.0f;  ///< ...of how many.
 };
 
 class EnemyAnimator {
@@ -55,6 +63,7 @@ private:
     struct Creature {
         std::optional<nu::ModelAsset> model;
         std::vector<float> hitMask;
+        std::vector<int> spine, neck; ///< Hellhound: what it bends into a turn, what it looks with.
         std::vector<nu::Mat4> idle;
         float fall = 0.0f;
     };

@@ -180,6 +180,7 @@ std::vector<TuningField> tuningFields(Tuning& t) {
             add(k + "lungeDuration", e.lungeDuration);
             add(k + "lungeRecover", e.lungeRecover);
             add(k + "biteRadius", e.biteRadius);
+            add(k + "turnRate", e.turnRate);
         }
     }
 

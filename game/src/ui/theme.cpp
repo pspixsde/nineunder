@@ -388,32 +388,6 @@ void softBlot(ImDrawList* dl, ImVec2 center, float radius, int seed, ImU32 color
     }
 }
 
-void softShade(ImDrawList* dl, ImVec2 center, ImVec2 radii, ImU32 color) {
-    constexpr int kRings = 8;
-    constexpr int kSides = 48;
-    const ImVec2 uv = ImGui::GetFontTexUvWhitePixel();
-    dl->PrimReserve(kRings * kSides * 6, (kRings + 1) * (kSides + 1));
-    const auto first = static_cast<ImDrawIdx>(dl->_VtxCurrentIdx);
-    for (int r = 0; r <= kRings; ++r) {
-        const float t = static_cast<float>(r) / static_cast<float>(kRings);
-        const float fade = 1.0f - t * t * (3.0f - 2.0f * t);
-        for (int i = 0; i <= kSides; ++i) {
-            const float a = static_cast<float>(i) / static_cast<float>(kSides) * 2.0f * kPi;
-            dl->PrimWriteVtx(ImVec2{center.x + std::cos(a) * radii.x * t, center.y + std::sin(a) * radii.y * t}, uv,
-                             withAlpha(color, fade));
-        }
-    }
-    for (int r = 0; r < kRings; ++r) {
-        for (int i = 0; i < kSides; ++i) {
-            const int a = first + r * (kSides + 1) + i;
-            const int b = a + kSides + 1;
-            for (const int v : {a, b, b + 1, a, b + 1, a + 1}) {
-                dl->PrimWriteIdx(static_cast<ImDrawIdx>(v));
-            }
-        }
-    }
-}
-
 void crackLines(ImDrawList* dl, ImVec2 min, ImVec2 max, int seed, int count, ImU32 color, float scale) {
     dl->PushClipRect(min, max, true);
     const float t = std::max(1.0f, 0.9f * scale);
@@ -487,44 +461,12 @@ void roughDiamond(ImDrawList* dl, ImVec2 center, float radius, int seed, ImU32 c
     }
 }
 
-void shardPoints(ImVector<ImVec2>& out, ImVec2 min, ImVec2 max, int seed) {
-    out.resize(0);
-    const float w = max.x - min.x;
-    const float h = max.y - min.y;
-    const ImVec2 base[4] = {min, {max.x, min.y}, max, {min.x, max.y}};
-    const float sx[4] = {1.0f, -1.0f, -1.0f, 1.0f};
-    const float sy[4] = {1.0f, 1.0f, -1.0f, -1.0f};
-    ImVec2 c[4];
-    for (int k = 0; k < 4; ++k) {
-        c[k] = ImVec2{base[k].x + sx[k] * w * (0.01f + 0.09f * hash01(k, seed + 1)),
-                      base[k].y + sy[k] * h * (0.01f + 0.09f * hash01(k, seed + 2))};
-    }
-    for (int k = 0; k < 4; ++k) {
-        if (hash01(k, seed + 3) < 0.45f) {
-            const float cs = std::min(w, h) * (0.08f + 0.1f * hash01(k, seed + 4));
-            const ImVec2 toPrev = sub(c[(k + 3) % 4], c[k]);
-            const ImVec2 toNext = sub(c[(k + 1) % 4], c[k]);
-            out.push_back(add(c[k], mul(toPrev, cs / std::max(1.0f, length(toPrev)))));
-            out.push_back(add(c[k], mul(toNext, cs / std::max(1.0f, length(toNext)))));
-        } else {
-            out.push_back(c[k]);
-        }
-    }
-}
-
 ImVec2 polygonCentroid(const ImVector<ImVec2>& points) {
     ImVec2 c{0.0f, 0.0f};
     for (const ImVec2& p : points) {
         c = add(c, p);
     }
     return points.Size > 0 ? mul(c, 1.0f / static_cast<float>(points.Size)) : c;
-}
-
-void scalePolygon(const ImVector<ImVec2>& in, ImVec2 center, float k, ImVector<ImVec2>& out) {
-    out.resize(0);
-    for (const ImVec2& p : in) {
-        out.push_back(add(center, mul(sub(p, center), k)));
-    }
 }
 
 void clipConvex(const ImVector<ImVec2>& in, ImVec2 planePoint, ImVec2 planeNormal, ImVector<ImVec2>& out) {
@@ -568,27 +510,6 @@ void imagePolygon(ImDrawList* dl, ImTextureRef tex, const ImVector<ImVec2>& poin
         dl->PrimWriteIdx(static_cast<ImDrawIdx>(base + 1 + static_cast<unsigned int>((i + 1) % n)));
     }
     dl->PopTexture();
-}
-
-void radialCooldown(ImDrawList* dl, const ImVector<ImVec2>& polygon, ImVec2 center, float pct, ImU32 color) {
-    pct = std::clamp(pct, 0.0f, 1.0f);
-    if (pct <= 0.0f || polygon.Size < 3) {
-        return;
-    }
-    static ImVector<ImVec2> a;
-    static ImVector<ImVec2> b;
-    // Remaining time is the clockwise wedge that ends at 12 o'clock; it shrinks as the cooldown runs.
-    const float end = -kPi * 0.5f + 2.0f * kPi;
-    float s = end - pct * 2.0f * kPi;
-    while (s < end - 1.0e-4f) {
-        const float e = std::min(end, s + kPi * 0.5f); // each wedge = intersection of two half-planes
-        clipConvex(polygon, center, ImVec2{-std::sin(s), std::cos(s)}, a);
-        clipConvex(a, center, ImVec2{std::sin(e), -std::cos(e)}, b);
-        if (b.Size >= 3) {
-            dl->AddConvexPolyFilled(b.Data, b.Size, color);
-        }
-        s = e;
-    }
 }
 
 void ornamentRule(ImDrawList* dl, ImVec2 center, float width, ImU32 color, float scale) {
@@ -680,121 +601,6 @@ void framedPanel(ImDrawList* dl, ImVec2 min, ImVec2 max, float scale, ImU32 acce
     const float midX = (min.x + max.x) * 0.5f;
     roughDiamond(dl, ImVec2{midX, min.y}, 4.5f * scale, seed + 80, accent);
     roughDiamond(dl, ImVec2{midX, max.y}, 4.5f * scale, seed + 81, accent);
-}
-
-void tornBar(ImDrawList* dl, ImVec2 min, ImVec2 max, float pct, float chipPct, ImU32 fillTop, ImU32 fillBottom,
-             ImU32 border, float scale, int seed, float drip) {
-    pct = std::clamp(pct, 0.0f, 1.0f);
-    chipPct = std::clamp(chipPct, pct, 1.0f);
-    const float w = max.x - min.x;
-    const float h = max.y - min.y;
-    const float pad = 2.5f * scale;
-    const ImVec2 fMin{min.x - pad, min.y - pad};
-    const ImVec2 fMax{max.x + pad, max.y + pad};
-    static ImVector<ImVec2> poly;
-
-    roughPanel(dl, fMin, fMax, seed, 0.9f * scale, scale, IM_COL32(8, 6, 7, 230), IM_COL32(16, 8, 8, 230));
-
-    // Torn vertical edge at x, top to bottom; teeth bite back toward `floorX`.
-    const auto tornEdge = [&](float x, float depth, int s, float floorX) {
-        constexpr int kTeeth = 5;
-        for (int i = 0; i <= kTeeth; ++i) {
-            const float y = min.y + h * static_cast<float>(i) / static_cast<float>(kTeeth);
-            const float bite = (i == 0 || i == kTeeth) ? 0.0f : depth * hash01(i, s);
-            poly.push_back(ImVec2{std::max(floorX, x - bite), y});
-        }
-    };
-
-    if (chipPct > pct) {
-        poly.resize(0);
-        const float x0 = min.x + w * pct;
-        const float x1 = min.x + w * chipPct;
-        poly.push_back(ImVec2{x0, min.y});
-        tornEdge(x1, h * 0.6f, seed + 7, x0);
-        poly.push_back(ImVec2{x0, max.y});
-        dl->AddConcavePolyFilled(poly.Data, poly.Size, IM_COL32(255, 226, 176, 210));
-    }
-    if (pct > 0.0f) {
-        const float fx = min.x + w * pct;
-        const float depth = std::min(h * 0.7f, fx - min.x);
-        const float step = 8.0f * scale;
-        // Fixed spacing from the left so the jitter does not shift as HP changes.
-        int stops = 0;
-        while (min.x + static_cast<float>(stops + 1) * step < fx - depth) {
-            ++stops;
-        }
-        poly.resize(0);
-        poly.push_back(ImVec2{min.x, min.y});
-        for (int i = 1; i <= stops; ++i) {
-            poly.push_back(ImVec2{min.x + static_cast<float>(i) * step,
-                                  min.y + 0.5f * scale * (hash01(i, seed + 11) * 2.0f - 1.0f)});
-        }
-        tornEdge(fx, depth, seed + 13, min.x);
-        for (int i = stops; i >= 1; --i) {
-            poly.push_back(ImVec2{min.x + static_cast<float>(i) * step,
-                                  max.y + 0.5f * scale * (hash01(i, seed + 12) * 2.0f - 1.0f)});
-        }
-        poly.push_back(ImVec2{min.x, max.y});
-        const int v0 = dl->VtxBuffer.Size;
-        dl->AddConcavePolyFilled(poly.Data, poly.Size, fillTop);
-        shadeVertical(dl, v0, dl->VtxBuffer.Size, min.y, max.y, fillTop, fillBottom);
-        const float glossEnd = fx - depth;
-        if (glossEnd > min.x + 2.0f) {
-            dl->AddRectFilled(ImVec2{min.x + 1.0f, min.y + 1.0f}, ImVec2{glossEnd, min.y + h * 0.36f},
-                              IM_COL32(255, 255, 255, 24));
-        }
-    }
-
-    // Blood running off the bar after a hit.
-    if (drip > 0.0f && drip < 1.0f) {
-        const float x0 = min.x + w * pct;
-        const float x1 = std::max(min.x + w * chipPct, x0 + h);
-        const float alpha = 1.0f - drip * drip;
-        for (int d = 0; d < 3; ++d) {
-            const float x = x0 + (x1 - x0) * hash01(d, seed + 21);
-            if (x > max.x) {
-                continue;
-            }
-            const float len = (4.0f + 12.0f * hash01(d, seed + 22)) * scale * drip;
-            const float thick = (1.4f + 1.2f * hash01(d, seed + 23)) * scale;
-            const ImU32 c = withAlpha(fillBottom, alpha);
-            dl->AddLine(ImVec2{x, max.y}, ImVec2{x, fMax.y + len}, c, thick);
-            dl->AddCircleFilled(ImVec2{x, fMax.y + len}, thick * 0.75f, c, 8);
-        }
-    }
-
-    const ImVec2 rect[4] = {fMin, {fMax.x, fMin.y}, fMax, {fMin.x, fMax.y}};
-    roughPolyline(dl, rect, 4, true, seed + 31, 0.8f * scale, 6.0f * scale, IM_COL32(0, 0, 0, 200),
-                  std::max(1.0f, scale) * 2.4f);
-    roughPolyline(dl, rect, 4, true, seed + 31, 0.8f * scale, 6.0f * scale, border, std::max(1.0f, scale));
-
-    // Thorned caps with nail heads.
-    const float cy = (min.y + max.y) * 0.5f;
-    for (int side = 0; side < 2; ++side) {
-        const float dir = side == 0 ? -1.0f : 1.0f;
-        const float ex = side == 0 ? fMin.x : fMax.x;
-        const float len = (h * 0.9f + 6.0f * scale) * (0.85f + 0.3f * hash01(side, seed + 41));
-        const ImVec2 tip{ex + dir * len, cy + (hash01(side, seed + 42) - 0.5f) * h * 0.4f};
-        const ImVec2 b0{ex - dir * 2.0f * scale, cy - h * 0.55f - pad};
-        const ImVec2 b1{ex - dir * 2.0f * scale, cy + h * 0.55f + pad};
-        const ImVec2 spike[3] = {side == 0 ? b1 : b0, tip, side == 0 ? b0 : b1}; // clockwise
-        dl->AddConvexPolyFilled(spike, 3, col::kPanel);
-        dl->AddPolyline(spike, 3, border, ImDrawFlags_Closed, std::max(1.0f, scale));
-
-        // A small thorn growing off the frame near the cap.
-        const float tx = ex - dir * (h * 0.6f + 6.0f * scale * hash01(side, seed + 43));
-        const bool up = hash01(side, seed + 44) < 0.5f;
-        const float ty = up ? fMin.y : fMax.y;
-        const float dy = up ? -1.0f : 1.0f;
-        dl->AddTriangleFilled(ImVec2{tx - 2.2f * scale, ty}, ImVec2{tx + dir * 3.0f * scale, ty + dy * 4.5f * scale},
-                              ImVec2{tx + 2.2f * scale, ty}, border);
-
-        const ImVec2 nail{ex, cy};
-        dl->AddCircleFilled(nail, h * 0.32f + scale, IM_COL32(30, 24, 22, 255), 12);
-        dl->AddCircle(nail, h * 0.32f + scale, border, 12, std::max(1.0f, scale));
-        dl->AddCircleFilled(ImVec2{nail.x - 0.6f * scale, nail.y - 0.6f * scale}, std::max(1.0f, h * 0.1f),
-                            withAlpha(col::kBone, 0.5f), 6);
-    }
 }
 
 void vignette(ImDrawList* dl, ImVec2 min, ImVec2 max, ImU32 color, float strength, float bandFraction) {

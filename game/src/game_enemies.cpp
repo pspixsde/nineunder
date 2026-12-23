@@ -108,12 +108,10 @@ void GameApp::onLevelUp(const ProgressionGain& gain) {
     sounds_.play(Sfx::LevelUp);
     levelToastTimer_ = kLevelToastSeconds;
     levelToastLevel_ = run_.level;
-    const char* key = actionKeyLabels_[static_cast<size_t>(Action::SkillTree)].c_str();
     if (gain.pureNox > 0) {
-        std::snprintf(levelToastSub_, sizeof(levelToastSub_), "+%d NOX  \xC2\xB7  +%d PURE NOX  \xC2\xB7  %s TO SPEND",
-                      gain.nox, gain.pureNox, key);
+        std::snprintf(levelToastSub_, sizeof(levelToastSub_), "+%d Nox  \xC2\xB7  +%d Pure Nox", gain.nox, gain.pureNox);
     } else {
-        std::snprintf(levelToastSub_, sizeof(levelToastSub_), "+%d NOX  \xC2\xB7  %s TO SPEND", gain.nox, key);
+        std::snprintf(levelToastSub_, sizeof(levelToastSub_), "+%d Nox", gain.nox);
     }
 
     // Embers burst off him and drift up.

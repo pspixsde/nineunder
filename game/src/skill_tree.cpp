@@ -248,6 +248,26 @@ SkillUnlock checkSkillUnlock(const SkillTree& tree, int node, const RunState& ru
     return run.nox >= economy.minorSkillCost ? SkillUnlock::Ok : SkillUnlock::NoNox;
 }
 
+SkillCallInfo skillCall(const SkillTree& tree, const RunState& run, const EconomyTuning& economy) {
+    SkillCallInfo info;
+    bool majorOpen = false;
+    bool majorLeft = false;
+    for (size_t i = 0; i < tree.nodes.size(); ++i) {
+        const SkillUnlock state = checkSkillUnlock(tree, static_cast<int>(i), run, economy);
+        const bool major = tree.nodes[i].kind == SkillNodeKind::Major;
+        info.inReach += state == SkillUnlock::Ok ? 1 : 0;
+        majorOpen = majorOpen || (major && state == SkillUnlock::Ok);
+        majorLeft = majorLeft || (major && state != SkillUnlock::Owned);
+    }
+    const bool pureHeld = majorLeft && run.pureNox >= economy.majorSkillCost;
+    if (majorOpen) {
+        info.call = SkillCall::PureReady;
+    } else if (info.inReach > 0) {
+        info.call = pureHeld ? SkillCall::PurePath : SkillCall::Nox;
+    }
+    return info;
+}
+
 SkillUnlock unlockSkill(const SkillTree& tree, int node, RunState& run, const EconomyTuning& economy) {
     const SkillUnlock check = checkSkillUnlock(tree, node, run, economy);
     if (check != SkillUnlock::Ok) {

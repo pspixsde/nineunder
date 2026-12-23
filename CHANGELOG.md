@@ -9,6 +9,24 @@ changes by theme. They have no separate builds or release dates.
 
 ## [Unreleased]
 
+### Added
+
+- **The HUD tells you when you can power up.** When a skill can be bought, violet soul fire catches on the level
+  medallion and the skill tree key lights up under it. New Nox flies from Scoriath to the counter. The call opens on a
+  level-up and again when the fight goes quiet, and stays small in between.
+- **Pure Nox makes a bigger scene.** Gold fire, turning rays and sparks, for as long as a major power can be claimed.
+
+### Fixed
+
+- Holding Pure Nox with no path to a major power yet showed no gold cue at all. It now says so and points to the way there.
+
+### Changed
+
+- **New HUD.** Health is melt in a cracked basalt frame, the clip is glowing slag, abilities sit in stone medallions that
+  go cold and heat up again, and the level stands in a medallion with XP running round it. Everything stays in its corner.
+- **New ability icons**, rendered from Scoriath's own model in the poses of the four abilities.
+- The arena's title is smaller, sits at the top edge and no longer lies on a dark patch. Waves show one ember per enemy.
+
 ## [0.20.1] — 2026-12-23 — "Housekeeping"
 
 ### Fixed

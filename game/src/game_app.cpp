@@ -61,7 +61,7 @@ void GameApp::onInit() {
     enemyAnim_.load(renderer(), tuning_.enemies);
     setupHotReload();
     motes_.init({-39.0f, -2.0f, -34.0f}, {39.0f, 12.0f, 43.0f}, 320);
-    loadAbilityIcons();
+    loadUiArt();
     camera().setFovY(kCameraFov);
     camera().setDistance(kCameraDistance);
     camera().setPivot(kPlayerShoulderAboveCenter + 0.25f, kCameraShoulder, 0.15f);
@@ -253,7 +253,7 @@ void GameApp::onInit() {
 
 void GameApp::onShutdown() {
     audio().stopAllLoops();
-    destroyAbilityIcons();
+    destroyUiArt();
     enemyAnim_.destroy(renderer());
     playerAnim_.destroy(renderer());
     for (std::optional<nu::ModelAsset>& model : envModels_) {
@@ -609,27 +609,27 @@ void GameApp::setupHotReload() {
     });
 }
 
-void GameApp::loadAbilityIcons() {
-    destroyAbilityIcons();
-    const char* files[4] = {"ui/icons/icon_1.png", "ui/icons/icon_2.png", "ui/icons/icon_3.png",
-                            "ui/icons/icon_ulti.png"};
-    for (int i = 0; i < 4; ++i) {
-        const auto path = nu::Paths::resolveData(files[i]);
+void GameApp::loadUiArt() {
+    destroyUiArt();
+    ui::HudArt art{};
+    for (size_t i = 0; i < uiArt_.size(); ++i) {
+        const auto path = nu::Paths::resolveData(ui::artFile(static_cast<ui::Art>(i)));
         auto cpu = nu::loadTextureCpu(path);
         if (!cpu) {
-            NU_GAME_INFO("Missing ability icon {}", path.string());
+            NU_GAME_INFO("Missing HUD image {}", path.string());
             continue;
         }
         // UNORM, not sRGB: ImGui draws straight to the UNORM swapchain without re-encoding, so an
-        // sRGB view would linearize the icon and show it gamma-darkened.
-        abilityIcons_[static_cast<size_t>(i)].image = nu::uploadTexture(renderer().device(), *cpu, false);
-        abilityIcons_[static_cast<size_t>(i)].descriptor = ImGui_ImplVulkan_AddTexture(
-            abilityIcons_[static_cast<size_t>(i)].image.view, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+        // sRGB view would linearize the image and show it gamma-darkened.
+        uiArt_[i].image = nu::uploadTexture(renderer().device(), *cpu, false);
+        uiArt_[i].descriptor = ImGui_ImplVulkan_AddTexture(uiArt_[i].image.view, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+        art[i] = texRef(uiArt_[i].descriptor);
     }
+    hud_.setArt(art);
 }
 
-void GameApp::destroyAbilityIcons() {
-    for (UiIcon& icon : abilityIcons_) {
+void GameApp::destroyUiArt() {
+    for (UiIcon& icon : uiArt_) {
         if (icon.descriptor) {
             ImGui_ImplVulkan_RemoveTexture(icon.descriptor);
             icon.descriptor = VK_NULL_HANDLE;

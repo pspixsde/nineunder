@@ -11,6 +11,7 @@ lists the source and output folders.
 | Rebuild Scoriath, the Imp or the Hellhound | [Character scripts and isolated export check](CHARACTERS.md). Start from the saved sculpts. |
 | Move props, change waves or edit terrain | [Level editor and scale](LEVELS.md). The map is `assets/maps/arena_i.json`. |
 | Change the Arena I art kit | [Environment rebuild](#environment-rebuild) below |
+| Change ability icons or HUD art | [HUD art rebuild](#hud-art-rebuild) below |
 | Rebuild or mix sounds | [Audio](AUDIO.md) |
 | Prepare new visual references | [Reference prompts](PROMPTS.md) |
 | Validate an individual imported prop | [Optional content CLI](../tools/content/README.md) |
@@ -29,6 +30,20 @@ python assets/source/env/textures.py
 Pass only the groups you changed after `--`. The scripts write `assets/textures/env/` and
 `assets/models/env/arena_*.glb`. Keep piece names in sync with `game/src/env_art.cpp`
 and `game/src/prop_shapes.cpp`. Check collision and walkability after geometry changes.
+
+## HUD art rebuild
+
+The ability icons are Scoriath's shipped model, posed with his own clips, so re-render them when his look changes.
+Blender 4.2 renders the layers, then Python (NumPy, Pillow) adds fire and writes `assets/ui/icons/` and `assets/ui/hud/`.
+
+```powershell
+& $env:NU_BLENDER -b --factory-startup --python-exit-code 1 -P assets/source/ui/render_icons.py -- build/ui_layers
+& $env:NU_BLENDER -b --factory-startup --python-exit-code 1 -P assets/source/ui/render_frames.py -- build/ui_layers
+python assets/source/ui/compose.py build/ui_layers
+```
+
+Each script takes names after the folder to rebuild only those. File names and order match `ui::Art` in
+`game/include/ui/hud.hpp`; `hud.cpp` relies on the frames' slot sizes, noted next to each frame in `render_frames.py`.
 
 ## Before committing
 

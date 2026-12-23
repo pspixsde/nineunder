@@ -105,6 +105,19 @@ enum class SkillUnlock : uint8_t {
 /// Can `node` be bought now?
 [[nodiscard]] SkillUnlock checkSkillUnlock(const SkillTree& tree, int node, const RunState& run,
                                            const EconomyTuning& economy);
+
+/// What the HUD tells the player about unspent Nox, weakest first.
+enum class SkillCall : uint8_t {
+    None,
+    Nox,      ///< A minor can be bought now.
+    PurePath, ///< Pure Nox is held for a major, but no path leads to one yet: a minor bought now opens it.
+    PureReady ///< A major can be bought now.
+};
+struct SkillCallInfo {
+    SkillCall call = SkillCall::None;
+    int inReach = 0; ///< Nodes that can be bought now.
+};
+[[nodiscard]] SkillCallInfo skillCall(const SkillTree& tree, const RunState& run, const EconomyTuning& economy);
 /// Buys `node` if checkSkillUnlock is Ok (pays and marks it owned).
 SkillUnlock unlockSkill(const SkillTree& tree, int node, RunState& run, const EconomyTuning& economy);
 

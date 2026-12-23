@@ -75,8 +75,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   Long Stride now adds about 1.5 m.
 - **The ultimate (Space) is an eruption.** He folds shut while fire is drawn into him, then flings his claws over his
   horns and bursts: jets of fire, sparks and stone in every direction, a ring of fire along the ground, and the
-  ground round him breaks up. While it lasts he boils: melt runs over his plates, flames break out all over him and
-  his footprints burn. The eruption itself does no damage. It comes 0.5 s after the key, he stands rooted for 1.15 s
+  ground round him breaks up. While it lasts he boils: melt runs over his plates, tall flames stand on the cracks of
+  his body, close to him and clear of the crosshair, and his footprints burn. The eruption itself does no damage. It comes 0.5 s after the key, he stands rooted for 1.15 s
   and cannot be hurt meanwhile; a dash breaks him free. The 10 s now count from the eruption.
 - **The ink fall is ink.** One heavy black sheet that sags, tears and folds, instead of straight pale lines. It
   roars louder the closer you come, the light and colour drain out of the air around it, and ink creeps toward you
@@ -87,6 +87,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **The vale was never there.** Walk out through the open gate, and the green view and its light in the windows
   come apart behind you.
 - **Fire burns out behind "You fell".** Sparks, flames and glowing ground no longer hang still in the air when he dies.
+- **The barrier (E) is new from the ground up.** His forearms clash, and a thin shell of molten glass burns up round him
+  from the ground, with broken plates of crust in its skin. It is clear in the middle, so you still see what you aim
+  at. A blow lights up the spot and sends a ripple through the cracks, and the shell glows more the less it can still take.
+  When the time is up it burns away from the crown down, in glowing edges and embers. When it is broken, it bursts: the
+  plates come apart and splinters fly. With Barrier Nova a wave of fire rolls out over the ground. Size, duration and
+  protection are unchanged.
 - **Lava Wave (Q) tears the ground open.** Scoriath rears up, drives both claws into the ground and rips it apart
   with a roar. The wave is a wall of molten rock with fire on it; slabs of ground heave up along its path, chunks
   fly, and the path glows for about 3 s. The camera shakes and the sound is deeper and longer. Shaking never moves
@@ -102,9 +108,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   hips. He claws a hold, heaves, buckles, digs his toes in and heaves again, rests on one knee, and stands up into
   his hunch. His claws and feet stay where he plants them. He dies into the same sprawl. The cut to play no longer
   snaps his cloth and fire.
-- **His fire burns like fire.** Flames are sheets of burning gas that come off his rock, lie back in the wind when
-  he runs, tear apart and go out. Embers are fine sparks that swirl, flicker and cool from yellow to dull red. The
-  dash and his fireballs trail the same flames instead of round dots, and impacts throw thin sparks.
+- **He smoulders, he doesn't burn.** Scoriath is no longer wrapped in flames. His cracks glow, and now and then one of
+  them flares up for a moment, throws a few embers and goes dark again. The flames grow out of the cracks themselves
+  and lie back in the wind when he runs. The ultimate is when he burns.
+- **His fire burns like fire.** Embers are fine sparks that swirl, flicker and cool from yellow to dull red. The
+  dash and his fireballs trail torn flames instead of round dots, and impacts throw thin sparks.
 - **Pyroclasm's last shot explodes.** It bursts into a ball of fire where it lands. Before, there was only a
   flash and a few thin embers. Damage and radius are unchanged.
 - **Scoriath's head is solid.** A closed dragon skull with clean ram horns; the floating bits and hanging strings

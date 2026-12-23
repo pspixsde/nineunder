@@ -152,6 +152,25 @@ None open. Answered 2026-12-14:
 
 ## Session log
 
+### 2026-12-23 — Scoriath smoulders, a new barrier (branch `fix/scoriath-fire`, not released)
+
+- **Your notes:** he looked like a walking campfire, which also took the punch out of the ultimate; the ultimate's flames stood in
+  front of the crosshair; the barrier needed a do-over. What changed: `CHANGELOG.md`, *Unreleased*. How: `docs/CHARACTERS.md`,
+  *Surface*, and `docs/ARCHITECTURE.md`, `body_fire.cpp` and `barrier_fx.cpp`. The ultimate's activation is as it was.
+- **The camera has not moved.** The barrier is clear round the crosshair: with it up, the picture there changes by about 0.5 of 255.
+  Looked at from a steep, a normal and a flat angle.
+- **Also fixed:** the barrier used to stay up over his body if he died inside it.
+- **Checked by the agent** (scripted runs and still frames, not hands-on play): all tests pass, `dev` and `release` build, no Vulkan messages.
+  The barrier going up, struck, running out, broken, with Barrier Nova, from the front, with the camera pushed close, during a run, a dash,
+  a finisher, the ultimate and a death. His body fire at rest, running, firing, in Q, a reload, the ultimate and the intro.
+- **Frame time:** only partly known, because ComfyUI kept the graphics card busy. In the same `release` build the barrier adds about
+  0.6 ms to the transparent draws and the ultimate's flames almost nothing. Not compared with `main`.
+- **Not yet checked by hand**
+  - All of it in motion: whether the flares come often enough, and how the barrier's rise and burn-away feel at full speed.
+  - Aiming at a crowd through the barrier and during the ultimate.
+  - Whether the old barrier sounds still fit the new look.
+  - A frame time comparison with `main` on a quiet PC.
+
 ### 2026-12-23 — Everything on one branch (toward `v0.16.0`, not released)
 
 - `phase/v0.16.0`, `fix/scoriath-abilities`, `fix/imp-finisher` and `chore/lore` are merged into `main`. The entries below still apply.

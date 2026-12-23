@@ -716,6 +716,7 @@ nu::Vec3 GameApp::playerFlatMoveDir() {
 void GameApp::enterMainMenu() {
     closeSkillTree();
     screen_ = AppScreen::MainMenu;
+    encounter_.valeLeft = 1.0f; // the menu never gives it away
     gameplayActive_ = false;
     freeCameraMode_ = false;
     camera().setMode(nu::CameraMode::ThirdPerson);

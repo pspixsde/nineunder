@@ -152,6 +152,22 @@ None open. Answered 2026-12-14:
 
 ## Session log
 
+### 2026-12-23 — The gate's two cutscenes and Sun-Glint Vale (branch `fix/gate-cutscene`, not released)
+
+- **Your request (#23, ahead of `v0.17.0`):** a short cutscene when the gate opens; the vale behind it as a believable place, also
+  through the windows and the bars; a second one as he walks out and it dissolves. What changed: `CHANGELOG.md`, *Unreleased*.
+  How: `docs/LEVELS.md` → *Sun-Glint Vale*. No hints about where the gate is.
+- **Added without being asked:** the title "Sun-Glint Vale" as he steps out, Vareth's line under "The gate opens", a walk
+  clip for him, and two synthesized sounds. The arena's music now stops at the vale.
+- **Checked by the agent** (scripted runs and still frames, not hands-on play): `dev` and `release` build, all tests; both
+  cutscenes from start to end and skipped, also entering backwards or at an angle; the exit still finishes the arena; menu,
+  map editor, closed gate. No Vulkan or error messages. `release` at 2560x1600: spawn 6.3 ms with the vale, 6.8 without;
+  the vale cutscene 6–9 ms, 12–14 while it dissolves, slowest frame 18.
+- **Not yet checked by hand**
+  - The sounds: nobody has listened to them. Their loudness was only measured against the other files.
+  - A full run with real fights up to the gate; the scene was started with the last enemies removed.
+  - Whether 18 s feels right the third time, and whether the skip key is noticed.
+
 ### 2026-12-23 — Everything on one branch (toward `v0.16.0`, not released)
 
 - `phase/v0.16.0`, `fix/scoriath-abilities`, `fix/imp-finisher` and `chore/lore` are merged into `main`. The entries below still apply.

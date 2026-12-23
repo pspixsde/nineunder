@@ -110,12 +110,8 @@ def create_manifest(
         category=category,
         status="concept",
         height_m=height_m,
-        concept={
-            "prompt": prompt,
-            # Desktop-ready SD1.5 workflow (see tools/content/comfyui/workflows/)
-            "workflow": "concept_prop_desktop_v1" if cat_root == "prop" else "concept_character_v1",
-        },
-        generate={"backend": "triposg", "selected": "raw/selected.glb"},
+        concept={"prompt": prompt},
+        generate={"selected": "raw/selected.glb"},
         export={
             "lods": [1.0, 0.5, 0.25],
             "collision": "box" if cat_root == "prop" else "capsule",

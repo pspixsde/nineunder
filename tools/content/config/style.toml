@@ -31,9 +31,3 @@ prompt_template = """
 prompt_template = """
 {subject}, modular environment piece, orthographic three-quarter, {positive_suffix}
 """
-
-[backends]
-default_shape = "triposg"
-blockout_shape = "triposr"
-# hunyuan3d_mini only where Community licence allows (NOT EU/UK/KR)
-optional_shape = "hunyuan3d_mini"

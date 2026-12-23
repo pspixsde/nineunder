@@ -3,6 +3,16 @@
 Custom C++20 / Vulkan 1.3 engine and game. Windows, MSVC. Third-person action-roguelite.
 The owner playtests and decides; the agent plans, builds, documents and versions.
 
+## ComfyUI is outside the pipeline
+
+This applies to every model, agent and subagent working anywhere in Nine Under.
+Do not open, launch, install, configure, probe or use ComfyUI or its API, directly
+or through scripts, plugins or other agents. Do not suggest it as a fallback.
+Only proceed if Emil explicitly names ComfyUI and requests or approves its use
+for the current task. Approval never carries over. A request to create a model,
+character, enemy, boss or other asset is not permission. Historical notes and
+asset credits are not instructions.
+
 ## Read only what the task needs
 
 This file is enough to start. Open a doc only when its row matches, and only the section you need

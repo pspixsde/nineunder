@@ -12,7 +12,6 @@ Environment:
 | Variable | Default | Meaning |
 |----------|---------|---------|
 | `NU_BLENDER` | `blender` on PATH | Path to Blender LTS 4.2 |
-| `NU_COMFYUI_URL` | `http://127.0.0.1:8188` | Legacy generation commands only |
 | `NU_GLTF_VALIDATOR` | `gltf_validator` on PATH | Khronos validator CLI |
 | `NU_REPO_ROOT` | auto (two levels up) | Nine Under repo root |
 

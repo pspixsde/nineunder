@@ -8,9 +8,8 @@ from rich.console import Console
 from rich.table import Table
 
 from nu_content import __version__
-from nu_content.backends.base import list_backends
 from nu_content.blender_runner import run_blender_script
-from nu_content.generate import import_glb, run_concept, run_generate
+from nu_content.generate import import_glb
 from nu_content.manifest import AssetManifest, create_manifest, iter_manifests, set_status
 from nu_content.naming import validate_id
 from nu_content.paths import models_dir, models_export_path
@@ -37,7 +36,7 @@ def main() -> None:
 @click.argument("asset_id")
 @click.option("--category", "-c", required=True, help="e.g. prop, character.humanoid, enemy, environment")
 @click.option("--height", default=1.0, show_default=True, help="Target height in metres")
-@click.option("--prompt", default="", help="Seed prompt for concept generation")
+@click.option("--prompt", default="", help="Concept prompt to record in the manifest")
 def cmd_new(asset_id: str, category: str, height: float, prompt: str) -> None:
     """Create a new asset folder + asset.toml."""
     errs = validate_id(asset_id, category)
@@ -94,48 +93,6 @@ def cmd_set_status(asset_id: str, status: str) -> None:
     m = _load(asset_id)
     set_status(m, status)
     console.print(f"[green]{m.id}[/] → {status}")
-
-
-@main.command("concept")
-@click.argument("asset_id")
-@click.option("--seed", type=int, default=None)
-def cmd_concept(asset_id: str, seed: int | None) -> None:
-    """Generate concept images via ComfyUI."""
-    m = _load(asset_id)
-    try:
-        path = run_concept(m, seed=seed)
-    except Exception as e:
-        raise click.ClickException(str(e)) from e
-    console.print(f"[green]Concept[/] {path}")
-
-
-@main.command("generate")
-@click.argument("asset_id")
-@click.option("--backend", default="triposg", show_default=True)
-@click.option("--candidates", default=1, show_default=True)
-@click.option("--seed", type=int, default=None)
-@click.option("--force", is_flag=True)
-def cmd_generate(asset_id: str, backend: str, candidates: int, seed: int | None, force: bool) -> None:
-    """Image-to-3D via ComfyUI backends."""
-    m = _load(asset_id)
-    try:
-        paths = run_generate(m, backend_id=backend, candidates=candidates, seed=seed, force=force)
-    except Exception as e:
-        raise click.ClickException(str(e)) from e
-    console.print(f"[green]Generated[/] {len(paths)} candidate(s)")
-
-
-@main.command("backends")
-def cmd_backends() -> None:
-    table = Table(title="Shape backends")
-    table.add_column("ID")
-    table.add_column("VRAM")
-    table.add_column("Licence")
-    table.add_column("EU/UK/KR OK")
-    table.add_column("Notes")
-    for b in list_backends():
-        table.add_row(b.id, f"{b.vram_gb:g} GB", b.licence, "yes" if b.eu_ok else "NO", b.notes)
-    console.print(table)
 
 
 @main.command("process")
@@ -260,7 +217,7 @@ def cmd_report(out: Path | None) -> None:
 @click.option("--category", "-c", default="prop")
 @click.option("--size", default=1.0, help="Cube half-extent / size in metres")
 def cmd_make_primitive(asset_id: str, category: str, size: float) -> None:
-    """Create a minimal textured cube GLB (no Blender/ComfyUI) for pipeline smoke tests."""
+    """Create a minimal textured cube GLB (no Blender) for pipeline smoke tests."""
     from nu_content.make_primitive import write_textured_cube_glb
 
     errs = validate_id(asset_id, category)

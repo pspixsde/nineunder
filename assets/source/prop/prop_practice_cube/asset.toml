@@ -5,7 +5,6 @@ height_m = 1.0
 
 [concept]
 prompt = ""
-workflow = "concept_prop_v1"
 
 [generate]
 backend = "primitive"

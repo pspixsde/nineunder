@@ -4,6 +4,14 @@ Non-mechanical world and character notes. Game mechanics live in code and `CHANG
 
 ---
 
+## Theme
+
+**Given enough time, everyone changes and everything changes. Nothing is eternal.** The game does not preach a moral, but every part of it touches this to some degree: souls that outlast the aura and become Imps, Wardens whose binding wore away, and Scoriath, whom centuries of duty drove mad.
+
+---
+
+
+
 ## Setting
 
 The world resembles **medieval times** in broad strokes, but sits on its **own map** with its own geography and history.
@@ -34,13 +42,14 @@ The world resembles **medieval times** in broad strokes, but sits on its **own m
 
 When **mortals** arrive there, they are **bound to torture** until their punishment is complete. There is **no eternal heaven** and no higher afterlife waiting at the end: a soul that has finished its punishment simply **ceases to exist**. Until then, the Dread Pit sustains the souls of the arrived so that torture may continue.
 
-The Pit has **many dwellers** and is said to contain **nine circles** (structure and geography to be expanded later).
+The Pit has **many dwellers** and is said to contain **nine circles** (geography to be expanded later). It is **not built like a house with levels**: most arenas are not physically below, above or in any direction from one another.
 
 It is **not built around any single religion**, and it is **not a well-oiled machine**. Nobody audits the arenas, and nobody checks whether they do their work.
 
 **The council** — The Pit is run by **demon-like beings** who were never human and never made by anyone. They were simply **born there**, the way humans are born in the living world. They are its rulers and torturers, the ones in control. Not all of them are equal:
 
-- **The rulers** stand at the top. The Crafter of Arena VII is one of them, and so is the main boss of the last arena.
+- **The rulers** stand at the top, each over an arena. The Crafter of Arena VII is one of them, and so is the main boss of the last arena.
+- **The overseers** *(working name)* are the **middle rank**. They supervise an arena under its ruler, with a little political power and **some control over what happens there**. They still **cannot leave** it. **Scoriath** was one of them.
 - **The Wardens** are the **lesser** kind, closer to policemen. They hold **no political power**, make no decisions, cannot change the arenas and **cannot leave** the arena they are posted to.
 
 *(Parked on purpose: where they, or the Pit itself, came from.)*
@@ -53,7 +62,22 @@ When a mortal dies, the soul is left **lost and without direction**. Souls drift
 
 **The Ferryman** has one duty: to guide them and deliver them to **Arena I**, the entrance to the Dread Pit. He carries them across **Inkin**, and nobody else crosses it. A soul he fails to deliver stays adrift, and most likely **vanishes into the abyss** altogether. Nobody in the Pit knows what he is, and nobody has seen him leave the boat.
 
-**The sorting** — Once a soul is inside Arena I, moving on takes no effort. A pressure that belongs to the Dread Pit itself, something like a **divine aura or a binding spell**, takes hold of it and weighs the **nature and gravity of its sins**. It then draws the soul **upward, downward or through the gates**, into the arena where it must endure its punishment.
+**The sorting** — Once a soul is inside Arena I, moving on takes no effort. A pressure that belongs to the Dread Pit itself, something like a **divine aura or a binding spell**, takes hold of it and weighs the **nature and gravity of its sins**. It then draws the soul away, **upward, downward or through the gates** as it seems from Arena I, into the arena where it must endure its punishment.
+
+### Death and Nox
+
+**Death in the Pit is final.** A being that dies there is gone for good, and that includes Scoriath. *(A new run is a new telling of the story from its start. Dying and starting over is not part of the lore.)*
+
+**Nox** is **life energy**. When a being dies in the Pit **before its time**, it has not finished its punishment or not done what it was meant to do. The being is gone, but **energy never simply goes away**, and Scoriath collects what is left of it. **Pure Nox** comes from the **pure**, those born with magic (see *Setting*). *(In the game, Nox comes from levelling up; the two need not match.)*
+
+### Between the arenas
+
+Nobody in the Pit can roam from arena to arena as they please. Two things stand in the way:
+
+- **The obstacles.** Every passage has one, and it demands something of whoever wants to cross. Many beings are simply **not powerful enough**. The **gate** of Arena I is one such barrier, and the **ink fall** behind it is another: an ordinary mortal would die in it. Others may ask for something **ritual or spiritual** instead.
+- **The inhabitants.** An outsider who does get in will most likely be **attacked** by whatever lives there.
+
+Scoriath gets through by a mix of his own growing power and **Vareth's manipulation**. *(Open on purpose: each passage is defined together with its arena.)*
 
 ### The Nine Arenas (draft)
 
@@ -81,8 +105,6 @@ One side of the platform forms a distinct shore against the river **Inkin** (als
 
 On the **opposite side** of the floating arena lies **Sun-Glint Vale**. It is a green, beautiful valley with fresh grass and a bright sky — separated from the main arena by a thick, layered wall of cobblestone, brick, and something that resembles bone. Small openings in the wall are barred like windows; through them the vale seems as distant as a dream, yet enough of its beauty shows through. In the middle of the wall stands a great closed **gate** that no one can walk through. It is built to keep **every inmate of Arena I sealed inside**, and it is far too strong to smash. The far end of the valley is not visible; it is the closest thing to heaven that residents of the Pit can ever see.
 
-Rumors and half-seen visions suggest **unbaptized infants drifting overhead** (TBD: whether this is literal, symbolic, or both).
-
 **Environmental hazards** — The arena is dotted with pools and cracked structures containing stagnant ink fed from the river. Because these pools are disconnected from the main current, their potency is diluted, but they remain highly hazardous. Mere contact with this sluggish, dark fluid saps a being's strength, slows movement, and infuses the mind with acute, unnatural dread. The effect lingers briefly even after one steps free.
 
 This is the game’s **start location**: relatively small, suited to onboarding and early orientation (tutorial and preparation beats TBD).
@@ -101,13 +123,21 @@ In gameplay terms, this wind manifests as a roaming hazard: a literal moving for
 
 Visual tone: mostly dark, with muted palettes and sickly organic textures — brown-white brain-like mass, rot, and damp flesh.
 
-#### 4. Arena IV — (name TBD)
+**Who is here** — People who **destroyed themselves or others over a single obsession**: a lover, a rival, an idea.
 
-Scoriath's old arena, and the one that banished him. Its **ruler** (name TBD) judged him too destructive for the arena to function, and had him cast into Inkin to die. Arena IV is where his revenge is aimed. *(Atmosphere, rules and the ruler: to expand.)*
+*(Parked: the arena's own enemy, a **nest** and the **swarmers** that come out of it.)*
 
-#### 7. Arena VII — (name TBD)
+#### 3. Arena III — Gluttony
 
-Deep within the Dread Pit. Somewhere in it is the **nightmarish laboratory** of **the Crafter**, who builds the Pit's abominations there (see *Bosses*). The Hellhounds come from here. *(Atmosphere, sin and rules: to expand.)*
+*(To expand.)*
+
+#### 4. Arena IV — Wrath
+
+Scoriath's old arena, and the one that cast him out. The torture here is done by **servants**; overseers like Scoriath watch over it, and its ruler, **Vaelor**, stands above them all (see *Bosses*). Arena IV is where Scoriath meets him again. *(Name, atmosphere, rules and the servants: to expand.)*
+
+#### 7. Arena VII — Violence
+
+Deep within the Dread Pit. Somewhere in it is the **nightmarish laboratory** of **the Crafter**, who builds the Pit's abominations there (see *Bosses*). The Hellhounds come from here. *(Name, atmosphere and rules: to expand.)*
 
 ---
 
@@ -141,19 +171,23 @@ He **collapsed** over their bodies and **died**.
 
 **From here, the game begins.**
 
+*(Unknown, at least for now: where the black boar came from.)*
+
 ### Scoriath — the Exile of the Fourth
 
-**Summary** — Scoriath was **never human**. He was a **high-ranking member of Arena IV**, until his **madness** and his **uncontrollable drive to destroy** began to break the arena's own workings. Its ruler banished him, and not to some lesser arena: into **Inkin itself**, to die there, **weakened, trapped and in pain**. Over **centuries** he **melted and tore himself apart** to get out. He finally woke on the **shore of Arena I** with only a **fraction** of his old power. Not for long.
+**Summary** — Scoriath was **never human**. He was one of the Pit's own, an **overseer of Arena IV**: the middle rank of the council (see *The council*), under the arena's ruler. He did his duty for **centuries**, and the years drove him **mad with wrath**, until he began to step **out of line**. The ruler, **Vaelor**, his own master, banished him, and not to some lesser arena: into **Inkin itself**, to die there, **weakened, trapped and in pain**. Over **centuries** he **melted and tore himself apart** to get out. He finally woke on the **shore of Arena I** with only a **fraction** of his old power. Not for long.
 
 **Backstory**
 
-In **Arena IV** Scoriath stood near the top. What he was there (keeper, torturer, general) is for the arena's own chapter to tell. What the Pit remembers is that he was **too much**: he did not torment the damned so much as **unmake** them, and everything around them. Walls, wardens and the arena's own order went down with them. A place built to keep suffering going **cannot afford** a thing that ends it.
+In **Arena IV**, the arena of **wrath**, Scoriath stood **in the middle**: well above the Wardens, below the ruler. He was **born to supervise**. He did not torture anyone himself; servants did that. He sat over them like a **lesser king on a throne**, kept the order, protected the arena and saw to it that everything went as it should. He was no idler like the Wardens of Arena I. He did what he was there for. But he was never the arena's master, and he could not leave it.
 
-So the **ruler of Arena IV** chose his punishment with care. Sending a soul *onward* through the Pit is easy. Every fresh soul that crosses **Inkin** is drawn from Arena I to wherever its sin belongs; the Pit itself sees to that. **The river is the only real obstacle.** So the ruler put Scoriath **in the river**: not across it, not under it, but adrift in it, left to die. Inkin drains all strength and fills the mind with dread. An ordinary mortal caught in it could not move a single muscle, only suffer. A lesser being would have dissolved. Scoriath **floated**: **weakened**, **trapped**, **in pain**, unable to reach either bank.
+What broke him was **time**. A creature of wrath in an arena of wrath, he watched over torment for **centuries** and grew **angrier and angrier**, and the anger made him **stronger and stronger**. He found no rest in it. He began to **defy** orders, to take a step too far, to fall out of line. In the Pit, even a small mistake can be enough to be damned for, and his were enough.
+
+The sentence did not come from deeper in the Pit, and nobody from below took his place by force. It was **his own ruler, Vaelor,** who cast him out, and who chose the punishment with care. Sending a soul *onward* through the Pit is easy. Every fresh soul that crosses **Inkin** is drawn from Arena I to wherever its sin belongs; the Pit itself sees to that. **For a soul, the river is the only real obstacle.** So the ruler put Scoriath **in the river**: not across it, not under it, but adrift in it, left to die. Inkin drains all strength and fills the mind with dread. An ordinary mortal caught in it could not move a single muscle, only suffer. A lesser being would have dissolved. Scoriath **floated**: **weakened**, **trapped**, **in pain**, unable to reach either bank.
 
 He did not dissolve. He **raged**. His fury ran so hot that he **began to melt**, his own body burning away and **tearing itself apart** to slip the river's hold. For **centuries** he burned himself down, piece by piece, while the Ferryman's boat passed him by on its crossings.
 
-**After** — One stagnant dawn, he **woke on the shore of Arena I**. He was **permanently weakened**, a fraction of what he was, a body of **cooling slag** held together by the fire still running in its cracks. But he was **out**, against all odds, carried by frenzy, madness and a craving for revenge. He is now **completely unhinged**: he wants to force his way back into his arena, grow stronger and **dominate everything in his path**. The first thing in his way is the gate of Arena I, which he cannot break; Vareth opens it for him. The game begins there: he grows stronger **arena by arena**, reaches **Arena IV** for his **revenge**, then keeps going through the Pit on a drive that is **reignited** and far more deadly and destructive than it ever was.
+**After** — One stagnant dawn, he **woke on the shore of Arena I**. He was **permanently weakened**, a fraction of what he was, a body of **cooling slag** held together by the fire still running in its cracks. But he was **out**, against all odds, carried by frenzy, madness and a craving for revenge. He is now **completely unhinged**: he wants to force his way back into his arena, grow stronger and **dominate everything in his path**. The first thing in his way is the gate of Arena I, which he cannot break; Vareth opens it for him. The game begins there: he grows stronger **arena by arena**, reaches **Arena IV**, stands **face to face with the ruler who cast him out**, and keeps going. Revenge drives him, but it is **not his goal**, and he has thought nothing through. What moves him is the **fury that has boiled in him since he was born**. Being cast out only ignited it further, and made him more dangerous, more frenzied and more mad. He wants **destruction**.
 
 **How he fights** — Everything he has is something the river did not take:
 
@@ -172,11 +206,35 @@ He did not dissolve. He **raged**. His fury ran so hot that he **began to melt**
 
 ### The Unbound Wardens — mini-boss of Arena I
 
-There are **two** of them: the Wardens posted to the threshold (see *Arena I* and *The council*). They were once **bound to their duty**. They neglected it until the binding broke, and nobody came to renew it. That is what **unbound** means. They still wear the chains.
+There are **two** of them, **twins**: one is the exact copy of the other, **mirrored**. They are the Wardens posted to the threshold (see *Arena I* and *The council*). They were once **bound to their duty**. They neglected it until the binding broke, and nobody came to renew it. That is what **unbound** means. They still wear the chains.
 
 They care nothing for the rules and nothing for the inmates. They do care about their **turf and their comfort**. To them, Scoriath is an **intruder**: a raging, molten **impostor** who crawled out of the river and is wrecking their quiet little corner of hell. That is reason enough to wake up and try to cave his skull in.
 
+They stay out of sight in a **hiding place** of their own in the arena, and come out of it when their time comes. When one twin dies, **the other is enraged**. *(TBD: what the hiding place is.)*
+
 **Look** *(rough design)* — Huge, heavy-bellied figures in **rusted, spiked plate**, wrapped in **chains**. A riveted hood of a helmet hides the face, except for dark eye holes and a **rotten, gaping mouth**. They carry a long polearm with a barbed, crescent-shaped blade. A caged lantern is optional and purely cosmetic.
+
+### Vaelor — ruler of Arena IV
+
+Scoriath's former master, who cast him into Inkin.
+
+**Scale** — Towering and massive, easily **4.5 m** tall, with a heavy, **four-legged draft-beast's** lower half.
+
+**The beast half** — Not a nimble horse but a colossal **war-beast**, fused with scorched iron armour and jagged volcanic rock. Four massive legs end in **glowing, iron-shod hooves** that crush burning coal and leave **molten footprints** in the obsidian ash. Overlapping, bolted iron plates protect his flanks, set with spikes, and **chains drag through the embers** behind him. His tail is a heavy braid of charred iron chains and jagged obsidian glass.
+
+**The upper torso** — Hulking and muscular, clad in overlapping black-iron **executioner's plates riveted directly into his skin**. His posture is rigid, commanding and heavy.
+
+**The Executioner's Pole-Cleaver** — A massive long-handled polearm, part **guillotine blade**, part heavy forge-halberd, of pitted black iron with a serrated obsidian edge. He swings it with one hand or both, and charges Scoriath down at full gallop **in total silence**.
+
+**The helmet** — An **iron helmet** hides his face, and he never makes a sound. It reads as the stoic arrogance of an unfeeling god.
+
+**The unmasking** *(climax of the fight)* — Near the end, Scoriath lands a shattering blow that **shears the helmet off** and sends it clattering across the burning slag. Underneath:
+
+- The **right half of his face is gone**, consumed by jagged, pitch-black **obsidian** that has burst through the flesh and encrusts skull, temple and cheek.
+- His **jaw is dislocated and locked open**, fused solid with obsidian shards and weeping, glowing magma veins. His teeth have turned to black, vitrified stone. He **cannot close or use his mouth**: that is why he is silent.
+- His **eyes** are desperate and exhausted. He is **choking on his own volcanic wrath**, and terrified, because the creature he cast into the ink has come back to put him down.
+
+From here on his silence is no longer arrogance but suffocating, desperate **survival**. His gallops turn wilder, heavier and panicked.
 
 ### The Crafter of Arena VII *(working title, name TBD)*
 

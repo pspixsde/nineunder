@@ -11,6 +11,9 @@ import rig
 from rig import INDEX, NAMES, PARENT, REST, arc, unit
 
 DT, SUB, ITER = 1 / 60, 4, 6
+LAMP_FRICTION, LAMP_AIR, LAMP_MOST = 3.2, .25, 72      # of the ring in the fist; how much it minds the air; degrees
+FOLD = 95                          # degrees
+LOW = .75                          # a fist lower than this lets the lamp lie on the floor
 LAMP_BOB = .34                     # from the foot of the ring to the weight of the lamp
 
 _X, _pin, _edge, _len, _drag, _soft, _kind = [], [], [], [], [], [], []
@@ -78,6 +81,10 @@ while _left:
             now.append(_e)
             _left.remove(_e)
     _colour.append(np.array(now))
+WINDY = np.where(KIND == "lamp", LAMP_AIR, 1.0)[:, None]
+RUB = np.where(KIND == "chain", 2.5, 0.0)
+for _n in rig.KEY_RINGS:
+    RUB[[LINE[_n][1], LINE[_n + "_keys"][1]]] = 22.0
 SIDE = np.where(KIND == "cloth_b", -1.0, 1.0)
 THIN = np.select([KIND == "lamp", KIND == "chain"], [.155, .030], .018)
 
@@ -96,10 +103,22 @@ def _carry(R, P, joints, points):
     return P[joints] + np.einsum("nab,nb->na", R[joints], points - REST[joints])
 
 
-def simulate(R, P, loop=False, wind=(0, 0, 0), rounds=4, settle=100):
+def simulate(R, P, loop=False, wind=(0, 0, 0), rounds=4, start=None, heavy=1.0, end=None):
     """Positions (T,N,3) of all points through the motion. wind: air going past him, metres a second."""
+    if not loop and start is None:
+        first = at_rest(R[0], P[0])
+        if P[-1, INDEX["hand_l"], 1] < LOW:                    # he lies down: things come to rest as they fell
+            O = simulate(R, P, start=first)
+            final = at_rest(R[-1], P[-1], O[-1])
+        else:
+            final = at_rest(R[-1], P[-1])
+            O = simulate(R, P, start=first, end=final)
+        m = min(len(R) - 1, 24)
+        t = np.clip((np.arange(len(R)) - (len(R) - 1 - m)) / m, 0, 1)[:, None, None]
+        return O + (final - O[-1]) * (t * t * (3 - 2 * t))
     T = len(R)
-    x = X0 + P[0, INDEX["pelvis"]] - REST[INDEX["pelvis"]]
+    x = _carry(R[0], P[0], np.where(KIND == "lamp", INDEX["hand_l"], INDEX["pelvis"]), X0) if start is None or start is True else start.copy()
+    x[BOB] = x[_g] - [0, np.linalg.norm(X0[_g] - X0[BOB]), 0] if start is None or start is True else x[BOB]
     prev = x.copy()
     wind = np.asarray(wind, float)
     g = np.array([0, -9.81, 0])
@@ -108,23 +127,30 @@ def simulate(R, P, loop=False, wind=(0, 0, 0), rounds=4, settle=100):
     if loop:
         frames = [0] * 30 + [k % last for k in range(rounds * last)] + [0]
     else:
-        frames = [0] * settle + list(range(T)) + [T - 1] * settle
+        frames = list(range(T))
     out = np.zeros((len(frames), len(x), 3))
     r0, p0 = R[0], P[0]
     for f, k in enumerate(frames):
         r1, p1 = R[k], P[k]
         for s in range(1, SUB + 1):
             w = s / SUB
+            rb, pb = (r, p) if f or s > 1 else (R[0], P[0])
             r, p = r0 * (1 - w) + r1 * w, p0 * (1 - w) + p1 * w
             fixed = _carry(r, p, PIN[~FREE], X0[~FREE])
             v = (x - prev) / h
-            air = wind - v
-            acc = g + air * (DRAG * (1 + .35 * np.linalg.norm(air, axis=1)))[:, None]
+            air = wind * WINDY - v
+            acc = g + air * (DRAG * heavy * (1 + .35 * np.linalg.norm(air, axis=1)))[:, None]
+            acc[BOB] -= LAMP_FRICTION * (v[BOB] - v[_g])
+            q = INDEX["pelvis"]                                  # links and rings rub where they hang from him
+            belt = ((x - pb[q]) @ rb[q] @ r[q].T + p[q] - x) / h
+            acc -= RUB[:, None] * (v - belt)
             new = x + (x - prev) * .9985 + acc * h * h
             prev, x = x, np.where(FREE[:, None], new, x)
             x[~FREE] = fixed
             A, B = _carry(r, p, BJ, BA), _carry(r, p, BJ, BB)
             ahead = r[INDEX["pelvis"]] @ np.array([0, 0, 1.0])
+            if end is not None and T - 1 - k < 24:
+                x[FREE] += (end - x)[FREE] * (.12 * (1 - (T - 1 - k) / 24) ** 2)
             for it in range(ITER):
                 for col in _colour:
                     a, b = EDGE[col, 0], EDGE[col, 1]
@@ -133,6 +159,13 @@ def simulate(R, P, loop=False, wind=(0, 0, 0), rounds=4, settle=100):
                     c = d * ((l - LEN[col]) / l * SOFT[col])[:, None]
                     x[a] += c * _wa[col, None]
                     x[b] -= c * _wb[col, None]
+                d = x[BOB] - x[_g]
+                flat, most = np.hypot(d[0], d[2]), np.radians(LAMP_MOST)
+                if np.arctan2(flat, -d[1]) > most and x[_g, 1] > LOW:                    # never over the top
+                    l = np.linalg.norm(d)
+                    new = x[_g] + [d[0] / max(flat, 1e-6) * l * np.sin(most), -l * np.cos(most), d[2] / max(flat, 1e-6) * l * np.sin(most)]
+                    prev[BOB] += (new - x[BOB]) * 1.0
+                    x[BOB] = new
                 if it % 2:
                     for q in range(len(BR)):
                         ab = B[q] - A[q]
@@ -156,11 +189,26 @@ def simulate(R, P, loop=False, wind=(0, 0, 0), rounds=4, settle=100):
         gap = O[0] - O[-1]                                    # what is left of the seam, spread over the round
         t = np.linspace(0, 1, T)[:, None, None]
         return O + gap * (t * t * (3 - 2 * t))
-    O = out[settle:settle + T].copy()
-    rest = out[-1] - O[-1]
-    m = min(T - 1, 24)
-    t = np.clip((np.arange(T) - (T - 1 - m)) / m, 0, 1)[:, None, None]
-    return O + rest * (t * t * (3 - 2 * t))
+    return out
+
+
+def at_rest(R, P, start=True):
+    """Where everything hangs when he holds this pose; depends on nothing but the pose, so clips join."""
+    return simulate(np.repeat(R[None], 90, 0), np.repeat(P[None], 90, 0), start=start, heavy=7.0)[-1]
+
+
+def heading(bar, loop):
+    """Which way round the lamp hangs (radians): the way the bar points on the map. Where the bar stands nearly
+    upright that means little, so it is smoothed with its neighbours, except at the two ends."""
+    a = np.unwrap(np.arctan2(-bar[:, 2], bar[:, 0]))
+    w = np.hypot(bar[:, 0], bar[:, 2]) ** 4 + 1e-4
+    T = len(a)
+    t = np.arange(T)
+    K = np.exp(-.5 * ((t[:, None] - t[None]) / 7.0) ** 2) * w[None]
+    s = (K * a[None]).sum(1) / K.sum(1)
+    e = np.clip(np.minimum(t, T - 1 - t) / 12, 0, 1)
+    e = e * e * (3 - 2 * e)
+    return a * (1 - e) + s * e
 
 
 def frames(x, y):
@@ -188,8 +236,10 @@ def hang(R, P, loop=False, wind=(0, 0, 0)):
     # a bar held steeply lets the ring slide round: keep the ring's plane sane
     R[:, INDEX["ring"]] = frames(bar, up - (up * bar).sum(-1, keepdims=True) * bar) @ rig.RING_FRAME.T
     foot = at("lantern")
-    flat = bar * [1, 0, 1] + (R[:, INDEX["ring"]] @ rig.RING_FRAME[:, 2][None, :, None])[..., 0] * 1e-3
-    R[:, INDEX["lantern"]] = frames(flat, foot - bob) @ rig.LAMP_FRAME.T
+    a = heading(bar, loop)
+    turned = np.stack([np.stack([np.cos(a), 0 * a, np.sin(a)], -1), np.tile([0, 1.0, 0], (T, 1)), np.stack([-np.sin(a), 0 * a, np.cos(a)], -1)], 1)
+    down = np.tile([0, 1.0, 0], (T, 1))
+    R[:, INDEX["lantern"]] = arc(down, unit(foot - bob)) @ turned @ rig.LAMP_FRAME.T
     at("axe")
     for s, G in SHEET.items():
         for c in range(rig.COLS):
@@ -206,7 +256,13 @@ def hang(R, P, loop=False, wind=(0, 0, 0)):
         at(n)
         Rp = R[:, PARENT[i]]
         d0 = (Rp @ unit(X0[b] - X0[a])[None, :, None])[..., 0]
-        R[:, i] = arc(d0, unit(X[:, b] - X[:, a])) @ Rp
+        d = unit(X[:, b] - X[:, a])
+        c = np.clip((d * d0).sum(-1, keepdims=True), -1, 1)           # a ring or a link bends FOLD degrees and no more
+        off = np.degrees(np.arccos(c))
+        to = np.radians(np.where(off > FOLD * .6, FOLD * .6 + FOLD * .4 * (1 - np.exp(-(off - FOLD * .6) / (FOLD * .4))), off))
+        side = d - d0 * c
+        side = side / np.maximum(np.linalg.norm(side, axis=-1, keepdims=True), 1e-6)
+        R[:, i] = arc(d0, unit(d0 * np.cos(to) + side * np.sin(to))) @ Rp
     return R, P
 
 

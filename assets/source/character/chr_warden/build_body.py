@@ -71,7 +71,7 @@ def main():
             what, size = "rivet", unit_tris
         elif k == IRON and len(i) == links:
             what, size = "link", links
-        if what is None and len(i) > 500 and isinstance(j, str) and k in KEEP:
+        if what is None and len(i) > 620 and isinstance(j, str) and k in KEEP:
             p, i, n = thin(p, i, KEEP[k])
         else:
             n = m.corner_normals(p, i, 80 if what == "link" else 70 if k in (gear.FLESH, gear.CLOTH, gear.MAIL) else 62 if k in (IRON, gear.KEY) else 42)

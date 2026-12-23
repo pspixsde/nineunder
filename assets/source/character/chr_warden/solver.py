@@ -31,8 +31,8 @@ _BASE_SIDE = {
 for _s in "lr":
     for _k, _v in _BASE_SIDE.items():
         BASE[f"{_k}_{_s}"] = _v
-BASE.update({"hx_r": .27, "hh_r": -.80, "hz_r": .16, "ae_r": -34.0, "ay_r": 10.0, "ar_r": 0.0,
-             "hx_l": .33, "hh_l": -.78, "hz_l": .12, "ae_l": 0.0, "ay_l": -48.0, "ar_l": 0.0, "af_l": .35})
+BASE.update({"hx_r": .36, "hh_r": -.90, "hz_r": .15, "ae_r": -34.0, "ay_r": 10.0, "ar_r": 0.0,
+             "hx_l": .42, "hh_l": -.90, "hz_l": .13, "ae_l": 0.0, "ay_l": -48.0, "ar_l": 0.0, "af_l": .35})
 
 
 WRIST = 68.0

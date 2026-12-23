@@ -132,7 +132,7 @@ def folds(P, I, deg):
     return P[v[a, 0]], P[v[a, 1]], ta, tb, bend, convex
 
 
-def sharp_edges(P, I, deg=33, gap=.004):
+def sharp_edges(P, I, deg=33, gap=.0018):
     """Points along every edge that sticks out."""
     p, q, _, _, bend, convex = folds(P, I, deg)
     p, q = p[bend & convex], q[bend & convex]
@@ -360,7 +360,7 @@ def paint(pts, n, open_, mat, P, I, kind):
     shut = 1 - step(.05, .55, open_)                                     # hollows and overlaps
     metal = np.isin(kind, (STEEL, IRON, RIVET, KEY, BLADE))
     E = sharp_edges(P, I[metal])
-    near = cKDTree(E[::2])
+    near = cKDTree(E)
     metal_t = np.isin(mat, (STEEL, IRON, RIVET, KEY, BLADE))
     d_edge = np.full(N, .05, "f4")
     d_edge[metal_t] = near.query(pts[metal_t].astype("f4"), distance_upper_bound=.05, workers=4)[0].clip(0, .05)
@@ -495,7 +495,7 @@ def paint(pts, n, open_, mat, P, I, kind):
     ax = np.abs(p[:, 0])
     ring = np.abs((np.abs(p[:, 0] / .0600) ** 2.4 + np.abs((p[:, 1] - 2.622) / .0275) ** 2.4) ** (1 / 2.4) - 1)
     lip = np.exp(-(ring / .30) ** 2) * step(.20, .235, p[:, 2])
-    c = mix(c, np.array([.37, .185, .180]), lip * .60)
+    c = mix(c, np.array([.37, .185, .180]), lip * .38)
     inside = step(.271, .262, p[:, 2]) * (np.abs(p[:, 1] - 2.622) < .034) * (ax < .058)
     c = mix(c, np.array([.22, .035, .04]), inside * .85)
     under = step(2.722, 2.745, p[:, 1])                                                                    # behind the mask: black
@@ -504,7 +504,7 @@ def paint(pts, n, open_, mat, P, I, kind):
     drool = step(.58, .72, cloud(p * [1, .12, 1], 60, 103, 2)) * step(2.605, 2.585, p[:, 1]) * step(.075, .05, ax)
     c = mix(c, np.array([.20, .035, .03]), drool * .45)
     alb[q] = c
-    rough[q], shine[q] = np.clip(.50 - .22 * lip - .2 * drool + .1 * n3[q], .15, 1), np.clip(.34 + .35 * lip + .3 * drool, 0, 1) * (1 - .7 * under)
+    rough[q], shine[q] = np.clip(.52 - .10 * lip - .2 * drool + .1 * n3[q], .15, 1), np.clip(.26 + .12 * lip + .3 * drool, 0, 1) * (1 - .7 * under)
     h[q] = .0011 * cloud(p, 150, 105, 3) + .0014 * n3[q] - .0009 * np.clip(1 - np.abs(cloud(p, 70, 107, 2) - .5) * 12, 0, 1)
     q = mat == TEETH
     p = pts[q]

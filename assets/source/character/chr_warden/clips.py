@@ -7,6 +7,9 @@ The right hand has the axe and the left one the lantern. The twin's clips are th
 
 Feet are keyed by the ball: bx out, bh up, bz forward from where it stands at rest, fp heel up (+) or toes up (-).
 """
+import hashlib
+from pathlib import Path
+
 import numpy as np
 from scipy.interpolate import CubicSpline, PchipInterpolator
 
@@ -15,6 +18,8 @@ from solver import BASE as _BASE
 from solver import solve
 
 FPS = 60
+HERE = Path(__file__).resolve().parent
+CACHE = HERE.parents[3] / "build/warden/clips"
 BASE = dict(_BASE)
 for _s in "lr":
     BASE.update({f"bx_{_s}": BASE[f"fx_{_s}"], f"bh_{_s}": 0.0, f"bz_{_s}": 0.0, f"tb_{_s}": 0.0})
@@ -95,7 +100,8 @@ def on_feet(ch, n):
         p = base + (turn @ (pivot - ball)[:, :, None])[..., 0]
         a = p + (roll @ (ank - pivot)[:, :, None])[..., 0] - ank
         ch[f"fx_{s}"], ch[f"fh_{s}"], ch[f"fz_{s}"] = sx * a[:, 0], a[:, 1], a[:, 2]
-        ch[f"tb_{s}"] = g("tb") + np.where(g("bh") < .02, np.maximum(fp, 0), np.maximum(fp, 0) * .4)
+        up = np.clip(g("bh") / .10, 0, 1)
+        ch[f"tb_{s}"] = g("tb") + np.maximum(fp, 0) * (1 - .6 * up * up * (3 - 2 * up))
         for k in ("bx", "bh", "bz"):
             ch.pop(f"{k}_{s}", None)
     return ch, n
@@ -108,10 +114,15 @@ def axe_points():
     """The outermost points of the axe in bind space."""
     global AXE_LOW
     if AXE_LOW is None:
-        import gear
-        from scipy.spatial import ConvexHull
-        p = np.concatenate([q for q, _, _ in gear.axe()])
-        AXE_LOW = rig.GRIP["r"] + p[ConvexHull(p).vertices] @ axe_frame().T
+        key = hashlib.sha1((HERE / "gear.py").read_bytes() + (HERE / "mesh.py").read_bytes()).hexdigest()
+        f = CACHE / "axe_hull.npz"
+        if not f.exists() or str(np.load(f)["key"]) != key:
+            import gear
+            from scipy.spatial import ConvexHull
+            p = np.concatenate([q for q, _, _ in gear.axe()])
+            CACHE.mkdir(parents=True, exist_ok=True)
+            np.savez(f, p=p[ConvexHull(p).vertices], key=key)
+        AXE_LOW = rig.GRIP["r"] + np.load(f)["p"] @ axe_frame().T
     return AXE_LOW
 
 
@@ -137,9 +148,9 @@ def clear_floor(ch, n, touch=0.0):
     return ch, n
 
 
-def finish(c, floor=True):
+def finish(c, touch=0.0):
     ch, n = on_feet(*c)
-    return clear_floor(ch, n, .0) if floor else (ch, n)
+    return clear_floor(ch, n, touch)
 
 
 # ---- standing about ------------------------------------------------------------------------------
@@ -194,7 +205,7 @@ def _feet(t, dur, speed, plants, duty, land, width, lift, up, toes, late=.42):
 
 WALK_SPEED, WALK_DUR = 1.25, 1.40
 WALK_FEET, WALK_DUTY = {"l": .02, "r": .52}, .62
-RUN_SPEED, RUN_DUR = 3.90, .86
+RUN_SPEED, RUN_DUR = 3.90, 52 / 60
 RUN_FEET, RUN_DUTY = {"l": .02, "r": .52}, .36
 
 
@@ -225,7 +236,7 @@ def run():
                "sp": 13 + 3.2 * np.cos(2 * w * (t - .15)), "sy": 22 * np.cos(w * (t - .06)), "sr": 4.5 * np.sin(w * (t - .10)), "np": 0, "hw": .85,
                "hy": -4 * np.cos(w * (t - .08)), "hp": 5 + 2.2 * np.cos(2 * w * (t - .17)), "jaw": 8 + 3 * np.cos(2 * w * (t - .1)),
                "cu_l": 5 + 3 * np.cos(2 * w * (t - .16)), "cu_r": 5 + 3 * np.cos(2 * w * (t - .16)), "cf_r": 6, "cf_l": 6,
-               "hx_r": .34, "hh_r": -.60 + .035 * np.cos(2 * w * (t - .16)), "hz_r": .10 + .20 * np.cos(w * (t - .09)), "ae_r": 24 + 9 * np.cos(w * (t - .14)), "ay_r": 22, "ar_r": -14,
+               "hx_r": .46, "hh_r": -.60 + .035 * np.cos(2 * w * (t - .16)), "hz_r": .10 + .20 * np.cos(w * (t - .09)), "ae_r": 24 + 9 * np.cos(w * (t - .14)), "ay_r": 2, "ar_r": -14,
                "hx_l": .40, "hh_l": -.62 + .035 * np.cos(2 * w * (t - .16)), "hz_l": .20 - .15 * np.cos(w * (t - .09)), "ay_l": -55, "ez_l": -.8, "ez_r": -.9})
     return ch, n
 
@@ -267,17 +278,18 @@ CHOP_UP = {"py": -.10, "pz": -.16, "px": -.06, "pyaw": -16, "ppitch": -7, "proll
            "bz_l": .34, "bx_l": .03, "fy_l": 4, "bz_r": -.30, "bx_r": .05, "fy_r": 26,
            "cu_r": 26, "cf_r": -8, "hx_r": .20, "hh_r": .66, "hz_r": -.02, "ex_r": .9, "ey_r": .3, "ez_r": .55, "ae_r": 142, "ay_r": 6, "ar_r": 0,
            "cu_l": 4, "cf_l": 14, "hx_l": .34, "hh_l": -.42, "hz_l": .56, "ay_l": -42, "ey_l": -.4}
-CHOP_DOWN = {"py": -.34, "pz": .20, "px": .05, "pyaw": 12, "ppitch": 20, "proll": -2, "sp": 34, "sy": 20, "sr": 6, "np": -12, "hp": 14, "hy": -10, "jaw": 20,
-             "bz_l": .52, "bx_l": .03, "fy_l": 4, "bz_r": -.34, "bx_r": .05, "fy_r": 26, "fp_r": 26,
-             "cu_r": -4, "cf_r": 24, "hx_r": -.10, "hh_r": -.78, "hz_r": .56, "ex_r": .8, "ey_r": .0, "ez_r": -.5, "ae_r": -34, "ay_r": 0, "ar_r": 0,
+CHOP_DOWN = {"py": -.39, "pz": .20, "px": .05, "pyaw": 12, "ppitch": 20, "proll": -2, "sp": 38, "sy": 20, "sr": 6, "np": -12, "hp": 14, "hy": -10, "jaw": 20,
+             "bz_l": .52, "bx_l": .03, "fy_l": 4, "bz_r": -.30, "bx_r": .05, "fy_r": 26, "fp_r": 26,
+             "cu_r": -4, "cf_r": 24, "hx_r": -.10, "hh_r": -.88, "hz_r": .52, "ex_r": .8, "ey_r": .0, "ez_r": -.5, "ae_r": -52, "ay_r": 0, "ar_r": 0,
              "cu_l": 10, "cf_l": -6, "hx_l": .60, "hh_l": -.46, "hz_l": -.16, "ay_l": -30, "ey_l": 0.0}
 CHOP_HIT = .30
+BITE = -.07                         # the edge goes this far into the stone
 
 
 def chop_windup():
     k = [(.0, {}), (.38, {**{c: CHOP_UP[c] * .5 + STAND.get(c, BASE[c]) * .5 for c in ("py", "pz", "px", "pyaw", "ppitch", "sp", "sy")}, "sp": 9, "bh_r": .07, "bz_r": -.20,
                          "hx_r": .42, "hh_r": -.36, "hz_r": .30, "ae_r": 42, "ay_r": 12, "ex_r": 1.0, "ey_r": -.1, "ez_r": -.4, "hy": 6}),
-         (.55, {"bh_r": 0.0, "bz_r": -.30, "bh_l": 0.0}),
+         (.55, {"bh_r": 0.0, "bz_r": -.30, "bh_l": 0.0, "bz_l": .07}),
          (.74, {"hx_r": .36, "hh_r": .42, "hz_r": .12, "ae_r": 108, "cu_r": 20, "bh_l": .05, "bz_l": .22}), (.92, {"bh_l": 0.0, "bz_l": .34}), (1.02, CHOP_UP),
          (1.25, {**CHOP_UP, "sp": -15.5, "hh_r": .68, "ae_r": 150, "ppitch": -8.5})]
     ch, n = poses(1.25, k, start=STAND, end=CHOP_UP)
@@ -291,14 +303,14 @@ def chop():
     """The hips go first, the arm is dragged over, and the head of the axe lands last. It hits at CHOP_HIT."""
     k = [(0, _CHOP_TOP), (.10, {"pz": -.04, "py": -.13, "ppitch": 0, "pyaw": -4, "sp": -10, "sy": -10, "bh_l": .10, "bz_l": .44, "fp_l": -8, "hh_r": .70, "hz_r": .14, "ae_r": 138, "hz_l": .30, "hx_l": .5}),
          (.19, {"sp": 12, "sy": 8, "ppitch": 10, "pz": .12, "py": -.22, "bh_l": 0.0, "bz_l": .52, "fp_l": 0, "hx_r": .05, "hh_r": .22, "hz_r": .62, "ae_r": 74, "cf_r": 14, "ey_r": 0}),
-         (CHOP_HIT, CHOP_DOWN), (.36, {"py": -.36, "hp": 18}), (.55, CHOP_DOWN)]
+         (CHOP_HIT, CHOP_DOWN), (.36, {"py": -.41, "hp": 18}), (.55, CHOP_DOWN)]
     ch, n = poses(.55, k, lag=.25, start=_CHOP_TOP, end=CHOP_DOWN)
     return add(ch, n, ae_r=shake(n, CHOP_HIT, 2.0), hh_r=shake(n, CHOP_HIT, .012, 13), hp=shake(n, CHOP_HIT, 2.4, 8), cu_l=shake(n, CHOP_HIT, 3, 7)), n
 
 
 def chop_recover():
     """The blade has bitten into the stone: he wrenches at it, then lets it drag him upright."""
-    k = [(0, CHOP_DOWN), (.22, {"py": -.33, "sp": 36, "hh_r": -.80, "hz_r": .54, "cu_r": -4, "ae_r": -34, "jaw": 8, "hy": 0}),
+    k = [(0, CHOP_DOWN), (.22, {"py": -.38, "sp": 40, "hh_r": -.90, "hz_r": .50, "cu_r": -4, "ae_r": -52, "jaw": 8, "hy": 0}),
          (.46, {"py": -.24, "sp": 22, "sy": 4, "pyaw": 0, "ppitch": 9, "pz": .02, "hh_r": -.62, "hz_r": .40, "hx_r": .10, "cu_r": 14, "ae_r": -14, "fp_r": 10, "hp": 8, "jaw": 12, "hx_l": .48, "hz_l": 0.0}),
          (.70, {"bh_l": .09, "bz_l": .30, "fp_r": 0, "bh_r": 0.0, "bz_r": -.30, "py": -.14, "sp": 10, "cu_r": 6, "hh_r": -.72}), (.90, {"bh_l": 0.0, "bz_l": .07, "bh_r": 0.0, "bz_r": -.30}),
          (1.08, {"bh_r": .06, "bz_r": -.16, "py": -.07, "sp": 9}), (1.25, {"bh_r": 0.0, "bz_r": -.05, "py": -.062})]
@@ -307,7 +319,7 @@ def chop_recover():
 
 
 SWEEP_BACK = {"py": -.15, "pz": -.08, "px": -.12, "pyaw": -30, "ppitch": 3, "proll": 2, "sp": 10, "sy": -40, "sr": -5, "np": 6, "hp": 5, "hy": 48, "jaw": 12,
-              "bz_l": .26, "bx_l": .06, "fy_l": 2, "bz_r": -.24, "bx_r": .12, "fy_r": 34,
+              "bz_l": .30, "bx_l": .06, "fy_l": 2, "bz_r": -.26, "bx_r": .12, "fy_r": 34,
               "cu_r": 8, "cf_r": -22, "hx_r": .74, "hh_r": -.22, "hz_r": -.24, "ex_r": .3, "ey_r": -.6, "ez_r": -.9, "ae_r": 16, "ay_r": 118, "ar_r": -72,
               "cu_l": 4, "cf_l": 20, "hx_l": .10, "hh_l": -.50, "hz_l": .52, "ay_l": -70, "ey_l": -.3}
 SWEEP_THROUGH = {"py": -.19, "pz": .08, "px": .11, "pyaw": 26, "ppitch": 9, "proll": -3, "sp": 15, "sy": 44, "sr": 5, "np": 2, "hp": 7, "hy": -44, "jaw": 18,
@@ -319,14 +331,14 @@ SWEEP_HIT = .20
 
 def sweep_windup():
     mid = {c: .5 * SWEEP_BACK[c] + .5 * STAND.get(c, BASE[c]) for c in SWEEP_BACK if c[:2] not in ("bz", "bx", "bh", "fp")}
-    k = [(.34, {**mid, "bh_r": .06, "bz_r": -.15, "hh_r": -.56, "hx_r": .56, "hz_r": .02, "ae_r": -8, "ay_r": 60, "ar_r": -30, "sp": 12}), (.50, {"bh_r": 0.0, "bz_r": -.24, "bx_r": .12, "bh_l": 0.0}),
-         (.64, {"bh_l": .05, "bz_l": .17}), (.80, {"bh_l": 0.0, "bz_l": .26}), (.88, SWEEP_BACK), (1.05, SWEEP_BACK)]
+    k = [(.34, {**mid, "bh_r": .06, "bz_r": -.15, "hh_r": -.56, "hx_r": .56, "hz_r": .02, "ae_r": -8, "ay_r": 60, "ar_r": -30, "sp": 12}), (.50, {"bh_r": 0.0, "bz_r": -.26, "bx_r": .12, "bh_l": 0.0, "bz_l": .07}),
+         (.64, {"bh_l": .05, "bz_l": .17}), (.80, {"bh_l": 0.0, "bz_l": .30}), (.88, SWEEP_BACK), (1.05, SWEEP_BACK)]
     return poses(1.05, k, start=STAND, end=SWEEP_BACK)
 
 
 def sweep():
     """Flat across from his right to his left. It is widest in front of him, at SWEEP_HIT."""
-    k = [(.09, {"pyaw": -8, "px": -.02, "sy": -30, "hx_r": .72, "hz_r": -.05, "ay_r": 108, "hy": 34, "bz_l": .28, "ae_r": 10}),
+    k = [(.09, {"pyaw": -8, "px": -.02, "sy": -30, "hx_r": .72, "hz_r": -.05, "ay_r": 108, "hy": 34, "ae_r": 10}),
          (SWEEP_HIT, {"pyaw": 14, "px": .06, "sy": 10, "py": -.20, "hx_r": .38, "hh_r": -.38, "hz_r": .70, "ay_r": 42, "ae_r": 0, "ar_r": -80, "cf_r": 14, "hy": -8, "hx_l": .45, "hz_l": .20, "hh_l": -.45, "fp_r": 12, "ez_r": -.3, "ex_r": .7, "ey_r": -.6}),
          (.32, {**SWEEP_THROUGH, "sy": 38, "ay_r": -52}), (.55, SWEEP_THROUGH)]
     return poses(.55, k, lag=.25, start=SWEEP_BACK, end=SWEEP_THROUGH)
@@ -339,7 +351,7 @@ def sweep_recover():
     return poses(1.20, k, start=SWEEP_THROUGH, end=STAND)
 
 
-BACK_COCK = {**SWEEP_THROUGH, "sy": 52, "hy": -50, "hx_r": -.46, "hh_r": -.16, "hz_r": .36, "ae_r": 24, "ay_r": -104, "ar_r": 84, "py": -.16, "fp_r": 12, "cu_r": 8, "ey_r": .1, "sp": 11}
+BACK_COCK = {**SWEEP_THROUGH, "sy": 52, "hy": -50, "hx_r": -.28, "hh_r": -.20, "hz_r": .60, "ae_r": 12, "ay_r": -68, "ar_r": 84, "py": -.16, "fp_r": 12, "cu_r": 3, "ey_r": .1, "sp": 11}
 BACK_OUT = {**SWEEP_BACK, "py": -.22, "px": -.10, "pyaw": -22, "sy": -38, "hy": 30, "sp": 16, "ppitch": 8, "jaw": 20, "hx_r": .78, "hh_r": -.38, "hz_r": -.06, "ae_r": -4, "ay_r": 104, "ar_r": 82,
             "ex_r": .1, "ey_r": -.5, "ez_r": -.9, "bz_l": .30, "bz_r": -.26, "fp_l": 14, "fy_r": 30, "cf_r": -16, "hx_l": .34, "hh_l": -.52, "hz_l": .44}
 BACKHAND_HIT = .42
@@ -365,7 +377,7 @@ def backhand_recover():
 
 def roar():
     """His twin is dead. He looks down, then everything he has goes up."""
-    low = {"py": -.15, "ppitch": 12, "sp": 27, "np": 12, "hp": 34, "hy": -8, "jaw": 0, "hz_r": .34, "hx_r": .12, "hx_l": .18, "hz_l": .32, "hh_l": -.74, "cf_l": 18, "cf_r": 18, "cu_l": 5, "cu_r": 5}
+    low = {"py": -.15, "ppitch": 12, "sp": 27, "np": 12, "hp": 34, "hy": -8, "jaw": 0, "hz_r": .26, "hx_r": .32, "ae_r": -30, "ay_r": 4, "hx_l": .18, "hz_l": .32, "hh_l": -.74, "cf_l": 18, "cf_r": 18, "cu_l": 5, "cu_r": 5}
     up = {"py": -.10, "pz": -.03, "ppitch": -7, "sp": -20, "np": -8, "hp": -26, "hy": 0, "jaw": 34, "cu_l": 14, "cu_r": 14, "cf_l": -20, "cf_r": -20,
           "hx_r": .82, "hh_r": -.06, "hz_r": .06, "ae_r": 58, "ay_r": 50, "ar_r": -20, "ex_r": .4, "ey_r": -.9, "ez_r": -.4,
           "hx_l": .84, "hh_l": -.24, "hz_l": .10, "ay_l": -20, "ex_l": .4, "ey_l": -.9, "ez_l": -.4, "bx_l": .10, "bx_r": .10, "bz_l": .10, "bz_r": -.08, "fy_l": 16, "fy_r": 16}
@@ -380,11 +392,11 @@ def roar():
 
 
 DOZE = {"py": -.075, "px": -.02, "ppitch": 7, "sp": 24, "sr": -3, "sy": -3, "np": 22, "hp": 40, "hy": 9, "hr": -9, "jaw": 9, "hw": .5, "bz_l": .07, "bz_r": -.05, "fy_l": 13, "fy_r": 13, "bx_l": .05, "bx_r": .05,
-        "cf_l": 16, "cf_r": 16, "cu_l": -4, "cu_r": -4, "hx_r": .16, "hh_r": -.80, "hz_r": .36, "ae_r": -56, "ay_r": 6, "hx_l": .24, "hh_l": -.84, "hz_l": .20}
+        "cf_l": 16, "cf_r": 16, "cu_l": -4, "cu_r": -4, "hx_r": .24, "hh_r": -.88, "hz_r": .30, "ae_r": -74, "ay_r": 8, "hx_l": .24, "hh_l": -.84, "hz_l": .20}
 
 
 def doze():
-    """On duty: asleep on his feet, chin on his gorget, the axe propped on the stone."""
+    """On duty: asleep on his feet, chin on his gorget, the axe sagging towards the stone."""
     dur = 5.0
     t, n = _time(dur)
     w = 2 * np.pi / dur
@@ -397,8 +409,8 @@ def doze():
 
 def wake():
     """A noise. He raises his head, then the lantern to see who it is, and then the axe."""
-    see = {"hy": 6, "hp": 2, "hr": 4, "jaw": 4, "sp": 5, "np": 4, "hw": .75, "sy": -14, "ppitch": 2, "py": -.06, "hx_l": .30, "hh_l": .02, "hz_l": .74, "ay_l": -62, "af_l": .1, "ex_l": .8, "ey_l": -.7, "ez_l": 0.0, "cu_l": 12, "cf_l": 16}
-    k = [(.30, {"hp": 36, "hr": -4, "jaw": 3}), (.48, {"hp": 8, "hy": 16, "hr": -5, "np": 8, "sp": 18, "hw": .75}), (.80, {"hp": 6, "hy": -12, "hr": 2, "sp": 15}), (1.05, {"hp": 6, "hy": -10}), (1.65, see), (2.35, {**see, "hh_l": .05, "hy": 2, "hr": 7, "sp": 8, "np": 0, "pz": .03}),
+    see = {"hy": 6, "hp": 2, "hr": 4, "jaw": 4, "sp": 5, "np": 4, "hw": .75, "sy": -14, "ppitch": 2, "py": -.06, "hx_l": .44, "hh_l": .10, "hz_l": .70, "hx_r": .30, "hh_r": -.84, "hz_r": .26, "ae_r": -46, "ay_r": 8, "ay_l": -62, "af_l": .1, "ex_l": .8, "ey_l": -.7, "ez_l": 0.0, "cu_l": 12, "cf_l": 16}
+    k = [(.30, {"hp": 36, "hr": -4, "jaw": 3}), (.48, {"hp": 8, "hy": 16, "hr": -5, "np": 8, "sp": 18, "hw": .75}), (.80, {"hp": 6, "hy": -12, "hr": 2, "sp": 15}), (1.05, {"hp": 6, "hy": -10}), (1.65, see), (2.35, {**see, "hh_l": .14, "hy": 2, "hr": 7, "sp": 8, "np": 0, "pz": .03}),
          (2.62, {"jaw": 20, "hr": 0, "hp": 6}), (2.95, {"hh_l": -.45, "hz_l": .52, "hx_l": .36, "ay_l": -50, "af_l": .35, "sy": 8, "sp": 10, "py": -.11, "hx_r": .36, "hh_r": -.44, "hz_r": .40, "ae_r": 30, "ay_r": 16, "cu_r": 8, "jaw": 12, "bh_r": 0.0, "bz_r": -.05}),
          (3.12, {"bh_r": .06}), (3.32, {"bh_r": 0.0, "bz_r": -.05, "bx_r": .035, "fy_r": 9, "py": -.12, "ae_r": 4, "hh_r": -.68, "hx_r": .36, "sp": 12, "bh_l": 0.0}), (3.48, {"bh_l": .04}), (3.62, {"bh_l": 0.0, "bx_l": .035, "fy_l": 9, "py": -.07})]
     return poses(3.9, k, start=DOZE, end=STAND)
@@ -426,19 +438,19 @@ DEATH_KNEES, DEATH_FALL = .95, 1.95
 def death():
     """The knees go first, then he kneels there a moment, looking at nothing, and comes down like a wall."""
     kneel = {"py": -.80, "pz": -.10, "ppitch": 4, "sp": 16, "hp": 26, "hr": 9, "jaw": 12, "bz_l": -.46, "bz_r": -.58, "bx_l": .10, "bx_r": .08, "fp_l": 62, "fp_r": 62, "kx_l": .55, "kx_r": .5,
-             "hx_r": .42, "hh_r": -.76, "hz_r": .30, "ae_r": -8, "ay_r": 26, "ar_r": -60, "hx_l": .44, "hh_l": -.76, "hz_l": .24, "cu_l": -6, "cu_r": -8, "cf_l": 14, "cf_r": 14}
-    flat = {"py": -1.085, "pz": .30, "ppitch": 84, "proll": 3, "sp": 7, "sy": -5, "np": -16, "hp": 66, "hy": 26, "hr": 10, "hw": .3, "jaw": 20, "bz_l": -.74, "bz_r": -.80, "fp_l": 86, "fp_r": 84, "bh_l": .02, "bh_r": .02, "kx_l": .5, "kx_r": .5,
-            "hx_r": .62, "hh_r": -.36, "hz_r": .40, "ae_r": 0, "ay_r": 30, "ar_r": -88, "ey_r": .5, "ez_r": -.4, "hx_l": .74, "hh_l": -.30, "hz_l": .34, "ay_l": -60, "ey_l": .4, "ez_l": -.4, "cu_l": 4, "cu_r": 2, "grip_r": .55, "grip_l": .45, "carry": .4}
+             "hx_r": .42, "hh_r": -.76, "hz_r": .30, "ae_r": -8, "ay_r": 26, "ar_r": -60, "hx_l": .56, "hh_l": -.52, "hz_l": .26, "cu_l": -6, "cu_r": -8, "cf_l": 14, "cf_r": 14}
+    flat = {"py": -.915, "pz": .30, "ppitch": 84, "proll": 3, "sp": 7, "sy": -5, "np": -16, "hp": 66, "hy": 26, "hr": 10, "hw": .3, "jaw": 20, "bz_l": -.74, "bz_r": -.80, "fp_l": 86, "fp_r": 84, "bh_l": .02, "bh_r": .02, "kx_l": .5, "kx_r": .5,
+            "hx_r": .62, "hh_r": -.36, "hz_r": .40, "ae_r": -16, "ay_r": 30, "ar_r": -88, "ey_r": .5, "ez_r": -.4, "hx_l": .74, "hh_l": -.30, "hz_l": .34, "ay_l": -60, "ey_l": .4, "ez_l": -.4, "cu_l": 4, "cu_r": 2, "grip_r": .55, "grip_l": .45, "carry": .4}
     k = [(.16, {"sp": -9, "ppitch": -6, "pz": -.06, "hp": -16, "hy": 12, "jaw": 28, "cu_r": 10, "cu_l": 10, "hx_l": .5, "hh_l": -.5, "hx_r": .5, "hh_r": -.6, "ae_r": -6}),
          (.55, {"py": -.36, "pz": -.02, "sp": 14, "ppitch": 8, "hp": 18, "jaw": 14, "bz_l": -.12, "bz_r": -.26, "fp_l": 24, "fp_r": 34, "ae_r": -20}), (DEATH_KNEES, kneel), (1.06, {"py": -.77, "sp": 22, "hp": 32}), (1.40, {**kneel, "sp": 13, "hp": 14, "hr": 13, "jaw": 7}),
-         (1.62, {"ppitch": 20, "sp": 17, "hp": 30, "pz": 0.0, "py": -.82, "bz_l": -.50, "bz_r": -.62}), (DEATH_FALL, flat), (2.04, {"py": -1.045, "ppitch": 82}), (2.18, flat), (2.8, flat)]
+         (1.62, {"ppitch": 20, "sp": 17, "hp": 30, "pz": 0.0, "py": -.82, "bz_l": -.50, "bz_r": -.62}), (DEATH_FALL, flat), (2.04, {"py": -.86, "ppitch": 82}), (2.18, flat), (2.8, flat)]
     ch, n = poses(2.8, k, lag=.3, start=STAND, end=flat)
     return add(ch, n, hr=shake(n, DEATH_FALL, 3, 7, .1), cu_l=shake(n, DEATH_FALL, 3, 8, .1)), n
 
 
 LOOPS = {"idle", "walk", "run", "turn", "doze"}
 _RAW = {f.__name__: f for f in (idle, walk, run, turn, chop_windup, chop, chop_recover, sweep_windup, sweep, sweep_recover, backhand, backhand_recover, roar, doze, wake, hit, stagger, death)}
-CLIPS = {k: (lambda f=f: finish(f())) for k, f in _RAW.items()}
+CLIPS = {k: (lambda f=f: finish(f(), BITE if f in (chop, chop_recover) else 0.0)) for k, f in _RAW.items()}
 JOINS = [("chop_windup", "chop"), ("chop", "chop_recover"), ("sweep_windup", "sweep"), ("sweep", "sweep_recover"), ("sweep", "backhand"), ("backhand", "backhand_recover")]
 SPEED = {"walk": WALK_SPEED, "run": RUN_SPEED}
 EVENTS = {"chop": {"hit": CHOP_HIT}, "sweep": {"hit": SWEEP_HIT}, "backhand": {"hit": BACKHAND_HIT}, "death": {"knees": DEATH_KNEES, "fall": DEATH_FALL}, "roar": {"roar": 1.1}}
@@ -446,7 +458,26 @@ EVENTS = {"chop": {"hit": CHOP_HIT}, "sweep": {"hit": SWEEP_HIT}, "backhand": {"
 
 def solved(name):
     """A clip with everything in it: global rotations and positions of all joints."""
-    from hang import hang
+    import hang
     ch, n = CLIPS[name]()
     R, P = solve(ch, n)
-    return hang(R, P, name in LOOPS, (0, 0, -SPEED.get(name, 0.0)))
+    # the hanging parts take seconds to work out: kept until the motion or anything they depend on changes
+    h = hashlib.sha1(np.round(np.concatenate([R.ravel(), P.ravel()]), 6).tobytes())
+    for f in ("hang", "rig", "gear"):
+        h.update((HERE / f"{f}.py").read_bytes())
+    f = CACHE / f"{name}.npz"
+    if f.exists():
+        z = np.load(f)
+        if str(z["key"]) == h.hexdigest():
+            return z["R"], z["P"]
+    R, P = hang.hang(R, P, name in LOOPS, (0, 0, -SPEED.get(name, 0.0)))
+    CACHE.mkdir(parents=True, exist_ok=True)
+    np.savez(f, R=R, P=P, key=h.hexdigest())
+    return R, P
+
+
+def solve_all(names=None, jobs=2):
+    """Works the clips out side by side and leaves them in the cache."""
+    from concurrent.futures import ProcessPoolExecutor
+    with ProcessPoolExecutor(jobs) as pool:
+        list(pool.map(solved, sorted(names or CLIPS, key=lambda k: k not in LOOPS)))

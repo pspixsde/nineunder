@@ -61,8 +61,9 @@ while running:
 - Vulkan 1.3: dynamic rendering, synchronization2.
 - Forward shading into an HDR target with 4x MSAA, then ambient occlusion, bloom and an ACES / grade composite.
 - One directional light with a single shadow map; up to 64 point lights in view; rim light; height fog.
-- PBR metallic-roughness (glTF 2.0). Static and skinned meshes. Opaque, alpha and additive pipelines
-  (`nu::BlendMode`).
+- PBR metallic-roughness (glTF 2.0). Static and skinned meshes. Opaque, masked, alpha and additive
+  pipelines (`nu::BlendMode`). Masked draws drop pixels in the shader (the vale and all it hides), so they skip the depth
+  pre-pass and are shaded near to far, after the opaque ones.
 
 ### Performance
 
@@ -133,11 +134,13 @@ runs repeatable, for picture comparisons. Time the `release` preset: `dev` spend
 | `game_enemies.cpp` | Enemy spawning from the map, wind-up, spit, death |
 | `game_enemy_ai.cpp` | Enemy decisions and movement: roam, chase along nav paths, separation; Imps check their spit arc and reposition for a clear shot; Hellhounds flank, wind up and lunge; `--aidebug` overlay |
 | `game_encounter.cpp` | Waves rising from the ink, the gate, keeping bodies on the island and on walkable ground (`moveEnemy`), how far the lava wave rolls (`groundReach`) |
+| `game_cutscene.cpp`, `cutscene.cpp` | The two cutscenes at the gate (`AppScreen::Cutscene`): start, skip, end, his walk, titles; camera, cuts and how the vale goes over time (no GPU code, tested) |
 | `game_skills.cpp` | Skill tree: the constellation view (pan, zoom, tooltips), buying a node, `refreshSkills` (effective tuning) |
 | `game_menus.cpp` | Menus, Settings (incl. rebinding capture), HUD model, menu camera |
 | `game_editor.cpp` | Map editor (props and terrain pieces, live rebuild, nav overlay) |
 | `arena_greybox.cpp`, `arena_dressing.cpp` | The island, wall, gate, path, outskirts and Inkin; paving and puddles |
 | `props.cpp`, `prop_shapes.cpp` | Prop draws; their kit pieces, movement colliders and pool rims (no GPU code, tested) |
+| `vale.cpp` | Sun-Glint Vale: its ground and grass (`docs/LEVELS.md` → *Sun-Glint Vale*) |
 | `arena_terrain.cpp` | The ground grid mesh (render + physics) and terrain piece meshes |
 | `env_art.cpp`, `mesh_builder.cpp` | The environment surfaces (`EnvMat`), the art kit and its merging into scene meshes; bevelled, chipped blocks and slabs |
 | `arena_fx.cpp`, `ambient_fx.cpp` | Sky, mist, flames, window light, ink rise, exit sigils; ash and sparks |

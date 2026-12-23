@@ -95,7 +95,8 @@ as a rigid piece. Only the core underneath bends, and it is lava.
 
 **Clips** (`clips.py`) are key poses on the control channels of `solver.py` (hips, spine, shoulders,
 hand and foot targets, wrists, claws). The spine trails the hips, the shoulders the spine, the claws
-come last. To change a clip, edit its keys, then run `check.py` and `export.py`. The game relies on
+come last. To change a clip, edit its keys, then run `check.py` and `export.py`. `walk` (1.5 m/s, for the vale cutscene) has a file of its own,
+`chr_scoriath_walk.glb`, which `PlayerAnimator` adds to the model: `check.py walk`, then `export.py walk`. The game relies on
 these times: the claws of `lava_wave` land at 0.21 s (`kWavePlunge`)
 and the wave leaves at 0.28 s (`abilities.lavaWave.windup`); in `ult` he bursts at 0.5 s (`ULT_ERUPT`,
 `abilities.ultimate.windup`); `reload` and `reload_run` both hit at 55 % (`kReloadImpact`),

@@ -102,8 +102,8 @@ placeholder.
 - **#14 — dynamic music:** a calm exploration layer and a combat layer that crossfade by
   combat state (enemies aggroed, wave active); a sting when the gate opens. Tracks must be
   free for commercial use (CC0 / CC-BY); no paid generation (Q5).
-- **#23 — gate cutscene:** the gate opens, the vale's mirage dissolves into bare ground, the
-  camera follows the long path to the ink fall (as written in `LORE.md`). Skippable.
+- **#23 — gate cutscene:** built early, on `fix/gate-cutscene` (session log, 2026-12-23): the gate opens; behind it the vale
+  dissolves as he walks to the ink fall. Skippable. Open: your playtest.
 
 ### `v0.18.0` — Arena II · L · ⬜
 

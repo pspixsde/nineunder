@@ -75,16 +75,27 @@ the gate. Which piece stands where depends on how far it is from the gate:
 
 | Piece | Kit group (GLB) | Where |
 |-------|-----------------|-------|
-| `window_0/1` | `windows` | the bays nearest the gate, with iron bars and the vale behind them |
+| `window_0/1` | `windows` | the bays nearest the gate, with iron bars |
 | `bay_0/1` | `wall` | the bays after that |
 | `pilaster_0/1/2` | `piers` | between those bays, right through the wall |
 | `bay_far_0/1`, `pier_far` | `piers` | everything further out, half lost in the mist: plain masonry, few triangles |
 
 - **Breaches are real holes.** The breach list of a bay in `kit.py` shapes the stone, the ledge and the rubble together.
   Shots fly through them; walking and the camera are still stopped by a plain box along the whole wall.
-- **The vale** is not geometry. A pane in each window (`kMapWindow` in `material.hpp`, drawn in `mesh.slang`) shows a view
-  that seems to lie 16 m behind it. It is invisible from outside, and it dissolves with its light once Scoriath is past
-  the gate line (`EncounterState::valeLeft`).
+
+### Sun-Glint Vale
+
+Two worlds lie north of the wall in the same place: the vale and what is really there (the *truth*: path, piers, crags, ink fall).
+`EncounterState::valeLeft` says how much of the vale stands, 1 to 0. Only the vale scene lowers it; the menu shows the vale, the
+map editor the truth.
+
+- **The vale is geometry** (`game/src/vale.cpp`: ground, hills, grass blades near the camera; look in `shaders/vale.slang`).
+  `valeHeight` is flat where he walks, at the height of the real ground: his feet always stand on the truth.
+- **Who gives way:** `shaders/veil.slang` decides for every pixel beyond the wall's north face. `veilOrder` is the order in which
+  it goes: path, plain, hills, sky. Both worlds use the same function, so there is never a hole between them.
+- Light, shadows and fog follow it. Things in the truth throw no shadow on grass (`kValeShadowsGone`), and shots do not
+  hit them, while the vale stands.
+- To look at it: `--vale 0..1` holds it at one stage; `--start gate` and `--start vale` play the two cutscenes.
 
 ### Environment art kit
 

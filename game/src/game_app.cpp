@@ -118,7 +118,7 @@ void GameApp::onInit() {
     // draws enemy paths and AI states and logs where shots land; `--wave N` starts at wave N; `--autoability
     // q@1.5,dash@3,dashleft@5` uses abilities at those seconds into play (dashleft / dashright
     // steer the dash as if A / D were held; also barrier, ult, reload; walk / walkturn walk 1.6 s straight
-    // or curving; shot takes a screenshot at that play time next to `--screenshot`, which itself
+    // or curving, exitwalk through the gate; skip skips a cutscene; vale0.6 leaves that much of the vale; shot takes a screenshot at that play time next to `--screenshot`, which itself
     // fires later and quits; imp2.6 puts a badly hurt Imp 2.6 m in front of him, finish finishes it);
     // `--level N` starts at level N; `--shotview file.ppm` paints what shots hit
     // from the camera, to hold against a screenshot: scenery that is missing there lets shots through;

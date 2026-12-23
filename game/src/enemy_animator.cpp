@@ -86,7 +86,7 @@ void tint(std::span<nu::DrawItem> draws, const Enemy& e, const Tuning& tuning, f
         glow = nu::Vec3{2.6f, 0.9f, 0.35f} * std::clamp(e.hitFlashTimer / std::max(feel.hitFlash, 0.001f), 0.0f, 1.0f);
     } else if (!e.burnStacks.empty()) {
         glow = {0.55f, 0.18f, 0.04f};
-    } else if (e.aggroed) {
+    } else if (e.aggroed && !hound) { // a flat glow would drown its flesh and bone
         glow = {0.032f, 0.005f, 0.005f};
     }
     if (e.finisherTime >= 0.0f) {

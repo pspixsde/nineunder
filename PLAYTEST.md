@@ -158,8 +158,9 @@ None open. Answered 2026-12-14:
   drama. All three are redone. What changed: `CHANGELOG.md`, *Unreleased*. How: `docs/ARCHITECTURE.md`, `ability_fx.cpp`.
 - **Numbers:** dash speed 26, duration 0.42 s, Long Stride +0.07 s; new `ultimate.windup` 0.5 s and `ultimate.brace` 1.15 s.
 - **Checked by the agent:** all tests pass; scripted captures of shots, impacts, slides and the ultimate, also dashing
-  out of its cast and dying in it. No validation errors. Release build, average frame: firing 4.2 to 4.3 ms, ultimate
-  4.4 to 5.0 ms with a single-frame peak of 9 ms at the eruption.
+  out of its cast, being hit during it and dying in it. No validation errors. Release build, before → after, two runs:
+  firing 4.2 → 4.3 and 4.3 → 4.4 ms on average, ultimate 4.4 → 5.0 and 4.5 → 5.0, 99 % of its frames under about 7 ms.
+  Other copies of the game were running on the PC at times, so the slowest single frames say nothing.
 - **Not yet checked by hand**
   - Aiming at a crowd while the ultimate burns: whether his own flames get in the way.
   - The longer slide near the shore, stairs and the pools; whether 9.5 m is too far.

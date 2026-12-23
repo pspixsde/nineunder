@@ -81,6 +81,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   bones and skulls runs through the masonry. It is built on both sides, with heavy piers between the bays.
 - **The vale was never there.** Walk out through the open gate, and the green view and its light in the windows
   come apart behind you.
+- **Fire burns out behind "You fell".** Sparks, flames and glowing ground no longer hang still in the air when he dies.
 - **Lava Wave (Q) tears the ground open.** Scoriath rears up, drives both claws into the ground and rips it apart
   with a roar. The wave is a wall of molten rock with fire on it; slabs of ground heave up along its path, chunks
   fly, and the path glows for about 3 s. The camera shakes and the sound is deeper and longer. Shaking never moves

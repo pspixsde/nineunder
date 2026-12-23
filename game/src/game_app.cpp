@@ -885,6 +885,7 @@ void GameApp::killPlayer() {
     run_.hp = 0.0f;
     player_.windups.clear();
     player_.braceTimer = 0.0f;
+    player_.ultTimer = player_.ultWindup = player_.ultHold = 0.0f; // the fury goes out with him
     sounds_.play(Sfx::PlayerDeath);
     playerAnim_.trigger(PlayerAction::Death);
     screen_ = AppScreen::Death;
@@ -1060,6 +1061,9 @@ void GameApp::onFixedUpdate(float dt) {
         }
         if (screen_ == AppScreen::Death || screen_ == AppScreen::Intro) {
             updatePlayerAnimation(dt); // the fall plays out behind the death screen; the wake-up in the intro
+        }
+        if (screen_ == AppScreen::Death) {
+            updateVfx(dt); // and what he set on fire burns out, instead of hanging in the air
         }
         return;
     }

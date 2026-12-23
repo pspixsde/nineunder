@@ -1,5 +1,7 @@
 # chr_pyre_keeper — Maddoc Ashgrave
 
+Retired character. The current player uses [Scoriath](../../../../docs/CHARACTERS.md).
+
 Built from KayKit `Rogue_Hooded.glb` (CC0, originals in `../kaykit_adventurers/`).
 
 ```powershell

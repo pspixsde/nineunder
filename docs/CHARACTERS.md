@@ -3,10 +3,10 @@
 Pipeline overview: [`ASSET_PIPELINE.md`](ASSET_PIPELINE.md). Reference-image prompts (pending and
 used): [`PROMPTS.md`](PROMPTS.md).
 
-## `nu_humanoid` skeleton standard
+Scoriath, the Imp and the Hellhound each use a custom rig. Their build instructions are
+under their names below. The shared skeleton proposal is for future humanoid imports.
 
-All humanoid playable characters and humanoid enemies share one skeleton so
-Mixamo / AccuRIG animations retarget once.
+## Proposed `nu_humanoid` skeleton
 
 | Convention | Value |
 |------------|--------|
@@ -28,7 +28,7 @@ Recommended bone set (minimum):
 Store the reference armature as `assets/source/character/nu_humanoid/nu_humanoid.blend`
 (create once in Blender / Rigify metarig → generate → rename).
 
-## Workflow
+## Optional Blender retargeting workflow
 
 1. **Generate** concept (A-pose sheet) → image-to-3D (`triposg`).
 2. **Process** in Blender (`nu-content process`) → remesh / scale.

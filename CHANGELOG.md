@@ -4,7 +4,12 @@ Game mechanics and notable engine changes. Lore and flavor live in `LORE.md`.
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+The 0.20.0 build includes four retrospective milestones (0.16.0–0.19.0). Their entries group
+changes by theme. They have no separate builds or release dates.
+
 ## [Unreleased]
+
+## [0.20.0] — 2026-12-23 — "Sun-Glint Vale"
 
 ### Added
 
@@ -16,25 +21,20 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   dissolves around him: there was only ever the old path, and the ink fall at its end. Any of the keys for the ultimate
   or the barrier, Enter or Esc skips either cutscene. The vale and its going have their own sound.
 - **Scoriath can walk.** Slow and heavy, head up. So far only in that cutscene.
-- **Finish an Imp, get HP back.** An Imp below 30 % HP glows, and within 3.6 m the right mouse button appears over
-  it. Press it: Scoriath charges in, takes it by the throat, drives his claws through it and slams it into the
-  ground. Its fire runs into him and gives back 15 % of his max HP. It takes 1.8 s, he can be hit all the while and
-  he cannot stop, so mind who else is near. Dying before the blow gives nothing. The button can be changed in
-  Settings (`BALANCE.md` → *Finisher*).
-- **You can break things.** Urns, bone piles, cages and braziers go to pieces when Scoriath hits them. The first
-  hits crack them, bend them and tip them over; the last one sends the pieces flying, and a low pile stays behind.
-  An urn takes 2 fireballs, a brazier 4, a cage 5, bones 1. The Lava Wave, Pyroclasm and the barrier's nova count
-  for more. A broken urn spills ink; a broken brazier spills its coals and goes dark. Each material has its own
-  sound, enemies walk through where the prop stood, and a new run puts everything back (`BALANCE.md` →
-  *Breakable props*).
-- **Two new props from the lore.** Husks: the split shells souls leave behind when they are pressed into Imps
-  (2 hits). Tally slabs: a Warden's count of the dead, in strokes of five (3 hits).
-- **New urns.** The old model is gone. In its place are two in dark, fire-crazed clay: a tall one with two handles
-  and a squat one with a lid.
-
 - **A causeway to the ink fall.** Behind the gate, the way out is now about 34 m long instead of 11. Old paving
   thins out over bare earth, columns and an arch stand on piers to both sides, crags close in, and lone
   pillars and mooring posts lean in Inkin.
+
+### Changed
+
+- **The ink fall is ink.** One heavy black sheet that sags, tears and folds, instead of straight pale lines. It
+  roars louder the closer you come, the light and colour drain out of the air around it, and ink creeps toward you
+  over the last slabs in thin veins.
+- **The gate wall is a ruin, not a backdrop.** Whole stretches have fallen in, and you see and shoot through the
+  gaps. The ledge along the top runs only where the wall still stands, and the rubble lies at its foot. A course of
+  bones and skulls runs through the masonry. It is built on both sides, with heavy piers between the bays.
+- **The vale was never there.** Walk out through the open gate, and the green view and its light in the windows
+  come apart behind you.
 
 ### Fixed
 
@@ -46,35 +46,21 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   poke through slabs, columns or walls.
 - **No more pictures hanging in the air behind the wall.** The wall itself
   no longer vanishes when you look at it from behind.
-- **Shots hit what you see.** Fireballs and spit now stop on the stone, wood and iron as they are drawn, not on
-  rough boxes around them. They used to fly through the beam on top of the arch, the sides of ramps, the wall
-  above the gate, and nearly everything outside the arena: boulders, mooring posts, the pier, the distant ruins,
-  the far wall and the cliffs. They also burst on empty air beside the gate and broken walls. Only the gaps in
-  cages and between brazier legs stay closed: a fireball is too big for them. The crosshair aims at the same
-  surfaces, and a shot fired right against a wall no longer starts behind it. The game starts about 0.6 s slower.
-- The broken column on the east terrace no longer has a piece floating past the edge. Fallen column drums now
-  block you where they lie; their collision was turned the wrong way.
-- **No more stutter at high frame rates.** Every third frame waited for the graphics card twice, so frames
-  came in a 19 / 2 / 9 ms rhythm even when the average was fine. The longest frames in a fight went from
-  26 to 14 ms. With vsync at 240 Hz, frames still alternate between one and two screen refreshes.
-- **No more single-frame hitches** when the ultimate starts, when new text or damage numbers appear, or
-  when the game writes to its log.
-- **Motion is smooth above 60 FPS.** The hero, enemies, projectiles and fire move on every drawn frame
-  instead of 60 times a second, and so does the camera.
-- **The mouse no longer loses movement** on frames without a simulation step. Turning is more direct, and
-  the same sensitivity setting now turns further. Lower it in the settings if it feels too fast.
 - **The way out has a floor.** Past the open gate you fell through the ground. The causeway to the
   ink fall is now solid from edge to edge, and walking to its end finishes the arena.
-- Fallen stones you can see now also block you: the loose block of a broken wall, the second drum of a
-  fallen column and the entablature under a broken arch. The stone rims of the ink pools are solid too:
-  you step up onto them instead of wading through them.
-- No more Vulkan errors in the terminal when you start a run, rise again or leave the map editor. The old
-  ground was deleted while the current frame was still drawing it.
+
+## [0.19.0] — Retrospective milestone — "Fangs and Sludge"
+
+### Added
+
+- **Finish an Imp, get HP back.** An Imp below 30 % HP glows, and within 3.6 m the right mouse button appears over
+  it. Press it: Scoriath charges in, takes it by the throat, drives his claws through it and slams it into the
+  ground. Its fire runs into him and gives back 15 % of his max HP. It takes 1.8 s, he can be hit all the while and
+  he cannot stop, so mind who else is near. Dying before the blow gives nothing. The button can be changed in
+  Settings (`BALANCE.md` → *Finisher*).
 
 ### Changed
 
-- Moved one brazier in Arena I two metres closer to the arch.
-- Updated the model credits for Scoriath, the Imp and the Hellhound.
 - **A new Imp.** Flayed, starved and horned, with ribs, sinew, torn cheeks and claws you can count, in red-brown instead
   of grey, so it stands out from the stone. Every movement is new: it limps, lopes, gags and rears up to spit, falls
   on its knees and then on its face. It backs away on its own steps instead of walking in reverse, and one movement
@@ -90,6 +76,16 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   for sharp ones and steps round on the spot instead of spinning. Its head stays on Scoriath. The leap comes off its
   haunches and ends in a slide. It must face him before it winds up, so running round behind it buys a moment. Damage and
   timing are unchanged, but it no longer stops dead: it slides about 0.7 m closer as it winds up and 0.4 m on after it lands.
+- Updated the model credits for Scoriath, the Imp and the Hellhound.
+
+### Fixed
+
+- The Imp and the Hellhound no longer have thin white outlines and seams at a distance.
+
+## [0.18.0] — Retrospective milestone — "Fire and Glass"
+
+### Changed
+
 - **The main attack is molten rock, not a disc of flame.** Each shot is a lump of melt in a ragged sheath of fire,
   with a burning wake that drifts and thins out behind it. Where it hits, fire and sparks spray off the surface,
   stone chips fly, and the spot chars, cracks and glows in the stone itself. Heavier shots leave bigger marks.
@@ -97,26 +93,6 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   0.4 s, in a new low slide, and the view opens up with the speed. Behind him the ground is torn open: slabs heaved
   up on both sides, melt in the cracks, fire over it. It glows for about 3 s, cools to char and is gone after about 6 s.
   Long Stride now adds about 1.5 m.
-- **The ultimate (Space) is an eruption.** He folds shut while fire is drawn into him, then flings his claws over his
-  horns and bursts: jets of fire, sparks and stone in every direction, a ring of fire along the ground, and the
-  ground round him breaks up. While it lasts he boils: melt runs over his plates, tall flames stand on the cracks of
-  his body, close to him and clear of the crosshair, and his footprints burn. The eruption itself does no damage. It comes 0.5 s after the key, he stands rooted for 1.15 s
-  and cannot be hurt meanwhile; a dash breaks him free. The 10 s now count from the eruption.
-- **The ink fall is ink.** One heavy black sheet that sags, tears and folds, instead of straight pale lines. It
-  roars louder the closer you come, the light and colour drain out of the air around it, and ink creeps toward you
-  over the last slabs in thin veins.
-- **The gate wall is a ruin, not a backdrop.** Whole stretches have fallen in, and you see and shoot through the
-  gaps. The ledge along the top runs only where the wall still stands, and the rubble lies at its foot. A course of
-  bones and skulls runs through the masonry. It is built on both sides, with heavy piers between the bays.
-- **The vale was never there.** Walk out through the open gate, and the green view and its light in the windows
-  come apart behind you.
-- **Fire burns out behind "You fell".** Sparks, flames and glowing ground no longer hang still in the air when he dies.
-- **The barrier (E) is new from the ground up.** His forearms clash, and a thin shell of molten glass burns up round him
-  from the ground, with broken plates of crust in its skin. It is clear in the middle, so you still see what you aim
-  at. A blow lights up the spot, spit breaks on the glass, and a ripple runs through the cracks, and the shell glows more the less it can still take.
-  When the time is up it burns away from the crown down, in glowing edges and embers. When it is broken, it bursts: the
-  plates come apart and splinters fly. With Barrier Nova a wave of fire rolls out over the ground. Size, duration and
-  protection are unchanged.
 - **Lava Wave (Q) tears the ground open.** Scoriath rears up, drives both claws into the ground and rips it apart
   with a roar. The wave is a wall of molten rock with fire on it; slabs of ground heave up along its path, chunks
   fly, and the path glows for about 3 s. The camera shakes and the sound is deeper and longer. Shaking never moves
@@ -124,6 +100,38 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   him free. Damage, range and cooldown are unchanged.
 - **Reloading on the run has its own move.** He strikes his fists together in front of his chest, with sparks and a
   crack of stone, instead of hitting the air. Standing still he slams the ground as before, now with a light shake.
+- **The barrier (E) is new from the ground up.** His forearms clash, and a thin shell of molten glass burns up round him
+  from the ground, with broken plates of crust in its skin. It is clear in the middle, so you still see what you aim
+  at. A blow lights up the spot, spit breaks on the glass, and a ripple runs through the cracks, and the shell glows more the less it can still take.
+  When the time is up it burns away from the crown down, in glowing edges and embers. When it is broken, it bursts: the
+  plates come apart and splinters fly. With Barrier Nova a wave of fire rolls out over the ground. Size, duration and
+  protection are unchanged.
+- **The ultimate (Space) is an eruption.** He folds shut while fire is drawn into him, then flings his claws over his
+  horns and bursts: jets of fire, sparks and stone in every direction, a ring of fire along the ground, and the
+  ground round him breaks up. While it lasts he boils: melt runs over his plates, tall flames stand on the cracks of
+  his body, close to him and clear of the crosshair, and his footprints burn. The eruption itself does no damage. It comes 0.5 s after the key, he stands rooted for 1.15 s
+  and cannot be hurt meanwhile; a dash breaks him free. The 10 s now count from the eruption.
+- **Pyroclasm's last shot explodes.** It bursts into a ball of fire where it lands. Before, there was only a
+  flash and a few thin embers. Damage and radius are unchanged.
+
+### Fixed
+
+- **Fire burns out behind "You fell".** Sparks, flames and glowing ground no longer hang still in the air when he dies.
+
+## [0.17.0] — Retrospective milestone — "Molten Core"
+
+### Changed
+
+- **Scoriath is new from the ground up:** body, rig, surface and every animation. He is slabs of rock
+  over a molten core. The rock is rigid and never stretches; when he moves, the cracks open and the
+  lava shows. Flames lick out of his back and shoulders and trail his movement, embers shake loose, and
+  drops of melt fall from his claws and cool on the ground. The fire goes out when he dies.
+- **He moves like his weight.** A deep hunch, a lunging lope with dragging claws, a braced stop, stomping
+  turns on the spot and his own way of backing off. He runs facing where he goes and twists his spine
+  back to the aim to attack. Fireballs alternate between the claws. Wrists and fingers move in every
+  clip, and the loincloth swings.
+- **Scoriath's head is solid.** A closed dragon skull with clean ram horns; the floating bits and hanging strings
+  are gone.
 - **Scoriath's clothing is new.** A belt, hip plates and torn cloths that hang, swing and trail, and that his
   legs push aside instead of going through. The torso underneath is closed rock. The cloth has centuries in Inkin
   behind it: ripped to strips of uneven length, holed, patched, stained with rust and ink, its edges burnt and
@@ -137,39 +145,70 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   and lie back in the wind when he runs. The ultimate is when he burns.
 - **His fire burns like fire.** Embers are fine sparks that swirl, flicker and cool from yellow to dull red. The
   dash and his fireballs trail torn flames instead of round dots, and impacts throw thin sparks.
-- **Pyroclasm's last shot explodes.** It bursts into a ball of fire where it lands. Before, there was only a
-  flash and a few thin embers. Damage and radius are unchanged.
-- **Scoriath's head is solid.** A closed dragon skull with clean ram horns; the floating bits and hanging strings
-  are gone.
-- **Much faster, same picture.** The game draws only what is in view, shades only what is visible, keeps the
-  shadows of things that don't move and draws equal props together. On the RTX 4060 Laptop at 2560x1600: about
-  100 to 180 FPS in the arena, 86 to 150 in a fight, with vsync on. Up to 64 lights can be in view (was 32 in total).
-- Dev: `--perf <csv>` logs where each frame's time goes, `--render-off` switches single optimizations off
-  (`docs/ARCHITECTURE.md`, *Performance*).
-- **Scoriath is new from the ground up:** body, rig, surface and every animation. He is slabs of rock
-  over a molten core. The rock is rigid and never stretches; when he moves, the cracks open and the
-  lava shows. Flames lick out of his back and shoulders and trail his movement, embers shake loose, and
-  drops of melt fall from his claws and cool on the ground. The fire goes out when he dies.
-- **He moves like his weight.** A deep hunch, a lunging lope with dragging claws, a braced stop, stomping
-  turns on the spot and his own way of backing off. He runs facing where he goes and twists his spine
-  back to the aim to attack. Fireballs alternate between the claws. Wrists and fingers move in every
-  clip, and the loincloth swings. Damage, cooldowns and timings are unchanged.
 - **Lava looks like lava.** Lava Wave, the dash trail, Molten Wake, scorch marks and the barrier's rocks are
   glowing seams under dark crust that cool as they age. Fireballs, sparks and trails are streaks of
-  fire instead of cubes. Enemy spit has the same shape in green.
+  fire instead of cubes.
 - **Clear aim.** Scoriath's flames fade out where they would cover the crosshair.
 - His rock keeps its dark colour next to his own fire, above all in the ultimate, instead of bleaching to beige.
-- The Imp and the Hellhound no longer have thin white outlines and seams at a distance.
-- The arena title and the level-up message sit on a smooth shadow instead of one with visible edges.
 - Dev: `--autoability` also takes `fire@t`, `walkback@t`, `walkside@t`, `look@t` (camera swings 120 degrees)
   `hurt@t` and `die@t`.
+
+## [0.16.0] — Retrospective milestone — "Stone and Ash"
+
+### Added
+
+- **You can break things.** Urns, bone piles, cages and braziers go to pieces when Scoriath hits them. The first
+  hits crack them, bend them and tip them over; the last one sends the pieces flying, and a low pile stays behind.
+  An urn takes 2 fireballs, a brazier 4, a cage 5, bones 1. The Lava Wave, Pyroclasm and the barrier's nova count
+  for more. A broken urn spills ink; a broken brazier spills its coals and goes dark. Each material has its own
+  sound, enemies walk through where the prop stood, and a new run puts everything back (`BALANCE.md` →
+  *Breakable props*).
+- **Two new props from the lore.** Husks: the split shells souls leave behind when they are pressed into Imps
+  (2 hits). Tally slabs: a Warden's count of the dead, in strokes of five (3 hits).
+- **New urns.** The old model is gone. In its place are two in dark, fire-crazed clay: a tall one with two handles
+  and a squat one with a lid.
+
+### Changed
+
 - **Arena I has its real surfaces.** Same layout, new models and materials: chipped stone blocks,
   fluted columns, a brick-and-rubble wall with a barred gate, cracked flagstones with wet mud
   and puddles between them, ledged boulders, dead grass, wooden piles and ruins out in the Inkin.
 - **Atmosphere:** moving cloud, ground mist, new brazier flames and sparks, green light in the vale
   windows, an ink fall that runs, and violet sigils marking the exit instead of a purple slab.
 - Enemies rising from the ink now push up a column of ink and cold sparks.
+- Moved one brazier in Arena I two metres closer to the arch.
 - Renderer: textured PBR surfaces, mipmaps, 4x MSAA and ambient occlusion.
+- **Much faster, same picture.** The renderer culls objects outside the view, uses a depth prepass, caches the
+  shadows of things that don't move and draws equal props together. On the RTX 4060 Laptop at 2560x1600: about
+  100 to 180 FPS in the arena, 86 to 150 in a fight, with vsync on. Up to 64 lights can be in view (was 32 in total).
+- Dev: `--perf <csv>` logs where each frame's time goes, `--render-off` switches single optimizations off
+  (`docs/ARCHITECTURE.md`, *Performance*).
+
+### Fixed
+
+- **Shots hit what you see.** Fireballs and spit now stop on the stone, wood and iron as they are drawn, not on
+  rough boxes around them. They used to fly through the beam on top of the arch, the sides of ramps, the wall
+  above the gate, and nearly everything outside the arena: boulders, mooring posts, the pier, the distant ruins,
+  the far wall and the cliffs. They also burst on empty air beside the gate and broken walls. Only the gaps in
+  cages and between brazier legs stay closed: a fireball is too big for them. The crosshair aims at the same
+  surfaces, and a shot fired right against a wall no longer starts behind it. The game starts about 0.6 s slower.
+- The broken column on the east terrace no longer has a piece floating past the edge. Fallen column drums now
+  block you where they lie; their collision was turned the wrong way.
+- Fallen stones you can see now also block you: the loose block of a broken wall, the second drum of a
+  fallen column and the entablature under a broken arch. The stone rims of the ink pools are solid too:
+  you step up onto them instead of wading through them.
+- **No more stutter at high frame rates.** Every third frame waited for the graphics card twice, so frames
+  came in a 19 / 2 / 9 ms rhythm even when the average was fine. The longest frames in a fight went from
+  26 to 14 ms. With vsync at 240 Hz, frames still alternate between one and two screen refreshes.
+- **No more single-frame hitches** when the ultimate starts, when new text or damage numbers appear, or
+  when the game writes to its log.
+- **Motion is smooth above 60 FPS.** The hero, enemies, projectiles and fire move on every drawn frame
+  instead of 60 times a second, and so does the camera.
+- **The mouse no longer loses movement** on frames without a simulation step. Turning is more direct, and
+  the same sensitivity setting now turns further. Lower it in the settings if it feels too fast.
+- No more Vulkan errors in the terminal when you start a run, rise again or leave the map editor. The old
+  ground was deleted while the current frame was still drawing it.
+- The arena title and the level-up message sit on a smooth shadow instead of one with visible edges.
 
 ## [0.15.0] — 2026-12-19 — "Creatures of the Pit"
 

@@ -138,7 +138,7 @@ Full packs (with `License.txt`) are in `assets/source/audio/kenney/<pack>/`:
   or generation. `level_up` = a low swell (`ult_start` ×0.7, low-passed) + a struck low-metal
   chord rising A2 → E3 → A3 (synthesised bell partials) + `skill_unlock` ×0.85 under the last
   step + an ember crackle. 1.6 s; loudest 50 ms at −16 dB.
-- **Finisher (v0.16.0)** — `assets/source/audio/finisher_mix.py`, one file each, no new recordings
+- **Finisher (v0.19.0)** — `assets/source/audio/finisher_mix.py`, one file each, no new recordings
   or generation; the recipe is in the script's header. Loudest 50 ms: grab −15 dB, blow −11,
   slam −12, heal −18. In ffmpeg, write `bandpass=…:t=h:w=…`: without `t=h` the width is a Q
   factor and the filter whistles.

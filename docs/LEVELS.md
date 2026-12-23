@@ -1,9 +1,12 @@
-# Levels — Blender as level editor
+# Levels
 
-Arena layout is authored in Blender and exported to glTF. Graybox code in
-`game/src/arena_greybox.cpp` remains the fallback until a level GLB is present.
+Arena I uses the in-game map editor and [arena_i.json](../assets/maps/arena_i.json).
+The map stores terrain pieces, props, enemies, waves, spawn and exit positions.
+`game/src/arena_greybox.cpp` builds the island and places the environment kit.
 
-## Conventions
+## Proposed Blender interchange conventions
+
+These conventions describe a possible whole-level export. Arena I loads individual kit pieces.
 
 | Item | Rule |
 |------|------|
@@ -33,7 +36,7 @@ The world is sized so that neither he nor the arena looks small:
 | Terrain heights | terraces 1.8–3 m, the high ledge 4 m, sunken court 1.6 m deep; stair risers about 0.32 m; ramps 13–23° | Scoriath steps 0.4 m and walks slopes up to 50°; Imps step 0.45 m |
 
 Arena I is authored in v1 units and scaled by `kArenaScaleV2 = 1.3` at the end of the build
-(`game/src/arena_greybox.cpp`). Map JSON is in world units and carries `"version": 3`; maps
+(`game/src/arena_greybox.cpp`). Map JSON is in world units and carries `"version": 4`; maps
 without a version are scaled by 1.3 (x / z and pool radii) on load (`game/src/map_data.cpp`). Props (`game/src/props.cpp`)
 are authored directly at final scale and are not scaled again.
 

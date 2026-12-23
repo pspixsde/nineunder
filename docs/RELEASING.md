@@ -11,6 +11,12 @@ The owner playtests; the agent labels and documents versions.
 - The number lives in `project(NineUnder VERSION x.y.z)` in `CMakeLists.txt`. The game logs it and shows
   it on the main menu, so every playtest note names an exact build.
 
+### Retrospective milestones
+
+The Arena I work after v0.15.0 was grouped by theme in one versioning pass. Versions v0.16.0
+through v0.19.0 are changelog milestones only. Use v0.20.0 for the combined build. Do not
+create backdated tags for those milestones. The normal phase rules apply from v0.21.0 onward.
+
 ## Branches
 
 | Branch | Use |

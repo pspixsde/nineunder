@@ -5,9 +5,9 @@ or when the tech / content footprint changes in a meaningful way.
 
 | Field | Value |
 |-------|--------|
-| **Game version** | `v0.15.0` |
-| **Codename / slice** | "Creatures of the Pit" — modelled, animated Imp and Hellhound |
-| **Last updated** | 2026-12-22 (Arena I art, the new Scoriath and the faster renderer, unreleased) |
+| **Game version** | `v0.20.0` |
+| **Codename / slice** | Sun-Glint Vale · Arena I through the ink fall |
+| **Last updated** | 2026-12-23 |
 | **Primary platform** | Windows (MSVC / x64) |
 | **Engine** | Custom C++20 + Vulkan 1.3 (`nu_engine`) |
 | **Genre / camera** | Action-roguelite, third person |
@@ -19,25 +19,13 @@ Related docs: [`README.md`](README.md) (build), [`docs/ARCHITECTURE.md`](docs/AR
 
 ---
 
-## One-line status
+## Current build
 
-**Arena I as an editable, textured encounter with height and two enemy types**: about 1.7×
-bigger, with terraces, a high ledge, stairs, ramps and a sunken court, all placed in the map
-editor. Fireballs and Imp spit hit the world. Enemies find paths over the baked nav grid;
-Imps only spit with a clear arc and otherwise move to a spot that has one; Hellhounds run
-him down and lunge. Waves mix both. Scoriath's kit is final in mechanics (graybox VFX): Q
-rolls a lava wave that breaks attacks, Shift is a sprint he can steer, and the numbers come
-from one stat model (`BALANCE.md`). Kills give XP and levels give Nox to spend in a 28-node
-skill tree (a pannable constellation) whose majors change how an ability plays. Scoriath has
-a new body and all new animations (unreleased): rigid rock plates over a molten core, on fire,
-with a hunched, lunging, heavy way of moving. The Imp and the Hellhound are modelled, rigged
-creatures whose clips follow the AI (wind-up, lunge, stagger, death and a sinking corpse). On v0.8.0's foundations (rebindable controls,
-`tuning.json`, `Enemy` archetypes, `RunState`). Arena I has its
-own art kit (unreleased), and lava and fire have real materials.
+Arena I is playable from Scoriath's awakening through mixed waves, the gate opening and the
+walk into Sun-Glint Vale. The run ends at the ink fall and returns to the menu. The owner
+playtested the combined build. [Focused checks](PLAYTEST.md#session-log) remain.
 
----
-
-## What works today (v0.15.0)
+## What works today
 
 ### Engine / tooling
 
@@ -61,7 +49,7 @@ own art kit (unreleased), and lava and fire have real materials.
   grade composite; directional shadow map; 64 point lights (clustered); rim light; height fog; additive /
   alpha pipelines (`nu::BlendMode`); Slang-only shaders built by CMake. Game sets the mood in
   `GameApp::applySceneMood`. Shots in `docs/screenshots/stage_b/`.
-- Unreleased: tiling PBR environment textures with mipmaps, 4x MSAA, ambient occlusion, wet ground and
+- Tiling PBR environment textures with mipmaps, 4x MSAA, ambient occlusion, wet ground and
   puddles, a cloud sky, and soft sprites for flames, mist and sparks (`shaders/mesh.slang`).
 
 ### Gameplay / content
@@ -97,16 +85,12 @@ own art kit (unreleased), and lava and fire have real materials.
   its clips and JOINTS_0 / WEIGHTS_0 (bone-parented meshes become single-joint skins; static
   files load as before); `skinning.cpp` samples, blends and builds the palette; the renderer
   has skinned mesh / shadow pipelines (`skinned*.vert.spv`) and a per-frame joint buffer
-  (set 0 binding 2, offset in `MaterialGpu::emissive.w`). Maddoc
-  (`models/character/chr_pyre_keeper.glb`, built by
-  `assets/source/character/chr_pyre_keeper/build_glb.py`) is driven by `PlayerAnimator`
-  (`game/src/player_animator.cpp`, glue in `game_player.cpp`) on the 60 Hz sim.
-- Scoriath (`chr_scoriath.glb`, unreleased rebuild): 2.3 m, 110k tris, 118 joints, 18 clips authored
-  in code, built by the scripts in `assets/source/character/chr_scoriath/molten/`
-  (`docs/CHARACTERS.md`). His fire is `BodyFire` (`game/src/body_fire.cpp`). In
-  `PlayerAnimator`: he faces his run and twists to the aim, turns on the spot, swings his cloth, a chest lean toward the smoothed ground acceleration
-  (`bendSpine`), footfalls at the run's foot plants with the `step_heavy` mix, an ash puff at
-  the planted foot and a camera dip (`feel.footfallKick` / `feel.footfallAsh`).
+  (set 0 binding 2, offset in `MaterialGpu::emissive.w`).
+- Scoriath uses `chr_scoriath.glb` and a separate walk clip for the exit. See
+  [character builds](docs/CHARACTERS.md) for his rig and clips. `BodyFire` anchors flames to
+  the cracks in his rock plates. `PlayerAnimator` turns his body into the run, twists his
+  spine toward the target and animates the cloth. Each planted foot triggers the `step_heavy`
+  mix, an ash puff and a camera dip.
 - Map Editor: place / drag Imps, Hellhounds, ink pools, props and terrain pieces (size, height, yaw,
   broken variant, snap); the arena rebuilds live; nav overlay; Spawn + Next Level
   (non-deletable); per-wave Imp and Hellhound counts.
@@ -131,16 +115,11 @@ own art kit (unreleased), and lava and fire have real materials.
   Imp spit leaves the animated jaw. Missing models fall back to the old capsule / box draws.
 - `RunState` (`run_state.hpp`): HP, level, XP, Nox, Pure Nox, owned skill ids, wave — reset
   on a new run or retry.
-- Finisher (`game_finisher.cpp`, right mouse): kills a weak Imp up close and gives HP back; not yet played by the owner.
-- Kit (`game_abilities.cpp`, geometry in `kit_math.hpp`): fire (LMB); **Q lava wave** winds up for 0.15 s. Two
-  flows erupt under his hands and join into a crest that rolls 9 m over the terrain (`groundReach`: climbs steps and
-  ramps, stops at walls and the shore), hits each enemy on its level once, knocks it back and
-  breaks a wind-up or lunge; basalt crest, cooling path and scorch marks, own mixed sound.
-  **Shift sprint-dash**: 16 m/s for 0.45 s through the character controller (engine
-  `Application::moveOverride_`), steered by the move keys or the camera, stops at walls and
-  the shore, lays scorch as it goes. E crosses his arms to raise a surrounding barrier
-  of molten glass and crust (`barrier_fx.cpp`). R raises both hands for a fiery recharge with a jolt at 55% of the
-  reload. Space activates the ultimate. `--autoability` scripts ability use for checks.
+- Finisher (`game_finisher.cpp`, right mouse) kills a weak Imp up close and restores HP.
+- Scoriath fires molten rock with LMB. Q sends a Lava Wave over the terrain and interrupts attacks.
+  Shift steers a slide that leaves scorched ground. E raises a barrier of molten glass.
+  R reloads in place or on the move. Space triggers the ultimate. See [balance](BALANCE.md)
+  for timing, range and damage. `--autoability` scripts these actions for checks.
 - Stat model (`BALANCE.md`): D = a fireball (34); enemy HP = fireballs to kill (Imp 4,
   Hellhound 6); enemy damage = share of his 620 HP (spit 7.4 %, bite 13.5 %). `nu_tests`
   checks the hits-to-kill targets against the shipped `tuning.json`.
@@ -158,31 +137,34 @@ See `README.md`. Short path: VS Developer shell → `cmake --preset dev` →
 
 ---
 
-## Known gaps / limitations (honest)
+## Known gaps and limitations
 
-- Multi-enemy AI packs / full Stage 2 arena rules unfinished.
-- Progression pace and the majors are checked by scripted runs only; how they feel in a
-  full run is the owner's playtest.
-- The v0.14 combat poses were checked in scripted fights. See `PLAYTEST.md` for hands-on checks.
-- Prop colliders are rebuilt on play entry / editor exit, not while dragging in the editor
-  (terrain is rebuilt live).
-- Enemy AI is per-enemy (no shared squad plan): spreading comes from separation and from
-  Imps avoiding each other's vantage spots. Hellhounds don't jump down ledges; a hound
-  below a terrace with no ramp near waits at its foot.
-- Enemy hit volumes are unchanged by the models: the Imp's stoop puts the top of its head
-  well below the top of a 1.8 m volume, and shots at a hound's head or tail tip can pass through.
-- Impact marks are flat discs; on curved or very uneven surfaces their edges can float.
-- The renderer has no levels of detail and no occlusion culling: a distant enemy costs as many triangles as
-  a near one, and things behind a wall are still sent to the GPU (their pixels are not shaded).
-- Scoriath has no foot IK: on stairs and slopes a foot can hang or sink a little. He has three fingers
-  and a thumb per hand. The Tripo mold is no longer in the game but is still in the repo; its
-  license is still to confirm (`assets/THIRD_PARTY.md`).
-- The old KayKit body (`chr_pyre_keeper.glb`) is no longer
-  loaded but stays until the owner signs off.
-- No root motion or foot IK: run playback follows speed, but feet can slide a little at
-  very low or very high speeds.
-- No music yet (menu / arena slots exist); Imp death / wind-up are still the Zapsplat
-  placeholders.
+### Small follow-ups
+
+- **Asset cleanup.** Maddoc (`chr_pyre_keeper.glb`) is retired and awaits owner sign-off.
+  The old Scoriath mold is also unused in play. Its original Tripo plan still needs confirmation
+  in [third-party assets](assets/THIRD_PARTY.md). Check rebuild scripts before removing sources.
+- **Export safety.** The old Hellhound `rig_and_export.py` can overwrite the current model.
+  Give the legacy exporter a separate output directory. Verify Scoriath's full export in a
+  scratch directory since the walk clip was split out.
+- **Audio.** Review the Imp's Zapsplat wind-up and death sounds alongside the new models.
+  Other mixes reuse them, so check [audio dependencies](docs/AUDIO.md) before replacing files.
+- **Editor.** With the navigation overlay enabled, releasing a terrain piece refreshes collision
+  and walkability. Dragging a prop skips that refresh, so the overlay can show the old obstruction.
+  Toggle the overlay off and on to rebuild it.
+- **Lore.** The Hellhound entry in `LORE.md` describes charred hide. The new model has exposed
+  muscle and a stapled skull. Reconcile the description with the owner's intended design.
+
+### Gameplay and rendering
+
+- Enemies steer independently. Hellhounds can wait below a terrace if there is no nearby ramp.
+  They cannot jump down ledges. Verify shot volumes against the rebuilt bodies, especially
+  above the Imp's head and near the Hellhound's head and tail.
+- Without foot IK or root motion, feet can slide at extreme speeds or float on steps and slopes.
+- Flat impact marks can lift off curved surfaces. The renderer culls outside the view and uses
+  a depth prepass. It has no mesh LODs or object-level occlusion culling.
+- Dynamic music, Arena II and saving between sessions are on the [roadmap](PLAYTEST.md#roadmap).
+  The menu and arena music slots are empty.
 
 ---
 
@@ -208,3 +190,10 @@ See `README.md`. Short path: VS Developer shell → `cmake --preset dev` →
 | **v0.13.1** | Scoriath's body from the owner's sculpted mold: matte basalt, lava in the grooves, glowing eyes and mouth, rigid claw hands (same rig and clips); run cadence re-measured. |
 | **v0.14.0** | Scoriath's hands. Paired palm bursts and new recharge audio, a crossed-arm barrier of orbiting basalt, and a 0.15 s sweep into Lava Wave. |
 | **v0.15.0** | Creatures of the Pit: script-sculpted, rigged Imp (UAL refit, hunched) and Hellhound (quadruped rig), nine clips each driven by the AI's timers; corpses that sink; spit from the jaw. |
+| **v0.16.0** | Stone and Ash · Arena I art, breakable props, collision and frame pacing. |
+| **v0.17.0** | Molten Core · Scoriath's new rig, movement, clothing and body flames. |
+| **v0.18.0** | Fire and Glass · Molten attacks, slide, reload, ultimate and barrier. |
+| **v0.19.0** | Fangs and Sludge · Rebuilt enemies, black spit and Imp finisher. |
+| **v0.20.0** | Sun-Glint Vale · Gate, causeway, two cutscenes and the walk to the ink fall. |
+
+The [changelog](CHANGELOG.md) groups v0.16.0–v0.19.0 retrospectively in the v0.20.0 build.

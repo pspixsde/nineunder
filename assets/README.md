@@ -15,15 +15,13 @@ assets/
   models/<category>/<id>.glb
   textures/                 # shared / tileable maps (PNG / KTX2)
   audio/                    # wav / ogg
-  levels/                   # arena .blend + exported .glb
+  maps/                     # arena layout, spawns and waves
+  data/                     # gameplay tuning and skill tree
 ```
 
-Categories: `character`, `enemy`, `prop`, `environment`.
-
-Runtime staging copies this tree next to `NineUnder.exe` as `data/`.
-
-Until real art lands, the game uses procedural graybox meshes for Arena I and
-loads optional authored props from `models/` when present.
+The build stages runtime files beside `NineUnder.exe` under `data/`. Arena I combines
+[map data and an environment kit](../docs/LEVELS.md). Use the [character guide](../docs/CHARACTERS.md)
+for the current rigs and exports. The example below covers an individual prop.
 
 ## Quick start
 

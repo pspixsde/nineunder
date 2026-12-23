@@ -196,6 +196,8 @@ float3 valeThroughMist(float3 color, float3 rd)
         return color;
     }
     float3 wall = ro + rd * ((uFrame.veil.y - ro.z) / rd.z);
-    color = lerp(dot(color, float3(0.2126, 0.7152, 0.0722)), color, 1.22); // the arena's grey grade must not dull it
-    return lerp(color, uFrame.fogColor.rgb, fogFactor(wall) * 0.35);
+    // Near the wall the arena's grey grade must not dull it; from afar, a patch that strong would only glow like a lamp.
+    float away = smoothstep(16.0, 52.0, distance(ro, wall));
+    color = lerp(dot(color, float3(0.2126, 0.7152, 0.0722)), color, lerp(1.22, 0.74, away)) * lerp(1.0, 0.66, away);
+    return lerp(color, uFrame.fogColor.rgb, fogFactor(wall) * lerp(0.35, 0.55, away));
 }

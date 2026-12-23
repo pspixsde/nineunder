@@ -712,10 +712,11 @@ void GameApp::drawEnemy(nu::RenderScene& scene, size_t index) {
 void GameApp::onRender(float alpha) {
     const nu::Camera tickCamera = camera();
     beginInterpolatedView(alpha);
-    viewZ_ = devView_.empty() ? playerRenderPosition().z : camera().position().z;
+    const bool menu = screen_ == AppScreen::MainMenu || (screen_ == AppScreen::Settings && settingsReturn_ == AppScreen::MainMenu);
+    viewZ_ = devView_.empty() && !menu ? playerRenderPosition().z : camera().position().z;
     nu::RenderScene scene;
     applySceneMood(scene);
-    if (exitOpen() && character().position().z < kLeavingZ) {
+    if (!menu && exitOpen() && character().position().z < kLeavingZ) {
         scene.shadow.center.z = -34.0f; // the causeway and the ground behind him, instead of the whole arena
     }
     scene.draws = arena_.draws;
@@ -743,7 +744,6 @@ void GameApp::onRender(float alpha) {
     }
 
     const bool editorView = screen_ == AppScreen::MapEditor;
-    const bool menu = screen_ == AppScreen::MainMenu || (screen_ == AppScreen::Settings && settingsReturn_ == AppScreen::MainMenu);
     const SpriteView sprites(camera(), envArt_.sprite());
     // Behind the wall stands Sun-Glint Vale until it dissolves. What is really there goes under its veil; the
     // menu's camera looks over the wall, where there is no illusion.

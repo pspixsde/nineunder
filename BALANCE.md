@@ -363,7 +363,8 @@ branches (Pyre, Magma, Ash, Ward), 20 minors and 8 majors. Two rules for the num
 
 **1. Minors are small bumps; majors change how you play.** No minor, and not even **every
 minor at once**, moves a hits-to-kill breakpoint of the stat model: Imp 4 fireballs, Hellhound
-6, Q + 2 for an Imp. `nu_tests` checks it on the shipped files.
+6, Q + 2 for an Imp. `nu_tests` checks it on the shipped files. The Scavenger Brute is the exception: over
+twelve hits both fireball minors together save one (11).
 
 **2. Percentages on one number add up and apply to the base** (two +6 % = +12 %, not
 1.06 × 1.06). Flat amounts are added after.

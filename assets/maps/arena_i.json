@@ -83,5 +83,5 @@
     {"type": "husk", "pos": [19.5, 0, 27.5], "aggroRadius": 16, "radius": 1, "yaw": 10, "scale": 1, "variant": 0},
     {"type": "husk", "pos": [-1.6, 0, -62.5], "aggroRadius": 16, "radius": 1, "yaw": 175, "scale": 1, "variant": 0}
   ],
-  "waves": [{"imp": 2, "hellhound": 2}, {"imp": 3, "hellhound": 2, "brute": 1}]
+  "waves": [{"imp": 2, "hellhound": 2, "brute": 0}, {"imp": 3, "hellhound": 2, "brute": 1}]
 }

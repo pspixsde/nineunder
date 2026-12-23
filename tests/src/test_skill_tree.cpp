@@ -204,6 +204,8 @@ TEST_CASE("skill tree: all minors together keep the stat model's breakpoints") {
     CHECK(nine::hitsToKill(hound.maxHp, d) == 6);
     CHECK(nine::hitsToKill(imp.maxHp - q, d) == 2);
     CHECK(nine::hitsToKill(hound.maxHp - q, d) == 4);
+    // Twelve hits leave room for one less: the Brute is the documented exception.
+    CHECK(nine::hitsToKill(t.enemies[static_cast<size_t>(nine::EnemyType::Brute)].maxHp, d) == 11);
     // And nothing is pushed below a sane floor.
     CHECK(t.abilities.dash.cooldown >= 3.0f);
     CHECK(t.abilities.barrier.cooldown >= 10.0f);

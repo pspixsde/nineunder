@@ -213,7 +213,7 @@ def main():
     light = np.clip(.50 + .26 * large + .20 * small + .55 * (mark - 1) + .34 * (n1 - .5) + .22 * (fibre - .5) + .10 * (n2 - .5), 0, 1)[:, None]
     skin = np.where(light < .5, deep + (flesh - deep) * light * 2, flesh + (dry - flesh) * (light - .5) * 2)
     brown = step(.40, .68, n0 * .6 + n1 * .4)[:, None]        # patches of old, tanned hide
-    skin = skin * (1 - .55 * brown) + .55 * brown * skin.mean(1, keepdims=True) * np.array([1.45, .82, .50])
+    skin = skin * (1 - .72 * brown) + .72 * brown * skin.mean(1, keepdims=True) * np.array([1.50, .84, .50])
     bone = (step(.55, 1.5, large) * step(.35, .65, n1 + .2 * small))[:, None]   # stretched thin over ribs, knees, brow
     skin = skin * (1 - .42 * bone) + .42 * bone * np.array([.315, .138, .080])
     v = (veins(pts, 21, 20) * step(.35, .6, noise(pts, 14, 30)) * (1 - bone[:, 0]))[:, None]
@@ -281,7 +281,14 @@ def main():
     glow[ey] = (np.array([.95, .55, .16]) * (.10 + .55 * step(.70, .30, r) - .60 * step(.23, .13, r))[:, None])[ey]
 
     skin *= (.45 + .55 * step(.0, .75, ao))[:, None]          # grime settles where no light goes
+    # Bright enough to stand out from the paving at ten metres in the shade; what is black stays black.
+    lit = step(.018, .085, skin.max(1))[:, None]
+    pale = step(.10, .32, skin.max(1))[:, None]              # but the light patches stay as they are: no pink
+    skin = skin * (1 + 1.0 * lit * (1 - .85 * pale))
+    skin /= 1 + np.maximum(skin.max(1, keepdims=True) - .45, 0)
     skin = np.clip(skin, .0025, .75)
+    # A fever under the skin, drawn like the skin itself. The game turns it up when he retches or is ripe for the finisher.
+    glow += (skin * lit * (1 - sludge[:, None]) * [.105, .048, .030]) * ~ey[:, None]
 
     # ---- pictures ---------------------------------------------------------------------------------
     near = ndimage.distance_transform_edt(~mask, return_distances=False, return_indices=True).astype(np.int32)

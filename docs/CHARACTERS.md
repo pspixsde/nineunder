@@ -198,7 +198,7 @@ order with the same Python as Scoriath's; work files go to `build/brute/`:
 
 | Script | Job |
 |--------|-----|
-| `sculpt_source/` | The three views the raw body was generated from, and `generate.py`. Only needed for a new sculpt |
+| `sculpt_source/` | Original front, left and back views. Rebuild from the saved body sculpt |
 | `clean_sculpt.py raw.glb` | The raw sculpt without its cloth: one closed naked skin, `sculpt_body.npz`. Only needed for a new sculpt |
 | `build_body.py` | Skins the body and dresses it. `hood.py` models the head, `gear.py` the collar, apron, skirt, ropes, bones and staples, `coffin.py` the coffin, `shapes.py` the basic forms |
 | `bake.py` | UVs and textures, all painted here; a size as an argument for a quick look |

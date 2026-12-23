@@ -85,7 +85,10 @@ void tint(std::span<nu::DrawItem> draws, const Enemy& e, const Tuning& tuning, f
     } else if (e.alive && e.hitFlashTimer > 0.0f) {
         glow = nu::Vec3{2.6f, 0.9f, 0.35f} * std::clamp(e.hitFlashTimer / std::max(feel.hitFlash, 0.001f), 0.0f, 1.0f);
     } else if (!e.burnStacks.empty()) {
-        glow = {0.55f, 0.18f, 0.04f};
+        glow = nu::Vec3{0.55f, 0.18f, 0.04f} * (hound ? 0.035f : 1.0f);
+        if (hound) {
+            rim = {1.0f, 0.42f, 0.08f, 0.85f}; // the fire runs along its outline
+        }
     } else if (e.aggroed && !hound) { // a flat glow would drown its flesh and bone
         glow = {0.032f, 0.005f, 0.005f};
     }

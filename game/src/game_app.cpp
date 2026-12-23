@@ -146,6 +146,9 @@ void GameApp::onInit() {
     if (const auto cam = argValue("--cam"); cam && screen_ == AppScreen::Playing) {
         devView_ = floats(*cam);
     }
+    if (const auto left = argValue("--vale")) { // 1 whole .. 0 dissolved
+        devVale_ = std::strtof(left->c_str(), nullptr);
+    }
     if (const auto orbit = argValue("--orbit")) {
         devOrbit_ = floats(*orbit);
     }
@@ -251,6 +254,7 @@ void GameApp::onShutdown() {
         return;
     }
     arenaMeshes_.destroy(renderer().meshes());
+    vale_.destroy(renderer().meshes());
     terrainMeshes_.destroy(renderer().meshes());
     curbMeshes_.destroy(renderer().meshes());
     envArt_.destroy(renderer());
@@ -293,6 +297,7 @@ void GameApp::buildArenaOne() {
 
     envArt_.load(renderer());
     arena_ = buildArenaOneGreybox(factory, physics(), arenaMeshes_, envArt_);
+    vale_.build(factory, arena_);
     rebuildWorld();
     NU_GAME_INFO("Arena I ready ({} static draw items)", arena_.draws.size());
 }

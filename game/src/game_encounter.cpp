@@ -29,6 +29,13 @@ bool GameApp::exitOpen() const {
     return encounter_.phase == EncounterPhase::Cleared && encounter_.gateOpen > kGateClear;
 }
 
+float GameApp::valeLeft() const {
+    if (screen_ == AppScreen::MapEditor) {
+        return 0.0f;
+    }
+    return devVale_ >= 0.0f ? devVale_ : encounter_.valeLeft;
+}
+
 void GameApp::showBanner(const char* title, const char* sub, float seconds) {
     encounter_.banner = title;
     std::snprintf(encounter_.bannerSub, sizeof(encounter_.bannerSub), "%s", sub != nullptr ? sub : "");

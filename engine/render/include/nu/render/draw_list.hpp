@@ -17,7 +17,7 @@ struct DrawData {
 static_assert(sizeof(DrawData) == 128);
 
 /// Which part of the uber shader a material needs; each gets its own pipeline without the rest.
-enum class ShaderClass : uint8_t { Any, Plain, Surface, Molten, Sky, Mist, Count };
+enum class ShaderClass : uint8_t { Any, Plain, Surface, Molten, Sky, Mist, Vale, Count };
 
 /// Instances of one mesh part that share every piece of GPU state: one draw call.
 struct DrawBatch {
@@ -57,7 +57,7 @@ public:
 
     [[nodiscard]] const std::vector<DrawData>& data() const { return data_; }
     [[nodiscard]] const std::vector<DrawBatch>& depth() const { return depth_; }   ///< Opaque, near to far, no sky.
-    /// Opaque draws for shading, sky last. After a depth pass only equal depths are shaded, so nearness is no
+    /// Opaque draws for shading, then the masked ones near to far, sky last. After a depth pass only equal depths are shaded, so nearness is no
     /// help and the order is the scene's own, reversed: where surfaces coincide the first one submitted still
     /// ends up on top. (A group of equal parts sorts as one, by its last visible member.) Without a depth pass:
     /// near to far.

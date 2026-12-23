@@ -79,9 +79,10 @@ void appendFallSpray(const SpriteView& view, const ArenaGreybox& arena, float ti
 /// Dust shaken out of the threshold while the gate grinds down (`strength` 0..1).
 void appendGateDust(const SpriteView& view, const ArenaGreybox& arena, float time, float strength, std::vector<nu::DrawItem>& out);
 
-/// Shafts of vale light slanting down from the windows. `sunDir`: where the light travels.
-void appendWindowLight(const SpriteView& view, const ArenaGreybox& arena, const nu::Vec3& sunDir, float strength,
-                       std::vector<nu::DrawItem>& out);
+/// Daylight from the vale: shafts slanting down from the windows, and through the gate as it opens
+/// (`gateOpen` 0..1). `sunDir`: where the light travels.
+void appendValeLight(const SpriteView& view, const ArenaGreybox& arena, const nu::Vec3& sunDir, float strength, float gateOpen,
+                     std::vector<nu::DrawItem>& out, std::vector<nu::PointLight>& lights);
 
 /// A brazier's fire, standing on its coals at `base`.
 void appendFlames(const SpriteView& view, const nu::Vec3& base, float scale, float flicker, int seed, std::vector<nu::DrawItem>& out);

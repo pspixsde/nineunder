@@ -9,6 +9,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <initializer_list>
 #include <utility>
 
 namespace nine {
@@ -45,10 +46,12 @@ struct ScaledPhysics {
 
 void scaleArena(ArenaGreybox& arena, float s) {
     const nu::Mat4 m = glm::scale(nu::Mat4{1.0f}, nu::Vec3{s});
-    for (nu::DrawItem& d : arena.draws) {
-        d.transform = m * d.transform;
+    for (auto* draws : {&arena.draws, &arena.land, &arena.beyond}) {
+        for (nu::DrawItem& d : *draws) {
+            d.transform = m * d.transform;
+        }
     }
-    for (auto* lights : {&arena.lights, &arena.valeLights}) {
+    for (auto* lights : {&arena.lights, &arena.beyondLights, &arena.valeLights}) {
         for (nu::PointLight& l : *lights) {
             l.position *= s;
             l.radius *= s;
@@ -65,6 +68,35 @@ void scaleArena(ArenaGreybox& arena, float s) {
     is.pathMin *= s;
     is.pathMax *= s;
     is.fallZ *= s;
+}
+
+/// Moves the triangles behind the wall (z below `z`) out of `scene`.
+[[nodiscard]] SceneBuilder takeBeyond(SceneBuilder& scene, float z) {
+    SceneBuilder out(kArenaScaleV2);
+    for (size_t m = 0; m < kEnvMatCount; ++m) {
+        MeshBuilder& from = scene.parts[m];
+        MeshBuilder& to = out.parts[m];
+        std::vector<uint32_t> kept;
+        std::vector<uint32_t> moved(from.verts.size(), UINT32_MAX);
+        for (size_t i = 0; i + 2 < from.indices.size(); i += 3) {
+            const uint32_t* tri = &from.indices[i];
+            const float mid = (from.verts[tri[0]].position.z + from.verts[tri[1]].position.z + from.verts[tri[2]].position.z) / 3.0f;
+            for (int k = 0; k < 3; ++k) {
+                if (mid >= z) {
+                    kept.push_back(tri[k]);
+                    continue;
+                }
+                uint32_t& at = moved[tri[k]];
+                if (at == UINT32_MAX) {
+                    at = static_cast<uint32_t>(to.verts.size());
+                    to.verts.push_back(from.verts[tri[k]]);
+                }
+                to.indices.push_back(at);
+            }
+        }
+        from.indices = std::move(kept);
+    }
+    return out;
 }
 
 } // namespace
@@ -193,7 +225,7 @@ ArenaGreybox buildArenaOneGreybox(nu::MeshFactory& meshes, nu::PhysicsWorld& phy
             phys.addBox({0.55f, 3.75f, 0.55f}, {side * (kBayWidth * (0.75f + static_cast<float>(k))), 3.75f, wallFace + 0.45f}, true);
         }
         phys.addBox({0.5f, 3.6f, 0.5f}, {side * 2.7f, 3.6f, wallFace + 0.2f}, true); // gate jambs
-        arena.valeLights.push_back({{side * 1.25f * kBayWidth, 4.0f, wallZ + 1.3f}, 7.5f, {1.0f, 0.93f, 0.55f}, 2.4f});
+        arena.valeLights.push_back({{side * 1.25f * kBayWidth, 4.0f, wallZ + 1.3f}, 7.5f, {0.94f, 1.0f, 0.86f}, 2.2f});
     }
     phys.use = BodyUse::All;
     arena.gateHalfExtents = {2.25f, 2.6f, 0.3f};
@@ -228,24 +260,30 @@ ArenaGreybox buildArenaOneGreybox(nu::MeshFactory& meshes, nu::PhysicsWorld& phy
             collision.push_back(v.position * kArenaScaleV2);
         }
         physics.setUserData(physics.addMesh(collision, land[EnvMat::Mud].indices), surfaceUserData(Surface::Stone));
-        art.upload(meshes, land, pool, arena.draws, false);
+        art.upload(meshes, land, pool, arena.land, false);
 
         SceneBuilder rocks(kArenaScaleV2);
         buildEdgeRocks(rocks, art, island);
         buildShore(rocks, art, island);
-        buildGateSlot(rocks, island);
+        SceneBuilder ruins(kArenaScaleV2);
+        buildDistantRuins(ruins, art, island);
+        const SceneBuilder rocksBeyond = takeBeyond(rocks, wallFace);
+        const SceneBuilder ruinsBeyond = takeBeyond(ruins, wallFace);
+        buildGateSlot(rocks, island); // it lies across the threshold: seen from both sides
+        SceneBuilder path(kArenaScaleV2);
         phys.use = BodyUse::Movement; // shots hit the crags themselves
-        for (const nu::Vec4& crag : buildExitPath(rocks, art, island)) {
+        for (const nu::Vec4& crag : buildExitPath(path, art, island)) {
             phys.addBox(nu::Vec3{crag.w * 0.62f}, nu::Vec3{crag}, true);
         }
         phys.use = BodyUse::All;
         art.upload(meshes, rocks, pool, arena.draws);
-        addShotBodies(rocks, kArenaScaleV2, physics);
-
-        SceneBuilder ruins(kArenaScaleV2);
-        buildDistantRuins(ruins, art, island);
         art.upload(meshes, ruins, pool, arena.draws, false);
-        addShotBodies(ruins, kArenaScaleV2, physics);
+        art.upload(meshes, path, pool, arena.beyond);
+        art.upload(meshes, rocksBeyond, pool, arena.beyond);
+        art.upload(meshes, ruinsBeyond, pool, arena.beyond, false);
+        for (const SceneBuilder* scene : std::initializer_list<const SceneBuilder*>{&rocks, &ruins, &path, &rocksBeyond, &ruinsBeyond}) {
+            addShotBodies(*scene, kArenaScaleV2, physics);
+        }
     }
     // Inkin: one still, black sheet to the horizon. It starts at the island's edge (the land
     // above it hides it inland), so it never fills a sunken court.
@@ -284,7 +322,7 @@ ArenaGreybox buildArenaOneGreybox(nu::MeshFactory& meshes, nu::PhysicsWorld& phy
         d.material.metallic = 0.6f;
         d.material.mapFlags = nu::kMapWater;
         d.castShadow = false;
-        arena.draws.push_back(d);
+        arena.land.push_back(d);
     }
     {
         MeshBuilder fall;
@@ -319,9 +357,9 @@ ArenaGreybox buildArenaOneGreybox(nu::MeshFactory& meshes, nu::PhysicsWorld& phy
             d.material.mapFlags = nu::kMapInkFall;
             d.blend = nu::BlendMode::Alpha;
             d.castShadow = false;
-            arena.draws.push_back(d);
+            arena.beyond.push_back(d);
         }
-        arena.lights.push_back({at + nu::Vec3{0.0f, 2.2f, 2.6f}, 11.0f, {0.50f, 0.60f, 0.78f}, 3.0f}); // what the spray catches
+        arena.beyondLights.push_back({at + nu::Vec3{0.0f, 2.2f, 2.6f}, 11.0f, {0.50f, 0.60f, 0.78f}, 3.0f}); // what the spray catches
     }
 
     scaleArena(arena, kArenaScaleV2);
@@ -348,21 +386,9 @@ ArenaGreybox buildArenaOneGreybox(nu::MeshFactory& meshes, nu::PhysicsWorld& phy
                                              : ((k + left) % 2 == 0 ? "bay_far_0" : "bay_far_1");
             place(piece, side * (0.25f + static_cast<float>(k)) * bay, 0.0f, close);
         }
-        // Sun-Glint Vale behind the bars: a pane in the depth of each opening.
+        // Windows with bars: Sun-Glint Vale lies behind them (vale.hpp).
         for (const float half : {-1.32f, 1.32f}) {
             const nu::Vec3 at{side * 1.25f * bay + half, 4.6f, faceZ};
-            MeshBuilder pane;
-            constexpr nu::Vec2 kLo{-0.66f, -0.95f};
-            constexpr nu::Vec2 kHi{0.66f, 1.06f};
-            pane.quad({kLo.x, kLo.y, 0.0f}, {kHi.x, kLo.y, 0.0f}, {kHi.x, kHi.y, 0.0f}, {kLo.x, kHi.y, 0.0f}, nu::Vec3{1.0f});
-            for (nu::Vertex& v : pane.verts) {
-                v.uv = nu::Vec2{at.x + v.position.x, v.position.y}; // both windows of a bay look out on one view
-            }
-            nu::DrawItem d;
-            d.mesh = pool.add(meshes, pane);
-            d.transform = trs(at - nu::Vec3{0.0f, 0.0f, 0.28f}, 0.0f, nu::Vec3{1.0f});
-            art.dressVale(d);
-            arena.vale.push_back(d);
             arena.windows.push_back(at + nu::Vec3{0.0f, 0.0f, 0.2f});
             // The bars are too close for a fireball.
             physics.setUserData(physics.addBox({0.6f, 0.95f, 0.05f}, at, true), surfaceUserData(Surface::Iron, BodyUse::Shots));

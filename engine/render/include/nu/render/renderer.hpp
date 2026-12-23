@@ -184,6 +184,8 @@ private:
 
     VkShaderModule vertModule_ = VK_NULL_HANDLE;
     VkShaderModule fragModule_ = VK_NULL_HANDLE;
+    VkShaderModule valeVertModule_ = VK_NULL_HANDLE;
+    VkShaderModule valeFragModule_ = VK_NULL_HANDLE;
     VkShaderModule shadowVertModule_ = VK_NULL_HANDLE;
     VkShaderModule skinnedVertModule_ = VK_NULL_HANDLE;
     VkShaderModule skinnedShadowVertModule_ = VK_NULL_HANDLE;
@@ -198,7 +200,7 @@ private:
 
     // Scene pipelines (HDR target) + shadow.
     /// [blend mode][shader class][skinned]; combinations DrawList::classify never returns stay null.
-    std::array<std::array<std::array<VkPipeline, 2>, static_cast<size_t>(ShaderClass::Count)>, 3> meshPipelines_{};
+    std::array<std::array<std::array<VkPipeline, 2>, static_cast<size_t>(ShaderClass::Count)>, 4> meshPipelines_{};
     std::array<VkPipeline, 2> depthPipelines_{};  ///< [skinned], depth pre-pass.
     std::array<VkPipeline, 2> shadowPipelines_{}; ///< [skinned]
     RenderToggles toggles_{};

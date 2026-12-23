@@ -5,6 +5,7 @@
 #include "body_fire.hpp"
 #include "breakables.hpp"
 #include "arena_greybox.hpp"
+#include "vale.hpp"
 #include "arena_terrain.hpp"
 #include "enemy.hpp"
 #include "finisher.hpp"
@@ -403,6 +404,7 @@ private:
     void drawEncounterFx(nu::RenderScene& scene);
     [[nodiscard]] int waveCount() const;
     [[nodiscard]] bool exitOpen() const;
+    [[nodiscard]] float valeLeft() const; ///< How much of Sun-Glint Vale still stands behind the wall (1 .. 0). None in the editor.
     /// How far (m, up to `maxDistance`) something hugging the ground gets from `start` along the
     /// flat `dir`: it climbs steps and ramps, flows down drops, and stops at walls, terrace edges
     /// and the island's edge (props do not stop it).
@@ -572,6 +574,7 @@ private:
     nu::GpuMesh impMesh_{};
     nu::GpuMesh projectileMesh_{};
     ArenaGreybox arena_{};
+    Vale vale_;
     Terrain terrain_{};
     MeshPool terrainMeshes_;
     ArenaGround ground_{};
@@ -691,6 +694,7 @@ private:
     float viewZ_ = 0.0f;         ///< How far along the way out he is this frame.
     std::vector<float> devView_;  ///< `--cam` in play: x, y, z, yaw, pitch.
     std::vector<float> devOrbit_; ///< `--orbit`: yaw offset, pitch, distance, height.
+    float devVale_ = -1.0f; ///< `--vale`: how much of the vale is left, whatever the game says.
     float devWalkTimer_ = 0.0f; ///< `walk` / `walkturn` items: seconds of scripted walking left.
     float devWalkTurn_ = 0.0f;  ///< Radians per second the scripted walk curves (walkturn).
     nu::Vec3 devWalkDir_{0.0f};

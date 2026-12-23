@@ -36,6 +36,7 @@ add_executable(NineUnder
     src/arena_dressing.cpp
     src/arena_fx.cpp
     src/arena_greybox.cpp
+    src/vale.cpp
     src/arena_terrain.cpp
     src/env_art.cpp
     src/mesh_builder.cpp

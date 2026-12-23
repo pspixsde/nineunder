@@ -24,6 +24,8 @@ $targets = @(
     @("mesh.slang", "vertex",   "skinnedShadowVertexMain", "skinned_shadow.vert.spv"),
     @("mesh.slang", "vertex",   "depthVertexMain", "depth.vert.spv"),
     @("mesh.slang", "vertex",   "skinnedDepthVertexMain", "skinned_depth.vert.spv"),
+    @("vale.slang", "vertex",   "valeVertexMain",   "vale.vert.spv"),
+    @("vale.slang", "fragment", "valeFragmentMain", "vale.frag.spv"),
     @("post.slang", "vertex",   "fullscreenMain",   "post.vert.spv"),
     @("post.slang", "fragment", "downsampleMain",   "bloom_down.frag.spv"),
     @("post.slang", "fragment", "upsampleMain",     "bloom_up.frag.spv"),

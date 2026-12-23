@@ -588,6 +588,8 @@ void GameApp::runDevAbilityPlan(float dt) {
                 std::snprintf(suffix, sizeof(suffix), "_%.2f", it->at);
                 renderer().requestScreenshot(p.parent_path() / (p.stem().string() + suffix + p.extension().string()));
             }
+        } else if (it->ability.starts_with("vale")) { // vale0.6: so much of it is left from here on
+            devVale_ = std::strtof(it->ability.c_str() + 4, nullptr);
         } else if (it->ability == "die") {
             it = devAbilityPlan_.erase(it);
             killPlayer();

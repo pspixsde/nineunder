@@ -160,6 +160,26 @@
       "slamRadius": 0.9,
       "knockback": 0.4,
       "turnRate": 150
+    },
+    "warden": {
+      "maxHp": 1632,
+      "bodyRadius": 0.95,
+      "halfHeight": 1.5,
+      "chaseSpeed": 4.8,
+      "attackRange": 3.6,
+      "attackInterval": 0.85,
+      "windupDuration": 1.25,
+      "firstAttackDelay": 1.2,
+      "slamReach": 3.6,
+      "slamRadius": 1,
+      "sweepWindup": 1.05,
+      "sweepDamage": 105,
+      "sweepReach": 3.8,
+      "enrageSpeed": 1.4,
+      "knockback": 0.15,
+      "turnRate": 135,
+      "attackDamage": 165,
+      "xp": 120
     }
   },
   "encounter": {

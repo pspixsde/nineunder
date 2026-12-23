@@ -11,13 +11,16 @@ changes by theme. They have no separate builds or release dates.
 
 ### Added
 
-- **The Scavenger Brute**, the third enemy of Arena I. First encountered in wave 3, a three-armed giant in a sack hood who
+- **The Scavenger Brute**, the third enemy of Arena I. In wave 3, a three-armed giant in a sack hood
   drags a coffin by its handle. He is slow and takes 12 fireballs. He swings the coffin over his head and brings it down
   for 140 damage; sidestep or dash late in the swing, or break it with Q, and hit him while he hauls it back.
-- **Seven waves in Arena I.** The first kill wakes the other Imps. Hound packs and six Brutes join the hunt in stages as the ink pools refill the fight.
+- **Seven waves in Arena I.** The first kill wakes the other Imps. Hounds and six Brutes join the hunt
+  in stages. Reinforcements rise from the ink when two enemies remain.
 - The map editor places Brutes and sets how many rise in each wave.
 - **The Wardens' den.** A ruined guard post in a black bluff on the east side of Arena I, chained shut and too dark to see
-  into. Nobody can enter it. The Wardens will come out of it once they are in the game.
+  into. Nobody can enter it.
+- **The Unbound Wardens** break through the chains after the final wave. Each twin has his own health bar.
+  Dodge the chop, get behind the sweep and watch for a backhand once one falls. Defeat both to open the gate.
 - **The HUD tells you when you can power up.** When a skill can be bought, violet soul fire catches on the level
   medallion and the skill tree key lights up under it. New Nox flies from Scoriath to the counter. The call opens on a
   level-up and again when the fight goes quiet, and stays small in between.

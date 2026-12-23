@@ -60,9 +60,11 @@ enum class ProjectileOwner {
 };
 
 enum class EncounterPhase {
-    Fighting,    ///< Imps of the current wave are alive (or about to be checked)
+    Fighting,    ///< Check for reinforcements or a completed wave.
     InkStirring, ///< Between waves: the next wave is telegraphed in the ink pools
-    Cleared      ///< All waves dead; the gate sinks and the path opens
+    Den,         ///< Wait for the player to finish an action.
+    Wardens,     ///< Both twins must die before the gate can move.
+    Cleared      ///< The gate sinks and the path opens
 };
 
 /// One enemy about to climb out of an ink pool.
@@ -335,6 +337,7 @@ private:
     /// Melee enemies: run him down (from a flank while far), wind up when close, lunge.
     void updateMeleeAi(Enemy& enemy, float dt);
     void updateLunge(Enemy& enemy, float dt);
+    void updateAxe(Enemy& enemy, float dt);
     /// The end of a MeleeSlam: one blow along its lungeDir.
     void slamDown(Enemy& enemy);
     void drawEnemy(nu::RenderScene& scene, size_t index);
@@ -429,6 +432,7 @@ private:
     void resetEncounterState();
     void updateEncounter(float dt);
     void scheduleInkRises(int count);
+    void bringOutWardens();
     void spawnRisenEnemy(EnemyType type, const nu::Vec3& position);
     void setGateClosed(bool closed);
     /// How far the gate is down in this frame, between two ticks.
@@ -734,7 +738,6 @@ private:
     float devSteer_ = 0.0f; ///< -1 / +1: the scripted dash steers as if A / D were held.
     float viewZ_ = 0.0f;         ///< How far along the way out he is this frame.
     std::vector<float> devView_;  ///< `--cam` in play: x, y, z, yaw, pitch.
-    float devWardens_ = -1.0f;    ///< `--wardens`: play time at which the stand-ins come out of the den (< 0: never).
     std::vector<float> devOrbit_; ///< `--orbit`: yaw offset, pitch, distance, height.
     float devVale_ = -1.0f; ///< `--vale`: how much of the vale is left, whatever the game says.
     float devWalkTimer_ = 0.0f; ///< `walk` / `walkturn` items: seconds of scripted walking left.

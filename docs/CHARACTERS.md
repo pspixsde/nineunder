@@ -228,7 +228,7 @@ of him as long as the coffin (`slamReach`, `slamRadius`). `test_enemy_anim.cpp` 
 
 ### Unbound Warden (`chr_warden`, `chr_warden_twin`) — the gaoler and his mirror image
 
-The boss of Arena I (`LORE.md`): two of them, the same man mirrored. **Not in the game yet**: these are the models and clips only.
+The boss of Arena I (`LORE.md`): two of them, the same man mirrored. They emerge from the [den](LEVELS.md#the-wardens-den) after the last wave.
 3.0 m tall, 146k triangles, 110 joints, 18 clips at 60 fps, three materials (plate and gear at 2048, tiling mail at 512).
 The Warden has the axe in his right hand and the lantern in his left; the twin the other way round, joint names included, so `hand_r`
 is always the right hand. Built from `references/warden-sheet-no-weapon-or-lantern.jpeg` (shape) and

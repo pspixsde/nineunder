@@ -1,6 +1,7 @@
 #include "enemy_animator.hpp"
 
 #include "finisher.hpp"
+#include "encounter.hpp"
 #include "game_math.hpp"
 
 #include "nu/core/log.hpp"
@@ -22,6 +23,9 @@ nu::Mat4 placement(const nu::Vec3& feet, float yaw, EnemyType type) {
 
 /// Seconds in which one clip melts into another; 0 cuts. (Loops blend among themselves: AnimationPlayer.)
 float blendSeconds(std::string_view from, std::string_view to) {
+    if (to == "chop" || to == "sweep" || to == "backhand" || to.ends_with("_recover")) {
+        return 0.0f; // the axe clips share their boundary poses
+    }
     if (to == "rise" || (from == "spit_windup" && to == "spit") || (from == "slam_windup" && to == "slam") ||
         (from == "slam" && to == "recover")) {
         return 0.0f; // out of the ground there is nothing to blend from; the release is one pose in both
@@ -66,7 +70,7 @@ void tint(std::span<nu::DrawItem> draws, const Enemy& e, const Tuning& tuning, f
     const auto& feel = tuning.feel;
     const auto& arch = tuning.enemies[static_cast<size_t>(e.type)];
     const bool hound = e.type == EnemyType::Hellhound;
-    const bool brute = e.type == EnemyType::Brute;
+    const bool brute = e.type == EnemyType::Brute || e.type == EnemyType::Warden;
     nu::Vec4 rim = hound ? nu::Vec4{0.55f, 0.62f, 0.7f, 0.28f} : kImpRim;
     nu::Vec3 glow{0.0f};
     float scale = 1.0f;
@@ -80,11 +84,11 @@ void tint(std::span<nu::DrawItem> draws, const Enemy& e, const Tuning& tuning, f
     }
     if (e.alive && e.windingUp) {
         if (hound) {
-            const float windup = std::clamp(1.0f - e.windupTimer / std::max(arch.windupDuration, 0.001f), 0.0f, 1.0f);
+            const float windup = std::clamp(1.0f - e.windupTimer / std::max(windupSeconds(e, arch), 0.001f), 0.0f, 1.0f);
             scale += 2.0f + 9.0f * windup;
             rim = {1.0f, 0.12f, 0.025f, 0.65f};
         } else if (brute) {
-            const float windup = std::clamp(1.0f - e.windupTimer / std::max(arch.windupDuration, 0.001f), 0.0f, 1.0f);
+            const float windup = std::clamp(1.0f - e.windupTimer / std::max(windupSeconds(e, arch), 0.001f), 0.0f, 1.0f);
             scale += 3.0f * windup;
             rim = {1.0f, 0.12f, 0.025f, 0.25f + 0.5f * windup};
         } else {
@@ -135,7 +139,9 @@ void tint(std::span<nu::DrawItem> draws, const Enemy& e, const Tuning& tuning, f
 void EnemyAnimator::load(nu::Renderer& renderer, const EnemyArchetypes& types) {
     for (size_t i = 0; i < creatures_.size(); ++i) {
         Creature& c = creatures_[i];
-        const auto path = nu::Paths::resolveData(types[i].model);
+        const bool twin = i == kTwin;
+        const auto& arch = types[twin ? static_cast<size_t>(EnemyType::Warden) : i];
+        const auto path = nu::Paths::resolveData(twin ? "models/character/chr_warden_twin.glb" : arch.model);
         if (std::filesystem::exists(path)) {
             c.model = nu::ModelAsset::load(renderer, path);
         }
@@ -156,7 +162,7 @@ void EnemyAnimator::load(nu::Renderer& renderer, const EnemyArchetypes& types) {
                                n.starts_with("clavicle") || n.starts_with("upperarm") || n.starts_with("lowerarm") ||
                                n.starts_with("hand_");
             c.hitMask.push_back(upper ? 1.0f : 0.0f);
-            if (types[i].turnRate > 0.0f) {
+            if (arch.turnRate > 0.0f) {
                 const int index = static_cast<int>(c.hitMask.size()) - 1;
                 if (n.starts_with("spine_") || n == "chest") {
                     c.spine.push_back(index);
@@ -182,7 +188,7 @@ void EnemyAnimator::load(nu::Renderer& renderer, const EnemyArchetypes& types) {
                 mouth_ = nu::Vec3{palette[static_cast<size_t>(jaw)] * kImpLip};
             }
         }
-        NU_GAME_INFO("{} ready: {} joints, {} clips", types[i].name, skeleton.joints.size(), c.model->animations().size());
+        NU_GAME_INFO("{} ready: {} joints, {} clips", twin ? "Warden twin" : arch.name, skeleton.joints.size(), c.model->animations().size());
     }
 }
 
@@ -206,7 +212,7 @@ void EnemyAnimator::update(float dt, std::span<const Enemy> enemies, const Tunin
     for (size_t i = 0; i < enemies.size(); ++i) {
         const Enemy& e = enemies[i];
         const size_t type = static_cast<size_t>(e.type);
-        const Creature& c = creatures_[type];
+        const Creature& c = creatures_[e.warden.mirrored ? kTwin : type];
         if (!c.model) {
             continue;
         }
@@ -225,7 +231,7 @@ void EnemyAnimator::update(float dt, std::span<const Enemy> enemies, const Tunin
         const bool hound = e.type == EnemyType::Hellhound;
         const bool brute = e.type == EnemyType::Brute;
         float speed = !state.palette.empty() && dt > 0.0f ? glm::length(delta) / dt : 0.0f;
-        if (hound || brute) {
+        if (hound || brute || e.type == EnemyType::Warden) {
             const float climb = speed > 0.0f ? (e.position.y - state.lastPosition.y) / dt : 0.0f;
             carryWeight(state, e, speed, climb, dt);
             speed = state.pace;
@@ -233,7 +239,7 @@ void EnemyAnimator::update(float dt, std::span<const Enemy> enemies, const Tunin
         const bool retreat = e.ai == EnemyAiState::Engage &&
                              glm::dot(delta, nu::Vec2{std::sin(state.yaw), std::cos(state.yaw)}) < -0.2f * dt;
         state.lastPosition = e.position;
-        const float rise = std::clamp(e.riseTimer / std::max(arch.riseDuration, 0.001f), 0.0f, 1.0f);
+        const float rise = e.type == EnemyType::Warden ? 0.0f : std::clamp(e.riseTimer / std::max(arch.riseDuration, 0.001f), 0.0f, 1.0f);
         nu::Vec3 feet = e.position;
         feet.y -= (hound ? 1.3f : brute ? 2.9f : 1.9f) * std::pow(rise, 1.5f) + state.sink * (brute ? 1.4f : 0.95f);
         if (finishing != state.finishing) {
@@ -285,7 +291,8 @@ void EnemyAnimator::update(float dt, std::span<const Enemy> enemies, const Tunin
                 bendInto(state.pose, state, e, c.spine, c.neck);
             }
         }
-        if (e.alive && e.hitFlashTimer > 0.0f && e.staggerTimer <= 0.0f && e.spitTimer <= 0.0f && !e.windingUp) {
+        const bool committed = e.type == EnemyType::Warden && (e.ai != EnemyAiState::Chase || e.warden.roarLeft > 0.0f);
+        if (!committed && e.alive && e.hitFlashTimer > 0.0f && e.staggerTimer <= 0.0f && e.spitTimer <= 0.0f && !e.windingUp) {
             if (const auto* hit = c.model->findAnimation("hit")) {
                 const float t = std::clamp(1.0f - e.hitFlashTimer / std::max(feel.hitFlash, 0.001f), 0.0f, 1.0f);
                 nu::sampleClip(skeleton, *hit, hit->duration * t, false, state.layer);
@@ -356,12 +363,12 @@ nu::Vec3 EnemyAnimator::renderOffset(size_t index) const {
 bool EnemyAnimator::appendDraws(std::vector<nu::DrawItem>& draws, size_t index, const Enemy& e,
                                 const Tuning& tuning) const {
     const size_t type = static_cast<size_t>(e.type);
-    const auto& c = creatures_[type];
+    const auto& c = creatures_[e.warden.mirrored ? kTwin : type];
     if (!c.model) {
         return false;
     }
     if (index >= poses_.size() || poses_[index].renderPalette.empty()) {
-        return !e.alive || appendMarker(draws, e.type, e.position, e.yaw, false);
+        return !e.alive || appendMarker(draws, e.type, e.position, e.yaw, false, e.warden.mirrored);
     }
     const auto& state = poses_[index];
     if (state.sink >= 1.0f || (!e.alive && e.deathTime < 0.0f)) {
@@ -374,8 +381,8 @@ bool EnemyAnimator::appendDraws(std::vector<nu::DrawItem>& draws, size_t index, 
 }
 
 bool EnemyAnimator::appendMarker(std::vector<nu::DrawItem>& draws, EnemyType type, const nu::Vec3& feet,
-                                 float yaw, bool selected) const {
-    const auto& c = creatures_[static_cast<size_t>(type)];
+                                 float yaw, bool selected, bool mirrored) const {
+    const auto& c = creatures_[mirrored ? kTwin : static_cast<size_t>(type)];
     if (!c.model) {
         return false;
     }

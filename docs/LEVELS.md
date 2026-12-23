@@ -75,7 +75,9 @@ model in `assets/source/env/kit_den.py`). It stands outside the island's outline
 - **Nothing shows inside.** The throat is painted black, and six black sheets thicken toward the back, so no fire lights it.
 - **Keep the yard clear.** Braziers and clutter stand to both sides of the mouth, nothing in front of it.
 - `keepEnemyOnGround` pushes enemies back onto the island, so an enemy can't simply spawn at `inside`.
-- To look at it: `--wardens 2` lets two capsules of the Wardens' size walk out two seconds into play.
+- Clearing the final wave starts a skippable scene. Each Warden follows his track out of the den, then
+  starts hunting from the yard. Skipping places both on the same marks. Both must die for the gate to move.
+- Use `--start play --wardens 2` to go straight to the entrance after two seconds. The editor shows the pair at their marks.
 
 ### The way out of Arena I
 

@@ -1,6 +1,6 @@
 #pragma once
 
-// The two short scenes at the wall, as plain functions of time: which camera, how dark, how much of the vale is
+// The den and the two short scenes at the wall, as plain functions of time: which camera, how dark, how much of the vale is
 // left, how fast he walks. GameApp (game_cutscene.cpp) plays them.
 
 #include "nu/math/math.hpp"
@@ -8,6 +8,7 @@
 namespace nine {
 
 enum class CutsceneKind {
+    Wardens, ///< Two Wardens emerge from the den.
     Gate, ///< The arena is cleared: the gate goes down, wherever he stands.
     Vale  ///< He steps through it: Sun-Glint Vale, until there is no vale.
 };
@@ -35,6 +36,13 @@ struct CutsceneFrame {
 
 inline constexpr float kSceneSkipDelay = 0.6f; ///< Seconds before a key skips: one still held from the fight can't.
 inline constexpr float kSceneFade = 0.3f;      ///< To black, before a cut.
+
+// ---- The den -----------------------------------------------------------------------------------
+inline constexpr float kDenLength = 6.2f;
+inline constexpr float kChainsFall = 1.85f;
+inline constexpr float kWardenFall = 2.8f; ///< The last death clip, before the gate scene.
+[[nodiscard]] float denProgress(float t);
+[[nodiscard]] CutsceneFrame denSceneFrame(float t, const nu::Vec3& mouth, const nu::Vec3& facing);
 
 // ---- The gate opens ----------------------------------------------------------------------------
 inline constexpr float kGateBreath = 1.1f; ///< Seconds after the last kill before the picture leaves him.

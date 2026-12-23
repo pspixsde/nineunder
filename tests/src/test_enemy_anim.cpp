@@ -1,4 +1,5 @@
 #include "enemy_clips.hpp"
+#include "encounter.hpp"
 
 #include "nu/assets/gltf_loader.hpp"
 
@@ -126,8 +127,57 @@ TEST_CASE("A falling or sinking corpse never holds the wave open") {
     CHECK(corpseSinkPhase(2, 1, 1, 0) == 1.0f);
 }
 
+TEST_CASE("The gate needs both Wardens, in either kill order") {
+    std::array<Enemy, 3> enemies{};
+    enemies[0].alive = false;
+    CHECK_FALSE(wardensDefeated(enemies));
+    enemies[1].type = enemies[2].type = EnemyType::Warden;
+    enemies[2].warden.mirrored = true;
+    for (int first : {1, 2}) {
+        enemies[1].alive = enemies[2].alive = true;
+        CHECK_FALSE(wardensDefeated(enemies));
+        enemies[first].alive = false;
+        auto& last = enemies[3 - first];
+        last.windingUp = true;
+        enrageSurvivor(last);
+        CHECK_FALSE(last.windingUp);
+        CHECK(last.warden.enraged);
+        CHECK(last.warden.sweepNext);
+        CHECK(enemyClipPhase(last, {}, 0, false, 1).name == "roar");
+        CHECK_FALSE(wardensDefeated(enemies));
+        last.alive = false;
+        CHECK(wardensDefeated(enemies));
+    }
+}
+
+TEST_CASE("Warden axe cues, locked direction and coverage") {
+    Enemy enemy;
+    enemy.type = EnemyType::Warden;
+    enemy.position = {0, 0, 0};
+    enemy.ai = EnemyAiState::Lunge;
+    const auto arch = defaultEnemyArchetypes()[static_cast<size_t>(enemy.type)];
+    for (auto blow : {AxeBlow::Chop, AxeBlow::Sweep, AxeBlow::Backhand}) {
+        enemy.warden.blow = blow;
+        const auto timing = axeTiming(blow);
+        CHECK(timing.contact > 0);
+        CHECK(timing.contact < timing.swing);
+        enemy.lungeTimer = timing.swing - timing.contact;
+        const auto clip = enemyClipPhase(enemy, arch, 0, false, 1);
+        CHECK(clip.phase == doctest::Approx(timing.contact / timing.swing));
+        CHECK(axeInReach(enemy, arch, {0, 0, 3}));
+        CHECK(axeInReach(enemy, arch, {2, 0, 1}) == (blow != AxeBlow::Chop));
+        CHECK_FALSE(axeInReach(enemy, arch, {0, 0, -1}));
+        CHECK_FALSE(axeInReach(enemy, arch, {0, 0, 6}));
+    }
+}
+
 TEST_CASE("Creature GLBs have a skin and playable clips") {
-    for (const auto& a : defaultEnemyArchetypes()) {
+    const auto types = defaultEnemyArchetypes();
+    std::vector<EnemyArchetype> models(types.begin(), types.end());
+    auto twin = types[static_cast<size_t>(EnemyType::Warden)];
+    twin.model = "models/character/chr_warden_twin.glb";
+    models.push_back(twin);
+    for (const auto& a : models) {
         CAPTURE(a.id);
         const auto data = nu::loadGltf(std::filesystem::path(NU_TEST_SOURCE_DIR) / "assets" / a.model);
         REQUIRE(data);
@@ -140,9 +190,17 @@ TEST_CASE("Creature GLBs have a skin and playable clips") {
             CHECK(it->duration > 0.0f);
             CHECK_FALSE(it->channels.empty());
         };
-        for (auto n : {"idle", "hit", "death", "rise"}) {
+        for (auto n : {"idle", "hit", "death"}) {
             checkClip(n);
         }
+        if (a.attack == EnemyAttack::WardenAxe) {
+            for (auto n : {"walk", "run", "turn", "chop_windup", "chop", "chop_recover", "sweep_windup",
+                           "sweep", "sweep_recover", "backhand", "backhand_recover", "roar", "stagger"}) {
+                checkClip(n);
+            }
+            continue;
+        }
+        checkClip("rise");
         if (a.attack == EnemyAttack::RangedSpit) {
             nu::Vec3 release{0.0f}, recoil{0.0f};
             for (const auto& clip : data->animations) {

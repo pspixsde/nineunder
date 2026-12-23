@@ -89,4 +89,8 @@ TEST_CASE("progression: Arena I pace with the shipped tuning.json and map") {
     CHECK(run.nox == 16);
     CHECK(run.pureNox == 3);
     CHECK(run.xp == 30);
+    const int wardenXp = t.enemies[static_cast<size_t>(nine::EnemyType::Warden)].xp;
+    (void)nine::addXp(run, 2 * wardenXp, t.economy);
+    CHECK(run.level == 11);
+    CHECK(run.xp == 20);
 }

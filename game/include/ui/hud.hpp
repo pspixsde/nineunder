@@ -117,6 +117,9 @@ struct HudModel {
     int wave = 1;      // 1-based encounter wave
     int waveCount = 1;
     bool inkStirring = false;  // between waves, next one telegraphed
+    bool wardens = false;
+    bool enraged = false;
+    float wardenHp[2]{};
     bool arenaCleared = false; // all waves dead, gate open
     const char* banner = nullptr; // title, top centre (nullptr = none)
     const char* bannerSub = nullptr;

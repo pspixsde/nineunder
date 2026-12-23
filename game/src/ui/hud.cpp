@@ -905,6 +905,9 @@ void Hud::drawObjective(ImDrawList* dl, const HudModel& m, float s) {
     if (m.arenaCleared) {
         std::snprintf(label, sizeof(label), "THE GATE STANDS OPEN");
         color = col::kGold;
+    } else if (m.wardens) {
+        std::snprintf(label, sizeof(label), "%s", m.enraged ? "UNBOUND WARDEN  /  ENRAGED" : "THE UNBOUND WARDENS");
+        color = m.enraged ? col::kBloodBright : col::kGold;
     } else if (m.inkStirring) {
         std::snprintf(label, sizeof(label), "THE INK STIRS");
         color = kSoulText;
@@ -916,6 +919,25 @@ void Hud::drawObjective(ImDrawList* dl, const HudModel& m, float s) {
     image(dl, Art::Smoke, ImVec2{cx, y + 14.0f * s}, ImVec2{190.0f * s, 40.0f * s}, IM_COL32(6, 5, 8, static_cast<int>(135.0f * a)));
     textCentered(dl, fonts().heading, size, cx, y, withAlpha(color, a), label, 1.4f);
     image(dl, Art::Rule, ImVec2{cx, y + ts.y + 6.0f * s}, ImVec2{118.0f * s, 5.6f * s}, withAlpha(col::kBronze, 0.85f * a));
+
+    if (m.wardens) {
+        const float top = y + ts.y + 16.0f * s;
+        const float width = std::min(vp->WorkSize.x * 0.19f, 230.0f * s);
+        for (int i = 0; i < 2; ++i) {
+            const float x = i == 0 ? cx - width - 8.0f * s : cx + 8.0f * s;
+            const float hp = sat(m.wardenHp[i]);
+            const float left = i == 0 ? x + (1.0f - hp) * width : x;
+            const float bottom = top + 7.0f * s;
+            dl->AddRectFilled({x - s, top - s}, {x + width + s, bottom + s}, withAlpha(col::kBronze, a));
+            dl->AddRectFilled({x, top}, {x + width, bottom}, withAlpha(IM_COL32(23, 12, 14, 255), a));
+            if (hp > 0.0f) {
+                dl->AddRectFilled({left, top}, {left + hp * width, bottom}, withAlpha(col::kBloodBright, a));
+                dl->AddLine({left, top}, {left + hp * width, top}, withAlpha(col::kGold, a * 0.8f), s);
+            }
+        }
+        diamond(dl, {cx, top + 3.5f * s}, 4.0f * s, withAlpha(col::kGold, a));
+        return;
+    }
 
     // One ember for each enemy; it goes out when they fall.
     if (m.arenaCleared || m.inkStirring || waveTotal_ <= 0) {

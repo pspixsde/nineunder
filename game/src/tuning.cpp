@@ -151,8 +151,10 @@ std::vector<TuningField> tuningFields(Tuning& t) {
         add(k + "maxHp", e.maxHp);
         add(k + "bodyRadius", e.bodyRadius);
         add(k + "halfHeight", e.halfHeight);
-        add(k + "aggroRadius", e.aggroRadius);
-        add(k + "roamSpeed", e.roamSpeed);
+        if (e.attack != EnemyAttack::WardenAxe) {
+            add(k + "aggroRadius", e.aggroRadius);
+            add(k + "roamSpeed", e.roamSpeed);
+        }
         add(k + "chaseSpeed", e.chaseSpeed);
         if (e.attack == EnemyAttack::RangedSpit) {
             add(k + "retreatSpeed", e.retreatSpeed);
@@ -164,10 +166,21 @@ std::vector<TuningField> tuningFields(Tuning& t) {
         }
         add(k + "attackInterval", e.attackInterval);
         add(k + "windupDuration", e.windupDuration);
-        add(k + "windupFlashDuration", e.windupFlashDuration);
         add(k + "firstAttackDelay", e.firstAttackDelay);
-        add(k + "risenAttackDelay", e.risenAttackDelay);
-        add(k + "riseDuration", e.riseDuration);
+        if (e.attack == EnemyAttack::WardenAxe) {
+            add(k + "slamReach", e.slamReach);
+            add(k + "slamRadius", e.slamRadius);
+            add(k + "sweepWindup", e.sweepWindup);
+            add(k + "sweepDamage", e.sweepDamage);
+            add(k + "sweepReach", e.sweepReach);
+            add(k + "enrageSpeed", e.enrageSpeed);
+            add(k + "knockback", e.knockback);
+            add(k + "turnRate", e.turnRate);
+        } else {
+            add(k + "windupFlashDuration", e.windupFlashDuration);
+            add(k + "risenAttackDelay", e.risenAttackDelay);
+            add(k + "riseDuration", e.riseDuration);
+        }
         add(k + "attackDamage", e.attackDamage);
         addInt(k + "xp", e.xp);
         if (e.attack == EnemyAttack::RangedSpit) {

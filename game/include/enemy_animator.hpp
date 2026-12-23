@@ -59,7 +59,7 @@ public:
     bool appendDraws(std::vector<nu::DrawItem>& draws, size_t index, const Enemy& enemy,
                      const Tuning& tuning) const;
     bool appendMarker(std::vector<nu::DrawItem>& draws, EnemyType type, const nu::Vec3& feet,
-                      float yaw, bool selected) const;
+                      float yaw, bool selected, bool mirrored = false) const;
 
 private:
     struct Creature {
@@ -69,7 +69,9 @@ private:
         std::vector<nu::Mat4> idle;
         float fall = 0.0f;
     };
-    std::array<Creature, static_cast<size_t>(EnemyType::Count)> creatures_{};
+    // The mirrored twin has his own skeleton and clips, but shares the Warden archetype.
+    static constexpr size_t kTwin = static_cast<size_t>(EnemyType::Count);
+    std::array<Creature, kTwin + 1> creatures_{};
     // Same indices as enemies_. Only resize during update, before handing spans to the renderer.
     std::vector<EnemyPoseState> poses_;
     nu::Vec3 mouth_{0.0f, 1.25f, 0.0f};

@@ -24,6 +24,7 @@ phase · **XL** split before starting.
 ## Next session
 
 - Move a brazier in the map editor with the navigation overlay on. Confirm the old position opens and the new one closes. Restore its original position before saving.
+- Play the full [Arena I sequence](#unreleased--arena-i-integration) and note time to the den, remaining HP and skills bought.
 - Continue with the focused checks in the [session log](#session-log). Add findings to the Inbox.
 - The next planned feature is dynamic music (#14), pending approval.
 
@@ -106,11 +107,6 @@ and [v0.15–v0.20](docs/archive/PLAYTEST_v0.15-v0.20.md).
 
 ### Parked (not scheduled)
 
-- **Arena I roster locked.** The Imp, the Hellhound and the Scavenger Brute (a tank, third
-  and last regular enemy) are in game. The twin
-  [Unbound Wardens](LORE.md#bosses) fight together as the arena's sole boss encounter.
-  No further enemy types or bosses for Arena I. The [models and animations](docs/CHARACTERS.md) are ready.
-  The encounter is on hold.
 - **Characters 2–3, inventory of 9 items** (see *Owner to-do list*) — after
   `1.0.0`; the MVP is Scoriath only (Q4).
 
@@ -148,7 +144,14 @@ None open. Answered 2026-12-14:
 ### Unreleased — Arena I integration
 
 - Not yet checked by hand. Check the larger arena, the sealed den, Imp spit, Hellhound movement
-  and the Brute’s wave 3 slam. The twins should stay absent.
+  and the Brute’s wave 3 slam. Play all [seven waves](BALANCE.md#progression-v0120-playtest-18).
+  Look for pauses spent hunting a straggler, the hound pack in wave 4 and the two Brutes in each of waves 6 and 7.
+- Check the [Unbound Wardens](LORE.md#bosses) leaving the den. Dodge the chop, get behind the sweep,
+  kill either twin, then watch for the survivor’s backhand. Check the gate stays shut until both die,
+  walk through it and try a fresh run.
+- Arena I’s roster is locked. The Imp, Hellhound and Scavenger Brute are the regular enemies.
+  The twins are the only boss. Imps belong in every arena, Hellhounds in I–VII and Brutes only in I.
+- For a quick boss check, use `.\scripts\run.ps1 --start play --wardens 0 --level 9` and spend Nox with Tab.
 - Check the new HUD when earning Nox, buying a skill and claiming a major power.
 
 ### 2026-12-23 — v0.20.1, Housekeeping

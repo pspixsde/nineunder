@@ -20,6 +20,7 @@ enum class EnemyType : uint8_t {
     Imp,
     Hellhound,
     Brute,
+    Warden,
     Count
 };
 
@@ -27,6 +28,7 @@ enum class EnemyType : uint8_t {
 enum class EnemyAttack : uint8_t {
     RangedSpit, ///< Lobbed ink spit at the player's chest.
     MeleeLunge, ///< A short leap along a locked direction; bites once if he is in reach.
+    WardenAxe,  ///< Alternates an overhead chop and a sweep. A lone Warden swings back.
     MeleeSlam   ///< A step along a locked direction and one blow where it ends, on all in its reach.
 };
 
@@ -80,6 +82,12 @@ struct EnemyArchetype {
     float slamRadius = 0.9f;     ///< Half the width of the blow.
     float knockback = 1.0f;      ///< Part of a shove that moves it.
     float turnRate = 0.0f;       ///< Degrees per second it can turn; it runs where it faces. 0: turns freely.
+
+    // WardenAxe: the chop uses attackDamage, windupDuration, slamReach and slamRadius.
+    float sweepWindup = 1.05f;
+    float sweepDamage = 105.0f;
+    float sweepReach = 3.8f;
+    float enrageSpeed = 1.4f;
 
     Sfx windupSfx = Sfx::ImpWindup;
     Sfx attackSfx = Sfx::ImpSpit;
@@ -150,6 +158,28 @@ using EnemyArchetypes = std::array<EnemyArchetype, static_cast<size_t>(EnemyType
     b.windupSfx = Sfx::BruteWindup;
     b.attackSfx = Sfx::BruteSwing;
     b.deathSfx = Sfx::BruteDeath;
+    EnemyArchetype& w = a[static_cast<size_t>(EnemyType::Warden)];
+    w.id = "warden";
+    w.name = "Unbound Warden";
+    w.model = "models/character/chr_warden.glb";
+    w.attack = EnemyAttack::WardenAxe;
+    w.maxHp = 1632.0f;
+    w.bodyRadius = 0.95f;
+    w.halfHeight = 1.5f;
+    w.chaseSpeed = 4.8f;
+    w.attackRange = 3.6f;
+    w.attackInterval = 0.85f;
+    w.windupDuration = 1.25f;
+    w.firstAttackDelay = 1.2f;
+    w.attackDamage = 165.0f;
+    w.xp = 120;
+    w.slamReach = 3.6f;
+    w.slamRadius = 1.0f;
+    w.knockback = 0.15f;
+    w.turnRate = 135.0f;
+    w.windupSfx = Sfx::BruteWindup;
+    w.attackSfx = Sfx::BruteSwing;
+    w.deathSfx = Sfx::BruteDeath;
     return a;
 }
 
@@ -160,7 +190,18 @@ using EnemyArchetypes = std::array<EnemyArchetype, static_cast<size_t>(EnemyType
                                             : EnemyType::Imp;
 }
 
+enum class AxeBlow { Chop, Sweep, Backhand };
+
+struct WardenState {
+    bool mirrored = false;
+    bool enraged = false;
+    bool sweepNext = false;
+    AxeBlow blow = AxeBlow::Chop;
+    float roarLeft = 0.0f;
+};
+
 struct Enemy {
+    WardenState warden{};
     EnemyType type = EnemyType::Imp;
     nu::Vec3 position{18.0f, 0.0f, 14.0f};
     nu::Vec3 spawnPosition{18.0f, 0.0f, 14.0f};

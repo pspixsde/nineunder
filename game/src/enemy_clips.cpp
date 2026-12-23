@@ -1,6 +1,7 @@
 #include "enemy_clips.hpp"
 
 #include "finisher.hpp"
+#include "encounter.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -31,6 +32,35 @@ EnemyClipPhase enemyClipPhase(const Enemy& e, const EnemyArchetype& a, float spe
     }
     if (!e.alive) {
         return {"death", phase(deathDuration - e.deathTime, deathDuration)};
+    }
+    if (e.type == EnemyType::Warden) {
+        const auto& w = e.warden;
+        const AxeTiming timing = axeTiming(w.blow);
+        const bool chop = w.blow == AxeBlow::Chop;
+        const bool sweep = w.blow == AxeBlow::Sweep;
+        if (w.roarLeft > 0.0f) {
+            return {"roar", phase(w.roarLeft, kWardenRoar)};
+        }
+        if (e.staggerTimer > 0.0f) {
+            return {"stagger", phase(e.staggerTimer, e.staggerDuration)};
+        }
+        if (e.windingUp) {
+            return {chop ? "chop_windup" : "sweep_windup", phase(e.windupTimer, windupSeconds(e, a))};
+        }
+        if (e.ai == EnemyAiState::Lunge) {
+            return {chop ? "chop" : sweep ? "sweep" : "backhand", phase(e.lungeTimer, timing.swing)};
+        }
+        if (e.ai == EnemyAiState::Recover) {
+            return {chop ? "chop_recover" : sweep ? "sweep_recover" : "backhand_recover", phase(e.recoverTimer, timing.recover)};
+        }
+        if (speed < 0.45f && std::abs(e.yawRate) > 0.35f) {
+            return {"turn", 0.0f, e.yawRate / glm::radians(w.mirrored ? -60.0f : 60.0f), true};
+        }
+        if (speed < 0.15f) {
+            return {"idle", 0.0f, 1.0f, true};
+        }
+        const bool walk = speed < 2.5f;
+        return {walk ? "walk" : "run", 0.0f, speed / (walk ? 1.25f : 3.9f), true};
     }
     if (e.riseTimer > 0.0f) {
         return {"rise", phase(e.riseTimer, a.riseDuration)};

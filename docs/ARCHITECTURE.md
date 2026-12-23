@@ -135,9 +135,10 @@ runs repeatable, for picture comparisons. Time the `release` preset: `dev` spend
 | `cloth_sim.cpp` | The cloth round Scoriath's hips (in `NineUnderLogic`, tested) |
 | `game_finisher.cpp`, `finisher.cpp` | The finisher on a weak Imp: picking it, the charge, the blow, the slam, the camera, the fire he draws out of it; the rules, healing and timing (`finisher.hpp`, no GPU code, tested) |
 | `game_enemies.cpp` | Enemy spawning from the map, wind-up, spit, death |
+| `encounter.cpp` | Ink groups, axe timing and reach, the surviving twin and the gate condition (no GPU code, tested) |
 | `game_enemy_ai.cpp` | Enemy decisions and movement: roam, chase along nav paths, separation; Imps check their spit arc and reposition for a clear shot; Hellhounds flank, wind up and lunge; the Brute steps in and slams (`slamDown`); `--aidebug` overlay |
-| `game_encounter.cpp` | Waves rising from the ink, the gate, keeping bodies on the island and on walkable ground (`moveEnemy`), how far the lava wave rolls (`groundReach`) |
-| `game_cutscene.cpp`, `cutscene.cpp` | The two cutscenes at the gate (`AppScreen::Cutscene`): start, skip, end, his walk, titles; camera, cuts and how the vale goes over time (no GPU code, tested) |
+| `game_encounter.cpp` | Waves rising from the ink, the Wardens and gate, keeping bodies on the island and on walkable ground (`moveEnemy`), how far the lava wave rolls (`groundReach`) |
+| `game_cutscene.cpp`, `cutscene.cpp` | The den, gate and Vale cutscenes (`AppScreen::Cutscene`): start, skip, end, his walk, titles; camera, cuts and how the vale goes over time (no GPU code, tested) |
 | `game_skills.cpp` | Skill tree: the constellation view (pan, zoom, tooltips), buying a node, `refreshSkills` (effective tuning) |
 | `game_menus.cpp` | Menus, Settings (incl. rebinding capture), HUD model, menu camera |
 | `ui/hud.cpp` | `Hud`: draws the `HudModel` and keeps its own motion (melting bars, reheating slots, flying Nox, the call to spend it). Knows nothing of the game. When to call is `skillCall` in `skill_tree.cpp` (tested); pictures are `ui::Art`, loaded by `GameApp::loadUiArt` |

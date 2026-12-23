@@ -36,6 +36,24 @@ ShotPose mixPose(const ShotPose& a, const ShotPose& b, float t) {
     return out;
 }
 
+float denProgress(float t) {
+    return std::clamp((t - kSceneFade) / (kDenLength - 3.0f * kSceneFade), 0.0f, 1.0f);
+}
+
+CutsceneFrame denSceneFrame(float t, const nu::Vec3& mouth, const nu::Vec3& facing) {
+    CutsceneFrame f;
+    f.own = t < kSceneFade ? 1.0f : 0.0f;
+    f.bars = 1.0f - f.own;
+    f.black = std::max(blackAround(kSceneFade, t), ramp(kDenLength - kSceneFade, kDenLength, t));
+    const float u = denProgress(t);
+    const nu::Vec3 side{facing.z, 0.0f, -facing.x};
+    const nu::Vec3 eye = mouth + facing * (9.5f + 3.5f * u) + side * (1.7f - 3.0f * u);
+    f.pose = lookFrom(eye + nu::Vec3{0.0f, 1.25f, 0.0f}, mouth + nu::Vec3{0.0f, 2.1f, 0.0f}, 45.0f);
+    f.title = ramp(kChainsFall, kChainsFall + 0.85f, t);
+    f.titleY = 0.76f;
+    return f;
+}
+
 float gateSceneLength(float gateOpenSeconds) {
     return kGateMoves + gateOpenSeconds + 1.3f;
 }

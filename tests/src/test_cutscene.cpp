@@ -64,3 +64,16 @@ TEST_CASE("mixPose turns the short way round") {
     CHECK(mixPose(a, b, 0.5f).pitch == doctest::Approx(5.0f));
     CHECK(mixPose(a, b, 0.0f).yaw == doctest::Approx(170.0f));
 }
+
+TEST_CASE("The chains come down before the Wardens reach the mouth and both clear it before the fade") {
+    const nu::Vec3 mouth{46, 0, -3.5f};
+    const nu::Vec3 out{-1, 0, 0};
+    CHECK(denProgress(0) == 0.0f);
+    CHECK(denProgress(kChainsFall) < 6.0f / 11.0f);
+    CHECK(denProgress(kDenLength - kSceneFade) == 1.0f);
+    CHECK(denSceneFrame(0, mouth, out).own == 1.0f);
+    CHECK(denSceneFrame(kDenLength, mouth, out).black == 1.0f);
+    const auto frame = denSceneFrame(kDenLength - 1.0f, mouth, out);
+    CHECK(frame.pose.eye.x < mouth.x - 5.0f);
+    CHECK(frame.title == 1.0f);
+}

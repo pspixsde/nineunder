@@ -595,30 +595,21 @@ void GameApp::drawEnemy(nu::RenderScene& scene, size_t index) {
 void GameApp::drawWardenDen(nu::RenderScene& scene) const {
     const WardenDen& den = arena_.den;
     const bool editor = screen_ == AppScreen::MapEditor;
-    const float since = devWardens_ >= 0.0f && !editor ? devPlayTime_ - devWardens_ : -1.0f;
-    if (since < 0.0f) { // the chains hang until the Wardens come through them
-        const size_t first = scene.draws.size();
-        scene.draws.insert(scene.draws.end(), den.chains.begin(), den.chains.end());
-        std::for_each(scene.draws.begin() + static_cast<std::ptrdiff_t>(first), scene.draws.end(), [](nu::DrawItem& d) { d.isStatic = true; });
-        if (!editor) {
-            return;
+    const bool opening = screen_ == AppScreen::Cutscene && cutscene_.kind == CutsceneKind::Wardens;
+    const bool sealed = encounter_.phase != EncounterPhase::Wardens && encounter_.phase != EncounterPhase::Cleared;
+    const float fall = opening ? std::max(0.0f, cutscene_.time - renderBack_ - kChainsFall) : 0.0f;
+    const float drop = 4.905f * fall * fall;
+    if (editor || sealed || (opening && drop < 6.0f)) {
+        for (nu::DrawItem chain : den.chains) {
+            chain.transform[3].y -= drop;
+            chain.isStatic = drop == 0.0f;
+            scene.draws.push_back(chain);
         }
     }
-    // Stand-ins for the boss: capsules of about its size, to judge the mouth and the way out by.
-    constexpr float kHeight = 3.4f;
-    constexpr float kRadius = 0.95f;
-    constexpr float kWalk = 6.0f; // seconds
-    const float t = editor ? 1.0f : std::clamp(since / kWalk, 0.0f, 1.0f);
-    for (size_t k = 0; k < den.inside.size(); ++k) {
-        const nu::Vec3 feet = glm::mix(den.inside[k], den.outside[k], t);
-        nu::DrawItem d;
-        d.mesh = &playerMesh_; // radius 0.4, 1.8 high
-        d.transform = glm::translate(nu::Mat4{1.0f}, feet + nu::Vec3{0.0f, kHeight * 0.5f, 0.0f}) *
-                      glm::scale(nu::Mat4{1.0f}, nu::Vec3{kRadius / 0.4f, kHeight / 1.8f, kRadius / 0.4f});
-        d.material.baseColor = {0.16f, 0.12f, 0.10f, 1.0f};
-        d.material.roughness = 0.7f;
-        d.material.rim = {0.55f, 0.60f, 0.66f, 0.25f};
-        scene.draws.push_back(d);
+    if (editor) {
+        for (size_t i = 0; i < den.outside.size(); ++i) {
+            enemyAnim_.appendMarker(scene.draws, EnemyType::Warden, den.outside[i], den.yaw, false, i == 1);
+        }
     }
 }
 

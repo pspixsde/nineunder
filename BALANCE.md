@@ -214,7 +214,7 @@ outright. The 0.7 s landing is the moment to hit back.
 
 ## Scavenger Brute
 
-Brute tier: 12 fireballs, a slam takes 22.6 % of his HP. The slowest enemy and the hardest hit. He
+Brute tier: 12 fireballs, a slam takes 22.6 % of his HP. The slowest regular enemy and the hardest hitter among them. He
 drags a coffin, swings it over his head and brings it down in front of him. The direction locks
 at 70 % of the wind-up, so a late sidestep or a dash clears it; Q breaks the wind-up outright. The
 1.2 s he needs to haul the coffin back is the moment to empty a clip into him.
@@ -242,6 +242,36 @@ at 70 % of the wind-up, so a late sidestep or a dash clears it; Q breaks the win
 | Turn rate (°/s) | `enemies.brute.turnRate` | 150 | | He comes round slowly: circle him |
 | Body radius (m) | `enemies.brute.bodyRadius` | 0.8 | | Hit volume |
 | Body half-height (m) | `enemies.brute.halfHeight` | 1.25 | | Hit volume (2.5 m tall) |
+
+---
+
+## Unbound Wardens
+
+Each takes 48 base fireballs. The twins take turns winding up, alternating chops down a
+strip with sweeps across the front. The survivor roars, runs faster and follows each sweep
+with a backhand. Backhand and first swing have separate hit checks. The strikes and
+recoveries follow the [authored clips](docs/CHARACTERS.md#unbound-warden-chr_warden-chr_warden_twin--the-gaoler-and-his-mirror-image).
+
+| Stat | Key | Current | Suggested | Notes |
+|------|-----|---------|-----------|-------|
+| Max HP per twin | `enemies.warden.maxHp` | 1632 | | |
+| Body radius (m) | `enemies.warden.bodyRadius` | 0.95 | | |
+| Body half-height (m) | `enemies.warden.halfHeight` | 1.5 | | |
+| Chase speed (m/s) | `enemies.warden.chaseSpeed` | 4.8 | | |
+| Wind-up range (m) | `enemies.warden.attackRange` | 3.6 | | |
+| Rest after recovery (s) | `enemies.warden.attackInterval` | 0.85 | | |
+| Chop wind-up (s) | `enemies.warden.windupDuration` | 1.25 | | |
+| Grace after emergence (s) | `enemies.warden.firstAttackDelay` | 1.2 | | |
+| Chop reach (m) | `enemies.warden.slamReach` | 3.6 | | |
+| Chop half-width (m) | `enemies.warden.slamRadius` | 1 | | |
+| Sweep wind-up (s) | `enemies.warden.sweepWindup` | 1.05 | | |
+| Sweep or backhand damage | `enemies.warden.sweepDamage` | 105 | | |
+| Sweep radius (m) | `enemies.warden.sweepReach` | 3.8 | | |
+| Solo chase multiplier | `enemies.warden.enrageSpeed` | 1.4 | | |
+| Knockback share | `enemies.warden.knockback` | 0.15 | | |
+| Turn rate (degrees/s) | `enemies.warden.turnRate` | 135 | | |
+| Chop damage | `enemies.warden.attackDamage` | 165 | | |
+| XP per twin | `enemies.warden.xp` | 120 | | |
 
 ---
 
@@ -323,6 +353,8 @@ level 9 during wave 7. That gives a budget of 16 Nox and 3 Pure Nox before the d
 | 5 | 4 | 2 | 1 | 100 | 355 | 6 |
 | 6 | 3 | 2 | 2 | 120 | 475 | 7 |
 | 7 | 5 | 3 | 2 | 155 | 630 | 9 |
+
+Both Wardens together pay another 240 XP. A full clear earns 870 total XP and reaches level 11.
 
 **3. XP to the next level = 40 + 10 × (level − 1).** A minor costs 1 Nox and a major
 costs 1 Pure Nox. Two minors lead to each major. The tree pauses the game.

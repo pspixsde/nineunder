@@ -1,4 +1,4 @@
-// The two scenes at the wall: the gate opening once the arena is cleared, and the way through it, where Sun-Glint
+// The Wardens entering from the den, then the two scenes at the wall, the gate opening once the arena is cleared, and the way through it, where Sun-Glint
 // Vale dissolves around him (LORE.md, Arena I). The shots are in cutscene.cpp; this plays them. The world keeps
 // running, he is not steered, and nothing can hurt him.
 #include "game_app.hpp"
@@ -48,7 +48,8 @@ void GameApp::startCutscene(CutsceneKind kind) {
         cutscene_.cameAt = std::min(glm::length(nu::Vec2{v.x, v.z}), kPlayerRunSpeed);
         cutscene_.swing = std::abs(std::remainder(camera().yaw + 90.0f, 360.0f)) < 70.0f;
     }
-    NU_GAME_INFO("Cutscene: {}", kind == CutsceneKind::Gate ? "the gate opens" : "Sun-Glint Vale");
+    NU_GAME_INFO("Cutscene: {}", kind == CutsceneKind::Wardens ? "the Wardens emerge"
+                              : kind == CutsceneKind::Gate ? "the gate opens" : "Sun-Glint Vale");
 }
 
 void GameApp::updateCutscene(float dt) {
@@ -67,7 +68,19 @@ void GameApp::updateCutscene(float dt) {
 
     nu::Vec3 wish{0.0f};
     float length = 0.0f;
-    if (c.kind == CutsceneKind::Gate) {
+    if (c.kind == CutsceneKind::Wardens) {
+        length = kDenLength;
+        if (crossed(kChainsFall)) {
+            sounds_.play(Sfx::BreakIron);
+        }
+        // The den is outside the nav grid. Follow the authored tracks until both feet are in the yard.
+        for (Enemy& enemy : enemies_) {
+            if (enemy.type == EnemyType::Warden) {
+                const size_t i = enemy.warden.mirrored ? 1 : 0;
+                enemy.position = glm::mix(arena_.den.inside[i], enemy.spawnPosition, denProgress(c.time));
+            }
+        }
+    } else if (c.kind == CutsceneKind::Gate) {
         length = gateSceneLength(tuning_.encounter.gateOpenSeconds);
         if (crossed(kGateMoves)) {
             encounter_.gateMoving = true;
@@ -121,7 +134,18 @@ void GameApp::skipCutscene() {
 
 void GameApp::finishCutscene() {
     const bool skipped = cutscene_.skipped >= 0.0f;
-    if (cutscene_.kind == CutsceneKind::Gate) {
+    if (cutscene_.kind == CutsceneKind::Wardens) {
+        for (Enemy& enemy : enemies_) {
+            if (enemy.type == EnemyType::Warden) {
+                enemy.position = enemy.spawnPosition; // a skip lands them at exactly the same marks
+                enemy.riseTimer = 0.0f;
+                keepEnemyOnGround(enemy);
+            }
+        }
+        camera().yaw = lookFrom(character().position(), arena_.den.mouth, kCameraFov).yaw;
+        camera().pitch = kCameraPitch;
+        screenFade_ = 1.0f;
+    } else if (cutscene_.kind == CutsceneKind::Gate) {
         encounter_.gateMoving = true;
         if (skipped) {
             encounter_.gateOpen = 1.0f;
@@ -155,7 +179,9 @@ CutsceneFrame GameApp::cutsceneFrame(float back) {
     const Cutscene& c = cutscene_;
     const float t = std::max(0.0f, c.time - back);
     const nu::Vec3 foot{0.0f, kPlayerFootOffset, 0.0f};
-    CutsceneFrame f = c.kind == CutsceneKind::Gate
+    CutsceneFrame f = c.kind == CutsceneKind::Wardens
+                          ? denSceneFrame(t, arena_.den.mouth, arena_.den.facing)
+                          : c.kind == CutsceneKind::Gate
                           ? gateSceneFrame(t, {arena_.gateCenter.x, 0.0f, arena_.gateCenter.z}, tuning_.encounter.gateOpenSeconds)
                           : valeSceneFrame(t, playerRenderPosition() - foot, c.frontFeet, c.swing);
     if (c.skipped >= 0.0f) {
@@ -183,7 +209,8 @@ void GameApp::applyCutsceneView(float back) {
     camera().roll = 0.0f;
     camera().setFovY(pose.fov);
     camera().update();
-    cutsceneHidesHim_ = cutscene_.kind == CutsceneKind::Gate && glm::distance(playerRenderPosition(), pose.eye) < kCloseToLens;
+    cutsceneHidesHim_ = (cutscene_.kind == CutsceneKind::Wardens && f.own == 0.0f) ||
+                         (cutscene_.kind == CutsceneKind::Gate && glm::distance(playerRenderPosition(), pose.eye) < kCloseToLens);
 }
 
 void GameApp::drawCutsceneOverlay() {
@@ -193,12 +220,13 @@ void GameApp::drawCutsceneOverlay() {
     const float bar = size.y * 0.09f * f.bars; // as the intro's
     if (f.title > 0.0f) {
         ui::HudModel m;
-        m.banner = cutscene_.kind == CutsceneKind::Gate ? kGateTitle : kValeTitle;
+        m.banner = cutscene_.kind == CutsceneKind::Wardens ? "THE UNBOUND WARDENS"
+                 : cutscene_.kind == CutsceneKind::Gate ? kGateTitle : kValeTitle;
         m.bannerSub = cutscene_.kind == CutsceneKind::Gate ? kGateLine : nullptr;
         m.bannerAlpha = f.title;
         m.bannerY = f.titleY;
         m.bannerScene = true;
-        m.bannerShade = cutscene_.kind == CutsceneKind::Gate ? 0.58f : 0.0f;
+        m.bannerShade = cutscene_.kind == CutsceneKind::Vale ? 0.0f : 0.58f;
         hud_.drawBanner(dl, m, gui());
     }
     ui::drawScreenFade(f.black);

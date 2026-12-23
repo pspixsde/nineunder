@@ -48,7 +48,7 @@ void GameApp::showBanner(const char* title, const char* sub, float seconds) {
 void GameApp::resetEncounterState() {
     encounter_ = EncounterState{};
     setGateClosed(true);
-    showBanner("THE GREY THRESHOLD", "Clear the arena. The gate will open.", 3.5f);
+    showBanner("THE GREY THRESHOLD", "Clear the waves and defeat both Wardens.", 3.5f);
 }
 
 void GameApp::setGateClosed(bool closed) {
@@ -67,6 +67,11 @@ void GameApp::updateEncounter(float dt) {
     EncounterState& e = encounter_;
     e.bannerTimer = std::max(0.0f, e.bannerTimer - dt);
 
+    const auto readyForScene = [&] {
+        e.phaseTimer -= dt;
+        const bool busy = dashActive() || ultCasting() || player_.reloading || !player_.windups.empty() || !character().onGround();
+        return e.phaseTimer <= 0.0f && screen_ == AppScreen::Playing && !player_.finisher.active() && (!busy || e.phaseTimer < -4.0f);
+    };
     switch (e.phase) {
     case EncounterPhase::Fighting: {
         const int alive = static_cast<int>(std::count_if(enemies_.begin(), enemies_.end(), [](const Enemy& enemy) {
@@ -90,15 +95,19 @@ void GameApp::updateEncounter(float dt) {
             char sub[80];
             const WaveSpec& wave = arenaMap_.waves[static_cast<size_t>(run_.wave - 1)];
             e.wave.start(wave);
-            std::snprintf(sub, sizeof(sub), "Wave %d of %d%s", run_.wave + 1, waveCount(),
-                          wave.brutes > 0       ? "  \xC2\xB7  Something heavy among them"
-                          : wave.hellhounds > 0 ? "  \xC2\xB7  Hellhounds among them"
-                                                : "");
-            showBanner("THE INK STIRS", sub, 2.8f);
+            std::snprintf(sub, sizeof(sub), "Wave %d of %d  \xC2\xB7  %d %s", run_.wave + 1, waveCount(),
+                          wave.total(), wave.total() == 1 ? "enemy" : "enemies");
+            const char* title = run_.wave + 1 == waveCount() ? "FINAL WAVE"
+                              : wave.brutes > 1 ? "SCAVENGER BRUTES" : wave.brutes == 1 ? "SCAVENGER BRUTE"
+                              : wave.hellhounds > wave.imps ? "HELLHOUND PACK" : "THE INK STIRS";
+            showBanner(title, sub, 2.8f);
+        } else if (arenaMap_.arena == 1) {
+            e.phase = EncounterPhase::Den;
+            e.phaseTimer = tuning_.encounter.waveBreather;
+            showBanner("THE DEN OPENS", "East of the courtyard", e.phaseTimer);
         } else {
             e.phase = EncounterPhase::Cleared;
             e.phaseTimer = kGateBreath;
-            NU_GAME_INFO("Arena I cleared");
         }
         break;
     }
@@ -122,11 +131,22 @@ void GameApp::updateEncounter(float dt) {
         }
         break;
     }
+    case EncounterPhase::Den:
+        if (readyForScene()) {
+            bringOutWardens();
+        }
+        break;
+    case EncounterPhase::Wardens:
+        if (wardensDefeated(enemies_)) {
+            e.phase = EncounterPhase::Cleared;
+            e.phaseTimer = kWardenFall;
+            showBanner("WARDENS DEFEATED", "Return to the gate", kWardenFall);
+            NU_GAME_INFO("Arena I cleared");
+        }
+        break;
     case EncounterPhase::Cleared: {
         if (!e.gateMoving) { // it waits for its scene, and the scene for his hands
-            e.phaseTimer -= dt;
-            const bool busy = dashActive() || ultCasting() || player_.reloading || !player_.windups.empty() || !character().onGround();
-            if (e.phaseTimer <= 0.0f && screen_ == AppScreen::Playing && !player_.finisher.active() && (!busy || e.phaseTimer < -4.0f)) {
+            if (readyForScene()) {
                 startCutscene(CutsceneKind::Gate);
             }
             break;
@@ -145,6 +165,28 @@ void GameApp::updateEncounter(float dt) {
     }
 }
 
+void GameApp::bringOutWardens() {
+    encounter_.phase = EncounterPhase::Wardens;
+    encounter_.bannerTimer = 0.0f;
+    const auto& den = arena_.den;
+    const auto& arch = archetype(EnemyType::Warden);
+    for (size_t i = 0; i < den.inside.size(); ++i) {
+        Enemy enemy{};
+        enemy.type = EnemyType::Warden;
+        enemy.warden.mirrored = enemy.warden.sweepNext = i == 1;
+        enemy.position = den.inside[i];
+        enemy.spawnPosition = den.outside[i];
+        enemy.yaw = den.yaw;
+        enemy.hp = enemy.maxHp = arch.maxHp;
+        enemy.ai = EnemyAiState::Chase;
+        enemy.aggroed = true;
+        enemy.attackCooldown = arch.firstAttackDelay;
+        enemy.riseTimer = kDenLength + kSceneFade; // untouchable until the camera returns
+        enemies_.push_back(enemy);
+    }
+    startCutscene(CutsceneKind::Wardens);
+}
+
 void GameApp::scheduleInkRises(int count) {
     EncounterState& e = encounter_;
     std::vector<const MapObject*> pools;
@@ -153,18 +195,25 @@ void GameApp::scheduleInkRises(int count) {
             pools.push_back(&obj);
         }
     }
-    // Prefer nearby pools. Re-evaluate when reinforcements arrive: he may have
-    // crossed the island since the first group, and a distant Brute takes ages to arrive.
+    // Give the nearest pool to the slowest attacker. The hounds can cover the
+    // longer approaches. Re-evaluate each time reinforcements arrive.
     const nu::Vec3 player = character().position();
     std::sort(pools.begin(), pools.end(), [&](const MapObject* a, const MapObject* b) {
         return glm::distance(a->position, player) < glm::distance(b->position, player);
     });
+    std::vector<int> bySpeed;
+    for (int i = 0; i < count; ++i) {
+        bySpeed.push_back(i);
+    }
+    const auto speed = [&](int i) { return archetype(e.wave.order[static_cast<size_t>(e.wave.sent + i)]).chaseSpeed; };
+    std::stable_sort(bySpeed.begin(), bySpeed.end(), [&](int a, int b) { return speed(a) < speed(b); });
     std::uniform_real_distribution<float> unit(-1.0f, 1.0f);
     for (int i = 0; i < count; ++i) {
         nu::Vec3 at{};
         float searchRadius = kNavAgentRadius;
         if (!pools.empty()) {
-            const MapObject& pool = *pools[static_cast<size_t>(i) % pools.size()];
+            const auto rank = std::find(bySpeed.begin(), bySpeed.end(), i) - bySpeed.begin();
+            const MapObject& pool = *pools[static_cast<size_t>(rank) % pools.size()];
             searchRadius = pool.radius;
             at = pool.position + nu::Vec3{unit(rng_), 0.0f, unit(rng_)} * (pool.radius * 0.5f);
         } else {
@@ -293,7 +342,8 @@ void GameApp::devClearArena() {
     encounter_.wave = {};
     encounter_.rising.clear();
     run_.wave = waveCount() - 1;
-    encounter_.phase = EncounterPhase::Fighting; // next tick resolves to Cleared
+    encounter_.phase = EncounterPhase::Cleared;
+    encounter_.phaseTimer = kGateBreath;
 }
 
 void GameApp::devOpenGate(bool open) {

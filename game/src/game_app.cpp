@@ -119,12 +119,11 @@ void GameApp::onInit() {
     // q@1.5,dash@3,dashleft@5` uses abilities at those seconds into play (dashleft / dashright
     // steer the dash as if A / D were held; also barrier, ult, reload; bite60 deals 60 damage the barrier can take; walk / walkturn walk 1.6 s straight
     // or curving, exitwalk through the gate; skip skips a cutscene; vale0.6 leaves that much of the vale; shot takes a screenshot at that play time next to `--screenshot`, which itself
-    // fires later and quits; imp2.6 puts a badly hurt Imp 2.6 m in front of him, finish finishes it);
+    // fires later and quits; slay kills one targetable enemy; imp2.6 puts a badly hurt Imp 2.6 m in front of him, finish finishes it);
     // `--level N` starts at level N; `--shotview file.ppm` paints what shots hit
     // from the camera, to hold against a screenshot: scenery that is missing there lets shots through;
     // `--orbit yaw,pitch,distance[,height]` looks at him from there while he keeps aiming where he was;
-    // `--skills id,id` owns those skill tree nodes; `--wardens secs` lets two capsules, the size of the Wardens, walk out
-    // of the den that long into play (the map editor always shows them where they would stop).
+    // `--skills id,id` owns those skill tree nodes. `--wardens secs` starts at the den after a delay.
     const auto floats = [](const std::string& text) {
         std::vector<float> v;
         size_t at = 0;
@@ -180,9 +179,6 @@ void GameApp::onInit() {
     if (const auto fire = argValue("--autofire")) {
         devAutoFire_ = std::strtof(fire->c_str(), nullptr);
     }
-    if (const auto at = argValue("--wardens")) {
-        devWardens_ = std::strtof(at->c_str(), nullptr);
-    }
     if (argValue("--aidebug")) {
         aiDebug_ = true;
     }
@@ -209,6 +205,12 @@ void GameApp::onInit() {
             run_.wave = n - 2;
             encounter_.phase = EncounterPhase::Fighting;
         }
+    }
+    if (const auto at = argValue("--wardens"); at && screen_ == AppScreen::Playing && arenaMap_.arena == 1) {
+        devClearArena();
+        encounter_.phase = EncounterPhase::Den;
+        encounter_.phaseTimer = std::strtof(at->c_str(), nullptr);
+        encounter_.bannerTimer = 0.0f;
     }
     if (const auto level = argValue("--level"); level && screen_ == AppScreen::Playing) {
         // Start at level N with the Nox and Pure Nox those levels pay (scripted checks).

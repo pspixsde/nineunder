@@ -21,7 +21,7 @@ Related docs: [`README.md`](README.md) (build), [`docs/ARCHITECTURE.md`](docs/AR
 
 ## Current build
 
-Arena I is playable from Scoriath's awakening through mixed waves, the gate opening and the
+Arena I is playable from Scoriath's awakening through seven waves, the Unbound Wardens, the gate opening and the
 walk into Sun-Glint Vale. The run ends at the ink fall and returns to the menu. The owner
 playtested the combined Arena I content before the editor patch. [Focused checks](PLAYTEST.md#session-log) remain.
 
@@ -68,7 +68,7 @@ playtested the combined Arena I content before the editor patch. [Focused checks
   spots other enemies hold). Hellhounds flank while far, wind up (direction locks at 70 %),
   lunge 5 m and bite once, then recover. The Brute walks up, swings his coffin over his head
   (same lock) and slams a 2.7 m strip in front of him. `--aidebug 1` shows paths, has-shot markers and
-  vantage spots; `--wave N` starts at wave N.
+  vantage spots. `--wave N` starts at wave N and `--wardens 0` starts at the boss entrance.
 - Shots sweep against the world each tick (`updateProjectiles`); impacts spawn embers or
   ink, a fading mark, a light flash and a sound by surface (`surface.hpp`).
 - Arena I is a bounded island built in code
@@ -76,8 +76,8 @@ playtested the combined Arena I content before the editor patch. [Focused checks
   with an art kit (`env_art.cpp`, `props.cpp`; `models/env/arena_*.glb`; override a prop with
   `models/env/<kind>.glb`), sky / mist / flames / ink (`arena_fx.cpp`), ash / ember
   motes (`ambient_fx.cpp`) and an encounter loop (`game_encounter.cpp`): map Imps = wave 1,
-  further waves rise from ink pools, the gate sinks after the last wave. Two skippable scenes show
-  the gate opening and the walk into Sun-Glint Vale (see `docs/LEVELS.md`).
+  further waves rise from ink pools. The gate sinks after both Wardens fall. Skippable scenes show
+  the Wardens emerging, the gate opening and the walk into Sun-Glint Vale (see `docs/LEVELS.md`).
 - Audio: `nu::AudioEngine` has cached one-shots, spatial
   sound, looping handles with fades, Sfx / Ambience / Music / UI buses and OGG Vorbis;
   `SoundBank` (`game/src/sound_bank.cpp`) maps events and loops to files with variants and
@@ -97,9 +97,8 @@ playtested the combined Arena I content before the editor patch. [Focused checks
   after edits. Spawn + Next Level
   (non-deletable); per-wave Imp, Hellhound and Brute counts.
 - Play: spawn from map, ink slow 50%, next-level → main menu.
-- Progression (`progression.hpp`, `BALANCE.md` → *Progression*): kills give XP (Imp 10,
-  Hellhound 15, Brute 30); XP to the next level 40, +10 a level; each level pays 2 Nox, every 3rd
-  also 1 Pure Nox. Arena I reaches level 4: 6 minors and 1 major. XP bar with "LV n",
+- [Progression](BALANCE.md#progression-v0120-playtest-18) covers XP per kill, the level curve
+  and Nox rewards for clearing the waves and defeating the Wardens. XP bar with "LV n",
   level-up toast, embers and sound. `--level N`.
 - Skill tree (TAB, pauses; `skill_tree.hpp`, data in `assets/data/skill_tree.json`,
   hot-reloaded): 28 nodes in four branches (Pyre, Magma, Ash, Ward) plus bridges; minors
@@ -108,12 +107,11 @@ playtested the combined Arena I content before the editor patch. [Focused checks
   Nova, Returning Fire. Full-screen constellation: pan, zoom toward the cursor, tooltips
   with live before → after numbers. The SKILLS hint glows when a node is in reach (gold for
   a major). `--skills id,id`, `--skillview`.
-- Imp telegraph / aggro bang while aggroed; damage always aggros. Enemies are a general
-  `Enemy` with an `EnemyArchetype` (`enemy.hpp`): the Imp (ranged spit), the Hellhound
-  (melee lunge, own growl / lunge / death sounds) and the Scavenger Brute (melee slam). All are skinned models
-  (`chr_imp.glb` on its own solved rig, `chr_hellhound.glb` flayed and stitched, with its own rig and solver, `chr_brute.glb`);
-  `EnemyAnimator` samples wind-up, lunge or slam, recover, rise and stagger clips from the sim timers
-  and plays locomotion at ground speed. Corpses fall, hold and sink (`feel.corpseHold / corpseSink`).
+- Damage alerts enemies. The Imp spits, the Hellhound lunges and the Scavenger Brute slams.
+  The two [Unbound Wardens](docs/CHARACTERS.md#unbound-warden-chr_warden-chr_warden_twin--the-gaoler-and-his-mirror-image)
+  share one archetype and have separate mirrored rigs. Their axes alternate chops and sweeps.
+  `EnemyAnimator` samples combat clips from simulation timers and plays locomotion at ground speed.
+  Corpses fall, hold and sink (`feel.corpseHold / corpseSink`).
   Imp spit leaves the animated jaw. Missing models fall back to the old capsule / box draws.
 - `RunState` (`run_state.hpp`): HP, level, XP, Nox, Pure Nox, owned skill ids, wave — reset
   on a new run or retry.
@@ -149,6 +147,7 @@ See `README.md`. Short path: VS Developer shell → `cmake --preset dev` →
 - **Scavenger Brute.** Checked in scripted runs (rise, chase, slam, dodge, barrier, Q, death); feel and difficulty of
   wave 3 are not yet checked by hand. His sounds are placeholders, with no footsteps or coffin drag. Open on the model:
   finger and toe nails, a small pit in the skin of his upper back, a rough strap patch beside it.
+- **Wardens.** The twins reuse Brute sounds. Check attack timing, the solo backhand and the difficulty after buying skills.
 - **Audio.** Review the Imp's Zapsplat wind-up and death sounds alongside the new models.
   Other mixes reuse them, so check [audio dependencies](docs/AUDIO.md) before replacing files.
 

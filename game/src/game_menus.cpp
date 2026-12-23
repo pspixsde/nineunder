@@ -266,7 +266,8 @@ ui::HudModel GameApp::buildHudModel() {
     m.waveCount = waveCount();
     m.enemiesAlive = encounter_.wave.remaining() + static_cast<int>(encounter_.rising.size());
     m.inkStirring = encounter_.phase == EncounterPhase::InkStirring && encounter_.wave.sent == 0;
-    m.arenaCleared = encounter_.gateMoving;
+    m.wardens = encounter_.phase == EncounterPhase::Wardens;
+    m.arenaCleared = exitOpen();
     if (encounter_.bannerTimer > 0.0f && encounter_.banner != nullptr) {
         m.banner = encounter_.banner;
         m.bannerSub = encounter_.bannerSub;
@@ -281,6 +282,10 @@ ui::HudModel GameApp::buildHudModel() {
             continue;
         }
         ++m.enemiesAlive;
+        if (imp.type == EnemyType::Warden) {
+            m.wardenHp[imp.warden.mirrored ? 1 : 0] = imp.hp / std::max(imp.maxHp, 1.0f);
+            m.enraged = imp.warden.enraged;
+        }
         if (imp.riseTimer > 0.0f || imp.held()) {
             continue; // no bar until it is out of the ink, or once he has it by the throat
         }

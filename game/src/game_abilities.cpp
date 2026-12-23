@@ -277,7 +277,7 @@ void GameApp::updateLavaWaves(float dt) {
 }
 
 bool GameApp::staggerEnemy(Enemy& enemy, float seconds) {
-    if (enemy.held()) {
+    if (enemy.held() || enemy.warden.roarLeft > 0.0f) {
         return false;
     }
     enemy.staggerTimer = enemy.staggerDuration = seconds;
@@ -289,7 +289,7 @@ bool GameApp::staggerEnemy(Enemy& enemy, float seconds) {
     enemy.attackCooldown = std::max(enemy.attackCooldown, seconds);
     if (archetype(enemy).attack != EnemyAttack::RangedSpit) {
         enemy.ai = EnemyAiState::Recover; // knocked off its feet: stands still, then chases again
-        enemy.recoverTimer = std::max(enemy.recoverTimer, seconds);
+        enemy.recoverTimer = enemy.type == EnemyType::Warden ? seconds : std::max(enemy.recoverTimer, seconds);
         enemy.pace = enemy.yawRate = 0.0f;
     }
     return interrupted;
@@ -591,6 +591,13 @@ void GameApp::runDevAbilityPlan(float dt) {
             devVale_ = std::strtof(it->ability.c_str() + 4, nullptr);
         } else if (it->ability == "skip") { // a cutscene
             skipCutscene();
+        } else if (it->ability == "slay") { // scripted encounter checks: one real kill, never skip a pending rise
+            for (Enemy& enemy : enemies_) {
+                if (enemy.alive && !enemy.held() && enemy.riseTimer <= 0.0f) {
+                    damageEnemy(enemy, enemy.hp, enemy.position);
+                    break;
+                }
+            }
         } else if (it->ability == "die") {
             it = devAbilityPlan_.erase(it);
             killPlayer();
@@ -631,11 +638,12 @@ void GameApp::runDevAbilityPlan(float dt) {
                 devWalkDir_ = nu::Vec3{-devWalkDir_.z, 0.0f, devWalkDir_.x};
             }
         } else if (it->ability == "exitwalk") {
-            // Straight ahead for up to 14 s, logging where he is: the walk through the gate.
+            // Face down the causeway even if the last shot was looking at the den.
+            camera().yaw = -90.0f;
             devWalkTimer_ = 14.0f;
             devWalkLog_ = true;
             devWalkTurn_ = 0.0f;
-            devWalkDir_ = playerFlatForward();
+            devWalkDir_ = {0.0f, 0.0f, -1.0f};
         }
         it = devAbilityPlan_.erase(it);
     }

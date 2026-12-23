@@ -101,6 +101,15 @@ void GameApp::killEnemy(Enemy& enemy) {
         }
     }
 
+    if (enemy.type == EnemyType::Warden) {
+        for (Enemy& other : enemies_) {
+            if (other.alive && other.type == EnemyType::Warden) {
+                enrageSurvivor(other);
+                NU_GAME_INFO("The surviving Warden is enraged");
+            }
+        }
+    }
+
     // Kills give XP; levels give Nox (PLAYTEST #18).
     const EnemyArchetype& arch = archetype(enemy);
     sounds_.playAt(arch.deathSfx, enemy.position + nu::Vec3{0.0f, 1.0f, 0.0f});
@@ -144,8 +153,19 @@ void GameApp::beginEnemyWindup(Enemy& enemy) {
         return;
     }
     const EnemyArchetype& arch = archetype(enemy);
+    if (enemy.type == EnemyType::Warden) {
+        // The second axe can start to rise as the first is being pulled out of the ground.
+        for (const Enemy& other : enemies_) {
+            if (&other != &enemy && other.type == EnemyType::Warden && other.alive &&
+                (other.windingUp || other.ai == EnemyAiState::Lunge)) {
+                return;
+            }
+        }
+        enemy.warden.blow = enemy.warden.sweepNext ? AxeBlow::Sweep : AxeBlow::Chop;
+        enemy.warden.sweepNext = !enemy.warden.sweepNext;
+    }
     enemy.windingUp = true;
-    enemy.windupTimer = arch.windupDuration;
+    enemy.windupTimer = windupSeconds(enemy, arch);
     enemy.windupFlashTimer = arch.windupFlashDuration;
     sounds_.playAt(arch.windupSfx, enemy.position + nu::Vec3{0.0f, 2.0f * arch.halfHeight - 0.4f, 0.0f});
 }

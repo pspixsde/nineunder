@@ -12,6 +12,10 @@ namespace {
 constexpr float kHoundTrot = 2.6f;     // m/s
 constexpr float kHoundGallop = 6.4f;   // m/s
 constexpr float kHoundTurn = 1.74533f; // rad/s
+// chr_brute/clips.json
+constexpr float kBruteWalk = 1.3f;
+constexpr float kBruteStride = 3.6f;
+constexpr float kBruteTurn = 1.74533f;
 
 float phase(float left, float duration) {
     return std::clamp(1.0f - left / std::max(duration, 0.0001f), 0.0f, 1.0f);
@@ -21,6 +25,7 @@ float phase(float left, float duration) {
 EnemyClipPhase enemyClipPhase(const Enemy& e, const EnemyArchetype& a, float speed, bool retreat,
                               float deathDuration) {
     const bool hound = e.type == EnemyType::Hellhound;
+    const bool brute = e.type == EnemyType::Brute;
     if (e.finisherTime >= 0.0f) {
         return {"finished", std::min(e.finisherTime / kFinisherSeconds, 1.0f)};
     }
@@ -34,10 +39,10 @@ EnemyClipPhase enemyClipPhase(const Enemy& e, const EnemyArchetype& a, float spe
         return {hound ? "hit" : "stagger", phase(e.staggerTimer, e.staggerDuration)};
     }
     if (e.windingUp) {
-        return {hound ? "growl" : "spit_windup", phase(e.windupTimer, a.windupDuration)};
+        return {hound ? "growl" : brute ? "slam_windup" : "spit_windup", phase(e.windupTimer, a.windupDuration)};
     }
     if (e.ai == EnemyAiState::Lunge) {
-        return {"lunge", phase(e.lungeTimer, a.lungeDuration)};
+        return {brute ? "slam" : "lunge", phase(e.lungeTimer, a.lungeDuration)};
     }
     if (e.ai == EnemyAiState::Recover) {
         return {"recover", phase(e.recoverTimer, a.lungeRecover)};
@@ -45,14 +50,18 @@ EnemyClipPhase enemyClipPhase(const Enemy& e, const EnemyArchetype& a, float spe
     if (e.spitTimer > 0.0f) {
         return {"spit", phase(e.spitTimer, kSpitRecoil)};
     }
-    if (hound && speed < 0.45f && std::abs(e.yawRate) > 0.35f) {
-        return {"turn", 0.0f, e.yawRate / kHoundTurn, true}; // round on the spot; backwards to its right
+    if ((hound || brute) && speed < 0.45f && std::abs(e.yawRate) > 0.35f) {
+        return {"turn", 0.0f, e.yawRate / (hound ? kHoundTurn : kBruteTurn), true}; // round on the spot; backwards to its right
     }
-    if (speed < (hound ? 0.30f : 0.08f)) {
+    if (speed < (hound ? 0.30f : brute ? 0.15f : 0.08f)) {
         return {"idle", 0.0f, 1.0f, true};
     }
 
     // The speed at which each gait's feet hold the ground (chr_*/clips.json).
+    if (brute) {
+        const bool walk = speed < (a.roamSpeed + a.chaseSpeed) * 0.5f;
+        return {walk ? "walk" : "stride", 0.0f, speed / (walk ? kBruteWalk : kBruteStride), true};
+    }
     if (!hound && retreat) {
         return {"back", 0.0f, speed / 2.1f, true};
     }

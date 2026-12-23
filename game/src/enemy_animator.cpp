@@ -22,7 +22,8 @@ nu::Mat4 placement(const nu::Vec3& feet, float yaw, EnemyType type) {
 
 /// Seconds in which one clip melts into another; 0 cuts. (Loops blend among themselves: AnimationPlayer.)
 float blendSeconds(std::string_view from, std::string_view to) {
-    if (to == "rise" || (from == "spit_windup" && to == "spit")) {
+    if (to == "rise" || (from == "spit_windup" && to == "spit") || (from == "slam_windup" && to == "slam") ||
+        (from == "slam" && to == "recover")) {
         return 0.0f; // out of the ground there is nothing to blend from; the release is one pose in both
     }
     if (from == "finished" || to == "finished") {
@@ -65,6 +66,7 @@ void tint(std::span<nu::DrawItem> draws, const Enemy& e, const Tuning& tuning, f
     const auto& feel = tuning.feel;
     const auto& arch = tuning.enemies[static_cast<size_t>(e.type)];
     const bool hound = e.type == EnemyType::Hellhound;
+    const bool brute = e.type == EnemyType::Brute;
     nu::Vec4 rim = hound ? nu::Vec4{0.55f, 0.62f, 0.7f, 0.28f} : kImpRim;
     nu::Vec3 glow{0.0f};
     float scale = 1.0f;
@@ -73,12 +75,18 @@ void tint(std::span<nu::DrawItem> draws, const Enemy& e, const Tuning& tuning, f
         if (!e.alive) {
             scale = std::max(0.0f, 1.0f - e.deathTime / 0.9f); // the coals behind its eyes go out
         }
+    } else if (brute) {
+        rim = {0.80f, 0.62f, 0.50f, 0.18f}; // pale already
     }
     if (e.alive && e.windingUp) {
         if (hound) {
             const float windup = std::clamp(1.0f - e.windupTimer / std::max(arch.windupDuration, 0.001f), 0.0f, 1.0f);
             scale += 2.0f + 9.0f * windup;
             rim = {1.0f, 0.12f, 0.025f, 0.65f};
+        } else if (brute) {
+            const float windup = std::clamp(1.0f - e.windupTimer / std::max(arch.windupDuration, 0.001f), 0.0f, 1.0f);
+            scale += 3.0f * windup;
+            rim = {1.0f, 0.12f, 0.025f, 0.25f + 0.5f * windup};
         } else {
             // The outline and the eyes carry the warning; a glow over the whole skin would paint the body flat.
             rim = {1.0f, 0.76f, 0.10f, 0.95f};
@@ -96,7 +104,7 @@ void tint(std::span<nu::DrawItem> draws, const Enemy& e, const Tuning& tuning, f
     } else if (!e.burnStacks.empty()) {
         glow = nu::Vec3{0.55f, 0.18f, 0.04f} * 0.035f;
         rim = {1.0f, 0.42f, 0.08f, 0.85f}; // the fire runs along its outline
-    } else if (e.aggroed && !hound) {
+    } else if (e.aggroed && !hound && !brute) {
         glow = {0.006f, 0.001f, 0.0f};
     }
     if (e.finisherTime >= 0.0f) {
@@ -148,11 +156,11 @@ void EnemyAnimator::load(nu::Renderer& renderer, const EnemyArchetypes& types) {
                                n.starts_with("clavicle") || n.starts_with("upperarm") || n.starts_with("lowerarm") ||
                                n.starts_with("hand_");
             c.hitMask.push_back(upper ? 1.0f : 0.0f);
-            if (i == static_cast<size_t>(EnemyType::Hellhound)) {
+            if (types[i].turnRate > 0.0f) {
                 const int index = static_cast<int>(c.hitMask.size()) - 1;
                 if (n.starts_with("spine_") || n == "chest") {
                     c.spine.push_back(index);
-                } else if (n.starts_with("neck_") || n == "head") {
+                } else if (n.starts_with("neck_") || n == "head" || n == "Head") {
                     c.neck.push_back(index);
                 }
             }
@@ -215,8 +223,9 @@ void EnemyAnimator::update(float dt, std::span<const Enemy> enemies, const Tunin
         state.yaw = e.yaw; // faceToward already smooths this, including the direction lock.
         const nu::Vec2 delta{e.position.x - state.lastPosition.x, e.position.z - state.lastPosition.z};
         const bool hound = e.type == EnemyType::Hellhound;
+        const bool brute = e.type == EnemyType::Brute;
         float speed = !state.palette.empty() && dt > 0.0f ? glm::length(delta) / dt : 0.0f;
-        if (hound) {
+        if (hound || brute) {
             const float climb = speed > 0.0f ? (e.position.y - state.lastPosition.y) / dt : 0.0f;
             carryWeight(state, e, speed, climb, dt);
             speed = state.pace;
@@ -226,7 +235,7 @@ void EnemyAnimator::update(float dt, std::span<const Enemy> enemies, const Tunin
         state.lastPosition = e.position;
         const float rise = std::clamp(e.riseTimer / std::max(arch.riseDuration, 0.001f), 0.0f, 1.0f);
         nu::Vec3 feet = e.position;
-        feet.y -= (e.type == EnemyType::Imp ? 1.9f : 1.3f) * std::pow(rise, 1.5f) + state.sink * 0.95f;
+        feet.y -= (hound ? 1.3f : brute ? 2.9f : 1.9f) * std::pow(rise, 1.5f) + state.sink * (brute ? 1.4f : 0.95f);
         if (finishing != state.finishing) {
             state.finishing = finishing;
             state.pin = nu::Vec3{0.0f};
@@ -264,6 +273,9 @@ void EnemyAnimator::update(float dt, std::span<const Enemy> enemies, const Tunin
             }
         } else {
             nu::sampleClip(skeleton, *clip, choice.phase * clip->duration, false, state.pose);
+        }
+        if (brute && e.alive && state.playing != "slam" && state.playing != "recover") { // then the coffin leads
+            bendInto(state.pose, state, e, c.spine, c.neck);
         }
         if (hound) {
             if (state.playing == "lunge" || (state.playing == "recover" && choice.phase < 0.5f && e.recoverTimer > 0.0f)) {

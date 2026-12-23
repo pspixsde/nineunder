@@ -254,7 +254,7 @@ void GameApp::updateLavaWaves(float dt) {
             bool broke = false;
             if (enemy.alive) {
                 broke = staggerEnemy(enemy, w.stagger);
-                moveEnemy(enemy, wave.dir * w.knockback);
+                moveEnemy(enemy, wave.dir * (w.knockback * arch.knockback));
             }
             NU_GAME_INFO("Lava wave hit {} for {} (HP {:.0f}{})", arch.name, w.damage, enemy.hp,
                          broke ? ", broke its attack" : "");
@@ -287,7 +287,7 @@ bool GameApp::staggerEnemy(Enemy& enemy, float seconds) {
     enemy.windupTimer = 0.0f;
     enemy.windupFlashTimer = 0.0f;
     enemy.attackCooldown = std::max(enemy.attackCooldown, seconds);
-    if (archetype(enemy).attack == EnemyAttack::MeleeLunge) {
+    if (archetype(enemy).attack != EnemyAttack::RangedSpit) {
         enemy.ai = EnemyAiState::Recover; // knocked off its feet: stands still, then chases again
         enemy.recoverTimer = std::max(enemy.recoverTimer, seconds);
         enemy.pace = enemy.yawRate = 0.0f;

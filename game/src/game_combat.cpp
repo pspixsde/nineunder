@@ -117,7 +117,7 @@ void GameApp::hitPlayer(float amount, const nu::Vec3& hitPos, int source) {
         damagePlayer(amount, hitPos);
         return;
     }
-    // Returning Fire: spit flies back at the Imp that spat it; a biter is set burning.
+    // Returning Fire: spit flies back at the Imp that spat it; what hits him at arm's length is set burning.
     if (hasSkill(SkillFlag::ReturningFire) && source >= 0 && static_cast<size_t>(source) < enemies_.size()) {
         Enemy& attacker = enemies_[static_cast<size_t>(source)];
         const EnemyArchetype& arch = archetype(attacker);
@@ -135,10 +135,10 @@ void GameApp::hitPlayer(float amount, const nu::Vec3& hitPos, int source) {
             pendingProjectiles_.push_back(back); // hitPlayer runs inside the projectile loop
             sounds_.play(Sfx::FireballCast, 0.8f);
             NU_GAME_INFO("Returning Fire: spit thrown back at {}", arch.name);
-        } else if (attacker.alive && arch.attack == EnemyAttack::MeleeLunge) {
+        } else if (attacker.alive) {
             attacker.burnStacks.push_back(tuning_.abilities.burn.duration);
             staggerEnemy(attacker, tuning_.skills.returningFire.stagger);
-            NU_GAME_INFO("Returning Fire: {} bit the barrier, burning and staggered", arch.name);
+            NU_GAME_INFO("Returning Fire: {} hit the barrier, burning and staggered", arch.name);
         }
     }
     player_.barrierHp -= amount;

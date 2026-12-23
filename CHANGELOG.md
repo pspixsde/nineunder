@@ -9,6 +9,13 @@ changes by theme. They have no separate builds or release dates.
 
 ## [Unreleased]
 
+### Added
+
+- **The Scavenger Brute**, the third enemy of Arena I. One rises last in wave 3: a three-armed giant in a sack hood who
+  drags a coffin by its handle. He is slow and takes 12 fireballs. He swings the coffin over his head and brings it down
+  for 140 damage; sidestep or dash late in the swing, or break it with Q, and hit him while he hauls it back.
+- The map editor places Brutes and sets how many rise in each wave.
+
 ## [0.20.1] — 2026-12-23 — "Housekeeping"
 
 ### Fixed

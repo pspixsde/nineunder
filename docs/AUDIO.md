@@ -59,6 +59,10 @@ Fallback = what plays if the event's own files are removed (a pitch-shifted othe
 | `hellhound_growl` (3) | Hellhound starts its lunge wind-up | at hound | `imp_windup` ×0.55 | Own mix (synth growl + `imp_windup`) |
 | `hellhound_lunge` (3) | Hellhound leaps (snap at 0.16 s) | at hound | `slash_swing` ×1.2 | Own mix (`slash_swing` + CC0 Kenney) |
 | `hellhound_death` (3) | Hellhound dies | at hound | `imp_death` ×0.6 | Own mix (`imp_death` + synth + CC0 Kenney) |
+| `brute_windup` | Brute swings the coffin up | at Brute | `hellhound_growl` ×0.62 | Placeholder only |
+| `brute_swing` | Brute brings it down | at Brute | `slash_swing` ×0.6 | Placeholder only |
+| `brute_slam` | the coffin lands | where it lands | `finisher_slam` ×0.75 | Placeholder only |
+| `brute_death` | Brute dies | at Brute | `hellhound_death` ×0.62 | Placeholder only |
 | `ink_rise` | Imp climbs out of the ink | at pool | `imp_windup` ×0.77 | ElevenLabs |
 | `wave_stir` | next wave starts bubbling | global | `imp_windup` ×0.55 | ElevenLabs |
 | `gate_open` | arena cleared | global | `fireball_hit` ×0.45 | ElevenLabs |

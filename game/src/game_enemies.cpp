@@ -47,7 +47,7 @@ void GameApp::syncEnemiesFromMap() {
         if (!isEnemyKind(obj.kind)) {
             continue;
         }
-        const EnemyType type = obj.kind == MapObjectKind::Hellhound ? EnemyType::Hellhound : EnemyType::Imp;
+        const EnemyType type = enemyTypeOf(obj.kind);
         const EnemyArchetype& arch = archetype(type);
         Enemy enemy{};
         enemy.type = type;

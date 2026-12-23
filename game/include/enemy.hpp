@@ -2,8 +2,9 @@
 
 // General enemy: one `Enemy` struct for every kind, and an `EnemyArchetype` table that says
 // how each kind fights (stats, speeds, ranges, attack, sounds): the Imp spits from range, the
-// Hellhound (PLAYTEST #7) runs you down and lunges.
+// Hellhound (PLAYTEST #7) runs you down and lunges, the Scavenger Brute walks up and brings a coffin down.
 
+#include "map_data.hpp"
 #include "sound_bank.hpp"
 
 #include "nu/math/math.hpp"
@@ -18,13 +19,15 @@ namespace nine {
 enum class EnemyType : uint8_t {
     Imp,
     Hellhound,
+    Brute,
     Count
 };
 
 /// How an archetype attacks once its wind-up completes.
 enum class EnemyAttack : uint8_t {
     RangedSpit, ///< Lobbed ink spit at the player's chest.
-    MeleeLunge  ///< A short leap along a locked direction; bites once if he is in reach.
+    MeleeLunge, ///< A short leap along a locked direction; bites once if he is in reach.
+    MeleeSlam   ///< A step along a locked direction and one blow where it ends, on all in its reach.
 };
 
 enum class EnemyAiState {
@@ -32,8 +35,8 @@ enum class EnemyAiState {
     Chase,      ///< Closing in along a path.
     Engage,     ///< In range: holding distance and attacking when it can.
     Reposition, ///< In range but blocked (no shot): walking to a spot that has one.
-    Lunge,      ///< Melee: mid-leap.
-    Recover     ///< Melee: landing after a lunge, standing still (the punish window).
+    Lunge,      ///< Melee: mid-leap, or the slam on its way down.
+    Recover     ///< Melee: after a lunge or slam, standing still (the punish window).
 };
 
 struct EnemyArchetype {
@@ -72,6 +75,10 @@ struct EnemyArchetype {
     float lungeDuration = 0.28f;
     float lungeRecover = 0.7f;   ///< Standing still after landing.
     float biteRadius = 1.0f;     ///< Reach of the jaws from the head.
+    // MeleeSlam: lungeDistance, lungeDuration and lungeRecover are its step, its fall and its recovery.
+    float slamReach = 2.7f;      ///< Metres from its feet to the far end of what it swings.
+    float slamRadius = 0.9f;     ///< Half the width of the blow.
+    float knockback = 1.0f;      ///< Part of a shove that moves it.
     float turnRate = 0.0f;       ///< Degrees per second it can turn; it runs where it faces. 0: turns freely.
 
     Sfx windupSfx = Sfx::ImpWindup;
@@ -112,7 +119,45 @@ using EnemyArchetypes = std::array<EnemyArchetype, static_cast<size_t>(EnemyType
     h.windupSfx = Sfx::HellhoundGrowl;
     h.attackSfx = Sfx::HellhoundLunge;
     h.deathSfx = Sfx::HellhoundDeath;
+
+    // Slow, and hard to stop: 12 fireballs. He can walk away from it, but not trade blows with it:
+    // the coffin takes 22.6 % of his HP.
+    EnemyArchetype& b = a[static_cast<size_t>(EnemyType::Brute)];
+    b.id = "brute";
+    b.name = "Scavenger Brute";
+    b.model = "models/character/chr_brute.glb";
+    b.attack = EnemyAttack::MeleeSlam;
+    b.maxHp = 400.0f;
+    b.bodyRadius = 0.8f;
+    b.halfHeight = 1.25f;
+    b.aggroRadius = 22.0f;
+    b.roamSpeed = 1.3f;
+    b.chaseSpeed = 3.6f;
+    b.attackRange = 3.2f;
+    b.attackInterval = 1.0f;
+    b.windupDuration = 0.95f;
+    b.windupFlashDuration = 0.95f;
+    b.firstAttackDelay = 0.8f;
+    b.risenAttackDelay = 1.0f;
+    b.riseDuration = 1.2f;
+    b.attackDamage = 140.0f;
+    b.xp = 30; // 12 fireballs
+    b.lungeDistance = 1.2f;
+    b.lungeDuration = 0.3f;
+    b.lungeRecover = 1.2f;
+    b.knockback = 0.4f;
+    b.turnRate = 150.0f;
+    b.windupSfx = Sfx::BruteWindup;
+    b.attackSfx = Sfx::BruteSwing;
+    b.deathSfx = Sfx::BruteDeath;
     return a;
+}
+
+/// The enemy an isEnemyKind() map object places.
+[[nodiscard]] constexpr EnemyType enemyTypeOf(MapObjectKind kind) {
+    return kind == MapObjectKind::Hellhound ? EnemyType::Hellhound
+           : kind == MapObjectKind::Brute   ? EnemyType::Brute
+                                            : EnemyType::Imp;
 }
 
 struct Enemy {

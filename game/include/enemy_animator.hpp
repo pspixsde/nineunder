@@ -23,7 +23,7 @@ struct EnemyPoseState {
     nu::Mat4 renderRoot{1.0f};
     nu::Vec3 lastPosition{0.0f};
     float yaw = 0.0f;
-    float pace = 0.0f;  ///< Hellhound: its speed, without the jolts of a shove.
+    float pace = 0.0f;  ///< Hellhound, Brute: its speed, without the jolts of a shove.
     float lean = 0.0f;  ///< Hellhound: radians into the bend (+ to its left)...
     float slope = 0.0f; ///< ...nose up on a ramp...
     float swing = 0.0f; ///< ...and its turn rate, eased, for the spine.
@@ -65,7 +65,7 @@ private:
     struct Creature {
         std::optional<nu::ModelAsset> model;
         std::vector<float> hitMask;
-        std::vector<int> spine, neck; ///< Hellhound: what it bends into a turn, what it looks with.
+        std::vector<int> spine, neck; ///< Hellhound, Brute: what it bends into a turn, what it looks with.
         std::vector<nu::Mat4> idle;
         float fall = 0.0f;
     };

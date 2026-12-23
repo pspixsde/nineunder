@@ -296,7 +296,7 @@ void GameApp::drawMapEditorUi() {
         {"Bones", MapObjectKind::Bones},     {"Urn", MapObjectKind::Urn},          {"Cage", MapObjectKind::Cage},
         {"Terrace", MapObjectKind::Terrace}, {"Ramp", MapObjectKind::Ramp},        {"Stairs", MapObjectKind::Stairs},
         {"Basin", MapObjectKind::Basin},     {"Hellhound", MapObjectKind::Hellhound}, {"Husk", MapObjectKind::Husk},
-        {"Tally slab", MapObjectKind::Tally},
+        {"Tally slab", MapObjectKind::Tally}, {"Brute", MapObjectKind::Brute},
     };
     ImGui::TextDisabled("Add at the centre of the view");
     const float cellW = (ImGui::GetContentRegionAvail().x - ImGui::GetStyle().ItemSpacing.x * 2.0f) / 3.0f;
@@ -425,6 +425,8 @@ void GameApp::drawMapEditorUi() {
         ImGui::SliderInt(label, &wave.imps, 0, 8);
         std::snprintf(label, sizeof(label), "Wave %zu Hellhounds", i + 2);
         ImGui::SliderInt(label, &wave.hellhounds, 0, 6);
+        std::snprintf(label, sizeof(label), "Wave %zu Brutes", i + 2);
+        ImGui::SliderInt(label, &wave.brutes, 0, 3);
         if (wave.total() == 0) {
             wave.imps = 1; // a wave needs someone in it
         }

@@ -89,14 +89,17 @@ TEST_CASE("stat model: hits to kill with the shipped tuning.json") {
     const float ult = t.abilities.ultimate.fireballDamage;
     const nine::EnemyArchetype& imp = t.enemies[static_cast<size_t>(nine::EnemyType::Imp)];
     const nine::EnemyArchetype& hound = t.enemies[static_cast<size_t>(nine::EnemyType::Hellhound)];
+    const nine::EnemyArchetype& brute = t.enemies[static_cast<size_t>(nine::EnemyType::Brute)];
 
     SUBCASE("fireballs") {
         CHECK(nine::hitsToKill(imp.maxHp, d) == 4);   // fodder
         CHECK(nine::hitsToKill(hound.maxHp, d) == 6); // hunter
+        CHECK(nine::hitsToKill(brute.maxHp, d) == 12); // two clips
     }
     SUBCASE("a lava wave and fireballs") {
         CHECK(nine::hitsToKill(imp.maxHp - q, d) == 2);
         CHECK(nine::hitsToKill(hound.maxHp - q, d) == 4);
+        CHECK(nine::hitsToKill(brute.maxHp - q, d) == 10);
         CHECK(q < imp.maxHp); // Q softens, it doesn't kill on its own
     }
     SUBCASE("the ultimate") {
@@ -106,6 +109,7 @@ TEST_CASE("stat model: hits to kill with the shipped tuning.json") {
     SUBCASE("enemy hits to kill Scoriath") {
         CHECK(nine::hitsToKill(t.player.maxHp, imp.attackDamage) == 14);
         CHECK(nine::hitsToKill(t.player.maxHp, hound.attackDamage) == 8);
+        CHECK(nine::hitsToKill(t.player.maxHp, brute.attackDamage) == 5);
     }
     SUBCASE("one clip of fireballs kills a Hellhound with nothing to spare") {
         CHECK(static_cast<float>(t.player.clipSize) * d >= hound.maxHp);

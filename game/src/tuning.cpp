@@ -182,6 +182,15 @@ std::vector<TuningField> tuningFields(Tuning& t) {
             add(k + "biteRadius", e.biteRadius);
             add(k + "turnRate", e.turnRate);
         }
+        if (e.attack == EnemyAttack::MeleeSlam) {
+            add(k + "lungeDistance", e.lungeDistance);
+            add(k + "lungeDuration", e.lungeDuration);
+            add(k + "lungeRecover", e.lungeRecover);
+            add(k + "slamReach", e.slamReach);
+            add(k + "slamRadius", e.slamRadius);
+            add(k + "knockback", e.knockback);
+            add(k + "turnRate", e.turnRate);
+        }
     }
 
     EncounterTuning& w = t.encounter;

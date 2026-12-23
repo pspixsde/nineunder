@@ -347,8 +347,7 @@ void GameApp::drawMapObjects(nu::RenderScene& scene, bool editorView) {
                              brazierFlicker(time, procgen::seedFrom(obj.position)), procgen::seedFrom(obj.position), scene.draws);
             }
         } else if (editorView && isEnemyKind(obj.kind) &&
-                   enemyAnim_.appendMarker(scene.draws, obj.kind == MapObjectKind::Imp ? EnemyType::Imp : EnemyType::Hellhound,
-                                           obj.position, glm::radians(obj.yaw), selected)) {
+                   enemyAnim_.appendMarker(scene.draws, enemyTypeOf(obj.kind), obj.position, glm::radians(obj.yaw), selected)) {
             continue;
         } else if (obj.kind == MapObjectKind::Hellhound && editorView) {
             nu::DrawItem enemy; // a low, long block
@@ -358,7 +357,7 @@ void GameApp::drawMapObjects(nu::RenderScene& scene, bool editorView) {
             enemy.material.baseColor = selected ? nu::Vec4{0.9f, 0.35f, 0.2f, 1.0f} : nu::Vec4{0.12f, 0.07f, 0.06f, 1.0f};
             enemy.material.emissive = selected ? nu::Vec4{0.5f, 0.15f, 0.05f, 1.0f} : nu::Vec4{0.3f, 0.06f, 0.02f, 1.0f};
             scene.draws.push_back(enemy);
-        } else if (obj.kind == MapObjectKind::Imp && editorView) {
+        } else if (isEnemyKind(obj.kind) && editorView) {
             nu::DrawItem enemy;
             enemy.mesh = &impMesh_;
             enemy.transform = glm::translate(nu::Mat4{1.0f}, obj.position + nu::Vec3{0.0f, 0.9f, 0.0f});

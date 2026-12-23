@@ -108,6 +108,8 @@ const char* mapObjectKindName(MapObjectKind kind) {
         return "husk";
     case MapObjectKind::Tally:
         return "tally";
+    case MapObjectKind::Brute:
+        return "brute";
     case MapObjectKind::Count:
         break;
     }
@@ -131,7 +133,7 @@ bool isPropKind(MapObjectKind kind) {
 }
 
 bool isEnemyKind(MapObjectKind kind) {
-    return kind == MapObjectKind::Imp || kind == MapObjectKind::Hellhound;
+    return kind == MapObjectKind::Imp || kind == MapObjectKind::Hellhound || kind == MapObjectKind::Brute;
 }
 
 bool isTerrainKind(MapObjectKind kind) {
@@ -189,7 +191,7 @@ bool saveArenaMap(const std::filesystem::path& path, const ArenaMap& map) {
     out << "  ],\n  \"waves\": [";
     for (size_t i = 0; i < map.waves.size(); ++i) {
         out << (i > 0 ? ", " : "") << "{\"imp\": " << map.waves[i].imps << ", \"hellhound\": " << map.waves[i].hellhounds
-            << '}';
+            << ", \"brute\": " << map.waves[i].brutes << '}';
     }
     out << "]\n}\n";
     NU_LOG_INFO("Saved arena map {}", path.string());
@@ -314,7 +316,8 @@ bool loadArenaMap(const std::filesystem::path& path, ArenaMap& outMap) {
                 for (size_t at = list.find('{'); at != std::string::npos; at = list.find('{', at + 1)) {
                     const size_t end = list.find('}', at);
                     const std::string chunk = list.substr(at, end == std::string::npos ? std::string::npos : end - at);
-                    const WaveSpec wave{countAfter(chunk, "\"imp\""), countAfter(chunk, "\"hellhound\"")};
+                    const WaveSpec wave{countAfter(chunk, "\"imp\""), countAfter(chunk, "\"hellhound\""),
+                                        countAfter(chunk, "\"brute\"")};
                     if (wave.total() > 0) {
                         map.waves.push_back(wave);
                     }

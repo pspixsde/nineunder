@@ -333,6 +333,8 @@ private:
     /// Melee enemies: run him down (from a flank while far), wind up when close, lunge.
     void updateMeleeAi(Enemy& enemy, float dt);
     void updateLunge(Enemy& enemy, float dt);
+    /// The end of a MeleeSlam: one blow along its lungeDir.
+    void slamDown(Enemy& enemy);
     void drawEnemy(nu::RenderScene& scene, size_t index);
     /// Ticks run at 60 Hz and frames faster: frames draw everything that moves between the last two
     /// ticks. holdTick() starts a tick (what was current is now the previous state).

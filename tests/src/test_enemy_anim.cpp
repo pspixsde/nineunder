@@ -74,6 +74,36 @@ TEST_CASE("Locomotion matches plant speed and the Imp backs away on its own clip
     CHECK(sample(6.4f).name == "gallop");
     e.yawRate = 0.0f;
     CHECK(sample(0.1f).name == "idle");
+    e.type = EnemyType::Brute;
+    CHECK(sample(1.3f).name == "walk");
+    CHECK(sample(1.3f).rate == doctest::Approx(1.0f));
+    CHECK(sample(3.6f).name == "stride");
+    CHECK(sample(3.6f).rate == doctest::Approx(1.0f));
+    e.yawRate = 1.74533f;
+    CHECK(sample(0.1f).name == "turn");
+    CHECK(sample(0.1f).rate == doctest::Approx(1.0f));
+}
+
+TEST_CASE("The Brute's slam runs wind-up, blow and recovery on the simulation timers") {
+    Enemy e;
+    e.type = EnemyType::Brute;
+    const auto a = defaultEnemyArchetypes()[static_cast<size_t>(EnemyType::Brute)];
+    const auto sample = [&] { return enemyClipPhase(e, a, 0.0f, false, 2.0f); };
+    e.windingUp = true;
+    e.windupTimer = a.windupDuration * 0.5f;
+    CHECK(sample().name == "slam_windup");
+    CHECK(sample().phase == doctest::Approx(0.5f));
+    e.windingUp = false;
+    e.ai = EnemyAiState::Lunge;
+    e.lungeTimer = a.lungeDuration * 0.25f;
+    CHECK(sample().name == "slam");
+    CHECK(sample().phase == doctest::Approx(0.75f));
+    e.ai = EnemyAiState::Recover;
+    e.recoverTimer = a.lungeRecover;
+    CHECK(sample().name == "recover");
+    CHECK(sample().phase == doctest::Approx(0.0f));
+    e.staggerTimer = e.staggerDuration = 0.5f;
+    CHECK(sample().name == "stagger");
 }
 
 TEST_CASE("A falling or sinking corpse never holds the wave open") {
@@ -133,6 +163,30 @@ TEST_CASE("Creature GLBs have a skin and playable clips") {
             CHECK(release.z > 0.1f);
             for (auto n : {"walk", "run", "back", "spit_windup", "spit", "stagger", "finished"}) {
                 checkClip(n);
+            }
+        } else if (a.attack == EnemyAttack::MeleeSlam) {
+            for (auto n : {"walk", "stride", "turn", "slam_windup", "slam", "recover", "stagger"}) {
+                checkClip(n);
+            }
+            // The coffin lands where slamDown() hits: on the floor, its far end at slamReach.
+            const int coffin = data->skeleton.find("coffin");
+            REQUIRE(coffin >= 0);
+            const auto joint = static_cast<size_t>(coffin);
+            for (const auto& clip : data->animations) {
+                if (clip.name != "slam" && clip.name != "recover") {
+                    continue;
+                }
+                CAPTURE(clip.name);
+                nu::Pose pose;
+                std::vector<nu::Mat4> globals, palette;
+                nu::sampleClip(data->skeleton, clip, clip.name == "slam" ? clip.duration : 0.0f, false, pose);
+                nu::computeSkinPalette(data->skeleton, pose, globals, palette);
+                const nu::Vec3 bar{globals[joint][3]};
+                const nu::Vec3 foot{globals[joint] * nu::Vec4{0.0f, -1.86f, 0.0f, 1.0f}};
+                CHECK(bar.y < 0.6f);
+                CHECK(foot.y < 0.35f);
+                CHECK(foot.z == doctest::Approx(a.slamReach).epsilon(0.15));
+                CHECK(std::abs(foot.x) < a.slamRadius);
             }
         } else {
             for (auto n : {"trot", "gallop", "turn", "growl", "lunge", "recover"}) {

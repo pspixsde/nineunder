@@ -106,10 +106,10 @@ and [v0.15–v0.20](docs/archive/PLAYTEST_v0.15-v0.20.md).
 
 ### Parked (not scheduled)
 
-- **Arena I roster locked.** The Imp and Hellhound are in game. The Scavenger Brute
-  (working name), a tank, is the third and last regular enemy. The twin
+- **Arena I roster locked.** The Imp, the Hellhound and the Scavenger Brute (a tank, third
+  and last regular enemy) are in game. The twin
   [Unbound Wardens](LORE.md#bosses) fight together as the arena's sole boss encounter.
-  No further enemy types or bosses for Arena I. The Brute and twins are still to build
+  No further enemy types or bosses for Arena I. The twins are still to build
   (see [reference prompts](docs/PROMPTS.md#pending)).
 - **Characters 2–3, inventory of 9 items** (see *Owner to-do list*) — after
   `1.0.0`; the MVP is Scoriath only (Q4).

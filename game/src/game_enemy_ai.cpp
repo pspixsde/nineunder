@@ -42,6 +42,7 @@ constexpr float kFlankRange = 6.0f;        ///< Farther than this, it runs at a 
 constexpr float kFlankOffset = 3.0f;
 constexpr float kLungeLockFraction = 0.3f; ///< The wind-up's last 30 %: the direction is locked.
 constexpr float kLungeMaxRise = 1.0f;      ///< Lunges only at him on about its own level.
+constexpr float kSlamStandOff = 0.8f;      ///< The room the Brute leaves between his body and him.
 constexpr float kLungeSpring = 1.24f;      ///< The leap starts this much faster than it is on average...
 constexpr float kLungeLand = 0.28f;        ///< ...and lands this fast; the rest it slides out.
 constexpr float kLungeFacing = 0.3f;       ///< Cosine: it turns to him before it winds up.
@@ -281,7 +282,7 @@ void GameApp::updateEnemyAiOne(Enemy& enemy, float dt) {
 
     if (enemy.windingUp) {
         enemy.windupTimer -= dt;
-        if (arch.attack == EnemyAttack::MeleeLunge) {
+        if (arch.attack != EnemyAttack::RangedSpit) {
             // Tracks him, then commits: the last 30 % is the window to sidestep or dash.
             if (enemy.windupTimer > arch.windupDuration * kLungeLockFraction) {
                 enemy.lungeDir = flatDir(enemy.position, playerPos);
@@ -303,6 +304,7 @@ void GameApp::updateEnemyAiOne(Enemy& enemy, float dt) {
                 enemy.attackCooldown = arch.attackInterval;
                 break;
             case EnemyAttack::MeleeLunge:
+            case EnemyAttack::MeleeSlam:
                 enemy.ai = EnemyAiState::Lunge;
                 enemy.lungeTimer = arch.lungeDuration;
                 enemy.lungeHit = false;
@@ -334,6 +336,7 @@ void GameApp::updateEnemyAiOne(Enemy& enemy, float dt) {
         updateRangedAi(enemy, dt);
         break;
     case EnemyAttack::MeleeLunge:
+    case EnemyAttack::MeleeSlam:
         updateMeleeAi(enemy, dt);
         break;
     }
@@ -367,7 +370,8 @@ void GameApp::updateMeleeAi(Enemy& enemy, float dt) {
     }
     steerTo(enemy, goal);
     const bool stuck = !enemy.pathReached && enemy.pathIndex >= enemy.path.size();
-    if (dist > 1.2f && !stuck && followPath(enemy, arch.chaseSpeed * enemyMoveMultiplier(enemy), dt)) {
+    const float standOff = arch.attack == EnemyAttack::MeleeSlam ? arch.bodyRadius + kSlamStandOff : 1.2f;
+    if (dist > standOff && !stuck && followPath(enemy, arch.chaseSpeed * enemyMoveMultiplier(enemy), dt)) {
         // on its way
     } else if (arch.turnRate > 0.0f) {
         stride(enemy, toPlayer, 0.0f, dt); // at his feet, or as close as it can get: watch him
@@ -395,8 +399,27 @@ void GameApp::updateLunge(Enemy& enemy, float dt) {
     const nu::Vec3 before = enemy.position;
     const float from = covered();
     enemy.lungeTimer -= dt;
-    const float step = arch.lungeDistance * (covered() - from);
+    float step = arch.lungeDistance * (covered() - from);
+    if (arch.attack == EnemyAttack::MeleeSlam) {
+        // He steps up to him, not through him: the blow lands in front of the body.
+        const nu::Vec3 to = character().position() - enemy.position;
+        const float ahead = to.x * enemy.lungeDir.x + to.z * enemy.lungeDir.z;
+        const float aside = std::abs(to.x * enemy.lungeDir.z - to.z * enemy.lungeDir.x);
+        if (ahead > 0.0f && aside < arch.bodyRadius) {
+            step = std::min(step, std::max(0.0f, ahead - arch.bodyRadius - kSlamStandOff));
+        }
+    }
     moveEnemy(enemy, enemy.lungeDir * step);
+
+    if (arch.attack == EnemyAttack::MeleeSlam) {
+        if (enemy.lungeTimer <= 0.0f) {
+            slamDown(enemy);
+            enemy.ai = EnemyAiState::Recover;
+            enemy.pace = enemy.yawRate = 0.0f;
+            enemy.recoverTimer = arch.lungeRecover;
+        }
+        return;
+    }
 
     if (!enemy.lungeHit) {
         const nu::Vec3 playerPos = character().position();
@@ -424,6 +447,38 @@ void GameApp::updateLunge(Enemy& enemy, float dt) {
         enemy.pace = blocked ? 0.0f : arch.lungeDistance / duration * kLungeLand;
         enemy.yawRate = 0.0f;
         enemy.recoverTimer = arch.lungeRecover;
+    }
+}
+
+void GameApp::slamDown(Enemy& enemy) {
+    const EnemyArchetype& arch = archetype(enemy);
+    const nu::Vec3 playerPos = character().position();
+    const float dist = flatDistance(enemy.position, playerPos);
+    nu::Vec3 tip = enemy.position + enemy.lungeDir * arch.slamReach;
+    tip.y = terrain_.surfaceHeight(tip);
+
+    sounds_.playAt(Sfx::BruteSlam, tip + nu::Vec3{0.0f, 0.3f, 0.0f});
+    shakeCamera(tuning_.feel.shakeSlam * std::clamp(1.4f - dist / 12.0f, 0.0f, 1.0f));
+    for (const float along : {0.5f, 0.75f, 1.0f}) {
+        motes_.puffAsh(glm::mix(enemy.position, tip, along) + nu::Vec3{0.0f, 0.08f, 0.0f}, tuning_.feel.footfallAsh * 2);
+    }
+
+    // It hits what stands under the coffin, or against the body that swings it.
+    const nu::Vec3 to{playerPos.x - enemy.position.x, 0.0f, playerPos.z - enemy.position.z};
+    const float along = std::clamp(glm::dot(to, enemy.lungeDir), 0.0f, arch.slamReach);
+    const float off = glm::length(to - enemy.lungeDir * along);
+    const float playerFeet = playerPos.y - kPlayerFootOffset;
+    enemy.lungeHit = off <= arch.slamRadius + kPlayerCapsuleRadius * 0.5f &&
+                     std::abs(playerFeet - enemy.position.y) < kLungeMaxRise + 0.2f;
+    if (enemy.lungeHit) {
+        const nu::Vec3 at = enemy.position + enemy.lungeDir * along + nu::Vec3{0.0f, 1.0f, 0.0f};
+        if (barrierActive()) {
+            abilityFx_.strikeBarrier(at);
+        }
+        hitPlayer(arch.attackDamage, at, static_cast<int>(&enemy - enemies_.data()));
+    }
+    if (aiDebug_) {
+        NU_GAME_INFO("{} slammed and {} (HP {})", arch.name, enemy.lungeHit ? "hit" : "missed", run_.hp);
     }
 }
 

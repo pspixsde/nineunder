@@ -44,6 +44,10 @@ enum class Sfx : std::uint8_t {
     HellhoundGrowl, ///< Hellhound wind-up
     HellhoundLunge, ///< Hellhound leaps and snaps
     HellhoundDeath,
+    BruteWindup, ///< Scavenger Brute: the coffin goes up
+    BruteSwing,  ///< ...comes down
+    BruteSlam,   ///< ...and lands
+    BruteDeath,
     InkRise,
     WaveStir,
     GateOpen,

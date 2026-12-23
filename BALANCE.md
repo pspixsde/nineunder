@@ -45,7 +45,7 @@ changing one rule moves a whole family together.
 |------|-----------|----|-----------------------------|---------|
 | Fodder | 4 | 4 D − 6 = **130** | ~1 s | Imp |
 | Hunter | 6 | 6 D − 4 = **200** | ~1.6 s (one clip, nothing spare) | Hellhound |
-| Brute *(future)* | ~12 | ~400 | ~4 s, needs a reload | — |
+| Brute | 12 | 12 D − 8 = **400** | ~5 s (two clips and the reload between them) | Scavenger Brute |
 | Elite *(future)* | ~20 | ~680 | ~6–7 s, needs Q / ult | — |
 
 The Hellhound has more HP than the Imp even though it is the scarier one, because it gives
@@ -57,7 +57,8 @@ you its own opening: the 0.7 s after a missed lunge is a Q and 3–4 shots.
 |-----|--------|-----------------|------------------|
 | Imp spit (chip) | 46 | 7.4 % | 14 |
 | Hellhound bite (heavy) | 84 | 13.5 % | 8 |
-| Barrier (absorbs 50 % of max HP = 310) | — | — | holds ~6.7 spits or ~3.7 bites |
+| Scavenger Brute slam (crushing) | 140 | 22.6 % | 5 |
+| Barrier (absorbs 50 % of max HP = 310) | — | — | holds ~6.7 spits, ~3.7 bites or ~2.2 slams |
 
 Standing still in the open against four Imps that all hit (one spit each per ~1.8 s) kills
 him in about 6 s; a lone hound that lands every bite, in about 23 s. Moving, cover, the
@@ -69,7 +70,7 @@ barrier and Q are what close that gap.
 |------|---------|----|-----------|----------------|
 | 1 | 4 Imps | 520 | ~15.3 (~2.5 clips) | ~8 s |
 | 2 | 2 Imps + 2 Hellhounds | 660 | ~19.4 (~3.2 clips) | ~10 s |
-| 3 | 3 Imps + 2 Hellhounds | 790 | ~23.2 (~3.9 clips) | ~12 s |
+| 3 | 3 Imps + 2 Hellhounds + 1 Scavenger Brute | 1,190 | ~35 (~5.8 clips) | ~18 s |
 
 The ultimate (~220 DPS plus burns for 10 s, about 2,200 damage) clears any of them: that is
 its job.
@@ -217,6 +218,39 @@ outright. The 0.7 s landing is the moment to hit back.
 
 ---
 
+## Scavenger Brute
+
+Brute tier: 12 fireballs, a slam takes 22.6 % of his HP. The slowest enemy and the hardest hit. He
+drags a coffin, swings it over his head and brings it down in front of him. The direction locks
+at 70 % of the wind-up, so a late sidestep or a dash clears it; Q breaks the wind-up outright. The
+1.2 s he needs to haul the coffin back is the moment to empty a clip into him.
+
+| Stat | Key | Current | Suggested | Notes |
+|------|-----|---------|-----------|-------|
+| Max HP | `enemies.brute.maxHp` | 400 | | Rule 2: 12 D − 8 (two clips; Q + 10) |
+| Aggro radius (m) | `enemies.brute.aggroRadius` | 22 | | |
+| Roam speed | `enemies.brute.roamSpeed` | 1.3 | | His `walk` clip is made for this speed |
+| Chase speed | `enemies.brute.chaseSpeed` | 3.6 | | Half of Scoriath's run; his `stride` clip is made for this speed |
+| Wind-up range (m) | `enemies.brute.attackRange` | 3.2 | | Step (1.2) + reach (2.7) cover it with 0.7 m to spare |
+| Attack interval (s) | `enemies.brute.attackInterval` | 1 | | From the end of the recovery to the next wind-up; a slam cycle is ~3.5 s |
+| Windup duration (s) | `enemies.brute.windupDuration` | 0.95 | | The coffin goes up over his head; Q cancels it |
+| Windup flash (s) | `enemies.brute.windupFlashDuration` | 0.95 | | |
+| First attack delay (s) | `enemies.brute.firstAttackDelay` | 0.8 | | Placed in the map |
+| Risen attack delay (s) | `enemies.brute.risenAttackDelay` | 1 | | Risen from the ink |
+| Rise duration (s) | `enemies.brute.riseDuration` | 1.2 | | Untouchable while climbing out; the coffin comes first |
+| Slam damage | `enemies.brute.attackDamage` | 140 | | Rule 3: 22.6 % of his HP, 5 to kill him |
+| Slam step (m) | `enemies.brute.lungeDistance` | 1.2 | | He steps into the blow |
+| Slam duration (s) | `enemies.brute.lungeDuration` | 0.3 | | The coffin lands at the end of it |
+| Slam recovery (s) | `enemies.brute.lungeRecover` | 1.2 | | Bent over the coffin: Q + a clip |
+| Slam reach (m) | `enemies.brute.slamReach` | 2.7 | | Where the coffin's far end lies, measured from him |
+| Slam radius (m) | `enemies.brute.slamRadius` | 0.9 | | Half the width of the strip it hits |
+| Knockback share | `enemies.brute.knockback` | 0.4 | | How far Q moves him: 1 = like an Imp |
+| Turn rate (°/s) | `enemies.brute.turnRate` | 150 | | He comes round slowly: circle him |
+| Body radius (m) | `enemies.brute.bodyRadius` | 0.8 | | Hit volume |
+| Body half-height (m) | `enemies.brute.halfHeight` | 1.25 | | Hit volume (2.5 m tall) |
+
+---
+
 ## Encounter
 
 | Stat | Key | Current | Suggested | Notes |
@@ -278,15 +312,15 @@ first, from the stat model above; `nu_tests` ("Arena I pace") checks the result 
 shipped map.
 
 **1. XP = 2.5 per fireball an enemy takes to kill.** Its XP is the work it costs, not how scary
-it is: Imp (4 fireballs) **10**, Hellhound (6) **15**. A future Brute (~12) would give ~30.
+it is: Imp (4 fireballs) **10**, Hellhound (6) **15**. Scavenger Brute (12) **30**.
 
-**2. Arena I is worth 150 XP:** 9 Imps and 4 Hellhounds.
+**2. Arena I is worth 180 XP:** 9 Imps, 4 Hellhounds and a Scavenger Brute.
 
 | Wave | Enemies | XP | XP so far |
 |------|---------|----|-----------|
 | 1 | 4 Imps (placed) | 40 | 40 |
 | 2 | 2 Imps + 2 Hellhounds | 50 | 90 |
-| 3 | 3 Imps + 2 Hellhounds | 60 | 150 |
+| 3 | 3 Imps + 2 Hellhounds + 1 Scavenger Brute | 90 | 180 |
 
 **3. XP to the next level = 40 + 10 × (level − 1).** The first level is exactly wave 1, and
 every level after costs 10 more, so levels come once a wave early and slow down later.
@@ -295,12 +329,13 @@ every level after costs 10 more, so levels come once a wave early and slow down 
 |-------|------------------|-------------|---------|------|
 | 2 | 40 | 40 | last kill of wave 1 | 2 Nox |
 | 3 | 50 | 90 | last kill of wave 2 | 2 Nox + 1 Pure Nox |
-| 4 | 60 | 150 | last kill of wave 3 | 2 Nox |
+| 4 | 60 | 150 | during wave 3 | 2 Nox |
 | 5 | 70 | 220 | Arena II | 2 Nox |
 | 6 | 80 | 300 | | 2 Nox + 1 Pure Nox |
 
-The level lands with the kill that ends a wave, so it is spent in the breather (the tree pauses
-the game).
+The first two levels land with the kill that ends a wave, so they are spent in the breather (the
+tree pauses the game). Level 4 comes with the Brute or just before him, and the last 30 XP carry
+over to Arena II.
 
 **4. What a run buys.** A minor costs 1 Nox, a major 1 Pure Nox, and every major sits two
 minors from the centre. Level 2 buys the two minors to a major's door; level 3 buys the major,
@@ -311,6 +346,7 @@ so **wave 3 is played with it**; level 4 buys two more minors. Arena I ends with
 |------|-----|---------|-----------|-------|
 | Imp XP | `enemies.imp.xp` | 10 | | Rule 1: 4 fireballs × 2.5 |
 | Hellhound XP | `enemies.hellhound.xp` | 15 | | Rule 1: 6 fireballs × 2.5 |
+| Scavenger Brute XP | `enemies.brute.xp` | 30 | | Rule 1: 12 fireballs × 2.5 |
 | XP for level 2 | `economy.xpFirstLevel` | 40 | | Rule 3: exactly Arena I's wave 1 |
 | XP step per level | `economy.xpLevelStep` | 10 | | Rule 3: one level per wave early, slower later |
 | Nox per level | `economy.noxPerLevel` | 2 | | Two minors a level |

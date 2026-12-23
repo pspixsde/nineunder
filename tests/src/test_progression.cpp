@@ -71,6 +71,7 @@ TEST_CASE("progression: Arena I pace with the shipped tuning.json and map") {
     REQUIRE(nine::loadArenaMap(kSourceDir / "assets/maps/arena_i.json", map));
     const int impXp = t.enemies[static_cast<size_t>(nine::EnemyType::Imp)].xp;
     const int houndXp = t.enemies[static_cast<size_t>(nine::EnemyType::Hellhound)].xp;
+    const int bruteXp = t.enemies[static_cast<size_t>(nine::EnemyType::Brute)].xp;
 
     nine::RunState run = nine::newRunState(t.player.maxHp);
     std::vector<int> levelAfterWave;
@@ -81,7 +82,7 @@ TEST_CASE("progression: Arena I pace with the shipped tuning.json and map") {
     (void)nine::addXp(run, placed, t.economy);
     levelAfterWave.push_back(run.level);
     for (const nine::WaveSpec& wave : map.waves) {
-        (void)nine::addXp(run, wave.imps * impXp + wave.hellhounds * houndXp, t.economy);
+        (void)nine::addXp(run, wave.imps * impXp + wave.hellhounds * houndXp + wave.brutes * bruteXp, t.economy);
         levelAfterWave.push_back(run.level);
     }
 

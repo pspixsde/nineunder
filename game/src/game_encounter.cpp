@@ -1,4 +1,4 @@
-// Arena encounter loop: waves of Imps and Hellhounds rising from the ink, the gate, and keeping bodies on the island.
+// Arena encounter loop: waves of enemies rising from the ink, the gate, and keeping bodies on the island.
 #include "game_app.hpp"
 
 #include "game_constants.hpp"
@@ -77,10 +77,12 @@ void GameApp::updateEncounter(float dt) {
             e.phase = EncounterPhase::InkStirring;
             e.phaseTimer = tuning_.encounter.waveBreather;
             e.rising.clear();
-            char sub[64];
-            const bool hounds = arenaMap_.waves[static_cast<size_t>(run_.wave - 1)].hellhounds > 0;
+            char sub[80];
+            const WaveSpec& wave = arenaMap_.waves[static_cast<size_t>(run_.wave - 1)];
             std::snprintf(sub, sizeof(sub), "Wave %d of %d%s", run_.wave + 1, waveCount(),
-                          hounds ? "  \xC2\xB7  Hellhounds among them" : "");
+                          wave.brutes > 0       ? "  \xC2\xB7  Something heavy among them"
+                          : wave.hellhounds > 0 ? "  \xC2\xB7  Hellhounds among them"
+                                                : "");
             showBanner("THE INK STIRS", sub, 2.8f);
         } else {
             e.phase = EncounterPhase::Cleared;
@@ -151,6 +153,8 @@ void GameApp::scheduleInkRises() {
             order.push_back(EnemyType::Hellhound);
         }
     }
+    // The Brute last: the others are on him by the time it has climbed out.
+    order.insert(order.end(), static_cast<size_t>(wave.brutes), EnemyType::Brute);
     const int count = static_cast<int>(order.size());
     std::vector<const MapObject*> pools;
     for (const MapObject& obj : arenaMap_.objects) {
@@ -234,7 +238,8 @@ void GameApp::moveEnemy(Enemy& enemy, const nu::Vec3& delta) {
 void GameApp::keepEnemyOnGround(Enemy& imp) {
     const nu::Vec3 before = imp.position;
     const float beforeHeight = terrain_.surfaceHeight(before);
-    const float bodyRadius = archetype(imp).bodyRadius;
+    // Paths keep kNavAgentRadius clear of props: a wider body lets its shoulders pass over them, or it would jam.
+    const float bodyRadius = std::min(archetype(imp).bodyRadius, kNavAgentRadius + 0.1f);
     for (const Obstacle& o : obstacles_) {
         if (o.top < beforeHeight + 0.1f || o.bottom > beforeHeight + 1.8f) {
             continue; // a prop on a terrace above, or below a ledge
@@ -294,7 +299,7 @@ void GameApp::devOpenGate(bool open) {
 }
 
 void GameApp::drawEncounterFx(nu::RenderScene& scene) {
-    // Ink bubbling up where an Imp is about to climb out.
+    // Ink bubbling up where an enemy is about to climb out.
     const float time = static_cast<float>(ImGui::GetTime());
     const SpriteView view(camera(), envArt_.sprite());
     for (const InkRise& rise : encounter_.rising) {
@@ -306,7 +311,7 @@ void GameApp::drawEncounterFx(nu::RenderScene& scene) {
 
         nu::DrawItem churn; // a pool of it, spreading
         churn.mesh = &cylinderMesh_;
-        const float width = 0.6f + 1.9f * t;
+        const float width = (0.6f + 1.9f * t) * (rise.type == EnemyType::Brute ? 1.5f : 1.0f);
         churn.transform = glm::translate(nu::Mat4{1.0f}, rise.position + nu::Vec3{0.0f, 0.03f, 0.0f}) *
                           glm::scale(nu::Mat4{1.0f}, nu::Vec3{width, 0.03f, width * 0.92f});
         churn.material.baseColor = {0.006f, 0.006f, 0.009f, 1.0f};

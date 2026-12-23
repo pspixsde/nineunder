@@ -54,8 +54,8 @@ playtested the combined Arena I content before the editor patch. [Focused checks
 
 ### Gameplay / content
 
-- Arena I; map data in `assets/maps/arena_i.json` (map v4: waves list Imps
-  and Hellhounds).
+- Arena I; map data in `assets/maps/arena_i.json` (map v4: waves list Imps,
+  Hellhounds and Brutes).
 - Terrain (`terrain.hpp`): Terrace, Ramp, Stairs and Basin pieces from the map give an
   analytic surface height, a terrain raycast and physics boxes; `arena_terrain.cpp` builds
   the ground as a 0.5 m grid mesh (render + Jolt mesh) with basins cut in, plus the piece
@@ -66,7 +66,8 @@ playtested the combined Arena I content before the editor patch. [Focused checks
   arc against the physics world ~5×/s, wind up only with a clear shot, and after 0.5 s
   without one walk to a vantage spot (clear arc, reachable, prefers high ground, avoids
   spots other enemies hold). Hellhounds flank while far, wind up (direction locks at 70 %),
-  lunge 5 m and bite once, then recover. `--aidebug 1` shows paths, has-shot markers and
+  lunge 5 m and bite once, then recover. The Brute walks up, swings his coffin over his head
+  (same lock) and slams a 2.7 m strip in front of him. `--aidebug 1` shows paths, has-shot markers and
   vantage spots; `--wave N` starts at wave N.
 - Shots sweep against the world each tick (`updateProjectiles`); impacts spawn embers or
   ink, a fading mark, a light flash and a sound by surface (`surface.hpp`).
@@ -91,13 +92,13 @@ playtested the combined Arena I content before the editor patch. [Focused checks
   the cracks in his rock plates. `PlayerAnimator` turns his body into the run, twists his
   spine toward the target and animates the cloth. Each planted foot triggers the `step_heavy`
   mix, an ash puff and a camera dip.
-- Map Editor: place / drag Imps, Hellhounds, ink pools, props and terrain pieces (size, height, yaw,
+- Map Editor: place / drag Imps, Hellhounds, Brutes, ink pools, props and terrain pieces (size, height, yaw,
   broken variant, snap). Terrain previews update live. Prop collision and navigation refresh
   after edits. Spawn + Next Level
-  (non-deletable); per-wave Imp and Hellhound counts.
+  (non-deletable); per-wave Imp, Hellhound and Brute counts.
 - Play: spawn from map, ink slow 50%, next-level → main menu.
 - Progression (`progression.hpp`, `BALANCE.md` → *Progression*): kills give XP (Imp 10,
-  Hellhound 15); XP to the next level 40, +10 a level; each level pays 2 Nox, every 3rd
+  Hellhound 15, Brute 30); XP to the next level 40, +10 a level; each level pays 2 Nox, every 3rd
   also 1 Pure Nox. Arena I reaches level 4: 6 minors and 1 major. XP bar with "LV n",
   level-up toast, embers and sound. `--level N`.
 - Skill tree (TAB, pauses; `skill_tree.hpp`, data in `assets/data/skill_tree.json`,
@@ -108,10 +109,10 @@ playtested the combined Arena I content before the editor patch. [Focused checks
   with live before → after numbers. The SKILLS hint glows when a node is in reach (gold for
   a major). `--skills id,id`, `--skillview`.
 - Imp telegraph / aggro bang while aggroed; damage always aggros. Enemies are a general
-  `Enemy` with an `EnemyArchetype` (`enemy.hpp`): the Imp (ranged spit) and the Hellhound
-  (melee lunge, own growl / lunge / death sounds). Both are skinned models
-  (`chr_imp.glb` on its own solved rig, `chr_hellhound.glb` flayed and stitched, with its own rig and solver);
-  `EnemyAnimator` samples wind-up, lunge, recover, rise and stagger clips from the sim timers
+  `Enemy` with an `EnemyArchetype` (`enemy.hpp`): the Imp (ranged spit), the Hellhound
+  (melee lunge, own growl / lunge / death sounds) and the Scavenger Brute (melee slam). All are skinned models
+  (`chr_imp.glb` on its own solved rig, `chr_hellhound.glb` flayed and stitched, with its own rig and solver, `chr_brute.glb`);
+  `EnemyAnimator` samples wind-up, lunge or slam, recover, rise and stagger clips from the sim timers
   and plays locomotion at ground speed. Corpses fall, hold and sink (`feel.corpseHold / corpseSink`).
   Imp spit leaves the animated jaw. Missing models fall back to the old capsule / box draws.
 - `RunState` (`run_state.hpp`): HP, level, XP, Nox, Pure Nox, owned skill ids, wave — reset
@@ -122,7 +123,7 @@ playtested the combined Arena I content before the editor patch. [Focused checks
   R reloads in place or on the move. Space triggers the ultimate. See [balance](BALANCE.md)
   for timing, range and damage. `--autoability` scripts these actions for checks.
 - Stat model (`BALANCE.md`): D = a fireball (34); enemy HP = fireballs to kill (Imp 4,
-  Hellhound 6); enemy damage = share of his 620 HP (spit 7.4 %, bite 13.5 %). `nu_tests`
+  Hellhound 6, Brute 12); enemy damage = share of his 620 HP (spit 7.4 %, bite 13.5 %, slam 22.6 %). `nu_tests`
   checks the hits-to-kill targets against the shipped `tuning.json`.
 
 ### Lore / design docs
@@ -145,6 +146,9 @@ See `README.md`. Short path: VS Developer shell → `cmake --preset dev` →
 - **Scoriath.** The isolated rebuild matches the rig, all clips and skin weights. The UV layout,
   textures and some vertex positions differ. Keep the playtested model until a visual review
   of a replacement. See [the export check](docs/CHARACTERS.md#rebuilding-characters).
+- **Scavenger Brute.** Checked in scripted runs (rise, chase, slam, dodge, barrier, Q, death); feel and difficulty of
+  wave 3 are not yet checked by hand. His sounds are placeholders, with no footsteps or coffin drag. Open on the model:
+  finger and toe nails, a small pit in the skin of his upper back, a rough strap patch beside it.
 - **Audio.** Review the Imp's Zapsplat wind-up and death sounds alongside the new models.
   Other mixes reuse them, so check [audio dependencies](docs/AUDIO.md) before replacing files.
 

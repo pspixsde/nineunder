@@ -362,7 +362,7 @@ SettingsResult drawSettingsMenu(GameSettings& settings, SettingsTab& tab, float 
         line("Footsteps, menu and impact sounds built from Kenney packs (kenney.nl) - CC0.");
         line("Additional sound effects generated with ElevenLabs.");
         heading("MODELS");
-        line("Scoriath, Imp and Hellhound sculpts generated with TRELLIS.2, with Pixal3D for Scoriath and the Hellhound.");
+        line("Scoriath, Imp, Hellhound and Brute sculpts generated with TRELLIS.2, with Pixal3D for all but the Imp.");
         line("Image processing with Meta DINOv3 and BiRefNet.");
         heading("FONTS");
         line("Cinzel & Cinzel Decorative by Natanael Gama - SIL Open Font License 1.1");

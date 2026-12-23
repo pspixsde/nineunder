@@ -54,9 +54,17 @@ void tint(std::span<nu::DrawItem> draws, const Enemy& e, const Tuning& tuning, f
             scale += 0.4f + 1.0f * flash;
         }
     } else if (e.alive && e.hitFlashTimer > 0.0f) {
-        glow = nu::Vec3{2.6f, 0.9f, 0.35f} * std::clamp(e.hitFlashTimer / std::max(feel.hitFlash, 0.001f), 0.0f, 1.0f);
+        const float flash = std::clamp(e.hitFlashTimer / std::max(feel.hitFlash, 0.001f), 0.0f, 1.0f);
+        glow = nu::Vec3{2.6f, 0.9f, 0.35f} * flash * (hound ? 1.0f : 0.05f);
+        if (!hound) { // mostly the outline: burning hits it all the time, and it would be a white cut-out
+            rim = glm::mix(rim, nu::Vec4{1.0f, 0.72f, 0.42f, 1.0f}, flash);
+            scale += 0.8f * flash;
+        }
     } else if (!e.burnStacks.empty()) {
-        glow = {0.55f, 0.18f, 0.04f};
+        glow = nu::Vec3{0.55f, 0.18f, 0.04f} * (hound ? 1.0f : 0.035f);
+        if (!hound) {
+            rim = {1.0f, 0.42f, 0.08f, 0.85f}; // the fire runs along its outline
+        }
     } else if (e.aggroed) {
         glow = hound ? nu::Vec3{0.032f, 0.005f, 0.005f} : nu::Vec3{0.006f, 0.001f, 0.0f};
     }
@@ -64,8 +72,8 @@ void tint(std::span<nu::DrawItem> draws, const Enemy& e, const Tuning& tuning, f
         // What burns in it flares up in his grip and goes out once his claw is through.
         const float squeeze = std::clamp(e.finisherTime / kFinisherBlow, 0.0f, 1.0f);
         const float out = std::clamp((e.finisherTime - kFinisherBlow) / (kFinisherSlam - kFinisherBlow), 0.0f, 1.0f);
-        scale = (1.0f + 3.0f * squeeze) * (1.0f - out);
-        glow = nu::Vec3{0.05f, 0.010f, 0.001f} * squeeze * std::pow(1.0f - out, 3.0f);
+        scale = (1.0f + 0.25f * squeeze) * (1.0f - out); // little: its emissive map covers the whole skin
+        glow = nu::Vec3{0.02f, 0.004f, 0.0f} * squeeze * std::pow(1.0f - out, 3.0f);
     } else if (!e.windingUp && finisherWeak(e, tuning.finisher)) {
         // Ripe for the finisher: it gutters like a dying coal.
         const float beat = 0.5f + 0.5f * std::sin(time * 7.5f);

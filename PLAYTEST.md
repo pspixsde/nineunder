@@ -158,16 +158,21 @@ None open. Answered 2026-12-14:
   that is clearly black sludge with dissolved entrails. What it does: `CHANGELOG.md`, *Unreleased*. How it is
   made: `docs/CHARACTERS.md`, *Imp*.
 - **Checked by the agent** (scripted runs and still frames, not hands-on play):
-  - `dev` build and all tests pass; no Vulkan or error messages in the captured runs.
+  - `dev` build and all tests pass.
   - `check.py` on ten clips: in walk, run and retreat a planted foot moves less than 3 cm; no seams or jerks.
-  - In the game: wind-up, spit, hit on Scoriath, drool, splats, retreat, death by fireball, rising from the ink, the finisher.
-  - Dev build, four Imps near the gate, two runs each, before → after: median frame 6.2 → 6.5 and 6.0 → 6.2 ms.
-    Other programs were running on the PC.
+  - On the final build: rising from the ink, idle, wind-up, spit, walking off again (a frame every 0.03 s), knock-back into
+    the next wind-up (every 0.05 s), being hit, burning, death and the corpse, the finisher up to the blow. No Vulkan
+    or error messages in those runs.
+  - On builds shortly before it: splash on Scoriath, splats on the ground, retreat, the finisher's slam. One run back then
+    failed to load images because the PC was out of memory; it did not come back.
+  - Speed, `dev` build, four Imps near the gate, two runs each, before → after: median frame 6.2 → 6.5 and 6.0 → 6.2 ms,
+    GPU 5.9 → 6.0 and 5.1 → 5.8 ms, slowest 1 % of GPU frames 6.7 → 7.1 and 6.0 → 6.8 ms. Other programs were running.
 - **Not yet checked by hand**
-  - How the movement looks in motion: only still frames and measurements were seen, no live play.
+  - How the movement feels in live play: only still frames and measurements were seen.
   - Sludge running down a wall, and a whole wave spitting at once.
-  - Whether the thinner yellow warning is still easy to catch at the edge of the screen.
-  - The spit's sound is the old one.
+  - The new guard against spitting from behind a wall: the code was read, the case was not staged.
+  - Whether the thinner yellow warning and the dimmer hit flash are still easy to catch in a fight.
+  - The release build. The spit's sound is the old one.
 
 ### 2026-12-23 — Everything on one branch (toward `v0.16.0`, not released)
 

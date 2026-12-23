@@ -347,9 +347,20 @@ void GameApp::updateLunge(Enemy& enemy, float dt) {
     }
 }
 
+std::optional<nu::Vec3> GameApp::stoneBeforeMouth(const nu::Vec3& feet, const nu::Vec3& mouth) {
+    const nu::Vec3 middle{feet.x, mouth.y, feet.z};
+    const nu::Vec3 reach = mouth - middle;
+    const float len = glm::length(reach);
+    const auto hit = len > 1.0e-4f ? physics().raycast(middle, reach / len, len + 0.1f, blocksShots) : std::nullopt;
+    return hit ? std::optional{middle + reach / len * std::max(0.0f, hit->distance - 0.1f)} : std::nullopt;
+}
+
 bool GameApp::spitArcClear(const Enemy& enemy, const nu::Vec3& feet) {
     const EnemyArchetype& arch = archetype(enemy);
     const nu::Vec3 start = enemyAnim_.spitOrigin(feet, enemy.yaw);
+    if (stoneBeforeMouth(feet, start)) {
+        return false;
+    }
     const nu::Vec3 target = character().position() + nu::Vec3{0.0f, 0.3f, 0.0f}; // his chest, as spawnEnemySpit
     const ShotArc arc = launchArc(start, target, arch.projectileSpeed, arch.projectileGravity);
     return !arcBlocked(arc, kArcSegments, 0.97f, [this](const nu::Vec3& a, const nu::Vec3& b) {

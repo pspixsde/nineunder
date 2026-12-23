@@ -8,7 +8,7 @@ from PIL import Image, ImageDraw, ImageFont
 here = Path(__file__).resolve().parent
 repo = here.parents[2]
 font = ImageFont.truetype("segoeuib.ttf", 22)
-for name in sys.argv[1:] or ("imp", "hellhound"):
+for name in sys.argv[1:] or ("hellhound",):
     source = repo / "build/dev" / (name+"_clips")
     clips = json.loads((here / ("chr_"+name) / "clips.json").read_text())["clips"]
     w, h = Image.open(source/"idle_0.png").size

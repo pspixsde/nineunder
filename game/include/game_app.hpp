@@ -309,6 +309,8 @@ private:
     /// Would a spit from an enemy standing at `feet` reach his chest (the arc is clear of walls,
     /// columns, terrain and props)?
     [[nodiscard]] bool spitArcClear(const Enemy& enemy, const nu::Vec3& feet);
+    /// A stooping Imp's mouth reaches past its body: where stone stands in between, the last free point before it.
+    [[nodiscard]] std::optional<nu::Vec3> stoneBeforeMouth(const nu::Vec3& feet, const nu::Vec3& mouth);
     /// Ranged enemies: hold range and spit when there is a shot, otherwise move to get one.
     void updateRangedAi(Enemy& enemy, float dt);
     /// Picks a spot near him from which the enemy has a clear shot and that it can walk to

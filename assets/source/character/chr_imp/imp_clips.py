@@ -253,9 +253,9 @@ def spit():
     d = .40
     ch, n = poses(d, [
         (0, RELEASE),
-        (.05, dict(py=-.105, pz=.115, ppitch=18, sp=33, hp=2, hw=.12, jw=31, **both(hx=.14, hh=.16, hz=-.44))),
-        (.12, dict(py=-.095, sp=27, hp=-5, hr=6, jw=24, **both(hz=-.34, hh=.08))),
-        (.18, dict(py=-.090, pz=.08, ppitch=14, sp=30, hp=2, hr=-5, hw=.4, jw=27, **left(fz=.17), **right(fz=-.10, fh=.052, fp=20, tb=18))),
+        (.06, RELEASE),                                    # the head stays behind what leaves it
+        (.13, dict(py=-.105, pz=.115, ppitch=18, sp=33, hp=-2, hr=5, hw=.12, jw=27, **both(hx=.12, hh=.13, hz=-.40))),
+        (.19, dict(py=-.090, pz=.08, ppitch=14, sp=30, hp=2, hr=-5, hw=.4, jw=27, **left(fz=.17), **right(fz=-.10, fh=.052, fp=20, tb=18))),
         (.29, dict(py=-.030, pz=.02, ppitch=4, sp=9, hp=4, hr=2, jw=6, **both(hx=.03, hh=.06, hz=-.05, fc=8, fs=3), **left(fz=.09, fh=.035), **right(fz=-.02, fh=.05, fp=8, tb=4)))], lag=.35)
     return shiver(ch, n, 2.0, 0, np.sin(np.pi * np.linspace(0, 1, n)))
 

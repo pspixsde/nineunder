@@ -145,7 +145,8 @@ void GameApp::beginEnemyWindup(Enemy& enemy) {
 void GameApp::spawnEnemySpit(Enemy& enemy) {
     const EnemyArchetype& arch = archetype(enemy);
     enemy.spitTimer = kSpitRecoil;
-    const nu::Vec3 start = enemyAnim_.spitOrigin(enemy.position, enemy.yaw);
+    const nu::Vec3 mouth = enemyAnim_.spitOrigin(enemy.position, enemy.yaw);
+    const nu::Vec3 start = stoneBeforeMouth(enemy.position, mouth).value_or(mouth);
     const nu::Vec3 target = character().position() + nu::Vec3{0.0f, 0.3f, 0.0f}; // his chest
     const ShotArc arc = launchArc(start, target, arch.projectileSpeed, arch.projectileGravity);
 

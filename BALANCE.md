@@ -179,9 +179,9 @@ from cover, not alone.
 | Risen attack delay (s) | `enemies.imp.risenAttackDelay` | 1.2 | | Risen from the ink |
 | Rise duration (s) | `enemies.imp.riseDuration` | 0.7 | | Untouchable while climbing out |
 | Spit damage | `enemies.imp.attackDamage` | 46 | | Rule 3: 7.4 % of his HP, 14 to kill him |
-| Spit speed | `enemies.imp.projectileSpeed` | 24 | | |
+| Spit speed | `enemies.imp.projectileSpeed` | 32 | | 0.26 s from its desired range, 0.38 s from its farthest: a sidestep on the flash still clears it |
 | Spit gravity | `enemies.imp.projectileGravity` | 16 | | |
-| Spit radius (m) | `enemies.imp.projectileRadius` | 0.22 | | |
+| Spit radius (m) | `enemies.imp.projectileRadius` | 0.16 | | Matches the drawn head (0.105 m) plus its lumps |
 | Body radius (m) | `enemies.imp.bodyRadius` | 0.55 | | Hit volume |
 | Body half-height (m) | `enemies.imp.halfHeight` | 0.9 | | Hit volume |
 

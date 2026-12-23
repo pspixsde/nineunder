@@ -67,9 +67,9 @@ struct EnemyArchetype {
     float attackDamage = 46.0f; ///< Spit: 7.4 % of his HP, 14 to kill him.
     int xp = 10;                ///< Given on death: 2.5 per fireball it takes (BALANCE.md -> Progression).
     // RangedSpit
-    float projectileSpeed = 24.0f;
+    float projectileSpeed = 32.0f;
     float projectileGravity = 16.0f;
-    float projectileRadius = 0.22f;
+    float projectileRadius = 0.16f;
     // MeleeLunge
     float lungeDistance = 5.0f;  ///< Metres covered by the leap.
     float lungeDuration = 0.28f;

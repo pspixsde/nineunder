@@ -11,8 +11,8 @@ namespace {
 constexpr size_t kMaxDrops = 260;
 constexpr size_t kMaxSplats = 72;
 constexpr float kGravity = 13.0f;
-constexpr float kTail = 1.25f;       ///< Longest a shot is drawn out behind its head (m).
-constexpr float kHead = 0.155f;      ///< Radius of its head (m).
+constexpr float kTail = 0.95f;       ///< Longest a shot is drawn out behind its head (m).
+constexpr float kHead = 0.105f;      ///< Radius of its head (m).
 constexpr float kSpread = 0.16f;     ///< Seconds a splat takes to run out.
 constexpr nu::Vec3 kFlesh{0.115f, 0.016f, 0.011f}; ///< Dissolving gut: dark, old red.
 
@@ -174,14 +174,14 @@ void SludgeFx::retch(const nu::Vec3& at, const nu::Vec3& dir) {
         Drop d;
         d.position = at + scatter() * 0.03f;
         d.velocity = dir * (2.0f + 8.0f * fast * fast) + scatter() * (0.7f + 0.9f * fast) + nu::Vec3{0.0f, 0.7f, 0.0f};
-        d.size = 0.022f + 0.05f * unit() * unit();
+        d.size = 0.017f + 0.036f * unit() * unit();
         add(d);
     }
     Drop gut;
     gut.position = at;
     gut.velocity = dir * (3.0f + 2.5f * unit()) + scatter() * 0.8f + nu::Vec3{0.0f, 1.1f, 0.0f};
     gut.gut = static_cast<int>(unit() * 2.99f);
-    gut.size = 0.17f + 0.08f * unit();
+    gut.size = 0.12f + 0.06f * unit();
     gut.lifetime = 5.0f;
     add(gut);
 }
@@ -203,9 +203,9 @@ void SludgeFx::shed(const nu::Vec3& tail, const nu::Vec3& velocity, float dt) {
     while (shedDue_ >= 1.0f) {
         shedDue_ -= 1.0f;
         Drop d;
-        d.position = tail + scatter() * 0.08f - velocity * (dt * unit());
+        d.position = tail + scatter() * 0.055f - velocity * (dt * unit());
         d.velocity = velocity * (0.25f + 0.35f * unit()) + scatter() * 0.7f;
-        d.size = 0.020f + 0.040f * unit() * unit();
+        d.size = 0.015f + 0.028f * unit() * unit();
         add(d);
     }
 }
@@ -218,7 +218,7 @@ void SludgeFx::splash(const nu::Vec3& at, const nu::Vec3& normal, bool splat) {
         Drop d;
         d.position = at + normal * 0.06f + out * 0.08f;
         d.velocity = out * (1.2f + 3.2f * fast) + normal * (0.8f + 2.6f * unit());
-        d.size = 0.020f + 0.055f * unit() * unit();
+        d.size = 0.016f + 0.040f * unit() * unit();
         add(d);
     }
     for (int i = 0; i < 2; ++i) {
@@ -226,7 +226,7 @@ void SludgeFx::splash(const nu::Vec3& at, const nu::Vec3& normal, bool splat) {
         gut.position = at + normal * 0.10f;
         gut.velocity = scatter() * 1.1f + normal * (0.8f + 0.8f * unit());
         gut.gut = static_cast<int>(unit() * 2.99f);
-        gut.size = 0.20f + 0.12f * unit();
+        gut.size = 0.14f + 0.08f * unit();
         gut.lifetime = 7.0f;
         add(gut);
     }
@@ -234,7 +234,7 @@ void SludgeFx::splash(const nu::Vec3& at, const nu::Vec3& normal, bool splat) {
         Splat s;
         s.position = at;
         s.normal = normal;
-        s.radius = (normal.y > 0.7f ? 0.95f : 0.62f) * (0.85f + 0.35f * unit());
+        s.radius = (normal.y > 0.7f ? 0.68f : 0.45f) * (0.85f + 0.35f * unit());
         add(s);
     }
 }
@@ -261,7 +261,7 @@ void SludgeFx::update(float dt, const Terrain& ground) {
             d.landed = true;
             if (d.gut < 0) { // a drop becomes a spot
                 d.age = d.lifetime;
-                if (d.size > 0.032f) {
+                if (d.size > 0.024f) {
                     Splat s;
                     s.position = d.position;
                     s.radius = d.size * 3.6f;
@@ -281,7 +281,7 @@ void SludgeFx::appendShot(const nu::Vec3& at, const nu::Vec3& velocity, float tr
                           std::vector<nu::DrawItem>& out) const {
     const nu::Vec3 dir = velocity / std::max(glm::length(velocity), 1.0e-3f);
     const float tail = std::clamp(travelled, 0.05f, kTail);
-    constexpr float kRoom = 0.24f; // wobble and lumps beyond the head's radius
+    constexpr float kRoom = 0.17f; // wobble and lumps beyond the head's radius
     const float length = tail + 2.0f * (kHead + kRoom);
     const float toHead = 0.5f * length - kHead - kRoom;
     const float wide = 2.0f * (kHead + kRoom);

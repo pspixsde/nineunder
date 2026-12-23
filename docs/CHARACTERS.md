@@ -109,8 +109,8 @@ and shadow passes see only geometry. Judge it in the game: `preview.py` shows it
 
 1.80 m tall, starved, flayed and stooped: 46,720 triangles, 2048 maps, 41 joints. The body is a sculpt generated from
 `references/imp.jpeg`, cleaned, rigged, painted and animated by the scripts in `assets/source/character/chr_imp/`.
-The reference is grey. The owner asked for red-brown so that it stands out from the paving; the paint in `bake.py`
-overrides the reference.
+The reference is grey; the owner wants it paler and greyer than raw muscle, but still warm against the paving. The paint in
+`bake.py` overrides the reference: `ASHEN` there says how far the life has gone out of the skin (0 red-brown, 1 ashen).
 
 ```powershell
 $py = "build/charenv/Scripts/python.exe"          # the environment of Scoriath's scripts, above
@@ -131,9 +131,9 @@ the jaw, which hang plumb and trail when it moves.
 | Clip | Cue |
 |---|---|
 | `idle` | Hitching breath, the head jerks after sounds, the claws knead |
-| `walk` / `run` / `back` | Limp at 1.70 m/s, lope at 4.60 m/s, backing away at 2.10 m/s. A planted foot stays put within 3 cm |
-| `spit_windup` | Gags, rears up, spreads its arms and opens the jaw |
-| `spit` | Lurches, retches and wipes itself upright |
+| `walk` / `run` / `back` | Limp at 1.70 m/s, lope at 4.60 m/s, backing away at 2.10 m/s. A planted foot stays put within 3 cm. The arms hang and drag along; they are never held up |
+| `spit_windup` | Its belly cramps and both hands go to it (`clutch`); it gags, rears up holding on with the right, and opens the jaw |
+| `spit` | Folds over the hand on its belly, retches, the loose arm swings through; it drags itself upright |
 | `hit` | Upper-body flinch |
 | `stagger` | Knocked back, returns to idle |
 | `death` | Knees give, falls on its face |
@@ -174,7 +174,7 @@ the clip's own speed. To change a clip, edit its keys, then run `check.py` and `
 |---|---|
 | `idle` | Breathing; the head weaves while the eyes stay on one spot |
 | `trot` | Roaming, 2.6 m/s: head slung under the shoulder blades |
-| `gallop` | The chase, 6.4 m/s: rotary, off the ground twice a stride, the back folding and stretching |
+| `gallop` | The chase, 6.4 m/s: rotary, off the ground twice a stride, the back folding and stretching. Each paw meets and leaves the ground at the ground's speed (`bound`) |
 | `turn` | Round on the spot to its left, 100 degrees a second; played backwards to its right |
 | `growl` | The wind-up: brakes, sinks onto its haunches, drawn and still from 70 % on |
 | `lunge` | Drives off the haunches, jaws wide at half way, shut at two thirds, lands on the forelegs |

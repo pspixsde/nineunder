@@ -9,7 +9,7 @@ The game relies on (game_enemy_ai.cpp, enemy_clips.cpp):
   the left hind foot comes down in both.
 """
 import numpy as np
-from scipy.interpolate import PchipInterpolator
+from scipy.interpolate import CubicHermiteSpline, CubicSpline, PchipInterpolator
 from scipy.ndimage import gaussian_filter1d
 
 import solver
@@ -89,6 +89,20 @@ TROT_FEET = {"hl": 0.00, "fr": 0.03, "hr": 0.50, "fl": 0.53}
 TROT_DUTY = {"h": .52, "f": .50}
 
 
+def bound(t, on, duty, reach, back, lift, tip, toes):
+    """One foot of the gallop: like step(), but it meets and leaves the ground at the ground's own speed, and `tip`
+    and `toes` ((share of the cycle since it came down, degrees), ...) are closed splines, so no joint snaps.
+    It swings low behind, folds under the body and reaches out before it is drawn back onto the ground."""
+    u = (t - on) % 1.0
+    w = np.clip((u - duty) / (1 - duty), 0, 1)
+    slope = -(reach + back) / duty * (1 - duty)
+    swing = CubicHermiteSpline([0, 1], [-back, reach], [slope, slope])(w)
+    z = np.where(u < duty, reach - (reach + back) * u / duty, swing)
+    h = lift * PchipInterpolator([0, .16, .40, .66, .88, 1], [0, .46, 1, .80, .20, 0])(w)
+    closed = lambda k: CubicSpline(*np.array((*k, (k[0][0] + 1, k[0][1])), float).T, bc_type="periodic")(u)  # noqa: E731
+    return z, h, closed(tip), closed(toes)
+
+
 def gallop():
     n, t = cycle(GALLOP_DUR)
     run = GALLOP_SPEED * GALLOP_DUR
@@ -97,25 +111,28 @@ def gallop():
         hind = leg[0] == "h"
         duty = GALLOP_DUTY[leg[0]]
         travel = run * duty
-        # the haunches come down far under the belly and drive out far behind it
-        reach = travel * (.56 if hind else .60)
-        put(ch, leg, step(t, on, duty, reach, travel - reach, .30 if hind else .34, 52 if hind else 58,
-                          64 if hind else 96, .42 if hind else .40), .20 if hind else .04)
+        if hind:    # it comes down under the belly and drives out behind the hips
+            foot = bound(t, on, duty, .50, travel - .50, .25, ((0, -8), (.10, 6), (.235, 46), (.40, 66), (.62, 40), (.86, -4)),
+                         ((0, 0), (.12, 0), (.235, 6), (.36, 40), (.62, 26), (.86, -8)))
+        else:       # near straight when it takes the weight; the body goes over it
+            foot = bound(t, on, duty, .27, travel - .27, .25, ((0, -14), (.10, -8), (.215, 36), (.40, 74), (.62, 58), (.86, 2)),
+                         ((0, 0), (.12, 0), (.215, 6), (.36, 46), (.62, 34), (.86, -10)))
+        put(ch, leg, foot)
     # gathered (back arched) as the hind feet come down, stretched out just after they leave
-    ch["flex"] = 6 + wave(t, (31, 1, .945), (4, 2, .93))
-    ch["pitch"] = 2 + wave(t, (6.5, 1, .66), (1.5, 2, .2))      # rears off the haunches, dives onto the forelegs
-    ch["y"] = -.115 + wave(t, (.045, 2, .40), (.022, 1, .42))
+    ch["flex"] = 6 + wave(t, (30, 1, .945), (4, 2, .93))
+    ch["pitch"] = 1 + wave(t, (5.5, 1, .68), (1.2, 2, .2))      # rears off the haunches, dives onto the forelegs
+    ch["y"] = -.060 + wave(t, (.034, 2, .41), (.012, 1, .45))
     ch["z"] = wave(t, (.035, 1, .30))
-    ch["roll"] = wave(t, (3.0, 1, .05))
-    ch["twist"] = wave(t, (5, 1, .08))
-    ch["bend"] = wave(t, (3.5, 1, .55))
-    ch["np"] = 26 + wave(t, (13, 1, .42), (3, 2, .5))           # the neck pumps against the shoulders
-    ch["hp"] = 7 + wave(t, (4, 1, .72))
+    ch["roll"] = wave(t, (2.6, 1, .05))
+    ch["twist"] = wave(t, (4.5, 1, .08))
+    ch["bend"] = wave(t, (3.0, 1, .55))
+    ch["np"] = 24 + wave(t, (10, 1, .44), (2.5, 2, .5))         # the neck pumps against the shoulders
+    ch["hp"] = 7 + wave(t, (3.5, 1, .74))
     ch["hw"] = .86
     ch["hr"] = -.6 * ch["roll"]
-    ch["jaw"] = 26 + wave(t, (8, 1, .60), (2.5, 2, .1))
-    ch["tp"] = 44 + lag(wave(t, (17, 1, .95)), 2, True)
-    ch["tc"] = 1 + lag(wave(t, (8, 1, .95)), 5, True)
+    ch["jaw"] = 26 + wave(t, (7, 1, .62), (2, 2, .1))
+    ch["tp"] = 38 + lag(wave(t, (14, 1, .95)), 2, True)
+    ch["tc"] = 0 + lag(wave(t, (8, 1, .95)), 5, True)
     ch["ty"] = wave(t, (3, 1, .3))
     return ch, n
 

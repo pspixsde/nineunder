@@ -1,0 +1,53 @@
+{
+ "fps": 60,
+ "walk_speed": 1.25,
+ "run_speed": 3.9,
+ "turn_degrees_per_second": 60.0,
+ "joints": 110,
+ "triangles": 145942,
+ "loops": [
+  "doze",
+  "idle",
+  "run",
+  "turn",
+  "walk"
+ ],
+ "events": {
+  "chop": {
+   "hit": 0.3
+  },
+  "sweep": {
+   "hit": 0.2
+  },
+  "backhand": {
+   "hit": 0.42
+  },
+  "death": {
+   "knees": 0.95,
+   "fall": 1.95
+  },
+  "roar": {
+   "roar": 1.1
+  }
+ },
+ "clips": {
+  "idle": 4.0,
+  "walk": 1.4,
+  "run": 0.867,
+  "turn": 1.5,
+  "chop_windup": 1.25,
+  "chop": 0.55,
+  "chop_recover": 1.45,
+  "sweep_windup": 1.05,
+  "sweep": 0.55,
+  "sweep_recover": 1.2,
+  "backhand": 0.783,
+  "backhand_recover": 1.217,
+  "roar": 3.1,
+  "doze": 5.0,
+  "wake": 3.9,
+  "hit": 0.5,
+  "stagger": 1.7,
+  "death": 2.8
+ }
+}

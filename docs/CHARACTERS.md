@@ -3,7 +3,7 @@
 Pipeline overview: [`ASSET_PIPELINE.md`](ASSET_PIPELINE.md). Reference-image prompts (pending and
 used): [`PROMPTS.md`](PROMPTS.md).
 
-Scoriath, the Imp and the Hellhound each use a custom rig. Their build instructions are
+Scoriath, the Imp, the Hellhound and the Unbound Warden each use a custom rig. Their build instructions are
 under their names below.
 
 ## Engine skinning
@@ -189,6 +189,49 @@ the clip's own speed. To change a clip, edit its keys, then run `check.py` and `
 it into a sharp bend, and makes it speed up and brake; it winds up only once it faces him. The leap starts fast and
 runs out into a slide; the leap itself covers the same distance in the same time as before, the braking before it (about 0.7 m) and the slide after it (about 0.4 m) are new. `EnemyAnimator` adds the rest on top of the clips (`carryWeight`,
 `bendInto`): it leans into turns, tilts on ramps, curls its spine, and its head stays on him.
+
+### Unbound Warden (`chr_warden`, `chr_warden_twin`) — the gaoler and his mirror image
+
+The boss of Arena I (`LORE.md`): two of them, the same man mirrored. **Not in the game yet**: these are the models and clips only.
+3.0 m tall, 146k triangles, 110 joints, 18 clips at 60 fps, three materials (plate and gear at 2048, tiling mail at 512).
+The Warden has the axe in his right hand and the lantern in his left; the twin the other way round, joint names included, so `hand_r`
+is always the right hand. Built from `references/warden-sheet-no-weapon-or-lantern.jpeg` (shape) and
+`references/realistic-detailed-warden.jpeg` (axe, lantern, mood); where they differ, as in the round riveted helmet, the sheet decided. Both pictures are only on the owner's PC, not in git.
+
+There is no sculpt: every plate, link and key is modelled in code. Everything is in `assets/source/character/chr_warden/`,
+run in this order with the same Python as Scoriath's; work files go to `build/warden/`:
+
+| Script | Job |
+|--------|-----|
+| `mesh.py`, `plates.py` | Tools: solids, tubes, links, and beaten plates with cut edges, dents, rivets and spikes |
+| `armour.py`, `gear.py`, `hands.py`, `face.py`, `cloth.py` | The parts: armour and chains; axe, lantern and keys; gauntlets; face and teeth; tabard and mail skirt |
+| `rig.py` | The joints, and where each loose chain, key ring and strip of cloth hangs |
+| `build_body.py` | Puts the parts together, thins them out and skins them |
+| `bake.py` | UVs and textures. The colours are painted here |
+| `check.py [clips]` | Measures every clip: sliding feet, floor, jerks, loop seams, joins, and axe, lantern, forearms or shoulders cutting through him. Fails on a broken limit |
+| `export.py` | Both GLBs and `clips.json` |
+| `preview.py out.jpg [clips] [count] [angles]` | Pictures without the game |
+
+**Clips** (`clips.py`) are key poses on the control channels of `solver.py`; the hands are aimed and the feet are solved to the ground.
+What hangs on him is not keyed: `hang.py` runs lantern, chains, keys and cloth as weights on cords through the finished motion
+and writes them back as joint rotations, so the game plays them like any other joint. Results are kept in
+`build/warden/clips/` until the motion changes.
+
+| Clip | Cue |
+|---|---|
+| `idle` | Two breaths, the belly rising; he looks slowly from side to side |
+| `walk`, `run` | 1.25 m/s, the weight dropped onto each foot; 3.9 m/s, leaning and keeping up with his belly |
+| `turn` | Round on the spot to his left, 60 degrees a second; played backwards to his right. The twin: the other way round |
+| `chop_windup`, `chop`, `chop_recover` | Over the head and into the floor at 0.30 s, where the blade sticks and he has to wrench it out |
+| `sweep_windup`, `sweep`, `sweep_recover` | Flat from the axe side across, in front of him at 0.20 s |
+| `backhand`, `backhand_recover` | Can follow `sweep` in place of its recovery: hauled back the other way, in front at 0.42 s |
+| `roar` | For when the other twin dies: he looks down, then everything goes up; roars from 1.1 s |
+| `doze`, `wake` | On duty, asleep on his feet; then he lifts the lantern to see who is there |
+| `hit`, `stagger` | Hardly noticed; two steps back with the arms thrown out |
+| `death` | Knees at 0.95 s, falls on his face at 1.95 s; the lantern rolls onto its side |
+
+Wind-up, blow and recovery start on the exact pose the last one ended on, hanging parts included. The moments above are
+under `events` in `clips.json`.
 
 ### Enemy playback and export
 

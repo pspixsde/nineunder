@@ -95,6 +95,10 @@ for _s, _sx in (("l", 1), ("r", -1)):
     BODY += [(f"thigh_{_s}", _h + [_sx * .02, -.02, .02], _k + [0, .02, -.01], .185), (f"shin_{_s}", _k, _f + [0, .05, 0], .150)]
 BODY.append(("pelvis", np.array([-.20, 1.40, .02]), np.array([.20, 1.40, .02]), .315))
 BODY.append(("chest", np.array([-.12, 1.80, .02]), np.array([.12, 1.80, .02]), .43))
+BODY.append(("tasset_l", np.array([.154, 1.38, .0]), np.array([.255, 1.09, .0]), .39))      # the hip plate, for the chain beside it
+STRIPS = [(G[c, 1:], G[c + 1, 1:], .55 * (X0[G[c + 1, 1:]] - X0[G[c, 1:]])[:, 0]) for G in SHEET.values() for c in range(rig.COLS - 1)]
+ON_PLATE = np.zeros(len(X0), bool)
+ON_PLATE[[i for n, ab in LINE.items() if n.startswith("chain_h") for i in ab]] = True
 BJ = np.array([INDEX[b[0]] for b in BODY])
 BA, BB, BR = (np.array([b[k] for b in BODY]) for k in (1, 2, 3))
 
@@ -167,6 +171,20 @@ def simulate(R, P, loop=False, wind=(0, 0, 0), rounds=4, start=None, heavy=1.0, 
                     prev[BOB] += (new - x[BOB]) * 1.0
                     x[BOB] = new
                 if it % 2:
+                    # the strips of a cloth never change places, or it turns inside out
+                    side = r[INDEX["pelvis"], :, 0]
+                    for a, b, least in STRIPS:
+                        short = least - (x[b] - x[a]) @ side
+                        push = np.maximum(short, 0)[:, None] * side * .5
+                        x[a] -= push
+                        x[b] += push
+                        prev[a] -= push
+                        prev[b] += push
+                    up = r[INDEX["pelvis"], :, 1]                    # nor does it fold up over the belt
+                    for G in SHEET.values():
+                        rise = np.maximum((x[G[:, 1]] - x[G[:, 0]]) @ up + .05, 0)[:, None] * up
+                        x[G[:, 1]] -= rise
+                        prev[G[:, 1]] -= rise
                     for q in range(len(BR)):
                         ab = B[q] - A[q]
                         t = np.clip((x - A[q]) @ ab / (ab @ ab), 0, 1)
@@ -176,7 +194,7 @@ def simulate(R, P, loop=False, wind=(0, 0, 0), rounds=4, start=None, heavy=1.0, 
                         d = np.where((cloth & (away < .3 * BR[q]))[:, None], d + ahead * ((.3 * BR[q] - away) * SIDE)[:, None], d)
                         l = np.maximum(np.linalg.norm(d, axis=1), 1e-9)
                         need = BR[q] + THIN - l
-                        hit = (need > 0) & FREE
+                        hit = (need > 0) & FREE & (ON_PLATE if q == len(BR) - 1 else True)
                         x[hit] += (d / l[:, None] * np.minimum(need, .02)[:, None])[hit]
                         prev[hit] += (x[hit] - prev[hit]) * .12                     # it drags along what it lies on
                     low = FREE & (x[:, 1] < THIN)

@@ -122,7 +122,7 @@ if __name__ == "__main__":
             bad.append(f"{name}: the loop does not close")
         if o["slip"] > (.25 if name == "death" else .12):
             bad.append(f"{name}: a planted foot slides {o['slip']:.2f} m/s")
-        if o["body"][1] > (25 if name == "chop" else 16)          # the axe stops dead in the stone:
+        if o["body"][1] > (25 if name == "chop" else 16):          # the axe stops dead in the stone
             bad.append(f"{name}: {o['body'][2]} jerks")
         for k, m in (("sole", -.03 if name != "death" else -.06), ("axe", -.03 if name not in ("chop", "chop_recover") else -.30), ("lamp", -.03 if name != "death" else -.06)):
             if o["low"][k][0] < m:

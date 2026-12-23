@@ -24,38 +24,6 @@ Reference briefs and the original prompts behind earlier designs. For current mo
 
 ## Pending
 
-### Unbound Warden
-
-Use one base model for both [twins](../LORE.md#bosses). Mirror it for the second
-Warden and leave individual details for later.
-
-**Prompt**
-
-> Create a wide, three-view modelling sheet of one Unbound Warden, a towering infernal
-> jailer. Show the same figure from the front, exact left profile and back, head to
-> soles, in three evenly spaced orthographic views. Match the scale, ground line,
-> joint heights and armour fittings across all views. Use a relaxed A-pose, open
-> empty hands clear of the hips, feet planted shoulder-width apart. Plain mid-grey
-> studio background, soft even light.
->
-> Build him like a massive ageing heavyweight with lifelike adult proportions. His
-> shoulders sit high around a thick neck. A heavy belly hangs over his belt, supported
-> by broad hips and powerful legs. He stands upright with the weary authority of
-> someone who has guarded the same gate for centuries. A riveted iron hood curves
-> down over his face. Two deep eye holes sit above an open arch framing a rotten,
-> gaping mouth with receding gums and broken teeth.
->
-> Broad plates overlap around the belly like iron hoops. Short, blunt spikes crown
-> the shoulders. A heavy chain runs from his right shoulder across his chest, around
-> his left hip and up his back. A split link hangs loose at the hip. Render grounded
-> dark fantasy game art with sculpted, angular planes, charcoal iron, muted orange
-> rust in the seams and pale worn edges that catch the light. Keep the main shapes
-> bold enough to read through blue-grey dawn mist.
-
-**Must read**
-- The hood, spiked shoulders and round armoured belly identify the boss at a distance.
-- The chain follows one continuous path across views. Model the crescent polearm separately.
-
 ### Scavenger Brute (working name)
 
 Proposed look for the [third regular enemy](../PLAYTEST.md#parked-not-scheduled).
@@ -107,6 +75,7 @@ Proposed look for the [third regular enemy](../PLAYTEST.md#parked-not-scheduled)
 | `references/latest_reference_scoriath.jpeg` | Scoriath, rebuilt after v0.15.0: rock plates over a molten core. `references/ref_video_rough.mp4` (only on the owner's PC, not in git) is the reference for how he moves | `assets/source/character/chr_scoriath/molten/` |
 | `references/imp.jpeg` | Imp, original and rebuilt | `assets/models/character/chr_imp.glb` |
 | `references/hellhound.jpeg` | Hellhound, original and rebuilt | `assets/models/character/chr_hellhound.glb` |
+| `references/warden-sheet-no-weapon-or-lantern.jpeg`, `references/realistic-detailed-warden.jpeg` | Unbound Warden and his twin: shape from the sheet; axe, lantern and mood from the painting | `assets/models/character/chr_warden.glb`, `chr_warden_twin.glb` |
 
 ### The prompts that made them
 
@@ -193,3 +162,35 @@ boxes; this image is what replaces it.
 
 **Avoid:** three heads, full flame or a lava body (that is Scoriath's look), armour or
 collars, a wolf-like coat of fur, cute proportions.
+
+### Unbound Warden → `references/warden-sheet-no-weapon-or-lantern.jpeg`
+
+Use one base model for both [twins](../LORE.md#bosses). Mirror it for the second
+Warden and leave individual details for later.
+
+**Prompt**
+
+> Create a wide, three-view modelling sheet of one Unbound Warden, a towering infernal
+> jailer. Show the same figure from the front, exact left profile and back, head to
+> soles, in three evenly spaced orthographic views. Match the scale, ground line,
+> joint heights and armour fittings across all views. Use a relaxed A-pose, open
+> empty hands clear of the hips, feet planted shoulder-width apart. Plain mid-grey
+> studio background, soft even light.
+>
+> Build him like a massive ageing heavyweight with lifelike adult proportions. His
+> shoulders sit high around a thick neck. A heavy belly hangs over his belt, supported
+> by broad hips and powerful legs. He stands upright with the weary authority of
+> someone who has guarded the same gate for centuries. A riveted iron hood curves
+> down over his face. Two deep eye holes sit above an open arch framing a rotten,
+> gaping mouth with receding gums and broken teeth.
+>
+> Broad plates overlap around the belly like iron hoops. Short, blunt spikes crown
+> the shoulders. A heavy chain runs from his right shoulder across his chest, around
+> his left hip and up his back. A split link hangs loose at the hip. Render grounded
+> dark fantasy game art with sculpted, angular planes, charcoal iron, muted orange
+> rust in the seams and pale worn edges that catch the light. Keep the main shapes
+> bold enough to read through blue-grey dawn mist.
+
+**Must read**
+- The hood, spiked shoulders and round armoured belly identify the boss at a distance.
+- The chain follows one continuous path across views. Model the crescent polearm separately.

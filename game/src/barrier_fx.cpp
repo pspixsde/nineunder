@@ -98,8 +98,10 @@ void AbilityFx::createShell(nu::MeshFactory& factory) {
     }
 }
 
-void AbilityFx::raiseBarrier() {
+void AbilityFx::raiseBarrier(const nu::Vec3& centre, float floor) {
     barrier_ = Barrier{};
+    barrier_.centre = centre + kUp * kLift;
+    barrier_.floor = floor;
     barrier_.state = Barrier::State::Up;
     barrier_.seed = 40.0f * unit();
 }
@@ -108,9 +110,15 @@ nu::Vec3 AbilityFx::onBarrier(const nu::Vec3& direction) const {
     return barrier_.centre + direction * kRadius;
 }
 
+bool AbilityFx::insideBarrier(const nu::Vec3& p) const {
+    return barrier_.state == Barrier::State::Up && glm::length(p - barrier_.centre) < kRadius;
+}
+
 void AbilityFx::strikeBarrier(const nu::Vec3& from) {
-    const nu::Vec3 to = from - barrier_.centre;
-    const nu::Vec3 n = glm::dot(to, to) > 1.0e-4f ? glm::normalize(to) : kUp;
+    nu::Vec3 to = from - barrier_.centre;
+    to = glm::dot(to, to) > 1.0e-4f ? glm::normalize(to) : kUp;
+    to.y = std::max(to.y, (barrier_.floor + 0.35f - barrier_.centre.y) / kRadius); // a low blow shows above the ground
+    const nu::Vec3 n = glm::normalize(to);
     Barrier::Hit& hit = barrier_.hits[barrier_.hits[0].age > barrier_.hits[1].age ? 0 : 1]; // over the older one
     hit = {n, 0.0f};
     const nu::Vec3 at = onBarrier(n);

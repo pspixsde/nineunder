@@ -97,6 +97,7 @@ struct Projectile {
     bool heavy = false;     ///< Pyroclasm: the last shot of a clip; bursts on impact.
     bool heavyFeel = false; ///< Heavy hitstop / camera kick on a hit (ult shots, heavy shots).
     int source = -1;        ///< Enemy shots: enemies_ index of the shooter (Returning Fire).
+    bool onBarrier = false; ///< Enemy shots: it broke on the barrier's skin; no longer drawn inside it.
 };
 
 struct ScorchZone {

@@ -456,7 +456,7 @@ void GameApp::tryBarrier() {
     player_.barrierHp = run_.maxHp * tuning_.abilities.barrier.absorbFraction;
     sounds_.play(Sfx::BarrierUp);
     playerAnim_.trigger(PlayerAction::Barrier);
-    abilityFx_.raiseBarrier();
+    abilityFx_.raiseBarrier(character().position(), playerAnim_.modelTransform()[3].y);
 }
 
 void GameApp::tryUltimate() {
@@ -594,8 +594,9 @@ void GameApp::runDevAbilityPlan(float dt) {
             damagePlayer(10.0f, character().position() + playerFlatForward());
         } else if (it->ability.starts_with("bite")) { // bite60: 60 damage from the front right, which the barrier takes
             const nu::Vec3 ahead = playerFlatForward();
-            hitPlayer(std::strtof(it->ability.c_str() + 4, nullptr),
-                      character().position() + ahead * 0.6f + nu::Vec3{-ahead.z, 0.35f, ahead.x}, -1);
+            const nu::Vec3 from = character().position() + ahead * 0.6f + nu::Vec3{-ahead.z, 0.35f, ahead.x};
+            abilityFx_.strikeBarrier(from);
+            hitPlayer(std::strtof(it->ability.c_str() + 4, nullptr), from, -1);
         } else if (it->ability == "look") {
             camera().yaw += 120.0f; // standing: he should turn after the camera
         } else if (it->ability == "fire") {

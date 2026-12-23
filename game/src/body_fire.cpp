@@ -131,9 +131,9 @@ void BodyFire::kindle(const PlayerAnimator& body, float dt) {
         }));
     };
     // Now and then, unless he is cold. Being hit or casting heats him, and it comes more often.
-    nextFlare_ -= dt * std::min(heat_, 2.5f) * (1.0f + 11.0f * fury_);
+    nextFlare_ -= dt * std::min(heat_, 2.5f) * (1.0f + 31.0f * fury_);
     if (nextFlare_ <= 0.0f && heat_ > 0.3f) {
-        nextFlare_ = 0.45f + 1.25f * unit();
+        nextFlare_ = 1.3f + 3.2f * unit(); // calm, something burns on him about a quarter of the time
         const auto most = static_cast<size_t>(std::lround(glm::mix(static_cast<float>(kCalmFlares), static_cast<float>(kFuryFlares), fury_)));
         if (burning(false) < most) {
             const float grand = unit() * unit();

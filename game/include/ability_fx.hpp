@@ -53,9 +53,10 @@ public:
     void pour(std::span<const nu::Vec3> body, float dt);
 
     /// The barrier goes up; from then on tell updateBarrier() every tick where he is. (barrier_fx.cpp)
-    void raiseBarrier();
+    void raiseBarrier(const nu::Vec3& centre, float floor);
     /// It takes a blow that comes from `from`.
     void strikeBarrier(const nu::Vec3& from);
+    [[nodiscard]] bool insideBarrier(const nu::Vec3& p) const;
     /// It ends: `broken` it bursts, otherwise it burns away. `nova`: it goes off (Barrier Nova).
     void dropBarrier(bool broken, bool nova);
     /// `centre`: his capsule's. `health` 0..1, what it can still take. `fists`: both, for the clash that lights it.

@@ -161,13 +161,15 @@ None open. Answered 2026-12-14:
   Looked at from a steep, a normal and a flat angle.
 - **Also fixed:** the barrier used to stay up over his body if he died inside it.
 - **Checked by the agent** (scripted runs and still frames, not hands-on play): all tests pass, `dev` and `release` build, no Vulkan messages.
-  The barrier going up, struck, running out, broken, with Barrier Nova, from the front, with the camera pushed close, during a run, a dash,
+  The barrier going up, struck by an Imp's spit, on a ramp, running out, broken, with Barrier Nova, from the front, with the camera pushed close, during a run, a dash,
   a finisher, the ultimate and a death. His body fire at rest, running, firing, in Q, a reload, the ultimate and the intro.
 - **Frame time:** only partly known, because ComfyUI kept the graphics card busy. In the same `release` build the barrier adds about
   0.6 ms to the transparent draws and the ultimate's flames almost nothing. Not compared with `main`.
 - **Not yet checked by hand**
-  - All of it in motion: whether the flares come often enough, and how the barrier's rise and burn-away feel at full speed.
+  - All of it in motion: whether the flares come too often or too seldom (by the numbers, something burns on him about a quarter
+    of the time at rest), and how the barrier's rise and burn-away feel at full speed.
   - Aiming at a crowd through the barrier and during the ultimate.
+  - A Hellhound's bite on the barrier: none came close enough in the scripted runs.
   - Whether the old barrier sounds still fit the new look.
   - A frame time comparison with `main` on a quiet PC.
 

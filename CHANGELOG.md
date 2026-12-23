@@ -89,7 +89,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Fire burns out behind "You fell".** Sparks, flames and glowing ground no longer hang still in the air when he dies.
 - **The barrier (E) is new from the ground up.** His forearms clash, and a thin shell of molten glass burns up round him
   from the ground, with broken plates of crust in its skin. It is clear in the middle, so you still see what you aim
-  at. A blow lights up the spot and sends a ripple through the cracks, and the shell glows more the less it can still take.
+  at. A blow lights up the spot, spit breaks on the glass, and a ripple runs through the cracks, and the shell glows more the less it can still take.
   When the time is up it burns away from the crown down, in glowing edges and embers. When it is broken, it bursts: the
   plates come apart and splinters fly. With Barrier Nova a wave of fire rolls out over the ground. Size, duration and
   protection are unchanged.

@@ -702,6 +702,9 @@ void GameApp::onRender(float alpha) {
             const bool ours = proj.owner == ProjectileOwner::Player;
             const nu::Vec3 at = proj.position + proj.muzzle - proj.velocity * renderBack_;
             const nu::Vec3 dir = proj.velocity / std::max(glm::length(proj.velocity), 1.0e-3f);
+            if (proj.onBarrier && abilityFx_.insideBarrier(at)) {
+                continue;
+            }
             if (ours) {
                 abilityFx_.appendShot(sprites, at, dir, shotPower(proj), proj.wake, scene.time, scene.draws);
             } else { // the enemies' burning ink

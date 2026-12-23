@@ -18,7 +18,8 @@ Built on a custom C++20 / Vulkan 1.3 engine for maximum flexibility.
 | Reference art | [Prompts](docs/PROMPTS.md) |
 
 Use the checked-in assets to play. Authoring tools are optional. Older plans and session logs
-live in `docs/archive/`. Agent instructions live in [AGENTS.md](AGENTS.md).
+live in `docs/archive/`. All agents must follow [AGENTS.md](AGENTS.md), including the
+[ComfyUI restriction](AGENTS.md#comfyui-is-outside-the-pipeline).
 
 ## Prerequisites
 

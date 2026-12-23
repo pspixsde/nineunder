@@ -4,6 +4,8 @@ The game uses checked-in runtime assets. Run `git lfs pull` after cloning if bin
 are missing. Only rebuild an asset when changing it. The [asset directory](../assets/README.md)
 lists the source and output folders.
 
+All asset work follows the [ComfyUI restriction](../AGENTS.md#comfyui-is-outside-the-pipeline).
+
 ## Choose a workflow
 
 | Task | Source and instructions |

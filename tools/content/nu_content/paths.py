@@ -24,10 +24,6 @@ def blender_scripts_dir() -> Path:
     return content_root() / "blender"
 
 
-def workflows_dir() -> Path:
-    return content_root() / "comfyui" / "workflows"
-
-
 def assets_dir() -> Path:
     return repo_root() / "assets"
 

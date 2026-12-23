@@ -159,7 +159,7 @@ glow. 1.1 m at the shoulder, 53k triangles, 34 joints, 10 clips at 60 fps, 2048 
 
 | Script | Job |
 |--------|-----|
-| `sculpt_source/` | The two pictures the raw sculpts were generated from, and `generate.py`. Only needed for a new sculpt |
+| `sculpt_source/` | Original body and head reference images. Rebuild from the saved sculpts with `build_body.py` |
 | `clean_sculpt.py` | A raw sculpt to one closed skin: `sculpt_body.npz`, `sculpt_head.npz` (`sculpt_file.py` reads and writes them). Only needed for a new sculpt |
 | `build_body.py` | Bends the sculpt out of a dog's shape (hump, starved waist, one heavy foreleg), cuts the joins, adds staples, spines, spurs, hide and tail, skins it |
 | `bake.py` | UVs and textures. The colours are painted here, not taken from the sculpt: `MUSCLE`, `BONE`, `char` |

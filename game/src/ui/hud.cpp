@@ -902,7 +902,9 @@ void Hud::drawObjective(ImDrawList* dl, const HudModel& m, float s) {
     const float y = vp->WorkPos.y + 14.0f * s;
     char label[64];
     ImU32 color = col::kBone;
-    if (m.arenaCleared) {
+    if (m.testEnemy) {
+        std::snprintf(label, sizeof(label), "%s   /   F5 Restart   /   F6 Next", m.testEnemy);
+    } else if (m.arenaCleared) {
         std::snprintf(label, sizeof(label), "THE GATE STANDS OPEN");
         color = col::kGold;
     } else if (m.wardens) {

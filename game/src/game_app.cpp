@@ -29,6 +29,7 @@
 #include <iterator>
 #include <limits>
 #include <optional>
+#include <stdexcept>
 
 namespace nine {
 
@@ -48,12 +49,16 @@ void GameApp::onInit() {
     }
     loadTuningFile(false);
     loadSkillTreeFile(false);
-    arenaMap_ = makeDefaultArenaMap();
-    const auto mapPath = arenaMapPath();
-    if (std::filesystem::exists(mapPath)) {
-        loadArenaMap(mapPath, arenaMap_);
-    } else {
-        saveArenaMap(mapPath, arenaMap_);
+    if (const auto id = argValue("--test-enemy")) {
+        for (size_t i = 0; i < tuning_.enemies.size(); ++i) {
+            if (*id == tuning_.enemies[i].id) {
+                testEnemy_ = static_cast<EnemyType>(i);
+                break;
+            }
+        }
+        if (!testEnemy_) {
+            throw std::invalid_argument("--test-enemy expects imp, hellhound, brute or warden");
+        }
     }
     buildArenaOne();
     loadEnvModels();
@@ -70,11 +75,15 @@ void GameApp::onInit() {
     applySettings();
     rescanSounds();
     restartWorldLoops();
-    resetEncounter();
-    enterMainMenu();
+    if (testEnemy_) {
+        startPlay();
+    } else {
+        resetEncounter();
+        enterMainMenu();
+    }
 
     // Dev/automation: `--start <state>` skips the main menu (used for screenshots).
-    if (const auto start = argValue("--start")) {
+    if (const auto start = argValue("--start"); start && !testEnemy_) {
         if (*start == "play") {
             startPlay();
         } else if (*start == "intro") {
@@ -315,6 +324,62 @@ void GameApp::buildArenaOne() {
     meshesReady_ = true;
 
     envArt_.load(renderer());
+    if (testEnemy_) {
+        buildTestingGround();
+    } else {
+        loadArenaOne();
+    }
+}
+
+void GameApp::buildTestingGround() {
+    arenaMap_.arena = 0;
+    arenaMap_.waves.clear();
+    arenaMap_.spawnPoint = {0.0f, 0.0f, 5.0f};
+    constexpr int extent = 20;
+    auto& island = arena_.island;
+    island.center = {0.0f, 0.0f};
+    island.outline = {{-extent, -extent}, {extent, -extent}, {extent, extent}, {-extent, extent}};
+    terrain_.build(arenaMap_);
+    bakeNavGrid();
+
+    // Two-metre squares make distances readable. One continuous collider keeps feet off seams.
+    MeshBuilder mesh;
+    for (int i = -extent; i < extent; i += 2) {
+        for (int j = -extent; j < extent; j += 2) {
+            const float x = static_cast<float>(i);
+            const float z = static_cast<float>(j);
+            mesh.quad({x, 0, z}, {x, 0, z + 2}, {x + 2, 0, z + 2}, {x + 2, 0, z},
+                      nu::Vec3{(i + j) % 4 == 0 ? 0.85f : 0.65f});
+        }
+    }
+    const auto solid = [&](nu::Vec3 center, nu::Vec3 half, bool wall) {
+        if (wall) {
+            mesh.box(glm::scale(glm::translate(nu::Mat4{1.0f}, center), half * 2.0f), nu::Vec3{0.45f});
+        }
+        terrainBodies_.push_back(physics().addBox(half, center, true));
+        physics().setUserData(terrainBodies_.back(), surfaceUserData(Surface::Stone));
+    };
+    solid({0, -1, 0}, {extent, 1, extent}, false);
+    for (float side : {-1.0f, 1.0f}) {
+        const float edge = side * (extent + 0.5f);
+        solid({edge, 2, 0}, {0.5f, 2, extent}, true);
+        solid({0, 2, edge}, {extent + 1, 2, 0.5f}, true);
+    }
+    nu::DrawItem floor;
+    floor.mesh = terrainMeshes_.add(renderer().meshes(), mesh);
+    envArt_.dress(floor, EnvMat::Limestone);
+    ground_.draws.push_back(floor);
+}
+
+void GameApp::loadArenaOne() {
+    arenaMap_ = makeDefaultArenaMap();
+    const auto mapPath = arenaMapPath();
+    if (std::filesystem::exists(mapPath)) {
+        loadArenaMap(mapPath, arenaMap_);
+    } else {
+        saveArenaMap(mapPath, arenaMap_);
+    }
+    auto& factory = renderer().meshes();
     arena_ = buildArenaOneGreybox(factory, physics(), arenaMeshes_, envArt_);
     vale_.build(factory, arena_);
     rebuildWorld();
@@ -764,6 +829,12 @@ nu::Vec3 GameApp::playerFlatMoveDir() {
 }
 
 void GameApp::enterMainMenu() {
+    if (testEnemy_) {
+        testEnemy_.reset();
+        loadArenaOne();
+        restartWorldLoops();
+        resetEncounter();
+    }
     closeSkillTree();
     screen_ = AppScreen::MainMenu;
     encounter_.valeLeft = 1.0f; // the menu never gives it away
@@ -794,10 +865,12 @@ void GameApp::closeSettings() {
 }
 
 void GameApp::startPlay() {
-    if (std::filesystem::exists(arenaMapPath())) {
-        loadArenaMap(arenaMapPath(), arenaMap_);
+    if (!testEnemy_) {
+        if (std::filesystem::exists(arenaMapPath())) {
+            loadArenaMap(arenaMapPath(), arenaMap_);
+        }
+        rebuildWorld();
     }
-    rebuildWorld();
     rescanSounds(); // dev: pick up sound files dropped in since the last run
     restartWorldLoops();
     resetEncounter();
@@ -1121,6 +1194,17 @@ void GameApp::onFixedUpdate(float dt) {
     updateHitFeel(dt);
     updateFinisherView(dt);
 
+    if (testEnemy_ && (screen_ == AppScreen::Playing || screen_ == AppScreen::Death)) {
+        const bool next = input().consumeKeyPressed(nu::Key::F6);
+        if (next || input().consumeKeyPressed(nu::Key::F5)) {
+            if (next) {
+                testEnemy_ = static_cast<EnemyType>((static_cast<size_t>(*testEnemy_) + 1) % tuning_.enemies.size());
+            }
+            startPlay();
+            holdTick();
+            return;
+        }
+    }
     if (input().consumeKeyPressed(nu::Key::F11)) {
         settings_.fullscreen = !settings_.fullscreen;
         window().setFullscreen(settings_.fullscreen);

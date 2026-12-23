@@ -116,6 +116,7 @@ struct HudModel {
     int enemiesAlive = 0;
     int wave = 1;      // 1-based encounter wave
     int waveCount = 1;
+    const char* testEnemy = nullptr;
     bool inkStirring = false;  // between waves, next one telegraphed
     bool wardens = false;
     bool enraged = false;

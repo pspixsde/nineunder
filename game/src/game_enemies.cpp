@@ -43,23 +43,28 @@ float GameApp::enemyMoveMultiplier(const Enemy& enemy) const {
 void GameApp::syncEnemiesFromMap() {
     enemyAnim_.reset();
     enemies_.clear();
-    for (const MapObject& obj : arenaMap_.objects) {
-        if (!isEnemyKind(obj.kind)) {
-            continue;
-        }
-        const EnemyType type = enemyTypeOf(obj.kind);
+    const auto spawn = [&](EnemyType type, nu::Vec3 position, float aggroRadius) {
         const EnemyArchetype& arch = archetype(type);
         Enemy enemy{};
         enemy.type = type;
-        enemy.spawnPosition = obj.position;
-        enemy.position = obj.position;
-        enemy.roamTarget = obj.position;
-        enemy.aggroRadius = obj.aggroRadius > 0.5f ? obj.aggroRadius : arch.aggroRadius;
+        enemy.spawnPosition = position;
+        enemy.position = position;
+        enemy.roamTarget = position;
+        enemy.aggroRadius = aggroRadius > 0.5f ? aggroRadius : arch.aggroRadius;
         enemy.maxHp = arch.maxHp;
         enemy.hp = enemy.maxHp;
         enemy.attackCooldown = arch.firstAttackDelay;
         pickEnemyRoamTarget(enemy);
         enemies_.push_back(enemy);
+    };
+    if (testEnemy_) {
+        spawn(*testEnemy_, {0.0f, 0.0f, -5.0f}, 0.0f);
+        return;
+    }
+    for (const MapObject& obj : arenaMap_.objects) {
+        if (isEnemyKind(obj.kind)) {
+            spawn(enemyTypeOf(obj.kind), obj.position, obj.aggroRadius);
+        }
     }
 }
 

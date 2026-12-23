@@ -11,6 +11,9 @@ changes by theme. They have no separate builds or release dates.
 
 ### Added
 
+- **Enemy testing ground.** Run `.\scripts\run.ps1 --test-enemy brute` to fight one enemy on a flat floor.
+  F5 restarts the fight and F6 cycles through Imps, Hellhounds, Brutes and single Wardens.
+
 - **The Scavenger Brute**, the third enemy of Arena I. In wave 3, a three-armed giant in a sack hood
   drags a coffin by its handle. He is slow and takes 12 fireballs. He swings the coffin over his head and brings it down
   for 140 damage; sidestep or dash late in the swing, or break it with Q, and hit him while he hauls it back.

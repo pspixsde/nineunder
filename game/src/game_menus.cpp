@@ -264,6 +264,7 @@ ui::HudModel GameApp::buildHudModel() {
     m.fps = fps();
     m.wave = run_.wave + 1;
     m.waveCount = waveCount();
+    m.testEnemy = testEnemy_ ? archetype(*testEnemy_).name : nullptr;
     m.enemiesAlive = encounter_.wave.remaining() + static_cast<int>(encounter_.rising.size());
     m.inkStirring = encounter_.phase == EncounterPhase::InkStirring && encounter_.wave.sent == 0;
     m.wardens = encounter_.phase == EncounterPhase::Wardens;

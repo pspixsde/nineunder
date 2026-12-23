@@ -27,7 +27,7 @@ bool GameApp::exitOpen() const {
 }
 
 float GameApp::valeLeft() const {
-    if (screen_ == AppScreen::MapEditor) {
+    if (testEnemy_ || screen_ == AppScreen::MapEditor) {
         return 0.0f;
     }
     return devVale_ >= 0.0f ? devVale_ : encounter_.valeLeft;
@@ -47,6 +47,10 @@ void GameApp::showBanner(const char* title, const char* sub, float seconds) {
 
 void GameApp::resetEncounterState() {
     encounter_ = EncounterState{};
+    if (testEnemy_) {
+        NU_GAME_INFO("Testing ground: {}", archetype(*testEnemy_).name);
+        return;
+    }
     setGateClosed(true);
     showBanner("THE GREY THRESHOLD", "Clear the waves and defeat both Wardens.", 3.5f);
 }
@@ -67,6 +71,9 @@ void GameApp::updateEncounter(float dt) {
     EncounterState& e = encounter_;
     e.bannerTimer = std::max(0.0f, e.bannerTimer - dt);
 
+    if (testEnemy_) {
+        return;
+    }
     const auto readyForScene = [&] {
         e.phaseTimer -= dt;
         const bool busy = dashActive() || ultCasting() || player_.reloading || !player_.windups.empty() || !character().onGround();

@@ -277,6 +277,8 @@ protected:
 
 private:
     void buildArenaOne();
+    void loadArenaOne();
+    void buildTestingGround();
     void createLavaMeshes(nu::MeshFactory& factory);
     /// Everything that follows the map's terrain: surface, ground meshes, colliders, objects
     /// snapped onto the surface, prop colliders, navigation grid. On play entry / editor exit.
@@ -590,6 +592,7 @@ private:
     SettingsTab settingsTab_ = SettingsTab::General;
     GameSettings settings_{};
     bool skillTreeOpen_ = false;
+    std::optional<EnemyType> testEnemy_;
     ArenaMap arenaMap_{};
     int editorSelection_ = -3; // -2 spawn, -1 nextLevel, >=0 object, -3 none
     bool editorDragging_ = false;

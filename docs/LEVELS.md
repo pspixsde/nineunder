@@ -4,23 +4,14 @@ Arena I uses the in-game map editor and [arena_i.json](../assets/maps/arena_i.js
 The map stores terrain pieces, props, enemies, waves, spawn and exit positions.
 `game/src/arena_greybox.cpp` builds the island and places the environment kit.
 
-## Proposed Blender interchange conventions
+## Editing Arena I
 
-These conventions describe a possible whole-level export. Arena I loads individual kit pieces.
-
-| Item | Rule |
-|------|------|
-| File | `assets/levels/arena_01.blend` → export `assets/levels/arena_01.glb` |
-| Units | metres, Y-up on export |
-| Grid | 1 m; wall modules 4 m |
-| Ground | mesh named `ENV_ground` (static collision from mesh or `COL_*`) |
-| Collision | empties / meshes named `COL_box`, `COL_capsule`, `COL_mesh` |
-| Prefab spawns | empty named `SPAWN_<asset_id>` e.g. `SPAWN_prop_brazier` |
-
-Custom properties (exported as glTF `extras`):
-
-- `nu_asset` on a mesh or empty → spawn that runtime model ID at the node transform.
-- `nu_collision` = `box` \| `capsule` \| `mesh` on `COL_*` nodes.
+Launch `.\scripts\run.ps1 --start editor --nav 1` from the repository root.
+Use WASD and Q/E to move, right mouse to look, and left mouse to drag. **Show where enemies
+can walk** draws the navigation grid. Move a prop and release the mouse. Its old footprint
+should open and its new footprint should block travel. Rotation, scale and variant changes
+also refresh the grid. **Save** and **Back to Menu** write the map. In dev this edits the
+source JSON, so review the map diff before committing.
 
 ## Scale contract
 
@@ -40,7 +31,7 @@ Arena I is authored in v1 units and scaled by `kArenaScaleV2 = 1.3` at the end o
 without a version are scaled by 1.3 (x / z and pool radii) on load (`game/src/map_data.cpp`). Props (`game/src/props.cpp`)
 are authored directly at final scale and are not scaled again.
 
-### Terrain pieces (map v3)
+### Terrain pieces (introduced in map v3)
 
 Height comes from terrain pieces in the map, placed in the map editor (`game/src/terrain.cpp`):
 

@@ -36,6 +36,16 @@ create backdated tags for those milestones. The normal phase rules apply from v0
 Push only when the owner asks. If finished work is not on GitHub, say so at the end of the session.
 Never rewrite pushed history.
 
+## Patch checklist
+
+- Run `.\scripts\run.ps1 -BuildOnly` and `ctest --preset dev`. Repeat with
+  `.\scripts\run.ps1 -BuildOnly -Preset release` and `ctest --test-dir build/release`.
+- For removed or renamed assets, test a fresh runtime folder. Incremental staging can
+  leave old files behind. Check the game log for the version and missing assets.
+- Verify relative Markdown links and check that the README still points to the active guides.
+- Record the patch under the current phase in `PLAYTEST.md`. Keep open checks from the previous
+  build visible and leave the owner's list unchanged.
+
 ## Shipping a version
 
 When the build and `nu_tests` pass and the phase's "Done when" is met:

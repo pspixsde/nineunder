@@ -1,8 +1,7 @@
-# One-time / refresh setup for the Nine Under 3D content pipeline (Windows).
+# Optional setup for standalone props with nu-content (Windows).
 # - Locates Blender 4.2 and sets NU_BLENDER (User env)
-# - Sets NU_COMFYUI_URL (User env)
 # - Installs the nu-content Python CLI
-# - Smoke-tests Blender headless + sample prop
+# - Checks the Blender scripts and creates a practice prop
 
 $ErrorActionPreference = "Stop"
 $Root = Split-Path -Parent $PSScriptRoot
@@ -49,30 +48,6 @@ if (-not $blender) {
     $ErrorActionPreference = "Continue"
     & $blender --version 2>$null | Select-Object -First 2
     $ErrorActionPreference = $prevEap
-}
-
-# ---------------------------------------------------------------------------
-# ComfyUI URL
-# ---------------------------------------------------------------------------
-$comfyUrl = if ($env:NU_COMFYUI_URL) { $env:NU_COMFYUI_URL } else { "http://127.0.0.1:8188" }
-Set-UserEnv "NU_COMFYUI_URL" $comfyUrl
-
-$comfyOk = $false
-try {
-    $resp = Invoke-WebRequest -Uri ($comfyUrl.TrimEnd("/") + "/system_stats") -UseBasicParsing -TimeoutSec 3
-    if ($resp.StatusCode -eq 200) {
-        Write-Host "[ok] ComfyUI API reachable at $comfyUrl" -ForegroundColor Green
-        $comfyOk = $true
-    }
-} catch {
-    Write-Host "[--] ComfyUI not reachable at $comfyUrl yet" -ForegroundColor Yellow
-    Write-Host "     Comfy Desktop tip:" -ForegroundColor Yellow
-    Write-Host "     You need a LOCAL install (not only Comfy Cloud)."
-    Write-Host "     1) Open Comfy Desktop -> create/install Local ComfyUI"
-    Write-Host "     2) Launch it and wait until the graph UI loads"
-    Write-Host "     3) Re-check: Invoke-WebRequest http://127.0.0.1:8188/system_stats"
-    Write-Host "     Shared models folder:"
-    Write-Host "       $env:LOCALAPPDATA\Comfy-Desktop\ComfyUI-Shared\models"
 }
 
 # ---------------------------------------------------------------------------
@@ -134,7 +109,6 @@ if (-not (Test-Path $practiceToml)) {
 # ---------------------------------------------------------------------------
 Write-Host ""
 Write-Host "== Summary ==" -ForegroundColor Cyan
-Write-Host "How-to guide:  docs\HOWTO_3D_PIPELINE.md"
 Write-Host "Reference:     docs\ASSET_PIPELINE.md"
 Write-Host ""
 # Helpful for Windows consoles printing nu-content Unicode
@@ -142,22 +116,9 @@ Set-UserEnv "PYTHONUTF8" "1"
 
 Write-Host "NEXT STEPS:" -ForegroundColor Yellow
 Write-Host "  1. Close this terminal and open a NEW PowerShell (so env vars load)."
-Write-Host "  2. Open docs\HOWTO_3D_PIPELINE.md and follow section 1.3 (Comfy)."
-Write-Host "  3. In Comfy Desktop: create + launch a LOCAL ComfyUI (not only Cloud)."
-if (-not $comfyOk) {
-    Write-Host "  4. Verify API:  Invoke-WebRequest http://127.0.0.1:8188/system_stats"
-}
-Write-Host "  5. Follow docs/HOWTO_3D_PIPELINE.md free path (SD1.5 concepts + HF Space GLB)."
-Write-Host "  6. Day-one dry run (no AI needed yet):"
+Write-Host "  2. Test the practice prop:"
 Write-Host "       nu-content process prop_practice_cube"
 Write-Host "       nu-content export prop_practice_cube"
 Write-Host "       nu-content validate prop_practice_cube"
 Write-Host ""
 Write-Host "Done." -ForegroundColor Green
-
-# Open the how-to in the default Markdown / editor if possible
-$howto = Join-Path $Root "docs\HOWTO_3D_PIPELINE.md"
-if (Test-Path $howto) {
-    Write-Host "Opening HOWTO ..."
-    Start-Process $howto
-}

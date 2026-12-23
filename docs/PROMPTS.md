@@ -1,6 +1,6 @@
 # Image prompts — reference art for modelling
 
-Prompts for reference images that become 3D models in Blender. One entry per model.
+Reference briefs and the original prompts behind earlier designs. For current models and rigs see [Characters](CHARACTERS.md).
 
 **How to use**
 
@@ -10,17 +10,15 @@ Prompts for reference images that become 3D models in Blender. One entry per mod
 3. Tell the agent. It moves the entry to *Generated & used*, with the file name and what the
    image is used for.
 
-**Rules for every prompt**
+**Reference guidelines**
 
-- **Turnaround sheet:** front, side and back views of the same figure in one image, in a
-  neutral A-pose (arms ~45° from the body). The modeller needs all three. One dramatic
-  "hero" image is not enough; if you want one too, generate it separately.
+- **Views:** use a neutral front view and add side and back views for details that are hard
+  to infer. Match the pose and proportions across views.
 - **Plain mid-grey background, even light, no fog or scenery.** Painted backgrounds blend
   into the silhouette and the colours can't be sampled.
 - **Full body, nothing cropped, no weapons or props in the hands.**
-- **Palette:** the world is cold blue-grey mist with near-black ink. Creatures read as
-  **dark silhouettes with one strong emissive colour**: ember orange for Scoriath, sickly
-  colours for the Pit's natives. Lore: `LORE.md`. Scale contract: `docs/LEVELS.md`.
+- **Palette:** check the silhouette against the blue-grey mist and dark ink of Arena I.
+  Follow [Lore](../LORE.md) and the [scale contract](LEVELS.md#scale-contract).
 
 ---
 
@@ -34,12 +32,12 @@ None. Add the next model's entry here.
 
 | Image | Used for | Model |
 |-------|----------|-------|
-| `references/character 1 ref image.png` | Scoriath, v0.7.0 model: basalt plates, ram horns, magma cracks | `assets/source/character/chr_scoriath/` |
+| `references/character 1 ref image.png` | Scoriath, v0.7.0 model: basalt plates, ram horns, magma cracks | Historical model |
 | `references/arena 1 reference image.jpeg` | Arena I mood and layout: blue-grey dawn, mist, ruined courtyard | `game/src/arena_greybox.cpp`, `arena_dressing.cpp` |
-| `references/scoriath_SECOND_REFERENCE.jpeg` | Scoriath, v0.13.0 redesign (#10): top-heavy rock body, lava seams, forearm shards | `assets/source/character/chr_scoriath/` |
+| `references/scoriath_SECOND_REFERENCE.jpeg` | Scoriath, v0.13.0 redesign (#10): top-heavy rock body, lava seams, forearm shards | Historical model |
 | `references/latest_reference_scoriath.jpeg` | Scoriath, rebuilt after v0.15.0: rock plates over a molten core. `references/ref_video_rough.mp4` (only on the owner's PC, not in git) is the reference for how he moves | `assets/source/character/chr_scoriath/molten/` |
-| `references/imp.jpeg` | Imp model, phase `v0.15.0` | `assets/models/character/chr_imp.glb` |
-| `references/hellhound.jpeg` | Hellhound model, phase `v0.15.0` | `assets/models/character/chr_hellhound.glb` |
+| `references/imp.jpeg` | Imp, original and rebuilt | `assets/models/character/chr_imp.glb` |
+| `references/hellhound.jpeg` | Hellhound, original and rebuilt | `assets/models/character/chr_hellhound.glb` |
 
 ### The prompts that made them
 

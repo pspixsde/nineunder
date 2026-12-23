@@ -19,7 +19,7 @@ This file is enough to start. Open a doc only when its row matches, and only the
 | Characters, rigs, clips | `docs/CHARACTERS.md`, that character |
 | Arena, map, scale | `docs/LEVELS.md` |
 | Sound | `docs/AUDIO.md` |
-| Props, Blender, ComfyUI | `docs/ASSET_PIPELINE.md`; step by step: `docs/HOWTO_3D_PIPELINE.md`; tool setup: `docs/MCP_SETUP.md` |
+| Assets, props and environment art | `docs/ASSET_PIPELINE.md` |
 | Reference-image prompts | `docs/PROMPTS.md` |
 | Add an outside asset | `assets/THIRD_PARTY.md` |
 | Release, branch, merge or push | `docs/RELEASING.md` |

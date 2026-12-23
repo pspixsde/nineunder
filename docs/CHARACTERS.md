@@ -28,19 +28,24 @@ targets, no root motion.
 
 Use a Python environment with the packages below. The checked-in sculpt files are the starting
 point. Keep the existing GLBs until the candidate model passes its checks and a visual review.
+On a fresh checkout, use `uv` from the repository root. These versions passed the Scoriath rebuild.
+
+```powershell
+uv venv --python 3.12 build/charenv
+uv pip install --python build/charenv/Scripts/python.exe numpy==2.5.5 scipy==1.18.1 scikit-image==0.26.0 fast-simplification==0.2.0 xatlas==0.0.11 moderngl==5.13.0 Pillow==13.0.0
+```
 
 ### Scoriath (`chr_scoriath`) — rock over a molten core
 
 After `references/latest_reference_scoriath.jpeg`; he moves after `references/ref_video_rough.mp4`
 (only on the owner's PC, not in git).
 2.3 m in his hunch, 110k tris, 118 joints (53 of them cloth and hip plates), 19 embedded clips plus a separate walk at 60 fps, 2048 textures. Everything is in
-`assets/source/character/chr_scoriath/molten/`, run in this order with Python (numpy, scipy,
-scikit-image, fast-simplification, xatlas, moderngl, Pillow):
+`assets/source/character/chr_scoriath/molten/`. Run the scripts in this order.
 
 | Script | Job |
 |--------|-----|
 | `clean_sculpt.py` | The raw generated sculpt (double walls, pinholes) to one clean surface: `sculpt.npz`, `sculpt_colour.npz`. Only needed for a new sculpt |
-| `build_body.py` | Cuts the surface into about 310 plates along its lava veins, fits them together in his hunched stance, puts a smooth core underneath, skins it all. Uses `shell.py` (closes the torso, parts the arms from the ribs), `head.py` (skull, horns, teeth) and `cloth.py` (belt, hip plates, the four cloths and two patches; `TORN` and `PATCH` list every strip, rip and hole) |
+| `build_body.py` | Cuts the surface into about 290 plates along its lava veins, fits them together in his hunched stance, puts a smooth core underneath, skins it all. Uses `shell.py` (closes the torso, parts the arms from the ribs), `head.py` (skull, horns, teeth) and `cloth.py` (belt, hip plates, the four cloths and two patches; `TORN` and `PATCH` list every strip, rip and hole) |
 | `bake.py [size]` | UVs and textures: albedo, normal, ORM, and lava heat in the emissive slot |
 | `export.py` | `assets/models/character/chr_scoriath.glb` and `clips.json` |
 | `check.py` | Measures every clip: rock stretch, sliding feet and planted hands, loop seams, floor, wrist and finger range, and arms close to an elbow flip. Fails on a broken limit |
@@ -76,8 +81,7 @@ hand and foot targets, wrists, claws). The spine trails the hips, the shoulders 
 come last. `check.py` checks all 20 clips. The shipped model uses `chr_scoriath_walk.glb` for the
 vale walk. `export.py walk` rebuilds that file alone. A full `export.py` embeds all 20 clips,
 including the walk. `PlayerAnimator::loadWalk` prefers the embedded clip if present.
-The game relies on
-these times: the claws of `lava_wave` land at 0.21 s (`kWavePlunge`)
+The game relies on these times: the claws of `lava_wave` land at 0.21 s (`kWavePlunge`)
 and the wave leaves at 0.28 s (`abilities.lavaWave.windup`); in `ult` he bursts at 0.5 s (`ULT_ERUPT`,
 `abilities.ultimate.windup`); `reload` and `reload_run` both hit at 55 % (`kReloadImpact`),
 so he can switch between them mid-way; the run is 7.0 m/s. `wake` lasts 5.4 s and starts after `kIntroLieTime`; both must fit in

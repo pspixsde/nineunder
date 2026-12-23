@@ -94,7 +94,7 @@ runs repeatable, for picture comparisons. Time the `release` preset: `dev` spend
 
 ## Assets
 
-- Source: `assets/` (Git LFS). Runtime data copied/cooked to `build/<preset>/data/`.
+- Source: `assets/` (Git LFS). The game reads staged data under `build/<preset>/game/data/`.
 - Formats: glTF 2.0 / GLB, KTX2 where available, Slang → SPIR-V.
 - Handles: generational IDs. Hot reload for shaders (and textures when wired) in `dev`.
 
@@ -140,7 +140,7 @@ runs repeatable, for picture comparisons. Time the `release` preset: `dev` spend
 | `game_cutscene.cpp`, `cutscene.cpp` | The two cutscenes at the gate (`AppScreen::Cutscene`): start, skip, end, his walk, titles; camera, cuts and how the vale goes over time (no GPU code, tested) |
 | `game_skills.cpp` | Skill tree: the constellation view (pan, zoom, tooltips), buying a node, `refreshSkills` (effective tuning) |
 | `game_menus.cpp` | Menus, Settings (incl. rebinding capture), HUD model, menu camera |
-| `game_editor.cpp` | Map editor (props and terrain pieces, live rebuild, nav overlay) |
+| `game_editor.cpp` | Map editor, terrain previews and navigation refresh after prop edits |
 | `arena_greybox.cpp`, `arena_dressing.cpp` | The island, wall, gate, path, outskirts and Inkin; paving and puddles |
 | `props.cpp`, `prop_shapes.cpp` | Prop draws; their kit pieces, movement colliders and pool rims (no GPU code, tested) |
 | `vale.cpp` | Sun-Glint Vale: its ground and grass (`docs/LEVELS.md` → *Sun-Glint Vale*) |

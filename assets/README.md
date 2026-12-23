@@ -1,36 +1,17 @@
 # Assets
 
-Source art for Nine Under. Binary formats are tracked with **Git LFS**
-(see `.gitattributes`).
+Binary art uses Git LFS. See [asset workflows](../docs/ASSET_PIPELINE.md) and
+[third-party credits and licences](THIRD_PARTY.md).
 
-- **Beginner how-to:** [`docs/HOWTO_3D_PIPELINE.md`](../docs/HOWTO_3D_PIPELINE.md)
-- **Technical reference:** [`docs/ASSET_PIPELINE.md`](../docs/ASSET_PIPELINE.md)
-- **One-time setup:** `.\scripts\setup_content_pipeline.ps1`
+| Folder | Purpose |
+|---|---|
+| `source/` | Rebuild scripts, sculpts, source art and sound ingredients |
+| `models/character/` | Scoriath, his walk clip and the two enemies |
+| `models/env/`, `textures/env/` | Arena kit and surface maps |
+| `models/prop/` | Standalone props, including the CI validation sample |
+| `maps/` | Arena layout, spawns and waves |
+| `data/` | Gameplay tuning and the skill tree |
+| `audio/` | Effects, ambience and music slots |
+| `fonts/`, `ui/` | Fonts and ability icons |
 
-## Layout
-
-```
-assets/
-  source/<category>/<id>/   # working tree: asset.toml, concept/, raw/, .blend
-  models/<category>/<id>.glb
-  textures/                 # shared / tileable maps (PNG / KTX2)
-  audio/                    # wav / ogg
-  maps/                     # arena layout, spawns and waves
-  data/                     # gameplay tuning and skill tree
-```
-
-The build stages runtime files beside `NineUnder.exe` under `data/`. Arena I combines
-[map data and an environment kit](../docs/LEVELS.md). Use the [character guide](../docs/CHARACTERS.md)
-for the current rigs and exports. The example below covers an individual prop.
-
-## Quick start
-
-```powershell
-cd tools/content
-uv sync
-uv run nu-content new prop_example --category prop
-uv run nu-content import prop_example path\to\model.glb
-uv run nu-content process prop_example   # needs Blender
-uv run nu-content export prop_example
-uv run nu-content validate prop_example
-```
+Edit the source tree here. Build output is staged under `build/<preset>/game/data/`.

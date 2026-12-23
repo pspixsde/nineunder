@@ -3,15 +3,22 @@
 A 3D action-roguelite from a third-person perspective, set in the Dread Pit.
 Built on a custom C++20 / Vulkan 1.3 engine for maximum flexibility.
 
-World and character notes live in [`LORE.md`](LORE.md).
-Current state: [`DEVELOPMENT_STATE.md`](DEVELOPMENT_STATE.md). Roadmap and playtest notes:
-[`PLAYTEST.md`](PLAYTEST.md). Changes: [`CHANGELOG.md`](CHANGELOG.md).
-Versions and branches: [`docs/RELEASING.md`](docs/RELEASING.md).
-Engine architecture is described in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
-3D content pipeline how-to: [`docs/HOWTO_3D_PIPELINE.md`](docs/HOWTO_3D_PIPELINE.md)
-(reference: [`docs/ASSET_PIPELINE.md`](docs/ASSET_PIPELINE.md),
-CLI: [`tools/content`](tools/content)); characters
-[`docs/CHARACTERS.md`](docs/CHARACTERS.md), levels [`docs/LEVELS.md`](docs/LEVELS.md).
+## Project guide
+
+| Looking for | Start here |
+|---|---|
+| Playable features and known limitations | [Development state](DEVELOPMENT_STATE.md) |
+| Next work and playtest notes | [Playtest](PLAYTEST.md) |
+| Version history and release steps | [Changelog](CHANGELOG.md) · [Releasing](docs/RELEASING.md) |
+| World, characters and narrative | [Lore](LORE.md) |
+| Gameplay numbers and tuning | [Balance](BALANCE.md) |
+| Code layout, renderer and diagnostics | [Architecture](docs/ARCHITECTURE.md) |
+| Content sources and usage rights | [Asset pipeline](docs/ASSET_PIPELINE.md) · [Third-party assets](assets/THIRD_PARTY.md) |
+| Rebuilding content | [Characters](docs/CHARACTERS.md) · [Levels](docs/LEVELS.md) · [Audio](docs/AUDIO.md) |
+| Reference art | [Prompts](docs/PROMPTS.md) |
+
+Use the checked-in assets to play. Authoring tools are optional. Older plans and session logs
+live in `docs/archive/`. Agent instructions live in [AGENTS.md](AGENTS.md).
 
 ## Prerequisites
 
@@ -23,9 +30,6 @@ CLI: [`tools/content`](tools/content)); characters
 | **Vulkan SDK** ≥ 1.3 | `winget install KhronosGroup.VulkanSDK` |
 | **vcpkg** | Set `VCPKG_ROOT` (bootstrap clones to `C:\dev\vcpkg`) |
 | **Git LFS** | `git lfs install` |
-| **Blender** LTS 4.2 (optional) | Content cleanup/export; set `NU_BLENDER` |
-| **uv** or Python 3.11+ (optional) | `tools/content` pipeline CLI (`nu-content`) |
-| **ComfyUI** (optional) | Local image / image-to-3D; set `NU_COMFYUI_URL` |
 
 ## Bootstrap
 
@@ -41,7 +45,7 @@ If MSVC is missing:
 winget install Microsoft.VisualStudio.2022.BuildTools --override "--wait --passive --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended"
 ```
 
-Then open **x64 Native Tools Command Prompt for VS 2022** (or VS Developer PowerShell) so `cl.exe` is on `PATH`.
+For a custom vcpkg installation, set `VCPKG_ROOT` before running CMake.
 
 ```powershell
 # Permanent env (System Properties → Environment Variables), or per session:
@@ -79,7 +83,7 @@ Presets: `debug` (unoptimized + ASan), `dev` (day-to-day), `release` (shipping).
 ## Tests
 
 ```powershell
-cmake --build --preset dev --target nu_tests
+.\scripts\run.ps1 -BuildOnly
 ctest --preset dev
 ```
 
@@ -97,18 +101,6 @@ references/ # reference images for the models
 ```
 
 `engine/` must never include headers from `game/`.
-
-## Content pipeline (quick)
-
-```powershell
-cd tools/content
-pip install -e .
-nu-content make-primitive prop_example --category prop
-nu-content status
-nu-content validate --all
-```
-
-Full docs: [`docs/ASSET_PIPELINE.md`](docs/ASSET_PIPELINE.md).
 
 ## License
 

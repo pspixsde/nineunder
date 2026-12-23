@@ -259,7 +259,7 @@ void GameApp::burstImp(const nu::Vec3& at, const nu::Vec3& dir, int count) {
         p.velocity = dir * (4.2f + 2.6f * unit(rng_)) + nu::Vec3{unit(rng_), 0.9f + unit(rng_), unit(rng_)} * 1.7f;
         // Mostly ink, with what was burning inside it.
         p.lava = i % 3 == 2;
-        p.ink = p.black = !p.lava;
+        p.ink = !p.lava;
         p.scale = p.lava ? 0.07f + 0.03f * unit(rng_) : 0.030f + 0.016f * unit(rng_);
         p.lifetime = 0.55f + 0.2f * unit(rng_);
         impactParticles_.push_back(p);

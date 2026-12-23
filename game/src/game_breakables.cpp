@@ -207,7 +207,7 @@ void GameApp::breakProp(size_t index, const nu::Mat4& at, const nu::Vec3& dir) {
             ImpactParticle p;
             p.position = middle + nu::Vec3{unit(rng_), unit(rng_), unit(rng_)} * 0.15f;
             p.velocity = push * (1.8f + unit(rng_)) + nu::Vec3{unit(rng_) * 2.4f, 2.6f + 1.8f * unit(rng_), unit(rng_) * 2.4f};
-            p.ink = p.black = ink;
+            p.ink = ink;
             p.lifetime = ink ? 1.0f + 0.3f * unit(rng_) : 0.7f + 0.3f * unit(rng_);
             p.scale = (ink ? 0.055f : 0.06f) + 0.03f * unit(rng_);
             impactParticles_.push_back(p);

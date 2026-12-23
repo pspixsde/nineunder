@@ -43,6 +43,13 @@ inline constexpr float kMapFireSheath = 16384.0f;
 /// 0..1 at the younger / older end, rim = (metres along the trail at the younger, older end, width there as a
 /// share of the quad's, the same at the older end). BlendMode::Alpha.
 inline constexpr float kMapFireTrail = 32768.0f;
+/// Black sludge: wet, heavy, reflecting what is around it. What `metallic` says is drawn:
+///   0  the mesh itself; baseColor (times the vertex colour) is the flesh in it, black where it is 0.
+///   1  a rope of it in flight, ray marched inside a box turned to fly toward its +Z (BlendMode::Alpha).
+///      rim = (length of its tail, seed, radius of its head, metres from the box's middle to the head).
+///   2  a splat on a plane facing +Y (BlendMode::Alpha). rim = (seed, how far it has spread 0..1,
+///      how far it has dried away 0..1, how far it has run down toward the plane's +Z 0..1).
+inline constexpr float kMapSludge = 65536.0f;
 /// Sprite flags: MaterialGpu::emissive.w seeds the noise so no two sprites match.
 
 struct MaterialGpu {

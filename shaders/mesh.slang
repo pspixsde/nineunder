@@ -58,7 +58,7 @@ struct DrawData {
     float roughness;
     float mapFlags;         // see MaterialGpu (material.hpp): bit 0 base colour map, bit 1 normal map,
                             // bit 2 water, bit 3 environment surface, bits 4-8 sprites, sky, ink fall,
-                            // bit 9 molten rock
+                            // bit 9 molten rock, bit 16 sludge
     float emissiveMapScale; // multiplier on the emissive texture
     float4 emissive; // rgb HDR (values > 1 bloom); w = joint-palette offset on skinned draws
     float4 rim;      // rgb tint, w = strength
@@ -833,6 +833,166 @@ float4 shadeInkFall(VsOut i, float alpha)
     return float4(ink, alpha * cover);
 }
 
+// ---- Sludge (what the Imps bring up) -------------------------------------------------------------
+
+float smoothMin(float a, float b, float k)
+{
+    float h = max(k - abs(a - b), 0.0) / k;
+    return min(a, b) - h * h * k * 0.25;
+}
+
+// Distance to a retched rope, metres: its head at 0, flying toward +z. shape = (tail, seed, head radius).
+// Lumps strung on a thread that stretches, wobbles and lets go of the last of them.
+float sludgeRope(float3 p, float3 shape, float t)
+{
+    float r = shape.z;
+    float d = 1e3;
+    [unroll]
+    for (int k = 0; k < 8; ++k) {
+        float s = float(k) / 7.0;
+        float3 id = float3(float(k) * 3.7 + shape.y, t * 5.0, shape.y * 1.3);
+        float2 sway = (float2(vnoise(id), vnoise(id + 11.0)) - 0.5) * r * (0.3 + 2.0 * s);
+        float3 c = float3(sway, -shape.x * pow(s, 1.2));
+        float lump = r * lerp(1.0, 0.30, s) * (0.62 + 0.65 * hash31(float3(float(k), floor(shape.y * 17.0), 3.0)));
+        float3 q = p - c;
+        q.z *= 0.72; // drawn out along its flight
+        d = smoothMin(d, length(q) - (k == 0 ? r : lump), r * lerp(1.1, 0.55, s));
+    }
+    float along = clamp(p.z, -shape.x, 0.0);
+    float cord = length(float3(p.xy, p.z - along)) - r * 0.20 * (1.0 + along / max(shape.x, 1e-3));
+    d = smoothMin(d, cord, r * 0.5);
+    return d + (vnoise(p * (1.9 / r) + float3(shape.y, 0.0, t * 6.0)) - 0.5) * r * 0.42;
+}
+
+// A length of gut wound into the rope, pinched along its way and dissolving toward the tail.
+float sludgeGut(float3 p, float3 shape)
+{
+    float r = shape.z;
+    float a = p.z * 11.0 + shape.y * 5.0 + 1.3 * sin(p.z * 5.0 + shape.y);
+    float back = saturate(-p.z / max(shape.x, 1e-3));
+    float2 c = float2(cos(a), sin(a)) * r * lerp(0.98, 0.42, back);
+    float whole = smoothstep(1.0, 0.72, back) * smoothstep(r * 0.9, r * 0.2, p.z);
+    float thick = r * lerp(0.31, 0.20, back) * (1.0 + 0.22 * sin(p.z * 62.0 + shape.y * 3.0));
+    return (length(p.xy - c) - thick * whole + r * 0.35 * (1.0 - whole)) * 0.55;
+}
+
+float sludgeShot(float3 p, float3 shape, float t)
+{
+    return smoothMin(sludgeRope(p, shape, t), sludgeGut(p, shape), shape.z * 0.16);
+}
+
+// Black through and through; where it is thin, old blood shows.
+float3 sludgeLook(VsOut i, float3 N, float thin)
+{
+    return inkGloss(i, N, 0.0) + float3(0.030, 0.0035, 0.0025) * thin;
+}
+
+float4 shadeSludgeRope(VsOut i, float t)
+{
+    // Into the box's own frame, in metres. The model matrix is a turn times a scale per axis.
+    float3 size = float3(length(gDraw.model._m00_m10_m20), length(gDraw.model._m01_m11_m21), length(gDraw.model._m02_m12_m22));
+    float3x3 turn = float3x3(gDraw.model._m00_m10_m20 / size.x, gDraw.model._m01_m11_m21 / size.y, gDraw.model._m02_m12_m22 / size.z);
+    float3 middle = gDraw.model._m03_m13_m23;
+    float3 dir = normalize(i.worldPos - uFrame.cameraPos.xyz);
+    float3 ro = mul(turn, i.worldPos - middle) - float3(0.0, 0.0, gDraw.rim.w);
+    float3 rd = mul(turn, dir);
+    float3 shape = float3(gDraw.rim.x, gDraw.rim.y, gDraw.rim.z);
+    float far = length(size);
+    float pixel = length(i.worldPos - uFrame.cameraPos.xyz) * 0.0009;
+    float along = 0.0;
+    float nearest = 1e3;
+    float best = 0.0;
+    [loop]
+    for (int k = 0; k < 52 && along < far; ++k) {
+        float d = sludgeShot(ro + rd * along, shape, t);
+        if (d < nearest) {
+            nearest = d;
+            best = along;
+        }
+        if (d < pixel * 0.5) {
+            break;
+        }
+        along += d * 0.75;
+    }
+    float cover = saturate(1.0 - (nearest - pixel * 0.5) / (pixel * 1.1)); // a hit is solid; only a near miss is thin
+    if (cover < 0.01) {
+        discard;
+    }
+    float3 p = ro + rd * best;
+    float2 e = float2(max(pixel, 0.006), 0.0);
+    float at = sludgeShot(p, shape, t);
+    float3 n = normalize(float3(sludgeShot(p + e.xyy, shape, t), sludgeShot(p + e.yxy, shape, t), sludgeShot(p + e.yyx, shape, t)) - at);
+    float3 N = mul(n, turn);
+    i.worldPos += dir * best;
+    float thin = pow(1.0 - saturate(dot(N, -dir)), 2.0);
+    float raw = smoothstep(0.012, -0.012, sludgeGut(p, shape) - sludgeRope(p, shape, t)) *
+                lerp(0.30, 1.0, smoothstep(0.30, 0.62, vnoise(p * 21.0 + shape.y))); // smeared with it
+    float3 light = lerp(uFrame.ambientGround.rgb, uFrame.ambientColor.rgb, N.y * 0.5 + 0.5) +
+                   uFrame.lightColor.rgb * saturate(dot(N, -uFrame.lightDir.xyz));
+    return float4(sludgeLook(i, N, thin) + gDraw.baseColor.rgb * light * raw, cover);
+}
+
+// Height of a splat at q (-1..1 across the plane); it is there where this is above 0.
+float sludgeSplat(float2 q, float seed, float spread, float run)
+{
+    if (q.y > 0.0) { // on a wall it creeps down in runnels
+        q.y /= 1.0 + run * 1.6 * pow(vnoise(float3(q.x * 7.0, seed, 5.0)), 2.0);
+    }
+    float r = length(q);
+    float2 a = q / max(r, 1e-3);
+    float reach = 0.24 + 0.26 * vnoise(float3(a * 1.6, seed)) + 0.42 * pow(vnoise(float3(a * 4.2, seed + 7.0)), 3.0);
+    float h = 1.0 - r / (reach * lerp(0.35, 1.0, spread));
+    [unroll]
+    for (int k = 0; k < 9; ++k) { // what it threw off
+        float turn = hash31(float3(float(k), floor(seed * 13.0), 1.0)) * 6.2832;
+        float far = (0.45 + 0.42 * hash31(float3(float(k), floor(seed * 13.0), 2.0))) * lerp(0.4, 1.0, spread);
+        float size = 0.03 + 0.075 * pow(hash31(float3(float(k), floor(seed * 13.0), 3.0)), 2.0);
+        float2 o = q - float2(cos(turn), sin(turn)) * far;
+        float out_ = dot(o, float2(cos(turn), sin(turn)));
+        o -= float2(cos(turn), sin(turn)) * out_ * 0.45; // longer the way it flew
+        h = -smoothMin(-h, -(1.0 - length(o) / size) * 0.35, 0.22);
+    }
+    return h + (vnoise(float3(q * 9.0, seed)) - 0.5) * 0.16;
+}
+
+float4 shadeSludgeSplat(VsOut i)
+{
+    float2 q = i.restPos.xz * 2.0;
+    float4 shape = gDraw.rim;
+    float dry = shape.z * 1.1;
+    float h = sludgeSplat(q, shape.x, shape.y, shape.w) - dry;
+    float cover = smoothstep(0.0, max(0.05, fwidth(h)), h);
+    if (cover < 0.01) {
+        discard;
+    }
+    const float e = 0.025;
+    float dome = sqrt(saturate(h));
+    float2 slope = float2(sqrt(saturate(sludgeSplat(q + float2(e, 0.0), shape.x, shape.y, shape.w) - dry)) - dome,
+                          sqrt(saturate(sludgeSplat(q + float2(0.0, e), shape.x, shape.y, shape.w) - dry)) - dome) / e;
+    float3 X = normalize(gDraw.model._m00_m10_m20);
+    float3 Z = normalize(gDraw.model._m02_m12_m22);
+    float3 N = normalize(normalize(i.normal) - (X * slope.x + Z * slope.y) * 0.17);
+    return float4(sludgeLook(i, N, 1.0 - smoothstep(0.0, 0.35, h)), cover * gDraw.baseColor.a);
+}
+
+float4 shadeSludge(VsOut i, float3 body)
+{
+    float t = uFrame.cameraPos.w;
+    if (gDraw.metallic > 1.5) {
+        return shadeSludgeSplat(i);
+    }
+    if (gDraw.metallic > 0.5) {
+        return shadeSludgeRope(i, t);
+    }
+    float3 q = i.restPos * 5.0;
+    float3 bump = float3(vnoise(q), vnoise(q + 13.0), vnoise(q + 29.0)) - 0.5;
+    float3 N = normalize(normalize(i.normal) + bump * (body.r > 0.0 ? 0.7 : 0.18)); // gut is rough, a drop is drawn smooth
+    float3 light = lerp(uFrame.ambientGround.rgb, uFrame.ambientColor.rgb, N.y * 0.5 + 0.5) +
+                   uFrame.lightColor.rgb * saturate(dot(N, -uFrame.lightDir.xyz)) * shadowFactor(i.worldPos, N);
+    float smear = smoothstep(0.35, 0.65, vnoise(i.restPos * 3.1 + 5.0)); // flesh, half covered in it
+    return float4(inkGloss(i, N, 0.0) + body * light * lerp(0.35, 1.0, smear), 1.0);
+}
+
 // One puff of burning gas: coverage and heat. Every puff curls on its own and scrolls upward through its
 // quad, so a stream of them reads as one fire. age 0 (just lit) .. 1 (burnt out).
 float2 fireShape(float2 uv, float seed, float t, float age)
@@ -1025,6 +1185,10 @@ float4 fragmentMain(VsOut i) : SV_Target
     if ((mapFlags & 512u) != 0u) {
         float3 molten = shadeMolten(i, N, normalize(i.normal), orm);
         return float4(lerp(molten, mistColor(i.worldPos, fog), fog), 1.0);
+    }
+    if ((mapFlags & 65536u) != 0u) {
+        float4 sludge = shadeSludge(i, albedo.rgb);
+        return float4(lerp(sludge.rgb, mistColor(i.worldPos, fog), fog * 0.6), sludge.a); // as the ink fall
     }
     if ((mapFlags & 256u) != 0u) {
         float4 ink = shadeInkFall(i, albedo.a);

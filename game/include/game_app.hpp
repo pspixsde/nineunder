@@ -19,6 +19,7 @@
 #include "run_state.hpp"
 #include "settings.hpp"
 #include "skill_tree.hpp"
+#include "sludge_fx.hpp"
 #include "sound_bank.hpp"
 #include "surface.hpp"
 #include "terrain.hpp"
@@ -97,6 +98,7 @@ struct Projectile {
     bool heavy = false;     ///< Pyroclasm: the last shot of a clip; bursts on impact.
     bool heavyFeel = false; ///< Heavy hitstop / camera kick on a hit (ult shots, heavy shots).
     int source = -1;        ///< Enemy shots: enemies_ index of the shooter (Returning Fire).
+    float seed = 0.0f;      ///< Enemy shots: no two ropes of sludge alike.
 };
 
 struct ScorchZone {
@@ -125,12 +127,11 @@ struct ImpactParticle {
     float lifetime = 0.5f;
     float scale = 0.08f;
     bool ink = false;
-    bool black = false; ///< Ink of the Pit's own (an urn's), not an Imp's burning spit.
     bool lava = false;
     bool rock = false; ///< A tumbling chunk of glowing crust.
 };
 
-/// A scorch mark or ink splat left on the surface a shot hit; fades out.
+/// A scorch mark left on the surface a shot hit; fades out. (Splats: SludgeFx.)
 struct ImpactDecal {
     nu::Vec3 position{};
     nu::Vec3 normal{0.0f, 1.0f, 0.0f};
@@ -138,7 +139,6 @@ struct ImpactDecal {
     float spin = 0.0f; ///< Radians about the normal, so marks do not line up.
     float age = 0.0f;
     float lifetime = 7.0f;
-    bool ink = false;
 };
 
 /// A short point-light flash at an impact.
@@ -479,6 +479,8 @@ private:
     /// `source`: enemies_ index of the attacker, or -1 (Returning Fire answers it).
     void hitPlayer(float amount, const nu::Vec3& hitPos, int source = -1);
     void spawnEnemySpit(Enemy& imp);
+    /// It never stops running out of an Imp's mouth, and pours while it heaves.
+    void droolSludge(float dt);
     void spawnDamageNumber(const nu::Vec3& worldPos, float amount);
     // Finisher (game_finisher.cpp)
     /// enemies_ index of the Imp the button would finish now, -1: none.
@@ -599,6 +601,7 @@ private:
     AmbientMotes motes_;
     BodyFire bodyFire_;
     AbilityFx abilityFx_;
+    SludgeFx sludge_;
 
     SoundBank sounds_;
     nu::SoundHandle ambienceLoop_ = 0;

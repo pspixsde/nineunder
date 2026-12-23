@@ -348,6 +348,7 @@ void GameApp::updateProjectiles(float dt) {
                                           kPlayerFootOffset + proj.radius);
             if (t && *t <= std::min(worldT, len)) {
                 hitPlayer(proj.damage, from + dir * *t, proj.source);
+                sludge_.splash(from + dir * *t, -dir, false);
                 proj.lifetime = 0.0f;
                 continue;
             }
@@ -372,6 +373,8 @@ void GameApp::updateProjectiles(float dt) {
             proj.lifetime = 0.0f; // fell out of the world without hitting anything
         } else if (proj.owner == ProjectileOwner::Player) {
             abilityFx_.extendWake(proj.wake, proj.position + proj.muzzle);
+        } else {
+            sludge_.shed(proj.position - dir * std::min(proj.travelled, 1.1f), proj.velocity, dt);
         }
     }
 
@@ -414,8 +417,8 @@ void GameApp::spawnImpact(const nu::Vec3& position, const nu::Vec3& normal, Surf
     }
     const nu::Vec3 n = glm::length(normal) > 1.0e-4f ? glm::normalize(normal) : nu::Vec3{0.0f, 1.0f, 0.0f};
 
-    // Droplets, black-green, from spit or anything landing in ink. (A fireball's burst: AbilityFx.)
-    const int count = fire ? (inkSurface ? 6 : 0) : 12;
+    // Ink thrown up by a shot that lands in it. (A fireball's burst: AbilityFx; the Imps' sludge: SludgeFx.)
+    const int count = inkSurface ? 6 : 0;
     for (int i = 0; i < count && impactParticles_.size() < kMaxParticles; ++i) {
         const nu::Vec3 spread{unit(rng_) * 2.0f - 1.0f, unit(rng_) * 2.0f - 1.0f, unit(rng_) * 2.0f - 1.0f};
         ImpactParticle p;
@@ -428,12 +431,13 @@ void GameApp::spawnImpact(const nu::Vec3& position, const nu::Vec3& normal, Surf
         impactParticles_.push_back(p);
     }
 
-    // Mark: a scorch on whatever the fireball hit (ink swallows it), an ink splat from spit.
-    // Marks are flat discs, so they stay small on walls and columns (which may be curved).
-    if (!(fire && inkSurface)) {
+    // Mark: a scorch on whatever the fireball hit, a splat from an Imp. Ink swallows both.
+    if (!fire) {
+        sludge_.splash(position, n, !inkSurface);
+    } else if (!inkSurface) {
         const nu::Vec3 at = position + n * 0.02f;
         auto same = std::find_if(impactDecals_.begin(), impactDecals_.end(), [&](const ImpactDecal& d) {
-            return d.ink == !fire && glm::dot(d.normal, n) > 0.9f && glm::length(d.position - at) < 0.25f;
+            return glm::dot(d.normal, n) > 0.9f && glm::length(d.position - at) < 0.25f;
         });
         if (same != impactDecals_.end()) {
             same->age = 0.0f; // a second hit on the same spot refreshes the mark instead of stacking
@@ -447,23 +451,23 @@ void GameApp::spawnImpact(const nu::Vec3& position, const nu::Vec3& normal, Surf
             d.normal = n;
             d.radius = base + 0.15f * unit(rng_);
             d.spin = unit(rng_) * 6.2831853f;
-            d.lifetime = fire ? 7.0f : 6.0f;
-            d.ink = !fire;
+            d.lifetime = 7.0f;
             impactDecals_.push_back(d);
         }
     }
 
-    // Flash: hot orange for fire, a dim sick green for spit.
-    if (impactFlashes_.size() >= kMaxFlashes) {
-        impactFlashes_.erase(impactFlashes_.begin());
+    if (fire) {
+        if (impactFlashes_.size() >= kMaxFlashes) {
+            impactFlashes_.erase(impactFlashes_.begin());
+        }
+        ImpactFlash f;
+        f.position = position + n * 0.4f;
+        f.color = {1.0f, 0.5f, 0.15f};
+        f.radius = 6.5f;
+        f.intensity = 7.0f;
+        f.lifetime = 0.16f;
+        impactFlashes_.push_back(f);
     }
-    ImpactFlash f;
-    f.position = position + n * 0.4f;
-    f.color = fire ? nu::Vec3{1.0f, 0.5f, 0.15f} : nu::Vec3{0.35f, 1.0f, 0.3f};
-    f.radius = fire ? 6.5f : 4.0f;
-    f.intensity = fire ? 7.0f : 2.5f;
-    f.lifetime = fire ? 0.16f : 0.14f;
-    impactFlashes_.push_back(f);
 
     // Sound by what was hit; spit always splats, and knocks quietly on hard surfaces.
     Sfx material = Sfx::ImpactStone;
@@ -543,6 +547,7 @@ void GameApp::updateZonesAndBurns(float dt) {
 
 void GameApp::updateVfx(float dt) {
     abilityFx_.update(dt);
+    sludge_.update(dt, terrain_);
     for (TrailParticle& p : trailParticles_) {
         p.age += dt;
         p.position.y += 0.35f * dt;

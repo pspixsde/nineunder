@@ -289,50 +289,13 @@ void GameApp::drawImpacts(nu::RenderScene& scene) {
     const SpriteView sprites(camera(), envArt_.sprite());
     for (const ImpactDecal& d : impactDecals_) {
         const float t = d.age / d.lifetime;
-        if (!d.ink) { // burnt into the stone itself
-            nu::BurnMark burn;
-            burn.from = burn.to = d.position;
-            burn.halfWidth = d.radius;
-            burn.seed = d.spin * 6.0f;
-            burn.heat = nu::Vec2{std::pow(std::max(0.0f, 1.0f - d.age / (0.45f * d.lifetime)), 1.5f)};
-            burn.charring = nu::Vec2{std::min(1.0f, 2.2f * (1.0f - t))};
-            scene.burns.push_back(burn);
-            continue;
-        }
-        const float fade = 1.0f - std::clamp((t - 0.6f) / 0.4f, 0.0f, 1.0f);
-        const float glow = std::pow(std::max(0.0f, 1.0f - d.age / (d.ink ? 0.5f : 0.9f)), 2.0f);
-        const nu::Vec3 n = d.normal;
-        const nu::Vec3 ref = std::abs(n.y) < 0.9f ? nu::Vec3{0.0f, 1.0f, 0.0f} : nu::Vec3{1.0f, 0.0f, 0.0f};
-        nu::Vec3 tx = glm::normalize(glm::cross(ref, n));
-        nu::Vec3 tz = glm::cross(tx, n);
-        const float c = std::cos(d.spin);
-        const float sn = std::sin(d.spin);
-        const nu::Vec3 rx = tx * c + tz * sn;
-        const nu::Vec3 rz = glm::cross(rx, n);
-        const float size = d.radius * 2.0f;
-        nu::Mat4 basis{1.0f};
-        basis[0] = nu::Vec4{rx * size, 0.0f};
-        basis[1] = nu::Vec4{n * 0.02f, 0.0f};
-        basis[2] = nu::Vec4{rz * size * 0.8f, 0.0f};
-        basis[3] = nu::Vec4{d.position, 1.0f};
-        nu::DrawItem mark;
-        mark.mesh = &cylinderMesh_;
-        mark.transform = basis;
-        mark.material.baseColor = {0.03f, 0.07f, 0.04f, 0.85f * fade};
-        mark.material.emissive = {0.08f * glow, 0.45f * glow, 0.1f * glow, 1.0f};
-        mark.material.roughness = 0.15f; // wet
-        mark.blend = nu::BlendMode::Alpha;
-        mark.castShadow = false;
-        // A wider, fainter halo just behind the core softens the edge of the disc.
-        nu::DrawItem halo = mark;
-        halo.transform[0] *= 1.6f;
-        halo.transform[2] *= 1.6f;
-        halo.transform[3] = nu::Vec4{d.position - n * 0.006f, 1.0f};
-        halo.material.baseColor.a *= 0.35f;
-        halo.material.emissive = {mark.material.emissive.x * 0.3f, mark.material.emissive.y * 0.3f,
-                                  mark.material.emissive.z * 0.3f, 1.0f};
-        scene.draws.push_back(halo);
-        scene.draws.push_back(mark);
+        nu::BurnMark burn; // burnt into the stone itself
+        burn.from = burn.to = d.position;
+        burn.halfWidth = d.radius;
+        burn.seed = d.spin * 6.0f;
+        burn.heat = nu::Vec2{std::pow(std::max(0.0f, 1.0f - d.age / (0.45f * d.lifetime)), 1.5f)};
+        burn.charring = nu::Vec2{std::min(1.0f, 2.2f * (1.0f - t))};
+        scene.burns.push_back(burn);
     }
 
     for (const ImpactParticle& p : impactParticles_) {
@@ -361,33 +324,21 @@ void GameApp::drawImpacts(nu::RenderScene& scene) {
             }
             continue;
         }
-        if (p.black) { // a gobbet of ink, drawn out along its flight
-            const float speed = glm::length(p.velocity);
-            const nu::Vec3 along = speed > 0.1f ? p.velocity / speed : nu::Vec3{0.0f, 1.0f, 0.0f};
-            const nu::Vec3 hinge = glm::cross(nu::Vec3{0.0f, 1.0f, 0.0f}, along);
-            const nu::Quat turn = glm::length(hinge) > 1.0e-3f
-                                      ? glm::angleAxis(std::acos(std::clamp(along.y, -1.0f, 1.0f)), glm::normalize(hinge))
-                                      : nu::Quat{1.0f, 0.0f, 0.0f, 0.0f};
-            nu::DrawItem drop;
-            drop.mesh = &basaltMesh_;
-            drop.transform = glm::translate(nu::Mat4{1.0f}, p.position - p.velocity * renderBack_) *
-                             glm::mat4_cast(turn) *
-                             glm::scale(nu::Mat4{1.0f}, nu::Vec3{1.0f, 1.0f + 0.3f * speed, 1.0f} * (p.scale * std::min(1.0f, (1.0f - t) * 3.0f)));
-            drop.material.baseColor = {0.010f, 0.009f, 0.014f, 1.0f};
-            drop.material.roughness = 0.08f;
-            scene.draws.push_back(drop);
-            continue;
-        }
-        nu::DrawItem bit;
-        bit.mesh = &projectileMesh_;
-        bit.transform = glm::translate(nu::Mat4{1.0f}, p.position - p.velocity * renderBack_) *
-                        glm::scale(nu::Mat4{1.0f}, nu::Vec3{p.scale * (1.0f - t * 0.6f)});
-        bit.material.baseColor = {0.04f, 0.1f, 0.05f, 1.0f - t * t};
-        bit.material.emissive = {0.05f, 0.35f * (1.0f - t), 0.08f, 1.0f};
-        bit.material.roughness = 0.2f;
-        bit.blend = nu::BlendMode::Alpha;
-        bit.castShadow = false;
-        scene.draws.push_back(bit);
+        // A gobbet of ink, drawn out along its flight.
+        const float speed = glm::length(p.velocity);
+        const nu::Vec3 along = speed > 0.1f ? p.velocity / speed : nu::Vec3{0.0f, 1.0f, 0.0f};
+        const nu::Vec3 hinge = glm::cross(nu::Vec3{0.0f, 1.0f, 0.0f}, along);
+        const nu::Quat turn = glm::length(hinge) > 1.0e-3f
+                                  ? glm::angleAxis(std::acos(std::clamp(along.y, -1.0f, 1.0f)), glm::normalize(hinge))
+                                  : nu::Quat{1.0f, 0.0f, 0.0f, 0.0f};
+        nu::DrawItem drop;
+        drop.mesh = &basaltMesh_;
+        drop.transform = glm::translate(nu::Mat4{1.0f}, p.position - p.velocity * renderBack_) *
+                         glm::mat4_cast(turn) *
+                         glm::scale(nu::Mat4{1.0f}, nu::Vec3{1.0f, 1.0f + 0.3f * speed, 1.0f} * (p.scale * std::min(1.0f, (1.0f - t) * 3.0f)));
+        drop.material.baseColor = {0.010f, 0.009f, 0.014f, 1.0f};
+        drop.material.roughness = 0.08f;
+        scene.draws.push_back(drop);
     }
 
     std::vector<nu::PointLight> flashes;
@@ -771,17 +722,13 @@ void GameApp::onRender(float alpha) {
             const nu::Vec3 dir = proj.velocity / std::max(glm::length(proj.velocity), 1.0e-3f);
             if (ours) {
                 abilityFx_.appendShot(sprites, at, dir, shotPower(proj), proj.wake, scene.time, scene.draws);
-            } else { // the enemies' burning ink
-                constexpr float kSize = 0.5f;
-                appendStreak(sprites, at - dir * (kSize * 0.9f), dir * (kSize * 1.5f), kSize * 1.5f, {0.25f, 1.6f, 0.25f}, scene.draws);
-                appendStreak(sprites, at, dir * (kSize * 0.35f), kSize * 0.8f, {1.0f, 5.0f, 0.8f}, scene.draws);
+            } else {
+                sludge_.appendShot(at, proj.velocity, proj.travelled, proj.seed, scene.draws);
             }
             if (proj.heavy) {
                 scene.pointLights.push_back({at, 10.0f, {1.0f, 0.6f, 0.2f}, 9.0f});
             } else if (ours) {
                 scene.pointLights.push_back({at, 7.0f, {1.0f, 0.5f, 0.15f}, 5.0f});
-            } else {
-                scene.pointLights.push_back({at, 5.0f, {0.35f, 1.0f, 0.3f}, 3.0f});
             }
         }
 
@@ -793,6 +740,7 @@ void GameApp::onRender(float alpha) {
         }
 
         drawLavaWaves(scene);
+        sludge_.appendDraws(renderBack_, scene.draws);
         abilityFx_.appendDraws(sprites, renderBack_, scene.draws);
         abilityFx_.appendBurns(scene.burns);
         abilityFx_.appendLights(scene.pointLights);

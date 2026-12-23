@@ -158,8 +158,21 @@ void GameApp::spawnEnemySpit(Enemy& enemy) {
     spit.gravity = arch.projectileGravity;
     spit.owner = ProjectileOwner::Enemy;
     spit.source = static_cast<int>(&enemy - enemies_.data()); // Returning Fire throws it back
+    spit.seed = std::uniform_real_distribution<float>(0.0f, 40.0f)(rng_);
     projectiles_.push_back(spit);
+    sludge_.retch(start, glm::normalize(arc.velocity));
     sounds_.playAt(arch.attackSfx, start);
+}
+
+void GameApp::droolSludge(float dt) {
+    for (size_t i = 0; i < enemies_.size(); ++i) {
+        const Enemy& e = enemies_[i];
+        if (!e.alive || e.riseTimer > 0.0f || archetype(e).attack != EnemyAttack::RangedSpit) {
+            continue;
+        }
+        const float heave = e.windingUp ? 1.0f - e.windupTimer / std::max(archetype(e).windupDuration, 0.001f) : 0.0f;
+        sludge_.drool(enemyAnim_.mouth(i), nu::Vec3{std::sin(e.yaw), 0.0f, std::cos(e.yaw)}, heave, dt);
+    }
 }
 
 } // namespace nine

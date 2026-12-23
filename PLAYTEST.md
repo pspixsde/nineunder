@@ -152,6 +152,14 @@ None open. Answered 2026-12-14:
 
 ## Session log
 
+### 2026-12-23 — Everything on one branch (toward `v0.16.0`, not released)
+
+- `phase/v0.16.0`, `fix/scoriath-abilities`, `fix/imp-finisher` and `chore/lore` are merged into `main`. The entries below still apply.
+- **New where they met:** no finisher while the ultimate is cast. During one his ultimate's flames burn lower, and fire fades
+  close to the camera; before that it filled the screen.
+- **Checked by the agent:** `dev` and `release` build, all tests, `check.py` on all 19 clips, scripted finishers during the ultimate and its cast.
+- **Not yet checked by hand:** a full run with all of it together.
+
 ### 2026-12-23 — Scoriath's fire: main attack, slide, ultimate (toward `v0.16.0`, not released)
 
 - **Your notes:** the shots looked like discs of flame, the slide's scorch looked cheap, and the ultimate lacked

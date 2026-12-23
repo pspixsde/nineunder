@@ -54,7 +54,8 @@ void GameApp::updatePlayerAnimation(float dt) {
     const float waveBefore = playerAnim_.actionPhase(PlayerAction::LavaWave);
     playerAnim_.update(dt, playerAnimInput());
     const float ground = playerAnim_.modelTransform()[3].y;
-    bodyFire_.update(dt, playerAnim_, screen_ == AppScreen::Death ? 0.0f : emberScale(), ground, screen_ == AppScreen::Death ? 0.0f : fury_);
+    bodyFire_.update(dt, playerAnim_, screen_ == AppScreen::Death ? 0.0f : emberScale(), ground,
+                     screen_ == AppScreen::Death ? 0.0f : fury_ * (player_.finisher.active() ? 0.35f : 1.0f)); // let the blow be seen
     if (player_.reloading && crossedReloadImpact(before, playerAnim_.actionPhase(PlayerAction::Reload))) {
         const auto palms = playerAnim_.palms();
         if (playerAnim_.reloadsOnGround()) {

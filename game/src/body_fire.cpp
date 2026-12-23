@@ -227,7 +227,11 @@ void BodyFire::appendDraws(const SpriteView& view, float alpha, std::vector<nu::
         const nu::Vec3 at = p.position - p.velocity * back;
         const float size = p.size * (0.55f + 0.75f * std::sqrt(age)); // it spreads as it burns out
         const float height = size * p.stretch * 1.7f;
-        const float fade = std::min(age * 7.0f, 1.0f);
+        const float lens = glm::smoothstep(1.4f, 3.4f, glm::length(at - view.eye())); // the finisher's camera comes close
+        if (lens < 0.02f) {
+            continue;
+        }
+        const float fade = lens * std::min(age * 7.0f, 1.0f);
         appendFire(view, at, p.axis, size * 1.5f, height, 1.0f, 0.80f * fade, age, p.seed, out);
     }
     for (const Ember& e : embers_) {

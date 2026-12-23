@@ -22,16 +22,22 @@ Reference briefs and the original prompts behind earlier designs. For current mo
 
 ---
 
+## Pending
+
+No open briefs.
+
 ## Generated & used
+
+The Brute and Warden reference images stay on the owner’s PC.
 
 | Image | Used for | Model |
 |-------|----------|-------|
-| `references/character 1 ref image.png` | Scoriath, v0.7.0 model: basalt plates, ram horns, magma cracks | Historical model |
-| `references/arena 1 reference image.jpeg` | Arena I mood and layout: blue-grey dawn, mist, ruined courtyard | `game/src/arena_greybox.cpp`, `arena_dressing.cpp` |
-| `references/scoriath_SECOND_REFERENCE.jpeg` | Scoriath, v0.13.0 redesign (#10): top-heavy rock body, lava seams, forearm shards | Historical model |
-| `references/latest_reference_scoriath.jpeg` | Scoriath, rebuilt after v0.15.0: rock plates over a molten core. `references/ref_video_rough.mp4` (only on the owner's PC, not in git) is the reference for how he moves | `assets/source/character/chr_scoriath/molten/` |
-| `references/imp.jpeg` | Imp, original and rebuilt | `assets/models/character/chr_imp.glb` |
-| `references/hellhound.jpeg` | Hellhound, original and rebuilt | `assets/models/character/chr_hellhound.glb` |
+| `references/archive/character 1 ref image.png` | Scoriath, v0.7.0 model: basalt plates, ram horns, magma cracks | Historical model |
+| `references/archive/arena 1 reference image.jpeg` | Arena I mood and layout: blue-grey dawn, mist, ruined courtyard | `game/src/arena_greybox.cpp`, `arena_dressing.cpp` |
+| `references/archive/scoriath_SECOND_REFERENCE.jpeg` | Scoriath, v0.13.0 redesign (#10): top-heavy rock body, lava seams, forearm shards | Historical model |
+| `references/archive/latest_reference_scoriath.jpeg` | Scoriath, rebuilt after v0.15.0: rock plates over a molten core. `references/archive/ref_video_rough.mp4` (only on the owner's PC, not in git) is the reference for how he moves | `assets/source/character/chr_scoriath/molten/` |
+| `references/archive/imp.jpeg` | Imp, original and rebuilt | `assets/models/character/chr_imp.glb` |
+| `references/archive/hellhound.jpeg` | Hellhound, original and rebuilt | `assets/models/character/chr_hellhound.glb` |
 | `references/brute-modelling-sheet-simple.jpeg` (shape), `-detailed.jpeg` (detail), `references/realistic-detailed-brute.jpeg` (mood, coffin) | Scavenger Brute | `assets/models/character/chr_brute.glb` |
 | `references/warden-sheet-no-weapon-or-lantern.jpeg`, `references/realistic-detailed-warden.jpeg` | Unbound Warden and his twin: shape from the sheet; axe, lantern and mood from the painting | `assets/models/character/chr_warden.glb`, `chr_warden_twin.glb` |
 
@@ -74,11 +80,11 @@ Reference briefs and the original prompts behind earlier designs. For current mo
 - One braced right arm and two distinct left arms. Check the sides stay consistent from front to back.
 - The coffin club has a grip that fits the right hand and a clear outline for separate modelling.
 
-### Scoriath — redesign (PLAYTEST #10) → `references/scoriath_SECOND_REFERENCE.jpeg`, phase `v0.13.0`
+### Scoriath — redesign (PLAYTEST #10) → `references/archive/scoriath_SECOND_REFERENCE.jpeg`, phase `v0.13.0`
 
 **Why:** the current model reads as "an athlete in a demon costume". It is too lean and
 too human, the plates sit on the skin like armour, and it moves lightly. The original
-reference (`references/character 1 ref image.png`) has the right idea: rock first, body
+reference (`references/archive/character 1 ref image.png`) has the right idea: rock first, body
 second. The redesign pushes it further toward mass and geology.
 
 **Prompt**
@@ -103,7 +109,7 @@ second. The redesign pushes it further toward mass and geology.
 **Avoid:** human abs or a six-pack, a slim waist, a cape or armour straps, weapons, a
 dynamic pose, smoke covering the legs.
 
-### Imp → `references/imp.jpeg`, phase `v0.15.0`
+### Imp → `references/archive/imp.jpeg`, phase `v0.15.0`
 
 **Lore:** `LORE.md` → Imp. Once mortal souls, tortured for eons until nothing human is left.
 Mindless bottom-feeders whose insides have dissolved into black sludge, which they vomit
@@ -129,7 +135,7 @@ at anyone who passes. Scale: ~1.8 m, a former human, shorter than Scoriath (2.3 
 **Avoid:** wings, a tail with a spade tip, red cartoon-devil skin, clothing, weapons, cute
 proportions.
 
-### Hellhound (PLAYTEST #7) → `references/hellhound.jpeg`, phase `v0.15.0`
+### Hellhound (PLAYTEST #7) → `references/archive/hellhound.jpeg`, phase `v0.15.0`
 
 **Gameplay:** a fast melee hunter with a longer aggro range than the Imp. It lunges after
 a readable wind-up. Scale: shoulder height ~1.1 m, body length ~2 m, so it is a threat

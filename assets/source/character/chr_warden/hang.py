@@ -282,5 +282,3 @@ def hang(R, P, loop=False, wind=(0, 0, 0)):
         side = side / np.maximum(np.linalg.norm(side, axis=-1, keepdims=True), 1e-6)
         R[:, i] = arc(d0, unit(d0 * np.cos(to) + side * np.sin(to))) @ Rp
     return R, P
-
-

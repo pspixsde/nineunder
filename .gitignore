@@ -63,7 +63,13 @@ __pycache__/
 *.blend2
 
 # Reference videos: downloaded clips, kept on this PC only (the repo is public)
-/references/*.mp4
+/references/**/*.mp4
+
+# Local Brute and Warden modelling references
+/references/**/brute-modelling-sheet-*.jpeg
+/references/**/realistic-detailed-brute.jpeg
+/references/**/realistic-detailed-warden.jpeg
+/references/**/warden-sheet-no-weapon-or-lantern.jpeg
 
 # Never commit MCP secrets / local Cursor MCP overrides
 .cursor/mcp.json

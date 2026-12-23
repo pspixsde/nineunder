@@ -37,7 +37,7 @@ uv pip install --python build/charenv/Scripts/python.exe numpy==2.5.5 scipy==1.1
 
 ### Scoriath (`chr_scoriath`) — rock over a molten core
 
-After `references/latest_reference_scoriath.jpeg`; he moves after `references/ref_video_rough.mp4`
+After `references/archive/latest_reference_scoriath.jpeg`; he moves after `references/archive/ref_video_rough.mp4`
 (only on the owner's PC, not in git).
 2.3 m in his hunch, 110k tris, 118 joints (53 of them cloth and hip plates), 19 embedded clips plus a separate walk at 60 fps, 2048 textures. Everything is in
 `assets/source/character/chr_scoriath/molten/`. Run the scripts in this order.
@@ -108,7 +108,7 @@ and shadow passes see only geometry. Judge it in the game: `preview.py` shows it
 ### Imp (`chr_imp`)
 
 1.80 m tall, starved, flayed and stooped: 46,720 triangles, 2048 maps, 41 joints. The body is a sculpt generated from
-`references/imp.jpeg`, cleaned, rigged, painted and animated by the scripts in `assets/source/character/chr_imp/`.
+`references/archive/imp.jpeg`, cleaned, rigged, painted and animated by the scripts in `assets/source/character/chr_imp/`.
 The reference is grey; the owner wants it paler and greyer than raw muscle, but still warm against the paving. The paint in
 `bake.py` overrides the reference: `ASHEN` there says how far the life has gone out of the skin (0 red-brown, 1 ashen).
 

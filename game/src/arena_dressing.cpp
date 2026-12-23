@@ -1,4 +1,4 @@
-// Arena I set dressing after the reference (references/arena 1 reference image.jpeg): broken
+// Arena I set dressing after the reference (references/archive/arena 1 reference image.jpeg): broken
 // flagstones and puddles, a stony bank sinking into Inkin, mooring posts, and ground and ruins
 // that run on into the mist so the arena never reads as a floating island.
 // Authored in v1 units like arena_greybox.cpp (scaled with the rest of the arena).

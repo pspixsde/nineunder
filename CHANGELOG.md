@@ -26,11 +26,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Fixed
 
 - **The ink fall lands.** It no longer runs through the floor. It pours over a rock lip between cliffs and strikes
-  Inkin behind three broken steps, with froth, spray and black drops where it hits.
+  Inkin behind three broken steps, with churning ink, spray and black drops where it hits.
 - **The gate has somewhere to go.** It drops into a stone slot with iron lips and guide rails, and kicks up dust. It
   stays solid until it is down: you could walk through the bars while it sank.
 - **Grass grows out of earth.** Tufts stand in low patches of soil where a flagstone is missing. They no longer
   poke through slabs, columns or walls.
+- **No more pictures hanging in the air behind the wall.** The sunny vale is now only seen through the wall's
+  windows, with depth behind the bars. From outside there is nothing but the back of the wall. The wall itself
+  no longer vanishes when you look at it from behind.
 - **Shots hit what you see.** Fireballs and spit now stop on the stone, wood and iron as they are drawn, not on
   rough boxes around them. They used to fly through the beam on top of the arch, the sides of ramps, the wall
   above the gate, and nearly everything outside the arena: boulders, mooring posts, the pier, the distant ruins,
@@ -70,7 +73,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   ground round him breaks up. While it lasts he boils: melt runs over his plates, flames break out all over him and
   his footprints burn. The eruption itself does no damage. It comes 0.5 s after the key, he stands rooted for 1.15 s
   and cannot be hurt meanwhile; a dash breaks him free. The 10 s now count from the eruption.
-
+- **The ink fall is ink.** One heavy black sheet that sags, tears and folds, instead of straight pale lines. It
+  roars louder the closer you come, the light and colour drain out of the air around it, and ink creeps toward you
+  over the last slabs in thin veins.
+- **The gate wall is a ruin, not a backdrop.** Whole stretches have fallen in, and you see and shoot through the
+  gaps. The ledge along the top runs only where the wall still stands, and the rubble lies at its foot. A course of
+  bones and skulls runs through the masonry. It is built on both sides, with heavy piers between the bays.
+- **The vale was never there.** Walk out through the open gate, and the green view and its light in the windows
+  come apart behind you.
 - **Lava Wave (Q) tears the ground open.** Scoriath rears up, drives both claws into the ground and rips it apart
   with a roar. The wave is a wall of molten rock with fire on it; slabs of ground heave up along its path, chunks
   fly, and the path glows for about 3 s. The camera shakes and the sound is deeper and longer. Shaking never moves
@@ -89,6 +99,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **His fire burns like fire.** Flames are sheets of burning gas that come off his rock, lie back in the wind when
   he runs, tear apart and go out. Embers are fine sparks that swirl, flicker and cool from yellow to dull red. The
   dash and his fireballs trail the same flames instead of round dots, and impacts throw thin sparks.
+- **Pyroclasm's last shot explodes.** It bursts into a ball of fire where it lands. Before, there was only a
+  flash and a few thin embers. Damage and radius are unchanged.
 - **Scoriath's head is solid.** A closed dragon skull with clean ram horns; the floating bits and hanging strings
   are gone.
 - **Much faster, same picture.** The game draws only what is in view, shades only what is visible, keeps the

@@ -85,12 +85,12 @@ for _s in "fb":
             _HANG.append((f"cloth_{_s}{_c}_{_r}", "pelvis" if _r == 0 else f"cloth_{_s}{_c}_{_r - 1}",
                           tuple(on_tabard(_s, -1 + 2 * _c / (COLS - 1), _r / ROWS))))
 # loose chain ends: name -> the points of the line they hang along
-LOOSE = {"chain_f": [(-.170, 1.355 - .125 * k, .455 - .004 * k) for k in range(5)],
-         "chain_h": [(.500, 1.42, .16), (.560, 1.30, .13), (.590, 1.17, .10), (.600, 1.04, .09), (.600, .92, .09)]}
+LOOSE = {"chain_f": [(-.164, 1.450 - .133 * k, .478 - .006 * k) for k in range(5)],
+         "chain_h": [(.512, 1.500, .10), (.590, 1.375, .06), (.622, 1.250, .02), (.632, 1.125, -.01), (.634, 1.000, -.03)]}
 for _n, _pts in LOOSE.items():
     for _k, _p in enumerate(_pts[:-1]):
         _HANG.append((f"{_n}_{_k}", f"{_n}_{_k - 1}" if _k else "pelvis", _p))
-KEY_RINGS = {"kr0": (.165, 1.335, .505), "kr1": (.255, 1.350, .475), "kr2": (.330, 1.365, .430), "krb": (-.170, 1.360, -.470)}
+KEY_RINGS = {"kr0": (.165, 1.378, .500), "kr1": (.255, 1.396, .478), "kr2": (.338, 1.424, .432), "krb": (.215, 1.440, -.440)}
 for _n, _p in KEY_RINGS.items():
     _HANG += [(_n, "pelvis", _p), (_n + "_keys", _n, (_p[0], _p[1] - gear.KEY_RING_R, _p[2]))]
 

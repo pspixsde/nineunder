@@ -1,6 +1,8 @@
 """The torn tabard and the skirt of mail. Rips and holes are cut into the mesh: the depth and shadow passes see
 only geometry. Shapes read off references/warden-sheet-no-weapon-or-lantern.jpeg."""
 import numpy as np
+from scipy.sparse import csr_matrix
+from scipy.sparse.csgraph import connected_components
 
 import mesh as m
 import rig
@@ -44,7 +46,10 @@ def _cut(P, I, d):
             out_I += [[k[0], k[1], a], [k[0], a, b]]
         else:
             out_I.append([k[0], edge(k[0], k[1]), edge(k[0], k[2])])
-    return m.tidy(np.concatenate(out_P), np.array(out_I))
+    P, I = np.concatenate(out_P), np.array(out_I)
+    g = csr_matrix((np.ones(2 * len(I)), (I[:, :2].ravel(), I[:, 1:].ravel())), shape=(len(P), len(P)))
+    part = connected_components(g, directed=False)[1][I[:, 0]]           # crumbs that hang on nothing
+    return m.tidy(P, I[part == np.bincount(part).argmax()])
 
 
 def _lattice(u, v):
@@ -93,7 +98,7 @@ def tabard(sheet):
     else:
         hem, holes = np.array(_HEM_B), _HOLES_B
     lo, hi = hem[0, 0], hem[-1, 0]
-    uv, I = _lattice(np.linspace(lo, hi, 43), np.linspace(-.06, hem[:, 1].max() + .01, 57))
+    uv, I = _lattice(np.linspace(lo, hi, 33), np.linspace(-.06, hem[:, 1].max() + .01, 43))
     rng = np.random.default_rng(3)
     fray = np.interp(uv[:, 0], np.linspace(lo, hi, 90), rng.normal(0, .012, 90))
     d = np.minimum(np.interp(uv[:, 0], hem[:, 0], hem[:, 1]) + fray - uv[:, 1], _slits(uv, holes, half, length))
@@ -128,14 +133,15 @@ MAIL_TILE = .105                # metres one repeat of the ring texture covers
 def around(a, y):
     """The outside of his hips at an angle (0 = front, + to his left) and a height."""
     k = np.clip((1.50 - y) / .55, 0, 1.2)
-    rx, rz = .425 + .035 * k, .335 + .045 * k
-    return np.stack([np.sin(a) * rx, y, np.cos(a) * rz - .015], -1)
+    rx, rz = .445 + .105 * k, .345 + .010 * k
+    r = (np.abs(np.sin(a) / rx) ** 2.7 + np.abs(np.cos(a) / rz) ** 2.7) ** (-1 / 2.7)
+    return np.stack([np.sin(a) * r, y, np.cos(a) * r - .005], -1)
 
 
 def skirt():
     """The mail that hangs from his belt, down to the thighs, its hem gone in points."""
-    a = np.linspace(-np.pi, np.pi, 97)
-    v = np.linspace(0, 1, 15)
+    a = np.linspace(-np.pi, np.pi, 81)
+    v = np.linspace(0, 1, 11)
     uv, I = _lattice(a, v)
     ang, t = uv[:, 0], uv[:, 1]
     hem = np.interp(ang, np.linspace(-np.pi, np.pi, 34), 1.0 - .22 * (np.arange(34) % 2) - np.random.default_rng(5).uniform(0, .16, 34) * 1.0)

@@ -144,7 +144,7 @@ def spike(length, radius, n=8, bend=0.0):
 
 def rivet(radius, n=8, height=.55):
     h = radius * height
-    return outward(*lathe([(radius, -h), (radius, 0), (radius * .78, h * .72), (radius * .34, h), (0, h * 1.03)], n))
+    return outward(*lathe([(radius, -h * .6), (radius * .90, h * .50), (radius * .48, h * .95), (0, h * 1.05)], n))
 
 
 def link(length, width, wire, n=7, m=5):
@@ -227,3 +227,23 @@ def forged(outline, holes, thick, slope, cell, triangles, edge=.0008):
         if len(F) > triangles * 1.1:
             V, F = fast_simplification.simplify(V.astype("f4"), F.astype("i4"), max(0, 1 - triangles / len(F)), agg=agg)
     return outward(V.astype(float), F.astype(int))
+
+
+def corner_normals(P, I, crease=36.0):
+    """(T,3,3): a normal for every corner of every triangle, smooth except over edges sharper than the crease."""
+    from scipy.sparse import csr_matrix
+    _, w = np.unique(np.round(P / 2e-5).astype(np.int64), axis=0, return_inverse=True)
+    w = w.reshape(-1)
+    f = np.cross(P[I[:, 1]] - P[I[:, 0]], P[I[:, 2]] - P[I[:, 0]])
+    fn = unit(f)
+    T = len(I)
+    c = np.arange(3 * T)
+    v = w[I].reshape(-1)
+    inc = csr_matrix((np.ones(3 * T), (v, c // 3)), shape=(v.max() + 1, T))
+    fan = csr_matrix((np.ones(3 * T), (c, v)), shape=(3 * T, v.max() + 1)) @ inc
+    fan = fan.tocoo()
+    ok = (fn[fan.row // 3] * fn[fan.col]).sum(1) > np.cos(np.radians(crease))
+    out = np.zeros((3 * T, 3))
+    for k in range(3):
+        out[:, k] = np.bincount(fan.row[ok], f[fan.col[ok], k], 3 * T)
+    return unit(out).reshape(T, 3, 3)

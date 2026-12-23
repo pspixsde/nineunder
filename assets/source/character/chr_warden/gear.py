@@ -5,8 +5,8 @@ import numpy as np
 
 import mesh as m
 
-STEEL, IRON, LEATHER, CLOTH, MAIL, FLESH, TEETH, GLASS, KEY, BLADE, DARK, EYE = range(12)
-MATERIALS = ("steel", "iron", "leather", "cloth", "mail", "flesh", "teeth", "glass", "key", "blade", "dark", "eye")
+STEEL, IRON, LEATHER, CLOTH, MAIL, FLESH, TEETH, GLASS, KEY, BLADE, DARK, EYE, RIVET = range(13)
+MATERIALS = ("steel", "iron", "leather", "cloth", "mail", "flesh", "teeth", "glass", "key", "blade", "dark", "eye", "rivet")
 
 # ---- the axe -------------------------------------------------------------------------------------
 # Outlines read off the painting in its own pixels, then turned so that the haft runs along +y (tip up)

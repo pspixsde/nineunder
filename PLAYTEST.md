@@ -158,16 +158,22 @@ None open. Answered 2026-12-14:
   `BALANCE.md`, *Finisher*. The two clips: `docs/CHARACTERS.md`. Sounds: `docs/AUDIO.md`.
 - **Checked by the agent:**
   - All 90 tests pass, and so does `check.py` on all 19 of Scoriath's clips.
-  - Scripted finishers from 0.4 to 2.6 m: on flat ground, up and down a ramp, on the pool's stairs, against a terrace wall,
-    with a barrier up, during the ultimate, two in a row, and a whole wave. Dying before and after the blow. None from below a terrace edge.
-  - A right click sent to the game window starts it. Vulkan validation is quiet. The finisher costs no frame time that can be measured.
+  - Scripted finishers from 0.4 to 3.5 m: on flat ground, up and down a ramp, on the pool's stairs, against a terrace wall,
+    with a barrier up, during the ultimate, two in a row, and a whole wave. Dying before and after the blow. None down over a terrace edge.
+    A click during Q's brace waits for it to end; an Imp with a fireball already on
+    its way to it still dies once, at the blow.
+  - A right click sent to the game window starts it. Vulkan validation is quiet.
+  - Dev build, median GPU time of the transparent draws: 0.20 ms without a finisher, 0.24 ms with one.
 - **Not yet checked by hand**
   - The feel in a real fight: whether 30 % HP, 3.6 m, 1.8 s and 15 % are the right trade when others shoot at him.
   - The four new sounds. They were measured, not heard.
   - Whether the camera's swing to his side is welcome or gets in the way when he is surrounded.
+  - Finishing an Imp that is burning.
+  - Finishing while several Imps and a Hellhound attack at once.
   - The button's label when it is bound to a key instead of the mouse.
 - **When this meets `fix/scoriath-abilities`:** rebuild `chr_scoriath.glb` with `molten/export.py`, then run `chr_imp/finished.py`; do not
-  pick a side. `player_animator.hpp`, `game_player.cpp` and `game_render.cpp` also conflict. `finisherTarget()` must then
+  pick a side. `player_animator.hpp`, `game_app.cpp`, `game_player.cpp`, `game_render.cpp` and this log also conflict; on the
+  death screen keep both updates (enemies here, `updateVfx` there). `finisherTarget()` must then
   return none while `ultCasting()`.
 - **Seen, not changed:** `hellhound_sounds_mix.py`, `lava_wave_mix.py` and `level_up_mix.py` give ffmpeg's `bandpass` a width without
   `t=h`, so it reads it as a Q factor and rings. The Hellhound's growl is mostly a 250 Hz and a 640 Hz tone because of it.

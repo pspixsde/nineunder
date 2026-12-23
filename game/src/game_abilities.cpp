@@ -574,7 +574,7 @@ void GameApp::runDevAbilityPlan(float dt) {
         } else if (it->ability == "fire") {
             tryFireProjectile();
         } else if (it->ability == "finish") {
-            tryFinisher();
+            player_.finisherPress = kFinisherPress;
         } else if (it->ability.starts_with("imp")) { // imp2.6: a badly hurt Imp that far in front of him
             const float distance = std::strtof(it->ability.c_str() + 3, nullptr);
             const auto imp = std::find_if(enemies_.begin(), enemies_.end(), [](const Enemy& e) {
@@ -694,6 +694,10 @@ void GameApp::updateCombat(float dt) {
         return;
     }
     if (consumeActionPressed(Action::Finisher)) {
+        player_.finisherPress = kFinisherPress;
+    }
+    if (player_.finisherPress > 0.0f && player_.windups.empty() && player_.braceTimer <= 0.0f) {
+        player_.finisherPress -= dt;
         tryFinisher();
         if (player_.finisher.active()) {
             return;

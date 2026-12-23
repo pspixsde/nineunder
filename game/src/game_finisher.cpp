@@ -42,7 +42,7 @@ float yawOf(const nu::Vec3& dir) {
 
 int GameApp::finisherTarget() {
     if (screen_ != AppScreen::Playing || freeCameraMode_ || player_.finisher.active() || dashActive() ||
-        !player_.windups.empty() || player_.braceTimer > 0.0f || !character().onGround()) {
+        !character().onGround()) {
         return -1;
     }
     const nu::Vec3 feet = character().position() - nu::Vec3{0.0f, kPlayerFootOffset, 0.0f};
@@ -98,6 +98,7 @@ void GameApp::tryFinisher() {
     }
     finisherViewDir_ = f.dir;
     player_.finisher = f;
+    player_.finisherPress = 0.0f;
 
     e.finisherTime = 0.0f;
     e.aggroed = true;
@@ -138,6 +139,7 @@ void GameApp::abortFinisher(const char* why) {
     if (!f.active()) {
         return;
     }
+    drainEmbers_.clear();
     NU_GAME_INFO("Finisher ended early ({}) at {:.2f} s", why, f.time);
     Enemy& e = enemies_[static_cast<size_t>(f.target)];
     if (f.time < kFinisherLetGo) {

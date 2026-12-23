@@ -130,6 +130,7 @@ own art kit (unreleased), and lava and fire have real materials.
   Imp spit leaves the animated jaw. Missing models fall back to the old capsule / box draws.
 - `RunState` (`run_state.hpp`): HP, level, XP, Nox, Pure Nox, owned skill ids, wave — reset
   on a new run or retry.
+- Finisher (`game_finisher.cpp`, right mouse): kills a weak Imp up close and gives HP back; not yet played by the owner.
 - Kit (`game_abilities.cpp`, geometry in `kit_math.hpp`): fire (LMB); **Q lava wave** winds up for 0.15 s. Two
   flows erupt under his hands and join into a crest that rolls 9 m over the terrain (`groundReach`: climbs steps and
   ramps, stops at walls and the shore), hits each enemy on its level once, knocks it back and

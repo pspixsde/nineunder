@@ -563,7 +563,7 @@ void Hud::drawFinisherPrompt(ImDrawList* dl, const HudModel& m, float s) {
                    withAlpha(IM_COL32(14, 11, 11, 255), 0.92f * shown), withAlpha(IM_COL32(14, 11, 11, 255), 0.92f * shown), lit, 2.0f * k);
         text(dl, font, size, ImVec2{c.x - ts.x * 0.5f, c.y - ts.y * 0.5f}, line, prompt_.key);
     }
-    textCentered(dl, fonts().heading, 15.0f * k, c.x, c.y + 20.0f * k, lit, "FINISH", 1.5f);
+    textCentered(dl, fonts().heading, 15.0f * k, c.x, c.y + 20.0f * k, line, "FINISH", 1.5f);
 }
 
 void Hud::drawPopups(ImDrawList* dl, const HudModel& m, float s) {

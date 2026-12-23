@@ -228,6 +228,7 @@ struct PlayerCombat {
 
     Finisher finisher;       ///< The one in progress.
     int finisherPrompt = -1; ///< enemies_ index of the Imp a press would finish now.
+    float finisherPress = 0.0f; ///< Seconds the last press still counts; it waits for the lava wave to let him go.
     Regen regen;             ///< HP a finisher is still giving back.
     float healGlow = 0.0f;   ///< 1 while HP comes in, then fading.
 

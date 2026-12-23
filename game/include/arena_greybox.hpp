@@ -56,8 +56,9 @@ struct IslandShape {
 
 inline constexpr nu::Vec2 kDenMouth{46.0f, -3.5f};          ///< Middle of the mouth, on the island's edge (x, z).
 inline constexpr nu::Vec2 kDenFacing{-0.9763f, 0.2164f};    ///< The way out of it, toward the open yard.
-inline constexpr float kDenFrontHalf = 10.0f;               ///< Half the straight stretch of edge along its front.
-inline constexpr float kDenDepth = 17.0f;                   ///< How far the bluff runs back from the mouth.
+inline constexpr float kDenScale = 1.16f; ///< Clear the axe and lantern as the twins spread out.
+inline constexpr float kDenFrontHalf = 10.0f * kDenScale;               ///< Half the straight stretch of edge along its front.
+inline constexpr float kDenDepth = 17.0f * kDenScale;                   ///< How far the bluff runs back from the mouth.
 
 /// `p` (world x, z) seen from the den: x across the mouth, y outward into the yard (negative: into the rock).
 [[nodiscard]] nu::Vec2 toDen(nu::Vec2 p);

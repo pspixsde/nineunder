@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <filesystem>
 #include <optional>
 #include <vector>
@@ -143,6 +144,25 @@ struct Sampled {
         return (skin ? palette : globals)[static_cast<size_t>(j)];
     }
 };
+
+TEST_CASE("Both arms stay outside the Imp's torso throughout the finisher") {
+    Sampled imp("chr_imp.glb", "finished");
+    for (int frame = 0; frame <= static_cast<int>(std::round(imp.clip->duration * 60)); ++frame) {
+        CAPTURE(frame);
+        imp.at(static_cast<float>(frame) / 60.0f, "pelvis", false);
+        const auto joint = [&](const char* name) {
+            const int index = imp.data->skeleton.find(name);
+            REQUIRE(index >= 0);
+            return nu::Vec3{imp.globals[static_cast<size_t>(index)][3]};
+        };
+        for (auto arm : {"lowerarm_l", "lowerarm_r", "hand_l", "hand_r", "middle_02_l", "middle_02_r"}) {
+            CAPTURE(arm);
+            for (auto torso : {"pelvis", "spine_01", "spine_02", "spine_03", "neck_01", "Head"}) {
+                CHECK(glm::distance(joint(arm), joint(torso)) > 0.26f);
+            }
+        }
+    }
+}
 
 TEST_CASE("The two halves fit: the Imp's throat stays in his hand from the grab to the slam") {
     Sampled his("chr_scoriath.glb", "finisher");

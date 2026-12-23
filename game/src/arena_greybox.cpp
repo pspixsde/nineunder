@@ -113,28 +113,28 @@ void buildDen(ArenaGreybox& arena, nu::MeshFactory& meshes, nu::PhysicsWorld& ph
     den.facing = {kDenFacing.x, 0.0f, kDenFacing.y};
     den.yaw = std::atan2(kDenFacing.x, kDenFacing.y);
     const nu::Quat turn = procgen::yawQuat(den.yaw);
-    const auto at = [&](const nu::Vec3& local) { return den.mouth + turn * local; }; // z: out of the mouth
+    const auto at = [&](const nu::Vec3& local) { return den.mouth + turn * (local * kDenScale); }; // z: out of the mouth
     for (size_t k = 0; k < 2; ++k) {
         const float side = k == 0 ? -1.0f : 1.0f;
-        den.inside[k] = at({side * 1.75f, 0.0f, -6.0f});
-        den.outside[k] = at({side * 2.6f, 0.0f, 5.0f});
+        den.inside[k] = den.mouth + turn * nu::Vec3{side * 1.8f, 0.0f, -6.0f};
+        den.outside[k] = den.mouth + turn * nu::Vec3{side * 2.6f, 0.0f, 5.0f};
     }
 
-    const nu::Mat4 place = trs(den.mouth, den.yaw, nu::Vec3{1.0f});
+    const nu::Mat4 place = trs(den.mouth, den.yaw, nu::Vec3{kDenScale});
     art.append("den", place, arena.draws);
     art.append("den_chains", place, den.chains);
-    art.addShotBodies("den", den.mouth, turn, 1.0f, physics);
+    art.addShotBodies("den", den.mouth, turn, kDenScale, physics);
     // Somebody was left to starve in the gibbet on the watch beam (it hangs off the kit's chain).
     const nu::Vec3 gibbet = at({-7.33f, 4.05f, 1.02f});
     for (const char* piece : {"cage_1", "cage_bones"})
-        art.append(piece, trs(gibbet, den.yaw + 0.35f, nu::Vec3{1.0f}), arena.draws);
+        art.append(piece, trs(gibbet, den.yaw + 0.35f, nu::Vec3{kDenScale}), arena.draws);
 
     // Nobody gets in: one solid block fills the mouth from jamb to jamb and stands higher than anyone can
     // climb. It ends in front of the chains, so the camera never sits among them. Shots fly on into the dark.
     const uint64_t shut = surfaceUserData(Surface::Stone, BodyUse::Movement);
-    physics.setUserData(physics.addBox({kDenFrontHalf, 6.0f, 3.5f}, at({0.0f, 6.0f, -2.9f}), turn, true), shut);
+    physics.setUserData(physics.addBox({kDenFrontHalf, 6.0f * kDenScale, 3.5f * kDenScale}, at({0.0f, 6.0f, -2.9f}), turn, true), shut);
     // The dark swallows them, as ink does: no scorch glows in there to show how deep it is.
-    physics.setUserData(physics.addBox({5.0f, 4.0f, 0.2f}, at({0.0f, 4.0f, -5.4f}), turn, true), surfaceUserData(Surface::Ink, BodyUse::Shots));
+    physics.setUserData(physics.addBox(nu::Vec3{5.0f, 4.0f, 0.2f} * kDenScale, at({0.0f, 4.0f, -5.4f}), turn, true), surfaceUserData(Surface::Ink, BodyUse::Shots));
 
     // The dark itself. The kit's throat is painted black further in; these sheets thicken on the way there, so
     // that neither fire nor Scoriath's own glow reaches anything, and whoever walks out comes out of nothing.
@@ -145,7 +145,7 @@ void buildDen(ArenaGreybox& arena, nu::MeshFactory& meshes, nu::PhysicsWorld& ph
     for (const nu::Vec2& s : kSheets) {
         nu::DrawItem d;
         d.mesh = mesh;
-        d.transform = trs(at({0.0f, 0.0f, s.x}), den.yaw, nu::Vec3{1.0f});
+        d.transform = trs(at({0.0f, 0.0f, s.x}), den.yaw, nu::Vec3{kDenScale});
         d.material.baseColor = {0.0f, 0.0f, 0.0f, s.y};
         d.material.roughness = 1.0f;
         d.material.metallic = 0.0f;
@@ -174,7 +174,7 @@ nu::Vec2 toDen(nu::Vec2 p) {
 
 bool inDen(nu::Vec2 p, float margin) {
     const nu::Vec2 q = toDen(p);
-    return std::abs(q.x) < kDenFrontHalf + 4.0f + margin && q.y < 0.5f + margin && q.y > -kDenDepth - margin;
+    return std::abs(q.x) < kDenFrontHalf + 4.0f * kDenScale + margin && q.y < 0.5f * kDenScale + margin && q.y > -kDenDepth - margin;
 }
 
 void IslandShape::bounds(nu::Vec2& outMin, nu::Vec2& outMax) const {

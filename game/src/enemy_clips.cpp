@@ -24,7 +24,7 @@ float phase(float left, float duration) {
 } // namespace
 
 EnemyClipPhase enemyClipPhase(const Enemy& e, const EnemyArchetype& a, float speed, bool retreat,
-                              float deathDuration) {
+                              float deathDuration, float sideSpeed) {
     const bool hound = e.type == EnemyType::Hellhound;
     const bool brute = e.type == EnemyType::Brute;
     if (e.finisherTime >= 0.0f) {
@@ -60,7 +60,7 @@ EnemyClipPhase enemyClipPhase(const Enemy& e, const EnemyArchetype& a, float spe
             return {"idle", 0.0f, 1.0f, true};
         }
         const bool walk = speed < 2.5f;
-        return {walk ? "walk" : "run", 0.0f, speed / (walk ? 1.25f : 3.9f), true};
+        return {walk ? "walk" : "run", 0.0f, speed / (enemyModelScale(a) * (walk ? 1.25f : 3.9f)), true};
     }
     if (e.riseTimer > 0.0f) {
         return {"rise", phase(e.riseTimer, a.riseDuration)};
@@ -77,7 +77,9 @@ EnemyClipPhase enemyClipPhase(const Enemy& e, const EnemyArchetype& a, float spe
     if (e.ai == EnemyAiState::Recover) {
         return {"recover", phase(e.recoverTimer, a.lungeRecover)};
     }
-    if (e.spitTimer > 0.0f) {
+    // Keep the release key intact for the lip socket. After it, moving Imps
+    // use a gait below the waist and layer the remaining recoil over it.
+    if (e.spitTimer >= kSpitRecoil || (e.spitTimer > 0.0f && speed < 0.08f)) {
         return {"spit", phase(e.spitTimer, kSpitRecoil)};
     }
     if ((hound || brute) && speed < 0.45f && std::abs(e.yawRate) > 0.35f) {
@@ -90,7 +92,10 @@ EnemyClipPhase enemyClipPhase(const Enemy& e, const EnemyArchetype& a, float spe
     // The speed at which each gait's feet hold the ground (chr_*/clips.json).
     if (brute) {
         const bool walk = speed < (a.roamSpeed + a.chaseSpeed) * 0.5f;
-        return {walk ? "walk" : "stride", 0.0f, speed / (walk ? kBruteWalk : kBruteStride), true};
+        return {walk ? "walk" : "stride", 0.0f, speed / (enemyModelScale(a) * (walk ? kBruteWalk : kBruteStride)), true};
+    }
+    if (e.type == EnemyType::Imp && std::abs(sideSpeed) > 0.7071f * speed) {
+        return {"sidestep", 0.0f, std::copysign(speed / 1.15f, sideSpeed), true};
     }
     if (!hound && retreat) {
         return {"back", 0.0f, speed / 2.1f, true};

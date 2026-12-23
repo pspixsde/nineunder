@@ -51,6 +51,23 @@ TEST_CASE("Enemy cues follow the simulation timers, including the direction lock
     CHECK(sample().phase == doctest::Approx(0.25f));
 }
 
+TEST_CASE("Spitting keeps the release pose, then lets the legs step in the direction of travel") {
+    Enemy e;
+    const auto a = defaultEnemyArchetypes()[static_cast<size_t>(EnemyType::Imp)];
+    const auto step = [&](float speed, bool back, float side) {
+        return enemyClipPhase(e, a, speed, back, 1.0f, side);
+    };
+    e.spitTimer = kSpitRecoil;
+    CHECK(step(4.6f, false, 0).name == "spit");
+    e.spitTimer *= 0.5f;
+    CHECK(step(0, false, 0).name == "spit");
+    CHECK(step(4.6f, false, 0).name == "run");
+    CHECK(step(2.1f, true, 0).name == "back");
+    CHECK(step(1.15f, false, 1.15f).name == "sidestep");
+    CHECK(step(1.15f, true, -1.0f).rate == doctest::Approx(-1.0f));
+    CHECK(step(1.15f, false, -1.15f).rate == doctest::Approx(-1.0f));
+}
+
 TEST_CASE("Locomotion matches plant speed and the Imp backs away on its own clip") {
     Enemy e;
     const auto types = defaultEnemyArchetypes();
@@ -77,12 +94,26 @@ TEST_CASE("Locomotion matches plant speed and the Imp backs away on its own clip
     CHECK(sample(0.1f).name == "idle");
     e.type = EnemyType::Brute;
     CHECK(sample(1.3f).name == "walk");
-    CHECK(sample(1.3f).rate == doctest::Approx(1.0f));
+    CHECK(sample(1.3f).rate == doctest::Approx(1.0f / 1.2f));
     CHECK(sample(3.6f).name == "stride");
-    CHECK(sample(3.6f).rate == doctest::Approx(1.0f));
+    CHECK(sample(3.6f).rate == doctest::Approx(1.0f / 1.2f));
     e.yawRate = 1.74533f;
     CHECK(sample(0.1f).name == "turn");
     CHECK(sample(0.1f).rate == doctest::Approx(1.0f));
+}
+
+TEST_CASE("Larger rigs cover more ground per stride without changing their chase speed") {
+    const auto types = defaultEnemyArchetypes();
+    for (EnemyType type : {EnemyType::Brute, EnemyType::Warden}) {
+        Enemy e;
+        e.type = type;
+        auto a = types[static_cast<size_t>(type)];
+        const auto gait = [&] { return enemyClipPhase(e, a, a.chaseSpeed, false, 1.0f); };
+        const auto base = gait();
+        a.halfHeight *= 1.25f;
+        CHECK(gait().name == base.name);
+        CHECK(gait().rate * 1.25f == doctest::Approx(base.rate));
+    }
 }
 
 TEST_CASE("The Brute's slam runs wind-up, blow and recovery on the simulation timers") {
@@ -219,7 +250,7 @@ TEST_CASE("Creature GLBs have a skin and playable clips") {
             CHECK(release.y > 0.85f);
             CHECK(release.y < 1.55f);
             CHECK(release.z > 0.1f);
-            for (auto n : {"walk", "run", "back", "spit_windup", "spit", "stagger", "finished"}) {
+            for (auto n : {"walk", "run", "back", "sidestep", "spit_windup", "spit", "stagger", "finished"}) {
                 checkClip(n);
             }
         } else if (a.attack == EnemyAttack::MeleeSlam) {

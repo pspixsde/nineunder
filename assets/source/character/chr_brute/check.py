@@ -54,6 +54,14 @@ for name in clips.CLIPS:
         inside = max(inside, 100 * float(((np.abs(q[:, 0]) < half) & (np.abs(q[:, 2]) < .20) & (q[:, 1] < -.135) & (q[:, 1] > -1.855)).mean()))
         r = np.linalg.norm(s[E[:, 0]] - s[E[:, 1]], axis=1) / l0
         lo, hi, floor = min(lo, np.percentile(r, 1)), max(hi, np.percentile(r, 99)), min(floor, s[solid, 1].min())
+    if name == "death":
+        # The toes and coffin can touch while his face and free arms float.
+        skin_end = skin(use, R[-1], X[-1])
+        main = J[use, W[use].argmax(1)]
+        for joint in ("Head", "hand_t", "middle_02_l", "foot_l", "foot_r"):
+            height = skin_end[main == rig.INDEX[joint], 1].min()
+            if height > .04:
+                bad.append(f"death: {joint} still {height:.3f} m above the floor")
     L = np.stack([R[:, i] if p < 0 else np.swapaxes(R[:, p], -1, -2) @ R[:, i] for i, p in enumerate(rig.PARENT)], 1)
     step = angle(L[1:], L[:-1])
     acc = np.abs(np.diff(step, axis=0))

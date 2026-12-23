@@ -10,6 +10,7 @@
     "walk": 0.85,
     "run": 0.6,
     "back": 0.7,
+    "sidestep": 0.7,
     "spit_windup": 0.45,
     "spit": 0.4,
     "hit": 0.333,

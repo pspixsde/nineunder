@@ -47,8 +47,8 @@ CutsceneFrame denSceneFrame(float t, const nu::Vec3& mouth, const nu::Vec3& faci
     f.black = std::max(blackAround(kSceneFade, t), ramp(kDenLength - kSceneFade, kDenLength, t));
     const float u = denProgress(t);
     const nu::Vec3 side{facing.z, 0.0f, -facing.x};
-    const nu::Vec3 eye = mouth + facing * (9.5f + 3.5f * u) + side * (1.7f - 3.0f * u);
-    f.pose = lookFrom(eye + nu::Vec3{0.0f, 1.25f, 0.0f}, mouth + nu::Vec3{0.0f, 2.1f, 0.0f}, 45.0f);
+    const nu::Vec3 eye = mouth + facing * (10.5f + 4.0f * u) + side * (1.7f - 3.0f * u);
+    f.pose = lookFrom(eye + nu::Vec3{0.0f, 1.45f, 0.0f}, mouth + nu::Vec3{0.0f, 2.55f, 0.0f}, 45.0f);
     f.title = ramp(kChainsFall, kChainsFall + 0.85f, t);
     f.titleY = 0.76f;
     return f;

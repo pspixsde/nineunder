@@ -31,9 +31,14 @@ changes by theme. They have no separate builds or release dates.
 
 ### Fixed
 
+- Imps step while recovering from a spit, including when backing away or strafing. Both arms stay clear of the torso during the finisher.
+- The fallen Brute rests his head and hands on the ground.
+
 - Holding Pure Nox with no path to a major power yet showed no gold cue at all. It now says so and points to the way there.
 
 ### Changed
+
+- Brutes are 20% larger and both Wardens are a third larger. Their hit volumes grow with them. The twins have a wider den and more room in the entrance shot.
 
 - **Imps look like the dead they are.** Their skin is paler and greyer, still warm enough to stand out from the paving.
 - **Imps no longer square up.** Their arms hang and drag as they walk and run. Before a spit the belly cramps: both

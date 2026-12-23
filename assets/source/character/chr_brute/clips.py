@@ -346,7 +346,29 @@ def death():
         (d, dict(cy=22, py=-.907, pz=.43, pyaw=5, ppitch=72, proll=4, sp=-14, sy=-4, sr=3, hp=0, hy=44, hr=11, hw=0, jw=10,
                  **left(hx=.28, hh=.62, hz=.36, cu=10, cf=4, ey=.6, ez=0, wf=0, wd=54, fc=14, fs=2), **right(hx=.24, hh=.98, hz=-.10, cu=10, cf=-6, ey=.6), **third(hx=.24, hh=.18, hz=.10, ey=.6, fc=10, fs=2), **flat("l", -.62, .16), **flat("r", -.70, -.06))),
     ], lag=.5, home=False)
-    return floor(ch, n)
+    ch, n = floor(ch, n)
+    # Roll onto the chest past the knees. Let the coffin settle beside him and
+    # spread the two free arms so neither elbow props the body up.
+    settle = np.clip((np.arange(n) / FPS - 1.32) / .28, 0, 1)
+    settle = settle * settle * (3 - 2 * settle)
+    for channel, change in {"ppitch": 7, "sp": -6, "hp": -8, "hh_l": -.11,
+                            "py": -.035, "hh_t": -.145, "hh_r": -.04, "ey_l": -.65, "ey_t": -.65,
+                            "wd_l": -86, "fc_l": -12, "fh_r": .035}.items():
+        ch[channel] = ch.get(channel, BASE[channel]) + change * settle
+    # As his weight settles, the ankles unroll and the shins drop.
+    relax = np.clip((np.arange(n) / FPS - 1.52) / .40, 0., 1.)
+    relax = relax * relax * (3 - 2 * relax)
+    ch["py"] -= .052 * relax
+    ch["sp"] -= 3 * relax
+    ch["hh_l"] += .02 * relax
+    ch["hh_r"] += .045 * relax
+    ch["hh_t"] -= .008 * relax
+    for side in "lr":
+        ch[f"kx_{side}"] += 1.6 * relax
+        ch[f"fp_{side}"] += 42 * relax
+        ch[f"fy_{side}"] += 26 * relax
+        ch[f"fh_{side}"] -= .18 * relax ** 1.5
+    return ch, n
 
 
 def floor(ch, n, sink=.02):

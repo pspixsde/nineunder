@@ -67,7 +67,7 @@ model in `assets/source/env/kit_den.py`). It stands outside the island's outline
 | Item | Where |
 |------|-------|
 | Position, facing, footprint | `kDen*` in `arena_greybox.hpp`; `inDen()` keeps scenery out of it |
-| Mouth | 7 m wide, 5.2 m high under the lintel, for two Wardens abreast |
+| Mouth | 8.12 m wide, about 6 m high under the lintel after `kDenScale`, for two Wardens abreast |
 | Where the Wardens start and stop | `ArenaGreybox::den`: `inside[2]`, `outside[2]`, `yaw` |
 | Chains across the mouth | `den.chains`, drawn apart from the rest so that they can fall |
 

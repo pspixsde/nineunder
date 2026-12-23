@@ -132,6 +132,7 @@ the jaw, which hang plumb and trail when it moves.
 |---|---|
 | `idle` | Hitching breath, the head jerks after sounds, the claws knead |
 | `walk` / `run` / `back` | Limp at 1.70 m/s, lope at 4.60 m/s, backing away at 2.10 m/s. A planted foot stays put within 3 cm. The arms hang and drag along; they are never held up |
+| `sidestep` | 1.15 m/s to its left, reversed for its right. The hips and legs keep stepping under a moving spit |
 | `spit_windup` | Its belly cramps and both hands go to it (`clutch`); it gags, rears up holding on with the right, and opens the jaw |
 | `spit` | Folds over the hand on its belly, retches, the loose arm swings through; it drags itself upright |
 | `hit` | Upper-body flinch |
@@ -140,8 +141,9 @@ the jaw, which hang plumb and trail when it moves.
 | `rise` | Claws its way up through the ink |
 | `finished` | Scoriath's finisher: it hangs from his palm, is run through and slammed down |
 
-`finished.py` solves its clip against Scoriath's `finisher`. The Imp is a set of weights on cords under his hand, and its
-muscles let go at the blow. In the game `EnemyAnimator` pins its throat to his palm.
+`finished.py` solves its clip against Scoriath's `finisher`. Its hips and feet swing below his hand.
+Both wrists follow arcs relative to the chest so the claws stay outside the ribs through the turn and slam.
+In the game `EnemyAnimator` pins its throat to his palm.
 
 The emissive map holds the eyes and a faint heat that follows the skin. The game turns it up while an Imp winds up or is
 weak enough for the finisher, and down when it dies (`tint` in `enemy_animator.cpp`).
@@ -192,7 +194,7 @@ runs out into a slide; the leap itself covers the same distance in the same time
 
 ### Scavenger Brute (`chr_brute`)
 
-2.58 m tall, 129,748 triangles, 3072 maps, 68 joints, 11 clips at 60 fps. Three arms: his own right one drags a coffin, a
+2.58 m in bind pose, about 2.8–2.9 m in game at idle, 129,748 triangles, 3072 maps, 68 joints, 11 clips at 60 fps. Three arms: his own right one drags a coffin, a
 lean one and a shorter grafted one hang on his left. Everything is in `assets/source/character/chr_brute/`, run in this
 order with the same Python as Scoriath's; work files go to `build/brute/`:
 
@@ -229,7 +231,7 @@ of him as long as the coffin (`slamReach`, `slamRadius`). `test_enemy_anim.cpp` 
 ### Unbound Warden (`chr_warden`, `chr_warden_twin`) — the gaoler and his mirror image
 
 The boss of Arena I (`LORE.md`): two of them, the same man mirrored. They emerge from the [den](LEVELS.md#the-wardens-den) after the last wave.
-3.0 m tall, 146k triangles, 110 joints, 18 clips at 60 fps, three materials (plate and gear at 2048, tiling mail at 512).
+3.0 m in bind pose, about 3.9 m in game at idle, 146k triangles, 110 joints, 18 clips at 60 fps, three materials (plate and gear at 2048, tiling mail at 512).
 The Warden has the axe in his right hand and the lantern in his left; the twin the other way round, joint names included, so `hand_r`
 is always the right hand. Built from `references/warden-sheet-no-weapon-or-lantern.jpeg` (shape) and
 `references/realistic-detailed-warden.jpeg` (axe, lantern, mood); where they differ, as in the round riveted helmet, the sheet decided. Both pictures are only on the owner's PC, not in git.
@@ -274,9 +276,13 @@ under `events` in `clips.json`.
 `EnemyAnimator` owns one model per type. Each enemy has its own pose and palette,
 indexed in spawn order. The editor and menu share the first idle frame. Fixed ticks
 sample wind-up, lunge, recover and rise by the fraction of the AI timer elapsed.
-Every change of clip blends for 0.07 to 0.13 s (`blendSeconds`), except into `rise`, from the wind-up into the spit, and through the Brute's slam.
+Most changes of clip blend for 0.07 to 0.13 s (`blendSeconds`), except into `rise`, from the wind-up into the spit, and through the Brute's slam.
 Locomotion crossfades between loops and divides horizontal speed by the measured
-ground speed in each `clips.json`. The final death key holds for `feel.corpseHold`
+ground speed in each `clips.json`. For Brutes and Wardens, `enemyModelScale` scales the rig and
+stride length together from the tuned body half-height. Turning rates stay angular.
+A moving Imp keeps the spit release key, then layers the recoil above its stepping hips.
+The Imp blends into its first step over 0.05 s and turns its hips into diagonal steps while the chest keeps its aim.
+The final death key holds for `feel.corpseHold`
 seconds before the body sinks over `feel.corpseSink`. Death removes the enemy from
 combat and wave counts immediately.
 

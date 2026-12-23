@@ -35,7 +35,8 @@ def angle(A, B):
     return np.degrees(np.arccos(np.clip(c, -1, 1)))
 
 
-GAIT = {"walk": (clips.WALK_SPEED, clips.WALK_FEET), "run": (clips.RUN_SPEED, clips.RUN_FEET), "back": (-clips.BACK_SPEED, clips.BACK_FEET)}
+GAIT = {"walk": (clips.WALK_SPEED, clips.WALK_FEET), "run": (clips.RUN_SPEED, clips.RUN_FEET), "back": (-clips.BACK_SPEED, clips.BACK_FEET),
+        "sidestep": (clips.SIDE_SPEED, clips.SIDE_FEET)}
 print(f"{'clip':12s} {'stretch':>13s} {'floor':>7s} {'turn deg/f':>10s}  {'jerk':24s} {'seam':>5s} {'slide':>6s}")
 for name, make in clips.CLIPS.items():
     ch, n = make()
@@ -53,11 +54,12 @@ for name, make in clips.CLIPS.items():
     slide = np.nan
     if name in GAIT:
         speed, feet = GAIT[name]
+        axis = 0 if name == "sidestep" else 2
         dur, slide = (n - 1) / clips.FPS, 0
         for s, (ph, st, *_) in feet.items():
             u = np.array([((f / clips.FPS) - ph * dur) % dur for f in range(n - 1)])
             on = (u > .02) & (u < st * .9)
-            slide = max(slide, np.ptp(X[:-1][on][:, rig.INDEX[f"ball_{s}"], 2] + speed * u[on]))
+            slide = max(slide, np.ptp(X[:-1][on][:, rig.INDEX[f"ball_{s}"], axis] + speed * u[on]))
     print(f"{name:12s} {lo:6.3f}-{hi:6.3f} {floor:7.3f} {step.max():10.1f}  {acc.max():5.1f} {rig.NAMES[k[1]]:11s}@{k[0] / clips.FPS:.2f} {seam:5.2f} {slide:6.3f}")
     if seam > .5 or slide > .04:
         bad.append(f"{name}: seam or sliding feet")

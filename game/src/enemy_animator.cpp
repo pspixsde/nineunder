@@ -10,15 +10,16 @@
 #include <algorithm>
 #include <cmath>
 #include <filesystem>
+#include <numbers>
 
 namespace nine {
 namespace {
 
-nu::Mat4 placement(const nu::Vec3& feet, float yaw, EnemyType type) {
+nu::Mat4 placement(const nu::Vec3& feet, float yaw, EnemyType type, float scale = 1.0f) {
     auto root = glm::translate(nu::Mat4{1.0f}, feet) *
                 glm::rotate(nu::Mat4{1.0f}, yaw, nu::Vec3{0.0f, 1.0f, 0.0f});
     // Centre the hunter's chest on its cylinder, leaving the teeth near the bite test.
-    return type == EnemyType::Hellhound ? glm::translate(root, nu::Vec3{0.0f, 0.0f, -0.17f}) : root;
+    return type == EnemyType::Hellhound ? glm::translate(root, nu::Vec3{0.0f, 0.0f, -0.17f}) : glm::scale(root, nu::Vec3{scale});
 }
 
 /// Seconds in which one clip melts into another; 0 cuts. (Loops blend among themselves: AnimationPlayer.)
@@ -154,6 +155,7 @@ void EnemyAnimator::load(nu::Renderer& renderer, const EnemyArchetypes& types) {
             continue;
         }
         const auto& skeleton = c.model->skeleton();
+        c.markerScale = enemyModelScale(arch);
         c.fall = c.model->findAnimation("death")->duration;
         for (const auto& joint : skeleton.joints) {
             const auto& n = joint.name;
@@ -161,7 +163,9 @@ void EnemyAnimator::load(nu::Renderer& renderer, const EnemyArchetypes& types) {
                                n == "Head" || n == "head" || n == "jaw" || n.starts_with("ear_") ||
                                n.starts_with("clavicle") || n.starts_with("upperarm") || n.starts_with("lowerarm") ||
                                n.starts_with("hand_");
-            c.hitMask.push_back(upper ? 1.0f : 0.0f);
+            const bool claw = n.starts_with("thumb_") || n.starts_with("index_") ||
+                              n.starts_with("middle_") || n.starts_with("ring_");
+            c.hitMask.push_back(upper || (arch.attack == EnemyAttack::RangedSpit && (claw || n == "drool")) ? 1.0f : 0.0f);
             if (arch.turnRate > 0.0f) {
                 const int index = static_cast<int>(c.hitMask.size()) - 1;
                 if (n.starts_with("spine_") || n == "chest") {
@@ -179,6 +183,7 @@ void EnemyAnimator::load(nu::Renderer& renderer, const EnemyArchetypes& types) {
         // The last wind-up key and the first recoil key are identical. Cache that exact
         // pose for both LOS prediction and release, even before this tick's render update.
         if (i == static_cast<size_t>(EnemyType::Imp)) {
+            impWaist_ = skeleton.find("spine_01");
             impSpine_ = skeleton.find("spine_03");
             const auto* spit = c.model->findAnimation("spit");
             const int jaw = impJaw_ = skeleton.find("jaw");
@@ -236,44 +241,55 @@ void EnemyAnimator::update(float dt, std::span<const Enemy> enemies, const Tunin
             carryWeight(state, e, speed, climb, dt);
             speed = state.pace;
         }
-        const bool retreat = e.ai == EnemyAiState::Engage &&
-                             glm::dot(delta, nu::Vec2{std::sin(state.yaw), std::cos(state.yaw)}) < -0.2f * dt;
+        const nu::Vec2 ahead{std::sin(state.yaw), std::cos(state.yaw)};
+        const bool retreat = glm::dot(delta, ahead) < 0.0f;
+        const float sideSpeed = dt > 0.0f ? glm::dot(delta, nu::Vec2{ahead.y, -ahead.x}) / dt : 0.0f;
         state.lastPosition = e.position;
         const float rise = e.type == EnemyType::Warden ? 0.0f : std::clamp(e.riseTimer / std::max(arch.riseDuration, 0.001f), 0.0f, 1.0f);
         nu::Vec3 feet = e.position;
-        feet.y -= (hound ? 1.3f : brute ? 2.9f : 1.9f) * std::pow(rise, 1.5f) + state.sink * (brute ? 1.4f : 0.95f);
+        const float scale = enemyModelScale(arch);
+        feet.y -= scale * ((hound ? 1.3f : brute ? 2.9f : 1.9f) * std::pow(rise, 1.5f) + state.sink * (brute ? 1.4f : 0.95f));
         if (finishing != state.finishing) {
             state.finishing = finishing;
             state.pin = nu::Vec3{0.0f};
         }
-        state.root = glm::translate(nu::Mat4{1.0f}, state.pin) * placement(feet, state.yaw, e.type);
+        state.root = glm::translate(nu::Mat4{1.0f}, state.pin) * placement(feet, state.yaw, e.type, scale);
         if (hound) {
             const float flat = state.sink > 0.0f || !e.alive ? 0.35f : 1.0f; // a corpse already lies along the ground
             state.root *= glm::rotate(nu::Mat4{1.0f}, -state.slope * flat, nu::Vec3{1.0f, 0.0f, 0.0f}) *
                           glm::rotate(nu::Mat4{1.0f}, -state.lean, nu::Vec3{0.0f, 0.0f, 1.0f});
         }
-        const auto choice = enemyClipPhase(e, arch, speed, retreat, c.fall);
+        const auto choice = enemyClipPhase(e, arch, speed, retreat, c.fall, sideSpeed);
         const auto* clip = c.model->findAnimation(choice.name);
         if (!clip) {
             state.palette = c.idle;
             continue;
         }
+        const bool stepping = choice.loop && e.type == EnemyType::Imp && e.spitTimer > 0.0f;
+        const bool firstStep = stepping && state.playing == "spit";
         if (choice.name != state.playing) {
             if (!state.pose.empty() && !(choice.loop && state.looping)) {
-                state.carryTime = state.carryLeft = blendSeconds(state.playing, choice.name);
+                state.carryTime = state.carryLeft = firstStep ? 0.05f : blendSeconds(state.playing, choice.name);
                 state.carry = state.pose;
             }
             state.playing = choice.name;
             state.looping = choice.loop;
         }
         if (choice.loop) {
-            if (state.movement.clip() != clip) {
+            if (firstStep || state.movement.clip() != clip) {
                 const float start = choice.name == "idle" ? 0.0f : state.stridePhase * clip->duration;
-                state.movement.play(clip, state.movement.clip() ? 0.12f : 0.0f, true, choice.rate, start);
+                state.movement.play(clip, !firstStep && state.movement.clip() ? 0.12f : 0.0f, true, choice.rate, start);
             }
             state.movement.setSpeed(choice.rate);
             state.movement.update(dt);
             state.movement.evaluate(skeleton, state.pose);
+            if (stepping) {
+                if (const auto* spit = c.model->findAnimation("spit")) {
+                    const float phase = 1.0f - e.spitTimer / kSpitRecoil;
+                    nu::sampleClip(skeleton, *spit, phase * spit->duration, false, state.layer);
+                    nu::blendPoses(state.pose, state.layer, glm::smoothstep(0.0f, 0.10f, e.spitTimer), state.pose, c.hitMask);
+                }
+            }
             if (choice.name != "idle") {
                 state.stridePhase = state.movement.normalizedTime();
             }
@@ -298,6 +314,25 @@ void EnemyAnimator::update(float dt, std::span<const Enemy> enemies, const Tunin
                 nu::sampleClip(skeleton, *hit, hit->duration * t, false, state.layer);
                 nu::blendPoses(state.pose, state.layer, 0.8f * (1.0f - t), state.pose, c.hitMask);
             }
+        }
+        // Aim the chosen gait along the actual displacement (up to 45 degrees
+        // either side of its axis), keeping the chest and spit facing the target.
+        if (e.type == EnemyType::Imp && choice.loop && impWaist_ >= 0) {
+            const auto waist = static_cast<size_t>(impWaist_);
+            const int parent = skeleton.joints[waist].parent;
+            if (parent >= 0) {
+                const float angle = std::atan2(delta.x, delta.y) - state.yaw;
+                const float target = choice.name == "idle" ? 0.0f : std::remainder(angle, std::numbers::pi_v<float> / 2.0f);
+                state.stepYaw = glm::mix(state.stepYaw, target, std::min(dt * 20.0f, 1.0f));
+                auto& hips = state.pose[static_cast<size_t>(parent)];
+                const auto chest = hips.rotation * state.pose[waist].rotation;
+                const auto turn = glm::angleAxis(state.stepYaw, nu::Vec3{0.0f, 1.0f, 0.0f});
+                hips.rotation = turn * hips.rotation;
+                hips.translation = turn * hips.translation;
+                state.pose[waist].rotation = glm::inverse(hips.rotation) * chest;
+            }
+        } else {
+            state.stepYaw = 0.0f;
         }
         if (state.carryLeft > 0.0f) {
             state.carryLeft = std::max(0.0f, state.carryLeft - dt);
@@ -387,7 +422,7 @@ bool EnemyAnimator::appendMarker(std::vector<nu::DrawItem>& draws, EnemyType typ
         return false;
     }
     const size_t first = draws.size();
-    c.model->appendDraws(draws, placement(feet, yaw, type), 0, c.idle);
+    c.model->appendDraws(draws, placement(feet, yaw, type, c.markerScale), 0, c.idle);
     for (size_t i = first; i < draws.size(); ++i) {
         draws[i].material.rim = type == EnemyType::Imp ? kImpRim : nu::Vec4{0.55f, 0.62f, 0.7f, 0.4f};
         if (selected) {

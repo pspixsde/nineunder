@@ -245,6 +245,24 @@ def back():
     return shiver(ch, n, 1.2, d)
 
 
+SIDE_SPEED = 1.15
+SIDE_FEET = {"l": (.05, .36, .20), "r": (.55, .36, .20)}
+
+
+def sidestep():
+    """Shuffle towards +X, still facing the target. Played backwards towards -X."""
+    ch, n = back()
+    for side, (plant, stance, land) in SIDE_FEET.items():
+        step = track(side, BACK_DUR, SIDE_SPEED, plant, stance, land, n, .09, 0)
+        sign = 1 if side == "l" else -1
+        ch["fx_" + side] = BASE["fx_l"] + .065 + sign * (step["fz_" + side] + ANKLE_Z)
+        ch["fz_" + side] = np.full(n, .08 * sign)
+        ch["fh_" + side] = step["fh_" + side]
+        for key in ("fp", "tb"):
+            ch[key + "_" + side] = np.zeros(n)
+    return ch, n
+
+
 # ---- one-shots -----------------------------------------------------------------------------------
 
 # The retch at its furthest: where spit_windup ends and spit begins, to the frame. His right hand holds the belly
@@ -371,5 +389,5 @@ def floor(ch, n, sink=.015):
     return ch, n
 
 
-CLIPS = {"idle": idle, "walk": walk, "run": run, "back": back, "spit_windup": spit_windup, "spit": spit, "hit": hit, "stagger": stagger, "rise": rise, "death": death}
-LOOPS = ("idle", "walk", "run", "back")
+CLIPS = {"idle": idle, "walk": walk, "run": run, "back": back, "sidestep": sidestep, "spit_windup": spit_windup, "spit": spit, "hit": hit, "stagger": stagger, "rise": rise, "death": death}
+LOOPS = ("idle", "walk", "run", "back", "sidestep")

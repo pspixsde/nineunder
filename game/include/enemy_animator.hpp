@@ -27,6 +27,7 @@ struct EnemyPoseState {
     float lean = 0.0f;  ///< Hellhound: radians into the bend (+ to its left)...
     float slope = 0.0f; ///< ...nose up on a ramp...
     float swing = 0.0f; ///< ...and its turn rate, eased, for the spine.
+    float stepYaw = 0.0f; ///< Imp hips relative to its aim during diagonal steps.
     float stridePhase = 0.0f;
     float sink = 0.0f;
     bool finishing = false;  ///< Playing `finished`.
@@ -67,6 +68,7 @@ private:
         std::vector<float> hitMask;
         std::vector<int> spine, neck; ///< Hellhound, Brute: what it bends into a turn, what it looks with.
         std::vector<nu::Mat4> idle;
+        float markerScale = 1.0f;
         float fall = 0.0f;
     };
     // The mirrored twin has his own skeleton and clips, but shares the Warden archetype.
@@ -75,6 +77,7 @@ private:
     // Same indices as enemies_. Only resize during update, before handing spans to the renderer.
     std::vector<EnemyPoseState> poses_;
     nu::Vec3 mouth_{0.0f, 1.25f, 0.0f};
+    int impWaist_ = -1; ///< First spine joint above the pelvis.
     int impSpine_ = -1; ///< Carries its chest and throat.
     int impJaw_ = -1;
     float time_ = 0.0f;

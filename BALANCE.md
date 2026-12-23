@@ -240,8 +240,8 @@ at 70 % of the wind-up, so a late sidestep or a dash clears it; Q breaks the win
 | Slam radius (m) | `enemies.brute.slamRadius` | 0.9 | | Half the width of the strip it hits |
 | Knockback share | `enemies.brute.knockback` | 0.4 | | How far Q moves him: 1 = like an Imp |
 | Turn rate (°/s) | `enemies.brute.turnRate` | 150 | | He comes round slowly: circle him |
-| Body radius (m) | `enemies.brute.bodyRadius` | 0.8 | | Hit volume |
-| Body half-height (m) | `enemies.brute.halfHeight` | 1.25 | | Hit volume (2.5 m tall) |
+| Body radius (m) | `enemies.brute.bodyRadius` | 0.96 | | Hit volume |
+| Body half-height (m) | `enemies.brute.halfHeight` | 1.5 | | Hit volume and model scale |
 
 ---
 
@@ -255,8 +255,8 @@ recoveries follow the [authored clips](docs/CHARACTERS.md#unbound-warden-chr_war
 | Stat | Key | Current | Suggested | Notes |
 |------|-----|---------|-----------|-------|
 | Max HP per twin | `enemies.warden.maxHp` | 1632 | | |
-| Body radius (m) | `enemies.warden.bodyRadius` | 0.95 | | |
-| Body half-height (m) | `enemies.warden.halfHeight` | 1.5 | | |
+| Body radius (m) | `enemies.warden.bodyRadius` | 1.25 | | |
+| Body half-height (m) | `enemies.warden.halfHeight` | 2 | | Hit volume and model scale |
 | Chase speed (m/s) | `enemies.warden.chaseSpeed` | 4.8 | | |
 | Wind-up range (m) | `enemies.warden.attackRange` | 3.6 | | |
 | Rest after recovery (s) | `enemies.warden.attackInterval` | 0.85 | | |

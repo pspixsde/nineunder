@@ -6,7 +6,7 @@ molten Python environment (docs/CHARACTERS.md):
 
     python assets/source/character/chr_imp/finished.py [--sheet DIR]     # DIR: contact sheets, needs build/scoriath
 
-The Imp hangs from his left palm. Its hips, hands and feet are weights on cords: keyed muscles pull them
+The Imp hangs from his left palm. Its hips and feet are weights on cords: keyed muscles pull them
 where a living thing would put them, and stop pulling at the blow. The spine, head and jaw are keyed.
 Space: the Imp's own (+Z is what it faces, Scoriath, FINISHER_GAP metres away; its left is +X).
 """
@@ -123,14 +123,10 @@ def solve():
     hand = rig.INDEX["hand_l"]
     mine = lambda p: np.stack([-p[..., 0], p[..., 1], clips.FINISHER_GAP - p[..., 2]], -1)  # noqa: E731
     grip = mine(his[3][:, hand] + his[2][:, hand] @ GRIP)
-    wrist = mine(his[3][:, hand])
-    fore = mine(his[3][:, rig.INDEX["lowerarm_l"]])
-    fist = mine(his[3][:, rig.INDEX["hand_r"]])
     frames = np.arange(n) / FPS
     T = (n - 1) * SUB + 1
     t = np.arange(T) / (FPS * SUB)
-    fine = lambda a: PchipInterpolator(frames, a)(t)  # noqa: E731
-    grip, wrist, fore, fist = fine(grip), fine(wrist), fine(fore), fine(fist)
+    grip = PchipInterpolator(frames, grip)(t)
 
     # The throat: it flinches back from the lunge, then it goes where the palm goes.
     free = curve(t, (0, (0, 1.40, .13)), (.13, (0, 1.46, -.05)), (.3, (0, 1.42, -.08)))
@@ -140,7 +136,7 @@ def solve():
     drop = curve(t, (S + LET_GO - .04, 0), (S + LET_GO + .06, 1))
     throat = np.where((t < t[down])[:, None], throat, throat[down]) * [1, 1, 1]
     throat[:, 1] += (.215 - throat[:, 1]) * drop
-    held_down = curve(t, (S - .03, 0), (S + .03, 1))
+    held_down = curve(t, (S - .15, 0), (S + .12, 1))
 
     # Which way the chest faces. On the ground it lies on its back, a little on the side he let go of.
     face = unit(curve(t, (0, (0, 0, 1)), (.5, (.12, 0, 1)), (B, (.05, 0, 1)), (B + .07, (-.22, 0, 1)), (R, (-.10, 0, 1)),
@@ -154,7 +150,6 @@ def solve():
     jaw = curve(t, (0, 4), (.12, 26), (.24, 12), (.4, 30), (.6, 22), (B, 20), (B + .05, 44), (B + .2, 34), (R, 18), (S, 30), (S + .4, 20))
 
     leg = np.linalg.norm(at("calf_l") - at("thigh_l")) + np.linalg.norm(at("foot_l") - at("calf_l"))
-    arm = np.linalg.norm(at("lowerarm_l") - at("upperarm_l")) + np.linalg.norm(at("hand_l") - at("lowerarm_l"))
     torso = np.linalg.norm(at("pelvis") - THROAT)
     # Where the hips are from the throat: under it, until he swings the whole thing over and across his front.
     swing = unit(curve(t, (0, (0, -1, 0)), (R, (0, -1, 0)), (R + .07, (.22, -.95, -.10)), (R + .15, (.85, -.42, -.18)), (S - .03, (.97, .16, -.12)), (S + .02, (.99, -.05, -.10))))
@@ -166,8 +161,17 @@ def solve():
     dt = t[1]
     pel = np.array([0, .90, .02])
     feet = {"l": np.array([.20, .126, .10]), "r": np.array([-.19, .126, -.16])}
-    hands = {"l": np.array([.36, .95, .30]), "r": np.array([-.36, .95, .30])}
-    was = {"pel": pel.copy(), **{f"f{s}": feet[s].copy() for s in "lr"}, **{f"h{s}": hands[s].copy() for s in "lr"}}
+    # Wrist arcs relative to the chest. The near claw reaches for the grip, recoils
+    # at the blow, then trails outside the ribs as the whole chest turns onto its back.
+    reach = {}
+    for s, sx in (("l", 1.), ("r", -1.)):
+        reach[s] = curve(t, (0, (.44, -.37, .40)), (G, (.38, -.04, .42)),
+                         (.38, (.27, .02, .44)), (.53, (.30, .11, .38)), (.62, (.28, .04, .41)),
+                         (B, (.31, .06, .38)), (B + .07, (.46, -.19, .45)),
+                         (R, (.57, -.46, .18)), (R + .13, (.65, -.37, .25)),
+                         (S - .02, (.74, -.14, .21)), (S + .05, (.79, -.09, -.04)),
+                         (S + .13, (.76, -.13, .02)), (S + .30, (.73, -.16, -.06))) * [sx, 1, 1]
+    was = {"pel": pel.copy(), **{f"f{s}": feet[s].copy() for s in "lr"}}
     stood = {s: feet[s].copy() for s in "lr"}
 
     def step(key, x, goal, pull, damp, centre, reach, floor):
@@ -234,23 +238,18 @@ def solve():
             goal = goal * (1 - heave[k]) + (hip + leg * swing[max(0, k - 14)] + np.array([0, sx * .12, sx * .10])) * heave[k]   # trailing behind the hips
             pull = max(900 * ground[k], 260 * a, 900 * snap[k], 150 * heave[k])
             feet[s] = step(f"f{s}", feet[s], goal, pull, 6.0 + 13 * max(a, snap[k]) + 5 * late, hip, leg * .995, .10)
-            # arms: thrown up, then both claws at the wrist that holds it, then nothing
-            guard = np.array([sx * .26, 1.42, .34]) if s == "l" else np.array([sx * .30, 1.30, .36])
-            claw = (wrist[k] * .55 + fore[k] * .45 if s == "r" else wrist[k] * .85 + fore[k] * .15) + np.array([sx * .10, .02 + .03 * np.sin(phase * 1.7), .0])
-            m = float(np.clip((now - .22) / .14, 0, 1))
-            goal = guard * (1 - m) + claw * m
-            goal = goal * (1 - snap[k]) + (fist[k] * .5 + (sh + np.array([sx * .16, -.1, arm * .8])) * .5) * snap[k]
-            pull = max(420 * a, 1300 * snap[k])
-            hands[s] = step(f"h{s}", hands[s], goal, pull, 2.0 + 18 * max(a, snap[k]) + 5 * late, sh, arm * .99, .06 + .07 * held_down[k])
             if k % SUB:
                 continue
             a0, b0 = at(f"lowerarm_{s}") - at(f"upperarm_{s}"), at(f"hand_{s}") - at(f"lowerarm_{s}")
-            pole = spine[2] @ np.array([sx * .8, -.45, -.55])
-            pole[1] += (max(pole[1], .25) - pole[1]) * float(np.clip((now - S) / .06, 0, 1))      # the ground is under the elbows
-            Ra, Rb = solver._limb(sh[None], hands[s][None], pole[None], a0, b0)
+            offset = reach[s][k].copy()
+            offset[1] += .045 * np.sin(phase * 1.7) * a
+            wrist = pos["spine_03"] + spine[2] @ offset
+            wrist[1] = max(wrist[1], .10)
+            pole = spine[2] @ np.array([sx * .8, -.65, -.35 + .7 * held_down[k]])
+            Ra, Rb = solver._limb(sh[None], wrist[None], pole[None], a0, b0)
             el = sh + Ra[0] @ a0
             pos.update({f"upperarm_{s}": sh, f"lowerarm_{s}": el, f"hand_{s}": el + Rb[0] @ b0})
-            turns.update({f"clavicle_{s}": shrug, f"upperarm_{s}": Ra[0], f"lowerarm_{s}": Rb[0], f"hand_{s}": Rb[0] @ rot("x", 14 - 34 * m * a)[0]})
+            turns.update({f"clavicle_{s}": shrug, f"upperarm_{s}": Ra[0], f"lowerarm_{s}": Rb[0], f"hand_{s}": Rb[0] @ rot("x", 14 - 34 * held[k] * a)[0]})
             a0, b0 = at(f"calf_{s}") - at(f"thigh_{s}"), at(f"foot_{s}") - at(f"calf_{s}")
             pole = base @ np.array([sx * .35, 0, 1.0])
             Ra, Rb = solver._limb(hip[None], feet[s][None], pole[None], a0, b0)

@@ -367,8 +367,8 @@ void GameApp::updateMeleeAi(Enemy& enemy, float dt) {
     }
     steerTo(enemy, goal);
     const bool stuck = !enemy.pathReached && enemy.pathIndex >= enemy.path.size();
-    if (dist > 1.2f && !stuck) {
-        followPath(enemy, arch.chaseSpeed * enemyMoveMultiplier(enemy), dt);
+    if (dist > 1.2f && !stuck && followPath(enemy, arch.chaseSpeed * enemyMoveMultiplier(enemy), dt)) {
+        // on its way
     } else if (arch.turnRate > 0.0f) {
         stride(enemy, toPlayer, 0.0f, dt); // at his feet, or as close as it can get: watch him
     } else {

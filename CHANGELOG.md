@@ -70,8 +70,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   red, a bare skull stapled onto the wrong neck, legs that do not match, spines down its back and coals for eyes.
 - **It moves like something heavy.** All its animations are new. It gallops with its whole back, leans into bends, slows
   for sharp ones and steps round on the spot instead of spinning. Its head stays on Scoriath. The leap comes off its
-  haunches and ends in a slide. It must face him before it winds up, so running round behind it buys a moment. Damage, reach
-  and timing are unchanged (`BALANCE.md`).
+  haunches and ends in a slide. It must face him before it winds up, so running round behind it buys a moment. Damage and
+  timing are unchanged, but it no longer stops dead: it slides about 0.7 m closer as it winds up and 0.4 m on after it lands.
 - **The main attack is molten rock, not a disc of flame.** Each shot is a lump of melt in a ragged sheath of fire,
   with a burning wake that drifts and thins out behind it. Where it hits, fire and sparks spray off the surface,
   stone chips fly, and the spot chars, cracks and glows in the stone itself. Heavier shots leave bigger marks.

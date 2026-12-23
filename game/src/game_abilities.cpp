@@ -290,6 +290,7 @@ bool GameApp::staggerEnemy(Enemy& enemy, float seconds) {
     if (archetype(enemy).attack == EnemyAttack::MeleeLunge) {
         enemy.ai = EnemyAiState::Recover; // knocked off its feet: stands still, then chases again
         enemy.recoverTimer = std::max(enemy.recoverTimer, seconds);
+        enemy.pace = enemy.yawRate = 0.0f;
     }
     return interrupted;
 }

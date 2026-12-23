@@ -163,6 +163,8 @@ None open. Answered 2026-12-14:
   - Dev build, 2560x1600, two Hellhounds and three Imps: 7.1 ms a frame on average, 10.0 ms at the 99th percentile.
 - **Not yet checked by hand**
   - The feel: whether it is still a threat now that it swings wide, and whether the wind-up reads early enough.
+  - **Turning after a moving Scoriath.** In nearly all the footage he stands still. Circle one and dash past it: look for sliding feet, a lean the
+    wrong way, flicker between animations, or a Hellhound that circles without ever attacking.
   - Staggering one with the Lava Wave, roaming before it sees him, and running up ramps.
   - Whether it hides as much as you want: Arena I is grey, so its red stands out there more than it blends in.
   - Its sounds are the old ones.

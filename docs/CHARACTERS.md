@@ -285,7 +285,7 @@ the clip's own speed. To change a clip, edit its keys, then run `check.py` and `
 
 **In the game:** an archetype with a `turnRate` (`tuning.json`) has weight. `GameApp::stride` limits how fast it turns, slows
 it into a sharp bend, and makes it speed up and brake; it winds up only once it faces him. The leap starts fast and
-runs out into a slide, over the same distance and time as before. `EnemyAnimator` adds the rest on top of the clips (`carryWeight`,
+runs out into a slide; the leap itself covers the same distance in the same time as before, the braking before it (about 0.7 m) and the slide after it (about 0.4 m) are new. `EnemyAnimator` adds the rest on top of the clips (`carryWeight`,
 `bendInto`): it leans into turns, tilts on ramps, curls its spine, and its head stays on him.
 
 The scripts and `.blend` files directly in `chr_hellhound/` made the old body (v0.15.0). **Do not run the old `rig_and_export.py`: it writes

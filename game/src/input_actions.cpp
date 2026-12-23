@@ -24,6 +24,7 @@ constexpr std::array<ActionInfo, kActionCount> kActions{{
     {"Dash", "bind_dash", InputBinding::key(Key::LeftShift)},
     {"Barrier", "bind_barrier", InputBinding::key(Key::E)},
     {"Ultimate", "bind_ultimate", InputBinding::key(Key::Space)},
+    {"Finisher", "bind_finisher", InputBinding::mouse(MouseButton::Right)},
     {"Skill tree", "bind_skill_tree", InputBinding::key(Key::Tab)},
 }};
 

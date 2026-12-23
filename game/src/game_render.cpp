@@ -796,6 +796,7 @@ void GameApp::onRender(float alpha) {
         abilityFx_.appendDraws(sprites, renderBack_, scene.draws);
         abilityFx_.appendBurns(scene.burns);
         abilityFx_.appendLights(scene.pointLights);
+        drawFinisherFx(scene);
     }
 
     motes_.appendDraws(sprites, scene.draws);

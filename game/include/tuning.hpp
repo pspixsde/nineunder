@@ -129,6 +129,14 @@ struct SkillTuning {
     ReturningFireTuning returningFire{};
 };
 
+/// Tearing a badly hurt Imp apart by hand (finisher.hpp): the only way to get HP back in a fight.
+struct FinisherTuning {
+    float healthFraction = 0.3f; ///< An Imp at or below this share of its HP can be finished (3 fireballs in).
+    float reach = 3.6f;          ///< Metres between the two of them, at most.
+    float healFraction = 0.15f;  ///< Of his max HP: two spits' worth.
+    float healSeconds = 0.6f;    ///< It streams into him over this long, from the killing blow on.
+};
+
 struct EncounterTuning {
     float waveBreather = 2.2f;  ///< Quiet beat after a wave dies.
     float riseTelegraph = 1.9f; ///< Ink bubbles before the first enemy emerges.
@@ -176,12 +184,15 @@ struct FeelTuning {
     float shakeFade = 1.5f;     ///< Strength lost per second.
     float shakeSlam = 0.5f;     ///< Strength (0..1) when his claws or fists hit the ground.
     float shakeWave = 1.0f;     ///< Strength when the lava wave breaks out.
+    float hitstopFinisher = 0.09f; ///< The finisher's killing blow.
+    float shakeFinisher = 0.75f;   ///< Strength when the Imp hits the ground.
 };
 
 struct Tuning {
     PlayerTuning player{};
     AbilityTuning abilities{};
     SkillTuning skills{};
+    FinisherTuning finisher{};
     EnemyArchetypes enemies = defaultEnemyArchetypes();
     EncounterTuning encounter{};
     BreakableTuning breakables{};

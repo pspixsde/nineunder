@@ -6,6 +6,7 @@ add_executable(nu_tests
     src/test_culling.cpp
     src/test_skinning.cpp
     src/test_enemy_anim.cpp
+    src/test_finisher.cpp
     src/test_cloth.cpp
     src/test_time.cpp
     src/test_bindings.cpp

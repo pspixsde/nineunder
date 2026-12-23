@@ -176,6 +176,9 @@ void GameApp::spawnRisenEnemy(EnemyType type, const nu::Vec3& position) {
 }
 
 void GameApp::moveEnemy(Enemy& enemy, const nu::Vec3& delta) {
+    if (enemy.held()) {
+        return;
+    }
     // Walk in short steps so a big shove (knockback) cannot hop a wall or a basin rim.
     const float length = glm::length(nu::Vec2{delta.x, delta.z});
     const int steps = std::max(1, static_cast<int>(std::ceil(length / 0.25f)));

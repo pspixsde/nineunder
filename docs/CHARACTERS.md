@@ -77,7 +77,7 @@ targets, no root motion.
 
 After `references/latest_reference_scoriath.jpeg`; he moves after `references/ref_video_rough.mp4`
 (only on the owner's PC, not in git).
-2.3 m in his hunch, 110k tris, 118 joints (53 of them cloth and hip plates), 18 clips at 60 fps, 2048 textures. Everything is in
+2.3 m in his hunch, 110k tris, 118 joints (53 of them cloth and hip plates), 19 clips at 60 fps, 2048 textures. Everything is in
 `assets/source/character/chr_scoriath/molten/`, run in this order with Python (numpy, scipy,
 scikit-image, fast-simplification, xatlas, moderngl, Pillow):
 
@@ -101,6 +101,10 @@ and the wave leaves at 0.28 s (`abilities.lavaWave.windup`); in `ult` he bursts 
 `abilities.ultimate.windup`); `reload` and `reload_run` both hit at 55 % (`kReloadImpact`),
 so he can switch between them mid-way; the run is 7.0 m/s. `wake` lasts 5.4 s and starts after `kIntroLieTime`; both must fit in
 `kIntroDuration`. `hold()` pins a hand to a point in the world while the body moves over it (`WAKE_PLANTS`).
+
+**The finisher** is two clips made for each other: `finisher` here and the Imp's `finished`. Its times (grab, blow, rip,
+slam) stand in both `clips.py` and `game/include/finisher.hpp`; a test fails if the throat leaves his palm. After a
+change to `finisher()` run `chr_imp/finished.py` as well.
 
 **Surface:** `kMapMolten` in `shaders/mesh.slang`. Vertex colour r = nearness to a plate's edge, g = rock /
 cloth / core, b = depth down a crack. Fire, embers and drops: `game/src/body_fire.cpp`; one puff of flame is `kMapFire`. Lava in the
@@ -232,6 +236,13 @@ two zombie loops so the eyes stay visible.
 | `stagger` | `Hit_Knockback` | Knockback with a return to idle |
 | `death` | `Death01` | Fall onto the back |
 | `rise` | Keyed | Reach up through the ink |
+| `finished` | Solved | Scoriath's finisher: it hangs from his palm, is run through and slammed down |
+
+`finished` comes from `chr_imp/finished.py`, which solves it against Scoriath's `finisher` and adds it to
+`chr_imp.glb`; nothing else in the file changes. The Imp is a set of weights on cords under his hand, and its muscles
+let go at the blow. In the game `EnemyAnimator` pins its throat to his palm. **Run it after `rig_and_export.py`**, which
+drops the clip. That script also writes older textures than the game's: `chr_imp_model.blend` still holds the images
+from before 408ebad.
 
 The wind-up ends on the first spit key. Both the clear-arc test and the projectile
 transform a point at the lips by that key's jaw skin matrix and the current facing.

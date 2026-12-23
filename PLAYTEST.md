@@ -193,6 +193,28 @@ of `fix/arena-breakables` and `fix/scoriath-look` is now one branch, `phase/v0.1
   - Whether Imps make use of the breaches; they were not tested near the wall.
 - **Seen, not changed:** grass tufts on the causeway stop shots, with the sound of wood. A few thin bright lines remain on the ink fall.
 
+### 2026-12-23 — A finisher on Imps (toward `v0.16.0`, not released)
+
+- **Your request:** right click finishes a weak Imp and gives HP back. What it does: `CHANGELOG.md`, *Unreleased*. Numbers:
+  `BALANCE.md`, *Finisher*. The two clips: `docs/CHARACTERS.md`. Sounds: `docs/AUDIO.md`.
+- **Checked by the agent:**
+  - All 90 tests pass, and so does `check.py` on all 19 of Scoriath's clips.
+  - Scripted finishers from 0.4 to 3.5 m: on flat ground, up and down a ramp, on the pool's stairs, against a terrace wall,
+    with a barrier up, during the ultimate, two in a row, and a whole wave. Dying before and after the blow. None down over a terrace edge.
+    A click during Q's brace waits for it to end; an Imp with a fireball already on
+    its way to it still dies once, at the blow.
+  - A right click sent to the game window starts it. Vulkan validation is quiet.
+  - Dev build, median GPU time of the transparent draws: 0.20 ms without a finisher, 0.24 ms with one.
+- **Not yet checked by hand**
+  - The feel in a real fight: whether 30 % HP, 3.6 m, 1.8 s and 15 % are the right trade when others shoot at him.
+  - The four new sounds. They were measured, not heard.
+  - Whether the camera's swing to his side is welcome or gets in the way when he is surrounded.
+  - Finishing an Imp that is burning.
+  - Finishing while several Imps and a Hellhound attack at once.
+  - The button's label when it is bound to a key instead of the mouse.
+- **Seen, not changed:** `hellhound_sounds_mix.py`, `lava_wave_mix.py` and `level_up_mix.py` give ffmpeg's `bandpass` a width without
+  `t=h`, so it reads it as a Q factor and rings. The Hellhound's growl is mostly a 250 Hz and a 640 Hz tone because of it.
+
 ### 2026-12-22 — Leaky collision in Arena I (toward `v0.16.0`, not released)
 
 - **Your notes:** shots flew through the arch's beam, a column piece floated, and most things outside the arena

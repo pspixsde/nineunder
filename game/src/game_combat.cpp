@@ -87,7 +87,7 @@ void GameApp::updateHitFeel(float dt) {
 }
 
 void GameApp::damageEnemy(Enemy& imp, float amount, const nu::Vec3& hitPos, bool applyBurn) {
-    if (!imp.alive || imp.riseTimer > 0.0f) {
+    if (!imp.alive || imp.riseTimer > 0.0f || imp.held()) {
         return;
     }
     imp.hp = std::max(0.0f, imp.hp - amount);

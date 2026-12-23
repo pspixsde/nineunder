@@ -24,6 +24,7 @@ float GameApp::emberScale() const {
     s += 1.5f * playerAnim_.castFlash();
     s += 1.2f * std::clamp(player_.damageFlash / 0.45f, 0.0f, 1.0f);
     s += fury_;
+    s += 0.4f * player_.healGlow; // an Imp's fire runs into him
     const float hpFrac = run_.maxHp > 0.0f ? run_.hp / run_.maxHp : 1.0f;
     s *= 0.55f + 0.45f * smoothstep01(0.0f, 0.35f, hpFrac);
     if (screen_ == AppScreen::Intro) { // the cracks reignite as he wakes
@@ -40,13 +41,15 @@ PlayerAnimInput GameApp::playerAnimInput() {
     if (!player_.windups.empty()) {
         in.aimForward = player_.windups.front().dir;
     }
-    in.dashing = dashActive();
-    in.dashDir = player_.dashDir;
+    in.dashing = dashActive() || player_.finisher.active();
+    in.dashDir = dashActive() ? player_.dashDir : player_.finisher.dir;
     return in;
 }
 
 void GameApp::updatePlayerAnimation(float dt) {
-    playerAnim_.syncReload(player_.reloadTimer, player_.reloadDuration);
+    if (!player_.finisher.active()) {
+        playerAnim_.syncReload(player_.reloadTimer, player_.reloadDuration);
+    }
     const float before = playerAnim_.actionPhase(PlayerAction::Reload);
     const float waveBefore = playerAnim_.actionPhase(PlayerAction::LavaWave);
     playerAnim_.update(dt, playerAnimInput());

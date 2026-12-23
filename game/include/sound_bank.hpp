@@ -34,6 +34,10 @@ enum class Sfx : std::uint8_t {
     StepInk,
     PlayerHurt,
     PlayerDeath,
+    FinisherGrab, ///< his hand closes on an Imp's throat
+    FinisherBlow, ///< his claw goes through it
+    FinisherSlam, ///< it hits the ground
+    FinisherHeal, ///< its fire runs into him
     ImpWindup,
     ImpSpit,
     ImpDeath,

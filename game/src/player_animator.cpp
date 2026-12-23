@@ -1,5 +1,6 @@
 #include "player_animator.hpp"
 
+#include "finisher.hpp"
 #include "game_math.hpp"
 #include "kit_math.hpp"
 #include "player_body.hpp"
@@ -286,6 +287,13 @@ void PlayerAnimator::trigger(PlayerAction action, const nu::Vec3& direction, flo
             const float speed = duration > 0.05f ? std::clamp(c->duration / (duration + 0.2f), 0.8f, 2.5f) : 1.6f;
             startLayer(full_, action, c, speed, 0.0f, false, 1.0f);
         }
+        break;
+    case PlayerAction::Finisher:
+        // The charge is part of the clip; nothing of a run or a brake may show under it.
+        upper_.active = false;
+        runTime_ = 0.0f;
+        stopTime_ = turnTime_ = -1.0f;
+        startLayer(full_, action, clip("finisher"), 1.0f, 0.0f, false, 1.0f);
         break;
     case PlayerAction::Death:
         dead_ = true;
@@ -711,6 +719,18 @@ nu::Vec3 PlayerAnimator::footfallPosition() const {
         p.z = foot.z;
     }
     return p; // on the ground under the planted foot
+}
+
+nu::Vec3 PlayerAnimator::gripPoint() const {
+    const auto j = static_cast<size_t>(hands_[0]);
+    return j < globals_.size() ? nu::Vec3{modelTransform_ * globals_[j] * nu::Vec4{kFinisherGrip, 1.0f}}
+                               : nu::Vec3{modelTransform_ * nu::Vec4{0.0f, 1.6f, 1.2f, 1.0f}};
+}
+
+void PlayerAnimator::dropFinisher() {
+    if (full_.action == PlayerAction::Finisher) {
+        full_.active = false;
+    }
 }
 
 float PlayerAnimator::actionPhase(PlayerAction action) const {

@@ -7,6 +7,7 @@
 #include "arena_greybox.hpp"
 #include "arena_terrain.hpp"
 #include "enemy.hpp"
+#include "finisher.hpp"
 #include "map_data.hpp"
 #include "kit_math.hpp"
 #include "navigation.hpp"
@@ -185,6 +186,16 @@ struct DamageNumber {
     float amount = 0.0f;
     float age = 0.0f;
     float lifetime = 0.85f;
+    bool heal = false; ///< HP he got back.
+};
+
+/// A spark of what burnt in a finished Imp, on its way into him.
+struct DrainEmber {
+    nu::Vec3 position{};
+    nu::Vec3 velocity{};
+    float age = 0.0f;
+    float lifetime = 0.6f;
+    float size = 0.05f;
 };
 
 /// Moment-to-moment player combat state. Durations, sizes and damage come from `Tuning`.
@@ -220,6 +231,12 @@ struct PlayerCombat {
     int dashBlockedTicks = 0;
     float dashScorchDistance = 0.0f; ///< Metres since the last scorch patch.
     std::vector<size_t> dashHits;    ///< Cinder Rush: enemies_ indices this dash already struck.
+
+    Finisher finisher;       ///< The one in progress.
+    int finisherPrompt = -1; ///< enemies_ index of the Imp a press would finish now.
+    float finisherPress = 0.0f; ///< Seconds the last press still counts; it waits for the lava wave to let him go.
+    Regen regen;             ///< HP a finisher is still giving back.
+    float healGlow = 0.0f;   ///< 1 while HP comes in, then fading.
 
     float damageFlash = 0.0f;
 };
@@ -463,6 +480,24 @@ private:
     void hitPlayer(float amount, const nu::Vec3& hitPos, int source = -1);
     void spawnEnemySpit(Enemy& imp);
     void spawnDamageNumber(const nu::Vec3& worldPos, float amount);
+    // Finisher (game_finisher.cpp)
+    /// enemies_ index of the Imp the button would finish now, -1: none.
+    [[nodiscard]] int finisherTarget();
+    void tryFinisher();
+    /// Before he moves, after updateDash: the charge, then rooted to the spot.
+    void driveFinisher();
+    /// After he moved, before the enemies do: the beats of the clips, the kill, the HP.
+    void updateFinisher(float dt);
+    /// After both are posed: the Imp's throat stays in his hand.
+    void pinFinisherTarget();
+    /// Lets go of the Imp: blocked, or he died. No HP unless the blow had landed.
+    void abortFinisher(const char* why);
+    void burstImp(const nu::Vec3& at, const nu::Vec3& dir, int count);
+    void emitDrainEmbers(const nu::Vec3& from, int count);
+    void updateDrainEmbers(float dt);
+    void drawFinisherFx(nu::RenderScene& scene);
+    void updateFinisherView(float dt);
+    void applyFinisherView(float alpha);
     void drawMainMenu();
     void drawPauseMenu();
     void drawDeathMenu();
@@ -622,6 +657,14 @@ private:
     std::vector<ImpactFlash> impactFlashes_;
     std::vector<LavaWave> lavaWaves_;
     std::vector<DamageNumber> damageNumbers_;
+    std::vector<DrainEmber> drainEmbers_;
+    float finisherView_ = 0.0f; ///< How far the picture has swung to the finisher's side, 0..1.
+    float heldFinisherView_ = 0.0f;
+    float finisherDown_ = 0.0f; ///< How far it has tipped down to follow the slam, 0..1.
+    float heldFinisherDown_ = 0.0f;
+    float finisherViewTurn_ = 0.0f; ///< Degrees; 0: no room there, the camera stays behind him.
+    float finisherViewTurnDown_ = 0.0f; ///< Degrees more for the slam, if there is room.
+    nu::Vec3 finisherViewDir_{0.0f};
     std::mt19937 rng_{std::random_device{}()};
 
     // Presentation-only state (UI animation, transitions, menu camera).

@@ -125,7 +125,7 @@ TEST_CASE("Creature GLBs have a skin and playable clips") {
             CHECK(release.y > 0.85f);
             CHECK(release.y < 1.55f);
             CHECK(release.z > 0.1f);
-            for (auto n : {"walk", "run", "spit_windup", "spit", "stagger"}) {
+            for (auto n : {"walk", "run", "spit_windup", "spit", "stagger", "finished"}) {
                 checkClip(n);
             }
         } else {

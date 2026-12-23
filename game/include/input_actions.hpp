@@ -22,6 +22,7 @@ enum class Action : uint8_t {
     Dash,     ///< Shift
     Barrier,  ///< E
     Ultimate, ///< Space
+    Finisher, ///< Right mouse button, on a badly hurt Imp
     SkillTree,
     Count
 };

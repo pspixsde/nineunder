@@ -137,6 +137,7 @@ struct Enemy {
     float burnDpsAccum = 0.0f;
     EnemyAiState ai = EnemyAiState::Roam;
     float riseTimer = 0.0f; ///< > 0 while climbing out of an ink pool (inactive, untouchable)
+    float finisherTime = -1.0f; ///< >= 0: into the `finished` clip, in Scoriath's grip and after (finisher.hpp).
     std::vector<float> burnStacks{};
 
     // Navigation (navigation.hpp): the path being walked and where it leads.
@@ -164,6 +165,9 @@ struct Enemy {
     float lungeTimer = 0.0f;
     float recoverTimer = 0.0f;
     bool lungeHit = false;
+
+    /// In his grip: it does nothing, and nothing but him moves or hurts it.
+    [[nodiscard]] bool held() const { return alive && finisherTime >= 0.0f; }
 };
 
 } // namespace nine

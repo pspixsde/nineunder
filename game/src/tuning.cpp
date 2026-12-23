@@ -140,6 +140,12 @@ std::vector<TuningField> tuningFields(Tuning& t) {
     add("skills.returningFire.damageMul", s.returningFire.damageMul);
     add("skills.returningFire.stagger", s.returningFire.stagger);
 
+    FinisherTuning& fi = t.finisher;
+    add("finisher.healthFraction", fi.healthFraction);
+    add("finisher.reach", fi.reach);
+    add("finisher.healFraction", fi.healFraction);
+    add("finisher.healSeconds", fi.healSeconds);
+
     for (EnemyArchetype& e : t.enemies) {
         const std::string k = std::string("enemies.") + e.id + ".";
         add(k + "maxHp", e.maxHp);
@@ -217,6 +223,8 @@ std::vector<TuningField> tuningFields(Tuning& t) {
     add("feel.shakeFade", fe.shakeFade);
     add("feel.shakeSlam", fe.shakeSlam);
     add("feel.shakeWave", fe.shakeWave);
+    add("feel.hitstopFinisher", fe.hitstopFinisher);
+    add("feel.shakeFinisher", fe.shakeFinisher);
     return f;
 }
 

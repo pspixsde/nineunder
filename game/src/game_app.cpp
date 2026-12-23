@@ -110,7 +110,8 @@ void GameApp::onInit() {
     // q@1.5,dash@3,dashleft@5` uses abilities at those seconds into play (dashleft / dashright
     // steer the dash as if A / D were held; also barrier, ult, reload; walk / walkturn walk 1.6 s straight
     // or curving; shot takes a screenshot at that play time next to `--screenshot`, which itself
-    // fires later and quits); `--level N` starts at level N; `--shotview file.ppm` paints what shots hit
+    // fires later and quits; imp2.6 puts a badly hurt Imp 2.6 m in front of him, finish finishes it);
+    // `--level N` starts at level N; `--shotview file.ppm` paints what shots hit
     // from the camera, to hold against a screenshot: scenery that is missing there lets shots through;
     // `--orbit yaw,pitch,distance[,height]` looks at him from there while he keeps aiming where he was;
     // `--skills id,id` owns those skill tree nodes.
@@ -849,6 +850,8 @@ void GameApp::resetEncounter() {
     impactFlashes_.clear();
     lavaWaves_.clear();
     damageNumbers_.clear();
+    drainEmbers_.clear();
+    finisherView_ = heldFinisherView_ = 0.0f;
     hitstopTimer_ = 0.0f;
     cameraKickPitch_ = 0.0f;
     shake_ = heldShake_ = 0.0f;
@@ -886,6 +889,8 @@ void GameApp::killPlayer() {
     player_.windups.clear();
     player_.braceTimer = 0.0f;
     player_.ultTimer = player_.ultWindup = player_.ultHold = 0.0f; // the fury goes out with him
+    player_.regen = {};
+    abortFinisher("he died");
     sounds_.play(Sfx::PlayerDeath);
     playerAnim_.trigger(PlayerAction::Death);
     screen_ = AppScreen::Death;
@@ -1027,6 +1032,7 @@ void GameApp::beginInterpolatedView(float alpha) {
     const float before = std::min(heldCameraReach_, camera().distance());
     camera().setMaxDistance(now < before ? now : glm::mix(before, now, alpha));
     camera().pitch = std::clamp(camera().pitch + (cameraKickPitch_ - heldCameraKick_) * (1.0f - alpha), -89.0f, 89.0f);
+    applyFinisherView(alpha);
     applyCameraShake(alpha);
     camera().update();
 }
@@ -1034,6 +1040,7 @@ void GameApp::beginInterpolatedView(float alpha) {
 void GameApp::onFixedUpdate(float dt) {
     holdTick();
     updateHitFeel(dt);
+    updateFinisherView(dt);
 
     if (input().consumeKeyPressed(nu::Key::F11)) {
         settings_.fullscreen = !settings_.fullscreen;
@@ -1064,12 +1071,19 @@ void GameApp::onFixedUpdate(float dt) {
         }
         if (screen_ == AppScreen::Death) {
             updateVfx(dt); // and what he set on fire burns out, instead of hanging in the air
+            for (Enemy& enemy : enemies_) {
+                if (!enemy.alive) {
+                    updateEnemyAiOne(enemy, dt);
+                }
+            }
+            enemyAnim_.update(dt, enemies_, tuning_);
         }
         return;
     }
 
     gameplayActive_ = true;
     updateDash(dt);
+    driveFinisher();
     updatePlayerMoveSpeed();
 
     if (hitstopTimer_ > 0.0f) {
@@ -1081,6 +1095,7 @@ void GameApp::onFixedUpdate(float dt) {
     Application::onFixedUpdate(dt);
     updateCameraCollision(dt);
     updateCombat(dt);
+    updateFinisher(dt);
     updateFootsteps();
     updateEnemyAi(dt);
     updateEncounter(dt);
@@ -1091,8 +1106,9 @@ void GameApp::onFixedUpdate(float dt) {
     updateBreakables(dt);
     updateDamageNumbers(dt);
     updateNextLevelTrigger();
-    enemyAnim_.update(dt, enemies_, tuning_);
     updatePlayerAnimation(dt);
+    enemyAnim_.update(dt, enemies_, tuning_);
+    pinFinisherTarget();
     worldMoved_ = true;
 }
 

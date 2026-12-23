@@ -48,6 +48,7 @@ TEST_CASE("default controls have no conflicts and match v0.7.1") {
     const nine::InputBindings d = nine::defaultInputBindings();
     CHECK_FALSE(nine::hasConflicts(d));
     CHECK(d[nine::Action::Fire] == nu::InputBinding::mouse(nu::MouseButton::Left));
+    CHECK(d[nine::Action::Finisher] == nu::InputBinding::mouse(nu::MouseButton::Right));
     CHECK(d[nine::Action::Melee] == nu::InputBinding::key(nu::Key::Q));
     CHECK(d[nine::Action::Dash] == nu::InputBinding::key(nu::Key::LeftShift));
     CHECK(d[nine::Action::Barrier] == nu::InputBinding::key(nu::Key::E));

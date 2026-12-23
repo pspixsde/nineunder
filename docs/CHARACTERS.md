@@ -4,58 +4,9 @@ Pipeline overview: [`ASSET_PIPELINE.md`](ASSET_PIPELINE.md). Reference-image pro
 used): [`PROMPTS.md`](PROMPTS.md).
 
 Scoriath, the Imp and the Hellhound each use a custom rig. Their build instructions are
-under their names below. The shared skeleton proposal is for future humanoid imports.
+under their names below.
 
-## Proposed `nu_humanoid` skeleton
-
-| Convention | Value |
-|------------|--------|
-| Units | metres, Y-up |
-| Bind pose | A-pose |
-| Hip height | ~1.0 m for a 1.85 m adult (scale per `height_m` in `asset.toml`) |
-| Root | `Root` at world origin (bottom centre of character) |
-| Pelvis | `Hips` |
-| Naming | Mixamo-style (`mixamorig:Hips`, …) **or** stripped names without prefix — pick one per project and stick to it. Default export: **strip `mixamorig:`** in Blender before export. |
-
-Recommended bone set (minimum):
-
-`Root`, `Hips`, `Spine`, `Spine1`, `Spine2`, `Neck`, `Head`,
-`LeftShoulder`, `LeftArm`, `LeftForeArm`, `LeftHand`,
-`RightShoulder`, `RightArm`, `RightForeArm`, `RightHand`,
-`LeftUpLeg`, `LeftLeg`, `LeftFoot`, `LeftToeBase`,
-`RightUpLeg`, `RightLeg`, `RightFoot`, `RightToeBase`.
-
-Store the reference armature as `assets/source/character/nu_humanoid/nu_humanoid.blend`
-(create once in Blender / Rigify metarig → generate → rename).
-
-## Optional Blender retargeting workflow
-
-1. **Generate** concept (A-pose sheet) → image-to-3D (`triposg`).
-2. **Process** in Blender (`nu-content process`) → remesh / scale.
-3. **Retopo** for deformation: QuadriFlow or Instant Meshes → ~15–30k tris.
-4. **UV + texture polish** (bake AI colour, StableProjectorz / texture paint).
-5. **Auto-rig**
-   - Humanoid: [Mixamo](https://www.mixamo.com/) or AccuRIG → download FBX with skin.
-   - Or Rigify in Blender (more control).
-6. **Retarget** onto `nu_humanoid` (Blender: bone map / Rokoko / Mixamo addon).
-7. **Export** GLB with skins + animations (`nu-content export`).
-8. Non-humanoid enemies: Rigify by hand; do not force `nu_humanoid`.
-
-## Engine skinning (evaluation)
-
-**Goal:** GPU skinning in the mesh vertex shader + CPU animation sampling.
-
-### Options evaluated
-
-| Option | Pros | Cons | Verdict |
-|--------|------|------|---------|
-| **ozz-animation** | Battle-tested, small, sampling + blending, glTF→ozz offline tools | Not always in vcpkg; extra cook step to ozz runtime format | **Preferred** when available on vcpkg or vendored under `third_party/` (MIT) |
-| **In-house sampler** | No new dep; read glTF animation channels directly | Must implement blending, IK later | Acceptable MVP |
-| **Assimp runtime** | Familiar | Heavy; duplicates fastgltf | Reject |
-
-### Implemented (in-house, v0.7)
-
-The in-house path won for now (no new dependency); ozz stays the upgrade if blending grows.
+## Engine skinning
 
 | Piece | Where |
 |-------|-------|
@@ -73,11 +24,16 @@ Files without a skin load exactly as before (node transforms ignored, as the exi
 expect). Limits: one skin per file, 4 weights per vertex, 4096 joints per frame, no morph
 targets, no root motion.
 
+## Rebuilding characters
+
+Use a Python environment with the packages below. The checked-in sculpt files are the starting
+point. Keep the existing GLBs until the candidate model passes its checks and a visual review.
+
 ### Scoriath (`chr_scoriath`) — rock over a molten core
 
 After `references/latest_reference_scoriath.jpeg`; he moves after `references/ref_video_rough.mp4`
 (only on the owner's PC, not in git).
-2.3 m in his hunch, 110k tris, 118 joints (53 of them cloth and hip plates), 19 clips at 60 fps, 2048 textures. Everything is in
+2.3 m in his hunch, 110k tris, 118 joints (53 of them cloth and hip plates), 19 embedded clips plus a separate walk at 60 fps, 2048 textures. Everything is in
 `assets/source/character/chr_scoriath/molten/`, run in this order with Python (numpy, scipy,
 scikit-image, fast-simplification, xatlas, moderngl, Pillow):
 
@@ -90,13 +46,37 @@ scikit-image, fast-simplification, xatlas, moderngl, Pillow):
 | `check.py` | Measures every clip: rock stretch, sliding feet and planted hands, loop seams, floor, wrist and finger range, and arms close to an elbow flip. Fails on a broken limit |
 | `preview.py` | Contact sheets without the game |
 
+**Isolated export check.** Run this from the repository root in PowerShell. A fresh directory
+keeps the approved model, metadata and previous bake untouched.
+
+```powershell
+$py = 'build/charenv/Scripts/python.exe'
+$root = Join-Path 'build' ("verify-scoriath-" + [guid]::NewGuid())
+$source = 'assets/source/character/chr_scoriath/molten'
+$copy = Join-Path $root $source
+New-Item -ItemType Directory -Path $copy,"$root/assets/models/character" | Out-Null
+Copy-Item "$source/*.py","$source/*.npz" -Destination $copy
+foreach ($step in 'build_body','bake','export','check') {
+    & $py "$copy/$step.py"
+    if ($LASTEXITCODE) { throw "$step failed" }
+}
+& $py "$copy/export.py" walk
+if ($LASTEXITCODE) { throw "Walk export failed" }
+```
+
+Compare the GLBs under `$root/assets/models/character` with the shipped models. Check the rig,
+clip names, skin weights and triangle count. UV packing and baked textures can differ between
+builds. Review the result in motion before replacing the shipped files.
+
 **Why he does not stretch:** each plate has one set of weights, nearly all on one joint, so it rides
 as a rigid piece. Only the core underneath bends, and it is lava.
 
 **Clips** (`clips.py`) are key poses on the control channels of `solver.py` (hips, spine, shoulders,
 hand and foot targets, wrists, claws). The spine trails the hips, the shoulders the spine, the claws
-come last. To change a clip, edit its keys, then run `check.py` and `export.py`. `walk` (1.5 m/s, for the vale cutscene) has a file of its own,
-`chr_scoriath_walk.glb`, which `PlayerAnimator` adds to the model: `check.py walk`, then `export.py walk`. The game relies on
+come last. `check.py` checks all 20 clips. The shipped model uses `chr_scoriath_walk.glb` for the
+vale walk. `export.py walk` rebuilds that file alone. A full `export.py` embeds all 20 clips,
+including the walk. `PlayerAnimator::loadWalk` prefers the embedded clip if present.
+The game relies on
 these times: the claws of `lava_wave` land at 0.21 s (`kWavePlunge`)
 and the wave leaves at 0.28 s (`abilities.lavaWave.windup`); in `ult` he bursts at 0.5 s (`ULT_ERUPT`,
 `abilities.ultimate.windup`); `reload` and `reload_run` both hit at 55 % (`kReloadImpact`),
@@ -120,105 +100,6 @@ world: `kMapLava` and `kMapLavaPool`. In the ultimate he boils over: `metallic` 
 **Cloth:** the joints `skirt_<sheet><column>_<row>` have no keys. `game/src/cloth_sim.cpp` moves them every tick: points
 hung from the belt, kept out of round capsules along his legs. Holes and torn edges are cut into the mesh, because the depth
 and shadow passes see only geometry. Judge it in the game: `preview.py` shows it stiff. The hip plates (`tasset_*`) swing in `PlayerAnimator`.
-
-### Scoriath v0.7–v0.15 (replaced)
-
-The protagonist (lore: `LORE.md`): a 2.3 m horned basalt demon with glowing magma cracks,
-after `references/scoriath_SECOND_REFERENCE.jpeg` (v0.13 redesign, PLAYTEST #10;
-v0.7–v0.12 used `references/character 1 ref image.png`).
-
-**Since v0.13.1 the body comes from a sculpted mold.** The owner generated
-`mold/scoriath_mold_tripo.glb` (Tripo, image-to-3D, from the reference; 435k tris, 1 m tall, a
-glossy muddy atlas and a soft face). `build_from_mold.py` keeps its shape and rebuilds the
-surface:
-
-```
-blender -b -P assets/source/character/chr_scoriath/build_from_mold.py -- [--preview DIR] [--bake]
-blender -b assets/source/character/chr_scoriath/chr_scoriath_model.blend -P assets/source/character/chr_scoriath/render_review.py -- DIR
-```
-
-1. Import, weld, scale to 2.30 m. Joints come from `mold/mold_joints.json` (read off the
-   mold's slices; `--preview DIR` draws them over the mesh, front and side, with each mask).
-2. Per vertex on the 435k mesh: **crevice** (concave mean curvature: the grooves between its
-   rock plates) and **edge** (the plate rims), the **heat** map (hottest on the sternum,
-   forearms, knuckles and knees; legs and back cooler; an X across the back drawn in x/z so the
-   hunch does not push it off), a **horn** mask, and the **face**: two scowling eye slits and
-   the mouth, placed by raycasting `EYES` / `MOUTH` onto the face.
-3. Game mesh: voxel remesh (6 mm, watertight for bone heat) decimated to 26k tris. UVs come
-   from a smoothed twin of it (unwrapped as it is, the plate bumps shatter it into thousands of
-   slivers: 625 islands this way).
-4. Cycles bakes the mold's colour, the masks and a tangent normal (the mold's 4K normal map +
-   a fine stone grain) to 2048², then numpy composes the four maps: matte charcoal basalt
-   (the mold's colour desaturated, its grey blotches clamped, lighter worn rims), lava only at
-   the bottom of hot crevices (`CRACK_CORE`, `GLOW_HEAT_LO/HI`), the mold's own painted lava
-   blob scorched dark, white-hot eyes, a lava mouth, horns in their own colour.
-
-`skeleton.json` then has `"rigid_hands": true` and the hand chains: the mold's hands are
-sculpted claws, so the finger bones are placed but do not deform.
-
-The v0.13.0 procedural body is still buildable (`build_model.py` and the scripts below write
-the same `chr_scoriath_model.blend` / `skeleton.json`):
-
-```
-blender -b -P assets/source/character/chr_scoriath/build_model.py -- [--preview DIR] [--bake]
-```
-
-| Script | Does |
-|--------|------|
-| `scoriath_body.py` | Proportions and joint table (2.3 m; top-heavy: wide shoulders, head low and forward, long arms), metaball block-out (no six-pack: belly slabs; forearms thicker than the upper arms), skull, clawed hands and feet. `HAND_SCALE`, `FOOT_SCALE`, `HEAD_SCALE`; `hand_chains()` is the one finger layout the mesh and the rig share |
-| `scoriath_surface.py` | Voronoi plating (`BIG_CELL` 12.5 cm slabs, `SMALL_CELL` 5 cm on head / hands / feet / joints): recessed cracks, faceted slabs, the ember heat map (hottest on the sternum, forearms and knuckles; the whole upper body runs hot; an X across the shoulder blades; legs cooler), albedo / emissive / roughness |
-| `scoriath_parts.py` | Hard parts on the surface: ram horns, crown ridge, teeth, claws, big shoulder spikes, forearm blades, elbow spur, knee / shin / calf shards, spine ridge, lava drips under the forearms |
-| `build_model.py` | Voxel remesh, plating, parts; `--bake` decimates to the game mesh (about 22k tris), bakes and saves `chr_scoriath_model.blend` + `skeleton.json` |
-| `bake_textures.py` | Cycles high → low bake: 2048² albedo, emissive (HDR ÷ 8), ORM, normal |
-| `build_from_mold.py` | v0.13.1 body from the mold (above) |
-| `render_review.py` | EEVEE review renders (front, three-quarter, back, face), emissive at the game's ×8 |
-
-The emissive map stores glow ÷ 8; the GLB export is to set `KHR_materials_emissive_strength` to 8,
-which the engine reads into `MaterialGpu::emissiveMapScale`. The game multiplies that each
-frame for "ember breathing" (`GameApp::emberScale`): about 0.5 Hz ±25 %, flares on cast /
-hurt / ult, dimmer below 35 % HP, near-dark at the start of the intro.
-
-**Rig and clips** (`rig_and_export.py`): the skeleton is the one from the Quaternius Universal
-Animation Library 1 + 2 (CC0; `root`, `pelvis`, `spine_01..03`, `neck_01`, `Head`,
-`clavicle_l`, `upperarm_l`, … plus fingers), refitted to Scoriath's joints with the bone rolls
-kept. Clips are retargeted as world-space rotations from the UAL mannequin (scaled ×1.236 so
-the pelvis heights match; ×1.204 in v0.13.0, ×1.135 for the mold since v0.13.1), baked at
-30 fps. The rest pose does not have to match: the mold stands mid-stride and it works. Only the pelvis keeps
-translation, so there is no root motion. The upper arms are spread 11° so the swing clears his
-bulk (7° before v0.13). The body uses bone-heat
-weights, then each vertex keeps only the bones of its own limb plus the torso joint next to it
-(`keep_own_limb`: on a one-piece body the heat bleeds between a hanging hand and the thigh, or
-between the legs). Separate small mesh islands (horns, claws, shards, teeth in v0.13.0) are
-weighted rigidly to their nearest bone. The script checks for one skin, ≤ 30k tris, 2.30 ± 0.02 m and every clip, then writes
-`clips.json` with the measured run speed and foot-contact phases.
-
-```
-blender -b assets/source/character/chr_scoriath/chr_scoriath_model.blend \
-    -P assets/source/character/chr_scoriath/rig_and_export.py -- [--sheets DIR]
-```
-
-It needs `UAL1_Standard.glb` / `UAL2_Standard.glb` extracted to
-`assets/source/character/quaternius_ual/ual1|ual2/`. `--sheets` renders a contact sheet per
-clip for review. Use `--hands-sheets DIR` to render only the three two-handed actions.
-
-| Clip id | UAL source | Used for |
-|---------|-----------|----------|
-| `idle` | Idle_Loop | standing |
-| `run_fwd` | Jog_Fwd_Loop (6.52 m/s at 1×, plants at 0.11 / 0.57; v0.13.0: 6.97, 0.11 / 0.61) | run; reversed for backpedalling |
-| `cast` | Spell_Simple_Shoot | fireball, left-palm thrust (upper body) |
-| `lava_wave` | hand-keyed | Q, sweep at 0.15 s |
-| `dash_fwd` | Shield_Dash | dash, played at 1.6× facing the dash direction |
-| `barrier` | hand-keyed | crossed forearms on activation |
-| `reload` | hand-keyed | both palms recoil at 55% of the reload timer |
-| `hit` / `hit_heavy` | Hit_Chest / Hit_Knockback | flinch |
-| `death` | Death01 | death |
-| `wake` | LayToIdle | intro get-up (`PlayerAction::Wake`) |
-| `ult` | hand-keyed in the script | roar, arms flung up |
-
-In game (`game/src/player_animator.cpp`): the legs turn toward the movement direction
-(up to ±70°, ±40° when backpedalling) while the spine twists back so the torso keeps
-facing the aim. Footfalls fire on the run's contact phases and drive the step sound, an ash
-puff and a small camera dip.
 
 ### Imp (`chr_imp`)
 
@@ -305,9 +186,6 @@ it into a sharp bend, and makes it speed up and brake; it winds up only once it 
 runs out into a slide; the leap itself covers the same distance in the same time as before, the braking before it (about 0.7 m) and the slide after it (about 0.4 m) are new. `EnemyAnimator` adds the rest on top of the clips (`carryWeight`,
 `bendInto`): it leans into turns, tilts on ramps, curls its spine, and its head stays on him.
 
-The scripts and `.blend` files directly in `chr_hellhound/` made the old body (v0.15.0). **Do not run the old `rig_and_export.py`: it writes
-over the new model.**
-
 ### Enemy playback and export
 
 `EnemyAnimator` owns one model per type. Each enemy has its own pose and palette,
@@ -320,29 +198,3 @@ seconds before the body sinks over `feel.corpseSink`. Death removes the enemy fr
 combat and wave counts immediately.
 
 Update the measured speeds in `enemy_clips.cpp` if a new gait changes them.
-
-### Maddoc (`chr_pyre_keeper`) — retired, no longer loaded (delete after sign-off)
-
-Body, rig and clips are KayKit Adventurers `Rogue_Hooded` (CC0), repacked by
-`assets/source/character/chr_pyre_keeper/build_glb.py` (weapons dropped, atlas recoloured,
-emissive atlas, 15 clips renamed). This rig is KayKit's (`root`, `hips`, `upperarm.l`, …),
-not `nu_humanoid`; the game drives it through `game/src/player_animator.cpp`.
-
-| Clip id | Source clip | Used for |
-|---------|-------------|----------|
-| `idle` | Idle | standing |
-| `run_fwd` | Running_A | run (played backwards for backpedalling) |
-| `run_left` / `run_right` | Running_Strafe_Left / _Right | strafes |
-| `cast` | Spellcast_Shoot | fireball (upper body) |
-| `slash` | 1H_Melee_Attack_Slice_Horizontal | ember slash |
-| `dash_fwd` / `_back` / `_left` / `_right` | Dodge_* | dash, by direction |
-| `barrier` | Block | barrier |
-| `ult` | Cheer | ultimate roar |
-| `reload` | 1H_Ranged_Reload | reload (paced to the reload time) |
-| `hit` | Hit_A | flinch |
-| `death` | Death_A | death (last frame held) |
-
-## Animation library
-
-Prefer Mixamo locomotion packs (walk, run, idle, attack) retargeted to `nu_humanoid`.
-Keep clip names stable: `idle`, `walk`, `run`, `jump`, `melee_light`, `hit`, `death`.

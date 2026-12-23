@@ -9,6 +9,10 @@ changes by theme. They have no separate builds or release dates.
 
 ## [Unreleased]
 
+### Changed
+
+- Removed retired character assets and their Blender exporters. The model credits now list the current characters.
+
 ## [0.20.0] — 2026-12-23 — "Sun-Glint Vale"
 
 ### Added

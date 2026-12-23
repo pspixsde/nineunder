@@ -141,19 +141,11 @@ See `README.md`. Short path: VS Developer shell → `cmake --preset dev` →
 
 ### Small follow-ups
 
-- **Asset cleanup.** Maddoc (`chr_pyre_keeper.glb`) is retired and awaits owner sign-off.
-  The old Scoriath mold is also unused in play. Its original Tripo plan still needs confirmation
-  in [third-party assets](assets/THIRD_PARTY.md). Check rebuild scripts before removing sources.
-- **Export safety.** The old Hellhound `rig_and_export.py` can overwrite the current model.
-  Give the legacy exporter a separate output directory. Verify Scoriath's full export in a
-  scratch directory since the walk clip was split out.
 - **Audio.** Review the Imp's Zapsplat wind-up and death sounds alongside the new models.
   Other mixes reuse them, so check [audio dependencies](docs/AUDIO.md) before replacing files.
 - **Editor.** With the navigation overlay enabled, releasing a terrain piece refreshes collision
   and walkability. Dragging a prop skips that refresh, so the overlay can show the old obstruction.
   Toggle the overlay off and on to rebuild it.
-- **Lore.** The Hellhound entry in `LORE.md` describes charred hide. The new model has exposed
-  muscle and a stapled skull. Reconcile the description with the owner's intended design.
 
 ### Gameplay and rendering
 

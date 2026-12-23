@@ -364,9 +364,6 @@ SettingsResult drawSettingsMenu(GameSettings& settings, SettingsTab& tab, float 
         heading("MODELS");
         line("Scoriath, Imp and Hellhound sculpts generated with TRELLIS.2, with Pixal3D for Scoriath and the Hellhound.");
         line("Image processing with Meta DINOv3 and BiRefNet.");
-        line("Earlier Scoriath body based on a model generated with Tripo (tripo3d.ai).");
-        line("Earlier Scoriath animations: Universal Animation Library 1 & 2 by Quaternius (quaternius.com) - CC0, "
-             "retargeted for Nine Under.");
         heading("FONTS");
         line("Cinzel & Cinzel Decorative by Natanael Gama - SIL Open Font License 1.1");
         line("Inter by Rasmus Andersson - SIL Open Font License 1.1");

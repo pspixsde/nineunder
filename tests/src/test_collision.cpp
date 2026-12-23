@@ -129,3 +129,26 @@ TEST_CASE("collision: no part of a prop in Arena I hangs over a ledge") {
         }
     }
 }
+
+TEST_CASE("editor: rebaking a moved brazier frees the old footprint and blocks the new one") {
+    nine::Terrain terrain;
+    terrain.build(nine::ArenaMap{});
+    nine::MapObject brazier{};
+    brazier.kind = nine::MapObjectKind::Brazier;
+    const auto bake = [&](float x) {
+        brazier.position = {x, 0.0f, 0.0f};
+        std::vector<nine::PropCollider> boxes;
+        nine::appendPropColliders(brazier, boxes);
+        REQUIRE(boxes.size() == 1);
+        const auto& c = boxes.front();
+        const std::vector<nine::NavObstacle> props{{{c.center.x, c.center.z}, {c.halfExtents.x, c.halfExtents.z}, c.yaw,
+                                                   c.center.y - c.halfExtents.y, c.center.y + c.halfExtents.y}};
+        return nine::bakeNavGrid(terrain, props, {-8.0f, -8.0f}, {8.0f, 8.0f}, [](nu::Vec2) { return true; });
+    };
+    const auto before = bake(-3.0f);
+    const auto after = bake(3.0f);
+    CHECK_FALSE(before.isWalkable({-3.0f, 0.0f}));
+    CHECK(before.isWalkable({3.0f, 0.0f}));
+    CHECK(after.isWalkable({-3.0f, 0.0f}));
+    CHECK_FALSE(after.isWalkable({3.0f, 0.0f}));
+}

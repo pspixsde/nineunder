@@ -5,8 +5,8 @@ or when the tech / content footprint changes in a meaningful way.
 
 | Field | Value |
 |-------|--------|
-| **Game version** | `v0.20.0` |
-| **Codename / slice** | Sun-Glint Vale · Arena I through the ink fall |
+| **Game version** | `v0.20.1` |
+| **Codename / slice** | Housekeeping · Arena I through the ink fall |
 | **Last updated** | 2026-12-23 |
 | **Primary platform** | Windows (MSVC / x64) |
 | **Engine** | Custom C++20 + Vulkan 1.3 (`nu_engine`) |
@@ -23,7 +23,7 @@ Related docs: [`README.md`](README.md) (build), [`docs/ARCHITECTURE.md`](docs/AR
 
 Arena I is playable from Scoriath's awakening through mixed waves, the gate opening and the
 walk into Sun-Glint Vale. The run ends at the ink fall and returns to the menu. The owner
-playtested the combined build. [Focused checks](PLAYTEST.md#session-log) remain.
+playtested the combined Arena I content before the editor patch. [Focused checks](PLAYTEST.md#session-log) remain.
 
 ## What works today
 
@@ -92,7 +92,8 @@ playtested the combined build. [Focused checks](PLAYTEST.md#session-log) remain.
   spine toward the target and animates the cloth. Each planted foot triggers the `step_heavy`
   mix, an ash puff and a camera dip.
 - Map Editor: place / drag Imps, Hellhounds, ink pools, props and terrain pieces (size, height, yaw,
-  broken variant, snap); the arena rebuilds live; nav overlay; Spawn + Next Level
+  broken variant, snap). Terrain previews update live. Prop collision and navigation refresh
+  after edits. Spawn + Next Level
   (non-deletable); per-wave Imp and Hellhound counts.
 - Play: spawn from map, ink slow 50%, next-level → main menu.
 - Progression (`progression.hpp`, `BALANCE.md` → *Progression*): kills give XP (Imp 10,
@@ -139,13 +140,13 @@ See `README.md`. Short path: VS Developer shell → `cmake --preset dev` →
 
 ## Known gaps and limitations
 
-### Small follow-ups
+### Content checks
 
+- **Scoriath.** The isolated rebuild matches the rig, all clips and skin weights. The UV layout,
+  textures and some vertex positions differ. Keep the playtested model until a visual review
+  of a replacement. See [the export check](docs/CHARACTERS.md#rebuilding-characters).
 - **Audio.** Review the Imp's Zapsplat wind-up and death sounds alongside the new models.
   Other mixes reuse them, so check [audio dependencies](docs/AUDIO.md) before replacing files.
-- **Editor.** With the navigation overlay enabled, releasing a terrain piece refreshes collision
-  and walkability. Dragging a prop skips that refresh, so the overlay can show the old obstruction.
-  Toggle the overlay off and on to rebuild it.
 
 ### Gameplay and rendering
 
@@ -187,5 +188,6 @@ See `README.md`. Short path: VS Developer shell → `cmake --preset dev` →
 | **v0.18.0** | Fire and Glass · Molten attacks, slide, reload, ultimate and barrier. |
 | **v0.19.0** | Fangs and Sludge · Rebuilt enemies, black spit and Imp finisher. |
 | **v0.20.0** | Sun-Glint Vale · Gate, causeway, two cutscenes and the walk to the ink fall. |
+| **v0.20.1** | Housekeeping · Editor collision and navigation refresh, retired character files removed, current asset guides. |
 
 The [changelog](CHANGELOG.md) groups v0.16.0–v0.19.0 retrospectively in the v0.20.0 build.

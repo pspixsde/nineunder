@@ -55,6 +55,7 @@ void GameApp::enterMapEditor() {
     editorSelection_ = -3;
     editorDragging_ = false;
     editorTerrainDirty_ = false;
+    editorNavDirty_ = false;
     restoreProps();
     if (editorShowNav_) {
         rebuildNavOverlay();
@@ -132,11 +133,17 @@ void GameApp::updateMapEditor(float dt) {
         rebuildTerrainVisuals();
         editorTerrainDirty_ = false;
         editorRebuildTimer_ = kRebuildInterval;
-        if (editorShowNav_ && !editorDragging_) {
-            rebuildMapCollisions();
-            bakeNavGrid();
+        editorNavDirty_ = true;
+    }
+
+    // Wait for the final position, including releases over the panel and slider edits.
+    if (editorNavDirty_ && !editorTerrainDirty_ && !input().mouseDown(nu::MouseButton::Left)) {
+        rebuildMapCollisions();
+        bakeNavGrid();
+        if (editorShowNav_) {
             rebuildNavOverlay();
         }
+        editorNavDirty_ = false;
     }
 
     if (ImGui::GetIO().WantCaptureMouse) {
@@ -231,6 +238,7 @@ void GameApp::updateMapEditor(float dt) {
                         editorTerrainDirty_ = true;
                     } else {
                         obj.position.y = terrain_.surfaceHeight(obj.position);
+                        editorNavDirty_ |= isPropKind(obj.kind) || obj.kind == MapObjectKind::InkPool;
                     }
                 }
             }
@@ -274,8 +282,6 @@ void GameApp::drawMapEditorUi() {
     ImGui::TextDisabled("WASD/QE move - RMB look - LMB drag");
     ImGui::Checkbox("Snap to 0.5 m / 15 deg", &editorSnap_);
     if (ImGui::Checkbox("Show where enemies can walk", &editorShowNav_) && editorShowNav_) {
-        rebuildMapCollisions();
-        bakeNavGrid();
         rebuildNavOverlay();
     }
     ImGui::Separator();
@@ -336,6 +342,7 @@ void GameApp::drawMapEditorUi() {
                 obj.position.y = terrain_.surfaceHeight(obj.position);
             }
             arenaMap_.objects.push_back(obj);
+            editorNavDirty_ = true;
             editorSelection_ = static_cast<int>(arenaMap_.objects.size()) - 1;
         }
     }
@@ -353,12 +360,12 @@ void GameApp::drawMapEditorUi() {
             ImGui::SliderFloat("Aggro radius", &obj.aggroRadius, 4.0f, 40.0f, "%.1f");
         }
         if (obj.kind == MapObjectKind::InkPool) {
-            ImGui::SliderFloat("Pool radius", &obj.radius, 0.8f, 4.0f, "%.1f");
+            editorNavDirty_ |= ImGui::SliderFloat("Pool radius", &obj.radius, 0.8f, 4.0f, "%.1f");
         }
         if (isPropKind(obj.kind)) {
-            ImGui::SliderFloat("Yaw", &obj.yaw, -180.0f, 180.0f, "%.0f deg");
-            ImGui::SliderFloat("Scale", &obj.scale, 0.5f, 2.0f, "%.2f");
-            ImGui::SliderInt("Variant", &obj.variant, 0, 2);
+            editorNavDirty_ |= ImGui::SliderFloat("Yaw", &obj.yaw, -180.0f, 180.0f, "%.0f deg");
+            editorNavDirty_ |= ImGui::SliderFloat("Scale", &obj.scale, 0.5f, 2.0f, "%.2f");
+            editorNavDirty_ |= ImGui::SliderInt("Variant", &obj.variant, 0, 2);
         }
         if (isTerrainKind(obj.kind)) {
             bool changed = false;
@@ -401,6 +408,7 @@ void GameApp::drawMapEditorUi() {
             if (isTerrainKind(obj.kind)) {
                 editorTerrainDirty_ = true;
             }
+            editorNavDirty_ = true;
             arenaMap_.objects.erase(arenaMap_.objects.begin() + editorSelection_);
             editorSelection_ = -3;
         }

@@ -9,9 +9,18 @@ changes by theme. They have no separate builds or release dates.
 
 ## [Unreleased]
 
+## [0.20.1] — 2026-12-23 — "Housekeeping"
+
+### Fixed
+
+- The editor updates collision and the walkable area after moving, adding, removing or reshaping props.
+  Release the mouse to see the new path around them.
+
 ### Changed
 
-- Removed retired character assets and their Blender exporters. The model credits now list the current characters.
+- Removed retired character assets and their Blender exporters. The credits now list the current models.
+- Updated the Hellhound description to match its flayed body and stapled skull.
+- Replaced obsolete setup guides with a README index and current asset rebuild instructions.
 
 ## [0.20.0] — 2026-12-23 — "Sun-Glint Vale"
 

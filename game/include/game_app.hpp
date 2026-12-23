@@ -587,6 +587,7 @@ private:
     nu::Vec2 editorDragOffset_{};  ///< Selection position minus the grab point (x, z).
     float editorDragPlaneY_ = 0.0f; ///< Height of the plane the grab point moves on.
     bool editorTerrainDirty_ = false;
+    bool editorNavDirty_ = false; ///< Rebuild prop bodies and walkability once the edit ends.
     float editorRebuildTimer_ = 0.0f;
     bool editorSnap_ = true;
     bool editorShowNav_ = false;

@@ -23,7 +23,8 @@ phase · **XL** split before starting.
 
 ## Next session
 
-- Start with the focused checks in the [session log](#session-log). Add findings to the Inbox.
+- Move a brazier in the map editor with the navigation overlay on. Confirm the old position opens and the new one closes. Restore its original position before saving.
+- Continue with the focused checks in the [session log](#session-log). Add findings to the Inbox.
 - The next planned feature is dynamic music (#14), pending approval.
 
 ---
@@ -76,7 +77,8 @@ phase · **XL** split before starting.
 | `v0.17.0` | Molten Core | #25 · Scoriath's body, movement and fire | L | ◇ | — |
 | `v0.18.0` | Fire and Glass | #25 · attacks, slide and barrier | L | ◇ | — |
 | `v0.19.0` | Fangs and Sludge | Imp, Hellhound and finisher | L | ◇ | — |
-| `v0.20.0` | Sun-Glint Vale | #23, #25 · gate, walk and ink fall | L | 🔄 | [ ] |
+| `v0.20.0` | Sun-Glint Vale | #23, #25 · gate, walk and ink fall | L | ✅ | [ ] |
+| `v0.20.1` | Housekeeping *(patch)* | Editor navigation, assets and docs | S | ✅ | — |
 | `v0.21.0` | Dynamic music | #14 | M | ⬜ | [ ] |
 | `v0.22.0` | Arena II | Q3 | L | ⬜ | [ ] |
 | `v0.23.0` | Save and continue | #22 | M | ⬜ | [ ] |
@@ -138,6 +140,17 @@ None open. Answered 2026-12-14:
 ---
 
 ## Session log
+
+### 2026-12-23 — v0.20.1, Housekeeping
+
+- Dev and release each passed 96 tests, including the moved brazier footprint check. A fresh
+  release folder loaded only the current models and showed the editor navigation overlay.
+- Rebuilt Scoriath from the saved sculpt in isolation. All 20 clips passed. The rig, clip data
+  and skin weights matched. The largest position difference on any axis was 3.4 mm. The new
+  UV layout and textures stayed in the scratch build.
+- The retired character sources and their asset records remain in Git at `85f3f7d`.
+- **Not yet checked by hand.** Dragging props, editing sliders and reviewing the rebuilt
+  Scoriath beside the current model in motion.
 
 ### 2026-12-23 — v0.20.0, Sun-Glint Vale
 

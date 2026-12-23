@@ -358,8 +358,7 @@ void GameApp::rebuildWorld() {
 }
 
 void GameApp::rebuildMapCollisions() {
-    // Rebuilt on play entry and when leaving the editor so colliders match what is drawn. Everything
-    // that was broken stands again.
+    // Rebuilt after editor changes and on play entry. Everything that was broken stands again.
     for (std::vector<nu::PhysicsBodyId>& bodies : mapBodies_) {
         for (nu::PhysicsBodyId& id : bodies) {
             physics().removeBody(id);

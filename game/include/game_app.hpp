@@ -4,7 +4,9 @@
 #include "ability_fx.hpp"
 #include "body_fire.hpp"
 #include "breakables.hpp"
+#include "cutscene.hpp"
 #include "arena_greybox.hpp"
+#include "vale.hpp"
 #include "arena_terrain.hpp"
 #include "enemy.hpp"
 #include "finisher.hpp"
@@ -44,6 +46,7 @@ enum class AppScreen {
     MainMenu,
     Intro, ///< Waking on the shore of Inkin (new runs only; retries skip it).
     Playing,
+    Cutscene, ///< The gate opening, or the way through it: the world runs, he is not steered.
     Paused,
     Death,
     Settings,
@@ -73,12 +76,23 @@ struct EncounterState {
     EncounterPhase phase = EncounterPhase::Fighting;
     float phaseTimer = 0.0f;
     std::vector<InkRise> rising;
+    bool gateMoving = false; ///< Cleared, and the gate has been set going (by its scene).
     float gateOpen = 0.0f; ///< 0 closed .. 1 fully sunk
-    float valeLeft = 1.0f; ///< Sun-Glint Vale in the windows: it dissolves once he steps through the gate (1 .. 0).
+    float valeLeft = 1.0f; ///< Sun-Glint Vale behind the wall: it dissolves as he walks into it (1 .. 0).
     float bannerTimer = 0.0f;
     float bannerDuration = 1.0f;
     const char* banner = nullptr;
     char bannerSub[64]{};
+};
+
+/// The scene on screen while AppScreen::Cutscene (cutscene.hpp has its shots).
+struct Cutscene {
+    CutsceneKind kind = CutsceneKind::Gate;
+    float time = 0.0f;
+    float skipped = -1.0f; ///< Seconds since a key skipped it; it fades to black and is over.
+    bool swing = false;    ///< Vale: the first shot moves out of his own view instead of cutting.
+    float cameAt = 0.0f;   ///< Vale: his pace as he stepped through, m/s.
+    nu::Vec3 frontFeet{0.0f}; ///< Vale: where he was when the picture went round in front of him.
 };
 
 struct Projectile {
@@ -366,6 +380,8 @@ private:
     void restartWorldLoops();
     void updateAudio(float dt);
     void updateFootsteps();
+    /// The vale's own sound in the cutscenes, and what it keeps quiet meanwhile.
+    void updateValeAudio();
     // Player model (player_animator.hpp)
     [[nodiscard]] PlayerAnimInput playerAnimInput();
     void updatePlayerAnimation(float dt);
@@ -386,6 +402,17 @@ private:
     void pollIntroSkip(); ///< fixed step: Space / E / Enter skip the intro (latched presses)
     void finishIntro();
     void drawIntroOverlay();
+    void startCutscene(CutsceneKind kind);
+    /// One tick of the scene and of the world around it.
+    void updateCutscene(float dt);
+    void skipCutscene();
+    void finishCutscene();
+    /// The scene as it is `back` seconds before the last tick.
+    [[nodiscard]] CutsceneFrame cutsceneFrame(float back);
+    void applyCutsceneView(float back);
+    void drawCutsceneOverlay();
+    /// Dev starts: the gate already going down (or down), no scene.
+    void devOpenGate(bool open);
     /// Ember-crack brightness for Scoriath (multiplies his emissive map): breathing, flares, low-HP dim.
     [[nodiscard]] float emberScale() const;
     void pauseGame();
@@ -399,12 +426,15 @@ private:
     void scheduleInkRises();
     void spawnRisenEnemy(EnemyType type, const nu::Vec3& position);
     void setGateClosed(bool closed);
+    /// How far the gate is down in this frame, between two ticks.
+    [[nodiscard]] float gateShown() const;
     void showBanner(const char* title, const char* sub, float seconds);
     void keepEnemyOnGround(Enemy& imp);
     void devClearArena();
     void drawEncounterFx(nu::RenderScene& scene);
     [[nodiscard]] int waveCount() const;
     [[nodiscard]] bool exitOpen() const;
+    [[nodiscard]] float valeLeft() const; ///< How much of Sun-Glint Vale still stands behind the wall (1 .. 0). None in the editor.
     /// How far (m, up to `maxDistance`) something hugging the ground gets from `start` along the
     /// flat `dir`: it climbs steps and ramps, flows down drops, and stops at walls, terrace edges
     /// and the island's edge (props do not stop it).
@@ -574,6 +604,7 @@ private:
     nu::GpuMesh impMesh_{};
     nu::GpuMesh projectileMesh_{};
     ArenaGreybox arena_{};
+    Vale vale_;
     Terrain terrain_{};
     MeshPool terrainMeshes_;
     ArenaGround ground_{};
@@ -598,6 +629,8 @@ private:
     std::vector<Obstacle> obstacles_;
     nu::PhysicsBodyId gateBody_{};
     EncounterState encounter_{};
+    Cutscene cutscene_{};
+    bool cutsceneHidesHim_ = false; ///< This frame's camera all but stands in him.
     AmbientMotes motes_;
     BodyFire bodyFire_;
     AbilityFx abilityFx_;
@@ -608,6 +641,8 @@ private:
     nu::SoundHandle musicLoop_ = 0;
     Loop musicPlaying_ = Loop::Count;
     nu::SoundHandle ultLoop_ = 0;
+    nu::SoundHandle valeLoop_ = 0;
+    nu::SoundHandle valeFade_ = 0;
     std::vector<WorldLoop> worldLoops_; // braziers, ink pools
     nu::Vec3 lastStepPos_{0.0f};
     float stepDistance_ = 0.0f;
@@ -694,6 +729,7 @@ private:
     float viewZ_ = 0.0f;         ///< How far along the way out he is this frame.
     std::vector<float> devView_;  ///< `--cam` in play: x, y, z, yaw, pitch.
     std::vector<float> devOrbit_; ///< `--orbit`: yaw offset, pitch, distance, height.
+    float devVale_ = -1.0f; ///< `--vale`: how much of the vale is left, whatever the game says.
     float devWalkTimer_ = 0.0f; ///< `walk` / `walkturn` items: seconds of scripted walking left.
     float devWalkTurn_ = 0.0f;  ///< Radians per second the scripted walk curves (walkturn).
     nu::Vec3 devWalkDir_{0.0f};
@@ -702,6 +738,7 @@ private:
     float uiHoverCooldown_ = 0.0f;
     bool uiBackPlayed_ = false;   ///< fire waits until LMB is released (the click that skipped)
     float screenFade_ = 0.0f;
+    float hudShown_ = 1.0f; ///< The HUD fades out for a cutscene and back in after it.
     AppScreen lastScreen_ = AppScreen::MainMenu;
 };
 

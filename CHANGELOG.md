@@ -8,6 +8,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- **The gate opens in a short cutscene.** When the last enemy is down, the picture cuts to the gate for about four
+  seconds: the runes flare, it sinks, and Sun-Glint Vale lies behind it. Then you are back where you stood. Nothing tells
+  you which way it is.
+- **Sun-Glint Vale is a place.** Blue sky, small clouds and a bright green plain, seen through the windows, the breaches
+  and the gate's bars from the first minute, and still there when you step through. Then Scoriath walks out into the grass, and it
+  dissolves around him: there was only ever the old path, and the ink fall at its end. Any of the keys for the ultimate
+  or the barrier, Enter or Esc skips either cutscene. The vale and its going have their own sound.
+- **Scoriath can walk.** Slow and heavy, head up. So far only in that cutscene.
 - **Finish an Imp, get HP back.** An Imp below 30 % HP glows, and within 3.6 m the right mouse button appears over
   it. Press it: Scoriath charges in, takes it by the throat, drives his claws through it and slams it into the
   ground. Its fire runs into him and gives back 15 % of his max HP. It takes 1.8 s, he can be hit all the while and
@@ -26,7 +34,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - **A causeway to the ink fall.** Behind the gate, the way out is now about 34 m long instead of 11. Old paving
   thins out over bare earth, columns and an arch stand on piers to both sides, crags close in, and lone
-  pillars and mooring posts lean in Inkin. The ink fall is in view as soon as the gate drops.
+  pillars and mooring posts lean in Inkin.
 
 ### Fixed
 
@@ -36,8 +44,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   stays solid until it is down: you could walk through the bars while it sank.
 - **Grass grows out of earth.** Tufts stand in low patches of soil where a flagstone is missing. They no longer
   poke through slabs, columns or walls.
-- **No more pictures hanging in the air behind the wall.** The sunny vale is now only seen through the wall's
-  windows, with depth behind the bars. From outside there is nothing but the back of the wall. The wall itself
+- **No more pictures hanging in the air behind the wall.** The wall itself
   no longer vanishes when you look at it from behind.
 - **Shots hit what you see.** Fireballs and spit now stop on the stone, wood and iron as they are drawn, not on
   rough boxes around them. They used to fly through the beam on top of the arch, the sides of ramps, the wall
@@ -66,6 +73,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- Moved one brazier in Arena I two metres closer to the arch.
+- Updated the model credits for Scoriath, the Imp and the Hellhound.
 - **A new Imp.** Flayed, starved and horned, with ribs, sinew, torn cheeks and claws you can count, in red-brown instead
   of grey, so it stands out from the stone. Every movement is new: it limps, lopes, gags and rears up to spit, falls
   on its knees and then on its face. It backs away on its own steps instead of walking in reverse, and one movement

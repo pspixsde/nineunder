@@ -462,7 +462,7 @@ void GameApp::applySceneMood(nu::RenderScene& scene) const {
     scene.post.bloomIntensity += 0.45f * blast_ * blast_;
 
     // The nearer he comes to the ink fall, the more it takes: light, colour, the edges of his sight.
-    if (screen_ == AppScreen::Playing || screen_ == AppScreen::Paused) {
+    if (screen_ == AppScreen::Playing || screen_ == AppScreen::Paused || screen_ == AppScreen::Cutscene) {
         const float from = arena_.island.wallZ - 12.0f;
         const float t = std::clamp((from - viewZ_) / (from - arenaMap_.nextLevelPoint.z), 0.0f, 1.0f);
         const float dread = t * t * (3.0f - 2.0f * t);
@@ -476,9 +476,33 @@ void GameApp::applySceneMood(nu::RenderScene& scene) const {
 
     // Static lights: vale windows, gate runes, the ink shore and the ink fall.
     scene.pointLights.insert(scene.pointLights.end(), arena_.lights.begin(), arena_.lights.end());
-    for (nu::PointLight light : arena_.valeLights) {
-        light.intensity *= encounter_.valeLeft;
-        scene.pointLights.push_back(light);
+    const float vale = valeLeft();
+    for (const auto& [lights, share] : {std::pair{&arena_.valeLights, vale}, std::pair{&arena_.beyondLights, 1.0f - vale}}) {
+        for (nu::PointLight light : *lights) {
+            light.intensity *= share;
+            scene.pointLights.push_back(light);
+        }
+    }
+
+    // Out in the vale: a clear morning, on him and on the wall behind him. It goes as the vale goes.
+    const float door = arena_.gateCenter.z;
+    const float out = std::clamp((door + 2.0f - viewZ_) / 6.0f, 0.0f, 1.0f);
+    const float day = out * out * (3.0f - 2.0f * out) * vale;
+    if (day > 0.0f) {
+        const auto toward = [day](auto& value, const auto& clear) { value = glm::mix(value, clear, day); };
+        toward(scene.lightColor, nu::Vec3{2.05f, 1.86f, 1.50f});
+        toward(scene.ambientColor, nu::Vec3{0.42f, 0.54f, 0.72f});
+        toward(scene.ambientGroundColor, nu::Vec3{0.12f, 0.17f, 0.06f});
+        toward(scene.fillColor, nu::Vec3{0.42f, 0.50f, 0.60f});
+        toward(scene.fogDensity, 0.004f);
+        toward(scene.fogHeightDensity, 0.006f);
+        toward(scene.post.exposure, 1.0f);
+        toward(scene.post.saturation, 1.02f);
+        toward(scene.post.contrast, 1.02f);
+        toward(scene.post.vignette, 0.12f);
+        toward(scene.post.grain, 0.012f);
+        toward(scene.post.lift, nu::Vec3{0.0f});
+        toward(scene.post.gain, nu::Vec3{1.0f});
     }
 }
 
@@ -572,10 +596,11 @@ void GameApp::drawEnemy(nu::RenderScene& scene, size_t index) {
 void GameApp::onRender(float alpha) {
     const nu::Camera tickCamera = camera();
     beginInterpolatedView(alpha);
-    viewZ_ = devView_.empty() ? playerRenderPosition().z : camera().position().z;
+    const bool menu = screen_ == AppScreen::MainMenu || (screen_ == AppScreen::Settings && settingsReturn_ == AppScreen::MainMenu);
+    viewZ_ = devView_.empty() && !menu ? playerRenderPosition().z : camera().position().z;
     nu::RenderScene scene;
     applySceneMood(scene);
-    if (exitOpen() && character().position().z < kLeavingZ) {
+    if (!menu && exitOpen() && character().position().z < kLeavingZ) {
         scene.shadow.center.z = -34.0f; // the causeway and the ground behind him, instead of the whole arena
     }
     scene.draws = arena_.draws;
@@ -587,7 +612,7 @@ void GameApp::onRender(float alpha) {
     markStatic(0);
     {
         // The gate goes down into its slot once the arena is cleared; its runes flare as it goes.
-        const float t = encounter_.gateOpen;
+        const float t = gateShown();
         const float eased = t * t * (3.0f - 2.0f * t);
         const nu::Mat4 sink = glm::translate(nu::Mat4{1.0f}, nu::Vec3{0.0f, -kGateTravel * eased, 0.0f});
         for (nu::DrawItem gate : arena_.gate) {
@@ -603,24 +628,50 @@ void GameApp::onRender(float alpha) {
     }
 
     const bool editorView = screen_ == AppScreen::MapEditor;
-    const bool menu = screen_ == AppScreen::MainMenu || (screen_ == AppScreen::Settings && settingsReturn_ == AppScreen::MainMenu);
+    const SpriteView sprites(camera(), envArt_.sprite());
+    // Behind the wall stands Sun-Glint Vale until it dissolves. What is really there goes under its veil; the
+    // menu's camera looks over the wall, where there is no illusion.
+    const float vale = valeLeft();
+    const bool truthShown = vale < 1.0f || menu;
+    const bool truthCasts = vale < kValeShadowsGone;
+    const auto underVeil = [&](size_t first, bool shown) {
+        if (vale > 0.0f) {
+            Vale::veilTruth(scene.draws, first, shown, truthCasts);
+        }
+    };
+    const size_t land = scene.draws.size();
+    scene.draws.insert(scene.draws.end(), arena_.land.begin(), arena_.land.end());
+    markStatic(land);
+    underVeil(land, true);
+    const size_t beyond = scene.draws.size();
+    scene.draws.insert(scene.draws.end(), arena_.beyond.begin(), arena_.beyond.end());
+    markStatic(beyond);
+    underVeil(beyond, truthShown);
+
+    const size_t dressing = scene.draws.size();
+    const size_t dressingLights = scene.pointLights.size();
     drawMapObjects(scene, editorView || menu);
     drawShards(scene);
-    const SpriteView sprites(camera(), envArt_.sprite());
     appendMist(sprites, arena_, scene.time, scene.draws);
-    const float gate = encounter_.gateOpen;
-    if (gate > 0.0f && gate < 1.0f) {
-        appendGateDust(sprites, arena_, scene.time, std::min(1.0f, 6.0f * std::min(gate, 1.0f - gate)), scene.draws);
-    }
+    const float gate = gateShown();
     if (gate > 0.0f || editorView) { // the closed gate hides it
         appendFallSpray(sprites, arena_, scene.time, scene.draws);
     }
-    if (encounter_.valeLeft > 0.0f) {
-        appendWindowLight(sprites, arena_, scene.lightDir, encounter_.valeLeft, scene.draws);
-        for (nu::DrawItem pane : arena_.vale) {
-            pane.material.baseColor.a = encounter_.valeLeft;
-            scene.draws.push_back(pane);
+    if (vale > 0.0f) {
+        const float wall = arena_.gateCenter.z - 0.5f;
+        const auto behind = std::stable_partition(scene.draws.begin() + static_cast<std::ptrdiff_t>(dressing), scene.draws.end(),
+                                                  [&](const nu::DrawItem& d) { return d.transform[3].z > wall; });
+        underVeil(static_cast<size_t>(behind - scene.draws.begin()), truthShown);
+        for (size_t i = dressingLights; i < scene.pointLights.size(); ++i) {
+            if (scene.pointLights[i].position.z < wall) {
+                scene.pointLights[i].intensity *= 1.0f - vale;
+            }
         }
+        vale_.append(scene, camera(), vale, playerRenderPosition() - nu::Vec3{0.0f, kPlayerFootOffset, 0.0f});
+        appendValeLight(sprites, arena_, scene.lightDir, vale, gate, scene.draws, scene.pointLights);
+    }
+    if (gate > 0.0f && gate < 1.0f) {
+        appendGateDust(sprites, arena_, scene.time, std::min(1.0f, 6.0f * std::min(gate, 1.0f - gate)), scene.draws);
     }
     if (editorView) {
         drawAggroRadii(scene);
@@ -687,7 +738,8 @@ void GameApp::onRender(float alpha) {
     appendSky(envArt_, camera().position(), scene.draws);
 
     if (screen_ == AppScreen::Playing || screen_ == AppScreen::Paused || screen_ == AppScreen::Death ||
-        screen_ == AppScreen::Intro || (screen_ == AppScreen::Settings && settingsReturn_ == AppScreen::Paused)) {
+        screen_ == AppScreen::Intro || (screen_ == AppScreen::Cutscene && !cutsceneHidesHim_) ||
+        (screen_ == AppScreen::Settings && settingsReturn_ == AppScreen::Paused)) {
         drawPlayer(scene);
         if (fury_ > 0.0f) { // he lights up the place
             const float flicker = 0.85f + 0.15f * std::sin(scene.time * 13.0f) * std::sin(scene.time * 7.3f + 1.0f);
@@ -713,6 +765,10 @@ void GameApp::onRender(float alpha) {
         break;
     case AppScreen::Playing:
         drawGameplayHud();
+        break;
+    case AppScreen::Cutscene:
+        drawGameplayHud();
+        drawCutsceneOverlay();
         break;
     case AppScreen::Paused:
         drawGameplayHud();

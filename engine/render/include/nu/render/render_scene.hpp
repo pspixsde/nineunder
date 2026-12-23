@@ -14,6 +14,7 @@ enum class BlendMode : uint8_t {
     Opaque,   ///< Depth write, lit.
     Alpha,    ///< Depth test only, lit, blended by baseColor.a; sorted back-to-front.
     Additive, ///< Depth test only, unlit glow (albedo + emissive) * alpha; sorted back-to-front.
+    Masked,   ///< Like Opaque, but the veil (RenderScene::veil) may take any of its pixels. No depth pre-pass.
 };
 
 struct DrawItem {
@@ -23,7 +24,7 @@ struct DrawItem {
     /// Optional material texture set (set=1). Null uses the renderer default (white/flat).
     VkDescriptorSet materialSet = VK_NULL_HANDLE;
     BlendMode blend = BlendMode::Opaque;
-    /// Opaque draws only: render into the directional shadow map.
+    /// Opaque and masked draws only: render into the directional shadow map.
     bool castShadow = true;
     /// Same mesh and transform frame after frame (scenery): its shadow is kept instead of redrawn. Changing
     /// it anyway is safe, but every change redraws all static shadows.
@@ -79,8 +80,21 @@ struct BurnMark {
     Vec2 charring{1.0f}; ///< At from / to: 1 = burnt black, 0 = nothing to see.
 };
 
+/// Beyond a plane facing +Z the world exists twice: as an illusion (kMapVale and the bright half of the sky
+/// dome) and as it is (Masked draws and kMapVeiled ones). Which one a pixel shows depends only on its line of
+/// sight: from this side the illusion is seen through the openings, from the far side it is all but them.
+struct Veil {
+    float left = 0.0f; ///< 1: the illusion is whole .. 0: there is none, and nothing here costs anything.
+    float planeZ = 0.0f;
+    std::vector<Vec4> openings; ///< x0, x1, y0, y1 on the plane. First kMaxVeilOpenings are used.
+    Vec3 source{0.0f};          ///< The ground here dissolves first; what lies toward -Z of it last.
+    Vec3 feet{0.0f, -100.0f, 0.0f}; ///< The grass is pressed down here.
+    float feetRadius = 0.8f;
+};
+
 struct RenderScene {
     std::vector<DrawItem> draws;
+    Veil veil;
     std::vector<BurnMark> burns; ///< The last kMaxBurnMarks are used. Neighbours in the list should be neighbours in the world.
     std::vector<Vec4> hotSpots;  ///< Where kMapMolten glows hotter: xyz in its bind pose, w = 0..1. First kMaxHotSpots are used.
     std::vector<PointLight> pointLights; ///< First kMaxPointLights are used.

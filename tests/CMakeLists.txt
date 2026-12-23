@@ -8,6 +8,7 @@ add_executable(nu_tests
     src/test_enemy_anim.cpp
     src/test_finisher.cpp
     src/test_cloth.cpp
+    src/test_cutscene.cpp
     src/test_time.cpp
     src/test_bindings.cpp
     src/test_tuning.cpp

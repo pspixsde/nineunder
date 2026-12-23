@@ -28,7 +28,7 @@
     {"type": "inkPool", "pos": [-14, 0, -20], "aggroRadius": 16, "radius": 2.2},
     {"type": "inkPool", "pos": [16, 0, 18], "aggroRadius": 16, "radius": 2},
     {"type": "arch", "pos": [0, 0, 22], "aggroRadius": 16, "radius": 1, "yaw": 0, "scale": 1, "variant": 0},
-    {"type": "brazier", "pos": [-6.5, 0, 27], "aggroRadius": 16, "radius": 1, "yaw": 0, "scale": 1, "variant": 0},
+    {"type": "brazier", "pos": [-6.5, 0, 25], "aggroRadius": 16, "radius": 1, "yaw": 0, "scale": 1, "variant": 0},
     {"type": "brazier", "pos": [6.5, 0, 27], "aggroRadius": 16, "radius": 1, "yaw": 0, "scale": 1, "variant": 0},
     {"type": "brazier", "pos": [-4, 0, -29], "aggroRadius": 16, "radius": 1, "yaw": 0, "scale": 1, "variant": 0},
     {"type": "brazier", "pos": [4, 0, -29], "aggroRadius": 16, "radius": 1, "yaw": 0, "scale": 1, "variant": 0},

@@ -1,6 +1,11 @@
-"""Step 4: solve every clip and write assets/models/character/chr_scoriath.glb and clips.json."""
+"""Step 4: solve every clip and write assets/models/character/chr_scoriath.glb and clips.json.
+
+`export.py walk` writes only that clip, on the bare skeleton, to chr_scoriath_walk.glb: the game reads a clip from
+there when the model itself lacks it, so a new clip does not cost another copy of the model in git.
+"""
 import json
 import struct
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -40,6 +45,70 @@ class Glb:
         return len(self.acc) - 1
 
 
+def skeleton(g):
+    """Joint nodes and the accessor of their inverse bind matrices."""
+    J = len(rig.NAMES)
+    ibm = np.tile(np.eye(4), (J, 1, 1))
+    ibm[:, 3, :3] = -rig.REST  # column-major
+    ib = g.add(ibm.reshape(J, 16), "MAT4", 5126)
+    nodes = []
+    for i, n in enumerate(rig.NAMES):
+        d = {"name": n, "translation": [float(x) for x in rig.OFFSET[i]]}
+        kids = [k for k, p in enumerate(rig.PARENT) if p == i]
+        if kids:
+            d["children"] = kids
+        nodes.append(d)
+    return nodes, ib
+
+
+def animations(g, names):
+    anims, meta = [], {}
+    for name in names:
+        ch, n = clips.CLIPS[name]()
+        q, t, _, _ = solver.solve(ch, n)
+        time = g.add(np.arange(n) / clips.FPS, "SCALAR", 5126, None, True)
+        one = g.add(np.array([0.0]), "SCALAR", 5126, None, True)
+        samplers, channels = [], []
+
+        def track(node, path, v, kind):
+            still = np.abs(v - v[0]).max() < 1e-5
+            samplers.append({"input": one if still else time, "interpolation": "LINEAR",
+                             "output": g.add(v[:1] if still else v, kind, 5126)})
+            channels.append({"sampler": len(samplers) - 1, "target": {"node": node, "path": path}})
+        for i in range(len(rig.NAMES)):
+            if not rig.NAMES[i].startswith("skirt"):  # the game moves the cloth
+                track(i, "rotation", q[:, i], "VEC4")
+        track(rig.INDEX["pelvis"], "translation", t[:, rig.INDEX["pelvis"]], "VEC3")
+        anims.append({"name": name, "samplers": samplers, "channels": channels})
+        meta[name] = round((n - 1) / clips.FPS, 3)
+    return anims, meta
+
+
+def write(path, doc, g):
+    while len(g.bin) % 4:
+        g.bin.append(0)
+    doc["buffers"][0]["byteLength"] = len(g.bin)
+    js = json.dumps(doc, separators=(",", ":")).encode()
+    js += b" " * (-len(js) % 4)
+    with open(path, "wb") as f:
+        f.write(struct.pack("<III", 0x46546C67, 2, 12 + 8 + len(js) + 8 + len(g.bin)))
+        f.write(struct.pack("<II", len(js), 0x4E4F534A) + js)
+        f.write(struct.pack("<II", len(g.bin), 0x004E4942) + bytes(g.bin))
+
+
+def clip_file(name):
+    g = Glb()
+    nodes, ib = skeleton(g)
+    anims, meta = animations(g, [name])
+    out = OUT.with_name(f"{OUT.stem}_{name}.glb")
+    write(out, {
+        "asset": {"version": "2.0", "generator": "Nine Under molten/export.py"},
+        "scene": 0, "scenes": [{"nodes": [0]}], "nodes": nodes,
+        "skins": [{"name": "Scoriath", "joints": list(range(len(nodes))), "inverseBindMatrices": ib, "skeleton": 0}],
+        "animations": anims, "accessors": g.acc, "bufferViews": g.views, "buffers": [{"byteLength": 0}]}, g)
+    print(out.name, out.stat().st_size // 1024, "KB", meta)
+
+
 def main():
     g = Glb()
     m = np.load(BUILD / "mesh.npz")
@@ -54,38 +123,10 @@ def main():
         "WEIGHTS_0": g.add(m["W"], "VEC4", 5126, 34962),
     }
     idx = g.add(m["I"].reshape(-1), "SCALAR", 5125, 34963)
-    ibm = np.tile(np.eye(4), (J, 1, 1))
-    ibm[:, 3, :3] = -rig.REST  # column-major
-    ib = g.add(ibm.reshape(J, 16), "MAT4", 5126)
-
-    nodes = []
-    for i, n in enumerate(rig.NAMES):
-        d = {"name": n, "translation": [float(x) for x in rig.OFFSET[i]]}
-        kids = [k for k, p in enumerate(rig.PARENT) if p == i]
-        if kids:
-            d["children"] = kids
-        nodes.append(d)
+    nodes, ib = skeleton(g)
     nodes.append({"name": "Scoriath", "mesh": 0, "skin": 0})
 
-    anims, meta = [], {}
-    for name, make in clips.CLIPS.items():
-        ch, n = make()
-        q, t, _, _ = solver.solve(ch, n)
-        time = g.add(np.arange(n) / clips.FPS, "SCALAR", 5126, None, True)
-        one = g.add(np.array([0.0]), "SCALAR", 5126, None, True)
-        samplers, channels = [], []
-
-        def track(node, path, v, kind):
-            still = np.abs(v - v[0]).max() < 1e-5
-            samplers.append({"input": one if still else time, "interpolation": "LINEAR",
-                             "output": g.add(v[:1] if still else v, kind, 5126)})
-            channels.append({"sampler": len(samplers) - 1, "target": {"node": node, "path": path}})
-        for i in range(J):
-            if not rig.NAMES[i].startswith("skirt"):  # the game moves the cloth
-                track(i, "rotation", q[:, i], "VEC4")
-        track(rig.INDEX["pelvis"], "translation", t[:, rig.INDEX["pelvis"]], "VEC3")
-        anims.append({"name": name, "samplers": samplers, "channels": channels})
-        meta[name] = round((n - 1) / clips.FPS, 3)
+    anims, meta = animations(g, clips.CLIPS)
 
     images = [{"name": f"scoriath_{k}", "mimeType": "image/jpeg", "bufferView": g.view((BUILD / f"{k}.jpg").read_bytes())}
               for k in ("albedo", "normal", "orm", "heat")]
@@ -105,20 +146,17 @@ def main():
         "images": images, "animations": anims, "accessors": g.acc, "bufferViews": g.views,
         "buffers": [{"byteLength": 0}],
     }
-    while len(g.bin) % 4:
-        g.bin.append(0)
-    doc["buffers"][0]["byteLength"] = len(g.bin)
-    js = json.dumps(doc, separators=(",", ":")).encode()
-    js += b" " * (-len(js) % 4)
-    with open(OUT, "wb") as f:
-        f.write(struct.pack("<III", 0x46546C67, 2, 12 + 8 + len(js) + 8 + len(g.bin)))
-        f.write(struct.pack("<II", len(js), 0x4E4F534A) + js)
-        f.write(struct.pack("<II", len(g.bin), 0x004E4942) + bytes(g.bin))
+    write(OUT, doc, g)
     (HERE / "clips.json").write_text(json.dumps({
         "fps": clips.FPS, "run_speed": clips.RUN_SPEED, "run_plants": [clips.RUN_FEET[s][0] for s in "lr"],
         "back_speed": clips.BACK_SPEED, "back_plants": [clips.BACK_FEET[s][0] for s in "lr"],
+        "walk_speed": clips.WALK_SPEED, "walk_plants": [clips.WALK_FEET[s][0] for s in "lr"],
         "turn_degrees": clips.TURN_DEG, "joints": J, "triangles": len(m["I"]), "clips": meta}, indent=1) + "\n")
     print(OUT.name, OUT.stat().st_size // 1024, "KB", len(m["I"]), "tris", J, "joints", meta)
 
 
-main()
+if sys.argv[1:]:
+    for clip in sys.argv[1:]:
+        clip_file(clip)
+else:
+    main()

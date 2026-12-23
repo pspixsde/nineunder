@@ -125,7 +125,7 @@ RUN_FEET = {"l": (0.06, 0.200, 0.78, -0.09), "r": (0.44, 0.185, 0.66, -0.07)}
 ANKLE_Z = rig.rest("foot_l")[2]
 
 
-def _run_foot(s, dur, speed, plant, stance, land, width, n, lift=0.42, back=False):
+def _run_foot(s, dur, speed, plant, stance, land, width, n, lift=0.42, back=False, push=1.0):
     """Foot track in the body's frame: on the ground it moves back at exactly `speed`."""
     t = np.arange(n) / FPS
     u = (t - plant * dur) % dur
@@ -147,6 +147,7 @@ def _run_foot(s, dur, speed, plant, stance, land, width, n, lift=0.42, back=Fals
         roll = np.where(on, np.interp(p, [0, .22, .55, 1], [-14, 0, 6, 44]),
                         np.interp(q, [0, .25, .6, 1], [44, 62, 12, -14]))
         toe = np.where(on, np.interp(p, [0, .5, 1], [0, 4, 40]), np.interp(q, [0, .3, 1], [40, 8, 0]))
+    roll, toe = roll * push, toe * push
     # heel or toe rolls lift the ankle around the contact point
     r = np.radians(roll)
     lever_f, lever_b = 0.25, 0.07
@@ -206,6 +207,32 @@ def run_back():
         land = -0.62
         f = _run_foot(s, d, -BACK_SPEED, p, st, land, 0.05, n, lift=.26, back=True)
         ch.update(f)
+    return ch, n
+
+
+WALK_SPEED = 1.5
+WALK_DUR = 1.4
+WALK_FEET = {"l": (0.0, 0.86), "r": (0.5, 0.86)}
+
+
+def walk():
+    """Slow, for once without hurry: the hips roll over each leg, the claws hang and trail, the head
+    is up, for what he sees. Only the cutscene in the vale uses it."""
+    d = WALK_DUR
+    P = lambda p: p * d  # noqa: E731
+    a = [(P(.04), dict(py=-.035, px=-.01, pz=.035, pyaw=-8, ppitch=0, proll=-1, sp=-4, sy=13, sr=1)),
+         (P(.17), dict(py=-.05, px=.035, pz=.045, pyaw=-4, ppitch=2, proll=3, sp=-1, sy=7, sr=-4)),
+         (P(.34), dict(py=.03, px=.055, pz=.02, pyaw=2, ppitch=-2, proll=2, sp=-6, sy=-3, sr=-3))]
+    keys = a + [(t + d / 2, mirror(p)) for t, p in a]
+    arm = [(P(.05), {**right(hx=.05, hh=.05, hz=.24, cf=7, wf=-5, wd=5, fc=-3, fs=4),
+                     **left(hx=.07, hh=.06, hz=-.22, cf=-6, wf=9, wd=-6, fc=7, fs=0)}),
+           (P(.30), {**right(hx=.03, hh=.0, hz=.04, cf=2, wf=3, wd=0, fc=4, fs=2),
+                     **left(hx=.05, hh=.0, hz=-.04, cf=-2, wf=4, wd=0, fc=4, fs=2)})]
+    keys += arm + [(t + d / 2, mirror(p)) for t, p in arm]
+    keys += [(P(.1), dict(hp=-10, hy=3)), (P(.6), dict(hp=-12, hy=-3))]
+    ch, n = loop(d, keys, lag=2.0)
+    for s, (p, st) in WALK_FEET.items():
+        ch.update(_run_foot(s, d, WALK_SPEED, p, st, 0.62, 0.0, n, lift=.15, push=.62))
     return ch, n
 
 
@@ -688,6 +715,6 @@ CLIPS = {
     "cast": lambda: cast("l"), "cast_r": lambda: cast("r"),
     "lava_wave": lava_wave, "dash_fwd": dash_fwd, "barrier": barrier, "reload": reload, "reload_run": reload_run, "ult": ult,
     "hit": hit, "hit_heavy": hit_heavy, "death": death, "wake": wake,
-    "finisher": finisher,
+    "finisher": finisher, "walk": walk,
 }
-LOOPS = {"idle", "run_fwd", "run_back"}
+LOOPS = {"idle", "run_fwd", "run_back", "walk"}

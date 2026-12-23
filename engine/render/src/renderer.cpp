@@ -659,6 +659,8 @@ bool Renderer::ensureShaders() {
     };
     vertModule_ = load("mesh.vert.spv");
     fragModule_ = load("mesh.frag.spv");
+    valeVertModule_ = load("vale.vert.spv");
+    valeFragModule_ = load("vale.frag.spv");
     shadowVertModule_ = load("shadow.vert.spv");
     skinnedVertModule_ = load("skinned.vert.spv");
     skinnedShadowVertModule_ = load("skinned_shadow.vert.spv");
@@ -670,7 +672,7 @@ bool Renderer::ensureShaders() {
     compositeModule_ = load("composite.frag.spv");
     aoModule_ = load("ao.frag.spv");
     aoBlurModule_ = load("ao_blur.frag.spv");
-    return vertModule_ && fragModule_ && shadowVertModule_ && skinnedVertModule_ && skinnedShadowVertModule_ &&
+    return vertModule_ && fragModule_ && valeVertModule_ && valeFragModule_ && shadowVertModule_ && skinnedVertModule_ && skinnedShadowVertModule_ &&
            depthVertModule_ && skinnedDepthVertModule_ && postVertModule_ && bloomDownModule_ && bloomUpModule_ && compositeModule_ && aoModule_ && aoBlurModule_;
 }
 
@@ -793,31 +795,36 @@ VkPipeline buildPipeline(VkDevice device, const VkGraphicsPipelineCreateInfo& in
 } // namespace
 
 VkPipeline Renderer::createMeshPipeline(BlendMode mode, ShaderClass shader, bool skinned) {
-    // kBlendMode, kFlagMask, kFlagSet in shaders/mesh.slang.
+    // kBlendMode, kFlagMask, kFlagSet, kMasked in shaders/mesh.slang.
+    const bool masked = mode == BlendMode::Masked;
+    const bool vale = shader == ShaderClass::Vale;
     struct Constants {
         int32_t blend;
         uint32_t flagMask;
         uint32_t flagSet;
-    } constants{static_cast<int32_t>(mode), 0xFFFFFFFFu, 0u};
+        VkBool32 masked;
+    } constants{masked ? 0 : static_cast<int32_t>(mode), 0xFFFFFFFFu, 0u, masked ? VK_TRUE : VK_FALSE};
     constexpr auto kTextures = static_cast<uint32_t>(kMapBaseColor) | static_cast<uint32_t>(kMapNormal);
     switch (shader) {
     case ShaderClass::Plain: constants.flagMask = kTextures; break;
-    case ShaderClass::Surface: constants = {constants.blend, kTextures, static_cast<uint32_t>(kMapSurface)}; break;
-    case ShaderClass::Molten: constants = {constants.blend, kTextures, static_cast<uint32_t>(kMapMolten)}; break;
-    case ShaderClass::Sky: constants = {constants.blend, 0u, static_cast<uint32_t>(kMapSky)}; break;
-    case ShaderClass::Mist: constants = {constants.blend, 0u, static_cast<uint32_t>(kMapMist)}; break;
+    case ShaderClass::Surface: constants.flagMask = kTextures, constants.flagSet = static_cast<uint32_t>(kMapSurface); break;
+    case ShaderClass::Molten: constants.flagMask = kTextures, constants.flagSet = static_cast<uint32_t>(kMapMolten); break;
+    case ShaderClass::Sky: constants.flagMask = 0u, constants.flagSet = static_cast<uint32_t>(kMapSky); break;
+    case ShaderClass::Mist: constants.flagMask = 0u, constants.flagSet = static_cast<uint32_t>(kMapMist); break;
+    case ShaderClass::Vale:
     case ShaderClass::Any:
     case ShaderClass::Count: break;
     }
-    const std::array<VkSpecializationMapEntry, 3> entries{{
+    const std::array<VkSpecializationMapEntry, 4> entries{{
         {0, offsetof(Constants, blend), sizeof(int32_t)},
         {1, offsetof(Constants, flagMask), sizeof(uint32_t)},
         {2, offsetof(Constants, flagSet), sizeof(uint32_t)},
+        {3, offsetof(Constants, masked), sizeof(VkBool32)},
     }};
     VkSpecializationInfo spec{static_cast<uint32_t>(entries.size()), entries.data(), sizeof(constants), &constants};
     const std::array<VkPipelineShaderStageCreateInfo, 2> stages = {
-        shaderStage(VK_SHADER_STAGE_VERTEX_BIT, skinned ? skinnedVertModule_ : vertModule_),
-        shaderStage(VK_SHADER_STAGE_FRAGMENT_BIT, fragModule_, &spec),
+        shaderStage(VK_SHADER_STAGE_VERTEX_BIT, vale ? valeVertModule_ : skinned ? skinnedVertModule_ : vertModule_),
+        shaderStage(VK_SHADER_STAGE_FRAGMENT_BIT, vale ? valeFragModule_ : fragModule_, &spec),
     };
     MeshVertexInput vertexInput(skinned);
     PipelineBase base;
@@ -826,7 +833,10 @@ VkPipeline Renderer::createMeshPipeline(BlendMode mode, ShaderClass shader, bool
     base.msaa.rasterizationSamples = sceneSamples_;
     base.depth.depthTestEnable = VK_TRUE;
     base.depth.depthCompareOp = VK_COMPARE_OP_LESS;
-    base.depth.depthWriteEnable = mode == BlendMode::Opaque ? VK_TRUE : VK_FALSE;
+    base.depth.depthWriteEnable = mode == BlendMode::Opaque || masked ? VK_TRUE : VK_FALSE;
+    if (vale) {
+        base.raster.cullMode = VK_CULL_MODE_NONE; // blades of grass have no back
+    }
     base.addDepthDynamicState(); // depends on whether a depth pre-pass ran
 
     auto& b = base.blendAttachment;
@@ -917,7 +927,7 @@ void Renderer::createPipelines() {
             createMeshPipeline(blend, shader, skinned);
     };
     for (const bool skinned : {false, true}) {
-        for (const BlendMode blend : {BlendMode::Opaque, BlendMode::Alpha, BlendMode::Additive}) {
+        for (const BlendMode blend : {BlendMode::Opaque, BlendMode::Alpha, BlendMode::Additive, BlendMode::Masked}) {
             make(blend, ShaderClass::Any, skinned);
         }
         for (const ShaderClass shader : {ShaderClass::Plain, ShaderClass::Surface, ShaderClass::Molten}) {
@@ -928,6 +938,9 @@ void Renderer::createPipelines() {
     }
     make(BlendMode::Opaque, ShaderClass::Sky, false);
     make(BlendMode::Alpha, ShaderClass::Mist, false);
+    make(BlendMode::Masked, ShaderClass::Plain, false);
+    make(BlendMode::Masked, ShaderClass::Surface, false);
+    make(BlendMode::Masked, ShaderClass::Vale, false);
     bloomDownPipeline_ = createFullscreenPipeline(bloomDownModule_, kHdrFormat, false);
     bloomUpPipeline_ = createFullscreenPipeline(bloomUpModule_, kHdrFormat, true);
     compositePipeline_ = createFullscreenPipeline(compositeModule_, swapchain_.format(), false);
@@ -1042,6 +1055,13 @@ void Renderer::drawScene(const Camera& camera, const RenderScene& scene) {
     constants.fillColor = Vec4{scene.fillColor, 0.0f};
     constants.skyGlow = Vec4{scene.skyGlow, scene.skyClouds};
     writeBurnMarks(scene, constants);
+    const size_t openings = std::min(scene.veil.openings.size(), static_cast<size_t>(kMaxVeilOpenings));
+    constants.veil = Vec4{scene.veil.left, scene.veil.planeZ, static_cast<float>(openings), 0.0f};
+    constants.veilProj = Vec4{1.0f / camera.projection()[0][0], 1.0f / camera.projection()[1][1],
+                              2.0f / static_cast<float>(hdrImage_.extent.width), 2.0f / static_cast<float>(hdrImage_.extent.height)};
+    constants.veilSource = Vec4{scene.veil.source, 0.0f};
+    constants.veilFeet = Vec4{scene.veil.feet, scene.veil.feetRadius};
+    std::copy_n(scene.veil.openings.begin(), openings, constants.veilOpenings);
     std::memcpy(frame.frameUbo.info.pMappedData, &constants, sizeof(constants));
     uploadSkinPalettes(scene);
 
@@ -1187,7 +1207,8 @@ void Renderer::drawBatches(VkCommandBuffer cmd, const std::vector<DrawBatch>& ba
             if (pass == MeshPass::Color) {
                 const bool depthDone = toggles_.prepass && batch.blend == BlendMode::Opaque && !sky;
                 vkCmdSetDepthCompareOp(cmd, depthDone ? VK_COMPARE_OP_EQUAL : VK_COMPARE_OP_LESS);
-                vkCmdSetDepthWriteEnable(cmd, batch.blend == BlendMode::Opaque && !depthDone);
+                vkCmdSetDepthWriteEnable(
+                    cmd, (batch.blend == BlendMode::Opaque || batch.blend == BlendMode::Masked) && !depthDone);
             }
         }
         if (pass == MeshPass::Color) {

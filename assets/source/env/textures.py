@@ -376,44 +376,7 @@ def clay():
     return save(t, 'clay', h, c, .62 + .22 * lost + .12 * mid, cavity=.6)
 
 
-def vale():
-    """Sun-Glint Vale as seen through the wall's windows: hills and trees dissolving into gold haze."""
-    w, h = 1024, 720
-    rng = np.random.default_rng(91)
-    x = np.linspace(0, 1, w)[None, :]
-    y = np.linspace(1, 0, h)[:, None]  # 0 at the bottom
-
-    def line(seed, base, amp, rough):
-        r = np.random.default_rng(seed)
-        out = np.full(w, base)
-        for k in range(1, 9):
-            f = 2.0 ** k * .6
-            out += amp / f ** rough * np.sin(x[0] * f * 6.283 + r.uniform(0, 6.283)) * r.uniform(.5, 1)
-        return out[None, :]
-    sun = np.exp(-(((x - .58) / .42) ** 2 + ((y - .42) / .34) ** 2))
-    img = mix(rgb(.52, .56, .30), rgb(.95, .90, .52), np.clip(sun * 1.15 + (1 - y) * .15, 0, 1))
-    cloud = np.zeros((h, w))
-    for k in range(26):
-        cx, cy, sx, sy = rng.uniform(0, 1), rng.uniform(.6, 1), rng.uniform(.08, .3), rng.uniform(.01, .035)
-        cloud += np.exp(-(((x - cx) / sx) ** 2 + ((y - cy) / sy) ** 2)) * rng.uniform(.2, .6)
-    img = mix(img, rgb(1.0, .95, .66), np.clip(cloud, 0, .6))
-    layers = [(.44, .05, 1.0, (.70, .72, .38)), (.36, .06, 1.0, (.52, .57, .27)), (.27, .06, .95, (.36, .42, .17)), (.17, .05, .9, (.20, .25, .09))]
-    for k, (base, amp, rough, col) in enumerate(layers):
-        top = line(100 + k, base, amp, rough)
-        if k:  # tree crowns along the ridge
-            for _ in range(24 + 14 * k):
-                cx, r = rng.uniform(0, 1), rng.uniform(.006, .016) * (1 + .6 * k)
-                bump = np.sqrt(np.clip(1 - ((x - cx) / r) ** 2, 0, None)) * r * rng.uniform(1.4, 3.2)
-                top = np.maximum(top, line(100 + k, base, amp, rough) + bump)
-        body = ss(0, .006, top - y)
-        haze = ss(0, .16, top - y)  # each valley floor lies in mist
-        img = mix(img, mix(rgb(*col), rgb(.80, .80, .45), haze * (.55 - .1 * k)), body)
-    out = OUT / 'vale.jpg'
-    Image.fromarray((np.clip(img, 0, 1) * 255).astype('u1')).save(out, quality=90)
-    return 'vale'
-
-
-ALL = dict(vale=vale, limestone=limestone, rubble=rubble, mud=mud, slate=slate, rock=rock, wood=wood, iron=iron, plaster=plaster, clay=clay)
+ALL = dict(limestone=limestone, rubble=rubble, mud=mud, slate=slate, rock=rock, wood=wood, iron=iron, plaster=plaster, clay=clay)
 
 
 def run(name):

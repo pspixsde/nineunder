@@ -1,0 +1,66 @@
+#include "cutscene.hpp"
+
+#include <doctest/doctest.h>
+
+#include <algorithm>
+
+using namespace nine;
+
+TEST_CASE("gate scene: his own view, the gate, and black at the end") {
+    const nu::Vec3 gate{0.0f, 0.0f, -33.0f};
+    const float open = 3.0f;
+    const float length = gateSceneLength(open);
+    CHECK(length < 5.5f); // very short
+    CHECK(kGateMoves + open < length - kSceneFade); // down before the picture leaves it
+
+    const CutsceneFrame start = gateSceneFrame(0.0f, gate, open);
+    CHECK(start.own == doctest::Approx(1.0f));
+    CHECK(start.black == doctest::Approx(0.0f));
+    CHECK(gateSceneFrame(kSceneFade, gate, open).black == doctest::Approx(1.0f)); // the cut is in the dark
+    CHECK(gateSceneFrame(length, gate, open).black == doctest::Approx(1.0f));
+
+    const CutsceneFrame mid = gateSceneFrame(2.0f, gate, open);
+    CHECK(mid.own == doctest::Approx(0.0f));
+    CHECK(mid.black == doctest::Approx(0.0f));
+    CHECK(mid.pose.eye.z > gate.z + 5.0f); // from inside the arena, looking north
+    CHECK(mid.pose.yaw == doctest::Approx(-90.0f).epsilon(0.2));
+}
+
+TEST_CASE("vale scene: the vale only ever goes, and is gone before he gets his view back") {
+    float before = 1.0f;
+    float walked = 0.0f;
+    constexpr float kStep = 1.0f / 60.0f;
+    for (float t = 0.0f; t <= kValeLength; t += kStep) {
+        const float left = valeSceneLeft(t);
+        CHECK(left <= before + 1.0e-5f);
+        CHECK(before - left < 0.05f);
+        before = left;
+        walked += valeWalkSpeed(t) * kStep;
+    }
+    CHECK(valeSceneLeft(kValeFrontCut) == doctest::Approx(1.0f)); // whole while he walks into it
+    CHECK(valeSceneLeft(kValeLength - 1.8f) == doctest::Approx(0.0f));
+    CHECK(valeWalkSpeed(kValeLength) == doctest::Approx(0.0f));
+    CHECK(walked == doctest::Approx(valeWalkLength()).epsilon(0.01));
+    CHECK(valeWalkLength() < 26.0f); // short of the ink fall, and of the marker before it
+    CHECK(valeWalkSpeed(0.0f, 7.0f) == doctest::Approx(7.0f)); // off a run
+}
+
+TEST_CASE("vale scene: starts and ends in his own camera") {
+    const nu::Vec3 feet{0.0f, 0.0f, -40.0f};
+    CHECK(valeSceneFrame(0.0f, feet, feet, true).own == doctest::Approx(1.0f));
+    CHECK(valeSceneFrame(0.0f, feet, feet, true).bars == doctest::Approx(0.0f));
+    CHECK(valeSceneFrame(kSceneFade, feet, feet, true).black == doctest::Approx(0.0f));  // it moves
+    CHECK(valeSceneFrame(kSceneFade, feet, feet, false).black == doctest::Approx(1.0f)); // or cuts
+    const CutsceneFrame end = valeSceneFrame(kValeLength, feet, feet, true);
+    CHECK(end.own == doctest::Approx(1.0f));
+    CHECK(end.bars == doctest::Approx(0.0f));
+    CHECK(end.black == doctest::Approx(0.0f));
+}
+
+TEST_CASE("mixPose turns the short way round") {
+    const ShotPose a{{}, 170.0f, 0.0f, 50.0f};
+    const ShotPose b{{}, -170.0f, 10.0f, 60.0f};
+    CHECK(mixPose(a, b, 0.5f).yaw == doctest::Approx(180.0f));
+    CHECK(mixPose(a, b, 0.5f).pitch == doctest::Approx(5.0f));
+    CHECK(mixPose(a, b, 0.0f).yaw == doctest::Approx(170.0f));
+}

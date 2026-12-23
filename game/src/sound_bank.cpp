@@ -94,6 +94,8 @@ constexpr std::array<LoopDef, static_cast<size_t>(Loop::Count)> kLoopDefs{{
     {"amb", "loop_brazier", 0.55f, nu::AudioBus::Ambience, 1.5f, 12.0f, true},
     {"amb", "loop_ink_pool", 0.50f, nu::AudioBus::Ambience, 1.5f, 10.0f, true},
     {"amb", "loop_ink_fall", 0.90f, nu::AudioBus::Ambience, 6.0f, 38.0f, true},
+    {"amb", "loop_vale", 0.85f, nu::AudioBus::Ambience, 0.0f, 0.0f, true},
+    {"amb", "vale_fade", 0.90f, nu::AudioBus::Sfx, 0.0f, 0.0f, true},
     {"sfx", "loop_ult", 0.60f, nu::AudioBus::Sfx, 0.0f, 0.0f, true},
     {"music", "music_menu", 0.70f, nu::AudioBus::Music, 0.0f, 0.0f, false},
     {"music", "music_arena", 0.50f, nu::AudioBus::Music, 0.0f, 0.0f, false},
@@ -172,6 +174,12 @@ void SoundBank::scan(nu::AudioEngine& audio, const std::filesystem::path& audioR
         }
     }
     NU_LOG_INFO("Sound bank: {}", summary());
+}
+
+void SoundBank::setLoopVolume(Loop loop, nu::SoundHandle handle, float scale) {
+    if (audio_ != nullptr && handle != 0) {
+        audio_->setLoopVolume(handle, kLoopDefs[static_cast<size_t>(loop)].volume * scale);
+    }
 }
 
 bool SoundBank::has(Sfx sfx) const {

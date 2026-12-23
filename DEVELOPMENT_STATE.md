@@ -87,10 +87,11 @@ own art kit (unreleased), and lava and fire have real materials.
   with an art kit (`env_art.cpp`, `props.cpp`; `models/env/arena_*.glb`; override a prop with
   `models/env/<kind>.glb`), sky / mist / flames / ink (`arena_fx.cpp`), ash / ember
   motes (`ambient_fx.cpp`) and an encounter loop (`game_encounter.cpp`): map Imps = wave 1,
-  further waves rise from ink pools, gate sinks after the last wave, exit unlocks.
+  further waves rise from ink pools, the gate sinks after the last wave. Two skippable scenes show
+  the gate opening and the walk into Sun-Glint Vale (see `docs/LEVELS.md`).
 - Audio: `nu::AudioEngine` has cached one-shots, spatial
   sound, looping handles with fades, Sfx / Ambience / Music / UI buses and OGG Vorbis;
-  `SoundBank` (`game/src/sound_bank.cpp`) maps 35 events + 6 loops to files with variants and
+  `SoundBank` (`game/src/sound_bank.cpp`) maps events and loops to files with variants and
   placeholders; wiring in `game_audio.cpp`. File naming and sources: `docs/AUDIO.md`.
 - GPU skinning: `gltf_loader.cpp` reads the first skin,
   its clips and JOINTS_0 / WEIGHTS_0 (bone-parented meshes become single-joint skins; static

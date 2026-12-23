@@ -98,9 +98,18 @@ void GameApp::onInit() {
         } else if (*start == "skills") {
             startPlay();
             toggleSkillTree();
-        } else if (*start == "cleared") {
+        } else if (*start == "cleared") { // the gate goes down at once, without its scene
+            startPlay();
+            devOpenGate(false);
+        } else if (*start == "gate") { // the last enemy has just fallen
             startPlay();
             devClearArena();
+        } else if (*start == "vale") { // he walks through the open gate
+            startPlay();
+            devOpenGate(true);
+            const nu::Vec3 at{0.0f, 0.0f, arena_.gateCenter.z + 5.0f};
+            character().setPosition({at.x, terrain_.surfaceHeight(at) + kPlayerFootOffset + 0.05f, at.z});
+            devAbilityPlan_.push_back({"exitwalk", 0.1f});
         }
     }
     // Dev/automation: `--at x,z[,yaw[,pitch]]` puts Scoriath there (on the surface); `--cam
@@ -109,7 +118,7 @@ void GameApp::onInit() {
     // draws enemy paths and AI states and logs where shots land; `--wave N` starts at wave N; `--autoability
     // q@1.5,dash@3,dashleft@5` uses abilities at those seconds into play (dashleft / dashright
     // steer the dash as if A / D were held; also barrier, ult, reload; bite60 deals 60 damage the barrier can take; walk / walkturn walk 1.6 s straight
-    // or curving; shot takes a screenshot at that play time next to `--screenshot`, which itself
+    // or curving, exitwalk through the gate; skip skips a cutscene; vale0.6 leaves that much of the vale; shot takes a screenshot at that play time next to `--screenshot`, which itself
     // fires later and quits; imp2.6 puts a badly hurt Imp 2.6 m in front of him, finish finishes it);
     // `--level N` starts at level N; `--shotview file.ppm` paints what shots hit
     // from the camera, to hold against a screenshot: scenery that is missing there lets shots through;
@@ -133,6 +142,9 @@ void GameApp::onInit() {
             camera().pitch = v.size() >= 4 ? v[3] : camera().pitch;
             camera().setTarget(character().position());
             camera().update();
+            if (p.z < arena_.gateCenter.z) {
+                encounter_.valeLeft = 0.0f; // he has been through it
+            }
         }
     }
     if (const auto cam = argValue("--cam"); cam && screen_ == AppScreen::MapEditor) {
@@ -145,6 +157,9 @@ void GameApp::onInit() {
     }
     if (const auto cam = argValue("--cam"); cam && screen_ == AppScreen::Playing) {
         devView_ = floats(*cam);
+    }
+    if (const auto left = argValue("--vale")) { // 1 whole .. 0 dissolved
+        devVale_ = std::strtof(left->c_str(), nullptr);
     }
     if (const auto orbit = argValue("--orbit")) {
         devOrbit_ = floats(*orbit);
@@ -251,6 +266,7 @@ void GameApp::onShutdown() {
         return;
     }
     arenaMeshes_.destroy(renderer().meshes());
+    vale_.destroy(renderer().meshes());
     terrainMeshes_.destroy(renderer().meshes());
     curbMeshes_.destroy(renderer().meshes());
     envArt_.destroy(renderer());
@@ -294,6 +310,7 @@ void GameApp::buildArenaOne() {
 
     envArt_.load(renderer());
     arena_ = buildArenaOneGreybox(factory, physics(), arenaMeshes_, envArt_);
+    vale_.build(factory, arena_);
     rebuildWorld();
     NU_GAME_INFO("Arena I ready ({} static draw items)", arena_.draws.size());
 }
@@ -700,6 +717,7 @@ nu::Vec3 GameApp::playerFlatMoveDir() {
 void GameApp::enterMainMenu() {
     closeSkillTree();
     screen_ = AppScreen::MainMenu;
+    encounter_.valeLeft = 1.0f; // the menu never gives it away
     gameplayActive_ = false;
     freeCameraMode_ = false;
     camera().setMode(nu::CameraMode::ThirdPerson);
@@ -930,6 +948,10 @@ void GameApp::onEscapePressed() {
         finishIntro();
         return;
     }
+    if (screen_ == AppScreen::Cutscene) {
+        skipCutscene();
+        return;
+    }
     if (screen_ == AppScreen::Paused) {
         playUiBack();
         resumeGame();
@@ -1008,7 +1030,7 @@ void GameApp::beginInterpolatedView(float alpha) {
     playerAnim_.setRenderAlpha(alpha);
     enemyAnim_.setRenderAlpha(alpha);
     const bool followsPlayer = screen_ == AppScreen::Playing || screen_ == AppScreen::Paused || screen_ == AppScreen::Death ||
-                               (screen_ == AppScreen::Settings && settingsReturn_ == AppScreen::Paused) ||
+                               screen_ == AppScreen::Cutscene || (screen_ == AppScreen::Settings && settingsReturn_ == AppScreen::Paused) ||
                                (screen_ == AppScreen::Intro && devOrbit_.size() >= 3); // --orbit works there too
     if (!followsPlayer || camera().mode() != nu::CameraMode::ThirdPerson) {
         return; // the other cameras already move every frame
@@ -1029,6 +1051,10 @@ void GameApp::beginInterpolatedView(float alpha) {
         camera().setDistance(devOrbit_[2]);
         camera().setMaxDistance(1.0e6f);
         camera().update();
+        return;
+    }
+    if (screen_ == AppScreen::Cutscene) {
+        applyCutsceneView(renderBack_);
         return;
     }
     // Collision pulls the camera in at once, never through a wall; it eases out.
@@ -1060,6 +1086,13 @@ void GameApp::onFixedUpdate(float dt) {
         freeCameraMode_ = true;
         Application::onFixedUpdate(dt);
         updateMapEditor(dt);
+        return;
+    }
+
+    if (screen_ == AppScreen::Cutscene) {
+        gameplayActive_ = false;
+        Application::onFixedUpdate(dt);
+        updateCutscene(dt);
         return;
     }
 

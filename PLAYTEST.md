@@ -102,8 +102,8 @@ placeholder.
 - **#14 — dynamic music:** a calm exploration layer and a combat layer that crossfade by
   combat state (enemies aggroed, wave active); a sting when the gate opens. Tracks must be
   free for commercial use (CC0 / CC-BY); no paid generation (Q5).
-- **#23 — gate cutscene:** the gate opens, the vale's mirage dissolves into bare ground, the
-  camera follows the long path to the ink fall (as written in `LORE.md`). Skippable.
+- **#23 — gate cutscene:** built early, on `fix/gate-cutscene` (session log, 2026-12-23): the gate opens; behind it the vale
+  dissolves as he walks to the ink fall. Skippable. Open: your playtest.
 
 ### `v0.18.0` — Arena II · L · ⬜
 
@@ -151,6 +151,15 @@ None open. Answered 2026-12-14:
 ---
 
 ## Session log
+
+### 2026-12-23 — Combined Arena I build (unreleased)
+
+- Combined both enemies, Scoriath's fire and barrier, the gate scenes and the brazier move. Rebuilt the shaders.
+  Sludge now splashes at the barrier on contact and stops shedding drops inside it.
+- Both dev and release passed 95 tests. Scripted dev runs at 2560×1600 showed the barrier, opening gate
+  and start of the vale walk. No Vulkan errors were logged. The bite used simulated damage.
+- **Not yet checked by hand.** The individual playtest notes below still apply, especially Hellhound turns
+  against a moving player, live shield impacts, sound, skipping and starting another run.
 
 ### 2026-12-23 — A new Imp and black sludge (toward `v0.16.0`, not released)
 
@@ -211,6 +220,24 @@ None open. Answered 2026-12-14:
   - A Hellhound's bite on the barrier: none came close enough in the scripted runs.
   - Whether the old barrier sounds still fit the new look.
   - A frame time comparison with `main` on a quiet PC.
+
+### 2026-12-23 — The gate's two cutscenes and Sun-Glint Vale (branch `fix/gate-cutscene`, not released)
+
+- **Your request (#23, ahead of `v0.17.0`):** a short cutscene when the gate opens; the vale behind it as a believable place, also
+  through the windows and the bars; a second one as he walks out and it dissolves. What changed: `CHANGELOG.md`, *Unreleased*.
+  How: `docs/LEVELS.md` → *Sun-Glint Vale*. No hints about where the gate is.
+- **Added without being asked:** the title "Sun-Glint Vale" as he steps out, Vareth's line under "The gate opens", a walk
+  clip for him, and two synthesized sounds. The arena's music now stops at the vale.
+- **Checked by the agent** (scripted runs and still frames, not hands-on play): `dev` and `release` build, all tests; both
+  cutscenes from start to end and skipped (by script, not with the real keys), also entering backwards or at an angle; the exit still finishes the arena; menu,
+  map editor, closed gate. No Vulkan or error messages. `release` at 2560x1600: spawn 6.3 ms with the vale, 6.8 without;
+  the vale cutscene 6–9 ms, 12–14 while it dissolves, slowest frame 18.
+- **Not yet checked by hand**
+  - The sounds: nobody has listened to them. Their loudness was only measured against the other files.
+  - A full run with real fights up to the gate; the scene was started with the last enemies removed.
+  - The real skip keys (Space, E, Enter, Esc), and a second run straight after a finished one. Only the code was read.
+  - `export.py` without arguments since it was split up; only `export.py walk` was run.
+  - Whether 18 s feels right the third time, and whether the skip key is noticed.
 
 ### 2026-12-23 — Everything on one branch (toward `v0.16.0`, not released)
 

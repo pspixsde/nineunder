@@ -95,7 +95,8 @@ as a rigid piece. Only the core underneath bends, and it is lava.
 
 **Clips** (`clips.py`) are key poses on the control channels of `solver.py` (hips, spine, shoulders,
 hand and foot targets, wrists, claws). The spine trails the hips, the shoulders the spine, the claws
-come last. To change a clip, edit its keys, then run `check.py` and `export.py`. The game relies on
+come last. To change a clip, edit its keys, then run `check.py` and `export.py`. `walk` (1.5 m/s, for the vale cutscene) has a file of its own,
+`chr_scoriath_walk.glb`, which `PlayerAnimator` adds to the model: `check.py walk`, then `export.py walk`. The game relies on
 these times: the claws of `lava_wave` land at 0.21 s (`kWavePlunge`)
 and the wave leaves at 0.28 s (`abilities.lavaWave.windup`); in `ult` he bursts at 0.5 s (`ULT_ERUPT`,
 `abilities.ultimate.windup`); `reload` and `reload_run` both hit at 55 % (`kReloadImpact`),
@@ -120,7 +121,7 @@ world: `kMapLava` and `kMapLavaPool`. In the ultimate he boils over: `metallic` 
 hung from the belt, kept out of round capsules along his legs. Holes and torn edges are cut into the mesh, because the depth
 and shadow passes see only geometry. Judge it in the game: `preview.py` shows it stiff. The hip plates (`tasset_*`) swing in `PlayerAnimator`.
 
-### Scoriath v0.7–v0.15 (replaced; the scripts still serve the Imp)
+### Scoriath v0.7–v0.15 (replaced)
 
 The protagonist (lore: `LORE.md`): a 2.3 m horned basalt demon with glowing magma cracks,
 after `references/scoriath_SECOND_REFERENCE.jpeg` (v0.13 redesign, PLAYTEST #10;
@@ -297,7 +298,7 @@ the clip's own speed. To change a clip, edit its keys, then run `check.py` and `
 | `death` | Forelegs buckle, the skull hits the stone, the rest topples over it |
 | `rise` | Claws out of the ink, one foreleg after the other |
 
-`growl`, `lunge` and `recover` start on the pose the last one ended on, so the game cuts between them.
+`growl`, `lunge` and `recover` start on the pose the last one ended on, so the brief blends preserve the motion.
 
 **In the game:** an archetype with a `turnRate` (`tuning.json`) has weight. `GameApp::stride` limits how fast it turns, slows
 it into a sharp bend, and makes it speed up and brake; it winds up only once it faces him. The leap starts fast and

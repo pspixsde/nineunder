@@ -148,7 +148,6 @@ void EnvArt::load(nu::Renderer& renderer) {
             }
         }
     }
-    auto vale = decode("vale.jpg");
     std::vector<std::future<KitScene>> kits;
     for (const char* file : kKitFiles) {
         kits.push_back(std::async(std::launch::async, [path = nu::Paths::resolveData(std::string("models/env/") + file + ".glb")] {
@@ -185,7 +184,6 @@ void EnvArt::load(nu::Renderer& renderer) {
             sets_[i] = sets_[static_cast<size_t>(*matByName(kSurfaces[i].textures))];
         }
     }
-    valeSet_ = renderer.createMaterialSet(VK_NULL_HANDLE, VK_NULL_HANDLE, VK_NULL_HANDLE, view(vale, true));
 
     size_t triangles = 0;
     for (size_t k = 0; k < kits.size(); ++k) {
@@ -280,10 +278,6 @@ void EnvArt::destroy(nu::Renderer& renderer) {
         }
         sets_[i] = VK_NULL_HANDLE;
     }
-    if (valeSet_) {
-        vkFreeDescriptorSets(renderer.device().device(), renderer.materialDescriptorPool(), 1, &valeSet_);
-        valeSet_ = VK_NULL_HANDLE;
-    }
     for (nu::AllocatedImage& img : images_) {
         renderer.device().destroyImage(img);
     }
@@ -297,14 +291,6 @@ void EnvArt::dress(nu::DrawItem& draw, EnvMat mat) const {
     draw.material.roughness = s.roughness;
     draw.material.metallic = s.metallic;
     draw.material.mapFlags = nu::kMapSurface + (draw.materialSet ? nu::kMapBaseColor + nu::kMapNormal : 0.0f);
-}
-
-void EnvArt::dressVale(nu::DrawItem& draw) const {
-    draw.materialSet = valeSet_;
-    draw.material.mapFlags = nu::kMapWindow;
-    draw.material.emissiveMapScale = 1.9f;
-    draw.blend = nu::BlendMode::Alpha;
-    draw.castShadow = false;
 }
 
 bool EnvArt::append(std::string_view piece, const nu::Mat4& transform, std::vector<nu::DrawItem>& out,

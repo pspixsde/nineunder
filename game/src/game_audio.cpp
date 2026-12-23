@@ -63,7 +63,8 @@ void GameApp::restartWorldLoops() {
 }
 
 void GameApp::updateAudio(float) {
-    audio().setListener(camera().position(), camera().forward());
+    const nu::Camera& ears = screen_ == AppScreen::Cutscene ? viewCamera_ : camera();
+    audio().setListener(ears.position(), ears.forward());
 
     if (ambienceLoop_ == 0 && sounds_.has(Loop::ArenaAmbience)) {
         ambienceLoop_ = sounds_.startLoop(Loop::ArenaAmbience, 3.0f);
@@ -71,10 +72,12 @@ void GameApp::updateAudio(float) {
 
     // Music follows the screen: menu theme outside a run, arena theme inside it, none in the editor.
     const bool inRun = screen_ == AppScreen::Playing || screen_ == AppScreen::Paused ||
-                       screen_ == AppScreen::Death ||
+                       screen_ == AppScreen::Death || screen_ == AppScreen::Cutscene ||
                        (screen_ == AppScreen::Settings && settingsReturn_ == AppScreen::Paused);
     // The intro has no music: water, wind and his breathing, then the arena theme with control.
-    const bool silent = screen_ == AppScreen::MapEditor || screen_ == AppScreen::Intro;
+    // Nor is there any from the vale on.
+    const bool silent = screen_ == AppScreen::MapEditor || screen_ == AppScreen::Intro ||
+                        (inRun && (encounter_.valeLeft < 1.0f || (screen_ == AppScreen::Cutscene && cutscene_.kind == CutsceneKind::Vale)));
     const Loop wanted = silent ? Loop::Count : (inRun ? Loop::ArenaMusic : Loop::MenuMusic);
     if (wanted != musicPlaying_) {
         audio().stopLoop(musicLoop_, kMusicFade);
@@ -82,11 +85,44 @@ void GameApp::updateAudio(float) {
         musicPlaying_ = wanted;
     }
 
-    const bool ultOn = ultActive() && (screen_ == AppScreen::Playing || screen_ == AppScreen::Paused);
+    const bool ultOn = ultActive() && (screen_ == AppScreen::Playing || screen_ == AppScreen::Paused || screen_ == AppScreen::Cutscene);
     if (ultOn && ultLoop_ == 0) {
         ultLoop_ = sounds_.startLoop(Loop::UltBurn, 0.3f);
     } else if (!ultOn && ultLoop_ != 0) {
         audio().stopLoop(ultLoop_, 0.6f);
+    }
+    updateValeAudio();
+}
+
+void GameApp::updateValeAudio() {
+    const bool scene = screen_ == AppScreen::Cutscene && cutscene_.skipped < 0.0f;
+    const bool inVale = scene && cutscene_.kind == CutsceneKind::Vale;
+    const float left = encounter_.valeLeft;
+    // How much of it he hears: some of it as the gate goes down, all of it out there, less as it goes.
+    float heard = 0.0f;
+    if (inVale) {
+        heard = std::min(cutscene_.time / 1.5f, 1.0f) * left * left;
+    } else if (scene) {
+        const float end = gateSceneLength(tuning_.encounter.gateOpenSeconds);
+        heard = 0.6f * encounter_.gateOpen * std::clamp((end - cutscene_.time) / 0.6f, 0.0f, 1.0f);
+    }
+    if (heard > 0.0f && valeLoop_ == 0) {
+        valeLoop_ = sounds_.startLoop(Loop::Vale, 0.0f);
+    } else if (heard <= 0.0f && valeLoop_ != 0) {
+        audio().stopLoop(valeLoop_, 0.4f);
+    }
+    sounds_.setLoopVolume(Loop::Vale, valeLoop_, heard);
+    sounds_.setLoopVolume(Loop::ArenaAmbience, ambienceLoop_, 1.0f - (inVale ? 0.9f : 0.6f) * heard);
+    for (const WorldLoop& loop : worldLoops_) {
+        if (loop.object == kNoObject) { // the ink fall is not there until the vale is not
+            sounds_.setLoopVolume(Loop::InkFall, loop.handle, 1.0f - left);
+        }
+    }
+    const bool going = inVale && cutscene_.time >= kValeTruthCut;
+    if (going && valeFade_ == 0) {
+        valeFade_ = sounds_.startLoop(Loop::ValeFade, 0.0f);
+    } else if (!going && valeFade_ != 0) {
+        audio().stopLoop(valeFade_, scene ? 0.0f : 0.4f);
     }
 }
 
@@ -94,7 +130,8 @@ void GameApp::updateFootsteps() {
     const nu::Vec3 pos = character().position();
     const nu::Vec3 last = lastStepPos_;
     lastStepPos_ = pos;
-    if (screen_ != AppScreen::Playing || !isSimulating() || !character().onGround()) {
+    const bool scene = screen_ == AppScreen::Cutscene;
+    if ((!scene && !isSimulating()) || !character().onGround()) {
         return;
     }
     const float moved = glm::length(nu::Vec2{pos.x - last.x, pos.z - last.z});
@@ -109,14 +146,15 @@ void GameApp::updateFootsteps() {
     if (playerAnim_.ready()) {
         // Steps land when his feet do (foot plants of the run clip): sound, ash, a slight dip.
         if (playerAnim_.consumeFootfall()) {
-            sounds_.play(inInk ? Sfx::StepInk : Sfx::Step);
-            if (!inInk) {
+            const bool grass = scene && valeLeft() > 0.8f; // no stone under him there, and no ash
+            sounds_.play(inInk ? Sfx::StepInk : Sfx::Step, grass ? 0.3f : 1.0f);
+            if (!inInk && !grass) {
                 motes_.puffAsh(playerAnim_.footfallPosition(), tuning_.feel.footfallAsh);
                 if (fury_ > 0.5f) { // the ultimate: he burns his footprints into the ground
                     abilityFx_.scorch(groundUnder(playerAnim_.footfallPosition()), 0.24f, 1.3f);
                 }
             }
-            const float kick = tuning_.feel.footfallKick;
+            const float kick = scene ? 0.0f : tuning_.feel.footfallKick;
             camera().pitch = std::clamp(camera().pitch - kick, -89.0f, 89.0f);
             cameraKickPitch_ += kick;
         }

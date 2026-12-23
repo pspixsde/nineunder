@@ -32,9 +32,6 @@ inline constexpr float kMapLavaPool = 2048.0f;
 /// One puff of burning gas on a camera-facing quad, meant to overlap many others: it curls, thins to
 /// filaments and burns out as `metallic` (its age) goes 0..1. Rises toward v = 0. BlendMode::Alpha.
 inline constexpr float kMapFire = 4096.0f;
-/// A pane facing +Z that looks out on the emissive map as if it lay far behind it (uv in metres, y up).
-/// baseColor.a = how much of the view is left (1 .. 0, it dissolves). BlendMode::Alpha.
-inline constexpr float kMapWindow = 8192.0f;
 /// A sheath of fire round something flying: a closed mesh about its own Z axis (nose toward +Z). The flames
 /// run back along it, swirl and tear off toward the tail. rim = (swirl, how far back they are torn, 0, 0),
 /// emissive.rgb = brightness. BlendMode::Alpha.
@@ -59,6 +56,10 @@ inline constexpr float kMapBarrier = 131072.0f;
 /// and burns out), rim = (how far its tip bends toward +u, its height in metres, share of that height the quad
 /// reaches below the root, 0), emissive.rgb = brightness. BlendMode::Alpha.
 inline constexpr float kMapLick = 262144.0f;
+/// A blended draw behind the veil (nu::Veil): it shows only where the illusion does not, or no longer does.
+inline constexpr float kMapVeiled = 524288.0f;
+/// The illusion itself (shaders/vale.slang): metallic = 0 the ground, 1 grass blades. BlendMode::Masked.
+inline constexpr float kMapVale = 1048576.0f;
 /// Sprite flags: MaterialGpu::emissive.w seeds the noise so no two sprites match.
 
 struct MaterialGpu {
@@ -83,6 +84,7 @@ struct PointLightGpu {
 
 inline constexpr int kMaxBurnMarks = 128;
 inline constexpr float kBurnReach = 1.6f; ///< Ragged edges and ash reach this many half widths out. As in mesh.slang.
+inline constexpr int kMaxVeilOpenings = 8;
 inline constexpr int kBurnGroupSize = 8; ///< Marks are skipped eight at a time by a sphere round them.
 
 inline constexpr int kMaxHotSpots = 24;
@@ -116,6 +118,11 @@ struct FrameConstants {
     BurnMarkGpu burnMarks[kMaxBurnMarks];
     Vec4 hotSpotInfo;             // x = hot spots in use
     Vec4 hotSpots[kMaxHotSpots]; // kMapMolten: xyz bind pose, w = heat
+    Vec4 veil;       // x left (0: none), y the plane's z, z openings in use
+    Vec4 veilProj;   // xy: from NDC to view space at depth 1, zw: from pixels to NDC + 1
+    Vec4 veilSource; // xyz where it starts to dissolve
+    Vec4 veilFeet;   // xyz who presses the grass down, w how far round him
+    Vec4 veilOpenings[kMaxVeilOpenings]; // x0, x1, y0, y1
 };
 
 } // namespace nu

@@ -289,17 +289,31 @@ void appendGateDust(const SpriteView& view, const ArenaGreybox& arena, float tim
     }
 }
 
-void appendWindowLight(const SpriteView& view, const ArenaGreybox& arena, const nu::Vec3& sunDir, float strength,
-                       std::vector<nu::DrawItem>& out) {
+void appendValeLight(const SpriteView& view, const ArenaGreybox& arena, const nu::Vec3& sunDir, float strength, float gateOpen,
+                     std::vector<nu::DrawItem>& out, std::vector<nu::PointLight>& lights) {
     // The real sun is low; the shafts fall steeper, so they reach the floor by the wall.
     const nu::Vec3 dir = glm::normalize(nu::Vec3{sunDir.x * 0.4f, sunDir.y * 1.5f, sunDir.z});
     for (const nu::Vec3& w : arena.windows) {
         constexpr float kLength = 7.0f;
         nu::DrawItem d = view.along(w + dir * (kLength * 0.42f), dir, 1.9f, kLength * 1.25f);
-        additive(d, nu::kMapSoftSprite, {nu::Vec3{0.085f, 0.082f, 0.042f} * strength, 1.0f}, 1.0f);
+        additive(d, nu::kMapSoftSprite, {nu::Vec3{0.080f, 0.085f, 0.070f} * strength, 1.0f}, 1.0f);
         out.push_back(d);
-        appendGlow(view, w + nu::Vec3{0.0f, 0.0f, 0.6f}, 3.4f, nu::Vec3{0.10f, 0.10f, 0.045f} * strength, out);
+        appendGlow(view, w + nu::Vec3{0.0f, 0.0f, 0.6f}, 3.4f, nu::Vec3{0.085f, 0.095f, 0.080f} * strength, out);
     }
+    if (gateOpen <= 0.0f || view.eye().z < arena.gateCenter.z) {
+        return;
+    }
+    // The gap grows from the top down as the doors sink.
+    const float open = gateOpen * gateOpen * (3.0f - 2.0f * gateOpen) * strength;
+    const nu::Vec3 gate = arena.gateCenter;
+    for (const float side : {-1.0f, 0.0f, 1.0f}) {
+        constexpr float kLength = 13.0f;
+        const nu::Vec3 from = gate + nu::Vec3{side * 1.7f, 2.2f - 0.4f * std::abs(side), 0.4f};
+        nu::DrawItem d = view.along(from + dir * (kLength * 0.40f), dir, 4.6f, kLength * 1.2f);
+        additive(d, nu::kMapSoftSprite, {nu::Vec3{0.050f, 0.053f, 0.046f} * open, 1.0f}, 1.0f);
+        out.push_back(d);
+    }
+    lights.push_back({gate + nu::Vec3{0.0f, 0.6f, 2.0f}, 15.0f, {1.0f, 0.96f, 0.82f}, 9.0f * open});
 }
 
 void appendFlames(const SpriteView& view, const nu::Vec3& base, float scale, float flicker, int seed, std::vector<nu::DrawItem>& out) {

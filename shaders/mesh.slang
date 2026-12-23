@@ -20,6 +20,7 @@ struct PointLight {
 };
 
 static const int kMaxBurnMarks = 128;
+static const int kMaxVeilOpenings = 8;
 static const int kBurnGroupSize = 8;
 static const float kBurnReach = 1.6; // ragged edges and ash reach this many half widths out (material.hpp)
 
@@ -53,6 +54,11 @@ struct FrameConstants {
     BurnMark burnMarks[kMaxBurnMarks];
     float4 hotSpotInfo;            // x = hot spots in use
     float4 hotSpots[kMaxHotSpots]; // molten rock: xyz rest pose, w = heat
+    float4 veil;         // x = how much of the illusion is left (0: no veil), y = the plane's z, z = openings in use
+    float4 veilProj;     // xy: from NDC to a direction in view space at depth 1, zw: from pixels to NDC + 1
+    float4 veilSource;   // xyz where it starts to dissolve
+    float4 veilFeet;     // xyz who presses the grass down, w = how far round him
+    float4 veilOpenings[kMaxVeilOpenings]; // x0, x1, y0, y1 on the plane
 };
 
 struct DrawData {
@@ -74,6 +80,7 @@ struct DrawData {
 // every branch they never take. The picture is the same as with the defaults, which keep them all.
 [vk::constant_id(1)] const uint kFlagMask = 0xFFFFFFFFu; // bits still read per draw
 [vk::constant_id(2)] const uint kFlagSet = 0u;           // bits always on
+[vk::constant_id(3)] const bool kMasked = false;         // BlendMode::Masked: the veil may take the pixel (veil.slang)
 
 [[vk::binding(0, 0)]] ConstantBuffer<FrameConstants> uFrame;
 [[vk::binding(1, 0)]] Sampler2DShadow uShadowMap;
@@ -367,6 +374,8 @@ float3 skyColor(float3 d, int octaves)
     }
     return sky;
 }
+
+#include "veil.slang"
 
 // ---- Environment surfaces ----------------------------------------------------------------------
 
@@ -1254,10 +1263,8 @@ float4 shadeBarrier(VsOut i, float t)
     return float4(lerp(c, mistColor(i.worldPos, fogFactor(i.worldPos)), fogFactor(i.worldPos)), a);
 }
 
-[shader("fragment")]
-float4 fragmentMain(VsOut i) : SV_Target
+float4 shadePixel(VsOut i)
 {
-    gDraw = uDraws[i.draw];
     float4 albedo = i.color;
     uint mapFlags = (uint(gDraw.mapFlags + 0.5) & kFlagMask) | kFlagSet;
     float time = uFrame.cameraPos.w;
@@ -1326,20 +1333,6 @@ float4 fragmentMain(VsOut i) : SV_Target
         return float4(lerp(mist, mistColor(i.worldPos, fogFactor(i.worldPos)), fogFactor(i.worldPos)), albedo.a);
     }
     float fog = fogFactor(i.worldPos);
-    if ((mapFlags & 8192u) != 0u) {
-        float3 look = i.worldPos - uFrame.cameraPos.xyz;
-        if (look.z > -0.05) {
-            discard; // from behind there is only the hole in the wall
-        }
-        float2 seen = i.uv + look.xy * min(16.0 / -look.z, 6.0); // where the line of sight meets the view, 16 m out
-        float across = 1.0 - abs(frac(seen.x / 48.0 + 0.25) * 2.0 - 1.0);
-        float3 view = uEmissive.SampleLevel(float2(across, clamp(0.62 - (seen.y - 2.0) / 13.0, 0.03, 0.97)), 0.0).rgb * gDraw.emissiveMapScale;
-        float left = gDraw.baseColor.a;
-        float hold = fbm(float3(i.uv * 2.3, 4.0), 4) * 0.8 + 0.1; // it goes in patches, each with a last glow
-        float a = smoothstep(hold - 0.10, hold, left);
-        view *= 1.0 + 2.0 * (1.0 - smoothstep(hold, hold + 0.16, left));
-        return float4(lerp(view, mistColor(i.worldPos, fog), fog), a);
-    }
     if ((mapFlags & 1u) != 0u) {
         albedo *= uBaseColor.Sample(i.uv);
     }
@@ -1460,4 +1453,32 @@ float4 fragmentMain(VsOut i) : SV_Target
     }
     lit = lerp(lit, mistColor(i.worldPos, fog), fog);
     return float4(lit, albedo.a);
+}
+
+[shader("fragment")]
+float4 fragmentMain(VsOut i) : SV_Target
+{
+    gDraw = uDraws[i.draw];
+    uint mapFlags = (uint(gDraw.mapFlags + 0.5) & kFlagMask) | kFlagSet;
+    bool sky = (mapFlags & 128u) != 0u;
+    bool veiled = kMasked || sky || (mapFlags & 524288u) != 0u;
+    VeilView veil;
+    veil.vale = false;
+    veil.edge = -1.0;
+    veil.haze = 0.0;
+    if (veiled) {
+        veil = veilView(i.pos.xy, !sky && max(uFrame.cameraPos.z, i.worldPos.z) < uFrame.veil.y);
+        if (veil.vale) {
+            if (!sky) {
+                discard;
+            }
+            float3 rd = veilRay(i.pos.xy);
+            return float4(valeThroughMist(veilIllusion(valeSky(rd), veil, rd), rd), 1.0);
+        }
+    }
+    float4 color = shadePixel(i); // called once: the compiler copies all of it in here
+    if (veiled) {
+        color.rgb = kBlendMode == 2 ? color.rgb * (1.0 - veil.haze) : veilTruth(color.rgb, veil, veilRay(i.pos.xy));
+    }
+    return color;
 }

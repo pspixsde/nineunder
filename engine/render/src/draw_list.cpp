@@ -68,6 +68,16 @@ void addRect(std::vector<ShadowRect>& rects, ShadowRect r) {
     rects.push_back(r);
 }
 
+/// Writes depth and covers what is behind it.
+[[nodiscard]] bool solid(BlendMode blend) { return blend == BlendMode::Opaque || blend == BlendMode::Masked; }
+
+/// Solid draws come in this order: opaque, masked, sky.
+[[nodiscard]] int layer(const DrawItem& item) {
+    return item.blend == BlendMode::Masked                                              ? 1
+           : DrawList::classify(item.material, BlendMode::Opaque) == ShaderClass::Sky ? 2
+                                                                                        : 0;
+}
+
 } // namespace
 
 ShaderClass DrawList::classify(const MaterialGpu& material, BlendMode blend) {
@@ -76,7 +86,10 @@ ShaderClass DrawList::classify(const MaterialGpu& material, BlendMode blend) {
     if (blend == BlendMode::Alpha && special == bit(kMapMist)) {
         return ShaderClass::Mist;
     }
-    if (blend != BlendMode::Opaque) {
+    if (blend == BlendMode::Masked && special == bit(kMapVale)) {
+        return ShaderClass::Vale;
+    }
+    if (blend != BlendMode::Opaque && blend != BlendMode::Masked) {
         return ShaderClass::Any;
     }
     if (special == 0u) {
@@ -117,7 +130,7 @@ void DrawList::build(const RenderScene& scene, std::span<const int32_t> skinOffs
         const Part whole{index, 0, item.mesh->indexCount, bounds.distance2(view.eye)};
 
         if (!view.cull || camera.intersects(bounds)) {
-            if (item.blend != BlendMode::Opaque) {
+            if (!solid(item.blend)) {
                 const Vec3 d = Vec3{item.transform[3]} - view.eye;
                 blendedParts_.push_back({index, 0, item.mesh->indexCount, glm::dot(d, d)});
             } else if (!view.cull || skinned || item.mesh->chunks.size() < 2) {
@@ -133,7 +146,7 @@ void DrawList::build(const RenderScene& scene, std::span<const int32_t> skinOffs
         }
 
         // Casters are culled against the light only: one behind the camera still throws its shadow into view.
-        if (!scene.shadow.enabled || item.blend != BlendMode::Opaque || !item.castShadow ||
+        if (!scene.shadow.enabled || !solid(item.blend) || !item.castShadow ||
             (view.cull && !light.intersects(bounds))) {
             continue;
         }
@@ -154,11 +167,11 @@ void DrawList::build(const RenderScene& scene, std::span<const int32_t> skinOffs
     depth_.clear();
     group(scene, view, Order::NearToFar, opaqueParts_);
     if (view.prepass) {
-        // The sky covers what is left over: it hides nothing, and sorts last.
-        const auto sky = std::find_if(opaqueParts_.begin(), opaqueParts_.end(), [&](const Part& p) {
-            return classify(scene.draws[p.item].material, BlendMode::Opaque) == ShaderClass::Sky;
+        // Masked draws lose pixels only while shading. The sky covers what is left over: it hides nothing.
+        const auto rest = std::find_if(opaqueParts_.begin(), opaqueParts_.end(), [&](const Part& p) {
+            return layer(scene.draws[p.item]) > 0;
         });
-        addBatches(scene, skinOffsets, {opaqueParts_.begin(), sky}, view, depth_);
+        addBatches(scene, skinOffsets, {opaqueParts_.begin(), rest}, view, depth_);
         group(scene, view, Order::LastToFirst, opaqueParts_);
     }
     addBatches(scene, skinOffsets, opaqueParts_, view, opaque_);
@@ -173,11 +186,13 @@ void DrawList::build(const RenderScene& scene, std::span<const int32_t> skinOffs
 void DrawList::group(const RenderScene& scene, const View& view, Order order, std::vector<Part>& parts) {
     const bool nearFirst = order == Order::NearToFar;
     // What a part is placed by; smaller goes first.
-    const auto place = [nearFirst](const Part& p) { return nearFirst ? p.distance : -static_cast<float>(p.item); };
+    const auto place = [&scene, nearFirst](const Part& p) {
+        return nearFirst || scene.draws[p.item].blend == BlendMode::Masked ? p.distance : -static_cast<float>(p.item);
+    };
     if (view.batch) {
         const auto key = [&](const Part& p) {
             const DrawItem& d = scene.draws[p.item];
-            return std::tuple{d.mesh->id, p.firstIndex, d.materialSet, d.material.mapFlags};
+            return std::tuple{d.mesh->id, p.firstIndex, d.materialSet, d.material.mapFlags, d.blend};
         };
         std::sort(parts.begin(), parts.end(), [&](const Part& a, const Part& b) {
             return std::tuple{key(a), place(a), a.item} < std::tuple{key(b), place(b), b.item};
@@ -193,11 +208,8 @@ void DrawList::group(const RenderScene& scene, const View& view, Order order, st
             p.order = place(p);
         }
     }
-    const auto isSky = [&](const Part& p) {
-        return classify(scene.draws[p.item].material, BlendMode::Opaque) == ShaderClass::Sky;
-    };
     std::stable_sort(parts.begin(), parts.end(), [&](const Part& a, const Part& b) {
-        return std::pair{isSky(a), a.order} < std::pair{isSky(b), b.order};
+        return std::pair{layer(scene.draws[a.item]), a.order} < std::pair{layer(scene.draws[b.item]), b.order};
     });
 }
 
@@ -215,8 +227,9 @@ void DrawList::addBatches(const RenderScene& scene, std::span<const int32_t> ski
 
         const ShaderClass shader =
             view.specialize ? classify(item.material, item.blend)
-            : classify(item.material, item.blend) == ShaderClass::Sky ? ShaderClass::Sky // drawn last, by itself
-                                                                      : ShaderClass::Any;
+            : classify(item.material, item.blend) == ShaderClass::Sky  ? ShaderClass::Sky // drawn last, by itself
+            : classify(item.material, item.blend) == ShaderClass::Vale ? ShaderClass::Vale // has its own shaders
+                                                                       : ShaderClass::Any;
         if (view.batch && !out.empty()) {
             DrawBatch& last = out.back();
             if (last.mesh == item.mesh && last.materialSet == item.materialSet && last.blend == item.blend &&

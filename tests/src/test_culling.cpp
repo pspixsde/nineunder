@@ -216,6 +216,24 @@ TEST_CASE("draw list: equal meshes share a draw call, blended draws stay far to 
     CHECK(list.movingShadows().empty());
 }
 
+TEST_CASE("draw list: masked draws are shaded after the opaque ones, near to far") {
+    const GpuMesh solid = fakeMesh(1);
+    const GpuMesh distant = fakeMesh(2);
+    const GpuMesh close = fakeMesh(3);
+    RenderScene scene;
+    scene.draws = {drawAt(distant, {0.0f, 1.0f, -4.0f}), drawAt(solid, {0.0f, 1.0f, 0.0f}), drawAt(close, {0.0f, 1.0f, 2.0f})};
+    scene.draws[0].blend = BlendMode::Masked;
+    scene.draws[2].blend = BlendMode::Masked;
+    DrawList list;
+    list.build(scene, {}, testDrawView());
+    REQUIRE(list.opaque().size() == 3);
+    CHECK(list.opaque()[0].mesh == &solid);
+    CHECK(list.opaque()[1].mesh == &close);
+    CHECK(list.opaque()[2].mesh == &distant);
+    REQUIRE(list.depth().size() == 1); // which pixels a masked draw keeps, only its shader knows
+    CHECK(list.depth()[0].mesh == &solid);
+}
+
 TEST_CASE("draw list: the static shadow signature follows static casters only") {
     const GpuMesh mesh = fakeMesh(1);
     RenderScene scene;

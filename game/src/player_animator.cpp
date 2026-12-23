@@ -22,6 +22,8 @@ constexpr float kFootOffset = kPlayerFootOffset;
 // Authored in assets/source/character/chr_scoriath/molten/clips.py (numbers in clips.json).
 constexpr float kRunClipSpeed = 7.0f;  // run_fwd ground speed at 1x, m/s
 constexpr float kBackClipSpeed = 4.6f; // run_back
+constexpr float kWalkClipSpeed = 1.5f; // walk
+constexpr std::array<float, 2> kWalkPlants{0.04f, 0.54f}; // the heel lands a little earlier
 constexpr std::array<float, 2> kRunPlants{0.06f, 0.44f}; // left, right foot plants, phase of run_fwd
 constexpr std::array<float, 2> kBackPlants{0.05f, 0.55f};
 constexpr float kCastStep = 0.32f;     // cast / cast_r: by then the other claw is drawn back
@@ -117,6 +119,7 @@ bool PlayerAnimator::load(nu::Renderer& renderer, const std::filesystem::path& p
     runBack_ = clip("run_back");
     stop_ = clip("stop");
     turn_ = {clip("turn_l"), clip("turn_r")};
+    loadWalk(path);
     if (!idle_ || !runFwd_ || runFwd_->duration <= 0.0f) {
         NU_LOG_WARN("Player model {} lacks idle/run_fwd clips (drawing the capsule)", path.string());
         destroy(renderer);
@@ -190,6 +193,25 @@ void PlayerAnimator::destroy(nu::Renderer& renderer) {
     globals_.clear();
 }
 
+void PlayerAnimator::loadWalk(const std::filesystem::path& path) {
+    walk_.reset();
+    if (const nu::AnimationClip* own = clip("walk")) {
+        walk_ = *own;
+        return;
+    }
+    const std::filesystem::path file = path.parent_path() / (path.stem().string() + "_walk.glb");
+    const auto scene = std::filesystem::exists(file) ? nu::loadGltf(file) : std::nullopt;
+    if (!scene || scene->animations.empty()) {
+        NU_LOG_WARN("No walk clip in {}; he runs where he should walk", file.string());
+        return;
+    }
+    walk_ = scene->animations.front();
+    for (nu::AnimationChannel& channel : walk_->channels) { // that file's joints, by name
+        channel.jointIndex = model_->skeleton().find(scene->skeleton.joints[static_cast<size_t>(channel.jointIndex)].name);
+    }
+    std::erase_if(walk_->channels, [](const nu::AnimationChannel& channel) { return channel.jointIndex < 0; });
+}
+
 const nu::AnimationClip* PlayerAnimator::clip(const char* name) const {
     return model_ ? model_->findAnimation(name) : nullptr;
 }
@@ -206,6 +228,8 @@ void PlayerAnimator::reset(const PlayerAnimInput& input) {
     look_ = 0.0f;
     aimTime_ = 0.0f;
     backBlend_ = 0.0f;
+    walkBlend_ = 0.0f;
+    walkPhase_ = 0.0f;
     runTime_ = 0.0f;
     stopTime_ = -1.0f;
     turnTime_ = -1.0f;
@@ -361,6 +385,10 @@ void PlayerAnimator::sampleLocomotion(nu::Pose& out) {
     if (backBlend_ > 0.001f && runBack_) {
         nu::sampleClip(skeleton, *runBack_, runPhase_ * runBack_->duration, true, scratch2_);
         nu::blendPoses(scratch_, scratch2_, backBlend_, scratch_);
+    }
+    if (walkBlend_ > 0.001f && walk_) {
+        nu::sampleClip(skeleton, *walk_, walkPhase_ * walk_->duration, true, scratch2_);
+        nu::blendPoses(scratch_, scratch2_, smooth01(walkBlend_), scratch_);
     }
     nu::blendPoses(out, scratch_, moveBlend_, out);
 }
@@ -612,6 +640,15 @@ void PlayerAnimator::update(float dt, const PlayerAnimInput& input) {
         }
     }
 
+    // Coming off a run he slows into the walk; standing, he starts with it.
+    const float walkTarget = input.walking && walk_ ? 1.0f - std::clamp((speed - kWalkClipSpeed - 0.3f) / 2.5f, 0.0f, 1.0f) : 0.0f;
+    walkBlend_ = moveBlend_ < 0.05f ? walkTarget : approach(walkBlend_, walkTarget, 6.0f, dt);
+    const float lastWalk = walkPhase_;
+    if (walk_) {
+        walkPhase_ = std::fmod(walkPhase_ + dt * std::max(speed / kWalkClipSpeed, 0.35f) / walk_->duration, 1.0f);
+    }
+    const bool walking = walkBlend_ > 0.5f;
+
     const bool backing = backBlend_ > 0.5f && runBack_;
     const nu::AnimationClip& stride = backing ? *runBack_ : *runFwd_;
     const float groundSpeed = (backing ? kBackClipSpeed : kRunClipSpeed) * kModelScale;
@@ -619,11 +656,13 @@ void PlayerAnimator::update(float dt, const PlayerAnimInput& input) {
     const float lastPhase = runPhase_;
     runPhase_ = std::fmod(runPhase_ + dt * rate / stride.duration, 1.0f);
     if (moveBlend_ > 0.5f && full_.weight < 0.5f) {
-        const std::array<float, 2>& plants = backing ? kBackPlants : kRunPlants;
+        const std::array<float, 2>& plants = walking ? kWalkPlants : backing ? kBackPlants : kRunPlants;
+        const float from = walking ? lastWalk : lastPhase;
+        const float to = walking ? walkPhase_ : runPhase_;
         for (size_t foot = 0; foot < plants.size(); ++foot) {
             const float p = plants[foot];
-            const bool wrapped = runPhase_ < lastPhase;
-            if ((!wrapped && lastPhase < p && p <= runPhase_) || (wrapped && (p > lastPhase || p <= runPhase_))) {
+            const bool wrapped = to < from;
+            if ((!wrapped && from < p && p <= to) || (wrapped && (p > from || p <= to))) {
                 footfall_ = true;
                 footfallFoot_ = static_cast<int>(foot);
             }

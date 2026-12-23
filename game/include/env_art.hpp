@@ -79,8 +79,6 @@ public:
     [[nodiscard]] const nu::GpuMesh* sprite() const { return &sprite_; }
     /// A sphere seen from inside, radius 1 (the cloud dome).
     [[nodiscard]] const nu::GpuMesh* dome() const { return &dome_; }
-    /// The painted view of Sun-Glint Vale behind the wall's windows (unlit).
-    void dressVale(nu::DrawItem& draw) const;
 
 private:
     struct Part {
@@ -93,7 +91,6 @@ private:
     std::map<std::string, std::vector<Part>, std::less<>> pieces_;
     std::map<std::string, std::vector<Shard>, std::less<>> shards_;
     std::array<VkDescriptorSet, kEnvMatCount> sets_{};
-    VkDescriptorSet valeSet_ = VK_NULL_HANDLE;
     std::vector<nu::AllocatedImage> images_;
     nu::GpuMesh sprite_{};
     nu::GpuMesh dome_{};

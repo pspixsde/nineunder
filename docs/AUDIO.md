@@ -80,7 +80,9 @@ Fallback = what plays if the event's own files are removed (a pitch-shifted othe
 | `amb_arena` | amb | everywhere (menu too) | ElevenLabs |
 | `loop_brazier` | amb | each brazier, 1.5–12 m falloff | ElevenLabs |
 | `loop_ink_pool` | amb | each ink pool, 1.5–10 m falloff | ElevenLabs |
-| `loop_ink_fall` | amb | the ink fall behind the gate, 6–38 m falloff | own work, synthesized (`assets/source/audio/ink_fall_mix.py`) |
+| `loop_ink_fall` | amb | the ink fall behind the gate, 6–38 m falloff; silent while the vale stands | own work, synthesized (`assets/source/audio/ink_fall_mix.py`) |
+| `loop_vale` | amb | the vale in the gate's cutscenes; fades as it dissolves | own work, synthesized (`assets/source/audio/vale_mix.py`) |
+| `vale_fade` | amb | the vale dissolving. Played once: the scene ends before the file does | own work, same script |
 | `loop_ult` | sfx | while the ultimate is active | ElevenLabs |
 | `music_menu` | music | menus | later (optional) |
 | `music_arena` | music | in a run | later (optional) |

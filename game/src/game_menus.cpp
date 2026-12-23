@@ -269,7 +269,7 @@ ui::HudModel GameApp::buildHudModel() {
     m.wave = run_.wave + 1;
     m.waveCount = waveCount();
     m.inkStirring = encounter_.phase == EncounterPhase::InkStirring;
-    m.arenaCleared = encounter_.phase == EncounterPhase::Cleared;
+    m.arenaCleared = encounter_.gateMoving;
     if (encounter_.bannerTimer > 0.0f && encounter_.banner != nullptr) {
         m.banner = encounter_.banner;
         m.bannerSub = encounter_.bannerSub;
@@ -329,7 +329,19 @@ void GameApp::drawGameplayHud() {
     if (!devView_.empty()) {
         return;
     }
+    const float step = ImGui::GetIO().DeltaTime / 0.35f;
+    hudShown_ = std::clamp(hudShown_ + (screen_ == AppScreen::Cutscene ? -step : step), 0.0f, 1.0f);
+    if (hudShown_ <= 0.0f) {
+        return;
+    }
+    ImDrawList* dl = ImGui::GetBackgroundDrawList();
+    const int first = dl->VtxBuffer.Size;
     hud_.draw(buildHudModel(), gui());
+    for (int i = first; hudShown_ < 1.0f && i < dl->VtxBuffer.Size; ++i) {
+        ImU32& color = dl->VtxBuffer[i].col;
+        const auto alpha = static_cast<ImU32>(static_cast<float>(color >> IM_COL32_A_SHIFT) * hudShown_);
+        color = (color & ~IM_COL32_A_MASK) | (alpha << IM_COL32_A_SHIFT);
+    }
     drawSkillTreePanel();
 }
 
@@ -365,7 +377,8 @@ void GameApp::updateScreenTransition() {
             screenFade_ = 1.0f;
         }
     }
-    if (screen_ == AppScreen::Playing && lastScreen_ != AppScreen::Paused && lastScreen_ != AppScreen::Settings) {
+    if (screen_ == AppScreen::Playing && lastScreen_ != AppScreen::Paused && lastScreen_ != AppScreen::Settings &&
+        lastScreen_ != AppScreen::Cutscene) {
         hud_.reset();
     }
     screenTime_ = 0.0f;

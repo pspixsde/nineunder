@@ -16,9 +16,6 @@ namespace {
 constexpr float kGroundStep = 0.25f;     ///< groundReach sample spacing (m).
 constexpr float kGroundMaxClimb = 0.5f; ///< groundReach climbs steps and ramps, not terrace walls.
 
-// Short UI line; Vareth's lore lives in LORE.md.
-constexpr const char* kGateLine = "\"Go on, exile. I counted every one.\"";
-
 } // namespace
 
 int GameApp::waveCount() const {
@@ -27,6 +24,18 @@ int GameApp::waveCount() const {
 
 bool GameApp::exitOpen() const {
     return encounter_.phase == EncounterPhase::Cleared && encounter_.gateOpen > kGateClear;
+}
+
+float GameApp::valeLeft() const {
+    if (screen_ == AppScreen::MapEditor) {
+        return 0.0f;
+    }
+    return devVale_ >= 0.0f ? devVale_ : encounter_.valeLeft;
+}
+
+float GameApp::gateShown() const {
+    const float open = encounter_.gateOpen;
+    return open < 1.0f ? std::max(0.0f, open - renderBack_ / tuning_.encounter.gateOpenSeconds) : 1.0f;
 }
 
 void GameApp::showBanner(const char* title, const char* sub, float seconds) {
@@ -75,9 +84,8 @@ void GameApp::updateEncounter(float dt) {
             showBanner("THE INK STIRS", sub, 2.8f);
         } else {
             e.phase = EncounterPhase::Cleared;
-            showBanner("THE GATE OPENS", kGateLine, 4.5f);
-            sounds_.play(Sfx::GateOpen);
-            NU_GAME_INFO("Arena I cleared; gate opening");
+            e.phaseTimer = kGateBreath;
+            NU_GAME_INFO("Arena I cleared");
         }
         break;
     }
@@ -107,16 +115,26 @@ void GameApp::updateEncounter(float dt) {
         }
         break;
     }
-    case EncounterPhase::Cleared:
+    case EncounterPhase::Cleared: {
+        if (!e.gateMoving) { // it waits for its scene, and the scene for his hands
+            e.phaseTimer -= dt;
+            const bool busy = dashActive() || ultCasting() || player_.reloading || !player_.windups.empty() || !character().onGround();
+            if (e.phaseTimer <= 0.0f && screen_ == AppScreen::Playing && !player_.finisher.active() && (!busy || e.phaseTimer < -4.0f)) {
+                startCutscene(CutsceneKind::Gate);
+            }
+            break;
+        }
         e.gateOpen = std::min(1.0f, e.gateOpen + dt / tuning_.encounter.gateOpenSeconds);
         if (gateBody_.valid && exitOpen()) {
             setGateClosed(false); // solid until it is down
         }
-        if (e.valeLeft < 1.0f || (exitOpen() && character().position().z < arena_.gateCenter.z)) {
-            constexpr float kDissolve = 2.5f; // seconds
-            e.valeLeft = std::max(0.0f, e.valeLeft - dt / kDissolve);
+        const nu::Vec3 at = character().position();
+        if (exitOpen() && e.valeLeft >= 1.0f && devVale_ < 0.0f && screen_ == AppScreen::Playing && at.z < arena_.gateCenter.z + 0.4f &&
+            std::abs(at.x - arena_.gateCenter.x) < arena_.gateHalfExtents.x + 1.0f) {
+            startCutscene(CutsceneKind::Vale); // he is stepping through
         }
         break;
+    }
     }
 }
 
@@ -266,6 +284,13 @@ void GameApp::devClearArena() {
     }
     run_.wave = waveCount() - 1;
     encounter_.phase = EncounterPhase::Fighting; // next tick resolves to Cleared
+}
+
+void GameApp::devOpenGate(bool open) {
+    devClearArena();
+    encounter_.phase = EncounterPhase::Cleared;
+    encounter_.gateMoving = true;
+    encounter_.gateOpen = open ? 1.0f : 0.0f;
 }
 
 void GameApp::drawEncounterFx(nu::RenderScene& scene) {

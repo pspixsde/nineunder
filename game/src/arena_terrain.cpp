@@ -434,7 +434,7 @@ ArenaGround buildArenaGround(nu::MeshFactory& factory, MeshPool& pool, const Env
     nu::Vec2 lo;
     nu::Vec2 hi;
     island.bounds(lo, hi);
-    lo -= nu::Vec2{kGroundCellSize};
+    lo = glm::floor(lo) - nu::Vec2{kGroundCellSize}; // whole metres, so that basin rims fall on grid lines
     hi += nu::Vec2{kGroundCellSize};
     const int nx = static_cast<int>(std::ceil((hi.x - lo.x) / kGroundCellSize));
     const int nz = static_cast<int>(std::ceil((hi.y - lo.y) / kGroundCellSize));
@@ -451,6 +451,7 @@ ArenaGround buildArenaGround(nu::MeshFactory& factory, MeshPool& pool, const Env
             if (!in) {
                 const nu::Vec3 c = island.clampInside({p.x, 0.0f, p.y}, 0.0f);
                 q = {c.x, c.z};
+                q += glm::normalize(q - island.center) * 0.1f; // a cell cuts the outline's corners: leave no gap there
             }
             const float h = groundAt(q);
             constexpr float e = kGroundCellSize * 0.5f;

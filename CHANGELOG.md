@@ -9,6 +9,16 @@ changes by theme. They have no separate builds or release dates.
 
 ## [Unreleased]
 
+### Added
+
+- **The Wardens' den.** A ruined guard post in a black bluff on the east side of Arena I, chained shut and too dark to see
+  into. Nobody can enter it. The Wardens will come out of it once they are in the game.
+
+### Changed
+
+- **Arena I is larger**, about 97 × 82 m instead of 73 × 73, with an open yard in front of the den, a second sunken court in
+  the west, more ruins, and two more ink pools. The number of enemies is the same.
+
 ## [0.20.1] — 2026-12-23 — "Housekeeping"
 
 ### Fixed

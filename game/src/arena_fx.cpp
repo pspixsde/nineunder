@@ -202,19 +202,24 @@ void appendMist(const SpriteView& view, const ArenaGreybox& arena, float time, s
         d.blend = nu::BlendMode::Alpha;
         out.push_back(d);
     };
-    for (int k = 0; k < 14; ++k) { // banks lying along the shore and the island's edges
-        const float a = (static_cast<float>(k) + range(k, 501, 0.0f, 0.7f)) / 14.0f * kTau * 0.62f - 0.19f * kTau + 0.0f;
+    for (int k = 0; k < 18; ++k) { // banks lying along the shore and the island's edges
+        const float a = (static_cast<float>(k) + range(k, 501, 0.0f, 0.7f)) / 18.0f * kTau * 0.62f - 0.19f * kTau + 0.0f;
         const nu::Vec2 dir{std::cos(a + 0.35f), std::sin(a + 0.35f)};
         const float reach = range(k, 502, 1.04f, 1.35f);
         card({c.x + dir.x * rx * reach, range(k, 503, 0.4f, 1.3f), c.y + dir.y * rz * reach}, range(k, 504, 16.0f, 26.0f), range(k, 505, 3.2f, 6.0f), 0.6f, k);
     }
-    for (int k = 0; k < 6; ++k) { // at the foot of the wall
-        card({-26.0f + 10.4f * static_cast<float>(k), 0.9f, arena.island.wallZ + range(k, 511, 1.6f, 5.0f)}, range(k, 512, 9.0f, 14.0f),
+    for (int k = 0; k < 8; ++k) { // at the foot of the wall
+        card({-35.0f + 10.0f * static_cast<float>(k), 0.9f, arena.island.wallZ + range(k, 511, 1.6f, 5.0f)}, range(k, 512, 9.0f, 14.0f),
              range(k, 513, 1.8f, 2.8f), 0.4f, k + 40);
     }
-    for (int k = 0; k < 6; ++k) { // low over the open ground
+    for (int k = 0; k < 9; ++k) { // low over the open ground
         const float a = range(k, 521, 0.0f, kTau);
         card({c.x + std::cos(a) * rx * 0.55f, 0.35f, c.y + std::sin(a) * rz * 0.5f}, range(k, 522, 8.0f, 13.0f), 1.5f, 0.32f, k + 60);
+    }
+    for (int k = 0; k < 3; ++k) { // creeping out of the Wardens' den
+        const nu::Vec3 across = glm::cross(nu::Vec3{0.0f, 1.0f, 0.0f}, arena.den.facing);
+        card(arena.den.mouth + arena.den.facing * range(k, 531, 0.8f, 3.5f) + across * (-3.0f + 3.0f * static_cast<float>(k)) + nu::Vec3{0.0f, 0.3f, 0.0f},
+             range(k, 532, 6.0f, 9.0f), 1.5f, 0.38f, k + 100);
     }
     for (int k = 0; k < 8; ++k) { // over the ink on both sides of the causeway
         const float along = (static_cast<float>(k) + 0.5f) / 8.0f;

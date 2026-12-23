@@ -1,7 +1,7 @@
 """Builds the Arena I model kit (assets/models/env/arena_<group>.glb).
 
     python assets/source/env/textures.py            # first: the wall is displaced by its texture
-    blender -b --factory-startup -P assets/source/env/kit.py -- columns arches ruins iron urns husk tally wall windows piers gate
+    blender -b --factory-startup -P assets/source/env/kit.py -- columns arches ruins iron urns husk tally wall windows piers gate den
 
 Sizes follow the scale contract in docs/LEVELS.md and the colliders in game/src/prop_shapes.cpp.
 """
@@ -13,6 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import numpy as np
 from kit_lib import *
 from kit_breakables import IRON, husk, iron, skull, tally, urns
+from kit_den import den
 
 PI = math.pi
 STONE = (1.0, .99, .96)
@@ -777,7 +778,7 @@ def gate():
     return [p, d, g]
 
 
-GROUPS = dict(columns=columns, arches=arches, ruins=ruins, iron=iron, urns=urns, husk=husk, tally=tally, wall=wall, windows=windows, piers=piers, gate=gate)
+GROUPS = dict(columns=columns, arches=arches, ruins=ruins, iron=iron, urns=urns, husk=husk, tally=tally, wall=wall, windows=windows, piers=piers, gate=gate, den=den)
 
 if __name__ == '__main__':
     for name in sys.argv[sys.argv.index('--') + 1:] or GROUPS:

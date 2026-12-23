@@ -334,6 +334,7 @@ private:
     void updateMeleeAi(Enemy& enemy, float dt);
     void updateLunge(Enemy& enemy, float dt);
     void drawEnemy(nu::RenderScene& scene, size_t index);
+    void drawWardenDen(nu::RenderScene& scene) const;
     /// Ticks run at 60 Hz and frames faster: frames draw everything that moves between the last two
     /// ticks. holdTick() starts a tick (what was current is now the previous state).
     void holdTick();
@@ -729,6 +730,7 @@ private:
     float devSteer_ = 0.0f; ///< -1 / +1: the scripted dash steers as if A / D were held.
     float viewZ_ = 0.0f;         ///< How far along the way out he is this frame.
     std::vector<float> devView_;  ///< `--cam` in play: x, y, z, yaw, pitch.
+    float devWardens_ = -1.0f;    ///< `--wardens`: play time at which the stand-ins come out of the den (< 0: never).
     std::vector<float> devOrbit_; ///< `--orbit`: yaw offset, pitch, distance, height.
     float devVale_ = -1.0f; ///< `--vale`: how much of the vale is left, whatever the game says.
     float devWalkTimer_ = 0.0f; ///< `walk` / `walkturn` items: seconds of scripted walking left.

@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <cmath>
 #include <initializer_list>
+#include <iterator>
 #include <utility>
 
 namespace nine {
@@ -19,8 +20,9 @@ using procgen::hash01;
 using procgen::trs;
 
 constexpr float kPi = 3.14159265f;
-constexpr int kOutlinePoints = 128;
+constexpr int kOutlinePoints = 176;
 constexpr float kBayWidth = 5.8f; ///< The wall kit's bays, 7.54 m, in v1 units.
+constexpr int kWindowBays[] = {1, 3}; ///< Bays (counted from the gate) with barred windows.
 
 [[nodiscard]] float distanceToSegment(nu::Vec2 p, nu::Vec2 a, nu::Vec2 b) {
     const nu::Vec2 ab = b - a;
@@ -99,7 +101,81 @@ void scaleArena(ArenaGreybox& arena, float s) {
     return out;
 }
 
+[[nodiscard]] float smooth(float e0, float e1, float x) {
+    const float t = std::clamp((x - e0) / (e1 - e0), 0.0f, 1.0f);
+    return t * t * (3.0f - 2.0f * t);
+}
+
+/// The Wardens' den: the bluff from the kit, what stops him at its mouth, and the dark inside.
+void buildDen(ArenaGreybox& arena, nu::MeshFactory& meshes, nu::PhysicsWorld& physics, MeshPool& pool, const EnvArt& art) {
+    WardenDen& den = arena.den;
+    den.mouth = {kDenMouth.x, 0.0f, kDenMouth.y};
+    den.facing = {kDenFacing.x, 0.0f, kDenFacing.y};
+    den.yaw = std::atan2(kDenFacing.x, kDenFacing.y);
+    const nu::Quat turn = procgen::yawQuat(den.yaw);
+    const auto at = [&](const nu::Vec3& local) { return den.mouth + turn * local; }; // z: out of the mouth
+    for (size_t k = 0; k < 2; ++k) {
+        const float side = k == 0 ? -1.0f : 1.0f;
+        den.inside[k] = at({side * 1.75f, 0.0f, -6.0f});
+        den.outside[k] = at({side * 2.6f, 0.0f, 5.0f});
+    }
+
+    const nu::Mat4 place = trs(den.mouth, den.yaw, nu::Vec3{1.0f});
+    art.append("den", place, arena.draws);
+    art.append("den_chains", place, den.chains);
+    art.addShotBodies("den", den.mouth, turn, 1.0f, physics);
+    // Somebody was left to starve in the gibbet on the watch beam (it hangs off the kit's chain).
+    const nu::Vec3 gibbet = at({-7.33f, 4.05f, 1.02f});
+    for (const char* piece : {"cage_1", "cage_bones"})
+        art.append(piece, trs(gibbet, den.yaw + 0.35f, nu::Vec3{1.0f}), arena.draws);
+
+    // Nobody gets in: one solid block fills the mouth from jamb to jamb and stands higher than anyone can
+    // climb. It ends in front of the chains, so the camera never sits among them. Shots fly on into the dark.
+    const uint64_t shut = surfaceUserData(Surface::Stone, BodyUse::Movement);
+    physics.setUserData(physics.addBox({kDenFrontHalf, 6.0f, 3.5f}, at({0.0f, 6.0f, -2.9f}), turn, true), shut);
+    // The dark swallows them, as ink does: no scorch glows in there to show how deep it is.
+    physics.setUserData(physics.addBox({5.0f, 4.0f, 0.2f}, at({0.0f, 4.0f, -5.4f}), turn, true), surfaceUserData(Surface::Ink, BodyUse::Shots));
+
+    // The dark itself. The kit's throat is painted black further in; these sheets thicken on the way there, so
+    // that neither fire nor Scoriath's own glow reaches anything, and whoever walks out comes out of nothing.
+    MeshBuilder sheet;
+    sheet.quad({-5.0f, -0.1f, 0.0f}, {5.0f, -0.1f, 0.0f}, {5.0f, 8.0f, 0.0f}, {-5.0f, 8.0f, 0.0f}, nu::Vec3{1.0f});
+    const nu::GpuMesh* const mesh = pool.add(meshes, sheet);
+    constexpr std::array<nu::Vec2, 6> kSheets{{{-1.5f, 0.30f}, {-2.1f, 0.42f}, {-2.7f, 0.55f}, {-3.3f, 0.7f}, {-3.9f, 0.85f}, {-4.5f, 1.0f}}}; // z, alpha
+    for (const nu::Vec2& s : kSheets) {
+        nu::DrawItem d;
+        d.mesh = mesh;
+        d.transform = trs(at({0.0f, 0.0f, s.x}), den.yaw, nu::Vec3{1.0f});
+        d.material.baseColor = {0.0f, 0.0f, 0.0f, s.y};
+        d.material.roughness = 1.0f;
+        d.material.metallic = 0.0f;
+        d.castShadow = false;
+        d.blend = s.y < 1.0f ? nu::BlendMode::Alpha : nu::BlendMode::Opaque;
+        arena.draws.push_back(d);
+    }
+}
+
 } // namespace
+
+float islandReach(nu::Vec2 dir) {
+    return std::pow(std::pow(std::abs(dir.x) / kIslandRadiusX, kIslandPower) + std::pow(std::abs(dir.y) / kIslandRadiusZ, kIslandPower),
+                    -1.0f / kIslandPower);
+}
+
+float islandHalfWidth(float z, float centerZ) {
+    const float rel = std::min(1.0f, std::abs(z - centerZ) / kIslandRadiusZ);
+    return kIslandRadiusX * std::pow(1.0f - std::pow(rel, kIslandPower), 1.0f / kIslandPower);
+}
+
+nu::Vec2 toDen(nu::Vec2 p) {
+    const nu::Vec2 d = p - kDenMouth;
+    return {d.x * kDenFacing.y - d.y * kDenFacing.x, glm::dot(d, kDenFacing)};
+}
+
+bool inDen(nu::Vec2 p, float margin) {
+    const nu::Vec2 q = toDen(p);
+    return std::abs(q.x) < kDenFrontHalf + 4.0f + margin && q.y < 0.5f + margin && q.y > -kDenDepth - margin;
+}
 
 void IslandShape::bounds(nu::Vec2& outMin, nu::Vec2& outMax) const {
     outMin = nu::Vec2{1.0e9f};
@@ -177,15 +253,23 @@ ArenaGreybox buildArenaOneGreybox(nu::MeshFactory& meshes, nu::PhysicsWorld& phy
     IslandShape& island = arena.island;
     const float wallZ = island.wallZ;
 
-    // ---- Outline: noisy ellipse, north side cut flat by the wall -------------------------------
+    // ---- Outline: noisy, north side cut flat by the wall, a straight front for the den ----------
     island.outline.reserve(kOutlinePoints);
     for (int i = 0; i < kOutlinePoints; ++i) {
         const float a = static_cast<float>(i) / static_cast<float>(kOutlinePoints) * 2.0f * kPi;
         const float r = 1.0f + 0.05f * std::sin(3.0f * a + 0.7f) + 0.035f * std::sin(7.0f * a + 2.1f) +
                         0.04f * (hash01(i, 11) - 0.5f);
-        const float x = island.center.x + std::cos(a) * kIslandRadiusX * r;
-        const float z = std::max(wallZ, island.center.y + std::sin(a) * kIslandRadiusZ * r);
-        island.outline.emplace_back(x, z);
+        const nu::Vec2 dir{std::cos(a), std::sin(a)};
+        float reach = islandReach(dir) * r;
+        const float out = -glm::dot(dir, kDenFacing);
+        if (out > 0.5f) { // along the den's front the edge is the line of its mouth
+            const nu::Vec2 mouth = kDenMouth / kArenaScaleV2;
+            const float line = glm::dot(mouth - island.center, -kDenFacing) / out;
+            const float across = std::abs(toDen((island.center + dir * line) * kArenaScaleV2).x);
+            reach = glm::mix(line, reach, smooth(kDenFrontHalf, kDenFrontHalf + 8.0f, across));
+        }
+        const nu::Vec2 p = island.center + dir * reach;
+        island.outline.emplace_back(p.x, std::max(wallZ, p.y));
     }
 
     // ---- Edge: invisible fence (the boulders along it are buildEdgeRocks) ----------------------
@@ -214,9 +298,7 @@ ArenaGreybox buildArenaOneGreybox(nu::MeshFactory& meshes, nu::PhysicsWorld& phy
 
     // ---- Wall toward Sun-Glint Vale: colliders (the kit's bays are placed below) ---------------
     const float wallFace = wallZ - kGateSetback; // wall centre line
-    // Where the wall meets the island's edge (the ellipse at the wall line).
-    const float wallRel = (wallZ - island.center.y) / kIslandRadiusZ;
-    const float islandHalfSpan = kIslandRadiusX * std::sqrt(std::max(0.0f, 1.0f - wallRel * wallRel));
+    const float islandHalfSpan = islandHalfWidth(wallZ, island.center.y); // where the wall meets the island's edge
     const float wallHalf = (islandHalfSpan + 3.0f - 2.2f) * 0.5f; // from the gate posts past the island edge
     phys.use = BodyUse::Movement; // shots hit the stone as it is drawn, and fly out through a breach
     for (const float side : {-1.0f, 1.0f}) {
@@ -225,7 +307,9 @@ ArenaGreybox buildArenaOneGreybox(nu::MeshFactory& meshes, nu::PhysicsWorld& phy
             phys.addBox({0.55f, 3.75f, 0.55f}, {side * (kBayWidth * (0.75f + static_cast<float>(k))), 3.75f, wallFace + 0.45f}, true);
         }
         phys.addBox({0.5f, 3.6f, 0.5f}, {side * 2.7f, 3.6f, wallFace + 0.2f}, true); // gate jambs
-        arena.valeLights.push_back({{side * 1.25f * kBayWidth, 4.0f, wallZ + 1.3f}, 7.5f, {0.94f, 1.0f, 0.86f}, 2.2f});
+        for (const int k : kWindowBays) {
+            arena.valeLights.push_back({{side * (0.25f + static_cast<float>(k)) * kBayWidth, 4.0f, wallZ + 1.3f}, 7.5f, {0.94f, 1.0f, 0.86f}, 2.2f});
+        }
     }
     phys.use = BodyUse::All;
     arena.gateHalfExtents = {2.25f, 2.6f, 0.3f};
@@ -375,25 +459,30 @@ ArenaGreybox buildArenaOneGreybox(nu::MeshFactory& meshes, nu::PhysicsWorld& phy
     for (const float side : {-1.0f, 1.0f}) {
         const int left = side < 0.0f ? 1 : 0;
         for (int k = 0; k < 12; ++k) { // on past the island, until the mist takes it
-            const bool close = k < 5;
+            const bool close = k < 6; // he can walk up to these
             static constexpr const char* kPiers[] = {"pilaster_0", "pilaster_1", "pilaster_2"};
             place(close ? kPiers[(k * 2 + left) % 3] : "pier_far", side * (0.75f + static_cast<float>(k)) * bay, 0.0f, close);
             if (k == 0) {
                 continue; // the gate's own bay
             }
-            const char* const piece = k == 1 ? (left != 0 ? "window_0" : "window_1")
+            const bool windows = std::find(std::begin(kWindowBays), std::end(kWindowBays), k) != std::end(kWindowBays);
+            const char* const piece = windows ? ((left != 0) == (k == 1) ? "window_0" : "window_1")
                                       : close ? ((k + left) % 2 == 0 ? "bay_0" : "bay_1")
                                              : ((k + left) % 2 == 0 ? "bay_far_0" : "bay_far_1");
             place(piece, side * (0.25f + static_cast<float>(k)) * bay, 0.0f, close);
         }
         // Windows with bars: Sun-Glint Vale lies behind them (vale.hpp).
-        for (const float half : {-1.32f, 1.32f}) {
-            const nu::Vec3 at{side * 1.25f * bay + half, 4.6f, faceZ};
-            arena.windows.push_back(at + nu::Vec3{0.0f, 0.0f, 0.2f});
-            // The bars are too close for a fireball.
-            physics.setUserData(physics.addBox({0.6f, 0.95f, 0.05f}, at, true), surfaceUserData(Surface::Iron, BodyUse::Shots));
+        for (const int k : kWindowBays) {
+            for (const float half : {-1.32f, 1.32f}) {
+                const nu::Vec3 at{side * (0.25f + static_cast<float>(k)) * bay + half, 4.6f, faceZ};
+                arena.windows.push_back(at + nu::Vec3{0.0f, 0.0f, 0.2f});
+                // The bars are too close for a fireball.
+                physics.setUserData(physics.addBox({0.6f, 0.95f, 0.05f}, at, true), surfaceUserData(Surface::Iron, BodyUse::Shots));
+            }
         }
     }
+    buildDen(arena, meshes, physics, pool, art);
+
     const nu::Mat4 gateAt = glm::translate(nu::Mat4{1.0f}, arena.gateCenter);
     art.append("gate_leaf", gateAt, arena.gate);
     art.append("gate_runes", gateAt, arena.gateRunes, {4.0f, 1.1f, 0.2f, 1.0f}, false);

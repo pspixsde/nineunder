@@ -36,8 +36,10 @@ float GameApp::emberScale() const {
 PlayerAnimInput GameApp::playerAnimInput() {
     PlayerAnimInput in;
     in.position = character().position();
-    // In the intro he lies facing the gate however the camera drifts.
-    in.aimForward = screen_ == AppScreen::Intro ? nu::Vec3{0.0f, 0.0f, -1.0f} : playerFlatForward();
+    // In the intro he lies facing the gate however the camera drifts; past it he looks where the path goes.
+    const bool ahead = screen_ == AppScreen::Intro || (screen_ == AppScreen::Cutscene && cutscene_.kind == CutsceneKind::Vale);
+    in.aimForward = ahead ? nu::Vec3{0.0f, 0.0f, -1.0f} : playerFlatForward();
+    in.walking = ahead && screen_ == AppScreen::Cutscene;
     if (!player_.windups.empty()) {
         in.aimForward = player_.windups.front().dir;
     }

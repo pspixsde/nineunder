@@ -76,6 +76,9 @@ struct HudModel {
     const char* banner = nullptr; // big centre title (nullptr = none)
     const char* bannerSub = nullptr;
     float bannerAlpha = 0.0f;
+    float bannerY = 0.28f; ///< Of the screen's height.
+    bool bannerScene = false; ///< In a cutscene: larger and clearer.
+    float bannerShade = 0.42f; ///< The dark behind it. 0: against the open sky, where only the letters are outlined.
     float fireSpread = 0.0f; // 0..1, recent-shot crosshair bloom
     float hitMarker = 0.0f;  // 0..1, recent confirmed hit
     float damageFlash = 0.0f; // 0..1
@@ -91,13 +94,14 @@ public:
     void draw(const HudModel& model, float scale);
     /// Snap animated values (e.g. the HP damage chip) to the model, e.g. on retry.
     void reset() { initialized_ = false; }
+    /// The banner alone (cutscenes).
+    void drawBanner(ImDrawList* dl, const HudModel& m, float s);
 
 private:
     void drawVitals(ImDrawList* dl, const HudModel& m, float s);
     void drawAbilities(ImDrawList* dl, const HudModel& m, float s);
     void drawCurrencies(ImDrawList* dl, const HudModel& m, float s);
     void drawObjective(ImDrawList* dl, const HudModel& m, float s);
-    void drawBanner(ImDrawList* dl, const HudModel& m, float s);
     void drawLevelToast(ImDrawList* dl, const HudModel& m, float s);
     void drawCrosshair(ImDrawList* dl, const HudModel& m, float s);
     void drawEnemies(ImDrawList* dl, const HudModel& m, float s);

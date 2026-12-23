@@ -129,7 +129,8 @@ float4 valeFragmentMain(VsOut i) : SV_Target
     grass *= 1.0 + 0.24 * gust; // a gust turns their pale sides up
 
     // Only his own shadow falls on it: those of what really stands here would give it away.
-    float cast = lerp(shadowFactor(i.worldPos, float3(0.0, 1.0, 0.0)), 1.0, smoothstep(7.0, 11.0, distance(p, uFrame.veilFeet.xz)));
+    float reach = uFrame.veil.x < 0.85 ? 1.6 : 7.0; // the ruins cast theirs from here on (kValeShadowsGone)
+    float cast = lerp(shadowFactor(i.worldPos, float3(0.0, 1.0, 0.0)), 1.0, smoothstep(reach, reach * 1.5, distance(p, uFrame.veilFeet.xz)));
     float shadow = cast * shade;
     float sun = saturate((dot(N, L) + 0.35) / 1.35);
     float facing = pow(saturate(dot(-V, L)), 3.0);

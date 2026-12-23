@@ -547,7 +547,7 @@ void GameApp::runDevAbilityPlan(float dt) {
         devSteer_ = 0.0f;
     }
     // Scripted walking (checks the heavy-body lean, turns and footfalls without a hand on the keys).
-    if (devWalkTimer_ > 0.0f && !dashActive()) {
+    if (devWalkTimer_ > 0.0f && !dashActive() && screen_ == AppScreen::Playing) {
         const float before = devWalkTimer_;
         devWalkTimer_ -= dt;
         if (devWalkLog_ && std::floor(before * 2.0f) != std::floor(devWalkTimer_ * 2.0f)) {
@@ -590,6 +590,8 @@ void GameApp::runDevAbilityPlan(float dt) {
             }
         } else if (it->ability.starts_with("vale")) { // vale0.6: so much of it is left from here on
             devVale_ = std::strtof(it->ability.c_str() + 4, nullptr);
+        } else if (it->ability == "skip") { // a cutscene
+            skipCutscene();
         } else if (it->ability == "die") {
             it = devAbilityPlan_.erase(it);
             killPlayer();

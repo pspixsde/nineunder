@@ -1,5 +1,5 @@
 """Measures every clip on the real body: does the rock stretch, do feet slide, does anything pop,
-do wrists and claws work? Prints a table; exits 1 when a limit is broken."""
+do wrists and claws work? Prints a table; exits 1 when a limit is broken. `check.py walk run_fwd`: only those."""
 import sys
 
 import numpy as np
@@ -52,6 +52,8 @@ def elbow(ch, n, X):
 
 print(f"{'clip':10s} {'stretch':>13s} {'floor':>7s} {'pop deg/f':>18s} {'wrist':>6s} {'claws':>6s} {'seam':>5s} {'slide':>6s} {'elbow':>5s}")
 for name, make in clips.CLIPS.items():
+    if sys.argv[1:] and name not in sys.argv[1:]:
+        continue
     ch, n = make()
     q, t, R, X = solver.solve(ch, n)
     lo, hi, floor = 9, 0, 9
@@ -70,6 +72,7 @@ for name, make in clips.CLIPS.items():
     seam = angle(R[0], R[-1]).max() if name in clips.LOOPS else np.nan
     slide = np.nan
     spec = {"run_fwd": (clips.RUN_SPEED, {k: v[:2] for k, v in clips.RUN_FEET.items()}, clips.RUN_DUR),
+            "walk": (clips.WALK_SPEED, clips.WALK_FEET, clips.WALK_DUR),
             "run_back": (-clips.BACK_SPEED, clips.BACK_FEET, (n - 1) / clips.FPS)}.get(name)
     if spec:
         slide = 0

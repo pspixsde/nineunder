@@ -2,6 +2,7 @@
 add_library(NineUnderLogic STATIC
     src/breakables.cpp
     src/cloth_sim.cpp
+    src/cutscene.cpp
     src/enemy_clips.cpp
     src/finisher.cpp
     src/input_actions.cpp
@@ -26,6 +27,7 @@ add_executable(NineUnder
     src/game_abilities.cpp
     src/game_breakables.cpp
     src/game_combat.cpp
+    src/game_cutscene.cpp
     src/game_editor.cpp
     src/game_enemies.cpp
     src/game_enemy_ai.cpp

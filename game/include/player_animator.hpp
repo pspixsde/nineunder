@@ -22,6 +22,7 @@ struct PlayerAnimInput {
     nu::Vec3 aimForward{0.0f, 0.0f, 1.0f}; ///< Flat, normalised: the model turns to face it.
     bool dashing = false;                  ///< He faces dashDir instead of the aim (the finisher too).
     nu::Vec3 dashDir{0.0f};
+    bool walking = false;                  ///< He walks instead of running (the vale's cutscene).
 };
 
 /// Scoriath's skinned model (models/character/chr_scoriath.glb, built by
@@ -97,6 +98,8 @@ private:
     };
 
     const nu::AnimationClip* clip(const char* name) const;
+    /// The slow walk: the model's own, or the one in <model>_walk.glb.
+    void loadWalk(const std::filesystem::path& path);
     void startLayer(ActionLayer& layer, PlayerAction action, const nu::AnimationClip* clip, float speed,
                     float startTime, bool hold, float strength);
     static void updateLayer(ActionLayer& layer, float dt);
@@ -120,6 +123,9 @@ private:
     const nu::AnimationClip* idle_ = nullptr;
     const nu::AnimationClip* runFwd_ = nullptr;
     const nu::AnimationClip* runBack_ = nullptr;
+    std::optional<nu::AnimationClip> walk_;
+    float walkBlend_ = 0.0f; ///< Of the run, how much is walk instead.
+    float walkPhase_ = 0.0f;
     const nu::AnimationClip* stop_ = nullptr;
     std::array<const nu::AnimationClip*, 2> turn_{}; ///< to his left, to his right
     std::vector<float> upperMask_; ///< 1 upper body, 0 legs/hips (per joint).

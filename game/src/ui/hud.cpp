@@ -422,17 +422,19 @@ void Hud::drawBanner(ImDrawList* dl, const HudModel& m, float s) {
     }
     const ImGuiViewport* vp = ImGui::GetMainViewport();
     const float cx = vp->WorkPos.x + vp->WorkSize.x * 0.5f;
-    const float y = vp->WorkPos.y + vp->WorkSize.y * 0.28f;
+    const float y = vp->WorkPos.y + vp->WorkSize.y * m.bannerY;
     const float a = std::clamp(m.bannerAlpha, 0.0f, 1.0f);
 
-    softShade(dl, ImVec2{cx, y + 34.0f * s}, ImVec2{420.0f * s, 120.0f * s}, withAlpha(col::kVoid, 0.42f * a));
-    const float size = 44.0f * s;
+    softShade(dl, ImVec2{cx, y + 34.0f * s}, ImVec2{(m.bannerScene ? 560.0f : 420.0f) * s, (m.bannerScene ? 130.0f : 120.0f) * s},
+              withAlpha(col::kVoid, m.bannerShade * a));
+    const float size = (m.bannerScene ? 52.0f : 44.0f) * s;
     const ImVec2 ts = textSize(fonts().title, size, m.banner);
     glowText(dl, fonts().title, size, ImVec2{cx - ts.x * 0.5f, y}, withAlpha(col::kBone, a),
-             withAlpha(col::kEmberDeep, 0.5f * a), 6.0f * s, m.banner);
+             m.bannerShade > 0.0f ? withAlpha(col::kEmberDeep, 0.5f * a) : IM_COL32(16, 44, 70, static_cast<int>(255.0f * a)), 6.0f * s, m.banner);
     ornamentRule(dl, ImVec2{cx, y + ts.y + 12.0f * s}, 360.0f * s, withAlpha(col::kBronze, 0.9f * a), s);
     if (m.bannerSub != nullptr && m.bannerSub[0] != '\0') {
-        textCentered(dl, fonts().heading, 19.0f * s, cx, y + ts.y + 26.0f * s, withAlpha(col::kBoneDim, a),
+        textCentered(dl, fonts().heading, (m.bannerScene ? 24.0f : 19.0f) * s, cx, y + ts.y + 26.0f * s,
+                     withAlpha(m.bannerScene ? col::kBone : col::kBoneDim, a),
                      m.bannerSub, 1.5f);
     }
 }

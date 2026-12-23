@@ -17,7 +17,7 @@ namespace nine {
 struct ArenaGreybox;
 
 /// Shadows of what really stands there are cast once less of the vale than this is left (at a cut of the camera).
-inline constexpr float kValeShadowsGone = 0.55f;
+inline constexpr float kValeShadowsGone = 0.85f;
 
 /// Height of the grass at a point (world metres). Flat where he walks: his feet stay on the causeway's collider.
 [[nodiscard]] float valeHeight(float x, float z);

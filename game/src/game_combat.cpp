@@ -290,6 +290,18 @@ void GameApp::updateProjectiles(float dt) {
         }
         const nu::Vec3 dir = step / len;
 
+        // Out in the vale there is only grass: what really stands there must not stop a shot.
+        if (valeLeft() >= 1.0f && from.z < arena_.gateCenter.z - 1.0f) {
+            const float ground = valeHeight(proj.position.x, proj.position.z);
+            if (proj.position.y <= ground) {
+                proj.position.y = ground;
+                abilityFx_.extendWake(proj.wake, proj.position);
+                abilityFx_.burst(proj.position, kUp, shotPower(proj), false, ground);
+                proj.lifetime = 0.0f;
+            }
+            continue;
+        }
+
         // Sweep this tick's path: the nearest of the world (walls, columns, terrain, props, the
         // ground), Inkin past the shore, and the bodies the shot can hit (PLAYTEST #5a).
         float worldT = std::numeric_limits<float>::infinity();

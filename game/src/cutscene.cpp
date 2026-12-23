@@ -1,0 +1,101 @@
+#include "cutscene.hpp"
+
+#include <algorithm>
+#include <cmath>
+
+namespace nine {
+namespace {
+
+/// 0 at `from`, 1 at `to`, eased at both ends.
+float ramp(float from, float to, float t) {
+    const float x = std::clamp((t - from) / (to - from), 0.0f, 1.0f);
+    return x * x * x * (x * (x * 6.0f - 15.0f) + 10.0f);
+}
+
+/// 1 around a cut at `at`: into black before it, out of it after.
+float blackAround(float at, float t) {
+    return t < at ? std::clamp(1.0f - (at - t) / kSceneFade, 0.0f, 1.0f) : std::clamp(1.0f - (t - at) / (kSceneFade * 1.4f), 0.0f, 1.0f);
+}
+
+constexpr float kStopFrom = 14.0f; // he slows ...
+constexpr float kStopAt = 15.8f;   // ... and stands
+
+} // namespace
+
+ShotPose lookFrom(const nu::Vec3& eye, const nu::Vec3& target, float fov) {
+    const nu::Vec3 dir = glm::normalize(target - eye);
+    return {eye, glm::degrees(std::atan2(dir.z, dir.x)), glm::degrees(std::asin(std::clamp(dir.y, -1.0f, 1.0f))), fov};
+}
+
+ShotPose mixPose(const ShotPose& a, const ShotPose& b, float t) {
+    ShotPose out;
+    out.eye = glm::mix(a.eye, b.eye, t);
+    out.yaw = a.yaw + std::remainder(b.yaw - a.yaw, 360.0f) * t;
+    out.pitch = glm::mix(a.pitch, b.pitch, t);
+    out.fov = glm::mix(a.fov, b.fov, t);
+    return out;
+}
+
+float gateSceneLength(float gateOpenSeconds) {
+    return kGateMoves + gateOpenSeconds + 1.3f;
+}
+
+CutsceneFrame gateSceneFrame(float t, const nu::Vec3& gate, float gateOpenSeconds) {
+    const float end = gateSceneLength(gateOpenSeconds);
+    CutsceneFrame f;
+    f.own = t < kSceneFade ? 1.0f : 0.0f;
+    f.bars = f.own > 0.0f ? 0.0f : 1.0f;
+    f.black = std::max(blackAround(kSceneFade, t), std::clamp(1.0f - (end - t) / kSceneFade, 0.0f, 1.0f));
+    f.titleY = 0.75f; // the line under it lies on the dark ground before the gate
+    f.title = ramp(0.9f, 1.5f, t);
+    const float s = std::clamp((t - kSceneFade) / (end - kSceneFade), 0.0f, 1.0f); // a slow, even push in
+    f.pose = lookFrom(gate + glm::mix(nu::Vec3{-2.6f, 1.25f, 14.5f}, nu::Vec3{-1.5f, 1.75f, 11.0f}, s), gate + nu::Vec3{0.25f, 3.3f, 0.0f}, 48.0f);
+    return f;
+}
+
+float valeWalkSpeed(float t, float cameAt) {
+    return glm::mix(cameAt, kValeWalkSpeed, ramp(0.0f, 0.7f, t)) * (1.0f - ramp(kStopFrom, kStopAt, t));
+}
+
+float valeWalkLength() {
+    return kValeWalkSpeed * (kStopFrom + kStopAt) * 0.5f; // the ramp is symmetric
+}
+
+float valeSceneLeft(float t) {
+    if (t < kValeTruthCut) {
+        return 1.0f - 0.14f * ramp(kValeFrontCut + 0.8f, kValeTruthCut + 0.8f, t); // the colour goes out of the grass
+    }
+    const float x = std::clamp((t - kValeTruthCut) / 6.6f, 0.0f, 1.0f);
+    return 0.84f * (1.0f - x * (0.75f + 0.25f * x));
+}
+
+CutsceneFrame valeSceneFrame(float t, const nu::Vec3& feet, const nu::Vec3& frontFeet, bool swing) {
+    CutsceneFrame f;
+    const nu::Vec3 him{feet.x * 0.6f, 0.0f, feet.z};
+    f.bars = ramp(0.0f, 0.9f, t) * (1.0f - ramp(kValeLength - 1.3f, kValeLength - 0.1f, t));
+    if (t < kValeFrontCut) { // behind him, through the gate and out
+        const float s = ramp(0.0f, kValeFrontCut + 1.5f, t);
+        const nu::Vec3 eye = him + glm::mix(nu::Vec3{0.0f, 1.9f, 5.4f}, nu::Vec3{0.9f, 1.7f, 7.4f}, s);
+        f.pose = lookFrom(eye, him + nu::Vec3{0.0f, 2.35f, -9.0f}, 52.0f);
+        f.titleY = 0.17f; // in the open sky
+        f.title = std::min(ramp(1.8f, 2.8f, t), 1.0f - ramp(kValeFrontCut - 1.1f, kValeFrontCut - 0.2f, t));
+        if (swing) {
+            f.own = 1.0f - ramp(0.0f, 1.5f, t);
+        } else {
+            f.own = t < kSceneFade ? 1.0f : 0.0f;
+            f.black = blackAround(kSceneFade, t);
+        }
+    } else if (t < kValeTruthCut) { // he comes toward us; the first of it goes behind his back
+        const float s = (t - kValeFrontCut) / (kValeTruthCut - kValeFrontCut);
+        const nu::Vec3 eye = frontFeet + glm::mix(nu::Vec3{2.3f, 0.75f, -10.2f}, nu::Vec3{1.8f, 0.95f, -9.6f}, s);
+        f.pose = lookFrom(eye, glm::mix(feet, frontFeet, 0.35f) + nu::Vec3{0.0f, 1.65f, 0.0f}, 44.0f);
+    } else { // wide, from behind: the path was there all along, and where it goes
+        const float s = ramp(kValeTruthCut - 2.0f, kValeLength, t);
+        const nu::Vec3 eye = him + glm::mix(nu::Vec3{-1.2f, 2.4f, 9.0f}, nu::Vec3{-0.4f, 2.9f, 7.6f}, s);
+        f.pose = lookFrom(eye, him + glm::mix(nu::Vec3{0.0f, 2.4f, -8.0f}, nu::Vec3{0.0f, 3.2f, -12.0f}, s), 54.0f);
+        f.own = ramp(kValeLength - 1.8f, kValeLength, t);
+    }
+    return f;
+}
+
+} // namespace nine

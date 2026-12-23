@@ -71,6 +71,8 @@ enum class Loop : std::uint8_t {
     Brazier,
     InkPool,
     InkFall,
+    Vale,     ///< Sun-Glint Vale: wind in the grass, birds (the cutscenes at the gate)
+    ValeFade, ///< it goes; a loop only so that a skipped scene can stop it
     UltBurn,
     MenuMusic,
     ArenaMusic,
@@ -89,6 +91,9 @@ public:
     void playAt(Sfx sfx, const nu::Vec3& position, float volumeScale = 1.0f);
     /// Starts a loop; 0 if the loop has no file. `position` makes it spatial.
     nu::SoundHandle startLoop(Loop loop, float fadeInSeconds, const nu::Vec3* position = nullptr);
+
+    /// `scale` of the loop's own volume.
+    void setLoopVolume(Loop loop, nu::SoundHandle handle, float scale);
 
     [[nodiscard]] bool has(Sfx sfx) const;
     [[nodiscard]] bool has(Loop loop) const;

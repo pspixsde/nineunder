@@ -196,5 +196,6 @@ float3 valeThroughMist(float3 color, float3 rd)
         return color;
     }
     float3 wall = ro + rd * ((uFrame.veil.y - ro.z) / rd.z);
-    return lerp(color, uFrame.fogColor.rgb, fogFactor(wall) * 0.75);
+    color = lerp(dot(color, float3(0.2126, 0.7152, 0.0722)), color, 1.22); // the arena's grey grade must not dull it
+    return lerp(color, uFrame.fogColor.rgb, fogFactor(wall) * 0.35);
 }

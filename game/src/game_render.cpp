@@ -578,7 +578,7 @@ void GameApp::applySceneMood(nu::RenderScene& scene) const {
     scene.post.bloomIntensity += 0.45f * blast_ * blast_;
 
     // The nearer he comes to the ink fall, the more it takes: light, colour, the edges of his sight.
-    if (screen_ == AppScreen::Playing || screen_ == AppScreen::Paused) {
+    if (screen_ == AppScreen::Playing || screen_ == AppScreen::Paused || screen_ == AppScreen::Cutscene) {
         const float from = arena_.island.wallZ - 12.0f;
         const float t = std::clamp((from - viewZ_) / (from - arenaMap_.nextLevelPoint.z), 0.0f, 1.0f);
         const float dread = t * t * (3.0f - 2.0f * t);
@@ -854,7 +854,8 @@ void GameApp::onRender(float alpha) {
     appendSky(envArt_, camera().position(), scene.draws);
 
     if (screen_ == AppScreen::Playing || screen_ == AppScreen::Paused || screen_ == AppScreen::Death ||
-        screen_ == AppScreen::Intro || (screen_ == AppScreen::Settings && settingsReturn_ == AppScreen::Paused)) {
+        screen_ == AppScreen::Intro || (screen_ == AppScreen::Cutscene && !cutsceneHidesHim_) ||
+        (screen_ == AppScreen::Settings && settingsReturn_ == AppScreen::Paused)) {
         drawPlayer(scene);
         if (fury_ > 0.0f) { // he lights up the place
             const float flicker = 0.85f + 0.15f * std::sin(scene.time * 13.0f) * std::sin(scene.time * 7.3f + 1.0f);
@@ -880,6 +881,10 @@ void GameApp::onRender(float alpha) {
         break;
     case AppScreen::Playing:
         drawGameplayHud();
+        break;
+    case AppScreen::Cutscene:
+        drawGameplayHud();
+        drawCutsceneOverlay();
         break;
     case AppScreen::Paused:
         drawGameplayHud();

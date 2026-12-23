@@ -337,13 +337,14 @@ void GameApp::drawSkillTreePanel() {
     struct Chip {
         const char* label;
         int value;
-        ImU32 gem;
+        ui::Art art;
+        float half;
         float x;
     };
-    const Chip chips[2] = {{"NOX", run_.nox, ui::col::kInk, -120.0f}, {"PURE NOX", run_.pureNox, ui::col::kGold, 50.0f}};
+    const Chip chips[2] = {{"NOX", run_.nox, ui::Art::Nox, 13.0f, -120.0f}, {"PURE NOX", run_.pureNox, ui::Art::PureNox, 15.0f, 50.0f}};
     for (const Chip& chip : chips) {
         const ImVec2 at{cx + chip.x * s, vpMin.y + 96.0f * s};
-        ui::diamond(dl, ImVec2{at.x, at.y + 10.0f * s}, 6.0f * s, chip.gem);
+        hud_.image(dl, chip.art, ImVec2{at.x - 5.0f * s, at.y + 11.0f * s}, ImVec2{chip.half * s, chip.half * s});
         char v[16];
         std::snprintf(v, sizeof(v), "%d", chip.value);
         ui::text(dl, ui::fonts().bold, 19.0f * s, ImVec2{at.x + 12.0f * s, at.y}, ui::col::kBone, v);

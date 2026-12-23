@@ -368,8 +368,8 @@ private:
     void pyroclasmBlast(const nu::Vec3& center, const Enemy* skip);
     /// Cinder Rush: hits enemies the dash is passing through (once each per dash).
     void updateCinderRush();
-    void loadAbilityIcons();
-    void destroyAbilityIcons();
+    void loadUiArt();
+    void destroyUiArt();
     void applySettings();
     /// Pushes settings_.controls to the engine (move keys) and rebuilds the HUD key labels.
     void applyControls();
@@ -652,7 +652,7 @@ private:
     float stepDistance_ = 0.0f;
     float hurtSoundCooldown_ = 0.0f;
 
-    std::array<UiIcon, 4> abilityIcons_{};
+    std::array<UiIcon, ui::kArtCount> uiArt_{};
     std::array<std::string, kActionCount> actionKeyLabels_{}; ///< Upper-case HUD badges, from the bindings.
     int capturingAction_ = -1;  ///< Settings → Controls: action waiting for a new key, or -1.
     bool captureArmed_ = false; ///< False until the click that started the capture is released.

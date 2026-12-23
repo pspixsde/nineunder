@@ -140,6 +140,7 @@ runs repeatable, for picture comparisons. Time the `release` preset: `dev` spend
 | `game_cutscene.cpp`, `cutscene.cpp` | The two cutscenes at the gate (`AppScreen::Cutscene`): start, skip, end, his walk, titles; camera, cuts and how the vale goes over time (no GPU code, tested) |
 | `game_skills.cpp` | Skill tree: the constellation view (pan, zoom, tooltips), buying a node, `refreshSkills` (effective tuning) |
 | `game_menus.cpp` | Menus, Settings (incl. rebinding capture), HUD model, menu camera |
+| `ui/hud.cpp` | `Hud`: draws the `HudModel` and keeps its own motion (melting bars, reheating slots, flying Nox, the call to spend it). Knows nothing of the game. When to call is `skillCall` in `skill_tree.cpp` (tested); pictures are `ui::Art`, loaded by `GameApp::loadUiArt` |
 | `game_editor.cpp` | Map editor, terrain previews and navigation refresh after prop edits |
 | `arena_greybox.cpp`, `arena_dressing.cpp` | The island, wall, gate, path, outskirts and Inkin; paving and puddles |
 | `props.cpp`, `prop_shapes.cpp` | Prop draws; their kit pieces, movement colliders and pool rims (no GPU code, tested) |

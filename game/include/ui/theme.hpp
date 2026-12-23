@@ -85,36 +85,23 @@ void inkBlot(ImDrawList* dl, ImVec2 center, float radius, int seed, ImU32 fill, 
 /// Soft-edged blot: several shrinking ink blots stacked, so it fades out instead of ending hard.
 /// `color` alpha is what the centre reaches.
 void softBlot(ImDrawList* dl, ImVec2 center, float radius, int seed, ImU32 color, int layers = 4);
-/// Smooth oval shade behind large text: `color` in the middle, nothing at the edge. (A softBlot this big
-/// shows its corners.)
-void softShade(ImDrawList* dl, ImVec2 center, ImVec2 radii, ImU32 color);
 /// A few branching hairline cracks running in from the edges of min..max (clipped to it).
 void crackLines(ImDrawList* dl, ImVec2 min, ImVec2 max, int seed, int count, ImU32 color, float scale);
 /// Diamond with jittered points.
 void roughDiamond(ImDrawList* dl, ImVec2 center, float radius, int seed, ImU32 color, bool filled = true,
                   float thickness = 1.0f);
 
-/// Irregular convex "stone shard" inside min..max (corners pulled in, some chipped), clockwise.
-void shardPoints(ImVector<ImVec2>& out, ImVec2 min, ImVec2 max, int seed);
 [[nodiscard]] ImVec2 polygonCentroid(const ImVector<ImVec2>& points);
-/// `out` = `in` scaled by `k` about `center`.
-void scalePolygon(const ImVector<ImVec2>& in, ImVec2 center, float k, ImVector<ImVec2>& out);
 /// Keep the part of convex polygon `in` where dot(p - planePoint, planeNormal) >= 0.
 void clipConvex(const ImVector<ImVec2>& in, ImVec2 planePoint, ImVec2 planeNormal, ImVector<ImVec2>& out);
 /// Texture mapped onto a convex polygon; UVs come from the rectangle uvRectMin..uvRectMax.
 void imagePolygon(ImDrawList* dl, ImTextureRef tex, const ImVector<ImVec2>& points, ImVec2 uvRectMin,
                   ImVec2 uvRectMax, ImU32 tint);
-/// Darkening pie sweep clipped to a convex polygon; `pct` = remaining cooldown fraction (1 = full).
-void radialCooldown(ImDrawList* dl, const ImVector<ImVec2>& polygon, ImVec2 center, float pct, ImU32 color);
 
 /// Horizontal rule of fading scratch strokes with uneven ends and a rough diamond in the middle.
 void ornamentRule(ImDrawList* dl, ImVec2 center, float width, ImU32 color, float scale);
 /// Burnt, cracked panel with rough edges, iron corner brackets and nail heads.
 void framedPanel(ImDrawList* dl, ImVec2 min, ImVec2 max, float scale, ImU32 accent = col::kBronze);
-/// Health-style bar: rough trough, torn fill edge, trailing "chip", thorned caps with nail heads.
-/// `drip` in 0..1 animates blood running off the bar after a hit (0 = none).
-void tornBar(ImDrawList* dl, ImVec2 min, ImVec2 max, float pct, float chipPct, ImU32 fillTop, ImU32 fillBottom,
-             ImU32 border, float scale, int seed, float drip = 0.0f);
 /// Screen-edge vignette in `color` with alpha `strength` (0..1) at the edges.
 void vignette(ImDrawList* dl, ImVec2 min, ImVec2 max, ImU32 color, float strength, float bandFraction = 0.28f);
 

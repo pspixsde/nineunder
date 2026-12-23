@@ -208,38 +208,28 @@ ui::HudModel GameApp::buildHudModel() {
     const float duration = std::max(0.001f, player_.reloadDuration);
     m.reloadProgress = player_.reloading ? 1.0f - std::clamp(player_.reloadTimer / duration, 0.0f, 1.0f) : 0.0f;
 
-    const auto icon = [&](size_t i, ui::AbilitySlot& slot) {
-        if (abilityIcons_[i].descriptor) {
-            slot.icon = texRef(abilityIcons_[i].descriptor);
-            slot.hasIcon = true;
-        }
-    };
     ui::AbilitySlot& melee = m.abilities[0];
     melee.key = actionKeyLabels_[static_cast<size_t>(Action::Melee)].c_str();
     melee.cooldown = player_.waveCharges > 0 ? 0.0f : player_.meleeCooldown; // usable while a charge is left
     melee.cooldownMax = tuning_.abilities.lavaWave.cooldown;
     melee.chargesMax = waveMaxCharges();
     melee.charges = player_.waveCharges;
-    icon(0, melee);
     ui::AbilitySlot& dash = m.abilities[1];
     dash.key = actionKeyLabels_[static_cast<size_t>(Action::Dash)].c_str();
     dash.cooldown = player_.dashCooldown;
     dash.cooldownMax = tuning_.abilities.dash.cooldown;
-    icon(1, dash);
     ui::AbilitySlot& barrier = m.abilities[2];
     barrier.key = actionKeyLabels_[static_cast<size_t>(Action::Barrier)].c_str();
     barrier.cooldown = player_.barrierCooldown;
     barrier.cooldownMax = tuning_.abilities.barrier.cooldown;
     barrier.active = barrierActive() ? player_.barrierTimer : 0.0f;
     barrier.activeMax = tuning_.abilities.barrier.duration;
-    icon(2, barrier);
     ui::AbilitySlot& ult = m.abilities[3];
     ult.key = actionKeyLabels_[static_cast<size_t>(Action::Ultimate)].c_str();
     ult.cooldown = player_.ultCooldown;
     ult.cooldownMax = tuning_.abilities.ultimate.cooldown;
     ult.active = player_.ultTimer;
     ult.activeMax = tuning_.abilities.ultimate.duration;
-    icon(3, ult);
 
     m.nox = run_.nox;
     m.pureNox = run_.pureNox;
@@ -254,17 +244,23 @@ ui::HudModel GameApp::buildHudModel() {
     }
     m.skillTreeOpen = skillTreeOpen_;
     m.skillTreeKey = actionKeyLabels_[static_cast<size_t>(Action::SkillTree)].c_str();
-    for (size_t i = 0; i < skillTree_.nodes.size(); ++i) {
-        if (checkSkillUnlock(skillTree_, static_cast<int>(i), run_, tuning_.economy) == SkillUnlock::Ok) {
-            ++m.skillsAffordable;
-            m.majorsAffordable += skillTree_.nodes[i].kind == SkillNodeKind::Major ? 1 : 0;
-        }
+    const SkillCallInfo call = skillCall(skillTree_, run_, tuning_.economy);
+    m.powerCall = call.call == SkillCall::PureReady  ? ui::PowerCall::PureReady
+                  : call.call == SkillCall::PurePath ? ui::PowerCall::PurePath
+                  : call.call == SkillCall::Nox      ? ui::PowerCall::Nox
+                                                     : ui::PowerCall::None;
+    m.skillsInReach = call.inReach;
+    m.lull = screen_ == AppScreen::Playing &&
+             std::none_of(enemies_.begin(), enemies_.end(), [](const Enemy& e) { return e.alive && e.aggroed; });
+    if (const int every = tuning_.economy.pureNoxEveryLevels; every > 0) {
+        m.nextPureLevel = (run_.level / every + 1) * every;
     }
     const float interval = currentFireInterval();
     m.fireSpread = interval > 0.0f ? std::clamp(player_.fireCooldown / interval, 0.0f, 1.0f) : 0.0f;
     m.hitMarker = std::clamp(hitMarker_, 0.0f, 1.0f);
     m.damageFlash = std::clamp(player_.damageFlash / 0.45f, 0.0f, 1.0f);
     m.slowed = screen_ == AppScreen::Playing && playerInInkPool();
+    m.swift = hasSkill(SkillFlag::Momentum) ? std::clamp(player_.dashSpeedTimer / std::max(0.001f, tuning_.abilities.dash.speedBuffDuration), 0.0f, 1.0f) : 0.0f;
     m.fps = fps();
     m.wave = run_.wave + 1;
     m.waveCount = waveCount();

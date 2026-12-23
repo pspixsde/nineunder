@@ -146,6 +146,29 @@ TEST_CASE("skill tree: a node needs a bought neighbour and the right currency") 
     CHECK(nine::checkSkillUnlock(tree, tree.origin, run, e) == nine::SkillUnlock::NotANode);
 }
 
+TEST_CASE("skill tree: the call to spend Nox follows what can be bought") {
+    const nine::SkillTree tree = smallTree();
+    const nine::EconomyTuning e;
+    nine::RunState run = nine::newRunState(100.0f);
+    const auto call = [&] { return nine::skillCall(tree, run, e).call; };
+    CHECK(call() == nine::SkillCall::None);
+    run.nox = 2;
+    CHECK(call() == nine::SkillCall::Nox);
+    CHECK(nine::skillCall(tree, run, e).inReach > 0);
+    run.pureNox = 1; // held, but nothing linked to a major yet
+    CHECK(call() == nine::SkillCall::PurePath);
+    run.nox = 0; // and no way to get there
+    CHECK(call() == nine::SkillCall::None);
+    run.nox = 2;
+    CHECK(nine::unlockSkill(tree, tree.find("a"), run, e) == nine::SkillUnlock::Ok);
+    CHECK(nine::unlockSkill(tree, tree.find("b"), run, e) == nine::SkillUnlock::Ok);
+    CHECK(call() == nine::SkillCall::PureReady);
+    CHECK(nine::unlockSkill(tree, tree.find("m"), run, e) == nine::SkillUnlock::Ok);
+    CHECK(call() == nine::SkillCall::None);
+    run.pureNox = 5; // no major left to spend it on
+    CHECK(call() == nine::SkillCall::None);
+}
+
 TEST_CASE("skill tree: descriptions show live numbers") {
     const nine::SkillTree tree = smallTree();
     nine::Tuning t;

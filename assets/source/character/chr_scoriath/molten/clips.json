@@ -27,7 +27,7 @@
   "barrier": 1.05,
   "reload": 1.5,
   "reload_run": 1.5,
-  "ult": 2.2,
+  "ult": 2.3,
   "hit": 0.45,
   "hit_heavy": 0.95,
   "death": 2.4,

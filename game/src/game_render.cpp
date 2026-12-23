@@ -572,6 +572,11 @@ void GameApp::applySceneMood(nu::RenderScene& scene) const {
     scene.post.lift = {0.004f, 0.006f, 0.009f}; // cold shadows
     scene.post.gain = {1.0f, 1.0f, 1.02f};
 
+    // The ultimate: the light goes out of everything while he gathers it, and comes back all at once.
+    const float gathered = std::clamp(-widen_ / 7.0f, 0.0f, 1.0f);
+    scene.post.exposure *= (1.0f - 0.35f * gathered) * (1.0f + 0.45f * blast_ * blast_);
+    scene.post.bloomIntensity += 0.45f * blast_ * blast_;
+
     // The nearer he comes to the ink fall, the more it takes: light, colour, the edges of his sight.
     if (screen_ == AppScreen::Playing || screen_ == AppScreen::Paused) {
         const float from = arena_.island.wallZ - 12.0f;
@@ -799,9 +804,10 @@ void GameApp::onRender(float alpha) {
     if (screen_ == AppScreen::Playing || screen_ == AppScreen::Paused || screen_ == AppScreen::Death ||
         screen_ == AppScreen::Intro || (screen_ == AppScreen::Settings && settingsReturn_ == AppScreen::Paused)) {
         drawPlayer(scene);
-        if (ultActive()) {
-            scene.pointLights.push_back({playerRenderPosition() + nu::Vec3{0.0f, 1.0f, 0.0f}, 8.0f,
-                                         {1.0f, 0.45f, 0.12f}, 6.0f});
+        if (fury_ > 0.0f) { // he lights up the place
+            const float flicker = 0.85f + 0.15f * std::sin(scene.time * 13.0f) * std::sin(scene.time * 7.3f + 1.0f);
+            scene.pointLights.push_back({playerRenderPosition() + nu::Vec3{0.0f, 1.0f, 0.0f}, 11.0f,
+                                         {1.0f, 0.42f, 0.10f}, 6.5f * fury_ * flicker});
         }
         drawBarrierAura(scene);
     }

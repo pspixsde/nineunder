@@ -119,6 +119,8 @@ std::vector<TuningField> tuningFields(Tuning& t) {
     add("abilities.barrier.novaKnockback", a.barrier.novaKnockback);
     add("abilities.ultimate.cooldown", a.ultimate.cooldown);
     add("abilities.ultimate.duration", a.ultimate.duration);
+    add("abilities.ultimate.windup", a.ultimate.windup);
+    add("abilities.ultimate.brace", a.ultimate.brace);
     add("abilities.ultimate.fireInterval", a.ultimate.fireInterval);
     add("abilities.ultimate.reloadDuration", a.ultimate.reloadDuration);
     add("abilities.ultimate.fireballDamage", a.ultimate.fireballDamage);

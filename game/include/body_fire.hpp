@@ -16,7 +16,8 @@ class BodyFire {
 public:
     void reset();
     /// `heat` 0 (cold, dead) .. 1 (idle) .. 3 (ultimate). `ground`: the floor under him.
-    void update(float dt, const PlayerAnimator& body, float heat, float ground);
+    /// `fury` 0..1, the ultimate: he burns all over, higher, and melt pours off him.
+    void update(float dt, const PlayerAnimator& body, float heat, float ground, float fury);
     /// Throws `count` drops of melt out from `at` (the reload's impact).
     void splash(const nu::Vec3& at, int count);
     /// Start of every tick, as PlayerAnimator::holdPose.
@@ -55,6 +56,7 @@ private:
     };
 
     void spawn(float dt, const std::array<nu::Vec3, PlayerAnimator::kVentCount>& before);
+    void rage(float dt, const PlayerAnimator& body);
     void add(const Drop& drop);
 
     std::array<nu::Vec3, PlayerAnimator::kVentCount> vents_{};    ///< World.
@@ -67,6 +69,8 @@ private:
     float heat_ = 0.0f;
     float hands_ = 0.0f; ///< Extra fire in the claws: a cast or the reload.
     float ground_ = 0.0f;
+    float fury_ = 0.0f;
+    std::array<nu::Vec3, PlayerAnimator::kBodyCount> body_{}; ///< Last tick's, for their speed.
     float time_ = 0.0f;
     bool settled_ = false;
     std::mt19937 rng_{7u};

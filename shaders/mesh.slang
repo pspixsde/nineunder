@@ -637,11 +637,24 @@ float3 shadeMolten(VsOut i, float3 N, float3 Ng, float3 orm)
     heat = lerp(heat, lerp(0.16, 0.95, wall * wall) * pulse, step(0.999, i.color.r) * saturate(wall * 8.0));
 
     float3 albedo = uBaseColor.Sample(i.uv).rgb;
+    // The ultimate: he boils over. Melt wells out of the cracks, runs down over the plates and blisters.
+    float boil = saturate(gDraw.metallic);
+    orm.b = 0.0;
+    if (boil > 0.01) {
+        float3 run = float3(p.x * 6.0, p.y * 1.9 + t * 0.75, p.z * 6.0) + (warp - 0.5) * float3(2.6, 1.2, 2.6);
+        float sheet = fbm(run, 3);
+        float over = smoothstep(0.80 - 0.30 * boil, 0.86 - 0.24 * boil, sheet + 0.16 * saturate(heat)) * rock;
+        float blister = pow(vnoise(p * 21.0 + float3(0, t * 1.1, t * 0.7)), 3.0) * pow(vnoise(p * 9.0 - float3(t * 0.5, 0, 0)), 1.5);
+        float skin = saturate(1.0 - abs(fbm(run * 2.3 + warp, 2) * 2.0 - 1.0) * 2.6);
+        heat = lerp(heat * (1.0 + 0.35 * boil), (0.17 + 0.62 * skin * skin + 1.5 * blister) * pulse, over * boil);
+        albedo = lerp(albedo, float3(0.018, 0.013, 0.012), over * boil);
+        N = normalize(lerp(N, normalize(N + (warp - 0.5) * 1.2 + (sheet - 0.5) * Ng), over * boil));
+    }
     if (core > 0.5) {
         // Crust drifting on the melt: dark skins split by bright seams.
         float seam = 1.0 - abs(flow * 2.0 - 1.0) * 2.3;
         float cells = fbm(p * 17.0 + warp * 4.0 - float3(0, t * 0.35, 0), 2);
-        heat = (0.10 + 0.95 * smoothstep(0.25, 1.0, seam) + 0.45 * (cells - 0.5)) * pulse;
+        heat = (0.10 + 0.95 * smoothstep(0.25, 1.0, seam) + 0.45 * (cells - 0.5) + 0.30 * boil) * pulse;
         albedo = float3(0.018, 0.013, 0.012);
         orm = float3(1.0, lerp(0.75, 0.35, saturate(heat)), 0.0);
     }

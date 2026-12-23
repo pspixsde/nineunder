@@ -142,6 +142,9 @@ bool PlayerAnimator::load(nu::Renderer& renderer, const std::filesystem::path& p
                     {skeleton.find("spine_03"), {-0.20f, 0.06f, -0.26f}},
                     {skeleton.find("lowerarm_l"), {0.12f, -0.06f, -0.06f}},
                     {skeleton.find("lowerarm_r"), {-0.12f, -0.06f, -0.06f}}}};
+    constexpr std::array<const char*, kBodyCount> kBody{"pelvis",     "spine_02",   "spine_03", "Head",   "upperarm_l", "upperarm_r", "lowerarm_l",
+                                                        "lowerarm_r", "hand_l",     "hand_r",   "thigh_l", "thigh_r",   "calf_l",     "calf_r"};
+    std::transform(kBody.begin(), kBody.end(), bodyJoints_.begin(), [&](const char* name) { return skeleton.find(name); });
     pelvis_ = skeleton.find("pelvis");
     legs_ = {{{skeleton.find("thigh_l"), skeleton.find("calf_l"), skeleton.find("foot_l")},
               {skeleton.find("thigh_r"), skeleton.find("calf_r"), skeleton.find("foot_r")}}};
@@ -573,7 +576,7 @@ void PlayerAnimator::update(float dt, const PlayerAnimInput& input) {
     updateFacing(dt, input, speed, speed > 0.3f ? std::atan2(velocity.x, velocity.z) : yaw_);
 
     const float moveTarget = dead_ ? 0.0f : std::clamp(speed / 1.2f, 0.0f, 1.0f);
-    moveBlend_ = approach(moveBlend_, moveTarget, dead_ || (upper_.active && upper_.action == PlayerAction::LavaWave) ? 20.0f : 10.0f, dt);
+    moveBlend_ = approach(moveBlend_, moveTarget, dead_ || (upper_.active && (upper_.action == PlayerAction::LavaWave || upper_.action == PlayerAction::Ult)) ? 20.0f : 10.0f, dt);
 
     // Out of a real run he cannot just stand there: the mass has to be braked.
     if (speed > 4.0f && !input.dashing) {
@@ -682,7 +685,7 @@ void PlayerAnimator::setRenderAlpha(float alpha) {
 }
 
 void PlayerAnimator::appendDraws(std::vector<nu::DrawItem>& draws, const nu::Vec4& rim, const nu::Vec3& emissive,
-                                 float emberScale) const {
+                                 float emberScale, float boil) const {
     if (!ready() || renderPalette_.empty()) {
         return;
     }
@@ -695,6 +698,7 @@ void PlayerAnimator::appendDraws(std::vector<nu::DrawItem>& draws, const nu::Vec
         draws[i].material.emissive.y += emissive.y;
         draws[i].material.emissive.z += emissive.z;
         draws[i].material.emissiveMapScale *= emberScale;
+        draws[i].material.metallic = boil;
     }
 }
 
@@ -765,6 +769,17 @@ std::array<nu::Vec3, PlayerAnimator::kVentCount> PlayerAnimator::vents() const {
     const auto claws = palms();
     at[kVentCount - 2] = nu::Vec3{claws[0][3]};
     at[kVentCount - 1] = nu::Vec3{claws[1][3]};
+    return at;
+}
+
+std::array<nu::Vec3, PlayerAnimator::kBodyCount> PlayerAnimator::bodyPoints() const {
+    std::array<nu::Vec3, kBodyCount> at;
+    at.fill(nu::Vec3{modelTransform_[3]} + nu::Vec3{0.0f, 1.0f, 0.0f});
+    for (size_t i = 0; i < at.size(); ++i) {
+        if (bodyJoints_[i] >= 0 && static_cast<size_t>(bodyJoints_[i]) < globals_.size()) {
+            at[i] = nu::Vec3{modelTransform_ * globals_[static_cast<size_t>(bodyJoints_[i])][3]};
+        }
+    }
     return at;
 }
 

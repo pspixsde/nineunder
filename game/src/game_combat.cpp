@@ -52,8 +52,8 @@ void GameApp::shakeCamera(float strength) {
 
 void GameApp::applyCameraShake(float alpha) {
     // This camera only lives for one drawn frame: the aim never feels any of it.
-    const float rush = glm::mix(heldRush_, rush_, alpha);
-    camera().setFovY(kCameraFov + 9.0f * rush);
+    const float widen = glm::mix(heldWiden_, widen_, alpha);
+    camera().setFovY(kCameraFov + widen);
     const float strength = glm::mix(heldShake_, shake_, alpha);
     if (strength <= 0.001f) {
         return;
@@ -64,13 +64,17 @@ void GameApp::applyCameraShake(float alpha) {
     camera().pitch = std::clamp(camera().pitch + amount * wave(41.0f, 73.0f, 0.4f), -89.0f, 89.0f);
     camera().yaw += amount * 0.7f * wave(37.0f, 67.0f, 2.1f);
     camera().roll = amount * 0.8f * wave(31.0f, 59.0f, 4.2f);
-    camera().setFovY(kCameraFov + 9.0f * rush + 5.0f * strength * strength); // the ground jumps at him
+    camera().setFovY(kCameraFov + widen + 5.0f * strength * strength); // the ground jumps at him
 }
 
 void GameApp::updateHitFeel(float dt) {
     shake_ = std::max(0.0f, shake_ - tuning_.feel.shakeFade * dt);
     shakeTime_ += dt;
-    rush_ += ((dashActive() ? 1.0f : 0.0f) - rush_) * std::min(1.0f, dt * (dashActive() ? 14.0f : 6.0f));
+    const float widen = player_.ultWindup > 0.0f ? -7.0f : std::max(dashActive() ? 9.0f : 0.0f, 13.0f * blast_);
+    widen_ += (widen - widen_) * std::min(1.0f, dt * (std::abs(widen) > std::abs(widen_) ? 14.0f : 6.0f));
+    blast_ = std::max(0.0f, blast_ - 1.25f * dt);
+    const float fury = !ultActive() ? 0.0f : player_.ultWindup > 0.0f ? 0.45f : 1.0f;
+    fury_ += std::clamp(fury - fury_, -0.9f * dt, 3.5f * dt);
     if (hitstopTimer_ > 0.0f) {
         hitstopTimer_ = std::max(0.0f, hitstopTimer_ - dt);
     }
@@ -153,7 +157,7 @@ void GameApp::hitPlayer(float amount, const nu::Vec3& hitPos, int source) {
 }
 
 void GameApp::damagePlayer(float amount, const nu::Vec3& hitPos) {
-    if (!isSimulating()) {
+    if (!isSimulating() || ultCasting()) {
         return;
     }
     run_.hp = std::max(0.0f, run_.hp - amount);

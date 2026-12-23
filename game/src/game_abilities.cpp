@@ -36,6 +36,10 @@ bool GameApp::ultActive() const {
     return player_.ultTimer > 0.0f;
 }
 
+bool GameApp::ultCasting() const {
+    return player_.ultWindup > 0.0f || player_.ultHold > 0.0f;
+}
+
 float GameApp::currentFireInterval() const {
     return ultActive() ? tuning_.abilities.ultimate.fireInterval : tuning_.player.fireball.interval;
 }
@@ -66,7 +70,7 @@ void GameApp::updatePlayerMoveSpeed() {
 }
 
 void GameApp::tryFireProjectile() {
-    if (player_.fireCooldown > 0.0f || player_.reloading) {
+    if (player_.fireCooldown > 0.0f || player_.reloading || ultCasting()) {
         return;
     }
 
@@ -296,7 +300,8 @@ void GameApp::tryDash() {
     player_.dashDir = hasSkill(SkillFlag::DirectionalDash) ? playerFlatMoveDir() : playerFlatForward();
     player_.dashHits.clear();
     player_.dashTimer = std::max(0.05f, d.duration);
-    player_.braceTimer = 0.0f; // breaks free of the lava wave
+    player_.braceTimer = 0.0f; // breaks free of the lava wave and the ultimate's cast
+    player_.ultHold = 0.0f;
     player_.dashStart = start;
     player_.dashLastPos = start;
     player_.dashExpected = 0.0f;
@@ -453,13 +458,31 @@ void GameApp::tryUltimate() {
         return;
     }
     player_.ultCooldown = tuning_.abilities.ultimate.cooldown;
-    player_.ultTimer = tuning_.abilities.ultimate.duration;
+    const UltimateTuning& u = tuning_.abilities.ultimate;
+    player_.ultTimer = u.windup + u.duration;
+    player_.ultWindup = std::max(u.windup, 0.01f);
+    player_.ultHold = u.brace;
+    player_.braceTimer = std::max(player_.braceTimer, u.brace);
     NU_GAME_INFO("Ultimate started");
     sounds_.play(Sfx::UltStart);
     playerAnim_.trigger(PlayerAction::Ult);
     player_.reloading = false;
     player_.reloadTimer = 0.0f;
     player_.shotsInClip = 0;
+}
+
+void GameApp::eruptUltimate() {
+    const nu::Vec3 at = character().position();
+    const nu::Vec3 feet = groundUnder(at);
+    abilityFx_.erupt(playerAnim_.bodyPoints(), feet);
+    if (impactFlashes_.size() >= 6) {
+        impactFlashes_.erase(impactFlashes_.begin());
+    }
+    impactFlashes_.push_back({at + nu::Vec3{0.0f, 0.6f, 0.0f}, {1.0f, 0.48f, 0.13f}, 24.0f, 34.0f, 0.0f, 0.65f});
+    blast_ = 1.0f;
+    shakeCamera(1.0f);
+    sounds_.play(Sfx::BarrierNova);
+    sounds_.play(Sfx::ReloadImpact);
 }
 
 void GameApp::tryReload() {
@@ -639,6 +662,16 @@ void GameApp::updateCombat(float dt) {
     if (player_.ultTimer > 0.0f) {
         player_.ultTimer = std::max(0.0f, player_.ultTimer - dt);
     }
+    player_.ultHold = std::max(0.0f, player_.ultHold - dt);
+    if (player_.ultWindup > 0.0f) {
+        abilityFx_.gather(playerAnim_.bodyPoints()[1], 1.0f - player_.ultWindup / tuning_.abilities.ultimate.windup, dt);
+        player_.ultWindup -= dt;
+        if (player_.ultWindup <= 0.0f) {
+            player_.ultWindup = 0.0f;
+            eruptUltimate();
+        }
+    }
+    abilityFx_.pour(playerAnim_.bodyPoints(), dt);
     if (player_.damageFlash > 0.0f) {
         player_.damageFlash = std::max(0.0f, player_.damageFlash - dt);
     }
@@ -672,11 +705,14 @@ void GameApp::updateCombat(float dt) {
     if (consumeActionPressed(Action::Fire) && player_.reloading) {
         sounds_.play(Sfx::EmptyClick);
     }
-    if (consumeActionPressed(Action::Melee)) {
-        tryLavaWave();
-    }
     if (consumeActionPressed(Action::Dash)) {
         tryDash();
+    }
+    if (ultCasting()) {
+        return; // what he presses meanwhile waits until his hands are free
+    }
+    if (consumeActionPressed(Action::Melee)) {
+        tryLavaWave();
     }
     if (consumeActionPressed(Action::Barrier)) {
         tryBarrier();

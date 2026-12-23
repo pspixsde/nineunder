@@ -4,13 +4,14 @@
 
 #include <algorithm>
 #include <cmath>
+#include <utility>
 
 namespace nine {
 namespace {
 
-constexpr size_t kMaxDrops = 110;
-constexpr size_t kMaxPuffs = 260;
-constexpr size_t kMaxEmbers = 320;
+constexpr size_t kMaxDrops = 160;
+constexpr size_t kMaxPuffs = 380;
+constexpr size_t kMaxEmbers = 420;
 
 // Size of the flame at each of PlayerAnimator's vents (m): shoulders, upper back, forearms, claws.
 constexpr std::array<float, PlayerAnimator::kVentCount> kFlameSize{0.25f, 0.25f, 0.28f, 0.23f, 0.23f, 0.16f, 0.16f, 0.11f, 0.11f};
@@ -49,7 +50,7 @@ void BodyFire::add(const Drop& drop) {
     }
 }
 
-void BodyFire::update(float dt, const PlayerAnimator& body, float heat, float ground) {
+void BodyFire::update(float dt, const PlayerAnimator& body, float heat, float ground, float fury) {
     if (!body.ready() || dt <= 0.0f) {
         return;
     }
@@ -68,6 +69,7 @@ void BodyFire::update(float dt, const PlayerAnimator& body, float heat, float gr
     lastDt_ = dt;
     time_ += dt;
     ground_ = ground;
+    fury_ = fury;
     heat_ += (heat - heat_) * (1.0f - std::exp(-6.0f * dt));
     const float phase = body.actionPhase(PlayerAction::Reload);
     const float hands = std::max(body.castFlash(), phase > 0.0f && phase < 0.8f ? std::min(phase * 3.0f, (0.8f - phase) * 4.0f) : 0.0f);
@@ -113,6 +115,40 @@ void BodyFire::update(float dt, const PlayerAnimator& body, float heat, float gr
     std::erase_if(drops_, [](const Drop& d) { return d.age >= d.lifetime; });
 
     spawn(dt, before);
+    rage(dt, body);
+}
+
+void BodyFire::rage(float dt, const PlayerAnimator& body) {
+    const auto at = body.bodyPoints();
+    const auto was = std::exchange(body_, at);
+    if (fury_ < 0.05f) {
+        return;
+    }
+    std::uniform_real_distribution<float> u(0.0f, 1.0f);
+    for (size_t i = 0; i < at.size(); ++i) {
+        const nu::Vec3 moved = jumped(was[i], at[i]) ? nu::Vec3{0.0f} : (at[i] - was[i]) / dt;
+        const nu::Vec3 from = jumped(was[i], at[i]) ? at[i] : was[i];
+        const float a = 6.2831853f * u(rng_);
+        const nu::Vec3 out{std::cos(a), 0.4f * (u(rng_) - 0.5f), std::sin(a)};
+        if (u(rng_) < dt * fury_ * 8.0f && puffs_.size() < kMaxPuffs) { // fire breaks out of the rock everywhere
+            Puff p;
+            p.position = glm::mix(from, at[i], u(rng_)) + out * 0.17f;
+            p.velocity = moved * 0.45f + out * (0.5f + 1.1f * u(rng_)) + nu::Vec3{0.0f, 0.8f + 1.2f * u(rng_), 0.0f};
+            p.axis = glm::normalize(p.velocity - moved + nu::Vec3{0.0f, 1.2f, 0.0f});
+            p.stretch = 1.5f + 0.8f * u(rng_);
+            p.lifetime = 0.28f + 0.34f * u(rng_);
+            p.size = (0.13f + 0.13f * u(rng_)) * (0.6f + 0.4f * fury_);
+            p.seed = 61.0f * u(rng_);
+            puffs_.push_back(p);
+        }
+        if (u(rng_) < dt * fury_ * 4.0f) { // melt running off him
+            Drop d;
+            d.position = at[i] + out * 0.18f;
+            d.velocity = moved * 0.5f + out * (0.3f + 1.5f * u(rng_) * u(rng_)) + nu::Vec3{0.0f, 1.2f * u(rng_), 0.0f};
+            d.size = 0.008f + 0.012f * u(rng_) * u(rng_);
+            add(d);
+        }
+    }
 }
 
 void BodyFire::spawn(float dt, const std::array<nu::Vec3, PlayerAnimator::kVentCount>& before) {
@@ -130,8 +166,8 @@ void BodyFire::spawn(float dt, const std::array<nu::Vec3, PlayerAnimator::kVentC
         const nu::Vec3 from = jumped(before[i], vents_[i]) ? vents_[i] : before[i];
         const auto somewhere = [&] { return glm::mix(from, vents_[i], u(rng_)); }; // along this tick's path: no clumps
 
-        const float boost = claw ? 2.4f * hands_ : 0.70f + 0.30f * heat_; // his claws only burn while he works the fire
-        const float size = kFlameSize[i] * std::min(boost, 2.2f) * lit;
+        const float boost = claw ? 2.4f * hands_ : 0.70f + 0.30f * heat_ + 0.45f * fury_; // his claws only burn while he works the fire
+        const float size = kFlameSize[i] * std::min(claw ? std::max(boost, 1.2f * fury_) : boost, 2.2f) * lit;
         if (size > 0.07f) { // any smaller and it is a spark, not a flame
             for (int k = due(18.0f + 5.0f * speed); k > 0 && puffs_.size() < kMaxPuffs; --k) {
                 Puff p;

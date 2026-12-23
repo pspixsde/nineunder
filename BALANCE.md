@@ -128,7 +128,9 @@ a burst. Space = clear a wave.
 | Barrier nova radius (m) | `abilities.barrier.novaRadius` | 4.6 | | |
 | Barrier nova knockback (m) | `abilities.barrier.novaKnockback` | 4 | | |
 | Ultimate (Space) cooldown (s) | `abilities.ultimate.cooldown` | 45 | | Roughly once per wave or two |
-| Ultimate duration (s) | `abilities.ultimate.duration` | 10 | | |
+| Ultimate duration (s) | `abilities.ultimate.duration` | 10 | | From the eruption on: the cast does not eat into it |
+| Ultimate wind-up (s) | `abilities.ultimate.windup` | 0.5 | | From the key to the eruption; the clip is timed to it |
+| Ultimate brace (s) | `abilities.ultimate.brace` | 1.15 | | Rooted and holding his fire, but nothing hurts him meanwhile; a dash breaks free |
 | Ult fire interval (s) | `abilities.ultimate.fireInterval` | 0.12 | | |
 | Ult reload (s) | `abilities.ultimate.reloadDuration` | 0.65 | | |
 | Ult fireball damage | `abilities.ultimate.fireballDamage` | 46 | | Rule 1: 1.35 D + burn; ~220 DPS, clears a wave |

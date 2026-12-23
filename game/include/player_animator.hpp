@@ -52,9 +52,9 @@ public:
 
     /// Model draws at the pose set by setRenderAlpha() with `rim` and extra `emissive` (hurt flash, ultimate).
     /// The palette they point at stays valid until the next setRenderAlpha().
-    /// `emberScale` multiplies the model's emissive map (Scoriath's magma cracks).
+    /// `emberScale` multiplies the model's emissive map (Scoriath's magma cracks); `boil` 0..1: melt wells over his plates.
     void appendDraws(std::vector<nu::DrawItem>& draws, const nu::Vec4& rim, const nu::Vec3& emissive,
-                     float emberScale = 1.0f) const;
+                     float emberScale = 1.0f, float boil = 0.0f) const;
     [[nodiscard]] nu::Mat4 modelTransform() const { return modelTransform_; }
     /// World transforms at the centres of the claws, left then right.
     [[nodiscard]] std::array<nu::Mat4, 2> palms() const;
@@ -62,6 +62,9 @@ public:
     /// and the two claws.
     static constexpr size_t kVentCount = 9;
     [[nodiscard]] std::array<nu::Vec3, kVentCount> vents() const;
+    /// Points all over him (world): trunk, head, arms, legs.
+    static constexpr size_t kBodyCount = 14;
+    [[nodiscard]] std::array<nu::Vec3, kBodyCount> bodyPoints() const;
     [[nodiscard]] float actionPhase(PlayerAction action) const;
     /// Standing he breaks his fists on the ground, on the run on each other: the two clips share
     /// their timing, so he may change his mind until they land.
@@ -121,6 +124,7 @@ private:
     std::array<int, 2> feet_{-1, -1}; ///< foot_l, foot_r
     std::vector<std::pair<int, float>> spineTwist_; ///< (joint, share of the counter-twist)
     std::array<std::pair<int, nu::Vec3>, kVentCount - 2> ventJoints_{}; ///< (joint, offset from it)
+    std::array<int, kBodyCount> bodyJoints_{};
     int neck_ = -1;
     int head_ = -1;
 

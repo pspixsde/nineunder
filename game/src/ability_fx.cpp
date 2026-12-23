@@ -9,11 +9,13 @@
 namespace nine {
 namespace {
 
-constexpr size_t kMaxFlames = 520;
-constexpr size_t kMaxSparks = 900;
+constexpr size_t kMaxFlames = 640;
+constexpr size_t kMaxSparks = 1100;
 constexpr size_t kMaxChunks = 260;
 constexpr size_t kMaxSmoke = 60;
 constexpr size_t kMaxTracks = 4;
+constexpr size_t kMaxPits = 24;
+constexpr float kPourSeconds = 0.75f; // the jets of the eruption
 
 constexpr float kTrackStep = 0.55f;    // m between the points of a slide's track
 constexpr float kTrackCharHold = 1.6f; // s the char lies there after the last glow ...
@@ -165,6 +167,8 @@ void AbilityFx::reset() {
     smoke_.clear();
     wakes_.clear();
     tracks_.clear();
+    pits_.clear();
+    pouring_ = 0.0f;
 }
 
 void AbilityFx::addFlame(const Flame& flame) {
@@ -247,6 +251,10 @@ void AbilityFx::update(float dt) {
     }
     std::erase_if(wakes_, [](const Wake& w) { return w.points.empty(); });
     burnTrack(dt);
+    for (Pit& p : pits_) {
+        p.age += dt;
+    }
+    std::erase_if(pits_, [](const Pit& p) { return p.age > p.seconds + kTrackCharHold + kTrackCharFade; });
 }
 
 // ---- Shots ---------------------------------------------------------------------------------------
@@ -410,15 +418,15 @@ void AbilityFx::burst(const nu::Vec3& at, const nu::Vec3& normal, float power, b
 
 // ---- The slide's track ---------------------------------------------------------------------------
 
-float AbilityFx::trackHeat(const Track& track, float age) {
+float AbilityFx::heatAt(float seconds, float age) {
     // Open melt at first, then crust over glowing cracks for as long as it still burns whoever stands in it.
-    const float t = age / std::max(track.seconds, 0.1f);
+    const float t = age / std::max(seconds, 0.1f);
     const float fresh = std::exp(-age / 0.55f);
     return std::max(0.0f, (0.62f - 0.34f * t) * (1.0f - glm::smoothstep(0.86f, 1.06f, t)) + 0.45f * fresh);
 }
 
-float AbilityFx::trackChar(const Track& track, float age) {
-    const float over = age - track.seconds - kTrackCharHold;
+float AbilityFx::charAt(float seconds, float age) {
+    const float over = age - seconds - kTrackCharHold;
     return std::min(1.0f, age / 0.07f) * (1.0f - std::clamp(over / kTrackCharFade, 0.0f, 1.0f));
 }
 
@@ -526,7 +534,7 @@ void AbilityFx::burnTrack(float dt) {
     for (Track& track : tracks_) {
         for (Track::Point& p : track.points) {
             p.age += dt;
-            const float heat = trackHeat(track, p.age);
+            const float heat = heatAt(track.seconds, p.age);
             if (heat <= 0.02f) {
                 continue;
             }
@@ -570,9 +578,182 @@ void AbilityFx::burnTrack(float dt) {
     });
 }
 
+// ---- The ultimate --------------------------------------------------------------------------------
+
+void AbilityFx::scorch(const nu::Vec3& at, float halfWidth, float seconds) {
+    if (pits_.size() >= kMaxPits) {
+        // The great scorch of the eruption outlives the footprints that follow it.
+        pits_.erase(std::min_element(pits_.begin(), pits_.end(), [](const Pit& a, const Pit& b) { return a.halfWidth < b.halfWidth; }));
+    }
+    pits_.push_back({at, halfWidth, seconds, 40.0f * unit(), 0.0f});
+}
+
+void AbilityFx::gather(const nu::Vec3& core, float t, float dt) {
+    for (int i = 0; i < 5; ++i) {
+        const nu::Vec3 from = anywhere() * (1.4f + 1.5f * unit());
+        Spark s;
+        s.position = core + from;
+        s.lifetime = 0.16f + 0.12f * unit();
+        s.velocity = -from / s.lifetime * 0.95f + kUp * (4.5f * s.lifetime);
+        s.age = 0.35f * s.lifetime; // already past its brightest
+        s.size = 0.006f + 0.006f * unit();
+        addSpark(s);
+    }
+    if (unit() < dt * 60.0f * t) { // it is getting too much for him
+        const nu::Vec3 d = anywhere();
+        Flame f;
+        f.position = core + d * 0.45f;
+        f.velocity = d * (1.5f + 2.5f * unit());
+        f.axis = glm::normalize(d + kUp * 0.7f);
+        f.lifetime = 0.16f + 0.16f * unit();
+        f.size = 0.12f + 0.16f * t;
+        f.stretch = 1.6f;
+        addFlame(f);
+    }
+}
+
+void AbilityFx::erupt(std::span<const nu::Vec3> body, const nu::Vec3& feet) {
+    const auto somewhere = [&] { return body[static_cast<size_t>(unit() * 0.999f * static_cast<float>(body.size()))]; };
+    for (int i = 0; i < 70; ++i) { // the first blast
+        const nu::Vec3 d = anywhere();
+        Flame f;
+        f.position = somewhere() + d * 0.2f;
+        f.velocity = d * (5.0f + 12.0f * unit()) + kUp * 1.5f;
+        f.axis = d;
+        f.lifetime = 0.22f + 0.32f * unit();
+        f.size = 0.26f + 0.26f * unit();
+        f.stretch = 1.6f + 0.9f * unit();
+        f.drag = 5.0f;
+        f.brightness = 1.45f;
+        f.clearAim = false;
+        addFlame(f);
+    }
+    for (int i = 0; i < 44; ++i) { // rolling out over the ground
+        const float a = 6.2831853f * (static_cast<float>(i) + unit()) / 44.0f;
+        const nu::Vec3 d{std::cos(a), 0.0f, std::sin(a)};
+        Flame f;
+        f.position = feet + d * 0.6f + kUp * 0.2f;
+        f.velocity = d * (13.0f + 9.0f * unit()) + kUp * 0.4f;
+        f.axis = glm::normalize(kUp + d * 0.7f);
+        f.lifetime = 0.34f + 0.26f * unit();
+        f.size = 0.26f + 0.2f * unit();
+        f.stretch = 1.4f + 0.6f * unit();
+        f.drag = 3.6f;
+        f.rise = 2.5f;
+        f.brightness = 1.2f;
+        addFlame(f);
+    }
+    for (int i = 0; i < 330; ++i) {
+        const nu::Vec3 d = anywhere();
+        const float quick = unit();
+        Spark s;
+        s.position = somewhere();
+        s.velocity = d * (4.0f + 17.0f * quick) + kUp * 3.0f;
+        s.lifetime = 0.5f + 1.3f * unit() * unit();
+        s.size = 0.006f + 0.014f * unit() * unit();
+        s.floor = feet.y;
+        addSpark(s);
+    }
+    for (int i = 0; i < 46; ++i) { // his own rock, and the ground's
+        nu::Vec3 d = anywhere();
+        d.y = std::abs(d.y);
+        Chunk c;
+        c.position = i % 2 == 0 ? somewhere() : feet + nu::Vec3{d.x, 0.1f, d.z};
+        c.velocity = d * (3.5f + 6.5f * unit()) + kUp * (2.0f + 3.0f * unit());
+        c.axis = anywhere();
+        c.spin = 6.0f + 12.0f * unit();
+        c.lifetime = 1.1f + 0.9f * unit();
+        c.cooling = c.lifetime;
+        c.size = 0.03f + 0.10f * unit() * unit();
+        c.floor = feet.y;
+        addChunk(c);
+    }
+    for (int i = 0; i < 26; ++i) { // slabs heaved up round him, tipped outward
+        const float a = 6.2831853f * (static_cast<float>(i) + unit()) / 26.0f;
+        const nu::Vec3 d{std::cos(a), 0.0f, std::sin(a)};
+        const float grand = unit() * unit();
+        Chunk c;
+        c.rooted = true;
+        c.position = feet + d * (1.25f + 0.9f * unit());
+        c.axis = glm::normalize(glm::cross(kUp, d) + anywhere() * 0.25f);
+        c.angle = 0.35f + 0.6f * unit();
+        c.spin = 6.2831853f * unit();
+        c.shape = {0.9f + 0.5f * unit(), 0.5f + 0.4f * unit(), 0.8f + 0.6f * unit()};
+        c.size = 0.09f + 0.10f * unit() + 0.24f * grand;
+        c.lifetime = 4.6f + 1.2f * unit();
+        c.cooling = 2.2f + 1.5f * unit();
+        c.heat = 0.85f;
+        c.floor = feet.y;
+        addChunk(c);
+    }
+    for (int i = 0; i < 14; ++i) {
+        const nu::Vec3 d = anywhere();
+        Smoke s;
+        s.position = feet + nu::Vec3{d.x * 1.6f, 0.5f + unit(), d.z * 1.6f};
+        s.velocity = nu::Vec3{d.x, 0.6f, d.z} * 2.4f;
+        s.lifetime = 1.4f + 1.0f * unit();
+        s.size = 1.3f + 0.8f * unit();
+        s.density = 0.34f;
+        addSmoke(s);
+    }
+    scorch(feet, 1.75f, 3.6f);
+
+    jets_.clear();
+    constexpr int kJets = 16;
+    for (int i = 0; i < kJets; ++i) { // evenly round the sphere, then shaken up
+        const float y = 0.98f - 1.45f * (static_cast<float>(i) + 0.5f) / kJets; // few of them into the ground
+        const float a = 2.39996f * static_cast<float>(i) + 0.6f * unit();
+        const float flat = std::sqrt(1.0f - y * y);
+        jets_.push_back({static_cast<size_t>(unit() * 0.999f * static_cast<float>(body.size())),
+                         glm::normalize(nu::Vec3{flat * std::cos(a), y, flat * std::sin(a)} + anywhere() * 0.2f), 0.65f + 0.7f * unit()});
+    }
+    pouring_ = kPourSeconds;
+}
+
+void AbilityFx::pour(std::span<const nu::Vec3> body, float dt) {
+    if (pouring_ <= 0.0f) {
+        return;
+    }
+    pouring_ -= dt;
+    const float left = std::clamp(pouring_ / (0.6f * kPourSeconds), 0.0f, 1.0f);
+    for (const Jet& jet : jets_) {
+        const nu::Vec3 from = body[std::min(jet.point, body.size() - 1)];
+        if (unit() < 0.30f + 0.55f * left) {
+            Flame f;
+            f.position = from + jet.direction * (0.2f + 0.3f * unit()) + anywhere() * 0.05f;
+            f.velocity = jet.direction * ((9.0f + 7.0f * unit()) * jet.force * (0.35f + 0.65f * left)) + anywhere() * 0.7f;
+            f.axis = glm::normalize(jet.direction + anywhere() * 0.12f);
+            f.lifetime = 0.15f + 0.16f * unit();
+            f.size = (0.13f + 0.10f * unit()) * (0.5f + 0.5f * left);
+            f.stretch = 2.3f + 0.8f * unit();
+            f.drag = 3.0f;
+            f.brightness = 1.4f;
+            f.clearAim = false;
+            addFlame(f);
+        }
+        for (int i = 0; i < 2; ++i) {
+            Spark s;
+            s.position = from + jet.direction * 0.2f;
+            s.velocity = jet.direction * ((7.0f + 13.0f * unit()) * jet.force) + anywhere() * 1.6f;
+            s.lifetime = 0.3f + 0.7f * unit() * unit();
+            s.size = 0.005f + 0.010f * unit() * unit();
+            addSpark(s);
+        }
+    }
+}
+
 // ---- Drawing -------------------------------------------------------------------------------------
 
 void AbilityFx::appendBurns(std::vector<nu::BurnMark>& out) const {
+    for (const Pit& p : pits_) {
+        nu::BurnMark mark;
+        mark.from = mark.to = p.position;
+        mark.halfWidth = p.halfWidth;
+        mark.seed = p.seed;
+        mark.heat = nu::Vec2{heatAt(p.seconds, p.age)};
+        mark.charring = nu::Vec2{charAt(p.seconds, p.age)};
+        out.push_back(mark);
+    }
     for (const Track& track : tracks_) {
         for (size_t i = 0; i < track.points.size(); ++i) {
             const Track::Point& from = track.points[i];
@@ -586,8 +767,8 @@ void AbilityFx::appendBurns(std::vector<nu::BurnMark>& out) const {
             mark.to = to.position + nu::Vec3{0.02f, 0.0f, 0.0f}; // never quite a point: that would be a round mark
             mark.halfWidth = track.halfWidth;
             mark.seed = track.seed;
-            mark.heat = {trackHeat(track, from.age), trackHeat(track, to.age)};
-            mark.charring = {trackChar(track, from.age), trackChar(track, to.age)};
+            mark.heat = {heatAt(track.seconds, from.age), heatAt(track.seconds, to.age)};
+            mark.charring = {charAt(track.seconds, from.age), charAt(track.seconds, to.age)};
             if (mark.charring.x > 0.0f || mark.charring.y > 0.0f) {
                 out.push_back(mark);
             }
@@ -596,9 +777,15 @@ void AbilityFx::appendBurns(std::vector<nu::BurnMark>& out) const {
 }
 
 void AbilityFx::appendLights(std::vector<nu::PointLight>& out) const {
+    for (const Pit& p : pits_) {
+        const float heat = heatAt(p.seconds, p.age);
+        if (p.halfWidth > 1.0f && heat > 0.03f) {
+            out.push_back({p.position + kUp * 0.5f, 5.0f * p.halfWidth, {1.0f, 0.34f, 0.07f}, 5.0f * heat});
+        }
+    }
     for (const Track& track : tracks_) {
         for (size_t i = 2; i < track.points.size(); i += 5) { // one about every 3 m
-            const float heat = trackHeat(track, track.points[i].age);
+            const float heat = heatAt(track.seconds, track.points[i].age);
             if (heat > 0.03f) {
                 out.push_back({track.points[i].position + kUp * 0.55f, 4.2f, {1.0f, 0.34f, 0.07f}, 4.5f * heat});
             }

@@ -198,7 +198,7 @@ clip for review. Use `--hands-sheets DIR` to render only the three two-handed ac
 | `run_fwd` | Jog_Fwd_Loop (6.52 m/s at 1×, plants at 0.11 / 0.57; v0.13.0: 6.97, 0.11 / 0.61) | run; reversed for backpedalling |
 | `cast` | Spell_Simple_Shoot | fireball, left-palm thrust (upper body) |
 | `lava_wave` | hand-keyed | Q, sweep at 0.15 s |
-| `dash_fwd` | Shield_Dash | dash: a low slide, one foot out in front, the claw behind him ripping the ground open; timed to the dash, facing its direction |
+| `dash_fwd` | Shield_Dash | dash, played at 1.6× facing the dash direction |
 | `barrier` | hand-keyed | crossed forearms on activation |
 | `reload` | hand-keyed | both palms recoil at 55% of the reload timer |
 | `hit` / `hit_heavy` | Hit_Chest / Hit_Knockback | flinch |

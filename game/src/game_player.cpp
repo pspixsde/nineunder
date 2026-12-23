@@ -23,9 +23,7 @@ float GameApp::emberScale() const {
     float s = 1.0f + 0.25f * std::sin(time * 3.14159265f);
     s += 1.5f * playerAnim_.castFlash();
     s += 1.2f * std::clamp(player_.damageFlash / 0.45f, 0.0f, 1.0f);
-    if (ultActive()) {
-        s += 1.0f;
-    }
+    s += fury_;
     const float hpFrac = run_.maxHp > 0.0f ? run_.hp / run_.maxHp : 1.0f;
     s *= 0.55f + 0.45f * smoothstep01(0.0f, 0.35f, hpFrac);
     if (screen_ == AppScreen::Intro) { // the cracks reignite as he wakes
@@ -53,7 +51,7 @@ void GameApp::updatePlayerAnimation(float dt) {
     const float waveBefore = playerAnim_.actionPhase(PlayerAction::LavaWave);
     playerAnim_.update(dt, playerAnimInput());
     const float ground = playerAnim_.modelTransform()[3].y;
-    bodyFire_.update(dt, playerAnim_, screen_ == AppScreen::Death ? 0.0f : emberScale(), ground);
+    bodyFire_.update(dt, playerAnim_, screen_ == AppScreen::Death ? 0.0f : emberScale(), ground, screen_ == AppScreen::Death ? 0.0f : fury_);
     if (player_.reloading && crossedReloadImpact(before, playerAnim_.actionPhase(PlayerAction::Reload))) {
         const auto palms = playerAnim_.palms();
         if (playerAnim_.reloadsOnGround()) {
@@ -154,11 +152,9 @@ void GameApp::drawPlayer(nu::RenderScene& scene) {
     // A cold trace of rim holds his silhouette in the dark; the ultimate sets him smouldering.
     nu::Vec3 emissive = hurt * nu::Vec3{0.9f, 0.18f, 0.1f};
     nu::Vec4 rim{0.55f, 0.6f, 0.7f, 0.10f};
-    if (ultActive()) {
-        emissive += nu::Vec3{0.12f, 0.022f, 0.003f};
-        rim = {1.0f, 0.2f, 0.03f, 0.35f};
-    }
-    playerAnim_.appendDraws(scene.draws, rim, emissive, emberScale());
+    emissive += nu::Vec3{0.12f, 0.022f, 0.003f} * fury_;
+    rim = glm::mix(rim, nu::Vec4{1.0f, 0.2f, 0.03f, 0.35f}, fury_);
+    playerAnim_.appendDraws(scene.draws, rim, emissive, emberScale(), fury_);
 
     bodyFire_.appendDraws(SpriteView(camera(), envArt_.sprite()), renderAlpha_, scene.draws);
     const nu::Vec3 offset = playerAnim_.renderOffset();

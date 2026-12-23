@@ -112,6 +112,9 @@ void GameApp::updateFootsteps() {
             sounds_.play(inInk ? Sfx::StepInk : Sfx::Step);
             if (!inInk) {
                 motes_.puffAsh(playerAnim_.footfallPosition(), tuning_.feel.footfallAsh);
+                if (fury_ > 0.5f) { // the ultimate: he burns his footprints into the ground
+                    abilityFx_.scorch(groundUnder(playerAnim_.footfallPosition()), 0.24f, 1.3f);
+                }
             }
             const float kick = tuning_.feel.footfallKick;
             camera().pitch = std::clamp(camera().pitch - kick, -89.0f, 89.0f);

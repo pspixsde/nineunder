@@ -51,6 +51,8 @@
     "ultimate": {
       "cooldown": 45,
       "duration": 10,
+      "windup": 0.5,
+      "brace": 1.15,
       "fireInterval": 0.12,
       "reloadDuration": 0.65,
       "fireballDamage": 46

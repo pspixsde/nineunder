@@ -398,21 +398,37 @@ def reload_run():
     ], lag=0.0)
 
 
+ULT_ERUPT = 0.50  # abilities.ultimate.windup: he bursts at this time, whatever the clip's length
+
+
 def ult():
-    """Eruption: he folds shut around the core, then bursts open and roars at the roof of the Pit."""
-    d = 2.2
+    """Eruption: he drags his fists into the core and folds shut round them, boiling over; then it blows him
+    open. Claws flung high over the horns, chest to the sky, held shaking while it pours out of him, and he
+    tears the arms down into a stance that dares anyone to come."""
+    d = 2.3
+    e = ULT_ERUPT
+    up = dict(py=.10, pz=.04, ppitch=-19, sp=-46, hp=-46,
+              **both(hx=.34, hh=1.50, hz=.16, cu=34, cf=-10, wf=-30, wd=74, fc=-24, fs=24, ex=.5, ey=.1, ez=.7, fx=.20))
     ch, n = poses(d, [
-        (0.24, dict(py=-.26, pz=-.04, ppitch=16, sp=30, hp=16, **both(hx=-.20, hh=.34, hz=.16, cu=12, cf=26, wf=26, wd=0, fc=34, fs=0, fx=.05))),
-        (0.48, dict(py=.07, pz=.02, ppitch=-17, sp=-42, hp=-40, **both(hx=.44, hh=.42, hz=-.10, cu=20, cf=-26, wf=-26, wd=30, fc=-22, fs=20, ez=.4, ey=-.1, fx=.12))),
-        (1.10, dict(py=.05, pz=.0, ppitch=-15, sp=-38, hp=-37, **both(hx=.47, hh=.50, hz=-.04, cu=22, cf=-24, wf=-20, wd=34, fc=-14, fs=18, ez=.4, ey=-.1, fx=.12))),
-        (1.45, dict(py=.03, pz=.0, ppitch=-13, sp=-34, hp=-32, **both(hx=.44, hh=.46, hz=.0, cu=20, cf=-20, wf=-16, wd=28, fc=-18, fs=18, ez=.4, ey=-.1, fx=.12))),
-        (1.80, dict(py=-.10, pz=.0, ppitch=6, sp=11, hp=2, **both(hx=.10, hh=.08, hz=.10, cu=4, cf=8, wf=12, wd=0, fc=12, fs=0, ez=0, ey=0, fx=.05))),
-    ], lag=0.6)
+        (0.12, dict(py=-.10, ppitch=2, sp=-6, **both(hx=.26, hh=.40, hz=.24, cu=10, fc=-10, fs=12, ex=.3, ey=0, ez=0))),
+        (0.27, dict(py=-.36, pz=-.06, ppitch=20, sp=36, hp=20, **both(hx=-.26, hh=.30, hz=.22, cu=16, cf=28, wf=26, wd=4, fc=40, fs=0, ex=.4, ey=-.2, ez=.0, fx=.12))),
+        (e - .07, dict(py=-.42, pz=-.06, ppitch=24, sp=42, hp=24, **both(hx=-.27, hh=.27, hz=.20, cu=20, cf=30, wf=28, wd=4, fc=44, fs=0, ex=.4, ey=-.2, ez=.0, fx=.16))),
+        (e - .01, dict(py=-.12, ppitch=2, sp=0, hp=-10, **both(hx=.04, hh=.95, hz=.46, cu=24, cf=8, wf=0, wd=40, fc=0, fs=12, ex=.4, ey=0, ez=.4))),
+        (e + .07, up),
+        (e + .22, dict(up, py=.07, sp=-42, hp=-43, **both(hh=1.44, hx=.38))),
+        (e + .50, dict(up, py=.13, ppitch=-21, sp=-50, hp=-50, **both(hh=1.54, hx=.42, hz=.10, wd=80))),
+        (e + .80, dict(up, py=.08, sp=-44, hp=-46, **both(hh=1.46, hx=.40))),
+        (e + .98, dict(py=-.08, pz=.06, ppitch=4, sp=4, hp=-14, **both(hx=.38, hh=.70, hz=.44, cu=14, cf=6, wf=0, wd=40, fc=4, fs=16, ex=.4, ey=0, ez=.3))),
+        (e + 1.14, dict(py=-.22, pz=.08, ppitch=12, sp=14, hp=-10, **both(hx=.30, hh=.10, hz=.16, cu=8, cf=4, wf=8, wd=4, fc=20, fs=8, ex=.1, ey=.1, ez=0, fx=.16))),
+        (e + 1.42, dict(py=-.16, pz=.05, ppitch=8, sp=9, hp=-8, **both(hx=.24, hh=.10, hz=.10, cu=6, cf=2, wf=8, wd=2, fc=14, fs=6, ex=0, ey=0, ez=0, fx=.12))),
+    ], lag=0.0)
     t = np.arange(n) / FPS
-    env = np.clip((t - .45) / .15, 0, 1) * np.clip((1.55 - t) / .3, 0, 1)
-    shake = np.sin(2 * np.pi * 8.5 * t) * env
-    return add(ch, sy=1.6 * shake, hr=3.0 * np.roll(shake, 2), hh_l=.012 * shake, hh_r=-.012 * shake,
-               fc_l=5 * shake, fc_r=-5 * shake), n
+    boil = np.clip((t - .20) / .22, 0, 1) * (t < e - .03)                              # it wants out
+    roar = np.clip((t - e - .06) / .06, 0, 1) * np.clip((e + .92 - t) / .25, 0, 1)      # and there it goes
+    shake = np.sin(2 * np.pi * 11 * t) * (.7 * boil + roar)
+    slow = np.sin(2 * np.pi * 7.5 * t + 1) * roar
+    return add(ch, sy=1.8 * shake, sr=1.2 * slow, hr=3.4 * np.roll(shake, 2), hh_l=.016 * shake, hh_r=-.016 * shake,
+               hx_l=.014 * slow, hx_r=.014 * slow, fc_l=6 * shake, fc_r=-6 * shake), n
 
 
 def dash_fwd():

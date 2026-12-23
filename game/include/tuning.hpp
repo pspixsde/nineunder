@@ -71,7 +71,9 @@ struct BarrierTuning { ///< E
 
 struct UltimateTuning { ///< Space
     float cooldown = 45.0f;
-    float duration = 10.0f;
+    float duration = 10.0f;      ///< From the eruption on.
+    float windup = 0.5f;         ///< From the key to the eruption (ULT_ERUPT in clips.py).
+    float brace = 1.15f;         ///< Rooted, holding his fire and beyond harm this long; a dash breaks free.
     float fireInterval = 0.12f;
     float reloadDuration = 0.65f;
     float fireballDamage = 46.0f; ///< 1.35 D, plus a burn stack.

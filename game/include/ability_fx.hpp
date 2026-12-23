@@ -10,6 +10,7 @@
 
 #include <array>
 #include <random>
+#include <span>
 #include <vector>
 
 namespace nine {
@@ -38,6 +39,17 @@ public:
     /// He is at `feet` (on the ground), moving along `direction`.
     void extendTrack(const nu::Vec3& feet, const nu::Vec3& direction);
     void endTrack();
+
+    /// A round scorch: it glows for `seconds`, then lies there as char and goes.
+    void scorch(const nu::Vec3& at, float halfWidth, float seconds);
+
+    /// The ultimate, before the eruption: everything loose is drawn into his `core`. `t` 0..1. Once a tick.
+    void gather(const nu::Vec3& core, float t, float dt);
+    /// He bursts: fire, sparks and stone out of `body` (points all over him) in every direction, the ground under
+    /// him breaks up, and for most of a second jets of fire stand out of him (pour).
+    void erupt(std::span<const nu::Vec3> body, const nu::Vec3& feet);
+    /// Every tick after erupt(): keeps the jets burning while they last.
+    void pour(std::span<const nu::Vec3> body, float dt);
 
     /// `back`: seconds from the last tick back to the moment drawn.
     void appendDraws(const SpriteView& view, float back, std::vector<nu::DrawItem>& out) const;
@@ -118,6 +130,21 @@ private:
         std::vector<Point> points;
     };
 
+    /// A round scorch.
+    struct Pit {
+        nu::Vec3 position{0.0f};
+        float halfWidth = 1.0f;
+        float seconds = 3.0f;
+        float seed = 0.0f;
+        float age = 0.0f;
+    };
+    /// One of the jets of fire standing out of him: from one point of his body, one way.
+    struct Jet {
+        size_t point = 0;
+        nu::Vec3 direction{0.0f, 1.0f, 0.0f};
+        float force = 1.0f;
+    };
+
     void addFlame(const Flame& flame);
     void addSpark(const Spark& spark);
     void addChunk(const Chunk& chunk);
@@ -128,8 +155,9 @@ private:
     [[nodiscard]] nu::Vec3 anywhere();
     void heave(const nu::Vec3& at, const nu::Vec3& direction, float halfWidth, float seconds);
     void burnTrack(float dt);
-    [[nodiscard]] static float trackHeat(const Track& track, float age);
-    [[nodiscard]] static float trackChar(const Track& track, float age);
+    /// Heat and char of ground that burns for `seconds`, `age` seconds after it was lit.
+    [[nodiscard]] static float heatAt(float seconds, float age);
+    [[nodiscard]] static float charAt(float seconds, float age);
 
     std::array<nu::GpuMesh, 4> rocks_{};
     nu::GpuMesh sheath_{};
@@ -139,6 +167,9 @@ private:
     std::vector<Smoke> smoke_;
     std::vector<Wake> wakes_;
     std::vector<Track> tracks_;
+    std::vector<Pit> pits_;
+    std::vector<Jet> jets_;
+    float pouring_ = 0.0f; ///< Seconds the jets still last.
     int nextWake_ = 1;
     std::mt19937 rng_{41u};
 };

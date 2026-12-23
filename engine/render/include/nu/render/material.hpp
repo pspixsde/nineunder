@@ -23,6 +23,7 @@ inline constexpr float kMapSky = 128.0f;       ///< Unfogged cloud dome (draw it
 inline constexpr float kMapInkFall = 256.0f;   ///< Falling ink and where it lands (uv in metres; see shadeInkFall).
 /// Rock plates over a molten core (Scoriath): lit like kMapSurface; the emissive map's red holds
 /// lava heat, and the vertex colour says plate edge (r), cloth / core (g) and crack wall (b).
+/// metallic = how hard it boils over, 0..1.
 inline constexpr float kMapMolten = 512.0f;
 /// Procedural lava, no textures: crust split by glowing seams, fixed in the world so overlapping
 /// pieces join up. emissive.w = heat (0 cold crust .. 1 fresh). A pool fades raggedly to its uv rim.

@@ -208,6 +208,8 @@ struct PlayerCombat {
     nu::Vec3 barrierEndPos{};
     float ultCooldown = 0.0f;
     float ultTimer = 0.0f;
+    float ultWindup = 0.0f; ///< > 0 until he erupts.
+    float ultHold = 0.0f;   ///< > 0 while the cast holds him.
     float dashSpeedTimer = 0.0f;
     // The sprint-dash in progress (PLAYTEST #13).
     float dashTimer = 0.0f;          ///< > 0 while dashing.
@@ -486,6 +488,9 @@ private:
     [[nodiscard]] bool isSimulating() const;
     [[nodiscard]] bool barrierActive() const;
     [[nodiscard]] bool ultActive() const;
+    /// Between the key and the end of the pose: he does nothing else and nothing hurts him.
+    [[nodiscard]] bool ultCasting() const;
+    void eruptUltimate();
     [[nodiscard]] bool playerInInkPool();
     [[nodiscard]] float currentFireInterval() const;
     [[nodiscard]] float currentReloadDuration() const;
@@ -595,8 +600,10 @@ private:
     float cameraKickPitch_ = 0.0f;
     float shake_ = 0.0f;     ///< Camera shake strength, 0..1.
     float heldShake_ = 0.0f;
-    float rush_ = 0.0f;      ///< 0..1: the view opens up while he slides.
-    float heldRush_ = 0.0f;
+    float widen_ = 0.0f;     ///< Degrees the view opens up: the slide, the eruption (it closes in before that).
+    float heldWiden_ = 0.0f;
+    float fury_ = 0.0f;      ///< 0..1: how far the ultimate has him (it fades in and out).
+    float blast_ = 0.0f;     ///< 1 at the eruption, gone in a second: the flash.
     float shakeTime_ = 0.0f;
     float cameraReach_ = 1.0e6f; ///< Current camera distance limit from collision (eases back out).
     float renderAlpha_ = 1.0f;

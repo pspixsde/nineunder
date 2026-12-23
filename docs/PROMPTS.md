@@ -62,30 +62,38 @@ Proposed look for the [third regular enemy](../PLAYTEST.md#parked-not-scheduled)
 
 **Prompt**
 
-> Create a wide modelling turnaround of a Scavenger Brute, a thickset humanoid
-> scavenger built to absorb punishment. Show the same creature head to toe in three
-> evenly spaced orthographic views, front, exact left profile and back. Align the
-> soles, knees, hips and eyes across all three views. Keep every strap, plate and
-> scar in the same place. Neutral A-pose, empty hands relaxed clear of the thighs,
-> feet flat and set wide. Plain mid-grey studio background, even soft lighting.
+> Create a wide modelling sheet of the Scavenger Brute, a hulking, three-armed
+> grave scavenger. Show the same creature head to toe in three orthographic views:
+> front, left profile showing the two-arm side, and back. Match the scale, pose,
+> seams and straps across views. Use a plain mid-grey background and soft, even
+> studio light. Render a grounded dark fantasy game sculpt with lifelike anatomy,
+> broad angular planes and tactile, weathered surfaces.
 >
-> Give him the believable anatomy of a heavy adult stone hauler, about seven and
-> a half heads tall. A thick neck slopes into a broad back, with the head carried
-> slightly forward. A deep ribcage, stout waist, powerful thighs and thick forearms
-> give him a low, solid stance. His bare, shaved scalp is furrowed with old scars.
-> A flattened nose and a heavy clenched jaw give his face a stubborn, wary look.
+> Build him like a heavyweight labourer with adult proportions. His head juts
+> forward between high, rounded shoulders. A deep chest and thick waist bear down
+> on powerful thighs, slightly bent knees and broad bare feet planted well apart.
+> His own right side has one massive arm with a riveted iron forearm brace. On his
+> left, a lean upper arm reaches outward while a shorter third arm hangs from a
+> distinct muscular socket grafted to the ribs just below the armpit. Stagger the
+> two left elbows in depth so each arm reads clearly in profile. All three hands
+> are empty and relaxed, with long, slightly curled fingers.
 >
-> He has made armour from the ruins. A curved fragment of a barred iron window
-> cups his left shoulder, its three bent bars strapped to a pad of cracked hide.
-> Two wide leather belts cross his back to hold it in place. His right shoulder
-> is bare, showing calloused ash-grey skin. Salvaged iron strips reinforce both
-> forearms. A short split hide apron leaves the knees visible. Grounded dark
-> fantasy game art, strong angular sculpted forms, matte soot-black iron, faded
-> oxblood leather and chalky stone dust worked into the creases.
+> A filthy ochre sack hood fits tightly over his skull, pulled together with
+> coarse black stitches. Tiny pale eyes peer through ragged dark holes. Crisscrossed
+> wire laces the mouth slit over broken teeth. Heavy sutures pucker bruised,
+> grey-pink flesh across the shoulders, ribs and thighs. Short yellowed bones
+> lashed along his right shoulder and upper arm break the outline of his back.
+> A torn brown hide apron crosses his belly and hangs in strips between his knees.
+> A rope belt carries a small jawbone, iron hooks and a few dark feathers.
+>
+> In a separate panel beside the turnaround, show his club in full side view:
+> a heavy tapered coffin of splintered dark planks bound with rusty iron bands
+> and rope, with a stout iron grip near one end for his powerful right hand.
 
 **Must read**
-- A wide, forward-set silhouette with one raised shoulder and an exposed head.
-- The weight comes from the torso and legs. Hands, feet and joints keep natural adult proportions.
+- Stitched sack hood, hunched shoulders and a wide, weight-bearing stance.
+- One braced right arm and two distinct left arms. Check the sides stay consistent from front to back.
+- The coffin club has a grip that fits the right hand and a clear outline for separate modelling.
 
 ---
 

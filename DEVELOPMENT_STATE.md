@@ -124,7 +124,7 @@ own art kit (unreleased), and lava and fire have real materials.
 - Imp telegraph / aggro bang while aggroed; damage always aggros. Enemies are a general
   `Enemy` with an `EnemyArchetype` (`enemy.hpp`): the Imp (ranged spit) and the Hellhound
   (melee lunge, own growl / lunge / death sounds). Both are skinned models
-  (`chr_imp.glb` on the refit UAL rig, `chr_hellhound.glb` on a hand-keyed quadruped rig);
+  (`chr_imp.glb` on its own solved rig, `chr_hellhound.glb` on a hand-keyed quadruped rig);
   `EnemyAnimator` samples wind-up, lunge, recover, rise and stagger clips from the sim timers
   and plays locomotion at ground speed. Corpses fall, hold and sink (`feel.corpseHold / corpseSink`).
   Imp spit leaves the animated jaw. Missing models fall back to the old capsule / box draws.
@@ -168,12 +168,11 @@ See `README.md`. Short path: VS Developer shell → `cmake --preset dev` →
 - Enemy AI is per-enemy (no shared squad plan): spreading comes from separation and from
   Imps avoiding each other's vantage spots. Hellhounds don't jump down ledges; a hound
   below a terrace with no ramp near waits at its foot.
-- Enemy hit volumes are unchanged by the models: the Imp's idle stoop puts the top of its head
-  around 1.2–1.3 m inside a 1.8 m volume, and shots at a hound's head or tail tip can pass through.
+- Enemy hit volumes are unchanged by the models: the Imp's stoop puts the top of its head
+  well below the top of a 1.8 m volume, and shots at a hound's head or tail tip can pass through.
 - Impact marks are flat discs; on curved or very uneven surfaces their edges can float.
 - The renderer has no levels of detail and no occlusion culling: a distant enemy costs as many triangles as
   a near one, and things behind a wall are still sent to the GPU (their pixels are not shaded).
-- The Imp reads darker in the arena than in its pale reference image.
 - Scoriath has no foot IK: on stairs and slopes a foot can hang or sink a little. He has three fingers
   and a thumb per hand. The Tripo mold is no longer in the game but is still in the repo; its
   license is still to confirm (`assets/THIRD_PARTY.md`).

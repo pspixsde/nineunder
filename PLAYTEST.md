@@ -152,6 +152,23 @@ None open. Answered 2026-12-14:
 
 ## Session log
 
+### 2026-12-23 — A new Imp and black sludge (toward `v0.16.0`, not released)
+
+- **Your request:** a detailed Imp that fits the game, red-brown so it stands out, animated as well as Scoriath, and a spit
+  that is clearly black sludge with dissolved entrails. What it does: `CHANGELOG.md`, *Unreleased*. How it is
+  made: `docs/CHARACTERS.md`, *Imp*.
+- **Checked by the agent** (scripted runs and still frames, not hands-on play):
+  - `dev` build and all tests pass; no Vulkan or error messages in the captured runs.
+  - `check.py` on ten clips: in walk, run and retreat a planted foot moves less than 3 cm; no seams or jerks.
+  - In the game: wind-up, spit, hit on Scoriath, drool, splats, retreat, death by fireball, rising from the ink, the finisher.
+  - Dev build, four Imps near the gate, two runs each, before → after: median frame 6.2 → 6.5 and 6.0 → 6.2 ms.
+    Other programs were running on the PC.
+- **Not yet checked by hand**
+  - How the movement looks in motion: only still frames and measurements were seen, no live play.
+  - Sludge running down a wall, and a whole wave spitting at once.
+  - Whether the thinner yellow warning is still easy to catch at the edge of the screen.
+  - The spit's sound is the old one.
+
 ### 2026-12-23 — Everything on one branch (toward `v0.16.0`, not released)
 
 - `phase/v0.16.0`, `fix/scoriath-abilities`, `fix/imp-finisher` and `chore/lore` are merged into `main`. The entries below still apply.

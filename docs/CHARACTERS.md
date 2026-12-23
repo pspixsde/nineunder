@@ -219,30 +219,44 @@ puff and a small camera dip.
 
 ### Imp (`chr_imp`)
 
-A 1.80 m A-pose with 11,992 triangles. The Blender script refits the Quaternius UAL
-skeleton to `chr_imp/skeleton.json`, mirrors the left limbs and copies world rotations.
-The hands are rigid. The 24-joint rig includes a `jaw` under `Head` for the lower teeth,
-tongue and ink. A spine and neck pass gives each clip the stoop. The face lifts on the
-two zombie loops so the eyes stay visible.
+1.80 m tall, starved, flayed and stooped: 46,720 triangles, 2048 maps, 41 joints. The body is a sculpt generated from
+`references/imp.jpeg`, cleaned, rigged, painted and animated by the scripts in `assets/source/character/chr_imp/`.
+The reference is grey. The owner asked for red-brown so that it stands out from the paving; the paint in `bake.py`
+overrides the reference.
 
-| Clip | Source | Cue |
-|---|---|---|
-| `idle` | `Zombie_Idle_Loop` | Rest |
-| `walk` | `Zombie_Walk_Fwd_Loop` | Roam or reverse for retreat |
-| `run` | `Jog_Fwd_Loop` | Chase |
-| `spit_windup` | Keyed | Heave, rear up, spread arms and open the jaw |
-| `spit` | Keyed | Lurch and recoil |
-| `hit` | `Hit_Chest` | Upper-body flinch |
-| `stagger` | `Hit_Knockback` | Knockback with a return to idle |
-| `death` | `Death01` | Fall onto the back |
-| `rise` | Keyed | Reach up through the ink |
-| `finished` | Solved | Scoriath's finisher: it hangs from his palm, is run through and slammed down |
+```powershell
+$py = "build/charenv/Scripts/python.exe"          # the environment of Scoriath's scripts, above
+$dir = "assets/source/character/chr_imp"
+& $py "$dir/build_body.py"                         # sculpt.npz -> game mesh and skin weights
+& $py "$dir/bake.py"                               # UVs, normals and paint; 1024 as an argument for a quick look
+& $py "$dir/export.py"                             # clips -> chr_imp.glb and clips.json
+& $py "$dir/finished.py"                           # adds the finisher clip: always after export.py
+& $py "$dir/check.py"                              # sliding feet, seams, jerks, floor
+& $py "$dir/preview.py" sheet.jpg walk 8 90,20     # pictures of a clip, or of the model without a clip name
+```
 
-`finished` comes from `chr_imp/finished.py`, which solves it against Scoriath's `finisher` and adds it to
-`chr_imp.glb`; nothing else in the file changes. The Imp is a set of weights on cords under his hand, and its muscles
-let go at the blow. In the game `EnemyAnimator` pins its throat to his palm. **Run it after `rig_and_export.py`**, which
-drops the clip. That script also writes older textures than the game's: `chr_imp_model.blend` still holds the images
-from before 408ebad.
+`clean_sculpt.py raw.glb` made `sculpt*.npz` from the generator's output and is only needed for a new sculpt.
+`imp_rig.py` holds the joints, `imp_solver.py` turns control channels into poses, `imp_clips.py` is the acting. The
+first 24 joints are the old ones; new are four two-joint claws per hand and `drool`, the strings of sludge at
+the jaw, which hang plumb and trail when it moves.
+
+| Clip | Cue |
+|---|---|
+| `idle` | Hitching breath, the head jerks after sounds, the claws knead |
+| `walk` / `run` / `back` | Limp at 1.70 m/s, lope at 4.60 m/s, backing away at 2.10 m/s. A planted foot stays put within 3 cm |
+| `spit_windup` | Gags, rears up, spreads its arms and opens the jaw |
+| `spit` | Lurches, retches and wipes itself upright |
+| `hit` | Upper-body flinch |
+| `stagger` | Knocked back, returns to idle |
+| `death` | Knees give, falls on its face |
+| `rise` | Claws its way up through the ink |
+| `finished` | Scoriath's finisher: it hangs from his palm, is run through and slammed down |
+
+`finished.py` solves its clip against Scoriath's `finisher`. The Imp is a set of weights on cords under his hand, and its
+muscles let go at the blow. In the game `EnemyAnimator` pins its throat to his palm.
+
+The emissive map holds the eyes and a faint heat that follows the skin. The game turns it up while an Imp winds up or is
+weak enough for the finisher, and down when it dies (`tint` in `enemy_animator.cpp`).
 
 The wind-up ends on the first spit key. Both the clear-arc test and the projectile
 transform a point at the lips by that key's jaw skin matrix and the current facing.
@@ -273,19 +287,18 @@ sides of the line to the planted foot. All clips are authored in the rig script.
 `EnemyAnimator` owns one model per type. Each enemy has its own pose and palette,
 indexed in spawn order. The editor and menu share the first idle frame. Fixed ticks
 sample wind-up, lunge, recover and rise by the fraction of the AI timer elapsed.
+Every change of clip blends for 0.07 to 0.13 s (`blendSeconds`), except into `rise` and from the wind-up into the spit.
 Locomotion crossfades between loops and divides horizontal speed by the measured
 ground speed in each `clips.json`. The final death key holds for `feel.corpseHold`
 seconds before the body sinks over `feel.corpseSink`. Death removes the enemy from
 combat and wave counts immediately.
 
-To rebuild from the approved bodies, use Blender 4.2 and the UAL files described
+To rebuild the Hellhound from its approved body, use Blender 4.2 and the UAL files described
 above. Run from the repository root in PowerShell.
 
 ```powershell
-foreach ($name in 'imp','hellhound') {
-    $dir = "assets/source/character/chr_$name"
-    & $env:NU_BLENDER -b "$dir/chr_${name}_model.blend" --python-exit-code 1 -P "$dir/rig_and_export.py" -- --sheets "build/dev/${name}_clips"
-}
+$dir = "assets/source/character/chr_hellhound"
+& $env:NU_BLENDER -b "$dir/chr_hellhound_model.blend" --python-exit-code 1 -P "$dir/rig_and_export.py" -- --sheets "build/dev/hellhound_clips"
 python assets/source/character/clip_sheets.py
 ```
 

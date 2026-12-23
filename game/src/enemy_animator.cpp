@@ -73,6 +73,9 @@ void tint(std::span<nu::DrawItem> draws, const Enemy& e, const Tuning& tuning, f
         glow += nu::Vec3{0.018f, 0.004f, 0.0f} * beat;
         rim = {1.0f, 0.36f, 0.06f, 0.55f + 0.35f * beat};
     }
+    if (!hound && !e.alive && e.finisherTime < 0.0f) {
+        scale *= std::clamp(1.0f - (e.deathTime - 0.5f) / 1.2f, 0.0f, 1.0f); // eyes and skin go cold
+    }
     for (auto& draw : draws) {
         draw.material.rim = rim;
         draw.material.emissive += nu::Vec4{glow, 0.0f};

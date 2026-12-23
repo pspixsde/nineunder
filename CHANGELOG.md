@@ -66,6 +66,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- **A new Imp.** Flayed, starved and horned, with ribs, sinew, torn cheeks and claws you can count, in red-brown instead
+  of grey, so it stands out from the stone. Every movement is new: it limps, lopes, gags and rears up to spit, falls
+  on its knees and then on its face. It backs away on its own steps instead of walking in reverse, and one movement
+  now runs into the next. The yellow warning and the glow of a weak Imp light its outline and eyes; they no longer
+  paint the whole body.
+- **Imps spit black sludge.** It is a wet, ropey mass with a length of their own gut wound into it. It drips from their
+  mouths, sheds drops in flight, splashes over Scoriath, and leaves splats that run down walls and dry up. The
+  green ball is gone. Damage, speed and range are the same.
 - **The main attack is molten rock, not a disc of flame.** Each shot is a lump of melt in a ragged sheath of fire,
   with a burning wake that drifts and thins out behind it. Where it hits, fire and sparks spray off the surface,
   stone chips fly, and the spot chars, cracks and glows in the stone itself. Heavier shots leave bigger marks.

@@ -285,7 +285,8 @@ def main():
     lit = step(.018, .085, skin.max(1))[:, None]
     pale = step(.10, .32, skin.max(1))[:, None]              # but the light patches stay as they are: no pink
     skin = skin * (1 + 1.0 * lit * (1 - .85 * pale))
-    skin /= 1 + np.maximum(skin.max(1, keepdims=True) - .45, 0)
+    top = skin.max(1, keepdims=True)                          # in full light it stays brown, not coral
+    skin *= np.where(top > .15, (.15 + .17 * np.tanh((top - .15) / .17)) / np.maximum(top, 1e-3), 1) * np.array([1, 1.04, 1.02])
     skin = np.clip(skin, .0025, .75)
     # A fever under the skin, drawn like the skin itself. The game turns it up when he retches or is ripe for the finisher.
     glow += (skin * lit * (1 - sludge[:, None]) * [.105, .048, .030]) * ~ey[:, None]

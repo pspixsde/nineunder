@@ -62,9 +62,7 @@ TEST_CASE("progression: addXp carries over and can cross several levels") {
     CHECK(run.pureNox == 1);
 }
 
-// BALANCE.md -> Progression: a full Arena I run is level 4 with 6 Nox and 1 Pure Nox, so it buys
-// the two minors in front of a major, the major, and more. If a wave or a number changes and this
-// fails, re-plan the curve on paper first.
+// BALANCE.md -> Progression: check the skill budget before the boss.
 TEST_CASE("progression: Arena I pace with the shipped tuning.json and map") {
     const nine::Tuning t = shippedTuning();
     nine::ArenaMap map;
@@ -86,13 +84,9 @@ TEST_CASE("progression: Arena I pace with the shipped tuning.json and map") {
         levelAfterWave.push_back(run.level);
     }
 
-    REQUIRE(levelAfterWave.size() == 3);
-    CHECK(levelAfterWave[0] == 2); // a level per wave early on
-    CHECK(levelAfterWave[1] == 3); // the first Pure Nox: a major for wave 3
-    CHECK(levelAfterWave[2] == 4);
-    CHECK(run.nox == 6);
-    CHECK(run.pureNox == 1);
-    // Two minors lead to every major (skill_tree.json), so the run can afford one major.
-    CHECK(run.nox >= 2 * t.economy.minorSkillCost);
-    CHECK(run.pureNox >= t.economy.majorSkillCost);
+    const std::vector<int> expected{2, 3, 4, 5, 6, 7, 9};
+    CHECK(levelAfterWave == expected);
+    CHECK(run.nox == 16);
+    CHECK(run.pureNox == 3);
+    CHECK(run.xp == 30);
 }

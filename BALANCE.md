@@ -64,16 +64,10 @@ Standing still in the open against four Imps that all hit (one spit each per ~1.
 him in about 6 s; a lone hound that lands every bite, in about 23 s. Moving, cover, the
 barrier and Q are what close that gap.
 
-**Waves of Arena I** (HP to burn through, in fireballs and in seconds of sustained fire):
-
-| Wave | Enemies | HP | Fireballs | Sustained fire |
-|------|---------|----|-----------|----------------|
-| 1 | 4 Imps | 520 | ~15.3 (~2.5 clips) | ~8 s |
-| 2 | 2 Imps + 2 Hellhounds | 660 | ~19.4 (~3.2 clips) | ~10 s |
-| 3 | 3 Imps + 2 Hellhounds + 1 Scavenger Brute | 1,190 | ~35 (~5.8 clips) | ~18 s |
-
-The ultimate (~220 DPS plus burns for 10 s, about 2,200 damage) clears any of them: that is
-its job.
+**Arena I** starts with four placed Imps. The first kill alerts the rest. Later waves
+draw from nearby pools in groups, with a pause to spend Nox between waves. See
+[Progression](#progression-v0120-playtest-18) for the roster and [Encounter](#encounter)
+for the pace. The last wave has 2,050 HP, enough to reward saving the ultimate for it.
 
 **What each ability is for:** fireball = steady single-target damage, the main source. Q =
 hit a line, push it back and break wind-ups (the answer to a lunging hound or a pack lining up
@@ -257,7 +251,9 @@ at 70 % of the wind-up, so a late sidestep or a dash clears it; Q breaks the win
 |------|-----|---------|-----------|-------|
 | Breather after a wave (s) | `encounter.waveBreather` | 2.2 | | |
 | Rise telegraph (s) | `encounter.riseTelegraph` | 1.9 | | Ink bubbles before the first rise |
-| Rise stagger (s) | `encounter.riseStagger` | 0.45 | | Between enemies of one wave |
+| Rise stagger (s) | `encounter.riseStagger` | 0.8 | | Between enemies in each group |
+| Wave capacity | `encounter.waveCapacity` | 5 | | Includes enemies still rising |
+| Reinforce at | `encounter.reinforceAt` | 2 | | Survivors left when the next group is called |
 | Gate opening (s) | `encounter.gateOpenSeconds` | 3 | | |
 
 ---
@@ -314,33 +310,22 @@ shipped map.
 **1. XP = 2.5 per fireball an enemy takes to kill.** Its XP is the work it costs, not how scary
 it is: Imp (4 fireballs) **10**, Hellhound (6) **15**. Scavenger Brute (12) **30**.
 
-**2. Arena I is worth 180 XP:** 9 Imps, 4 Hellhounds and a Scavenger Brute.
+**2. Arena I waves** give 630 XP before the boss. The first two clears each pay a level,
+so the first major can be ready for the Brute in wave 3. Level 6 comes during wave 5 and
+level 9 during wave 7. That gives a budget of 16 Nox and 3 Pure Nox before the den opens.
 
-| Wave | Enemies | XP | XP so far |
-|------|---------|----|-----------|
-| 1 | 4 Imps (placed) | 40 | 40 |
-| 2 | 2 Imps + 2 Hellhounds | 50 | 90 |
-| 3 | 3 Imps + 2 Hellhounds + 1 Scavenger Brute | 90 | 180 |
+| Wave | Imps | Hounds | Brutes | XP | Total XP | Level |
+|------|------|--------|--------|----|----------|-------|
+| 1 | 4 | 0 | 0 | 40 | 40 | 2 |
+| 2 | 2 | 2 | 0 | 50 | 90 | 3 |
+| 3 | 3 | 1 | 1 | 75 | 165 | 4 |
+| 4 | 3 | 4 | 0 | 90 | 255 | 5 |
+| 5 | 4 | 2 | 1 | 100 | 355 | 6 |
+| 6 | 3 | 2 | 2 | 120 | 475 | 7 |
+| 7 | 5 | 3 | 2 | 155 | 630 | 9 |
 
-**3. XP to the next level = 40 + 10 × (level − 1).** The first level is exactly wave 1, and
-every level after costs 10 more, so levels come once a wave early and slow down later.
-
-| Level | XP from the last | XP in total | Reached | Pays |
-|-------|------------------|-------------|---------|------|
-| 2 | 40 | 40 | last kill of wave 1 | 2 Nox |
-| 3 | 50 | 90 | last kill of wave 2 | 2 Nox + 1 Pure Nox |
-| 4 | 60 | 150 | during wave 3 | 2 Nox |
-| 5 | 70 | 220 | Arena II | 2 Nox |
-| 6 | 80 | 300 | | 2 Nox + 1 Pure Nox |
-
-The first two levels land with the kill that ends a wave, so they are spent in the breather (the
-tree pauses the game). Level 4 comes with the Brute or just before him, and the last 30 XP carry
-over to Arena II.
-
-**4. What a run buys.** A minor costs 1 Nox, a major 1 Pure Nox, and every major sits two
-minors from the centre. Level 2 buys the two minors to a major's door; level 3 buys the major,
-so **wave 3 is played with it**; level 4 buys two more minors. Arena I ends with **6 minors and
-1 major**: a few skills and one that changes how you play (the phase's "done when").
+**3. XP to the next level = 40 + 10 × (level − 1).** A minor costs 1 Nox and a major
+costs 1 Pure Nox. Two minors lead to each major. The tree pauses the game.
 
 | Stat | Key | Current | Suggested | Notes |
 |------|-----|---------|-----------|-------|

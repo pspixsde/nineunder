@@ -197,6 +197,8 @@ std::vector<TuningField> tuningFields(Tuning& t) {
     add("encounter.waveBreather", w.waveBreather);
     add("encounter.riseTelegraph", w.riseTelegraph);
     add("encounter.riseStagger", w.riseStagger);
+    addInt("encounter.waveCapacity", w.waveCapacity);
+    addInt("encounter.reinforceAt", w.reinforceAt);
     add("encounter.gateOpenSeconds", w.gateOpenSeconds);
 
     BreakableTuning& b = t.breakables;

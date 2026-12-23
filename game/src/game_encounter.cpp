@@ -69,7 +69,17 @@ void GameApp::updateEncounter(float dt) {
 
     switch (e.phase) {
     case EncounterPhase::Fighting: {
-        if (anyEnemyAlive(enemies_)) {
+        const int alive = static_cast<int>(std::count_if(enemies_.begin(), enemies_.end(), [](const Enemy& enemy) {
+            return enemy.alive;
+        }));
+        if (e.wave.remaining() > 0) {
+            if (const int count = e.wave.nextGroup(alive, tuning_.encounter); count > 0) {
+                scheduleInkRises(count);
+                e.phase = EncounterPhase::InkStirring;
+            }
+            break;
+        }
+        if (alive > 0) {
             break;
         }
         if (run_.wave + 1 < waveCount()) {
@@ -79,6 +89,7 @@ void GameApp::updateEncounter(float dt) {
             e.rising.clear();
             char sub[80];
             const WaveSpec& wave = arenaMap_.waves[static_cast<size_t>(run_.wave - 1)];
+            e.wave.start(wave);
             std::snprintf(sub, sizeof(sub), "Wave %d of %d%s", run_.wave + 1, waveCount(),
                           wave.brutes > 0       ? "  \xC2\xB7  Something heavy among them"
                           : wave.hellhounds > 0 ? "  \xC2\xB7  Hellhounds among them"
@@ -92,27 +103,21 @@ void GameApp::updateEncounter(float dt) {
         break;
     }
     case EncounterPhase::InkStirring: {
-        if (e.phaseTimer > 0.0f) {
+        if (e.rising.empty()) {
             e.phaseTimer -= dt;
             if (e.phaseTimer <= 0.0f) {
-                scheduleInkRises();
+                scheduleInkRises(e.wave.nextGroup(0, tuning_.encounter));
             }
             break;
         }
-        bool pending = false;
         for (InkRise& rise : e.rising) {
-            if (rise.delay <= 0.0f) {
-                continue;
-            }
             rise.delay -= dt;
             if (rise.delay <= 0.0f) {
                 spawnRisenEnemy(rise.type, rise.position);
-            } else {
-                pending = true;
             }
         }
-        if (!pending) {
-            e.rising.clear();
+        std::erase_if(e.rising, [](const InkRise& rise) { return rise.delay <= 0.0f; });
+        if (e.rising.empty()) {
             e.phase = EncounterPhase::Fighting;
         }
         break;
@@ -140,41 +145,39 @@ void GameApp::updateEncounter(float dt) {
     }
 }
 
-void GameApp::scheduleInkRises() {
+void GameApp::scheduleInkRises(int count) {
     EncounterState& e = encounter_;
-    const WaveSpec& wave = arenaMap_.waves[static_cast<size_t>(run_.wave - 1)];
-    // Spread the kinds through the wave: Imp, hound, Imp, hound ... then whatever is left.
-    std::vector<EnemyType> order;
-    for (int i = 0; i < std::max(wave.imps, wave.hellhounds); ++i) {
-        if (i < wave.imps) {
-            order.push_back(EnemyType::Imp);
-        }
-        if (i < wave.hellhounds) {
-            order.push_back(EnemyType::Hellhound);
-        }
-    }
-    // The Brute last: the others are on him by the time it has climbed out.
-    order.insert(order.end(), static_cast<size_t>(wave.brutes), EnemyType::Brute);
-    const int count = static_cast<int>(order.size());
     std::vector<const MapObject*> pools;
     for (const MapObject& obj : arenaMap_.objects) {
         if (obj.kind == MapObjectKind::InkPool) {
             pools.push_back(&obj);
         }
     }
+    // Prefer nearby pools. Re-evaluate when reinforcements arrive: he may have
+    // crossed the island since the first group, and a distant Brute takes ages to arrive.
+    const nu::Vec3 player = character().position();
+    std::sort(pools.begin(), pools.end(), [&](const MapObject* a, const MapObject* b) {
+        return glm::distance(a->position, player) < glm::distance(b->position, player);
+    });
     std::uniform_real_distribution<float> unit(-1.0f, 1.0f);
     for (int i = 0; i < count; ++i) {
         nu::Vec3 at{};
+        float searchRadius = kNavAgentRadius;
         if (!pools.empty()) {
-            const MapObject& pool = *pools[static_cast<size_t>(i + run_.wave) % pools.size()];
+            const MapObject& pool = *pools[static_cast<size_t>(i) % pools.size()];
+            searchRadius = pool.radius;
             at = pool.position + nu::Vec3{unit(rng_), 0.0f, unit(rng_)} * (pool.radius * 0.5f);
         } else {
             // No pools authored: rise in the courtyard instead.
             at = arena_.island.clampInside({unit(rng_) * 10.0f, 0.0f, -3.0f + unit(rng_) * 8.0f}, 1.5f);
         }
+        if (const auto cell = nearestWalkable(nav_, {at.x, at.z}, searchRadius)) {
+            at.x = cell->x;
+            at.z = cell->y;
+        }
         at.y = terrain_.surfaceHeight(at);
         const float delay = tuning_.encounter.riseTelegraph + static_cast<float>(i) * tuning_.encounter.riseStagger;
-        e.rising.push_back({at, delay, delay, order[static_cast<size_t>(i)]});
+        e.rising.push_back({at, delay, delay, e.wave.order[static_cast<size_t>(e.wave.sent++)]});
     }
     sounds_.play(Sfx::WaveStir);
 }
@@ -287,6 +290,8 @@ void GameApp::devClearArena() {
         imp.deathTime = -1.0f;
         imp.hp = 0.0f;
     }
+    encounter_.wave = {};
+    encounter_.rising.clear();
     run_.wave = waveCount() - 1;
     encounter_.phase = EncounterPhase::Fighting; // next tick resolves to Cleared
 }

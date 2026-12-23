@@ -62,6 +62,7 @@ struct WaveSpec {
 };
 
 struct ArenaMap {
+    int arena = 1; ///< One-based. Older maps were all Arena I.
     nu::Vec3 spawnPoint{0.0f, 2.0f, 0.0f};
     nu::Vec3 nextLevelPoint{0.0f, 0.05f, -36.0f};
     std::vector<MapObject> objects{};

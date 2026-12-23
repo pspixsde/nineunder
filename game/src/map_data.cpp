@@ -166,7 +166,7 @@ bool saveArenaMap(const std::filesystem::path& path, const ArenaMap& map) {
         return false;
     }
 
-    out << "{\n  \"version\": " << kArenaMapVersion << ",\n  \"spawn\": ";
+    out << "{\n  \"version\": " << kArenaMapVersion << ",\n  \"arena\": " << map.arena << ",\n  \"spawn\": ";
     writeVec3(out, map.spawnPoint);
     out << ",\n  \"nextLevel\": ";
     writeVec3(out, map.nextLevelPoint);
@@ -223,6 +223,9 @@ bool loadArenaMap(const std::filesystem::path& path, ArenaMap& outMap) {
         return i < text.size() ? i + 1 : std::string::npos;
     };
 
+    if (size_t i = findKey("arena"); i != std::string::npos) {
+        map.arena = std::clamp(std::atoi(text.c_str() + i), 1, 9);
+    }
     if (size_t i = findKey("spawn"); i != std::string::npos) {
         parseVec3(text, i, map.spawnPoint);
     }
@@ -344,6 +347,20 @@ bool loadArenaMap(const std::filesystem::path& path, ArenaMap& outMap) {
         NU_LOG_INFO("Arena map {} is v{}: scaled x{} to v2 (save to keep)", path.string(), version, kArenaScaleV2);
     }
 
+    // Keep the roster consistent for placed enemies and ink reinforcements alike.
+    std::erase_if(map.objects, [&](const MapObject& o) {
+        return (map.arena > 7 && o.kind == MapObjectKind::Hellhound) ||
+               (map.arena != 1 && o.kind == MapObjectKind::Brute);
+    });
+    for (WaveSpec& wave : map.waves) {
+        if (map.arena > 7) {
+            wave.hellhounds = 0;
+        }
+        if (map.arena != 1) {
+            wave.brutes = 0;
+        }
+    }
+    std::erase_if(map.waves, [](const WaveSpec& wave) { return wave.total() == 0; });
     outMap = std::move(map);
     NU_LOG_INFO("Loaded arena map {} ({} objects)", path.string(), outMap.objects.size());
     return true;

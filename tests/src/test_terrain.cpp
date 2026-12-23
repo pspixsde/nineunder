@@ -1,4 +1,5 @@
 #include "map_data.hpp"
+#include "encounter.hpp"
 #include "terrain.hpp"
 
 #include <doctest/doctest.h>
@@ -231,7 +232,7 @@ TEST_CASE("map v3: plain wave numbers load as Imp-only waves") {
     CHECK(back.waves[1] == nine::WaveSpec{4, 0});
 }
 
-TEST_CASE("shipped Arena I: wave 1 is Imps only, later waves mix in Hellhounds, the last one a Brute") {
+TEST_CASE("shipped Arena I: wave 1 is Imps only, reinforcements and Brutes build toward the final wave") {
     nine::ArenaMap map;
     REQUIRE(nine::loadArenaMap(std::filesystem::path(NU_TEST_SOURCE_DIR) / "assets/maps/arena_i.json", map));
     bool placedHound = false;
@@ -239,9 +240,48 @@ TEST_CASE("shipped Arena I: wave 1 is Imps only, later waves mix in Hellhounds, 
         placedHound = placedHound || o.kind == nine::MapObjectKind::Hellhound;
     }
     CHECK_FALSE(placedHound);
-    REQUIRE(map.waves.size() == 2);
-    CHECK(map.waves[0].hellhounds > 0);
-    CHECK(map.waves[1].hellhounds > 0);
-    CHECK(map.waves[0].brutes == 0);
-    CHECK(map.waves[1].brutes == 1);
+    REQUIRE(map.waves.size() == 6);
+    CHECK(map.arena == 1);
+    CHECK(map.waves.front().brutes == 0);
+    CHECK(map.waves.back().brutes == 2);
+    const nine::EncounterTuning tuning;
+    int brutes = 0;
+    for (const auto& wave : map.waves) {
+        CHECK(wave.imps > 0);
+        CHECK(wave.hellhounds > 0);
+        brutes += wave.brutes;
+        nine::WaveQueue queue;
+        queue.start(wave);
+        REQUIRE(queue.remaining() == wave.total());
+        CHECK(std::count(queue.order.begin(), queue.order.end(), nine::EnemyType::Brute) == wave.brutes);
+        int alive = 0;
+        while (queue.remaining() > 0) {
+            const int count = queue.nextGroup(alive, tuning);
+            REQUIRE(count > 0);
+            queue.sent += count;
+            alive += count;
+            CHECK(alive <= tuning.waveCapacity);
+            CHECK(queue.nextGroup(alive, tuning) == 0);
+            alive = tuning.reinforceAt;
+        }
+    }
+    CHECK(brutes == 6);
+}
+
+TEST_CASE("arena roster applies to placed enemies and waves") {
+    const auto path = std::filesystem::temp_directory_path() / "nine_under_roster.json";
+    for (int arena = 1; arena <= 9; ++arena) {
+        nine::ArenaMap map;
+        map.arena = arena;
+        map.objects = {{nine::MapObjectKind::Imp}, {nine::MapObjectKind::Hellhound}, {nine::MapObjectKind::Brute}};
+        map.waves = {{1, 1, 1}, {0, 0, 2}};
+        REQUIRE(nine::saveArenaMap(path, map));
+        nine::ArenaMap back;
+        REQUIRE(nine::loadArenaMap(path, back));
+        REQUIRE(back.arena == arena);
+        REQUIRE(back.waves.size() == (arena == 1 ? 2 : 1));
+        CHECK(back.waves.front() == nine::WaveSpec{1, arena <= 7 ? 1 : 0, arena == 1 ? 1 : 0});
+        CHECK(back.objects.size() == back.waves.front().total());
+    }
+    std::filesystem::remove(path);
 }

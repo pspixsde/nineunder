@@ -1,5 +1,6 @@
 {
   "version": 4,
+  "arena": 1,
   "spawn": [0, 2, 44.5],
   "nextLevel": [0, 0.05, -64.1],
   "objects": [
@@ -29,7 +30,7 @@
     {"type": "stairs", "pos": [-28, 0, -20.5], "aggroRadius": 16, "radius": 1, "yaw": 180, "variant": 0, "size": [4, 1.8, 4]},
     {"type": "imp", "pos": [-8, 0, -12], "aggroRadius": 12, "radius": 1.5},
     {"type": "imp", "pos": [8, 0, -16], "aggroRadius": 12, "radius": 1.5},
-    {"type": "imp", "pos": [-9, 0, 18], "aggroRadius": 12, "radius": 1.5},
+    {"type": "imp", "pos": [-9, 0, 18], "aggroRadius": 26, "radius": 1.5},
     {"type": "imp", "pos": [29.5, 2.6, -20], "aggroRadius": 14, "radius": 1.5},
     {"type": "inkPool", "pos": [-4.5, -1.6, 4.5], "aggroRadius": 16, "radius": 2},
     {"type": "inkPool", "pos": [2.5, -1.6, -1.5], "aggroRadius": 16, "radius": 2},
@@ -134,5 +135,12 @@
     {"type": "bones", "pos": [41.6, 0, -7.8], "aggroRadius": 16, "radius": 1, "yaw": 30, "scale": 1, "variant": 1},
     {"type": "bones", "pos": [40.5, 0, 2.0], "aggroRadius": 16, "radius": 1, "yaw": 200, "scale": 0.8, "variant": 0}
   ],
-  "waves": [{"imp": 2, "hellhound": 2, "brute": 0}, {"imp": 3, "hellhound": 2, "brute": 1}]
+  "waves": [
+    {"imp": 2, "hellhound": 2, "brute": 0},
+    {"imp": 3, "hellhound": 1, "brute": 1},
+    {"imp": 3, "hellhound": 4, "brute": 0},
+    {"imp": 4, "hellhound": 2, "brute": 1},
+    {"imp": 3, "hellhound": 2, "brute": 2},
+    {"imp": 5, "hellhound": 3, "brute": 2}
+  ]
 }

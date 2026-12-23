@@ -9,6 +9,7 @@
 #include "vale.hpp"
 #include "arena_terrain.hpp"
 #include "enemy.hpp"
+#include "encounter.hpp"
 #include "finisher.hpp"
 #include "map_data.hpp"
 #include "kit_math.hpp"
@@ -75,6 +76,7 @@ struct InkRise {
 struct EncounterState {
     EncounterPhase phase = EncounterPhase::Fighting;
     float phaseTimer = 0.0f;
+    WaveQueue wave;
     std::vector<InkRise> rising;
     bool gateMoving = false; ///< Cleared, and the gate has been set going (by its scene).
     float gateOpen = 0.0f; ///< 0 closed .. 1 fully sunk
@@ -426,7 +428,7 @@ private:
     // Encounter (game_encounter.cpp)
     void resetEncounterState();
     void updateEncounter(float dt);
-    void scheduleInkRises();
+    void scheduleInkRises(int count);
     void spawnRisenEnemy(EnemyType type, const nu::Vec3& position);
     void setGateClosed(bool closed);
     /// How far the gate is down in this frame, between two ticks.

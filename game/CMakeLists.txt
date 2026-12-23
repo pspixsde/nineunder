@@ -3,6 +3,7 @@ add_library(NineUnderLogic STATIC
     src/breakables.cpp
     src/cloth_sim.cpp
     src/cutscene.cpp
+    src/encounter.cpp
     src/enemy_clips.cpp
     src/finisher.cpp
     src/input_actions.cpp

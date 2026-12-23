@@ -165,7 +165,9 @@
   "encounter": {
     "waveBreather": 2.2,
     "riseTelegraph": 1.9,
-    "riseStagger": 0.45,
+    "riseStagger": 0.8,
+    "waveCapacity": 5,
+    "reinforceAt": 2,
     "gateOpenSeconds": 3
   },
   "breakables": {

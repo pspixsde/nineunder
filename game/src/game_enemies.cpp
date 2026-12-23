@@ -91,6 +91,16 @@ void GameApp::killEnemy(Enemy& enemy) {
     enemy.windupFlashTimer = 0.0f;
     enemy.burnStacks.clear();
 
+    // Once the first sentry falls the others hunt him, including the Imp on the far terrace.
+    if (run_.wave == 0) {
+        for (Enemy& other : enemies_) {
+            if (other.alive && !other.aggroed) {
+                other.aggroed = true;
+                other.ai = EnemyAiState::Chase;
+            }
+        }
+    }
+
     // Kills give XP; levels give Nox (PLAYTEST #18).
     const EnemyArchetype& arch = archetype(enemy);
     sounds_.playAt(arch.deathSfx, enemy.position + nu::Vec3{0.0f, 1.0f, 0.0f});

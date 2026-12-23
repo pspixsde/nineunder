@@ -140,7 +140,9 @@ struct FinisherTuning {
 struct EncounterTuning {
     float waveBreather = 2.2f;  ///< Quiet beat after a wave dies.
     float riseTelegraph = 1.9f; ///< Ink bubbles before the first enemy emerges.
-    float riseStagger = 0.45f;  ///< Between enemies of one wave.
+    float riseStagger = 0.8f;   ///< Between enemies of one group.
+    int waveCapacity = 5;       ///< Alive or emerging at once.
+    int reinforceAt = 2;        ///< Send the next group at this many survivors.
     float gateOpenSeconds = 3.0f;
 };
 

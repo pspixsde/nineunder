@@ -210,7 +210,9 @@ There are **two** of them, **twins**: one is the exact copy of the other, **mirr
 
 They care nothing for the rules and nothing for the inmates. They do care about their **turf and their comfort**. To them, Scoriath is an **intruder**: a raging, molten **impostor** who crawled out of the river and is wrecking their quiet little corner of hell. That is reason enough to wake up and try to cave his skull in.
 
-They stay out of sight in a **hiding place** of their own in the arena, and come out of it when their time comes. When one twin dies, **the other is enraged**. *(TBD: what the hiding place is.)*
+They stay out of sight in a **hiding place** of their own in the arena, and come out of it when their time comes. When one twin dies, **the other is enraged**.
+
+**Their hiding place** *(proposal, edit freely)* — The **guard post** they were given to watch the threshold from: a doorway cut into a black bluff at the arena's eastern edge, with a watch platform on top that has long fallen in. No light gets past its first few steps. The **chains** that bound the twins to their duty still hang across the mouth. Tally slabs they never cut a stroke into lie dumped beside the door, and from the beam above it hangs a cage with somebody they forgot.
 
 **Look** *(rough design)* — Huge, heavy-bellied figures in **rusted, spiked plate**, wrapped in **chains**. A riveted hood of a helmet hides the face, except for dark eye holes and a **rotten, gaping mouth**. They carry a long polearm with a barbed, crescent-shaped blade. A caged lantern is optional and purely cosmetic.
 

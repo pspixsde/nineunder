@@ -23,7 +23,7 @@ The world is sized so that neither he nor the arena looks small:
 | Former humans (Imps, the Hunter) | 1.7–1.8 m | he towers over them |
 | Human-scale details | real-world: steps 0.18 m, urns 0.9 m, brazier bowls 1.1 m, cages 2.3 m | these are what make his size readable |
 | Architecture | monumental: columns about 7.5 m (1 m shaft), arches 6 m, wall 8–10 m, gate about 6.8 m | he stays small against the ruins |
-| Arena I footprint | about 73 × 73 m walkable (v0.9.0; was 55 × 57); outskirts and Inkin run on into the fog | no visible world edge |
+| Arena I footprint | about 97 × 82 m walkable (was 73 × 73 up to v0.20); outskirts and Inkin run on into the fog | no visible world edge |
 | Terrain heights | terraces 1.8–3 m, the high ledge 4 m, sunken court 1.6 m deep; stair risers about 0.32 m; ramps 13–23° | Scoriath steps 0.4 m and walks slopes up to 50°; Imps step 0.45 m |
 
 Arena I is authored in v1 units and scaled by `kArenaScaleV2 = 1.3` at the end of the build
@@ -49,6 +49,33 @@ props; check it with **Show where enemies can walk**.
 
 The camera sits near eye level behind his shoulder (pitch −12°, 6 m, FOV 55°). A higher,
 steeper camera makes the whole arena read as a diorama: keep it low when tuning.
+
+### The shape of Arena I
+
+A rounded rectangle, cut straight by the gate wall in the north and by the den in the east. `kIslandRadiusX/Z`, `kIslandPower`
+and `IslandShape::center` in `arena_greybox.hpp` are the shape. Paving, litter, the ink's rise, the nav grid and collision all
+follow it. The wall line (`kIslandWallZ`) stays where it is: gate, path, vale and both cutscenes hang on it.
+
+Run the game with `--start play --probe 1` after changing the shape or the map. It logs holes in the ground, leaks around the
+edge, ways into the den, and places enemies can't walk between.
+
+### The Wardens' den
+
+The bosses' hiding place, a guard post cut into a bluff on the east edge (`buildDen` in `arena_greybox.cpp`, kit group `den`,
+model in `assets/source/env/kit_den.py`). It stands outside the island's outline and faces west, away from the sun.
+
+| Item | Where |
+|------|-------|
+| Position, facing, footprint | `kDen*` in `arena_greybox.hpp`; `inDen()` keeps scenery out of it |
+| Mouth | 7 m wide, 5.2 m high under the lintel, for two Wardens abreast |
+| Where the Wardens start and stop | `ArenaGreybox::den`: `inside[2]`, `outside[2]`, `yaw` |
+| Chains across the mouth | `den.chains`, drawn apart from the rest so that they can fall |
+
+- **Nobody gets in.** One solid block fills the mouth for bodies and the camera. Shots fly on and are swallowed further in.
+- **Nothing shows inside.** The throat is painted black, and six black sheets thicken toward the back, so no fire lights it.
+- **Keep the yard clear.** Braziers and clutter stand to both sides of the mouth, nothing in front of it.
+- `keepEnemyOnGround` pushes enemies back onto the island, so an enemy can't simply spawn at `inside`.
+- To look at it: `--wardens 2` lets two capsules of the Wardens' size walk out two seconds into play.
 
 ### The way out of Arena I
 

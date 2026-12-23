@@ -60,7 +60,7 @@ void GameApp::onInit() {
     playerAnim_.load(renderer(), nu::Paths::resolveData("models/character/chr_scoriath.glb"));
     enemyAnim_.load(renderer(), tuning_.enemies);
     setupHotReload();
-    motes_.init({-39.0f, -2.0f, -34.0f}, {39.0f, 12.0f, 43.0f}, 320);
+    motes_.init({-50.0f, -2.0f, -34.0f}, {50.0f, 12.0f, 52.0f}, 460);
     loadAbilityIcons();
     camera().setFovY(kCameraFov);
     camera().setDistance(kCameraDistance);
@@ -123,7 +123,8 @@ void GameApp::onInit() {
     // `--level N` starts at level N; `--shotview file.ppm` paints what shots hit
     // from the camera, to hold against a screenshot: scenery that is missing there lets shots through;
     // `--orbit yaw,pitch,distance[,height]` looks at him from there while he keeps aiming where he was;
-    // `--skills id,id` owns those skill tree nodes.
+    // `--skills id,id` owns those skill tree nodes; `--wardens secs` lets two capsules, the size of the Wardens, walk out
+    // of the den that long into play (the map editor always shows them where they would stop).
     const auto floats = [](const std::string& text) {
         std::vector<float> v;
         size_t at = 0;
@@ -178,6 +179,9 @@ void GameApp::onInit() {
     }
     if (const auto fire = argValue("--autofire")) {
         devAutoFire_ = std::strtof(fire->c_str(), nullptr);
+    }
+    if (const auto at = argValue("--wardens")) {
+        devWardens_ = std::strtof(at->c_str(), nullptr);
     }
     if (argValue("--aidebug")) {
         aiDebug_ = true;
@@ -377,6 +381,7 @@ void GameApp::bakeNavGrid() {
     nu::Vec2 lo;
     nu::Vec2 hi;
     arena_.island.bounds(lo, hi);
+    lo = glm::floor(lo); // whole metres, as the terrain pieces are placed
     const IslandShape& island = arena_.island;
     nav_ = nine::bakeNavGrid(terrain_, navObstacles_, lo, hi,
                              [&island](nu::Vec2 p) { return island.walkable(p, 0.8f, false); });
@@ -447,6 +452,49 @@ void GameApp::probeGround() {
     }
     outward({0.0f, island.pathMin.y + 1.0f}, {0.0f, -1.0f});
     NU_GAME_INFO("probe: {} leaks around the edge", leaks);
+
+    // The Wardens' den: whoever runs, jumps or falls at its front is stopped before the dark.
+    int open = 0;
+    const nu::Quat denTurn = glm::angleAxis(arena_.den.yaw, nu::Vec3{0.0f, 1.0f, 0.0f});
+    for (float y = 0.3f; y < 11.0f; y += 0.5f) {
+        for (float x = -5.0f; x <= 5.0f; x += 0.5f) {
+            const nu::Vec3 from = arena_.den.mouth + denTurn * nu::Vec3{x, y, 3.0f};
+            if (!physics().raycast(from, -arena_.den.facing, 3.6f, blocksMovement) && ++open <= 12) {
+                NU_LOG_WARN("probe: the den is open at x {:.1f}, height {:.1f}", x, y);
+            }
+        }
+    }
+    NU_GAME_INFO("probe: {} ways into the den", open);
+
+    // Ways: from every pool, and from all over the island, to all over the island.
+    std::vector<nu::Vec2> ends;
+    size_t pools = 0;
+    for (const MapObject& obj : arenaMap_.objects) {
+        if (obj.kind == MapObjectKind::InkPool) {
+            ends.emplace_back(obj.position.x, obj.position.z);
+            ++pools;
+        }
+    }
+    for (float z = lo.y; z <= hi.y; z += 9.0f) {
+        for (float x = lo.x; x <= hi.x; x += 9.0f) {
+            if (nav_.isWalkable({x, z})) {
+                ends.emplace_back(x, z);
+            }
+        }
+    }
+    int lost = 0;
+    double worst = 0.0;
+    for (size_t i = 0; i < ends.size(); ++i) {
+        for (size_t j = 0; j < ends.size(); ++j) {
+            const auto began = std::chrono::steady_clock::now();
+            const bool reached = i == j || pathfinder_.find(nav_, ends[i], ends[j]).reached;
+            worst = std::max(worst, std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - began).count());
+            if (!reached && ++lost <= 12) {
+                NU_LOG_WARN("probe: no way from ({:.1f}, {:.1f}) to ({:.1f}, {:.1f})", ends[i].x, ends[i].y, ends[j].x, ends[j].y);
+            }
+        }
+    }
+    NU_GAME_INFO("probe: {} of {} ways not found ({} pools), slowest search {:.2f} ms", lost, ends.size() * (ends.size() - 1), pools, worst);
 }
 
 void GameApp::writeShotView(const std::filesystem::path& path) {

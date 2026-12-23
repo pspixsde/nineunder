@@ -38,7 +38,7 @@ constexpr float kIslandRz = kIslandRadiusZ;
     return 0.5f + 0.5f * n;
 }
 
-/// Distance outside the island's (approximate) ellipse along the ray from its centre.
+/// Distance outside the island's edge (without its noise) along the ray from its centre.
 [[nodiscard]] float outsideDistance(const nu::Vec2& p, const IslandShape& island) {
     const nu::Vec2 d = p - island.center;
     const float len = glm::length(d);
@@ -46,15 +46,13 @@ constexpr float kIslandRz = kIslandRadiusZ;
         return -kIslandRx;
     }
     const nu::Vec2 dir = d / len;
-    const float edge = 1.0f / std::sqrt((dir.x * dir.x) / (kIslandRx * kIslandRx) +
-                                        (dir.y * dir.y) / (kIslandRz * kIslandRz));
-    return len - edge;
+    return len - islandReach(dir);
 }
 
 /// Outskirts height at distance `d` beyond the island edge, in direction `dir` from its centre.
 [[nodiscard]] float outskirtsHeight(const nu::Vec2& p, const nu::Vec2& dir, float d) {
     const float south = smooth(0.05f, 0.5f, dir.y);   // toward Inkin
-    const float north = smooth(0.55f, 0.85f, -dir.y); // behind the wall: the cliff of the ink fall
+    const float north = smooth(0.0f, 4.0f, kIslandWallZ - p.y); // behind the wall: the cliff of the ink fall
     const float n = wave(p.x, p.y, 0.0f);
     const float land = 0.22f * smooth(0.0f, 1.2f, d) + 1.6f * smooth(2.0f, 26.0f, d) * (0.35f + 0.65f * n) +
                        0.35f * (wave(p.x * 2.3f, p.y * 2.3f, 4.0f) - 0.5f) * smooth(0.5f, 3.0f, d) + 0.018f * d;
@@ -81,6 +79,10 @@ void buildOutskirts(MeshBuilder& out, const IslandShape& island) {
             float h = r == 0 ? 0.0f : outskirtsHeight(p, dir, d);
             if (std::abs(o.x) < 3.6f && o.y < island.wallZ + 0.05f && r < 4) {
                 h = -7.0f; // nothing may cross the gate's slot; the threshold and the causeway cover the gap
+            }
+            const nu::Vec2 den = toDen(p * out.unit);
+            if (r > 0 && std::abs(den.x) < 7.0f && den.y > -9.0f) {
+                h = std::min(h, -1.0f); // the den has a floor of its own
             }
             nu::Vertex v{};
             v.position = {p.x, h, p.y};
@@ -176,8 +178,8 @@ void rockAt(SceneBuilder& out, const EnvArt& art, const char* kind, int kinds, i
 }
 
 [[nodiscard]] float edgeZ(const IslandShape& island, float x) {
-    const float t = std::clamp(x / kIslandRx, -0.98f, 0.98f);
-    return island.center.y + kIslandRz * std::sqrt(1.0f - t * t);
+    const float t = std::clamp(std::abs(x) / kIslandRx, 0.0f, 0.98f);
+    return island.center.y + kIslandRz * std::pow(1.0f - std::pow(t, kIslandPower), 1.0f / kIslandPower);
 }
 
 } // namespace
@@ -201,6 +203,9 @@ void buildEdgeRocks(SceneBuilder& out, const EnvArt& art, const IslandShape& isl
             const float size = k == 0 ? range(id, 311, 1.0f, 2.3f) : range(id, 311, 0.7f, south ? 3.4f : 2.6f); // metres
             const float off = size * 0.40f + (k == 0 ? 0.1f : range(id, 312, 0.8f, south ? 4.5f : 7.0f));
             const nu::Vec2 p = a + (b - a) * hash01(id, 313) + out2 * off;
+            if (inDen(p * kArenaScaleV2, 0.0f)) {
+                continue;
+            }
             const float d = outsideDistance(p, island);
             const float h = outskirtsHeight(p, out2, std::max(0.0f, d));
             const float wet = h < kInkWaterLevel + 0.5f ? 0.45f : 0.1f;
@@ -208,14 +213,14 @@ void buildEdgeRocks(SceneBuilder& out, const EnvArt& art, const IslandShape& isl
         }
     }
     // Loose boulders further out, thinning into the mist.
-    for (int k = 0; k < 90; ++k) {
+    for (int k = 0; k < 120; ++k) {
         const float a = range(k, 321, 0.0f, 2.0f * kPi);
         const nu::Vec2 dir{std::cos(a), std::sin(a)};
-        if (dir.y < -0.72f) {
-            continue; // the cliff behind the wall
-        }
         const float d = range(k, 322, 5.0f, 26.0f);
-        const nu::Vec2 p = island.center + dir * (1.0f / std::sqrt(dir.x * dir.x / (kIslandRx * kIslandRx) + dir.y * dir.y / (kIslandRz * kIslandRz)) + d);
+        const nu::Vec2 p = island.center + dir * (islandReach(dir) + d);
+        if (p.y < island.wallZ + 3.0f || inDen(p * kArenaScaleV2, 3.0f)) {
+            continue; // the wall and the cliff behind it, or the den's bluff
+        }
         const float h = outskirtsHeight(p, dir, d);
         const float size = range(k, 323, 1.2f, 4.6f);
         if (h < kInkWaterLevel - 0.35f * size) {
@@ -227,7 +232,7 @@ void buildEdgeRocks(SceneBuilder& out, const EnvArt& art, const IslandShape& isl
 
 std::vector<SoilPatch> soilPatches(const IslandShape& island, nu::Vec2 landing, const GroundQuery& ground) {
     std::vector<SoilPatch> out;
-    for (int k = 0; k < 420; ++k) { // along the edges and the wall's foot, a few out in the open
+    for (int k = 0; k < 670; ++k) { // along the edges and the wall's foot, a few out in the open
         const nu::Vec2 p{range(k, 61, -kIslandRx * 0.97f, kIslandRx * 0.97f),
                          range(k, 62, island.wallZ + 0.6f, island.center.y + kIslandRz * 0.97f)};
         const bool likely = std::abs(outsideDistance(p, island)) < 4.0f || p.y < island.wallZ + 2.0f;
@@ -417,7 +422,7 @@ void buildLitter(SceneBuilder& out, const EnvArt& art, const IslandShape& island
                         range(k, salt + 1, island.wallZ + 0.6f, island.center.y + kIslandRz * 0.97f)};
     };
     const auto lane = [&](nu::Vec2 p) { return std::abs(p.x - landing.x) < 3.0f && std::abs(p.y - landing.y) < 4.0f; }; // the opening shot
-    for (int k = 0; k < 1500; ++k) { // pebbles and chips, most of them where the paving has gone
+    for (int k = 0; k < 2400; ++k) { // pebbles and chips, most of them where the paving has gone
         const nu::Vec2 p = spot(k, 51);
         const float mud = wave(p.x * 0.9f, p.y * 0.9f, 3.0f);
         if (lane(p) || !island.walkable(p, 0.35f, false) || ground.keepClear(p, 0.25f) || hash01(k, 53) > 0.3f + mud) {
@@ -434,7 +439,7 @@ void buildLitter(SceneBuilder& out, const EnvArt& art, const IslandShape& island
         const int tufts = 1 + static_cast<int>(patch.radius * 6.0f * range(patch.seed, 68, 0.6f, 1.2f));
         buildSoilPatch(out, art, patch, ground.height(patch.at), tufts, groundWetness(patch.at, island) * 0.6f);
     }
-    for (int k = 0; k < 46; ++k) { // small spills of broken stone against the wall and out on the mud
+    for (int k = 0; k < 72; ++k) { // small spills of broken stone against the wall and out on the mud
         nu::Vec2 p = spot(k, 71);
         if (k % 2 == 0) {
             p.y = island.wallZ + range(k, 73, 0.25f, 0.8f);
@@ -452,7 +457,7 @@ namespace {
 
 void buildVeins(MeshBuilder& out, const IslandShape& island, const GroundQuery& ground) {
     const int count = static_cast<int>(island.outline.size());
-    for (int v = 0; v < 14; ++v) {
+    for (int v = 0; v < 18; ++v) {
         const int start = (count / 8) + static_cast<int>(hash01(v, 41) * static_cast<float>(count / 3));
         nu::Vec2 p = island.outline[static_cast<size_t>(start % count)];
         const nu::Vec2 dir = glm::normalize(island.center - p);
@@ -519,7 +524,7 @@ void buildShore(SceneBuilder& out, const EnvArt& art, const IslandShape& island)
         out[EnvMat::Slate].block(m, {1.62f, 0.34f, 1.7f}, nu::Vec3{range(k, 145, 0.85f, 1.1f)}, style);
     }
     // Mooring posts: the Ferryman's landing, rotting in the water.
-    for (int k = 0; k < 19; ++k) {
+    for (int k = 0; k < 26; ++k) {
         const float x = range(k, 151, -kIslandRx * 0.65f, kIslandRx * 0.65f);
         const float z = edgeZ(island, x) + range(k, 152, 1.4f, 9.0f);
         const float s = range(k, 153, 1.0f, 1.35f) / kArenaScaleV2;
@@ -531,12 +536,15 @@ void buildShore(SceneBuilder& out, const EnvArt& art, const IslandShape& island)
 void buildDistantRuins(SceneBuilder& out, const EnvArt& art, const IslandShape& island) {
     // Column groups and lone shafts standing in the mist, east and west (and a little south),
     // like the colonnades fading out at the reference's far left.
-    for (int g = 0; g < 9; ++g) {
+    for (int g = 0; g < 13; ++g) {
         const float side = g % 2 == 0 ? -1.0f : 1.0f;
         const float a = range(g, 161, -0.55f, 0.75f);
         const float dist = range(g, 162, kIslandRx + 9.0f, kIslandRx + 28.0f);
         const nu::Vec2 dir{side * std::cos(a), std::sin(a)};
         const nu::Vec2 c = island.center + dir * dist;
+        if (inDen(c * kArenaScaleV2, 9.0f) || c.y < island.wallZ + 5.0f) {
+            continue; // the den's bluff stands alone, and nothing grows through the wall
+        }
         const float ground = outskirtsHeight(c, glm::normalize(dir), outsideDistance(c, island));
         const float yaw = range(g, 164, 0.0f, kPi);
         const nu::Vec2 along{std::cos(yaw), -std::sin(yaw)};

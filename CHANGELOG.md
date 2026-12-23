@@ -15,6 +15,8 @@ changes by theme. They have no separate builds or release dates.
   drags a coffin by its handle. He is slow and takes 12 fireballs. He swings the coffin over his head and brings it down
   for 140 damage; sidestep or dash late in the swing, or break it with Q, and hit him while he hauls it back.
 - The map editor places Brutes and sets how many rise in each wave.
+- **The Wardens' den.** A ruined guard post in a black bluff on the east side of Arena I, chained shut and too dark to see
+  into. Nobody can enter it. The Wardens will come out of it once they are in the game.
 
 ### Changed
 
@@ -24,6 +26,9 @@ changes by theme. They have no separate builds or release dates.
 - **The Hellhound's gallop is smoother.** Its legs reach, land and push off in one flow, without snapping.
 - **Imp spit is smaller and a third faster** (32 m/s, was 24), with smaller splashes and stains. The warning before it is as
   long as before.
+
+- **Arena I is larger**, about 97 × 82 m instead of 73 × 73, with an open yard in front of the den, a second sunken court in
+  the west, more ruins, and two more ink pools.
 
 ## [0.20.1] — 2026-12-23 — "Housekeeping"
 

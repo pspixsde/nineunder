@@ -204,7 +204,7 @@ He did not dissolve. He **raged**. His fury ran so hot that he **began to melt**
 
 ## Bosses
 
-### The Unbound Wardens — mini-boss of Arena I
+### The Unbound Wardens — boss of Arena I
 
 There are **two** of them, **twins**: one is the exact copy of the other, **mirrored**. They are the Wardens posted to the threshold (see *Arena I* and *The council*). They were once **bound to their duty**. They neglected it until the binding broke, and nobody came to renew it. That is what **unbound** means. They still wear the chains.
 

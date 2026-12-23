@@ -24,7 +24,68 @@ Reference briefs and the original prompts behind earlier designs. For current mo
 
 ## Pending
 
-None. Add the next model's entry here.
+### Unbound Warden
+
+Use one base model for both [twins](../LORE.md#bosses). Mirror it for the second
+Warden and leave individual details for later.
+
+**Prompt**
+
+> Create a wide, three-view modelling sheet of one Unbound Warden, a towering infernal
+> jailer. Show the same figure from the front, exact left profile and back, head to
+> soles, in three evenly spaced orthographic views. Match the scale, ground line,
+> joint heights and armour fittings across all views. Use a relaxed A-pose, open
+> empty hands clear of the hips, feet planted shoulder-width apart. Plain mid-grey
+> studio background, soft even light.
+>
+> Build him like a massive ageing heavyweight with lifelike adult proportions. His
+> shoulders sit high around a thick neck. A heavy belly hangs over his belt, supported
+> by broad hips and powerful legs. He stands upright with the weary authority of
+> someone who has guarded the same gate for centuries. A riveted iron hood curves
+> down over his face. Two deep eye holes sit above an open arch framing a rotten,
+> gaping mouth with receding gums and broken teeth.
+>
+> Broad plates overlap around the belly like iron hoops. Short, blunt spikes crown
+> the shoulders. A heavy chain runs from his right shoulder across his chest, around
+> his left hip and up his back. A split link hangs loose at the hip. Render grounded
+> dark fantasy game art with sculpted, angular planes, charcoal iron, muted orange
+> rust in the seams and pale worn edges that catch the light. Keep the main shapes
+> bold enough to read through blue-grey dawn mist.
+
+**Must read**
+- The hood, spiked shoulders and round armoured belly identify the boss at a distance.
+- The chain follows one continuous path across views. Model the crescent polearm separately.
+
+### Scavenger Brute (working name)
+
+Proposed look for the [third regular enemy](../PLAYTEST.md#parked-not-scheduled).
+
+**Prompt**
+
+> Create a wide modelling turnaround of a Scavenger Brute, a thickset humanoid
+> scavenger built to absorb punishment. Show the same creature head to toe in three
+> evenly spaced orthographic views, front, exact left profile and back. Align the
+> soles, knees, hips and eyes across all three views. Keep every strap, plate and
+> scar in the same place. Neutral A-pose, empty hands relaxed clear of the thighs,
+> feet flat and set wide. Plain mid-grey studio background, even soft lighting.
+>
+> Give him the believable anatomy of a heavy adult stone hauler, about seven and
+> a half heads tall. A thick neck slopes into a broad back, with the head carried
+> slightly forward. A deep ribcage, stout waist, powerful thighs and thick forearms
+> give him a low, solid stance. His bare, shaved scalp is furrowed with old scars.
+> A flattened nose and a heavy clenched jaw give his face a stubborn, wary look.
+>
+> He has made armour from the ruins. A curved fragment of a barred iron window
+> cups his left shoulder, its three bent bars strapped to a pad of cracked hide.
+> Two wide leather belts cross his back to hold it in place. His right shoulder
+> is bare, showing calloused ash-grey skin. Salvaged iron strips reinforce both
+> forearms. A short split hide apron leaves the knees visible. Grounded dark
+> fantasy game art, strong angular sculpted forms, matte soot-black iron, faded
+> oxblood leather and chalky stone dust worked into the creases.
+
+**Must read**
+- A wide, forward-set silhouette with one raised shoulder and an exposed head.
+- The weight comes from the torso and legs. Hands, feet and joints keep natural adult proportions.
 
 ---
 

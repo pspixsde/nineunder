@@ -107,9 +107,11 @@ slam) stand in both `clips.py` and `game/include/finisher.hpp`; a test fails if 
 change to `finisher()` run `chr_imp/finished.py` as well.
 
 **Surface:** `kMapMolten` in `shaders/mesh.slang`. Vertex colour r = nearness to a plate's edge, g = rock /
-cloth / core, b = depth down a crack. Fire, embers and drops: `game/src/body_fire.cpp`; one puff of flame is `kMapFire`. Lava in the
+cloth / core, b = depth down a crack. Fire, embers and drops: `game/src/body_fire.cpp`. Flames (`kMapLick`)
+stand on the cracks that `fissures.cpp` finds in the model by its vertex colours when it loads, and follow the skin; a crack that burns
+also glows (`RenderScene::hotSpots`). Three at most at a time, 17 in the ultimate. Lava in the
 world: `kMapLava` and `kMapLavaPool`. In the ultimate he boils over: `metallic` (0..1) lets melt run over the plates in
-`shadeMolten`, and `BodyFire::rage` sets fire to all of him; both follow `GameApp::fury_`.
+`shadeMolten`, and many cracks burn at once; both follow `GameApp::fury_`.
 
 **In the game** (`PlayerAnimator`): he faces his run; for 0.9 s after an attack his body stays within
 70 degrees of the aim and the spine does the rest. He reloads on the ground when he stands and fist on fist when he runs.
@@ -316,10 +318,7 @@ ground speed in each `clips.json`. The final death key holds for `feel.corpseHol
 seconds before the body sinks over `feel.corpseSink`. Death removes the enemy from
 combat and wave counts immediately.
 
-```
-
-The last step uses Pillow. Compare the sheets in `docs/screenshots/v0.15.0/` and
-update the measured speeds in `enemy_clips.cpp` if a new gait changes them.
+Update the measured speeds in `enemy_clips.cpp` if a new gait changes them.
 
 ### Maddoc (`chr_pyre_keeper`) — retired, no longer loaded (delete after sign-off)
 

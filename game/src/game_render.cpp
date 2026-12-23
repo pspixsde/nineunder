@@ -29,7 +29,7 @@
 
 namespace nine {
 
-// A chipped six-sided rock and a tapered arc on the unit sphere. Build once per arena.
+// A chipped six-sided rock. Build once per arena.
 void GameApp::createLavaMeshes(nu::MeshFactory& factory) {
     std::vector<nu::Vertex> v;
     std::vector<uint32_t> indices;
@@ -47,73 +47,6 @@ void GameApp::createLavaMeshes(nu::MeshFactory& factory) {
         triangle(edge[i], edge[(i + 1) % 6], {-.12f, -.5f, .12f});
     }
     basaltMesh_ = factory.create(v, indices);
-    v.clear();
-    indices.clear();
-    const auto ring = [](int i, int j) {
-        const float t = static_cast<float>(i) / 32.0f;
-        const float a = t * 2.72f;
-        const float b = static_cast<float>(j) * 1.5707963f;
-        const float width = .002f + .035f * std::sin(t * 3.14159f) * (.8f + .2f * std::sin(a * 13.0f));
-        const float r = 1.0f + width * std::cos(b);
-        return nu::Vec3{r * std::cos(a), r * std::sin(a), .04f * std::sin(a * 5.0f) + width * std::sin(b)};
-    };
-    for (int i = 0; i < 32; ++i) {
-        for (int j = 0; j < 4; ++j) {
-            triangle(ring(i, j), ring(i + 1, j), ring(i + 1, j + 1));
-            triangle(ring(i, j), ring(i + 1, j + 1), ring(i, j + 1));
-        }
-    }
-    currentMesh_ = factory.create(v, indices);
-}
-
-void GameApp::drawBarrierAura(nu::RenderScene& scene) {
-    const bool active = barrierActive();
-    if (!active && player_.barrierFade <= 0.0f) {
-        return;
-    }
-    const auto centre = active ? playerRenderPosition() : player_.barrierEndPos;
-    const float fade = active ? 1.0f : player_.barrierFade / 0.35f;
-    const float age = tuning_.abilities.barrier.duration - player_.barrierTimer + (1.0f - fade) * .35f;
-    const float shatter = player_.barrierShattered ? 1.0f - fade : 0.0f;
-    const float radius = 1.48f * glm::smoothstep(-.05f, .26f, age);
-    const float heat = fade * (1.0f + .7f * std::exp(-std::abs(age - .24f) * 24.0f));
-    const auto base = glm::scale(glm::translate(nu::Mat4{1.0f}, centre), nu::Vec3{radius});
-    const auto facing = playerFlatForward();
-    const float yaw = std::atan2(facing.x, facing.z);
-    for (int band = 0; band < 3; ++band) {
-        const float b = static_cast<float>(band);
-        auto orbit = glm::rotate(base, yaw + .65f * std::sin(age + b * 2.1f), nu::Vec3{0, 1, 0});
-        orbit = glm::rotate(orbit, .64f * std::cos(age + b * 2.1f), nu::Vec3{1, 0, 0});
-        for (int arc = 0; arc < 2; ++arc) {
-            const float angle = b * 2.3f + age * (1.3f + b * .27f) + static_cast<float>(arc) * 3.14159f;
-            const auto frame = glm::rotate(orbit, angle, nu::Vec3{0, 0, 1});
-            nu::DrawItem flow;
-            flow.mesh = &currentMesh_;
-            flow.transform = frame;
-            flow.material.baseColor = {1.0f, .26f, .02f, .64f * fade};
-            flow.material.emissive = {3.2f * heat, .48f * heat, .025f * heat, 1.0f};
-            flow.blend = nu::BlendMode::Additive;
-            flow.castShadow = false;
-            scene.draws.push_back(flow);
-            for (int i = 0; i < 5; ++i) {
-                const float f = static_cast<float>(i);
-                auto local = glm::rotate(frame, .44f + f * .46f, nu::Vec3{0, 0, 1});
-                local = glm::translate(local, nu::Vec3{1.0f + shatter * (.5f + .17f * f), 0, .065f * std::sin(f * 4 + b)});
-                local = glm::rotate(local, 1.57f, nu::Vec3{0, 0, 1});
-                local = glm::rotate(local, .55f * std::sin(f + age) + shatter * 6, nu::Vec3{0, 1, 0});
-                nu::DrawItem shard;
-                shard.mesh = &basaltMesh_;
-                shard.transform = glm::scale(local, nu::Vec3{.47f, .16f, .28f} * (1.0f - .15f * std::abs(f - 2)));
-                shard.material.baseColor = {.035f, .021f, .018f, .96f * fade};
-                shard.material.emissive.w = std::min(1.0f, .42f * heat);
-                shard.material.mapFlags = nu::kMapLava;
-                shard.blend = nu::BlendMode::Alpha;
-                shard.castShadow = false;
-                scene.draws.push_back(shard);
-            }
-        }
-    }
-    scene.pointLights.push_back({centre + nu::Vec3{0, .6f, 0}, 4.0f, {1, .38f, .08f}, 2.0f * heat});
 }
 
 void GameApp::drawScorchZones(nu::RenderScene& scene) {
@@ -720,6 +653,9 @@ void GameApp::onRender(float alpha) {
             const bool ours = proj.owner == ProjectileOwner::Player;
             const nu::Vec3 at = proj.position + proj.muzzle - proj.velocity * renderBack_;
             const nu::Vec3 dir = proj.velocity / std::max(glm::length(proj.velocity), 1.0e-3f);
+            if (proj.onBarrier && abilityFx_.insideBarrier(at)) {
+                continue;
+            }
             if (ours) {
                 abilityFx_.appendShot(sprites, at, dir, shotPower(proj), proj.wake, scene.time, scene.draws);
             } else {
@@ -758,7 +694,7 @@ void GameApp::onRender(float alpha) {
             scene.pointLights.push_back({playerRenderPosition() + nu::Vec3{0.0f, 1.0f, 0.0f}, 11.0f,
                                          {1.0f, 0.42f, 0.10f}, 6.5f * fury_ * flicker});
         }
-        drawBarrierAura(scene);
+        abilityFx_.appendBarrier(sprites, playerRenderPosition(), renderBack_, scene.draws, scene.pointLights);
     }
 
     renderer().beginFrame();

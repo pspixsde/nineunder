@@ -1121,6 +1121,9 @@ void Renderer::uploadDraws() {
 }
 
 void Renderer::writeBurnMarks(const RenderScene& scene, FrameConstants& constants) {
+    const size_t spots = std::min(scene.hotSpots.size(), static_cast<size_t>(kMaxHotSpots));
+    std::copy_n(scene.hotSpots.begin(), spots, constants.hotSpots);
+    constants.hotSpotInfo.x = static_cast<float>(spots);
     const size_t count = std::min(scene.burns.size(), static_cast<size_t>(kMaxBurnMarks));
     const size_t skip = scene.burns.size() - count;
     for (size_t first = 0; first < count; first += kBurnGroupSize) {

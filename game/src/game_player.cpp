@@ -56,6 +56,10 @@ void GameApp::updatePlayerAnimation(float dt) {
     const float ground = playerAnim_.modelTransform()[3].y;
     bodyFire_.update(dt, playerAnim_, screen_ == AppScreen::Death ? 0.0f : emberScale(), ground,
                      screen_ == AppScreen::Death ? 0.0f : fury_ * (player_.finisher.active() ? 0.35f : 1.0f)); // let the blow be seen
+    const auto hands = playerAnim_.palms();
+    abilityFx_.updateBarrier(character().position(), ground,
+                             std::clamp(player_.barrierHp / (run_.maxHp * tuning_.abilities.barrier.absorbFraction), 0.0f, 1.0f),
+                             std::array{nu::Vec3{hands[0][3]}, nu::Vec3{hands[1][3]}}, dt);
     if (player_.reloading && crossedReloadImpact(before, playerAnim_.actionPhase(PlayerAction::Reload))) {
         const auto palms = playerAnim_.palms();
         if (playerAnim_.reloadsOnGround()) {
@@ -160,7 +164,9 @@ void GameApp::drawPlayer(nu::RenderScene& scene) {
     rim = glm::mix(rim, nu::Vec4{1.0f, 0.2f, 0.03f, 0.35f}, fury_);
     playerAnim_.appendDraws(scene.draws, rim, emissive, emberScale(), fury_);
 
-    bodyFire_.appendDraws(SpriteView(camera(), envArt_.sprite()), renderAlpha_, scene.draws);
+    bodyFire_.appendDraws(SpriteView(camera(), envArt_.sprite()), playerAnim_, renderAlpha_, scene.draws);
+    bodyFire_.appendHotSpots(playerAnim_, scene.hotSpots);
+    bodyFire_.appendLights(playerAnim_, scene.pointLights);
     const nu::Vec3 offset = playerAnim_.renderOffset();
     const float phase = playerAnim_.actionPhase(PlayerAction::Reload);
     if (phase > 0.0f) {

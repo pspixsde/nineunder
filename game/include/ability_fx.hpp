@@ -9,6 +9,7 @@
 #include "nu/render/mesh.hpp"
 
 #include <array>
+#include <cstdint>
 #include <random>
 #include <span>
 #include <vector>
@@ -50,6 +51,19 @@ public:
     void erupt(std::span<const nu::Vec3> body, const nu::Vec3& feet);
     /// Every tick after erupt(): keeps the jets burning while they last.
     void pour(std::span<const nu::Vec3> body, float dt);
+
+    /// The barrier goes up; from then on tell updateBarrier() every tick where he is. (barrier_fx.cpp)
+    void raiseBarrier(const nu::Vec3& centre, float floor);
+    /// It takes a blow that comes from `from`.
+    void strikeBarrier(const nu::Vec3& from);
+    [[nodiscard]] bool insideBarrier(const nu::Vec3& p) const;
+    /// It ends: `broken` it bursts, otherwise it burns away. `nova`: it goes off (Barrier Nova).
+    void dropBarrier(bool broken, bool nova);
+    /// `centre`: his capsule's. `health` 0..1, what it can still take. `fists`: both, for the clash that lights it.
+    void updateBarrier(const nu::Vec3& centre, float floor, float health, std::span<const nu::Vec3> fists, float dt);
+    /// `centre` as drawn this frame. Submit it with the other blended draws; it sorts itself round him.
+    void appendBarrier(const SpriteView& view, const nu::Vec3& centre, float back, std::vector<nu::DrawItem>& out,
+                       std::vector<nu::PointLight>& lights) const;
 
     /// `back`: seconds from the last tick back to the moment drawn.
     void appendDraws(const SpriteView& view, float back, std::vector<nu::DrawItem>& out) const;
@@ -95,6 +109,7 @@ private:
         float floor = -1.0e6f;
         int mesh = 0;
         bool rooted = false;
+        bool splinter = false; ///< A flat, sharp piece of the barrier instead of a stone.
     };
     struct Smoke {
         nu::Vec3 position{0.0f};
@@ -145,6 +160,25 @@ private:
         float force = 1.0f;
     };
 
+    struct Barrier {
+        enum class State : std::uint8_t { None, Up, Dissolving, Bursting };
+        struct Hit {
+            nu::Vec3 direction{0.0f, 1.0f, 0.0f};
+            float age = 1.0e3f;
+        };
+        State state = State::None;
+        nu::Vec3 centre{0.0f};
+        float floor = 0.0f;
+        float health = 1.0f;
+        float age = 0.0f;
+        float ending = 0.0f; ///< Seconds since it began to go.
+        float seed = 0.0f;
+        std::array<Hit, 2> hits{};
+    };
+
+    void createShell(nu::MeshFactory& factory);
+    /// The point of the barrier in that direction from its middle.
+    [[nodiscard]] nu::Vec3 onBarrier(const nu::Vec3& direction) const;
     void addFlame(const Flame& flame);
     void addSpark(const Spark& spark);
     void addChunk(const Chunk& chunk);
@@ -160,7 +194,10 @@ private:
     [[nodiscard]] static float charAt(float seconds, float age);
 
     std::array<nu::GpuMesh, 4> rocks_{};
+    std::array<nu::GpuMesh, 4> splinters_{};
     nu::GpuMesh sheath_{};
+    std::array<nu::GpuMesh, 2> shells_{}; ///< The barrier's far side, seen from inside, and its near side.
+    Barrier barrier_;
     std::vector<Flame> flames_;
     std::vector<Spark> sparks_;
     std::vector<Chunk> chunks_;

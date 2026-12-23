@@ -141,16 +141,12 @@ void GameApp::hitPlayer(float amount, const nu::Vec3& hitPos, int source) {
             NU_GAME_INFO("Returning Fire: {} bit the barrier, burning and staggered", arch.name);
         }
     }
-    const nu::Vec3 delta = hitPos - character().position();
-    const auto normal = glm::dot(delta, delta) > 0.001f ? glm::normalize(delta) : playerFlatForward();
-    burstLava(character().position() + normal * 1.4f, normal);
     player_.barrierHp -= amount;
     if (player_.barrierHp <= 0.0f) {
-        player_.barrierShattered = true;
         player_.barrierHp = 0.0f;
         player_.barrierTimer = 0.0f;
         sounds_.play(Sfx::BarrierBreak);
-        onBarrierExpired();
+        onBarrierExpired(true);
     } else {
         sounds_.play(Sfx::BarrierHit);
     }
@@ -346,7 +342,13 @@ void GameApp::updateProjectiles(float dt) {
             const nu::Vec3 feet = character().position() - nu::Vec3{0.0f, kPlayerFootOffset + proj.radius, 0.0f};
             const auto t = rayHitsCapsule(from, dir, feet, kPlayerCapsuleRadius * 0.9f + proj.radius,
                                           kPlayerFootOffset + proj.radius);
-            if (t && *t <= std::min(worldT, len)) {
+            const bool lands = t && *t <= std::min(worldT, len);
+            // Bound for him, it breaks on the barrier's skin; the damage comes when it would have reached him.
+            if (t && barrierActive() && !proj.onBarrier && (lands || abilityFx_.insideBarrier(proj.position))) {
+                proj.onBarrier = true;
+                abilityFx_.strikeBarrier(from);
+            }
+            if (lands) {
                 hitPlayer(proj.damage, from + dir * *t, proj.source);
                 sludge_.splash(from + dir * *t, -dir, false);
                 proj.lifetime = 0.0f;

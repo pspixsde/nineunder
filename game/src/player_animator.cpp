@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <iterator>
 #include <string_view>
 
 namespace nine {
@@ -98,12 +99,19 @@ bool PlayerAnimator::load(nu::Renderer& renderer, const std::filesystem::path& p
         NU_LOG_WARN("Player model not found: {} (drawing the capsule)", path.string());
         return false;
     }
-    model_ = nu::ModelAsset::load(renderer, path);
+    fissures_.clear();
+    model_ = nu::ModelAsset::load(renderer, path, [this](const nu::GltfSceneData& scene) {
+        for (const nu::GltfMeshData& mesh : scene.meshes) {
+            auto found = findFissures(mesh.vertices, mesh.skin, scene.skeleton);
+            std::move(found.begin(), found.end(), std::back_inserter(fissures_));
+        }
+    });
     if (!model_ || !model_->skinned()) {
         NU_LOG_WARN("Player model {} is missing or has no skin (drawing the capsule)", path.string());
         destroy(renderer);
         return false;
     }
+    NU_LOG_INFO("Player model: {} open cracks to burn from", fissures_.size());
     idle_ = clip("idle");
     runFwd_ = clip("run_fwd");
     runBack_ = clip("run_back");
@@ -708,6 +716,15 @@ void PlayerAnimator::appendDraws(std::vector<nu::DrawItem>& draws, const nu::Vec
         draws[i].material.emissiveMapScale *= emberScale;
         draws[i].material.metallic = boil;
     }
+}
+
+PlayerAnimator::Placed PlayerAnimator::onSkin(const SkinPoint& point, bool drawn) const {
+    const std::vector<nu::Mat4>& palette = drawn ? renderPalette_ : palette_;
+    if (palette.empty()) {
+        return {nu::Vec3{modelTransform_[3]}, {0.0f, 1.0f, 0.0f}};
+    }
+    const nu::Mat4 m = (drawn ? renderTransform_ : modelTransform_) * point.blend(palette);
+    return {nu::Vec3{m * nu::Vec4{point.position, 1.0f}}, glm::normalize(nu::Vec3{m * nu::Vec4{point.normal, 0.0f}})};
 }
 
 nu::Vec3 PlayerAnimator::footfallPosition() const {

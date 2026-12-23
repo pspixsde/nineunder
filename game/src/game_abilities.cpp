@@ -452,13 +452,12 @@ void GameApp::tryBarrier() {
     if (player_.barrierCooldown > 0.0f || barrierActive()) {
         return;
     }
-    player_.barrierShattered = false;
-    player_.barrierFade = 0.0f;
     player_.barrierCooldown = tuning_.abilities.barrier.cooldown;
     player_.barrierTimer = tuning_.abilities.barrier.duration;
     player_.barrierHp = run_.maxHp * tuning_.abilities.barrier.absorbFraction;
     sounds_.play(Sfx::BarrierUp);
     playerAnim_.trigger(PlayerAction::Barrier);
+    abilityFx_.raiseBarrier(character().position(), playerAnim_.modelTransform()[3].y);
 }
 
 void GameApp::tryUltimate() {
@@ -504,9 +503,8 @@ void GameApp::tryReload() {
     sounds_.play(player_.reloadDuration < 1.0f ? Sfx::ReloadFast : Sfx::Reload);
 }
 
-void GameApp::onBarrierExpired() {
-    player_.barrierEndPos = character().position();
-    player_.barrierFade = 0.35f;
+void GameApp::onBarrierExpired(bool broken) {
+    abilityFx_.dropBarrier(broken, hasSkill(SkillFlag::BarrierNova));
     if (hasSkill(SkillFlag::BarrierReload)) {
         player_.reloading = false;
         player_.reloadTimer = 0.0f;
@@ -595,6 +593,11 @@ void GameApp::runDevAbilityPlan(float dt) {
             return;
         } else if (it->ability == "hurt") {
             damagePlayer(10.0f, character().position() + playerFlatForward());
+        } else if (it->ability.starts_with("bite")) { // bite60: 60 damage from the front right, which the barrier takes
+            const nu::Vec3 ahead = playerFlatForward();
+            const nu::Vec3 from = character().position() + ahead * 0.6f + nu::Vec3{-ahead.z, 0.35f, ahead.x};
+            abilityFx_.strikeBarrier(from);
+            hitPlayer(std::strtof(it->ability.c_str() + 4, nullptr), from, -1);
         } else if (it->ability == "look") {
             camera().yaw += 120.0f; // standing: he should turn after the camera
         } else if (it->ability == "fire") {
@@ -635,7 +638,6 @@ void GameApp::runDevAbilityPlan(float dt) {
 }
 
 void GameApp::updateCombat(float dt) {
-    player_.barrierFade = std::max(0.0f, player_.barrierFade - dt);
     for (auto& cast : player_.windups) {
         if (cast.advance()) {
             releaseLavaWave(cast);
@@ -675,10 +677,11 @@ void GameApp::updateCombat(float dt) {
         const bool wasActive = barrierActive();
         player_.barrierTimer = std::max(0.0f, player_.barrierTimer - dt);
         if (wasActive && (player_.barrierTimer <= 0.0f || player_.barrierHp <= 0.0f)) {
-            sounds_.play(Sfx::BarrierBreak, player_.barrierHp <= 0.0f ? 1.0f : 0.45f); // softer when it just runs out
+            const bool broken = player_.barrierHp <= 0.0f;
+            sounds_.play(Sfx::BarrierBreak, broken ? 1.0f : 0.45f); // softer when it just runs out
             player_.barrierTimer = 0.0f;
             player_.barrierHp = 0.0f;
-            onBarrierExpired();
+            onBarrierExpired(broken);
         }
     }
     if (player_.ultTimer > 0.0f) {

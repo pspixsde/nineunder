@@ -127,6 +127,8 @@ runs repeatable, for picture comparisons. Time the `release` preset: `dev` spend
 | `game_abilities.cpp` | Fire, Q (the lava wave and its hits), the sprint-dash (steering, `moveOverride_`), barrier, ultimate, reload; cooldowns; reads the input actions; `--autoability` |
 | `sludge_fx.cpp` | `SludgeFx`: the black sludge Imps spit. The shot (a ray-marched rope with a gut wound into it), drool, drops, bits of gut, splats that run down walls and dry. Looks only, no damage. Material flag `kMapSludge`, `shadeSludge` in `mesh.slang` |
 | `ability_fx.cpp` | `AbilityFx`: everything Scoriath's fire leaves in the world. Shots and their wakes, impacts, the dash's torn track, the eruption, round scorches. Looks only, no damage. Burnt ground goes to `scene.burns` (`nu::BurnMark`): the stone's own material chars, cracks and glows, so marks follow steps and ramps (`burnSurface` in `mesh.slang`; the newest 128 count) |
+| `barrier_fx.cpp` | The barrier's part of `AbilityFx`: the shell's two halves (sorted in front of and behind him), its states in time, sparks and splinters. The look is `shadeBarrier` in `mesh.slang` |
+| `body_fire.cpp`, `fissures.cpp` | The flames, embers and drops on Scoriath's body; the cracks they come out of |
 | `game_breakables.cpp`, `breakables.cpp` | Props that break: strikes, bodies per state, flying pieces, what a break changes; the rules and shard motion (no GPU code, tested) |
 | `game_combat.cpp` | Damage, hit feel, projectiles (swept against the world and bodies), impacts, scorch / burn ticks, VFX, damage numbers, crosshair aim, camera shake (`shakeCamera`) |
 | `cloth_sim.cpp` | The cloth round Scoriath's hips (in `NineUnderLogic`, tested) |

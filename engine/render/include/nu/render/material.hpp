@@ -50,6 +50,15 @@ inline constexpr float kMapFireTrail = 32768.0f;
 ///   2  a splat on a plane facing +Y (BlendMode::Alpha). rim = (seed, how far it has spread 0..1,
 ///      how far it has dried away 0..1, how far it has run down toward the plane's +Z 0..1).
 inline constexpr float kMapSludge = 65536.0f;
+/// Scoriath's barrier: a shell of molten glass on a unit ball whose origin was moved to the pole facing the eye
+/// (uv.x = 1) or the far one (-1). baseColor = (how far it has burnt up from the ground, burnt away, burst: 0..1
+/// each, seed), metallic = world height of the ground, roughness = what it can still take 0..1, emissive and rim =
+/// two blows (direction, age 0..1). It stays out of the way in the middle of the picture. BlendMode::Alpha.
+inline constexpr float kMapBarrier = 131072.0f;
+/// One flame on a camera-facing quad, rooted near v = 1. metallic = its life 0..1 (it shoots up, tears off its root
+/// and burns out), rim = (how far its tip bends toward +u, its height in metres, share of that height the quad
+/// reaches below the root, 0), emissive.rgb = brightness. BlendMode::Alpha.
+inline constexpr float kMapLick = 262144.0f;
 /// Sprite flags: MaterialGpu::emissive.w seeds the noise so no two sprites match.
 
 struct MaterialGpu {
@@ -75,6 +84,8 @@ struct PointLightGpu {
 inline constexpr int kMaxBurnMarks = 128;
 inline constexpr float kBurnReach = 1.6f; ///< Ragged edges and ash reach this many half widths out. As in mesh.slang.
 inline constexpr int kBurnGroupSize = 8; ///< Marks are skipped eight at a time by a sphere round them.
+
+inline constexpr int kMaxHotSpots = 24;
 
 struct BurnMarkGpu {
     Vec4 from; // xyz, w = half width (m)
@@ -103,6 +114,8 @@ struct FrameConstants {
     Vec4 burnInfo; // x = groups in use
     Vec4 burnGroups[kMaxBurnMarks / kBurnGroupSize]; // xyz centre, w = radius
     BurnMarkGpu burnMarks[kMaxBurnMarks];
+    Vec4 hotSpotInfo;             // x = hot spots in use
+    Vec4 hotSpots[kMaxHotSpots]; // kMapMolten: xyz bind pose, w = heat
 };
 
 } // namespace nu

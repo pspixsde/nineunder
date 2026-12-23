@@ -138,7 +138,7 @@ own art kit (unreleased), and lava and fire have real materials.
   **Shift sprint-dash**: 16 m/s for 0.45 s through the character controller (engine
   `Application::moveOverride_`), steered by the move keys or the camera, stops at walls and
   the shore, lays scorch as it goes. E crosses his arms to raise a surrounding barrier
-  of lava and basalt. R raises both hands for a fiery recharge with a jolt at 55% of the
+  of molten glass and crust (`barrier_fx.cpp`). R raises both hands for a fiery recharge with a jolt at 55% of the
   reload. Space activates the ultimate. `--autoability` scripts ability use for checks.
 - Stat model (`BALANCE.md`): D = a fireball (34); enemy HP = fireballs to kill (Imp 4,
   Hellhound 6); enemy damage = share of his 620 HP (spit 7.4 %, bite 13.5 %). `nu_tests`

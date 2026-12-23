@@ -807,6 +807,9 @@ void AbilityFx::appendDraws(const SpriteView& view, float back, std::vector<nu::
             m = glm::translate(nu::Mat4{1.0f}, c.position - c.velocity * back) * glm::rotate(nu::Mat4{1.0f}, c.angle - c.spin * back, c.axis) *
                 glm::scale(nu::Mat4{1.0f}, c.shape * (c.size * std::min(1.0f, (1.0f - t) * 5.0f)));
         }
+        if (!c.rooted && glm::length(nu::Vec3{m[3]} - view.eye()) < 2.5f) {
+            continue; // a stone in the lens would fill the screen
+        }
         out.push_back(rockDraw(rocks_[static_cast<size_t>(c.mesh)], m, heat));
     }
     for (const Wake& w : wakes_) {
@@ -840,8 +843,12 @@ void AbilityFx::appendDraws(const SpriteView& view, float back, std::vector<nu::
     for (const Flame& f : flames_) {
         const float t = std::clamp((f.age - back) / f.lifetime, 0.0f, 1.0f);
         const float size = f.size * (0.60f + 0.85f * std::sqrt(t));
-        appendFire(view, f.position - f.velocity * back, f.axis, size * 1.6f, size * 1.7f * f.stretch, f.brightness,
-                   0.85f * std::min(1.0f, t * 9.0f + 0.35f), t, f.seed, out, f.clearAim);
+        const nu::Vec3 at = f.position - f.velocity * back;
+        const float lens = glm::smoothstep(1.2f, 2.8f, glm::length(at - view.eye())); // across the lens it is only a smear
+        if (lens > 0.02f) {
+            appendFire(view, at, f.axis, size * 1.6f, size * 1.7f * f.stretch, f.brightness,
+                       0.85f * lens * std::min(1.0f, t * 9.0f + 0.35f), t, f.seed, out, f.clearAim);
+        }
     }
     for (const Spark& s : sparks_) {
         const float life = s.age / s.lifetime;

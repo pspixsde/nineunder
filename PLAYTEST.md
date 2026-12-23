@@ -152,6 +152,20 @@ None open. Answered 2026-12-14:
 
 ## Session log
 
+### 2026-12-23 — Scoriath's fire: main attack, slide, ultimate (toward `v0.16.0`, not released)
+
+- **Your notes:** the shots looked like discs of flame, the slide's scorch looked cheap, and the ultimate lacked
+  drama. All three are redone. What changed: `CHANGELOG.md`, *Unreleased*. How: `docs/ARCHITECTURE.md`, `ability_fx.cpp`.
+- **Numbers:** dash speed 26, duration 0.42 s, Long Stride +0.07 s; new `ultimate.windup` 0.5 s and `ultimate.brace` 1.15 s.
+- **Checked by the agent:** all tests pass; scripted captures of shots, impacts, slides and the ultimate, also dashing
+  out of its cast and dying in it. No validation errors. Release build, average frame: firing 4.2 to 4.3 ms, ultimate
+  4.4 to 5.0 ms with a single-frame peak of 9 ms at the eruption.
+- **Not yet checked by hand**
+  - Aiming at a crowd while the ultimate burns: whether his own flames get in the way.
+  - The longer slide near the shore, stairs and the pools; whether 9.5 m is too far.
+  - Whether 1.15 s of standing still in the ultimate feels strong or slow.
+  - The eruption's sound, which layers sounds the game already had.
+
 ### 2026-12-22 — Leaky collision in Arena I (toward `v0.16.0`, not released)
 
 - **Your notes:** shots flew through the arch's beam, a column piece floated, and most things outside the arena

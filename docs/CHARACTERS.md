@@ -97,13 +97,15 @@ as a rigid piece. Only the core underneath bends, and it is lava.
 hand and foot targets, wrists, claws). The spine trails the hips, the shoulders the spine, the claws
 come last. To change a clip, edit its keys, then run `check.py` and `export.py`. The game relies on
 these times: the claws of `lava_wave` land at 0.21 s (`kWavePlunge`)
-and the wave leaves at 0.28 s (`abilities.lavaWave.windup`); `reload` and `reload_run` both hit at 55 % (`kReloadImpact`),
+and the wave leaves at 0.28 s (`abilities.lavaWave.windup`); in `ult` he bursts at 0.5 s (`ULT_ERUPT`,
+`abilities.ultimate.windup`); `reload` and `reload_run` both hit at 55 % (`kReloadImpact`),
 so he can switch between them mid-way; the run is 7.0 m/s. `wake` lasts 5.4 s and starts after `kIntroLieTime`; both must fit in
 `kIntroDuration`. `hold()` pins a hand to a point in the world while the body moves over it (`WAKE_PLANTS`).
 
 **Surface:** `kMapMolten` in `shaders/mesh.slang`. Vertex colour r = nearness to a plate's edge, g = rock /
 cloth / core, b = depth down a crack. Fire, embers and drops: `game/src/body_fire.cpp`; one puff of flame is `kMapFire`. Lava in the
-world: `kMapLava` and `kMapLavaPool`.
+world: `kMapLava` and `kMapLavaPool`. In the ultimate he boils over: `metallic` (0..1) lets melt run over the plates in
+`shadeMolten`, and `BodyFire::rage` sets fire to all of him; both follow `GameApp::fury_`.
 
 **In the game** (`PlayerAnimator`): he faces his run; for 0.9 s after an attack his body stays within
 70 degrees of the aim and the spine does the rest. He reloads on the ground when he stands and fist on fist when he runs.

@@ -58,6 +58,19 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- **The main attack is molten rock, not a disc of flame.** Each shot is a lump of melt in a ragged sheath of fire,
+  with a burning wake that drifts and thins out behind it. Where it hits, fire and sparks spray off the surface,
+  stone chips fly, and the spot chars, cracks and glows in the stone itself. Heavier shots leave bigger marks.
+- **The slide (Shift) is faster, longer and scorches the ground.** He covers 9.5 m instead of 6.3 m in the same
+  0.4 s, in a new low slide, and the view opens up with the speed. Behind him the ground is torn open: slabs heaved
+  up on both sides, melt in the cracks, fire over it. It glows for about 3 s, cools to char and is gone after about 6 s.
+  Long Stride now adds about 1.5 m.
+- **The ultimate (Space) is an eruption.** He folds shut while fire is drawn into him, then flings his claws over his
+  horns and bursts: jets of fire, sparks and stone in every direction, a ring of fire along the ground, and the
+  ground round him breaks up. While it lasts he boils: melt runs over his plates, flames break out all over him and
+  his footprints burn. The eruption itself does no damage. It comes 0.5 s after the key, he stands rooted for 1.15 s
+  and cannot be hurt meanwhile; a dash breaks him free. The 10 s now count from the eruption.
+
 - **Lava Wave (Q) tears the ground open.** Scoriath rears up, drives both claws into the ground and rips it apart
   with a roar. The wave is a wall of molten rock with fire on it; slabs of ground heave up along its path, chunks
   fly, and the path glows for about 3 s. The camera shakes and the sound is deeper and longer. Shaking never moves

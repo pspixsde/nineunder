@@ -66,7 +66,9 @@ struct VeilView {
     float haze;   // how much of both worlds is lost in the haze where they meet
 };
 
-VeilView veilView(float2 pixel)
+// `before`: this surface, of either world, stands between a viewer out there and the wall, so the wall's
+// openings, which lie behind it, have no say in it.
+VeilView veilView(float2 pixel, bool before = false)
 {
     VeilView o;
     o.vale = false;
@@ -77,7 +79,7 @@ VeilView veilView(float2 pixel)
         return o;
     }
     float3 rd = veilRay(pixel);
-    if (!veilBeyond(rd)) {
+    if (!before && !veilBeyond(rd)) {
         return o;
     }
     if (left >= 1.0) {

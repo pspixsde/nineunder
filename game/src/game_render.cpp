@@ -728,7 +728,7 @@ void GameApp::onRender(float alpha) {
     markStatic(0);
     {
         // The gate goes down into its slot once the arena is cleared; its runes flare as it goes.
-        const float t = encounter_.gateOpen;
+        const float t = gateShown();
         const float eased = t * t * (3.0f - 2.0f * t);
         const nu::Mat4 sink = glm::translate(nu::Mat4{1.0f}, nu::Vec3{0.0f, -kGateTravel * eased, 0.0f});
         for (nu::DrawItem gate : arena_.gate) {
@@ -769,7 +769,7 @@ void GameApp::onRender(float alpha) {
     drawMapObjects(scene, editorView || menu);
     drawShards(scene);
     appendMist(sprites, arena_, scene.time, scene.draws);
-    const float gate = encounter_.gateOpen;
+    const float gate = gateShown();
     if (gate > 0.0f || editorView) { // the closed gate hides it
         appendFallSpray(sprites, arena_, scene.time, scene.draws);
     }

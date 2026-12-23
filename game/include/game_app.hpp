@@ -424,6 +424,8 @@ private:
     void scheduleInkRises();
     void spawnRisenEnemy(EnemyType type, const nu::Vec3& position);
     void setGateClosed(bool closed);
+    /// How far the gate is down in this frame, between two ticks.
+    [[nodiscard]] float gateShown() const;
     void showBanner(const char* title, const char* sub, float seconds);
     void keepEnemyOnGround(Enemy& imp);
     void devClearArena();

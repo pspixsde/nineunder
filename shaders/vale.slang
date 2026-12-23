@@ -91,7 +91,7 @@ float3 valeGrass(float2 p, out float shade)
 [shader("fragment")]
 float4 valeFragmentMain(VsOut i) : SV_Target
 {
-    VeilView veil = veilView(i.pos.xy);
+    VeilView veil = veilView(i.pos.xy, max(uFrame.cameraPos.z, i.worldPos.z) < uFrame.veil.y);
     if (!veil.vale) {
         discard;
     }

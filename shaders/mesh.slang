@@ -1101,7 +1101,7 @@ float4 fragmentMain(VsOut i) : SV_Target
     veil.edge = -1.0;
     veil.haze = 0.0;
     if (veiled) {
-        veil = veilView(i.pos.xy);
+        veil = veilView(i.pos.xy, !sky && max(uFrame.cameraPos.z, i.worldPos.z) < uFrame.veil.y);
         if (veil.vale) {
             if (!sky) {
                 discard;

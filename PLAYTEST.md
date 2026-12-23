@@ -160,12 +160,14 @@ None open. Answered 2026-12-14:
 - **Added without being asked:** the title "Sun-Glint Vale" as he steps out, Vareth's line under "The gate opens", a walk
   clip for him, and two synthesized sounds. The arena's music now stops at the vale.
 - **Checked by the agent** (scripted runs and still frames, not hands-on play): `dev` and `release` build, all tests; both
-  cutscenes from start to end and skipped, also entering backwards or at an angle; the exit still finishes the arena; menu,
+  cutscenes from start to end and skipped (by script, not with the real keys), also entering backwards or at an angle; the exit still finishes the arena; menu,
   map editor, closed gate. No Vulkan or error messages. `release` at 2560x1600: spawn 6.3 ms with the vale, 6.8 without;
   the vale cutscene 6–9 ms, 12–14 while it dissolves, slowest frame 18.
 - **Not yet checked by hand**
   - The sounds: nobody has listened to them. Their loudness was only measured against the other files.
   - A full run with real fights up to the gate; the scene was started with the last enemies removed.
+  - The real skip keys (Space, E, Enter, Esc), and a second run straight after a finished one. Only the code was read.
+  - `export.py` without arguments since it was split up; only `export.py walk` was run.
   - Whether 18 s feels right the third time, and whether the skip key is noticed.
 
 ### 2026-12-23 — Everything on one branch (toward `v0.16.0`, not released)

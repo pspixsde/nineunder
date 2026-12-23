@@ -33,6 +33,11 @@ float GameApp::valeLeft() const {
     return devVale_ >= 0.0f ? devVale_ : encounter_.valeLeft;
 }
 
+float GameApp::gateShown() const {
+    const float open = encounter_.gateOpen;
+    return open < 1.0f ? std::max(0.0f, open - renderBack_ / tuning_.encounter.gateOpenSeconds) : 1.0f;
+}
+
 void GameApp::showBanner(const char* title, const char* sub, float seconds) {
     encounter_.banner = title;
     std::snprintf(encounter_.bannerSub, sizeof(encounter_.bannerSub), "%s", sub != nullptr ? sub : "");

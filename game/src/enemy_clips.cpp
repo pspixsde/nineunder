@@ -3,10 +3,16 @@
 #include "finisher.hpp"
 
 #include <algorithm>
+#include <cmath>
 
 namespace nine {
 
 namespace {
+// chr_hellhound/flayed/clips.json: what each clip covers at its own speed.
+constexpr float kHoundTrot = 2.6f;     // m/s
+constexpr float kHoundGallop = 6.4f;   // m/s
+constexpr float kHoundTurn = 1.74533f; // rad/s
+
 float phase(float left, float duration) {
     return std::clamp(1.0f - left / std::max(duration, 0.0001f), 0.0f, 1.0f);
 }
@@ -39,7 +45,10 @@ EnemyClipPhase enemyClipPhase(const Enemy& e, const EnemyArchetype& a, float spe
     if (e.spitTimer > 0.0f) {
         return {"spit", phase(e.spitTimer, kSpitRecoil)};
     }
-    if (speed < 0.08f) {
+    if (hound && speed < 0.45f && std::abs(e.yawRate) > 0.35f) {
+        return {"turn", 0.0f, e.yawRate / kHoundTurn, true}; // round on the spot; backwards to its right
+    }
+    if (speed < (hound ? 0.30f : 0.08f)) {
         return {"idle", 0.0f, 1.0f, true};
     }
 
@@ -48,9 +57,9 @@ EnemyClipPhase enemyClipPhase(const Enemy& e, const EnemyArchetype& a, float spe
         return {"back", 0.0f, speed / 2.1f, true};
     }
     if (speed < (a.roamSpeed + a.chaseSpeed) * 0.5f) {
-        return {hound ? "trot" : "walk", 0.0f, speed / (hound ? 2.110f : 1.7f), true};
+        return {hound ? "trot" : "walk", 0.0f, speed / (hound ? kHoundTrot : 1.7f), true};
     }
-    return {hound ? "gallop" : "run", 0.0f, speed / (hound ? 5.804f : 4.6f), true};
+    return {hound ? "gallop" : "run", 0.0f, speed / (hound ? kHoundGallop : 4.6f), true};
 }
 
 float corpseSinkPhase(float elapsed, float fall, float hold, float sink) {

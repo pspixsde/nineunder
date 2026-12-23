@@ -124,7 +124,7 @@ own art kit (unreleased), and lava and fire have real materials.
 - Imp telegraph / aggro bang while aggroed; damage always aggros. Enemies are a general
   `Enemy` with an `EnemyArchetype` (`enemy.hpp`): the Imp (ranged spit) and the Hellhound
   (melee lunge, own growl / lunge / death sounds). Both are skinned models
-  (`chr_imp.glb` on its own solved rig, `chr_hellhound.glb` on a hand-keyed quadruped rig);
+  (`chr_imp.glb` on its own solved rig, `chr_hellhound.glb` flayed and stitched, with its own rig and solver);
   `EnemyAnimator` samples wind-up, lunge, recover, rise and stagger clips from the sim timers
   and plays locomotion at ground speed. Corpses fall, hold and sink (`feel.corpseHold / corpseSink`).
   Imp spit leaves the animated jaw. Missing models fall back to the old capsule / box draws.

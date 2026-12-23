@@ -42,10 +42,36 @@ constexpr float kFlankRange = 6.0f;        ///< Farther than this, it runs at a 
 constexpr float kFlankOffset = 3.0f;
 constexpr float kLungeLockFraction = 0.3f; ///< The wind-up's last 30 %: the direction is locked.
 constexpr float kLungeMaxRise = 1.0f;      ///< Lunges only at him on about its own level.
+constexpr float kLungeSpring = 1.24f;      ///< The leap starts this much faster than it is on average...
+constexpr float kLungeLand = 0.28f;        ///< ...and lands this fast; the rest it slides out.
+constexpr float kLungeFacing = 0.3f;       ///< Cosine: it turns to him before it winds up.
+
+// Bodies with weight (archetype turnRate).
+constexpr float kGather = 16.0f;           ///< m/s^2, speeding up...
+constexpr float kBrake = 28.0f;            ///< ...and digging the claws in.
+constexpr float kTurnEase = 9.0f;          ///< 1/s: a turn runs out over the last few degrees.
+constexpr float kTurnGather = 0.10f;       ///< Seconds to swing the body up to its full turn rate.
+constexpr float kBendSpeed = 0.28f;        ///< Of its speed, left while what it wants lies behind it.
+constexpr float kSideSlip = 0.30f;         ///< Radians it can step off its facing.
+constexpr float kLookReach = 1.0f;         ///< Radians the head turns off the body.
 
 [[nodiscard]] nu::Vec2 xz(const nu::Vec3& p) {
     return {p.x, p.z};
 }
+
+[[nodiscard]] float wrapAngle(float a) {
+    return std::remainder(a, 6.2831853f);
+}
+
+[[nodiscard]] nu::Vec3 heading(float yaw) {
+    return {std::sin(yaw), 0.0f, std::cos(yaw)};
+}
+
+/// Part of the leap behind it at `u` (0..1) of its time: quick off the ground, slowing as it lands.
+[[nodiscard]] float lungeCovered(float u) {
+    return kLungeSpring * u - (kLungeSpring - 1.0f) * u * u * u * u;
+}
+static_assert(kLungeSpring - 4.0f * (kLungeSpring - 1.0f) - kLungeLand < 1.0e-4f);
 
 } // namespace
 
@@ -113,6 +139,23 @@ void GameApp::faceToward(Enemy& enemy, const nu::Vec3& dir, float dt) {
     enemy.yaw += delta * std::min(1.0f, dt * kTurnRate);
 }
 
+void GameApp::stride(Enemy& enemy, const nu::Vec3& dir, float speed, float dt, float turn) {
+    const float most = glm::radians(archetype(enemy).turnRate) * turn;
+    const bool aimed = dir.x * dir.x + dir.z * dir.z > 1.0e-6f;
+    const float off = aimed ? wrapAngle(std::atan2(dir.x, dir.z) - enemy.yaw) : 0.0f;
+    const float want = std::clamp(off * kTurnEase, -most, most);
+    const float swing = most / kTurnGather * dt;
+    enemy.yawRate += std::clamp(want - enemy.yawRate, -swing, swing);
+    enemy.yaw += enemy.yawRate * dt;
+
+    const float left = aimed ? wrapAngle(std::atan2(dir.x, dir.z) - enemy.yaw) : 0.0f;
+    speed *= glm::mix(1.0f, kBendSpeed, glm::smoothstep(0.5f, 1.9f, std::abs(left)));
+    enemy.pace += std::clamp(speed - enemy.pace, -kBrake * dt, kGather * dt);
+    if (enemy.pace > 1.0e-3f) {
+        moveEnemy(enemy, heading(enemy.yaw + std::clamp(left, -kSideSlip, kSideSlip)) * (enemy.pace * dt));
+    }
+}
+
 bool GameApp::followPath(Enemy& enemy, float speed, float dt) {
     while (enemy.pathIndex < enemy.path.size()) {
         const nu::Vec2 wp = enemy.path[enemy.pathIndex];
@@ -134,6 +177,10 @@ bool GameApp::followPath(Enemy& enemy, float speed, float dt) {
         return true;
     }
     dir /= len;
+    if (archetype(enemy).turnRate > 0.0f) {
+        stride(enemy, dir, speed, dt);
+        return true;
+    }
     moveEnemy(enemy, dir * (speed * dt));
     faceToward(enemy, dir, dt);
     return true;
@@ -205,13 +252,27 @@ void GameApp::updateEnemyAiOne(Enemy& enemy, float dt) {
         enemy.ai = EnemyAiState::Chase;
     }
 
+    const bool weight = arch.turnRate > 0.0f;
+    if (weight) {
+        const nu::Vec3 to = flatDir(enemy.position, playerPos);
+        const float look = enemy.aggroed && enemy.ai != EnemyAiState::Lunge ? wrapAngle(std::atan2(to.x, to.z) - enemy.yaw) : 0.0f;
+        // Not at what is right behind it: the head would whip from one shoulder to the other.
+        const float aim = std::clamp(look, -kLookReach, kLookReach) * (1.0f - glm::smoothstep(2.2f, 2.9f, std::abs(look)));
+        enemy.lookYaw += (aim - enemy.lookYaw) * std::min(1.0f, dt * 9.0f);
+    }
+
     if (enemy.ai == EnemyAiState::Lunge) {
         updateLunge(enemy, dt);
         return;
     }
     if (enemy.ai == EnemyAiState::Recover) {
         enemy.recoverTimer -= dt;
-        faceToward(enemy, flatDir(enemy.position, playerPos), dt * 0.4f);
+        if (weight) { // slides to a stop, gets its feet under it, then turns
+            const bool up = enemy.recoverTimer < arch.lungeRecover * 0.5f;
+            stride(enemy, up ? flatDir(enemy.position, playerPos) : nu::Vec3{0.0f}, 0.0f, dt, 0.4f);
+        } else {
+            faceToward(enemy, flatDir(enemy.position, playerPos), dt * 0.4f);
+        }
         if (enemy.recoverTimer <= 0.0f) {
             enemy.ai = EnemyAiState::Chase;
         }
@@ -225,7 +286,11 @@ void GameApp::updateEnemyAiOne(Enemy& enemy, float dt) {
             if (enemy.windupTimer > arch.windupDuration * kLungeLockFraction) {
                 enemy.lungeDir = flatDir(enemy.position, playerPos);
             }
-            faceToward(enemy, enemy.lungeDir, dt * 2.0f);
+            if (weight) {
+                stride(enemy, enemy.lungeDir, 0.0f, dt, 1.4f);
+            } else {
+                faceToward(enemy, enemy.lungeDir, dt * 2.0f);
+            }
         } else {
             faceToward(enemy, flatDir(enemy.position, playerPos), dt);
         }
@@ -255,6 +320,10 @@ void GameApp::updateEnemyAiOne(Enemy& enemy, float dt) {
             pickEnemyRoamTarget(enemy);
         }
         const nu::Vec3 dir = flatDir(enemy.position, enemy.roamTarget);
+        if (weight) {
+            stride(enemy, dir, arch.roamSpeed * moveMul, dt, 0.6f);
+            return;
+        }
         moveEnemy(enemy, dir * (arch.roamSpeed * moveMul * dt));
         faceToward(enemy, dir, dt);
         return;
@@ -298,16 +367,19 @@ void GameApp::updateMeleeAi(Enemy& enemy, float dt) {
     }
     steerTo(enemy, goal);
     const bool stuck = !enemy.pathReached && enemy.pathIndex >= enemy.path.size();
-    if (dist > 1.2f && !stuck) {
-        followPath(enemy, arch.chaseSpeed * enemyMoveMultiplier(enemy), dt);
+    if (dist > 1.2f && !stuck && followPath(enemy, arch.chaseSpeed * enemyMoveMultiplier(enemy), dt)) {
+        // on its way
+    } else if (arch.turnRate > 0.0f) {
+        stride(enemy, toPlayer, 0.0f, dt); // at his feet, or as close as it can get: watch him
     } else {
-        faceToward(enemy, toPlayer, dt); // at his feet, or as close as it can get: watch him
+        faceToward(enemy, toPlayer, dt);
     }
 
-    // Close, on his level and nothing in the way: wind up.
+    // Close, on his level, facing him and nothing in the way: wind up.
     const nu::Vec2 reach = xz(enemy.position + toPlayer * std::max(0.0f, dist - 1.0f));
     if (dist <= arch.attackRange && std::abs(playerFeet - enemy.position.y) < kLungeMaxRise &&
-        enemy.attackCooldown <= 0.0f && (!nav_.valid() || walkableLine(nav_, xz(enemy.position), reach))) {
+        enemy.attackCooldown <= 0.0f && glm::dot(heading(enemy.yaw), toPlayer) > kLungeFacing &&
+        (!nav_.valid() || walkableLine(nav_, xz(enemy.position), reach))) {
         enemy.lungeDir = toPlayer;
         beginEnemyWindup(enemy);
         if (aiDebug_) {
@@ -318,10 +390,13 @@ void GameApp::updateMeleeAi(Enemy& enemy, float dt) {
 
 void GameApp::updateLunge(Enemy& enemy, float dt) {
     const EnemyArchetype& arch = archetype(enemy);
-    const float speed = arch.lungeDistance / std::max(0.05f, arch.lungeDuration);
+    const float duration = std::max(0.05f, arch.lungeDuration);
+    const auto covered = [&] { return lungeCovered(std::clamp(1.0f - enemy.lungeTimer / duration, 0.0f, 1.0f)); };
     const nu::Vec3 before = enemy.position;
-    moveEnemy(enemy, enemy.lungeDir * (speed * dt));
+    const float from = covered();
     enemy.lungeTimer -= dt;
+    const float step = arch.lungeDistance * (covered() - from);
+    moveEnemy(enemy, enemy.lungeDir * step);
 
     if (!enemy.lungeHit) {
         const nu::Vec3 playerPos = character().position();
@@ -337,12 +412,14 @@ void GameApp::updateLunge(Enemy& enemy, float dt) {
         }
     }
 
-    const bool blocked = flatDistance(before, enemy.position) < speed * dt * 0.25f; // a wall or a ledge
+    const bool blocked = flatDistance(before, enemy.position) < step * 0.25f; // a wall or a ledge
     if (enemy.lungeTimer <= 0.0f || blocked) {
         if (aiDebug_ && !enemy.lungeHit) {
             NU_GAME_INFO("{} lunged and missed", arch.name);
         }
         enemy.ai = EnemyAiState::Recover;
+        enemy.pace = blocked ? 0.0f : arch.lungeDistance / duration * kLungeLand;
+        enemy.yawRate = 0.0f;
         enemy.recoverTimer = arch.lungeRecover;
     }
 }

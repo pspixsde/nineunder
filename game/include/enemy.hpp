@@ -72,6 +72,7 @@ struct EnemyArchetype {
     float lungeDuration = 0.28f;
     float lungeRecover = 0.7f;   ///< Standing still after landing.
     float biteRadius = 1.0f;     ///< Reach of the jaws from the head.
+    float turnRate = 0.0f;       ///< Degrees per second it can turn; it runs where it faces. 0: turns freely.
 
     Sfx windupSfx = Sfx::ImpWindup;
     Sfx attackSfx = Sfx::ImpSpit;
@@ -107,6 +108,7 @@ using EnemyArchetypes = std::array<EnemyArchetype, static_cast<size_t>(EnemyType
     h.riseDuration = 0.7f;
     h.attackDamage = 84.0f;
     h.xp = 15; // 6 fireballs
+    h.turnRate = 280.0f;
     h.windupSfx = Sfx::HellhoundGrowl;
     h.attackSfx = Sfx::HellhoundLunge;
     h.deathSfx = Sfx::HellhoundDeath;
@@ -165,6 +167,10 @@ struct Enemy {
     float lungeTimer = 0.0f;
     float recoverTimer = 0.0f;
     bool lungeHit = false;
+    // What has a turnRate has weight: it gathers speed, slows into a bend and slides out of a stop.
+    float pace = 0.0f;        ///< Metres per second along its facing now.
+    float yawRate = 0.0f;     ///< Radians per second it turns now (+ to its left).
+    float lookYaw = 0.0f;     ///< Where its head turns to, radians off its facing. Presentation only.
 
     /// In his grip: it does nothing, and nothing but him moves or hurts it.
     [[nodiscard]] bool held() const { return alive && finisherTime >= 0.0f; }

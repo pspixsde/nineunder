@@ -1,0 +1,20 @@
+{
+ "fps": 60,
+ "trot_speed": 2.6,
+ "gallop_speed": 6.4,
+ "turn_degrees_per_second": 100.0,
+ "joints": 34,
+ "triangles": 53153,
+ "clips": {
+  "idle": 3.2,
+  "trot": 0.667,
+  "gallop": 0.467,
+  "turn": 0.6,
+  "growl": 0.55,
+  "lunge": 0.283,
+  "recover": 0.7,
+  "hit": 0.383,
+  "death": 1.317,
+  "rise": 0.7
+ }
+}

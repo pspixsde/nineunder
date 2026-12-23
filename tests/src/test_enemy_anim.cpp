@@ -65,9 +65,15 @@ TEST_CASE("Locomotion matches plant speed and the Imp backs away on its own clip
     CHECK(sample(4.6f).rate == doctest::Approx(1.0f));
     e.type = EnemyType::Hellhound;
     CHECK(sample(2.6f).name == "trot");
-    CHECK(sample(2.6f).rate == doctest::Approx(2.6f / 2.110f));
+    CHECK(sample(2.6f).rate == doctest::Approx(1.0f));
     CHECK(sample(6.4f).name == "gallop");
-    CHECK(sample(6.4f).rate == doctest::Approx(6.4f / 5.804f));
+    CHECK(sample(6.4f).rate == doctest::Approx(1.0f));
+    e.yawRate = -1.74533f; // on the spot, to its right: the same steps backwards
+    CHECK(sample(0.1f).name == "turn");
+    CHECK(sample(0.1f).rate == doctest::Approx(-1.0f));
+    CHECK(sample(6.4f).name == "gallop");
+    e.yawRate = 0.0f;
+    CHECK(sample(0.1f).name == "idle");
 }
 
 TEST_CASE("A falling or sinking corpse never holds the wave open") {
@@ -129,7 +135,7 @@ TEST_CASE("Creature GLBs have a skin and playable clips") {
                 checkClip(n);
             }
         } else {
-            for (auto n : {"trot", "gallop", "growl", "lunge", "recover"}) {
+            for (auto n : {"trot", "gallop", "turn", "growl", "lunge", "recover"}) {
                 checkClip(n);
             }
         }

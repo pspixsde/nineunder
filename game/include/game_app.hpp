@@ -306,6 +306,8 @@ private:
     /// Bodies that overlap are moved apart (after the AI step).
     void separateEnemies();
     void faceToward(Enemy& enemy, const nu::Vec3& dir, float dt);
+    /// One step of a body with weight (archetype turnRate): turns towards `dir` and runs along its facing.
+    void stride(Enemy& enemy, const nu::Vec3& dir, float speed, float dt, float turn = 1.0f);
     /// Would a spit from an enemy standing at `feet` reach his chest (the arc is clear of walls,
     /// columns, terrain and props)?
     [[nodiscard]] bool spitArcClear(const Enemy& enemy, const nu::Vec3& feet);

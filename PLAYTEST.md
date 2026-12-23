@@ -174,6 +174,23 @@ None open. Answered 2026-12-14:
   - Whether the thinner yellow warning and the dimmer hit flash are still easy to catch in a fight.
   - The release build. The spit's sound is the old one.
 
+### 2026-12-23 — The Hellhound, rebuilt (toward `v0.16.0`, not released)
+
+- **Your request:** fierce, detailed, muscle red, clearly a made thing and not a dog; all its animations redone. What changed:
+  `CHANGELOG.md`, *Unreleased*. How it is built: `docs/CHARACTERS.md`. One new number: `BALANCE.md`, its turn rate.
+- **Checked by the agent:**
+  - All tests pass, and so does its `check.py` on all 10 clips.
+  - Scripted fights on wave 2, filmed from several sides: out of the ink, the gallop on flat ground and down stairs, wind-up, leap, bite,
+    landing, turning back to him, burning and dying to his fireballs. No Vulkan errors.
+  - Dev build, 2560x1600, two Hellhounds and three Imps: 7.1 ms a frame on average, 10.0 ms at the 99th percentile.
+- **Not yet checked by hand**
+  - The feel: whether it is still a threat now that it swings wide, and whether the wind-up reads early enough.
+  - **Turning after a moving Scoriath.** In nearly all the footage he stands still. Circle one and dash past it: look for sliding feet, a lean the
+    wrong way, flicker between animations, or a Hellhound that circles without ever attacking.
+  - Staggering one with the Lava Wave, roaming before it sees him, and running up ramps.
+  - Whether it hides as much as you want: Arena I is grey, so its red stands out there more than it blends in.
+  - Its sounds are the old ones.
+
 ### 2026-12-23 — Everything on one branch (toward `v0.16.0`, not released)
 
 - `phase/v0.16.0`, `fix/scoriath-abilities`, `fix/imp-finisher` and `chore/lore` are merged into `main`. The entries below still apply.

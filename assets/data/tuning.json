@@ -134,7 +134,8 @@
       "lungeDistance": 5,
       "lungeDuration": 0.28,
       "lungeRecover": 0.7,
-      "biteRadius": 1
+      "biteRadius": 1,
+      "turnRate": 280
     }
   },
   "encounter": {

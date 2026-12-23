@@ -35,6 +35,10 @@ BASE.update({"hx_r": .27, "hh_r": -.80, "hz_r": .16, "ae_r": -34.0, "ay_r": 10.0
              "hx_l": .33, "hh_l": -.78, "hz_l": .12, "ae_l": 0.0, "ay_l": -48.0, "ar_l": 0.0, "af_l": .35})
 
 
+WRIST = 68.0
+FINGERS = {"l": HAND @ [0, -1.0, 0], "r": FLIP @ HAND @ [0, -1.0, 0]}      # which way the closed fist's knuckles point
+
+
 def _limb(p0, target, pole, a0, b0, soft=.08):
     """Two-bone IK. a0, b0: bind vectors of the bones. Returns their global rotations."""
     la, lb = np.linalg.norm(a0), np.linalg.norm(b0)
@@ -131,7 +135,10 @@ def solve(ch, frames):
             Ra, Rb = _limb(sh, grip - mul(hand, g0), pole, a0, b0)
             fore = mul(Rb, unit(b0))
             along = arc_along(hand, fore, s)
-            hand = slerp(aim @ B, along, q("af"))
+            off = np.degrees(np.arccos(np.clip((mul(aim @ B, FINGERS[s]) * fore).sum(-1), -1, 1)))
+            most = off * (1 - q("af"))                # a wrist gives 45 degrees freely and hardly more than WRIST
+            most = np.where(most > 45, 45 + (WRIST - 45) * (1 - np.exp(-(most - 45) / (WRIST - 45))), most)
+            hand = slerp(aim @ B, along, 1 - most / np.maximum(off, 1e-6))
         # half of the wrist's twist is the forearm's
         tw = twist_of(np.swapaxes(Rb, -1, -2) @ hand, unit(b0))
         put(f"upperarm_{s}", Ra)
@@ -180,8 +187,7 @@ def solve(ch, frames):
 
 def arc_along(hand, fore, s):
     """The hand turned the short way until its fingers point down the forearm."""
-    d = mul(hand, (HAND if s == "l" else FLIP @ HAND) @ [0, -1.0, 0])
-    return rig.arc(d, fore) @ hand
+    return rig.arc(mul(hand, FINGERS[s]), fore) @ hand
 
 
 def local(R, P):

@@ -16,7 +16,7 @@ _S = np.array([.828, .560])
 _AT = np.array([352.0, 820.0])          # on the haft, midway between the two collars
 AXE_SCALE = .00112
 HEAD_Y = .86                            # the middle of the head above the grip
-TIP_Y, BUTT_Y = 1.30, -.74
+TIP_Y, BUTT_Y = 1.30, -.52
 GRIP_R = .031                           # the haft where he holds it
 
 _CRESCENT = [(425, 690), (470, 742), (520, 793), (562, 806), (602, 776), (629, 720), (632, 790), (627, 868), (594, 868),

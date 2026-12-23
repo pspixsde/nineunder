@@ -54,6 +54,15 @@ for _n, (_p, _v) in hands.joints().items():
 GRIP = {"l": HAND @ hands.GRIP + _wrist}         # the middle of each fist
 GRIP["r"] = GRIP["l"] * [-1, 1, 1]
 
+# the lantern's ring: its bar lies in the fist (BAR), it hangs along -RING_UP, and the lamp hangs plumb from its foot
+BAR = HAND[:, 2]
+RING_UP = np.array([0, 1.0, 0]) - BAR[1] * BAR
+RING_UP /= np.linalg.norm(RING_UP)
+RING_FRAME = np.stack([BAR, RING_UP, np.cross(BAR, RING_UP)], 1)
+_x = np.array([BAR[0], 0, BAR[2]]) / np.hypot(BAR[0], BAR[2])
+LAMP_FRAME = np.stack([_x, [0, 1.0, 0], np.cross(_x, [0, 1.0, 0])], 1)
+LAMP_AT = GRIP["l"] - RING_UP * (2 * gear.RING_R - .010)
+
 # ---- what hangs --------------------------------------------------------------------------------------
 # The torn cloth: columns of joints, row 0 sewn to the belt. (sheet, middle x, half width, z at the belt, z at the hem, top, length)
 TABARD = {"f": (.030, .235, .385, .330, 1.44, .84), "b": (-.030, .300, -.330, -.375, 1.50, .92)}
@@ -69,7 +78,7 @@ def on_tabard(sheet, u, v):
 
 
 _HANG = [("axe", "hand_r", tuple(GRIP["r"])), ("ring", "hand_l", tuple(GRIP["l"])),
-         ("lantern", "ring", tuple(GRIP["l"] - [0, 2 * gear.RING_R - .008, 0]))]
+         ("lantern", "ring", tuple(LAMP_AT))]
 for _s in "fb":
     for _c in range(COLS):
         for _r in range(ROWS):

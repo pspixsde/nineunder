@@ -111,9 +111,9 @@
       "riseDuration": 0.7,
       "attackDamage": 46,
       "xp": 10,
-      "projectileSpeed": 24,
+      "projectileSpeed": 32,
       "projectileGravity": 16,
-      "projectileRadius": 0.22
+      "projectileRadius": 0.16
     },
     "hellhound": {
       "maxHp": 200,

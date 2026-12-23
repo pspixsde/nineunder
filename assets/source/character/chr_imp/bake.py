@@ -1,8 +1,8 @@
 """Step 3: unwrap the mesh and paint it (build/imp/mesh.npz and albedo / normal / orm / emissive images).
 
 Form (normals, folds, occlusion) comes from sculpt.npz, the marks on the skin (cracks, sores, dried
-runs) from the light and dark of sculpt_colour.npz. The colours are ours: flayed red-brown, so that he
-stands out from the grey paving, with black sludge in every opening.
+runs) from the light and dark of sculpt_colour.npz. The colours are ours: a dead man's flesh, the blood long
+gone out of it (ASHEN), still warm enough to stand out from the grey paving, with black sludge in every opening.
 
   python bake.py [size]
 """
@@ -22,6 +22,7 @@ import imp_rig as rig
 HERE = Path(__file__).resolve().parent
 OUT = HERE.parents[3] / "build" / "imp"
 SIZE = int(sys.argv[1]) if len(sys.argv) > 1 else 2048   # 0.9 mm a texel
+ASHEN = .60                                              # how far the red has drained from the skin: 0 flayed, 1 ash
 VIEWS = 160                                              # directions the sky is looked for in
 
 
@@ -288,9 +289,12 @@ def main():
     top = skin.max(1, keepdims=True)                          # in full light it stays brown, not coral
     skin *= np.where(top > .06, (.06 + .10 * np.tanh((top - .06) / .16)) / np.maximum(top, 1e-3), 1)
     skin *= 1 - pale * [0, .30, .38]
+    # centuries dead: the red drains to a pale, sallow grey, most of all where the skin is thin and light
+    ash = (skin @ np.array([.45, .40, .15]))[:, None] * np.array([1.28, 1.02, .84]) * 1.5
+    skin = np.where(ey[:, None], skin, skin + (ash - skin) * ASHEN * lit)
     skin = np.clip(skin, .0025, .75)
     # A fever under the skin, drawn like the skin itself. The game turns it up when he retches or is ripe for the finisher.
-    glow += (skin * lit * (1 - sludge[:, None]) * [.24, .10, .062]) * ~ey[:, None]
+    glow += (skin * lit * (1 - sludge[:, None]) * [.17, .10, .075]) * ~ey[:, None]
 
     # ---- pictures ---------------------------------------------------------------------------------
     near = ndimage.distance_transform_edt(~mask, return_distances=False, return_indices=True).astype(np.int32)

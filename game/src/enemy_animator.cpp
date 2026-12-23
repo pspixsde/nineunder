@@ -31,8 +31,8 @@ float blendSeconds(std::string_view from, std::string_view to) {
     return to == "stagger" || to == "hit" || to == "death" ? 0.07f : 0.12f; // blows land hard
 }
 
-/// Warm: a cold one would wash its red-brown back into the grey of the paving.
-constexpr nu::Vec4 kImpRim{1.0f, 0.36f, 0.20f, 0.34f};
+/// Pale and a little warm, like its skin: a cold one would wash it back into the grey of the paving.
+constexpr nu::Vec4 kImpRim{0.95f, 0.66f, 0.50f, 0.30f};
 constexpr float kLeanMax = 0.24f; // radians
 constexpr float kLookMax = 0.9f;
 

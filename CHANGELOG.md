@@ -9,6 +9,15 @@ changes by theme. They have no separate builds or release dates.
 
 ## [Unreleased]
 
+### Changed
+
+- **Imps look like the dead they are.** Their skin is paler and greyer, still warm enough to stand out from the paving.
+- **Imps no longer square up.** Their arms hang and drag as they walk and run. Before a spit the belly cramps: both
+  hands clutch it, the Imp rears back, then folds over and retches.
+- **The Hellhound's gallop is smoother.** Its legs reach, land and push off in one flow, without snapping.
+- **Imp spit is smaller and a third faster** (32 m/s, was 24), with smaller splashes and stains. The warning before it is as
+  long as before.
+
 ## [0.20.1] — 2026-12-23 — "Housekeeping"
 
 ### Fixed

@@ -13,8 +13,8 @@ from imp_rig import INDEX, NAMES, OFFSET, PARENT, REST  # noqa: E402
 from rig import rot, slerp_half, to_quat, unit, ypr  # noqa: E402  (Scoriath's)
 from solver import _limb  # noqa: E402
 
-# The stance every clip leaves from and falls back to: starved, hunched over an aching belly, claws
-# hanging ahead of him, face up at what he hunts.
+# The stance every clip leaves from and falls back to: starved, hunched over an aching belly, arms dangling
+# from the shoulders with no strength left in them, face up at what he hunts.
 BASE = {
     "px": 0.0, "py": -0.075, "pz": -0.03, "pyaw": 0.0, "ppitch": 13.0, "proll": 0.0,
     "sp": 17.0, "sy": 0.0, "sr": 0.0,                    # spine: curl forward, twist, side bend
@@ -24,11 +24,11 @@ BASE = {
     "jw": -12.0,                                         # jaw: + gapes, - shuts (0 = as sculpted, open)
 }
 _SIDE = {
-    "cu": 5.0, "cf": 8.0,                                # clavicle: shrug up, roll forward
-    "hx": 0.17, "hh": -0.43, "hz": 0.24,                 # claw from the shoulder: out, up, forward
-    "ex": 0.9, "ey": 0.0, "ez": -0.8,                    # elbow pole
-    "wf": 4.0, "wd": 10.0, "wt": 0.0,                    # wrist: flex to the palm, raise, twist inwards
-    "fc": -4.0, "fs": 3.0, "tc": 0.0,                    # finger curl per knuckle, spread, thumb
+    "cu": 1.0, "cf": 12.0,                               # clavicle: shrug up, roll forward
+    "hx": 0.115, "hh": -0.530, "hz": 0.13,               # claw from the shoulder: out, up, forward
+    "ex": 0.40, "ey": 0.0, "ez": -1.0,                   # elbow pole: back, hardly out
+    "wf": 7.0, "wd": 3.0,  "wt": 0.0,                    # wrist: flex to the palm, raise, twist inwards
+    "fc": 5.0, "fs": 1.0,  "tc": 0.0,                    # finger curl per knuckle, spread, thumb
     "fx": 0.02, "fh": 0.0, "fz": 0.0,                    # ankle from its bind place: out, up, forward
     "fp": 0.0, "fy": 8.0, "fr": 0.0, "tb": 0.0,          # foot: toes down, toes out, roll; toes bent up
     "kx": 0.25,                                          # knees splay

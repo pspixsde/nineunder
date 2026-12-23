@@ -12,14 +12,17 @@ import fast_simplification
 import numpy as np
 from scipy import ndimage
 from scipy.sparse import coo_matrix
+from scipy.sparse.linalg import splu
 from scipy.spatial import cKDTree
 
 import rig
+import sculpt_file
 from rig import INDEX, NAMES, SCULPT
 
 HERE = Path(__file__).resolve().parent
 OUT = HERE.parents[4] / "build" / "hound"
 BODY_TRIS, HEAD_TRIS = 27000, 17000
+SOFT = .040   # how far the skin weights are blurred, sculpt units
 BODY_PLANE = (.25399, -.01326, -.02439)   # the raw body's middle: turned, tipped, off centre
 # what a surface is made of
 FLESH, SKULL, SPIKE, VERTEBRA, IRON, THROAT = range(6)
@@ -156,6 +159,18 @@ def weights(P):
         chain(hind * side, [f"hind_shin_{s}", f"hind_hock_{s}", f"hind_toe_{s}"],
               [((.5, -1, 0), .036), ((-.45, -1, 0), .024), ((-1, -.55, 0), .016)], f"hind_thigh_{s}")
     return W / np.maximum(W.sum(1, keepdims=True), 1e-9)
+
+
+def spread(P, I, W, far):
+    """Weights blurred over the skin by `far` (sculpt units, per point), whatever the size of its triangles."""
+    e = np.concatenate([I[:, :2], I[:, 1:], I[:, [2, 0]]])
+    a, b = np.r_[e[:, 0], e[:, 1]], np.r_[e[:, 1], e[:, 0]]
+    pull = 1 / np.maximum(np.square(P[a] - P[b]).sum(1), .003 ** 2)
+    n = np.maximum(np.bincount(a, minlength=len(P)), 1)
+    pull *= 2 * np.square(far)[a] / n[a]
+    total = np.bincount(a, pull, len(P))
+    M = coo_matrix((np.r_[1 + total, -pull], (np.r_[np.arange(len(P)), a], np.r_[np.arange(len(P)), b])), shape=(len(P),) * 2)
+    return np.clip(splu(M.tocsc()).solve(W), 0, 1)
 
 
 # ---- reshaping ------------------------------------------------------------------------------------
@@ -339,10 +354,9 @@ def staples(P, N):
 
 
 def main():
-    z = np.load(OUT / "clean_body.npz")
-    B, BI, BC = straight(z["P"].astype(float)), z["I"].astype(np.int64), z["C"].astype("f4")
-    z = np.load(OUT / "clean_head.npz")
-    H, HI, HC = z["P"].astype(float), z["I"].astype(np.int64), z["C"].astype("f4")
+    B, BI, BC = sculpt_file.load("body")
+    B = straight(B)
+    H, HI, HC = sculpt_file.load("head")
 
     # off with the head, and the tail
     x, y, zz = B.T
@@ -371,13 +385,7 @@ def main():
     v, f = fast_simplification.simplify(B.astype("f4"), BI.astype("i4"), target_count=BODY_TRIS, agg=5)
     v, f = np.asarray(v, float), np.asarray(f, np.int64)
     w = weights(v)
-    e = np.concatenate([f[:, :2], f[:, 1:], f[:, [2, 0]]])
-    A = coo_matrix((np.ones(2 * len(e)), (np.r_[e[:, 0], e[:, 1]], np.r_[e[:, 1], e[:, 0]])), shape=(len(v),) * 2).tocsr()
-    A.data[:] = 1
-    deg = np.maximum(np.asarray(A.sum(1)), 1)
-    soft = step(-.30, -.24, v[:, 1])[:, None]
-    for _ in range(6):
-        w = w * (1 - .5 * soft) + .5 * soft * (A @ w) / deg
+    w = spread(v, f, w, SOFT * step(-.30, -.24, v[:, 1]))
     parts.append((v, f, FLESH, w))
 
     v, f = fast_simplification.simplify(H.astype("f4"), HI.astype("i4"), target_count=HEAD_TRIS, agg=4)

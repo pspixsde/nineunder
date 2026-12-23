@@ -200,7 +200,7 @@ def main():
 
     def meat(q, dark=0.0):
         """Wet muscle: the sculpt's light and dark, fibres, a skin of fat here and there."""
-        t_ = np.clip(.10 + .74 * lum[q] + .26 * (fibre[q] - .5) + .14 * (n2[q] - .5) - dark, 0, 1)
+        t_ = np.clip(.18 + .72 * lum[q] + .26 * (fibre[q] - .5) + .14 * (n2[q] - .5) - dark, 0, 1)
         c = ramp(t_, MUSCLE)
         fat = step(.70, .84, n1[q] * .55 + n2[q] * .3 + lum[q] * .35)[:, None] * .40
         c = c * (1 - fat) + fat * np.array([.70, .38, .29]) * (.55 + .6 * t_)[:, None]
@@ -211,7 +211,7 @@ def main():
     q = mat == FLESH
     c = meat(q)
     gr = graft[q]
-    for which, tone, k in ((1, (1.12, .80, .78), 0), (2, (.56, .50, .52), 0), (3, (.96, 1.42, 1.40), .22), (4, (.74, 1.25, 1.30), .30)):
+    for which, tone, k in ((1, (1.12, .80, .78), 0), (2, (.80, .62, .64), 0), (3, (.96, 1.42, 1.40), .22), (4, (.74, 1.25, 1.30), .30)):
         a = (gr == which)[:, None]
         grey = c @ np.array([.4, .4, .2])
         c = np.where(a, (c * (1 - k) + k * grey[:, None] * np.array([1.25, 1.0, .9])) * tone, c)
@@ -221,7 +221,7 @@ def main():
     c = c * (1 - .90 * wound[:, None]) + .90 * wound[:, None] * np.array([.075, .006, .010])
     on = step(-.002, .008, hide[q])
     crack = np.clip(1 - np.abs(noise(pts[q], 48, 8) + .3 * n2[q] - .65) * 13, 0, 1) * on
-    char = np.array([.120, .080, .070]) * (.45 + .75 * lum[q] + .5 * (n3[q] - .5) + .35 * (n2[q] - .5))[:, None]
+    char = np.array([.265, .098, .076]) * (.52 + .75 * lum[q] + .5 * (n3[q] - .5) + .35 * (n2[q] - .5))[:, None]
     char += (bump(hide[q], .010, .007) * .10)[:, None] * np.array([1, .72, .60])                        # its curled edge, ashen
     char = char * (1 - .8 * crack[:, None]) + .8 * crack[:, None] * np.array([.20, .02, .015])
     c = c * (1 - on[:, None]) + on[:, None] * char
@@ -291,8 +291,8 @@ def main():
     rough[q], shine[q], h[q] = .34, .45, .0022 * fibre[q] + .0016 * n2[q]
     glow[q] = (step(.62, .80, n2[q]) * .20)[:, None] * EMBER * step(-.28, -.33, pts[q, 0])[:, None]
 
-    ao = np.clip(.16 + 1.0 * open_, 0, 1) * np.where((mat == FLESH) | (mat == SKULL), .62 + .38 * step(.02, .34, lum), 1)
-    alb = np.clip(alb * (.52 + .48 * step(.05, .75, ao))[:, None], 0, 1)
+    ao = np.clip(.34 + .84 * open_, 0, 1) * np.where((mat == FLESH) | (mat == SKULL), .62 + .38 * step(.02, .34, lum), 1)
+    alb = np.clip(alb * 1.12 * (.66 + .34 * step(.05, .75, ao))[:, None], 0, 1)
 
     # ---- to images ----------------------------------------------------------------------------------
     near = ndimage.distance_transform_edt(~mask, return_distances=False, return_indices=True).astype(np.int32)

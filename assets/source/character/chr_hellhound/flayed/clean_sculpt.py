@@ -1,4 +1,4 @@
-"""Step 1: a raw generated sculpt -> one clean, closed skin (build/hound/clean_<part>.npz).
+"""Step 1: a raw generated sculpt -> one clean, closed skin (sculpt_<part>.npz).
 
   python clean_sculpt.py body raw.glb
   python clean_sculpt.py head raw.glb
@@ -23,8 +23,9 @@ from scipy.sparse.csgraph import connected_components
 from scipy.spatial import cKDTree
 from skimage import measure
 
+import sculpt_file
+
 HERE = Path(__file__).resolve().parent
-OUT = HERE.parents[4] / "build" / "hound"
 SUB = 2
 CELL = 0.0011
 # smoothing (sculpt units): everything, broad forms, what the muscles stand out from; and how much more
@@ -212,7 +213,7 @@ def main():
     F = F[big_ones[l[F[:, 0]]]]
     u, inv = np.unique(F, return_inverse=True)
     V, F = V[u], inv.reshape(-1, 3)
-    np.savez(OUT / f"clean_{part}.npz", P=V, I=F.astype("i4"), C=C[keep][tree.query(V, workers=8)[1]])
+    sculpt_file.save(part, V, F, C[keep][tree.query(V, workers=8)[1]], 1_500_000)
     print("clean", part, len(V), len(F), V.min(0), V.max(0))
 
 

@@ -4,7 +4,7 @@
  "gallop_speed": 6.4,
  "turn_degrees_per_second": 100.0,
  "joints": 34,
- "triangles": 53353,
+ "triangles": 53153,
  "clips": {
   "idle": 3.2,
   "trot": 0.667,

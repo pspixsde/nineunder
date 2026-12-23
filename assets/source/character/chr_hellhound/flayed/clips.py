@@ -315,11 +315,11 @@ def death():
     buckle = dict(STAND, y=-.27, z=.06, pitch=17, roll=5, flex=22, np=-6, hp=-22, hw=.3, jaw=52, tp=40, tc=12, fz_fl=.02, fz_fr=-.10, fp_fl=30, fp_fr=44,
                   fz_hl=.02, fz_hr=.10, fp_hl=12, fp_hr=12, tb_fr=20)
     slam = dict(buckle, y=-.49, z=.17, pitch=21, roll=26, flex=10, bend=-10, np=30, hp=22, hr=14, hw=.2, jaw=22, tp=62, tc=6, fz_fl=.16, fz_fr=-.02, fp_fl=70, fp_fr=80,
-                tb_fl=40, tb_fr=50, fp_hl=30, fp_hr=26, ride_fl=.6, ride_fr=.75, fh_fl=.36, fh_fr=.50, fx_fr=.04, ride_hr=.6, ride_hl=.3, fh_hr=.22)
+                tb_fl=40, tb_fr=50, fp_hl=30, fp_hr=26, ride_fl=.6, ride_fr=.75, fh_fl=.36, fh_fr=.53, fx_fr=.04, ride_hr=.6, ride_hl=.3, fh_hr=.22)
     lie = dict(y=-.665, x=-.10, z=.16, pitch=2, roll=SIDE, flex=16, bend=-6, np=2, hp=4, hw=0, jaw=30, tp=-8, tc=-4, ty=0,
              ride_fl=1, ride_fr=1, ride_hl=1, ride_hr=1, fz_fl=.26, fz_fr=.08, fh_fl=.14, fh_fr=.22, fx_fl=-.12, fx_fr=-.02, fp_fl=30, fp_fr=50, tb_fl=30, tb_fr=40,
              fz_hl=.10, fz_hr=-.10, fh_hl=.16, fh_hr=.10, fx_hl=-.12, fx_hr=-.02, fp_hl=30, fp_hr=40, tb_hl=30, tb_hr=34)
-    topple = dict(lie, y=-.55, x=-.04, roll=52, jaw=26, fh_fl=.32, fh_fr=.42, fx_fr=-.08, fz_fr=.12, fh_hr=.32, fx_hr=-.12, tp=20)
+    topple = dict(lie, y=-.55, x=-.04, roll=52, jaw=26, fh_fl=.32, fh_fr=.54, fx_fr=-.08, fz_fr=.12, fh_hr=.32, fx_hr=-.12, tp=20)
     bounce = dict(lie, y=-.63, roll=SIDE - 7, np=-6, jaw=42)
     limp = dict(lie, y=-.695, roll=SIDE + 1, np=9, flex=20, jaw=24, fz_hl=.05)
     kick = dict(limp, fz_hl=-.10, fh_hl=.06, fz_fl=.33, flex=6, np=0, jaw=36, ty=5)

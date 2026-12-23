@@ -82,6 +82,7 @@ struct BurnMark {
 struct RenderScene {
     std::vector<DrawItem> draws;
     std::vector<BurnMark> burns; ///< The last kMaxBurnMarks are used. Neighbours in the list should be neighbours in the world.
+    std::vector<Vec4> hotSpots;  ///< Where kMapMolten glows hotter: xyz in its bind pose, w = 0..1. First kMaxHotSpots are used.
     std::vector<PointLight> pointLights; ///< First kMaxPointLights are used.
     Vec3 lightDir{-0.35f, -0.85f, -0.25f};
     Vec3 lightColor{1.4f, 1.15f, 0.85f}; // dawn

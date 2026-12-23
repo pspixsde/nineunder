@@ -26,7 +26,13 @@ void additive(nu::DrawItem& d, float mapFlags, const nu::Vec4& emissive, float a
 } // namespace
 
 SpriteView::SpriteView(const nu::Camera& camera, const nu::GpuMesh* quad)
-    : quad_(quad), eye_(camera.position()), forward_(camera.forward()), right_(camera.right()), up_(glm::cross(camera.right(), camera.forward())) {}
+    : quad_(quad), eye_(camera.position()) {
+    // From the view itself: the eye is lifted off its orbit, so the picture's middle is not quite forward().
+    const nu::Mat4 toWorld = glm::transpose(camera.view());
+    right_ = nu::Vec3{toWorld[0]};
+    up_ = nu::Vec3{toWorld[1]};
+    forward_ = -nu::Vec3{toWorld[2]};
+}
 
 nu::DrawItem SpriteView::quad(const nu::Vec3& at, const nu::Vec3& x, const nu::Vec3& y) const {
     nu::DrawItem d;
@@ -125,6 +131,31 @@ void appendFire(const SpriteView& view, const nu::Vec3& at, const nu::Vec3& axis
     d.material.metallic = age;
     d.material.mapFlags = nu::kMapFire;
     d.blend = nu::BlendMode::Alpha; // it hides a little of what is behind it: added to a pale sky it would wash out
+    out.push_back(d);
+}
+
+void appendLick(const SpriteView& view, const nu::Vec3& root, const nu::Vec3& axis, float height, float width,
+                float brightness, float alpha, float life, float seed, std::vector<nu::DrawItem>& out) {
+    constexpr float kBelow = 0.10f; // of the height: the quad starts under the root, the flame at it
+    float side = 1.0f;
+    const nu::Vec3 seen = view.flameAxis(root, axis, side);
+    const float tall = height * glm::mix(0.6f, 1.0f, side);
+    alpha *= view.aimClearance(root, root + seen * tall);
+    if (alpha < 0.02f) {
+        return;
+    }
+    const float quad = tall * (1.0f + kBelow);
+    // A little toward the eye: on the screen it stays on its root, but the rock beside it does not cut into it.
+    const nu::Vec3 near_ = glm::normalize(view.eye() - root) * 0.07f;
+    nu::DrawItem d = view.along(root + near_ + seen * (0.5f * quad - kBelow * tall), seen, tall * width * 2.0f, quad);
+    // Whichever way it is blown, its tip turns up again.
+    const nu::Vec3 x = glm::normalize(nu::Vec3{d.transform[0]});
+    d.material.baseColor = {0.0f, 0.0f, 0.0f, alpha};
+    d.material.emissive = {brightness, brightness, brightness, seed};
+    d.material.metallic = life;
+    d.material.rim = {std::clamp(x.y * 0.8f, -0.7f, 0.7f), tall, kBelow, 0.0f};
+    d.material.mapFlags = nu::kMapLick;
+    d.blend = nu::BlendMode::Alpha;
     out.push_back(d);
 }
 

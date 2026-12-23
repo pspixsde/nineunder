@@ -1,6 +1,7 @@
 #pragma once
 
 #include "cloth_sim.hpp"
+#include "fissures.hpp"
 
 #include "nu/assets/model_asset.hpp"
 #include "nu/assets/skinning.hpp"
@@ -65,6 +66,14 @@ public:
     /// Points all over him (world): trunk, head, arms, legs.
     static constexpr size_t kBodyCount = 14;
     [[nodiscard]] std::array<nu::Vec3, kBodyCount> bodyPoints() const;
+    /// The open cracks in his rock, all over him: where fire can come out.
+    [[nodiscard]] const std::vector<Fissure>& fissures() const { return fissures_; }
+    struct Placed {
+        nu::Vec3 position{0.0f};
+        nu::Vec3 normal{0.0f, 1.0f, 0.0f};
+    };
+    /// Where a point of his surface is (world): in the updated pose, or as `drawn` this frame.
+    [[nodiscard]] Placed onSkin(const SkinPoint& point, bool drawn) const;
     /// What his left hand closes on in the finisher (world).
     [[nodiscard]] nu::Vec3 gripPoint() const;
     /// The finisher came to nothing: back out of its clip.
@@ -129,6 +138,7 @@ private:
     std::vector<std::pair<int, float>> spineTwist_; ///< (joint, share of the counter-twist)
     std::array<std::pair<int, nu::Vec3>, kVentCount - 2> ventJoints_{}; ///< (joint, offset from it)
     std::array<int, kBodyCount> bodyJoints_{};
+    std::vector<Fissure> fissures_;
     int neck_ = -1;
     int head_ = -1;
 

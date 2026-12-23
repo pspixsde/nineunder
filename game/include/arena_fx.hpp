@@ -58,6 +58,11 @@ void appendLavaPool(const SpriteView& view, const nu::Vec3& at, const nu::Vec3& 
 void appendFire(const SpriteView& view, const nu::Vec3& at, const nu::Vec3& axis, float width, float height,
                 float brightness, float alpha, float age, float seed, std::vector<nu::DrawItem>& out, bool clearAim = true);
 
+/// One flame burning from its `root` (a crack in something) along `axis`: it shoots up, tears off and is gone as
+/// `life` goes 0..1. `width`: share of its height. It fades out where it would cover the crosshair.
+void appendLick(const SpriteView& view, const nu::Vec3& root, const nu::Vec3& axis, float height, float width,
+                float brightness, float alpha, float life, float seed, std::vector<nu::DrawItem>& out);
+
 /// A glowing speck: a hard bright point `size` across, smeared along `travel`. It never gets thinner than
 /// a pixel or so: further off it dims instead, so it neither flickers nor swells into a blob.
 void appendSpark(const SpriteView& view, const nu::Vec3& at, const nu::Vec3& travel, float size, const nu::Vec3& color,

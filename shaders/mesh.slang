@@ -29,6 +29,8 @@ struct BurnMark {
     float4 look; // heat at from, heat at to, char at from, char at to
 };
 
+static const int kMaxHotSpots = 24;
+
 struct FrameConstants {
     float4x4 viewProj;
     float4x4 view;
@@ -49,6 +51,8 @@ struct FrameConstants {
     float4 burnInfo; // x = groups in use
     float4 burnGroups[kMaxBurnMarks / kBurnGroupSize]; // xyz centre, w = radius
     BurnMark burnMarks[kMaxBurnMarks];
+    float4 hotSpotInfo;            // x = hot spots in use
+    float4 hotSpots[kMaxHotSpots]; // molten rock: xyz rest pose, w = heat
 };
 
 struct DrawData {
@@ -636,6 +640,15 @@ float3 shadeMolten(VsOut i, float3 N, float3 Ng, float3 orm)
     heat += rock * pow(i.color.r, 5.0) * (1.0 - wall) * 0.30 * pulse;           // edges soak up the core's heat
     heat = lerp(heat, lerp(0.16, 0.95, wall * wall) * pulse, step(0.999, i.color.r) * saturate(wall * 8.0));
 
+    // Where a crack flares up the melt behind it surges, and the lips of the plates glow with it.
+    float surge = 0.0;
+    for (int s = 0; s < int(uFrame.hotSpotInfo.x); ++s) {
+        float3 d = p - uFrame.hotSpots[s].xyz;
+        surge += uFrame.hotSpots[s].w * exp(-dot(d, d) * 95.0);
+    }
+    surge = min(surge, 1.4) * lerp(0.75, 1.2, vnoise(float3(p.xy * 9.0, t * 7.0)));
+    heat = heat * (1.0 + 1.5 * surge) + rock * surge * (0.55 * pow(i.color.r, 3.0) + 0.05);
+
     float3 albedo = uBaseColor.Sample(i.uv).rgb;
     // The ultimate: he boils over. Melt wells out of the cracks, runs down over the plates and blisters.
     float boil = saturate(gDraw.metallic);
@@ -662,7 +675,7 @@ float3 shadeMolten(VsOut i, float3 N, float3 Ng, float3 orm)
     i.color = float4(1.0);
     float3 lit = shadeSurface(i, albedo, orm, N, Ng, false);
     // His own fires sit centimetres from the rock and would bleach it: basalt stays darker than its lava.
-    const float kBasaltKnee = 0.03;
+    float kBasaltKnee = lerp(0.03, 0.010, boil);
     lit *= pow(kBasaltKnee / max(dot(lit, float3(0.3, 0.6, 0.1)), kBasaltKnee), 0.5);
     float3 V = normalize(uFrame.cameraPos.xyz - i.worldPos);
     // Just enough edge to hold his silhouette against dark ground; more when he burns.
@@ -851,6 +864,42 @@ float2 fireShape(float2 uv, float seed, float t, float age)
     return float2(cover, heat);
 }
 
+// One flame rooted in a crack (kMapLick): coverage and heat. It climbs out, wavers more the higher it gets,
+// tears into shreds at the top and lets go of its root before it is gone.
+float2 lickShape(float2 uv, float t)
+{
+    float seed = gDraw.emissive.w;
+    float life = saturate(gDraw.metallic);
+    float tall = gDraw.rim.y; // metres: turbulence has its own size, whatever the flame's
+    float h = (1.0 - uv.y) * (1.0 + gDraw.rim.z) - gDraw.rim.z;
+    float up = saturate(h);
+    float2 m = float2((uv.x - 0.5) * 2.0, h);
+    m.x -= gDraw.rim.x * up * up;
+    float climb = h * tall * 5.0 - t * 8.0; // everything in it streams upward
+    m.x += (vnoise(float3(seed, climb * 0.55, t * 0.9)) - 0.5) * 1.30 * up;
+    m.x += (vnoise(float3(seed + 9.0, climb * 1.9, t * 1.7)) - 0.5) * 0.65 * sqrt(up);
+
+    float reach = smoothstep(-0.10, 0.30, life) * lerp(1.0, 0.82, smoothstep(0.55, 1.0, life));
+    float y = up / max(reach, 0.05);
+    float width = (0.30 + 0.34 * smoothstep(0.0, 0.40, y)) * pow(saturate(1.0 - y), 0.65);
+    float across = m.x / max(width, 0.015);
+    float3 q = float3(m.x * (1.6 + 5.0 * tall) + seed * 3.1, climb * 1.5, seed + t * 1.1);
+    q.x += (vnoise(q * float3(1.0, 1.7, 1.0) + 5.0) - 0.5) * 1.4;
+    float n = fbm(q, 4);
+    float sheet = pow(saturate(1.0 - abs(n * 2.0 - 1.0) * 2.1), 1.5); // thin sheets seen edge-on: clear in between
+    float torn = lerp(0.08, 0.55, y) + 0.50 * smoothstep(0.50, 1.0, life);
+    float burn = (1.0 - across * across) * 0.85 + (n - 0.5) * 3.0 * (0.45 + 0.55 * y) - torn;
+    float loose = smoothstep(0.60, 1.0, life) * 0.75; // the last of it has left the rock
+    burn -= 1.4 * smoothstep(loose + 0.12, loose - 0.12, h) * smoothstep(0.60, 0.72, life);
+
+    float cover = smoothstep(0.0, 0.65, burn) * lerp(0.14, 1.0, sheet);
+    cover *= lerp(0.45, 1.0, smoothstep(0.0, 0.30, h)); // clear gas where it leaves the crack
+    cover *= smoothstep(-gDraw.rim.z, 0.05, h) * smoothstep(1.0, 0.80, abs(uv.x - 0.5) * 2.0) * smoothstep(1.0, 0.85, h);
+    cover *= 1.0 - life * life * life;
+    float heat = saturate(burn * 0.42 + sheet * 0.55 + 0.10 - 0.25 * y - 0.45 * smoothstep(0.45, 1.0, life));
+    return float2(cover, heat);
+}
+
 // Dull red where it thins out, orange, and yellow only deep inside.
 float3 fireColor(float heat)
 {
@@ -930,6 +979,14 @@ float4 fragmentMain(VsOut i) : SV_Target
     if ((mapFlags & 4096u) != 0u) {
         float2 f = fireShape(i.uv, gDraw.emissive.w, time, saturate(gDraw.metallic));
         float a = f.x * gDraw.baseColor.a * smoothstep(0.5, 1.6, length(uFrame.cameraPos.xyz - i.worldPos));
+        if (kBlendMode != 0 && a < 0.003) {
+            discard;
+        }
+        return float4(fireColor(f.y) * emissive * (1.0 - fogFactor(i.worldPos)), a);
+    }
+    if ((mapFlags & 262144u) != 0u) {
+        float2 f = lickShape(i.uv, time);
+        float a = f.x * gDraw.baseColor.a;
         if (kBlendMode != 0 && a < 0.003) {
             discard;
         }

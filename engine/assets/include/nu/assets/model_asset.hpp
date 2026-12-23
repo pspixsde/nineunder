@@ -5,6 +5,7 @@
 #include "nu/render/renderer.hpp"
 
 #include <filesystem>
+#include <functional>
 #include <optional>
 #include <span>
 #include <string>
@@ -41,7 +42,9 @@ public:
     ModelAsset(ModelAsset&& other) noexcept;
     ModelAsset& operator=(ModelAsset&& other) noexcept;
 
-    [[nodiscard]] static std::optional<ModelAsset> load(Renderer& renderer, const std::filesystem::path& path);
+    /// `inspect` sees the file's data (vertices and all) before only the GPU copy is kept.
+    [[nodiscard]] static std::optional<ModelAsset> load(Renderer& renderer, const std::filesystem::path& path,
+                                                        const std::function<void(const GltfSceneData&)>& inspect = {});
 
     void destroy(Renderer& renderer);
 

@@ -160,7 +160,9 @@ void GameApp::drawPlayer(nu::RenderScene& scene) {
     rim = glm::mix(rim, nu::Vec4{1.0f, 0.2f, 0.03f, 0.35f}, fury_);
     playerAnim_.appendDraws(scene.draws, rim, emissive, emberScale(), fury_);
 
-    bodyFire_.appendDraws(SpriteView(camera(), envArt_.sprite()), renderAlpha_, scene.draws);
+    bodyFire_.appendDraws(SpriteView(camera(), envArt_.sprite()), playerAnim_, renderAlpha_, scene.draws);
+    bodyFire_.appendHotSpots(playerAnim_, scene.hotSpots);
+    bodyFire_.appendLights(playerAnim_, scene.pointLights);
     const nu::Vec3 offset = playerAnim_.renderOffset();
     const float phase = playerAnim_.actionPhase(PlayerAction::Reload);
     if (phase > 0.0f) {

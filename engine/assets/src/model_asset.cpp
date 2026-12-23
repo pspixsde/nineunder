@@ -60,10 +60,14 @@ void ModelAsset::destroy(Renderer& renderer) {
     renderer_ = nullptr;
 }
 
-std::optional<ModelAsset> ModelAsset::load(Renderer& renderer, const std::filesystem::path& path) {
+std::optional<ModelAsset> ModelAsset::load(Renderer& renderer, const std::filesystem::path& path,
+                                           const std::function<void(const GltfSceneData&)>& inspect) {
     auto scene = loadGltf(path);
     if (!scene) {
         return std::nullopt;
+    }
+    if (inspect) {
+        inspect(*scene);
     }
 
     ModelAsset model;

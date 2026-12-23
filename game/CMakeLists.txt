@@ -41,6 +41,7 @@ add_executable(NineUnder
     src/mesh_builder.cpp
     src/props.cpp
     src/ambient_fx.cpp
+    src/barrier_fx.cpp
     src/body_fire.cpp
     src/fissures.cpp
     src/ability_fx.cpp

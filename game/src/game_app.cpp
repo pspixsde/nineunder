@@ -108,7 +108,7 @@ void GameApp::onInit() {
     // `--autofire secs` holds Fire that long in play (scripted impact checks); `--aidebug 1`
     // draws enemy paths and AI states and logs where shots land; `--wave N` starts at wave N; `--autoability
     // q@1.5,dash@3,dashleft@5` uses abilities at those seconds into play (dashleft / dashright
-    // steer the dash as if A / D were held; also barrier, ult, reload; walk / walkturn walk 1.6 s straight
+    // steer the dash as if A / D were held; also barrier, ult, reload; bite60 deals 60 damage the barrier can take; walk / walkturn walk 1.6 s straight
     // or curving; shot takes a screenshot at that play time next to `--screenshot`, which itself
     // fires later and quits; imp2.6 puts a badly hurt Imp 2.6 m in front of him, finish finishes it);
     // `--level N` starts at level N; `--shotview file.ppm` paints what shots hit
@@ -259,7 +259,6 @@ void GameApp::onShutdown() {
     }
     abilityFx_.destroy(renderer().meshes());
     renderer().meshes().destroy(basaltMesh_);
-    renderer().meshes().destroy(currentMesh_);
     renderer().meshes().destroy(cubeMesh_);
     renderer().meshes().destroy(cylinderMesh_);
     renderer().meshes().destroy(playerMesh_);
@@ -889,6 +888,8 @@ void GameApp::killPlayer() {
     player_.windups.clear();
     player_.braceTimer = 0.0f;
     player_.ultTimer = player_.ultWindup = player_.ultHold = 0.0f; // the fury goes out with him
+    player_.barrierTimer = player_.barrierHp = 0.0f;
+    abilityFx_.dropBarrier(false, false); // and his barrier burns away over him
     player_.regen = {};
     abortFinisher("he died");
     sounds_.play(Sfx::PlayerDeath);

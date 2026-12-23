@@ -43,6 +43,11 @@ inline constexpr float kMapFireSheath = 16384.0f;
 /// 0..1 at the younger / older end, rim = (metres along the trail at the younger, older end, width there as a
 /// share of the quad's, the same at the older end). BlendMode::Alpha.
 inline constexpr float kMapFireTrail = 32768.0f;
+/// Scoriath's barrier: a shell of molten glass on a unit ball whose origin was moved to the pole facing the eye
+/// (uv.x = 1) or the far one (-1). baseColor = (how far it has burnt up from the ground, burnt away, burst: 0..1
+/// each, seed), metallic = world height of the ground, roughness = what it can still take 0..1, emissive and rim =
+/// two blows (direction, age 0..1). It stays out of the way in the middle of the picture. BlendMode::Alpha.
+inline constexpr float kMapBarrier = 131072.0f;
 /// One flame on a camera-facing quad, rooted near v = 1. metallic = its life 0..1 (it shoots up, tears off its root
 /// and burns out), rim = (how far its tip bends toward +u, its height in metres, share of that height the quad
 /// reaches below the root, 0), emissive.rgb = brightness. BlendMode::Alpha.

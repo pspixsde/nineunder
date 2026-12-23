@@ -214,9 +214,6 @@ struct PlayerCombat {
     float barrierCooldown = 0.0f;
     float barrierTimer = 0.0f;
     float barrierHp = 0.0f;
-    float barrierFade = 0.0f;
-    bool barrierShattered = false;
-    nu::Vec3 barrierEndPos{};
     float ultCooldown = 0.0f;
     float ultTimer = 0.0f;
     float ultWindup = 0.0f; ///< > 0 until he erupts.
@@ -444,7 +441,7 @@ private:
     void tryBarrier();
     void tryUltimate();
     void tryReload();
-    void onBarrierExpired();
+    void onBarrierExpired(bool broken);
     void triggerBarrierNova();
     void beginEnemyWindup(Enemy& imp);
     void triggerHitFeel(bool heavy);
@@ -511,7 +508,6 @@ private:
     void drawSkillTreePanel();
     void updateMenuCamera(float dt);
     void updateScreenTransition();
-    void drawBarrierAura(nu::RenderScene& scene);
     void drawScorchZones(nu::RenderScene& scene);
     void drawImpacts(nu::RenderScene& scene);
     void drawMapObjects(nu::RenderScene& scene, bool editorView);
@@ -565,7 +561,6 @@ private:
     MeshPool curbMeshes_;
     std::map<int, std::vector<nu::DrawItem>> poolCurbs_; ///< By radius, in 5 cm steps.
     nu::GpuMesh basaltMesh_{};
-    nu::GpuMesh currentMesh_{};
     nu::GpuMesh cubeMesh_{};
     nu::GpuMesh cylinderMesh_{};
     nu::GpuMesh playerMesh_{};

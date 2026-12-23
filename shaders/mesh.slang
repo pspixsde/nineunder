@@ -952,6 +952,148 @@ float mistShape(float2 uv, float seed, float t)
     return smoothstep(0.34, 0.86, n) * edge * edge;
 }
 
+// ---- The barrier (kMapBarrier) ----------------------------------------------------------------------
+
+// Broken plates: x = distance to the nearest gap between two, y = which plate (0..1).
+float2 plates(float3 p)
+{
+    float3 c = floor(p);
+    float3 f = p - c;
+    float near1 = 8.0;
+    float near2 = 8.0;
+    float id = 0.0;
+    [unroll]
+    for (int z = -1; z <= 1; ++z) {
+        [unroll]
+        for (int y = -1; y <= 1; ++y) {
+            [unroll]
+            for (int x = -1; x <= 1; ++x) {
+                float3 o = float3(x, y, z);
+                uint h = uint(hash31(c + o) * 16777216.0);
+                float3 q = o + 0.12 + 0.76 * float3(h & 255u, (h >> 8) & 255u, (h >> 16) & 255u) / 255.0 - f;
+                float d = dot(q, q);
+                if (d < near1) {
+                    near2 = near1;
+                    near1 = d;
+                    id = float(h & 0xFFFFu) / 65536.0;
+                } else {
+                    near2 = min(near2, d);
+                }
+            }
+        }
+    }
+    return float2(sqrt(near2) - sqrt(near1), frac(id * 57.31));
+}
+
+// 1 in the middle of a ripple running out from a blow; `spot` gets the glow where it landed.
+float ripple(float3 d, float4 hit, inout float spot)
+{
+    if (hit.w >= 1.0) {
+        return 0.0;
+    }
+    float angle = acos(clamp(dot(d, hit.xyz), -1.0, 1.0));
+    float left = (1.0 - hit.w) * (1.0 - hit.w);
+    spot += exp(-angle * angle * 11.0) * left * left * 1.5;
+    float ring = (angle - 2.3 * pow(hit.w, 0.75)) / 0.13;
+    return exp(-ring * ring) * left;
+}
+
+float4 shadeBarrier(VsOut i, float t)
+{
+    float side = i.uv.x;
+    float3 z = gDraw.model._m02_m12_m22;
+    float3 middle = gDraw.model._m03_m13_m23 - z * side;
+    float radius = length(z);
+    float3 d = normalize(i.worldPos - middle);
+    float3 toEye = uFrame.cameraPos.xyz - i.worldPos;
+    float dist = length(toEye);
+    float nv = abs(dot(d, toEye / dist));
+    float above = i.worldPos.y - gDraw.metallic;
+    if (above < -0.03) {
+        discard; // it stands on the ground
+    }
+    float raise = gDraw.baseColor.r;
+    float burnt = gDraw.baseColor.g;
+    float burst = gDraw.baseColor.b;
+    float seed = gDraw.baseColor.a;
+    float weak = 1.0 - saturate(gDraw.roughness);
+
+    float turn = t * 0.13 + seed;
+    float3 p = float3(d.x * cos(turn) - d.z * sin(turn), d.y, d.x * sin(turn) + d.z * cos(turn));
+    float3 warp = float3(vnoise(p * 3.1 + seed), vnoise(p * 3.1 + 7.0), vnoise(p * 3.1 + 13.0)) - 0.5;
+    float2 cell = plates(p * 3.3 + warp * 0.55 + seed);
+    float blur = min(fwidth(cell.x), 0.2); // cracks thinner than a pixel, near the outline, fade instead of crawling
+    float ragged = fbm(p * 4.3 + seed + 31.0, 3);
+    float height = saturate(above / max(middle.y + radius - gDraw.metallic, 0.1));
+
+    // What there is of it: it burns up from the ground, burns away from the crown, or goes plate by plate.
+    float whole = 1.0;
+    float lip = 0.0;
+    if (raise < 1.0) {
+        float gap = raise * 1.35 - 0.17 - (height + (ragged - 0.5) * 0.55);
+        whole *= smoothstep(0.0, 0.03, gap);
+        lip += exp(-max(gap, 0.0) * 13.0) * step(0.0, gap);
+    }
+    if (burnt > 0.0) {
+        float gap = (1.0 - height) * 0.50 + (ragged - 0.5) * 1.15 + 0.27 + 0.10 * smoothstep(0.0, 0.35, cell.x) - (burnt * 1.45 - 0.12); // cracks first
+        whole *= smoothstep(0.0, 0.025, gap);
+        lip += exp(-max(gap, 0.0) * 17.0) * step(0.0, gap) * smoothstep(0.0, 0.08, burnt);
+    }
+    if (burst > 0.0) {
+        float gap = cell.x - 0.34 * burst; // the plates shrink from each other, their rims still hot
+        whole *= step(burst * 1.15, 0.12 + 0.88 * cell.y) * smoothstep(0.0, 0.03, gap);
+        lip += 0.9 * exp(-max(gap, 0.0) * 22.0) * (1.0 - burst);
+    }
+    if (whole < 0.004) {
+        discard;
+    }
+
+    float spot = 0.0;
+    float wave = ripple(d, gDraw.emissive, spot) + ripple(d, gDraw.rim, spot);
+    float struck = wave + spot;
+
+    // Clear glass face-on; toward its outline the skin is seen edge-on and everything in it adds up.
+    float edge = pow(1.0 - nv, 2.2);
+    float outline = pow(1.0 - nv, 5.0);
+    float open_ = 0.030 + 0.050 * weak + 0.05 * spot;
+    float seam = smoothstep(open_ + blur, open_ * 0.25, cell.x) * open_ / (open_ + 0.7 * blur);
+    float halo = exp(-cell.x * 15.0);
+    float flow = fbm(p * float3(3.4, 2.1, 3.4) + warp * 1.6 - float3(0.0, t * 0.75, 0.0), 4);
+    float vein = pow(saturate(1.0 - abs(flow * 2.0 - 1.0) * 2.6), 2.0); // melt running up through the glass
+    float foot = exp(-above * 11.0);
+
+    float heat = seam * (0.10 + 0.75 * edge + 0.55 * weak * (0.4 + edge) + 1.6 * struck) + halo * (0.16 * edge + 0.75 * struck);
+    heat += vein * (0.05 + 0.85 * edge + 0.9 * struck) + outline * 0.30 + wave * 0.16;
+    heat += foot * (0.35 + 0.65 * vein) + lip * (1.0 + 0.6 * vein);
+    heat += burst > 0.0 ? (seam + 0.35 * halo) * 2.2 * exp(-burst * 3.0) : 0.0;
+
+    // Some of the plates are crust, not glass: near the outline, or where it has just been struck.
+    float crust = step(0.56, cell.y) * smoothstep(0.02, 0.09, cell.x) * saturate(smoothstep(0.40, 0.52, 1.0 - nv) * 0.80 + 0.75 * spot + 0.7 * saturate(burst * 9.0));
+    float grain = vnoise(p * 31.0);
+    float3 rock = float3(0.020, 0.016, 0.015) * (0.6 + 0.9 * grain) +
+                  uFrame.ambientColor.rgb * 0.05 * saturate(d.y * 0.5 + 0.6) + lavaColor(0.30 * halo + 0.45 * struck);
+
+    // Never between him and what he aims at: open round the middle of the picture.
+    float2 screen = float2(24.0 / uFrame.clusterParams.x, 14.0 / uFrame.clusterParams.y);
+    float off = length((i.pos.xy - 0.5 * screen) / screen.y);
+    float see = lerp(0.10, 1.0, smoothstep(0.035, 0.20, off));
+    see *= smoothstep(0.35, 1.6, dist); // nor across the lens when a wall pushes the camera in
+    see *= side < 0.0 ? 0.50 : 1.0;    // the far side, through him and the glass
+    see *= smoothstep(0.03, 0.17, nv); // the ball's own edge is made of straight pieces: gone before it shows
+
+    float glow = saturate(heat * 1.15) * see * whole;
+    float solid = crust * see * whole * (1.0 - 0.6 * burnt);
+    float tint = (0.035 + 0.16 * edge) * see * whole;
+    float a = 1.0 - (1.0 - glow) * (1.0 - solid) * (1.0 - tint);
+    if (a < 0.003) {
+        discard;
+    }
+    float3 smoke = float3(0.050, 0.020, 0.010);
+    float3 fire = lavaColor(min(heat, 1.5)) * 1.7;
+    float3 c = lerp(lerp(smoke, rock, solid / max(solid + tint, 1e-4)), fire, saturate(glow / a));
+    return float4(lerp(c, mistColor(i.worldPos, fogFactor(i.worldPos)), fogFactor(i.worldPos)), a);
+}
+
 [shader("fragment")]
 float4 fragmentMain(VsOut i) : SV_Target
 {
@@ -983,6 +1125,9 @@ float4 fragmentMain(VsOut i) : SV_Target
             discard;
         }
         return float4(fireColor(f.y) * emissive * (1.0 - fogFactor(i.worldPos)), a);
+    }
+    if ((mapFlags & 131072u) != 0u) {
+        return shadeBarrier(i, time);
     }
     if ((mapFlags & 262144u) != 0u) {
         float2 f = lickShape(i.uv, time);

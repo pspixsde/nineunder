@@ -151,6 +151,7 @@ void AbilityFx::create(nu::MeshFactory& factory) {
     indices.clear();
     buildSheath(v, indices);
     sheath_ = factory.create(v, indices);
+    createShell(factory);
 }
 
 void AbilityFx::destroy(nu::MeshFactory& factory) {
@@ -158,9 +159,16 @@ void AbilityFx::destroy(nu::MeshFactory& factory) {
         factory.destroy(rock);
     }
     factory.destroy(sheath_);
+    for (nu::GpuMesh& shell : shells_) {
+        factory.destroy(shell);
+    }
+    for (nu::GpuMesh& splinter : splinters_) {
+        factory.destroy(splinter);
+    }
 }
 
 void AbilityFx::reset() {
+    barrier_ = Barrier{};
     flames_.clear();
     sparks_.clear();
     chunks_.clear();
@@ -810,7 +818,7 @@ void AbilityFx::appendDraws(const SpriteView& view, float back, std::vector<nu::
         if (!c.rooted && glm::length(nu::Vec3{m[3]} - view.eye()) < 2.5f) {
             continue; // a stone in the lens would fill the screen
         }
-        out.push_back(rockDraw(rocks_[static_cast<size_t>(c.mesh)], m, heat));
+        out.push_back(rockDraw((c.splinter ? splinters_ : rocks_)[static_cast<size_t>(c.mesh)], m, heat));
     }
     for (const Wake& w : wakes_) {
         for (size_t i = 0; i + 1 < w.points.size(); ++i) {

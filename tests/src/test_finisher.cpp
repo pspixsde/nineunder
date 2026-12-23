@@ -75,7 +75,11 @@ TEST_CASE("The finisher takes the Imp in reach that he is aiming at") {
     CHECK(pick({imp(0.0f, 3.0f), imp(0.0f, 1.5f)}) == 1);
     CHECK(pick({imp(1.6f, 1.6f), imp(0.0f, 3.0f)}) == 1); // a little further off, but in his sights
     Enemy above = imp(0.0f, 2.0f);
-    above.position.y = kFinisherMaxRise + 0.05f;
+    above.position.y = 0.6f; // up the steepest ramp
+    CHECK(pick({above}) == 0);
+    above.position.y = 1.6f; // on the lowest terrace, even from as far off as he can
+    CHECK(pick({above}) == -1);
+    above.position.z = t.reach;
     CHECK(pick({above}) == -1);
 }
 

@@ -30,12 +30,14 @@ int pickFinisherTarget(std::span<const Enemy> enemies, const nu::Vec3& feet, con
     float bestScore = std::numeric_limits<float>::max();
     for (size_t i = 0; i < enemies.size(); ++i) {
         const Enemy& e = enemies[i];
-        if (!finisherWeak(e, tuning) || std::abs(e.position.y - feet.y) > kFinisherMaxRise) {
+        if (!finisherWeak(e, tuning)) {
             continue;
         }
         const nu::Vec3 to{e.position.x - feet.x, 0.0f, e.position.z - feet.z};
         const float distance = glm::length(to);
-        if (distance > tuning.reach) {
+        // He runs up to it first: on a ramp only the slope over the last stretch is left between them.
+        const float rise = std::abs(e.position.y - feet.y) * std::min(1.0f, kFinisherGap / std::max(distance, 0.01f));
+        if (distance > tuning.reach || rise > kFinisherMaxRise) {
             continue;
         }
         // One that is right on top of him counts as aimed at.

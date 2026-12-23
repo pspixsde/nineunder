@@ -645,6 +645,7 @@ private:
     float finisherDown_ = 0.0f; ///< How far it has tipped down to follow the slam, 0..1.
     float heldFinisherDown_ = 0.0f;
     float finisherViewTurn_ = 0.0f; ///< Degrees; 0: no room there, the camera stays behind him.
+    float finisherViewTurnDown_ = 0.0f; ///< Degrees more for the slam, if there is room.
     nu::Vec3 finisherViewDir_{0.0f};
     std::mt19937 rng_{std::random_device{}()};
 

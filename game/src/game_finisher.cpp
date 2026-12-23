@@ -88,6 +88,11 @@ void GameApp::tryFinisher() {
     const nu::Vec3 eye = nu::Vec3{f.stand.x, pos.y, f.stand.z} + nu::Vec3{0.0f, 0.6f, 0.0f};
     if (!physics().raycast(eye, back, kViewClear, blocksCamera)) {
         finisherViewTurn_ = wrapDegrees(side - camera().yaw);
+        // Further round for the slam, unless something as low as a terrace would then stand in front of it.
+        const float low = glm::radians(side - kViewTurnDown);
+        const nu::Vec3 imp = nu::Vec3{f.stand.x, pos.y - kPlayerFootOffset + 0.6f, f.stand.z} + f.dir * kFinisherGap;
+        const bool room = !physics().raycast(imp, -nu::Vec3{std::cos(low), 0.0f, std::sin(low)}, kViewClear, blocksCamera);
+        finisherViewTurnDown_ = room ? kViewTurnDown : 0.0f;
     } else {
         finisherViewTurn_ = 0.0f;
     }
@@ -328,7 +333,7 @@ void GameApp::applyFinisherView(float alpha) {
     nu::Camera& cam = camera();
     const float down = glm::mix(heldFinisherDown_, finisherDown_, alpha);
     const float reach = std::min(cameraReach_, cam.distance());
-    cam.yaw += (finisherViewTurn_ - kViewTurnDown * down) * w;
+    cam.yaw += (finisherViewTurn_ - finisherViewTurnDown_ * down) * w;
     const float pitch = glm::mix(kViewPitch, kViewPitchDown, down);
     cam.pitch += (pitch - cam.pitch) * w;
     cam.setPivot(kPlayerShoulderAboveCenter + glm::mix(0.25f, 0.05f, w), glm::mix(kCameraShoulder, kViewShoulder, w), 0.15f);

@@ -312,6 +312,16 @@ void PlayerAnimator::trigger(PlayerAction action, const nu::Vec3& direction, flo
             startLayer(upper_, action, clip("hit"), 1.0f, 0.0f, false, 0.8f);
         }
         break;
+    case PlayerAction::Shoved:
+        // Thrown back on his heels, all of him; back in command of himself at the end of it.
+        upper_.active = false;
+        yaw_ = std::atan2(-direction.x, -direction.z);
+        runTime_ = 0.0f;
+        stopTime_ = turnTime_ = -1.0f;
+        if (const nu::AnimationClip* c = clip("hit_heavy")) {
+            startLayer(full_, action, c, std::clamp(c->duration / (duration + 0.15f), 0.8f, 2.0f), 0.0f, false, 1.0f);
+        }
+        break;
     case PlayerAction::Dash:
         // One lunge clip, timed to the sprint (plus a short recovery): he faces the dash while
         // it lasts (PlayerAnimInput::dashing), then turns back to the aim.

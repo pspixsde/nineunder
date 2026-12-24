@@ -132,7 +132,8 @@ void GameApp::onInit() {
     // `--level N` starts at level N; `--shotview file.ppm` paints what shots hit
     // from the camera, to hold against a screenshot: scenery that is missing there lets shots through;
     // `--orbit yaw,pitch,distance[,height]` looks at him from there while he keeps aiming where he was;
-    // `--autoaim 1` keeps turning him to the nearest enemy (with --autofire: a fight that plays itself);
+    // `--autoaim 1` keeps turning him to the nearest enemy (with --autofire: a fight that plays itself; 2: aims up and down too;
+    // 3: first at a Warden behind his lantern);
     // `--camlog file.csv` writes what each drawn frame did to the picture;
     // `--place N` starts with the places before N (from 0) cleared, at the landing: `goto7` takes him there, `sweep` kills everyone in
     // the place he is in, `tolls` breaks both chains (all in `--autoability`).
@@ -1065,7 +1066,8 @@ void GameApp::killPlayer() {
     closeSkillTree();
     run_.hp = 0.0f;
     player_.windups.clear();
-    player_.braceTimer = 0.0f;
+    player_.braceTimer = player_.shoveTimer = 0.0f;
+    moveOverride_.reset(); // struck dead while he slides
     player_.ultTimer = player_.ultWindup = player_.ultHold = 0.0f; // the fury goes out with him
     player_.barrierTimer = player_.barrierHp = 0.0f;
     abilityFx_.dropBarrier(false, false); // and his barrier burns away over him
@@ -1309,6 +1311,7 @@ void GameApp::onFixedUpdate(float dt) {
     gameplayActive_ = true;
     updateDash(dt);
     driveFinisher();
+    updateShove(dt);
     updatePlayerMoveSpeed();
 
     if (hitstopTimer_ > 0.0f) {

@@ -1,13 +1,26 @@
 """What shows of him under the torn mask: a scarred jaw, bared teeth, and the eyes behind the holes. One smooth
 blend of simple solids, meshed. Metres, model space, measured off the sheet like armour.py."""
 import numpy as np
+from scipy.interpolate import PchipInterpolator as Curve
 
 import mesh as m
 from armour import blend, step
 from gear import DARK, EYE, FLESH, TEETH
 
 MOUTH = np.array([0, 2.622])
-_W, _H = .0590, .0260
+_W = .0530
+_HIGH = Curve([-1, -.80, -.45, -.12, 0, .14, .48, .82, 1], [.0010, .0125, .0215, .0255, .0238, .0268, .0282, .0190, .0040])   # x over _W -> the upper lip above
+_DEEP = Curve([-1, -.80, -.45, 0, .45, .80, 1], [.0010, .0110, .0190, .0232, .0205, .0120, .0040])                              # MOUTH, the lower one below it
+
+
+def gape(p):
+    """How far (metres) inside the opening of the mouth a point is, seen from the front. He sneers: the left side
+    of the lip is hitched up, the right corner sags."""
+    x, y = np.clip(p[:, 0] / _W, -1, 1), p[:, 1] - MOUTH[1] - .0030 * p[:, 0] / _W
+    out = np.maximum(np.abs(p[:, 0]) - _W, 0)
+    up, low = _HIGH(x) - y, y + _DEEP(x)
+    steep = np.sqrt(1 + (np.where(up < low, _HIGH(x, 1), _DEEP(x, 1)) / _W) ** 2)
+    return np.minimum(up, low) / steep - out
 
 
 def _ball(p, c, r):
@@ -40,10 +53,9 @@ def _cut(a, b, k):
 def _lipline(n=28):
     t = np.arange(n + 1) / n * 2 * np.pi
     c, s = np.cos(t), np.sin(t)
-    x = np.sign(c) * np.abs(c) ** .80 * _W
-    y = np.sign(s) * np.abs(s) ** .72 * _H
-    y = np.where(s > 0, y * (1 - .10 * np.exp(-(x / .012) ** 2)) + .004 * (np.abs(x) / _W) ** 2, y - .003 * (np.abs(x) / _W) ** 3)
-    return np.stack([x, MOUTH[1] + y, .2805 - 5.2 * x * x - .010 * (s < 0) * np.abs(s)], 1), s
+    x = c * _W
+    y = np.where(s >= 0, _HIGH(c), -_DEEP(c)) + .0030 * c
+    return np.stack([x, MOUTH[1] + y, .2805 - 5.2 * x * x - .009 * c ** 6 - .010 * (s < 0) * np.abs(s)], 1), s
 
 
 def solid(p):
@@ -63,12 +75,21 @@ def solid(p):
     d = _add(d, _rope(q, [(.030, 2.690, .262), (.056, 2.672, .245), (.078, 2.640, .216), (.082, 2.600, .196)], [.007, .010, .010, .006]), .012)
     d = _cut(d, _rope(q, [(.027, 2.681, .277), (.050, 2.664, .266), (.071, 2.636, .240), (.073, 2.600, .220), (.060, 2.575, .222)], [.0025, .0035, .004, .0035, .002]), .009)
     d = _cut(d, _rope(q, [(.088, 2.660, .222), (.097, 2.620, .200), (.092, 2.575, .185)], .0025), .007)
+    d = _add(d, _ball(q, (.054, 2.622, .222), (.031, .036, .040)), .018)      # what the corners of the mouth are sunk into
     ring, u = _lipline()
     # the mouth, then its lips
-    e = (np.abs(p[:, 0] / (_W - .002)) ** 2.6 + np.abs((p[:, 1] - MOUTH[1]) / (_H - .001)) ** 2.6) ** (1 / 2.6) - 1
-    hole = np.maximum(e * .022, .175 - p[:, 2])
+    hole = np.maximum(.0010 - gape(p), .175 - p[:, 2])
     d = _cut(d, hole, .006)
-    d = _add(d, _rope(p, ring, np.where(u > 0, .0066, .0090)), .007)
+    # full in the middle, gone to nothing at the corners, and cracked
+    thick = np.where(u > 0, .0048, .0072) * (.62 + .38 * np.abs(u) ** .6) * (1 + .13 * np.sin(np.arange(len(u)) * 2.3) + .10 * np.sin(np.arange(len(u)) * .9 + 1))
+    d = _add(d, _rope(p, ring, thick), .0085)
+    for x, up in ((-.031, 1), (.012, 1), (.036, 1), (-.017, -1), (.006, -1), (.028, -1)):
+        c = MOUTH[1] + (float(_HIGH(x / _W)) if up > 0 else -float(_DEEP(x / _W)))
+        z = .2835 - 5.2 * x * x
+        d = _cut(d, _rope(p, [(x, c - up * .004, z), (x + .0012, c + up * .009, z + .004)], [.0011, .0005]), .0025)
+    # the flesh gathers beside the hitched corner
+    d = _cut(d, _rope(p, [(.063, 2.650, .252), (.071, 2.630, .243), (.070, 2.606, .240)], [.0012, .0022, .0012]), .006)
+    d = _cut(d, _rope(p, [(-.064, 2.632, .248), (-.069, 2.612, .243), (-.064, 2.594, .243)], [.0010, .0018, .0010]), .006)
     d = _cut(d, _rope(p, [(-.040, 2.574, .262), (0, 2.571, .276), (.040, 2.574, .262)], .003), .010)                     # under the lower lip
     # wrinkles of the lip and the chin, old cuts
     r = np.hypot(p[:, 0] / 1.3, p[:, 1] - 2.560)
@@ -102,7 +123,7 @@ def pieces():
     add = lambda part, k, j: out.append((*part, k, j, None, None))  # noqa: E731
     rng = np.random.default_rng(3)
     arc = lambda x, z0: z0 - 4.6 * x * x  # noqa: E731
-    for up, y0, z0, j, widths in ((1, 2.6350, .2745, "head", [.0142, .0118, .0120, .0116]), (-1, 2.6075, .2705, "jaw", [.0108, .0112, .0118, .0118])):
+    for up, y0, z0, j, widths in ((1, 2.6350, .2745, "head", [.0136, .0112, .0116, .0106]), (-1, 2.6075, .2705, "jaw", [.0104, .0108, .0114, .0110])):
         for s in (1, -1):
             x = .0004
             for k, w in enumerate(widths):
@@ -110,20 +131,21 @@ def pieces():
                 x += w + .0004
                 if (up, s, k) in ((-1, 1, 3),):                          # one is gone
                     continue
-                h = (.030 if up > 0 else .025) * rng.uniform(.93, 1.05) * (1.10 if k == 2 else 1)
+                h = (.030 if up > 0 else .025) * rng.uniform(.80, 1.04) * (1.14 if k == 2 else 1)
                 a = np.arctan(9.2 * xc) * s
-                pr = [(.40, -.5), (.47, -.2), (.50, .15), (.49, .38), (.42, .50)]
+                pr = [(.36, -.5), (.44, -.2), (.50, .12), (.48, .34), (.40, .46), (.24, .50)] if k != 2 else [(.38, -.5), (.46, -.2), (.48, .08), (.38, .32), (.20, .50)]
                 q = []
                 for f_, t in pr:                                         # from the gum to the biting edge
                     for b in np.arange(8) / 8 * 2 * np.pi + .39:
                         q.append((np.cos(b) * w * f_ * 1.04, -up * t * h, np.sin(b) * w * (.42 - .22 * max(t, 0))))
                 P, I = m.hull(np.array(q))
                 R = np.array([[np.cos(a), 0, np.sin(a)], [0, 1, 0], [-np.sin(a), 0, np.cos(a)]])
-                t = np.radians(rng.normal(0, 4.5))
+                t = np.radians(rng.normal(0, 6.5))
                 R = R @ np.array([[np.cos(t), -np.sin(t), 0], [np.sin(t), np.cos(t), 0], [0, 0, 1]])
-                add(m.place((P, I), R, (s * xc, y0 + rng.normal(0, .0009), arc(xc, z0) + rng.normal(0, .0007))), TEETH, j)
-        x = np.linspace(-.054, .054, 13)
-        add(m.tube(np.stack([x, np.full(13, y0 + up * .0150), arc(np.abs(x), z0) - .004], 1), .0085, 8), FLESH, j)
+                add(m.place((P, I), R, (s * xc, y0 + rng.normal(0, .0013), arc(xc, z0) - .0035 * (k == 3) - .0015 + rng.normal(0, .0012))), TEETH, j)
+        x = np.linspace(-.041, .041, 33)                                # the gum creeps down between the teeth
+        creep = .0022 * np.abs(np.sin(x * 262))
+        add(m.tube(np.stack([x, y0 + up * (.0142 - creep), arc(np.abs(x), z0) - .0040 - .011 * (np.abs(x) / .054) ** 3 + .0010 * np.sin(x * 520 + 1)], 1), (.0080 + .4 * creep) * (1 - .45 * (np.abs(x) / .054) ** 2), 8), FLESH, j)
     # the dark behind the teeth, and the eyes
     add(m.place(m.outward(*m.lathe([(0, -.030), (.05, -.026), (.058, 0), (.05, .026), (0, .030)], 16, squash=.5)), np.eye(3), (0, 2.622, .205)), DARK, "head")
     for s in (1, -1):

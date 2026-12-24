@@ -36,6 +36,7 @@ EnemyClipPhase enemyClipPhase(const Enemy& e, const EnemyArchetype& a, float spe
     if (e.type == EnemyType::Warden) {
         const auto& w = e.warden;
         const AxeTiming timing = axeTiming(w.blow);
+        const bool kick = w.blow == AxeBlow::Kick;
         const bool chop = w.blow == AxeBlow::Chop;
         const bool sweep = w.blow == AxeBlow::Sweep;
         if (w.roarLeft > 0.0f) {
@@ -48,10 +49,20 @@ EnemyClipPhase enemyClipPhase(const Enemy& e, const EnemyArchetype& a, float spe
             return {chop ? "chop_windup" : "sweep_windup", phase(e.windupTimer, windupSeconds(e, a))};
         }
         if (e.ai == EnemyAiState::Lunge) {
-            return {chop ? "chop" : sweep ? "sweep" : "backhand", phase(e.lungeTimer, timing.swing)};
+            return {kick ? "kick" : chop ? "chop" : sweep ? "sweep" : "backhand", phase(e.lungeTimer, timing.swing)};
         }
         if (e.ai == EnemyAiState::Recover) {
-            return {chop ? "chop_recover" : sweep ? "sweep_recover" : "backhand_recover", phase(e.recoverTimer, timing.recover)};
+            return {kick ? "kick_recover" : chop ? "chop_recover" : sweep ? "sweep_recover" : "backhand_recover",
+                    phase(e.recoverTimer, recoverSeconds(e, a))};
+        }
+        switch (w.lantern) {
+        case LanternMove::Raise: return {"guard_raise", std::min(w.lanternTime / kGuardRaise, 1.0f)};
+        case LanternMove::Lower: return {"guard_lower", std::min(w.lanternTime / kGuardLower, 1.0f)};
+        case LanternMove::Release: return {"release", std::min(w.lanternTime / kRelease, 1.0f)};
+        case LanternMove::Guard:
+            return speed < 0.3f ? EnemyClipPhase{"guard", 0.0f, 1.0f, true}
+                                : EnemyClipPhase{"guard_walk", 0.0f, speed / (enemyModelScale(a) * 1.05f), true};
+        case LanternMove::Down: break;
         }
         if (speed < 0.45f && std::abs(e.yawRate) > 0.35f) {
             return {"turn", 0.0f, e.yawRate / glm::radians(w.mirrored ? -60.0f : 60.0f), true};

@@ -255,10 +255,20 @@ at 70 % of the wind-up, so a late sidestep or a dash clears it; Q breaks the win
 
 ## Unbound Wardens
 
-Each takes 48 base fireballs. The twins take turns winding up, alternating chops down a
-strip with sweeps across the front. The survivor roars, runs faster and follows each sweep
-with a backhand. Backhand and first swing have separate hit checks. The strikes and
-recoveries follow the [authored clips](docs/CHARACTERS.md#unbound-warden-chr_warden-chr_warden_twin--the-gaoler-and-his-mirror-image).
+Each takes 48 base fireballs. One twin presses Scoriath while the other works round to the far side
+of him; after every blow they change places, and their blows never land within `strikeGap` of each other.
+
+- **Sweep:** short wind-up, and he throws himself forward with it. Hard to dodge: a dash, or distance.
+- **Chop:** long wind-up, the hardest hit in the arena. Its line locks for the last 30 % of the wind-up.
+- **Kick:** no wind-up at all for whoever stands at his belt. Little damage, but it throws him
+  metres away, and he can do nothing while he slides. The barrier stops it.
+- **Lantern:** empty at the start. Raised, it draws in shots from the front, one flame for each (two for
+  Pyroclasm's). With two or more in it he raises it again and they come back from all round him.
+  Q or a stagger makes him drop it; from behind or the side it catches nothing.
+- **The survivor** drinks his brother's fire: HP back up to `enrageHeal`, a full lantern that refills by
+  itself, faster on his feet and with his axe, and a backhand after every sweep.
+
+Swings follow the [authored clips](docs/CHARACTERS.md#unbound-warden-chr_warden-chr_warden_twin--the-gaoler-and-his-mirror-image).
 
 | Stat | Key | Current | Suggested | Notes |
 |------|-----|---------|-----------|-------|
@@ -266,20 +276,47 @@ recoveries follow the [authored clips](docs/CHARACTERS.md#unbound-warden-chr_war
 | Body radius (m) | `enemies.warden.bodyRadius` | 1.25 | | |
 | Body half-height (m) | `enemies.warden.halfHeight` | 2 | | Hit volume and model scale |
 | Chase speed (m/s) | `enemies.warden.chaseSpeed` | 4.8 | | |
-| Wind-up range (m) | `enemies.warden.attackRange` | 3.6 | | |
-| Rest after recovery (s) | `enemies.warden.attackInterval` | 0.85 | | |
-| Chop wind-up (s) | `enemies.warden.windupDuration` | 1.25 | | |
-| Grace after emergence (s) | `enemies.warden.firstAttackDelay` | 1.2 | | |
-| Chop reach (m) | `enemies.warden.slamReach` | 3.6 | | |
-| Chop half-width (m) | `enemies.warden.slamRadius` | 1 | | |
-| Sweep wind-up (s) | `enemies.warden.sweepWindup` | 1.05 | | |
-| Sweep or backhand damage | `enemies.warden.sweepDamage` | 105 | | |
-| Sweep radius (m) | `enemies.warden.sweepReach` | 3.8 | | |
-| Solo chase multiplier | `enemies.warden.enrageSpeed` | 1.4 | | |
+| Turn rate (degrees/s) | `enemies.warden.turnRate` | 160 | | |
 | Knockback share | `enemies.warden.knockback` | 0.15 | | |
-| Turn rate (degrees/s) | `enemies.warden.turnRate` | 135 | | |
-| Chop damage | `enemies.warden.attackDamage` | 165 | | |
 | XP per twin | `enemies.warden.xp` | 190 | | |
+| Grace after emergence (s) | `enemies.warden.firstAttackDelay` | 1.2 | | |
+| Rest after recovery (s) | `enemies.warden.attackInterval` | 0.85 | | |
+| Circle of the other twin (m) | `enemies.warden.ringRadius` | 5.4 | | |
+| Between their two blows (s) | `enemies.warden.strikeGap` | 0.45 | | |
+| Chop range (m) | `enemies.warden.attackRange` | 4.2 | | He starts it from here |
+| Chop wind-up (s) | `enemies.warden.windupDuration` | 1.35 | | |
+| Chop damage | `enemies.warden.attackDamage` | 190 | | Rule 3: 30.6 % of his HP, 4 to kill him |
+| Chop reach (m) | `enemies.warden.slamReach` | 4.4 | | He steps 1 m into it |
+| Chop half-width (m) | `enemies.warden.slamRadius` | 1 | | |
+| Sweep range (m) | `enemies.warden.sweepRange` | 5.6 | | He starts it from here |
+| Sweep wind-up (s) | `enemies.warden.sweepWindup` | 0.55 | | |
+| Sweep or backhand damage | `enemies.warden.sweepDamage` | 105 | | 16.9 % of his HP |
+| Sweep radius (m) | `enemies.warden.sweepReach` | 4.8 | | |
+| Sweep lunge, at most (m) | `enemies.warden.sweepLunge` | 4 | | He ends it about an axe's length from him |
+| Kick range (m) | `enemies.warden.kickRange` | 2.4 | | |
+| Kick reach (m) | `enemies.warden.kickReach` | 3 | | |
+| Kick damage | `enemies.warden.kickDamage` | 30 | | |
+| Kick throw (m) | `enemies.warden.kickShove` | 6.5 | | |
+| Kick stun (s) | `enemies.warden.kickStun` | 0.65 | | |
+| Between kicks (s) | `enemies.warden.kickInterval` | 4 | | The other twin waits 40 % of it too |
+| Lantern from (m) | `enemies.warden.guardRange` | 8 | | Farther off than this he raises it to drink... |
+| Lantern up to (m) | `enemies.warden.guardFar` | 14 | | ...but from beyond this he runs at him first |
+| Lantern closer in (chance/s) | `enemies.warden.guardChance` | 0.08 | | |
+| Walk behind it (m/s) | `enemies.warden.guardSpeed` | 1.4 | | His `guard_walk` clip is made for this speed |
+| Lantern up, at most (s) | `enemies.warden.guardSeconds` | 5 | | |
+| His brother keeps off for (s) | `enemies.warden.guardAlone` | 2.8 | | He goes round behind him meanwhile, out of the line of fire |
+| Between lanterns (s) | `enemies.warden.guardInterval` | 8 | | 2 s if there is something in it to spill |
+| Pull on shots (m) | `enemies.warden.lanternReach` | 7 | | |
+| Flames it holds | `enemies.warden.lanternCharges` | 9 | | |
+| Flame damage | `enemies.warden.flameDamage` | 30 | | All nine: 270 |
+| Flame speed (m/s) | `enemies.warden.flameSpeed` | 15.5 | | |
+| Flame turn rate (degrees/s) | `enemies.warden.flameTurn` | 155 | | |
+| Flame hunts him for (s) | `enemies.warden.flameHunt` | 0.75 | | Then it flies on straight: dash once they turn on him |
+| Survivor: chase multiplier | `enemies.warden.enrageSpeed` | 1.4 | | |
+| Survivor: wind-up share | `enemies.warden.enrageWindup` | 0.78 | | |
+| Survivor: recovery and rest share | `enemies.warden.enrageRest` | 0.55 | | |
+| Survivor: healed up to (share of HP) | `enemies.warden.enrageHeal` | 0.5 | | |
+| Survivor: seconds per new flame | `enemies.warden.enrageRefill` | 1.6 | | |
 
 ---
 

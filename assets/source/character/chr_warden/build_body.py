@@ -60,6 +60,7 @@ def main():
     for q in (cloth.tabard("f"), cloth.tabard("b")):
         parts.append((*q, None))
     parts.append(cloth.skirt())
+    parts += cloth.loose_rings()
     links, unit_tris = len(m.link(.09, .058, .01, 6, 4)[1]), len(m.rivet(.01, 8)[1])
     seen = {"rivet": [], "link": []}
     P, I, N, J, W, UV, kind, piece, rep = [], [], [], [], [], [], [], [], []

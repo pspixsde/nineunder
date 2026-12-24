@@ -142,8 +142,9 @@ runs repeatable, for picture comparisons. Time the `release` preset: `dev` spend
 | `game_death.cpp` | His death: the fall (steps, thuds, the slope he lies on), his fire going out, the slow camera, when the death screen comes up and skipping it |
 | `game_finisher.cpp`, `finisher.cpp` | The finisher on a weak Imp or Hellhound (a `FinisherMove` each): picking it, the charge, the blow, the slam, the camera, the fire he draws out of it; the rules, healing and timing (`finisher.hpp`, no GPU code, tested) |
 | `game_enemies.cpp` | Enemy spawning from the map, wind-up, spit, death |
-| `encounter.cpp` | Ink groups, axe timing and reach, the surviving twin and the gate condition (no GPU code, tested) |
+| `encounter.cpp` | Ink groups; the Wardens' axe timing and reach, when one twin may strike and where the other goes, what a raised lantern draws in, the surviving twin; the gate condition (no GPU code, tested) |
 | `game_enemy_ai.cpp` | Enemy decisions and movement: roam, chase along nav paths, jump down ledges (`updateLeap`), separation; Imps check their spit arc and reposition for a clear shot; Hellhounds flank, wind up and lunge; the Brute steps in and slams (`slamDown`); `--aidebug` overlay |
+| `game_wardens.cpp` | The Unbound Wardens: who presses him and who circles, blows and kick (`updateAxe`, `tryKick`), the lantern (`updateLantern`, `drawIntoLantern`, `looseFlame`, `steerFlame`), the survivor's rage (`updateWardenRoar`), knocking the player back (`shovePlayer`) |
 | `game_journey.cpp` | The way through a level: its places, who belongs to them, when their waves start; the toll chains and the drawbridge (`--place N` starts with the places before N cleared) |
 | `level_ground.cpp` | The ground a level is made of (`GroundShape` in the map): one grid of heights and distances to its edge, bars that shut a bridge (no GPU code, tested) |
 | `game_encounter.cpp` | Waves rising from the ink, the Wardens and gate, keeping bodies on the island and on walkable ground (`moveEnemy`), how far the lava wave rolls (`groundReach`) |

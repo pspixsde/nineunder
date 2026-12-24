@@ -48,6 +48,9 @@ PlayerAnimInput GameApp::playerAnimInput() {
     if (!player_.windups.empty()) {
         in.aimForward = player_.windups.front().dir;
     }
+    if (player_.shoveTimer > 0.0f) {
+        in.aimForward = -player_.shoveDir; // whoever struck him sees his face
+    }
     in.dashing = dashActive() || player_.finisher.active();
     in.dashDir = dashActive() ? player_.dashDir : player_.finisher.dir;
     if (screen_ == AppScreen::Death) {

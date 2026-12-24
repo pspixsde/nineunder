@@ -4,9 +4,12 @@
  "run_speed": 3.9,
  "turn_degrees_per_second": 60.0,
  "joints": 110,
- "triangles": 145942,
+ "triangles": 168013,
+ "guard_speed": 1.05,
  "loops": [
   "doze",
+  "guard",
+  "guard_walk",
   "idle",
   "run",
   "turn",
@@ -17,7 +20,7 @@
    "hit": 0.3
   },
   "sweep": {
-   "hit": 0.2
+   "hit": 0.22
   },
   "backhand": {
    "hit": 0.42
@@ -27,7 +30,31 @@
    "fall": 1.95
   },
   "roar": {
-   "roar": 1.1
+   "drink": 0.85,
+   "roar": 2.2
+  },
+  "kick": {
+   "hit": 0.2
+  },
+  "release": {
+   "out": 0.62
+  }
+ },
+ "travel": {
+  "chop": {
+   "metres": 0.75,
+   "from": 0.04,
+   "to": 0.3
+  },
+  "sweep": {
+   "metres": 2.0,
+   "from": 0.04,
+   "to": 0.38
+  },
+  "backhand": {
+   "metres": 1.3,
+   "from": 0.24,
+   "to": 0.56
   }
  },
  "clips": {
@@ -35,15 +62,22 @@
   "walk": 1.4,
   "run": 0.867,
   "turn": 1.5,
-  "chop_windup": 1.25,
+  "chop_windup": 1.35,
   "chop": 0.55,
-  "chop_recover": 1.45,
-  "sweep_windup": 1.05,
-  "sweep": 0.55,
-  "sweep_recover": 1.2,
+  "chop_recover": 1.6,
+  "sweep_windup": 0.6,
+  "sweep": 0.517,
+  "sweep_recover": 1.05,
   "backhand": 0.783,
   "backhand_recover": 1.217,
-  "roar": 3.1,
+  "kick": 0.367,
+  "kick_recover": 0.5,
+  "guard_raise": 0.55,
+  "guard": 2.0,
+  "guard_walk": 1.3,
+  "guard_lower": 0.5,
+  "release": 2.05,
+  "roar": 3.75,
   "doze": 5.0,
   "wake": 3.9,
   "hit": 0.5,

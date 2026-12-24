@@ -36,6 +36,7 @@ add_executable(NineUnder
     src/game_editor.cpp
     src/game_enemies.cpp
     src/game_enemy_ai.cpp
+    src/game_wardens.cpp
     src/game_finisher.cpp
     src/game_menus.cpp
     src/game_render.cpp

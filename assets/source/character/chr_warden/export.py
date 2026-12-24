@@ -13,6 +13,7 @@ import clips
 import rig
 import solver
 from build_body import OUT
+from gear import GLASS
 
 MODELS = clips.HERE.parents[2] / "models" / "character"
 GLOW = 1.8
@@ -65,8 +66,9 @@ def write(path, m, motion, twin):
     name = "WardenTwin" if twin else "Warden"
     g, J = Glb(), len(rig.NAMES)
     prims = []
-    for k in range(3):
-        tri = m["I"][m["sheet"] == k]
+    glass = m["kind"] == GLASS
+    for k in range(4):                                       # the last is the glass of the lantern: the game dims and feeds it (EnemyAnimator::tint)
+        tri = m["I"][glass if k == 3 else (m["sheet"] == k) & ~glass]
         use, idx = np.unique(tri, return_inverse=True)
         idx = idx.reshape(-1, 3)[:, ::-1 if twin else 1]
         prims.append({"attributes": {
@@ -111,7 +113,9 @@ def write(path, m, motion, twin):
     images = [{"name": f"warden_{s}_{k}", "mimeType": "image/jpeg", "bufferView": g.view((OUT / f"{s}_{k}.jpg").read_bytes())} for s, k in maps]
     mats = [{"name": f"warden_{s}", "pbrMetallicRoughness": {"baseColorTexture": {"index": 3 * i}, "metallicRoughnessTexture": {"index": 3 * i + 2}, "metallicFactor": 1.0, "roughnessFactor": 1.0},
              "normalTexture": {"index": 3 * i + 1}, "occlusionTexture": {"index": 3 * i + 2}} for i, s in enumerate(SHEETS)]
-    mats[1].update({"emissiveTexture": {"index": 9}, "emissiveFactor": [1, 1, 1], "extensions": {"KHR_materials_emissive_strength": {"emissiveStrength": GLOW}}})
+    mats.append({**mats[1], "name": "warden_glass"})
+    for lit in (mats[1], mats[3]):
+        lit.update({"emissiveTexture": {"index": 9}, "emissiveFactor": [1, 1, 1], "extensions": {"KHR_materials_emissive_strength": {"emissiveStrength": GLOW}}})
     doc = {
         "asset": {"version": "2.0", "generator": "Nine Under chr_warden/export.py"}, "extensionsUsed": ["KHR_materials_emissive_strength"],
         "scene": 0, "scenes": [{"nodes": [0, J]}], "nodes": nodes, "meshes": [{"name": name, "primitives": prims}],
@@ -140,7 +144,8 @@ def main():
     write(MODELS / "chr_warden_twin.glb", m, motion, True)
     (clips.HERE / "clips.json").write_text(json.dumps({
         "fps": clips.FPS, "walk_speed": clips.WALK_SPEED, "run_speed": clips.RUN_SPEED, "turn_degrees_per_second": round(clips.TURN_DEG / clips.TURN_DUR, 1),
-        "joints": len(rig.NAMES), "triangles": len(m["I"]), "loops": sorted(clips.LOOPS), "events": clips.EVENTS,
+        "joints": len(rig.NAMES), "triangles": len(m["I"]), "guard_speed": clips.GUARD_SPEED, "loops": sorted(clips.LOOPS), "events": clips.EVENTS,
+        "travel": {k: {"metres": v[0], "from": v[1], "to": v[2]} for k, v in clips.GO.items()},
         "clips": {k: round((len(q) - 1) / clips.FPS, 3) for k, (q, _) in motion.items()}}, indent=1) + "\n")
 
 

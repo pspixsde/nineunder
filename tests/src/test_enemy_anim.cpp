@@ -199,7 +199,88 @@ TEST_CASE("Warden axe cues, locked direction and coverage") {
         CHECK(axeInReach(enemy, arch, {2, 0, 1}) == (blow != AxeBlow::Chop));
         CHECK_FALSE(axeInReach(enemy, arch, {0, 0, -1}));
         CHECK_FALSE(axeInReach(enemy, arch, {0, 0, 6}));
+        CHECK(axeTravel(blow, 0.0f) == 0.0f);
+        CHECK(axeTravel(blow, timing.swing) == 1.0f);
+        CHECK(timing.until < timing.swing);
     }
+}
+
+TEST_CASE("A Warden's kick: no warning, short, and only at what is in front of him") {
+    const auto arch = defaultEnemyArchetypes()[static_cast<size_t>(EnemyType::Warden)];
+    Enemy enemy;
+    enemy.type = EnemyType::Warden;
+    enemy.position = {0, 0, 0};
+    enemy.ai = EnemyAiState::Lunge;
+    enemy.warden.blow = AxeBlow::Kick;
+    enemy.lungeTimer = axeTiming(AxeBlow::Kick).swing;
+    CHECK(enemyClipPhase(enemy, arch, 0, false, 1).name == "kick");
+    CHECK(axeTiming(AxeBlow::Kick).contact < 0.25f);
+    CHECK(axeInReach(enemy, arch, {0, 0, arch.kickRange}));
+    CHECK_FALSE(axeInReach(enemy, arch, {2, 0, 0.2f}));
+    CHECK_FALSE(axeInReach(enemy, arch, {0, 0, arch.kickReach + 0.1f}));
+    CHECK(arch.kickDamage < 0.5f * arch.sweepDamage);
+    CHECK(arch.kickShove > arch.kickReach);
+    CHECK(arch.attackDamage > 1.5f * arch.sweepDamage); // the slow one is the one to fear
+    CHECK(arch.windupDuration > 2.0f * arch.sweepWindup);
+}
+
+TEST_CASE("The twins never strike at once, and one gets round behind him") {
+    const auto arch = defaultEnemyArchetypes()[static_cast<size_t>(EnemyType::Warden)];
+    Enemy one, two;
+    one.type = two.type = EnemyType::Warden;
+    CHECK(secondsToContact(two) < 0.0f);
+    CHECK(mayStrike(one, AxeBlow::Sweep, two, arch));
+    two.windingUp = true;
+    two.warden.blow = AxeBlow::Chop;
+    two.windupTimer = windupSeconds(two, arch);
+    CHECK(mayStrike(one, AxeBlow::Sweep, two, arch)); // well before it
+    CHECK_FALSE(mayStrike(one, AxeBlow::Chop, two, arch));
+    two.windupTimer = arch.sweepWindup;
+    CHECK_FALSE(mayStrike(one, AxeBlow::Sweep, two, arch));
+    CHECK(mayStrike(one, AxeBlow::Chop, two, arch)); // well after it
+    CHECK(mayStrike(one, AxeBlow::Kick, two, arch)); // no wind-up: it lands first
+    two.windupTimer = 0.1f;
+    CHECK_FALSE(mayStrike(one, AxeBlow::Kick, two, arch));
+
+    const nu::Vec3 target{3, 0, -2};
+    const nu::Vec3 brother = target + nu::Vec3{0, 0, 3};
+    nu::Vec3 self = target + nu::Vec3{0.5f, 0, 5};
+    float nearest = 100.0f;
+    for (int i = 0; i < 400; ++i) { // he walks to each spot he is given
+        const nu::Vec3 to = flankSpot(self, brother, target, arch.ringRadius) - self;
+        self += to * std::min(1.0f, 0.08f / std::max(glm::length(to), 0.0001f));
+        nearest = std::min(nearest, glm::length(self - target));
+    }
+    CHECK(glm::dot(glm::normalize(self - target), glm::normalize(brother - target)) < -0.8f);
+    CHECK(glm::length(self - target) == doctest::Approx(arch.ringRadius).epsilon(0.05));
+    CHECK(nearest > 3.5f); // not through him
+}
+
+TEST_CASE("A raised lantern draws in what is shot at its bearer from the front") {
+    const nu::Vec3 glass{0, 2.4f, 1.4f};
+    const nu::Vec3 front{0, 0, 1};
+    CHECK(lanternDraws({0, 1.8f, 7}, {0, 0, -1}, glass, front, 7));
+    CHECK(lanternDraws({2, 1.8f, 7}, {0, 0, -1}, glass, front, 7));
+    CHECK_FALSE(lanternDraws({0, 1.8f, 12}, {0, 0, -1}, glass, front, 7)); // not there yet
+    CHECK_FALSE(lanternDraws({0, 1.8f, -5}, {0, 0, 1}, glass, front, 7));  // from behind him
+    CHECK_FALSE(lanternDraws({4, 1.8f, 6}, {0, 0, -1}, glass, front, 7));  // meant for his brother
+    CHECK_FALSE(lanternDraws({0, 1.8f, 6}, {0, 0, 1}, glass, front, 7));   // on its way out
+
+    const auto arch = defaultEnemyArchetypes()[static_cast<size_t>(EnemyType::Warden)];
+    Enemy enemy;
+    enemy.type = EnemyType::Warden;
+    enemy.warden.charge = 5;
+    for (auto [move, still, walking] : {std::tuple{LanternMove::Raise, "guard_raise", "guard_raise"}, {LanternMove::Guard, "guard", "guard_walk"},
+                                        {LanternMove::Lower, "guard_lower", "guard_lower"}, {LanternMove::Release, "release", "release"}}) {
+        enemy.warden.lantern = move;
+        CHECK(enemyClipPhase(enemy, arch, 0, false, 1).name == still);
+        CHECK(enemyClipPhase(enemy, arch, arch.guardSpeed, false, 1).name == walking);
+    }
+    CHECK(kReleaseOut + kReleaseSpan < kRelease);
+    enrageSurvivor(enemy);
+    CHECK(enemy.warden.lantern == LanternMove::Down);
+    CHECK(enemy.warden.charge == 5);
+    CHECK(windupSeconds(enemy, arch) < arch.windupDuration);
 }
 
 TEST_CASE("Creature GLBs have a skin and playable clips") {
@@ -226,8 +307,41 @@ TEST_CASE("Creature GLBs have a skin and playable clips") {
         }
         if (a.attack == EnemyAttack::WardenAxe) {
             for (auto n : {"walk", "run", "turn", "chop_windup", "chop", "chop_recover", "sweep_windup",
-                           "sweep", "sweep_recover", "backhand", "backhand_recover", "roar", "stagger"}) {
+                           "sweep", "sweep_recover", "backhand", "backhand_recover", "kick", "kick_recover", "guard_raise",
+                           "guard", "guard_walk", "guard_lower", "release", "roar", "stagger"}) {
                 checkClip(n);
+            }
+            // The axe is where the rules say it strikes, at the moment they say so.
+            const int axe = data->skeleton.find("axe");
+            REQUIRE(axe >= 0);
+            const float scale = enemyModelScale(a);
+            const bool mirrored = std::string_view(a.model).find("twin") != std::string_view::npos;
+            const nu::Vec4 head{mirrored ? -0.384f : 0.384f, 0.70f, 1.38f, 1.0f}; // of the axe, from the joint in his grip
+            for (const auto blow : {AxeBlow::Chop, AxeBlow::Sweep, AxeBlow::Backhand}) {
+                const char* clipName = blow == AxeBlow::Chop ? "chop" : blow == AxeBlow::Sweep ? "sweep" : "backhand";
+                CAPTURE(clipName);
+                const auto clip = std::find_if(data->animations.begin(), data->animations.end(), [&](const auto& c) { return c.name == clipName; });
+                const AxeTiming timing = axeTiming(blow);
+                CHECK(clip->duration == doctest::Approx(timing.swing).epsilon(0.02));
+                nu::Pose pose;
+                std::vector<nu::Mat4> globals, palette;
+                float farthest = 0.0f;
+                for (float t = timing.contact; t <= timing.until + 0.001f; t += 0.02f) {
+                    nu::sampleClip(data->skeleton, *clip, t, false, pose);
+                    nu::computeSkinPalette(data->skeleton, pose, globals, palette);
+                    const nu::Vec3 at = scale * nu::Vec3{globals[static_cast<size_t>(axe)] * head};
+                    farthest = std::max(farthest, at.z);
+                    if (blow == AxeBlow::Chop) {
+                        CHECK(at.y < 1.4f);
+                        CHECK(std::abs(at.x) < a.slamRadius);
+                    } else {
+                        CHECK(at.y > 0.8f); // across him, not over his head
+                        CHECK(at.y < 2.5f); // half the blade hangs below this
+                    }
+                }
+                const float reach = blow == AxeBlow::Chop ? a.slamReach : a.sweepReach;
+                CHECK(farthest < reach);
+                CHECK(farthest > reach - 1.9f); // the blade goes on for more than a metre past the middle of its head
             }
             continue;
         }

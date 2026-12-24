@@ -329,6 +329,32 @@ void AbilityFx::extendWake(int id, const nu::Vec3& at) {
     }
 }
 
+void AbilityFx::shedFire(const nu::Vec3& at, const nu::Vec3& velocity, float dt) {
+    const nu::Vec3 direction = glm::normalize(velocity);
+    constexpr int kPuffs = 3;
+    for (int i = 0; i < kPuffs; ++i) {
+        Flame f;
+        f.position = at - velocity * (dt * static_cast<float>(i) / kPuffs) - direction * 0.18f + anywhere() * 0.05f;
+        f.velocity = direction * 2.2f + anywhere() * 0.7f;
+        f.axis = glm::normalize(anywhere() * 0.35f - direction);
+        f.lifetime = 0.26f + 0.24f * unit();
+        f.size = 0.17f + 0.07f * unit();
+        f.stretch = 1.5f + 0.5f * unit();
+        f.drag = 4.0f;
+        f.rise = 2.0f;
+        f.brightness = 0.95f;
+        addFlame(f);
+    }
+    if (unit() < 0.5f) {
+        Spark s;
+        s.position = at;
+        s.velocity = direction * 3.0f + anywhere() * 2.2f;
+        s.lifetime = 0.25f + 0.45f * unit();
+        s.size = 0.005f + 0.007f * unit();
+        addSpark(s);
+    }
+}
+
 void AbilityFx::appendShot(const SpriteView& view, const nu::Vec3& at, const nu::Vec3& direction, float power, int id, float time,
                            std::vector<nu::DrawItem>& out) const {
     const float size = 0.17f * std::pow(power, 0.6f);

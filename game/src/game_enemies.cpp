@@ -100,6 +100,12 @@ void GameApp::killEnemy(Enemy& enemy) {
     alarmPack(enemy); // once the first falls, the others hunt him
 
     if (enemy.type == EnemyType::Warden) {
+        dropLantern(enemy.warden);
+        if (wardensDefeated(enemies_)) { // what is still in the air goes out with them
+            for (Projectile& shot : projectiles_) {
+                shot.lifetime = shot.flame ? 0.0f : shot.lifetime;
+            }
+        }
         for (Enemy& other : enemies_) {
             if (other.alive && other.type == EnemyType::Warden) {
                 enrageSurvivor(other);
@@ -151,17 +157,6 @@ void GameApp::beginEnemyWindup(Enemy& enemy) {
         return;
     }
     const EnemyArchetype& arch = archetype(enemy);
-    if (enemy.type == EnemyType::Warden) {
-        // The second axe can start to rise as the first is being pulled out of the ground.
-        for (const Enemy& other : enemies_) {
-            if (&other != &enemy && other.type == EnemyType::Warden && other.alive &&
-                (other.windingUp || other.ai == EnemyAiState::Lunge)) {
-                return;
-            }
-        }
-        enemy.warden.blow = enemy.warden.sweepNext ? AxeBlow::Sweep : AxeBlow::Chop;
-        enemy.warden.sweepNext = !enemy.warden.sweepNext;
-    }
     enemy.windingUp = true;
     enemy.windupTimer = windupSeconds(enemy, arch);
     enemy.windupFlashTimer = arch.windupFlashDuration;

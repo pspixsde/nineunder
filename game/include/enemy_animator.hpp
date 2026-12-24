@@ -59,6 +59,10 @@ public:
     [[nodiscard]] nu::Vec3 core(size_t index) const;
     /// An Imp's lips as posed now (world).
     [[nodiscard]] nu::Vec3 mouth(size_t index) const;
+    /// The glass of a Warden's lantern as posed now (world), once he has been posed.
+    [[nodiscard]] std::optional<nu::Vec3> lantern(size_t index) const;
+    /// Points all over a Warden, for the fire on him.
+    [[nodiscard]] std::vector<nu::Vec3> embers(size_t index) const;
     [[nodiscard]] nu::Vec3 spitOrigin(const nu::Vec3& feet, float yaw) const;
     bool appendDraws(std::vector<nu::DrawItem>& draws, size_t index, const Enemy& enemy,
                      const Tuning& tuning) const;
@@ -86,6 +90,8 @@ private:
     nu::Vec3 mouth_{0.0f, 1.25f, 0.0f};
     int impWaist_ = -1; ///< First spine joint above the pelvis.
     int impJaw_ = -1;
+    int wardenLantern_ = -1;       ///< The twins' joints are in the same order.
+    std::vector<int> wardenBody_;
     float time_ = 0.0f;
 };
 

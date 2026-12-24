@@ -28,6 +28,8 @@ public:
     int launch(const nu::Vec3& at, const nu::Vec3& direction, const nu::Vec3& carried, float power);
     /// The shot has come to `at`.
     void extendWake(int id, const nu::Vec3& at);
+    /// What a Warden's flame leaves behind over one tick: puffs, because the wake's straight stretches would gape in its bends.
+    void shedFire(const nu::Vec3& at, const nu::Vec3& velocity, float dt);
     /// The shot itself: a tumbling clot of molten rock with fire torn back off it.
     void appendShot(const SpriteView& view, const nu::Vec3& at, const nu::Vec3& direction, float power, int id, float time,
                     std::vector<nu::DrawItem>& out) const;

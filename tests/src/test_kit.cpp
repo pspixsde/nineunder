@@ -23,6 +23,16 @@ nine::Tuning shippedTuning() {
 
 } // namespace
 
+TEST_CASE("bendToward: the same in space, from any side") {
+    const nu::Vec3 from = glm::normalize(nu::Vec3{0.3f, 0.5f, -1.0f});
+    for (const nu::Vec3 to : {nu::Vec3{0, 9, 0}, nu::Vec3{-2, -1, 1}, -3.0f * from, from}) {
+        const float before = std::acos(std::clamp(glm::dot(from, glm::normalize(to)), -1.0f, 1.0f));
+        const nu::Vec3 bent = nine::bendToward(from, to, 0.4f);
+        CHECK(glm::length(bent) == doctest::Approx(1.0f));
+        CHECK(std::acos(std::clamp(glm::dot(bent, glm::normalize(to)), -1.0f, 1.0f)) == doctest::Approx(std::max(0.0f, before - 0.4f)).epsilon(0.01));
+    }
+}
+
 TEST_CASE("rotateToward: turns by at most the cap, and reaches a target within it") {
     const nu::Vec3 north{0.0f, 0.0f, 1.0f};
     const nu::Vec3 east{1.0f, 0.0f, 0.0f};

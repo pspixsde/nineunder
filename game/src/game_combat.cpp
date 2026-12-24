@@ -255,6 +255,12 @@ void GameApp::updateProjectiles(float dt) {
             continue;
         }
 
+        if (proj.flame) {
+            steerFlame(proj, dt);
+        } else if (proj.owner == ProjectileOwner::Player && drawIntoLantern(proj, dt)) {
+            proj.lifetime = 0.0f;
+            continue;
+        }
         const nu::Vec3 from = proj.position;
         if (proj.gravity > 0.0f) {
             proj.velocity.y -= proj.gravity * dt;
@@ -290,7 +296,8 @@ void GameApp::updateProjectiles(float dt) {
         Surface worldSurface = Surface::Stone;
         int worldObject = -1;
         std::optional<InkSheet> worldInk; // level ink; none if it is the ink fall
-        if (const auto hit = physics().raycast(from, dir, len, blocksShots)) {
+        const bool gathering = proj.flame && !proj.homing; // high over everything, but for the columns
+        if (const auto hit = gathering ? std::nullopt : physics().raycast(from, dir, len, blocksShots)) {
             worldT = hit->distance;
             worldNormal = hit->normal;
             worldSurface = shotSurfaceAt(hit->position, hit->normal, surfaceFromUserData(hit->userData));
@@ -327,7 +334,7 @@ void GameApp::updateProjectiles(float dt) {
             Enemy* target = nullptr;
             float targetT = std::min(worldT, len);
             for (Enemy& imp : enemies_) {
-                if (!imp.alive || imp.riseTimer > 0.0f) {
+                if (!imp.alive || imp.riseTimer > 0.0f || proj.drawnBy >= 0) {
                     continue;
                 }
                 const EnemyArchetype& arch = archetype(imp);
@@ -361,11 +368,24 @@ void GameApp::updateProjectiles(float dt) {
             if (t && barrierActive() && !proj.onBarrier && (lands || abilityFx_.insideBarrier(proj.position))) {
                 proj.onBarrier = true;
                 abilityFx_.strikeBarrier(from);
-                sludge_.splash(from, -dir, false);
+                if (proj.flame) {
+                    abilityFx_.burst(from, -dir, 1.2f, true, terrain_.surfaceHeight(from));
+                } else {
+                    sludge_.splash(from, -dir, false);
+                }
             }
             if (lands) {
                 hitPlayer(proj.damage, from + dir * *t, proj.source);
-                if (!proj.onBarrier) {
+                if (proj.flame) {
+                    const nu::Vec3 at = from + dir * *t;
+                    sounds_.playAt(Sfx::FireballHit, at);
+                    if (aiDebug_) {
+                        NU_GAME_INFO("A flame hits him (player HP {})", run_.hp);
+                    }
+                    if (!proj.onBarrier) {
+                        abilityFx_.burst(at, -dir, 1.2f, true, terrain_.surfaceHeight(at));
+                    }
+                } else if (!proj.onBarrier) {
                     sludge_.splash(from + dir * *t, -dir, false);
                 }
                 proj.lifetime = 0.0f;
@@ -375,18 +395,18 @@ void GameApp::updateProjectiles(float dt) {
 
         if (worldT <= len) {
             proj.position = from + dir * worldT;
-            spawnImpact(proj.position, worldNormal, worldSurface, proj.owner);
+            const bool fire = proj.owner == ProjectileOwner::Player || proj.flame;
+            spawnImpact(proj.position, worldNormal, worldSurface, fire ? ProjectileOwner::Player : proj.owner);
             if (worldSurface == Surface::Ink) { // it goes in and goes out: no burst
-                const bool hot = proj.owner == ProjectileOwner::Player;
                 if (worldInk) {
-                    inkFx_.plunge(proj.position, hot ? shotPower(proj) : 1.0f, hot, *worldInk);
+                    inkFx_.plunge(proj.position, fire ? shotPower(proj) : 1.0f, fire, *worldInk);
                 } else {
-                    inkFx_.intoFall(proj.position, worldNormal, hot ? shotPower(proj) : 1.0f, hot);
+                    inkFx_.intoFall(proj.position, worldNormal, fire ? shotPower(proj) : 1.0f, fire);
                 }
-                if (hot) {
+                if (fire) {
                     abilityFx_.extendWake(proj.wake, proj.position);
                 }
-            } else if (proj.owner == ProjectileOwner::Player) {
+            } else if (fire) {
                 abilityFx_.extendWake(proj.wake, proj.position);
                 abilityFx_.burst(proj.position, worldNormal, shotPower(proj), false,
                                  worldNormal.y > 0.7f ? proj.position.y : terrain_.surfaceHeight(proj.position));
@@ -408,6 +428,8 @@ void GameApp::updateProjectiles(float dt) {
             proj.lifetime = 0.0f;
         } else if (proj.position.y < water - 6.0f) {
             proj.lifetime = 0.0f; // fell out of the world without hitting anything
+        } else if (proj.flame) {
+            abilityFx_.shedFire(proj.position, proj.velocity, dt);
         } else if (proj.owner == ProjectileOwner::Player) {
             abilityFx_.extendWake(proj.wake, proj.position + proj.muzzle);
         } else if (!proj.onBarrier) {

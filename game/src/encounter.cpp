@@ -1,6 +1,7 @@
 #include "encounter.hpp"
 
 #include <algorithm>
+#include <cmath>
 
 namespace nine {
 
@@ -33,20 +34,41 @@ int WaveQueue::nextGroup(int alive, const EncounterTuning& tuning) const {
 
 AxeTiming axeTiming(AxeBlow blow) {
     switch (blow) {
-    case AxeBlow::Sweep: return {0.55f, 0.20f, 1.20f};
-    case AxeBlow::Backhand: return {0.783f, 0.42f, 1.217f};
-    default: return {0.55f, 0.30f, 1.45f};
+    case AxeBlow::Sweep: return {0.517f, 0.20f, 0.32f, 1.05f, 2.0f, 0.04f, 0.38f};
+    case AxeBlow::Backhand: return {0.783f, 0.40f, 0.52f, 1.217f, 1.3f, 0.24f, 0.56f};
+    case AxeBlow::Kick: return {0.367f, 0.18f, 0.25f, 0.50f, 0.0f, 0.0f, 0.1f};
+    default: return {0.55f, 0.30f, 0.30f, 1.60f, 0.75f, 0.04f, 0.30f};
     }
 }
 
+float axeTravel(AxeBlow blow, float t) {
+    const AxeTiming timing = axeTiming(blow);
+    return glm::smoothstep(timing.from, timing.to, t);
+}
+
 float windupSeconds(const Enemy& enemy, const EnemyArchetype& arch) {
-    return enemy.type == EnemyType::Warden && enemy.warden.blow == AxeBlow::Sweep
-               ? arch.sweepWindup : arch.windupDuration;
+    if (enemy.type != EnemyType::Warden) {
+        return arch.windupDuration;
+    }
+    if (enemy.warden.blow == AxeBlow::Kick) {
+        return 0.0f;
+    }
+    return (enemy.warden.blow == AxeBlow::Sweep ? arch.sweepWindup : arch.windupDuration) *
+           (enemy.warden.enraged ? arch.enrageWindup : 1.0f);
+}
+
+float recoverSeconds(const Enemy& enemy, const EnemyArchetype& arch) {
+    const float rest = axeTiming(enemy.warden.blow).recover;
+    return enemy.warden.enraged && enemy.warden.blow != AxeBlow::Kick ? rest * arch.enrageRest : rest;
 }
 
 bool axeInReach(const Enemy& enemy, const EnemyArchetype& arch, nu::Vec3 target) {
     const nu::Vec3 to{target.x - enemy.position.x, 0.0f, target.z - enemy.position.z};
     const float ahead = glm::dot(to, enemy.lungeDir);
+    if (enemy.warden.blow == AxeBlow::Kick) {
+        const float dist = glm::length(to);
+        return dist <= arch.kickReach && ahead >= 0.5f * dist;
+    }
     if (ahead < 0.0f) {
         return false;
     }
@@ -56,13 +78,62 @@ bool axeInReach(const Enemy& enemy, const EnemyArchetype& arch, nu::Vec3 target)
     return glm::length(to - enemy.lungeDir * std::min(ahead, arch.slamReach)) <= arch.slamRadius;
 }
 
+float secondsToContact(const Enemy& enemy) {
+    const AxeTiming timing = axeTiming(enemy.warden.blow);
+    if (enemy.windingUp) {
+        return enemy.windupTimer + timing.contact;
+    }
+    if (enemy.ai == EnemyAiState::Lunge) {
+        const float left = enemy.lungeTimer - (timing.swing - timing.contact);
+        return left > 0.0f ? left : -1.0f;
+    }
+    return -1.0f;
+}
+
+bool mayStrike(const Enemy& enemy, AxeBlow blow, const Enemy& brother, const EnemyArchetype& arch) {
+    const float his = secondsToContact(brother);
+    Enemy mine;
+    mine.type = enemy.type;
+    mine.warden.blow = blow;
+    mine.warden.enraged = enemy.warden.enraged;
+    return his < 0.0f || std::abs(windupSeconds(mine, arch) + axeTiming(blow).contact - his) >= arch.strikeGap;
+}
+
+nu::Vec3 flankSpot(nu::Vec3 self, nu::Vec3 brother, nu::Vec3 target, float ring) {
+    constexpr float kFarEnough = 0.5f; // radians short of right behind him: there he can stay
+    constexpr float kStep = 0.8f;      // no farther round at once, or the way would lead through him
+    const float at = std::atan2(self.x - target.x, self.z - target.z);
+    const float far = std::atan2(target.x - brother.x, target.z - brother.z);
+    const float off = std::remainder(far - at, 6.2831853f);
+    const float to = std::abs(off) <= kFarEnough ? at : at + std::clamp(off, -kStep, kStep);
+    return {target.x + ring * std::sin(to), target.y, target.z + ring * std::cos(to)};
+}
+
+bool lanternDraws(nu::Vec3 shot, nu::Vec3 direction, nu::Vec3 glass, nu::Vec3 front, float reach) {
+    constexpr float kWide = 2.6f; // it would pass this close by
+    const nu::Vec3 to = glass - shot;
+    const float ahead = glm::dot(to, direction);
+    return ahead > 0.0f && glm::dot(to, to) <= reach * reach && glm::dot(to, front) < 0.0f &&
+           glm::length(to - direction * ahead) <= kWide;
+}
+
+void dropLantern(WardenState& warden) {
+    warden.lantern = LanternMove::Down;
+    warden.lanternTime = 0.0f;
+    warden.spill = false;
+}
+
 void enrageSurvivor(Enemy& e) {
+    dropLantern(e.warden);
+    e.warden.kickCooldown = e.warden.lanternCooldown = 0.0f;
+    e.warden.pressing = true;
     e.warden.enraged = true;
     e.warden.roarLeft = kWardenRoar;
     e.warden.sweepNext = true;
     e.windingUp = false;
     e.windupTimer = e.windupFlashTimer = e.staggerTimer = 0.0f;
     e.pace = e.yawRate = e.attackCooldown = 0.0f;
+    e.lungeTimer = e.recoverTimer = 0.0f;
     e.ai = EnemyAiState::Chase;
 }
 

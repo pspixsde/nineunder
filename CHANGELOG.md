@@ -42,7 +42,15 @@ changes by theme. They have no separate builds or release dates.
 - **The Wardens' den.** A ruined guard post in a black bluff on the east side of Arena I, chained shut and too dark to see
   into. Nobody can enter it.
 - **The Unbound Wardens** break through the chains after the final wave. Each twin has his own health bar.
-  Dodge the chop, get behind the sweep and watch for a backhand once one falls. Defeat both to open the gate.
+  Defeat both to open the gate.
+- **The Wardens fight as a pair.** One presses while the other works round behind; after each blow they change places.
+  The **sweep** is quick and he throws himself after it. The **chop** is slow and the hardest hit in the arena. Stand at his belt and he
+  **kicks** you away: little damage, but you can do nothing until you land.
+- **The lantern.** From afar he raises it and walks at you, and your fire bends into the glass. Then he spills it: flames fly apart and
+  come at you from all sides. Q or a stagger makes him drop it; shots from behind get past it.
+- **The last Warden drinks his brother's fire.** He heals to at least half, burns, moves and strikes faster, follows every sweep with a
+  backhand, and his lantern fills by itself.
+- The Wardens' armour is closed from every angle, their mail is torn and uneven, their mouths look alive, and their axes are longer.
 - **The HUD tells you when you can power up.** When a skill can be bought, violet soul fire catches on the level
   medallion and the skill tree key lights up under it. New Nox flies from Scoriath to the counter. The call opens on a
   level-up and again when the fight goes quiet, and stays small in between.

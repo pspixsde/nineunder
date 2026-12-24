@@ -20,6 +20,7 @@ from scipy.sparse.csgraph import connected_components
 from scipy.spatial import cKDTree
 
 import clips
+import face
 import gear
 import mesh as m
 import rig
@@ -145,46 +146,71 @@ def sharp_edges(P, I, deg=33, gap=.0018):
     return np.concatenate(out)
 
 
-def mail_tile(size=512, across=8, down=10):
-    """One repeat of the mail: rings through rings, each row leaning the other way."""
-    y, x = (np.mgrid[0:size, 0:size] + .5) / size
+def mail_tile(size=1536, across=24, down=30):
+    """One repeat of the mail: rings through rings, each row leaning the other way. It was made by many hands and
+    mended by none: no two rings are alike, the rows wander, and here and there one is bent, split or gone."""
     top = np.full((size, size), -1.0)
     who = np.zeros((size, size), int)
-    dx, dy = 1 / across, 1 / down
-    R, r = .60 * dx, .155 * dx
+    dx, dy = size / across, size / down
     rng = np.random.default_rng(8)
-    for j in range(-1, down + 1):
-        for i in range(-1, across + 1):
-            jj, ii = j % down, i % across
-            cx, cy = (i + (.5 if jj % 2 else 0) + .25) * dx, (j + .5) * dy
-            sx, sy = 1.0, .80
-            u, v = (x - cx) / sx, (y - cy) / sy
-            for wrap in (0,):
-                d = np.hypot(u, v)
-                lean = (.62 if jj % 2 else -.62) * u + .30 * v                # out of the plane: over one neighbour, under the next
-                h = np.sqrt(np.maximum(r * r - (d - R) ** 2, 0))
-                z = np.where(h > 0, lean + h, -1)
-                k = z > top
-                top[k] = z[k]
-                who[k] = jj * across + ii + 1
+    n = across * down
+    J = rng.normal(0, 1, (n, 8))
+    fate = rng.uniform(0, 1, n)
+    for j in range(down):
+        for i in range(across):
+            k = j * across + i
+            if fate[k] < .014:                                           # gone
+                continue
+            bent = fate[k] > .93
+            cx, cy = (i + (.5 if j % 2 else 0) + .25) * dx, (j + .5) * dy
+            # the rows sag and crowd together; whole waves of them, so that the tile still closes
+            u0, v0 = cx / size * 2 * np.pi, cy / size * 2 * np.pi
+            cx += dx * (.26 * np.sin(2 * v0 + 1.1) + .16 * np.sin(u0 + 3 * v0) + .085 * J[k, 0] * (2 if bent else 1))
+            cy += dy * (.30 * np.sin(2 * u0 + .4) + .18 * np.sin(3 * u0 - v0 + 2) + .085 * J[k, 1] * (2 if bent else 1))
+            R = .60 * dx * (1 + .055 * J[k, 2])
+            r = .150 * dx * np.clip(1 + .12 * J[k, 3], .7, 1.35)
+            squash = np.clip(.82 + .055 * J[k, 4] * (2.2 if bent else 1), .55, 1.05)
+            turn = .16 * J[k, 5] * (2.5 if bent else 1)
+            lean = (.62 if j % 2 else -.62) + .11 * J[k, 6]              # out of the plane: over one neighbour, under the next
+            m_ = int(np.ceil(R + r + 3))
+            ix, iy = np.meshgrid(np.arange(-m_, m_ + 1) + int(cx), np.arange(-m_, m_ + 1) + int(cy))
+            x, y = (ix + .5 - cx), (iy + .5 - cy)
+            c_, s_ = np.cos(turn), np.sin(turn)
+            u, v = x * c_ + y * s_, (-x * s_ + y * c_) / squash
+            d = np.hypot(u, v)
+            h = np.sqrt(np.maximum(r * r - (d - R) ** 2, 0))
+            if .895 < fate[k] <= .93:                                    # split at the rivet
+                h = np.where(np.abs(np.angle(np.exp(1j * (np.arctan2(v, u) - 6.28 * fate[k] * 40)))) < .34, 0, h)
+            z = np.where(h > 0, lean * u + (.30 + .06 * J[k, 7]) * v + h, -size) / size
+            ix, iy = ix % size, iy % size
+            q = (z > top[iy, ix]) & (h > 0)
+            top[iy[q], ix[q]] = z[q]
+            who[iy[q], ix[q]] = k + 1
     solid = top > -.9
-    H = np.where(solid, top, -.14)
+    H = np.where(solid, top, -.047)
     g = [(np.roll(H, -1, a) - np.roll(H, 1, a)) * size / 2 for a in (1, 0)]
     N = np.stack([-g[0], -g[1], np.ones_like(H)], -1)
     N[..., :2] = np.clip(N[..., :2], -2.2, 2.2)
     N /= np.linalg.norm(N, axis=-1, keepdims=True)
-    ao = np.clip((H - ndimage.gaussian_filter(H, size / 40, mode="wrap")) * 9 + .62, .08, 1) * np.where(solid, 1, .25)
-    tone = rng.uniform(.70, 1.15, across * down + 1)[who]
-    rust = ndimage.gaussian_filter(rng.uniform(0, 1, (size, size)), size / 26, mode="wrap")
-    rust = np.clip((rust - rust.mean()) / rust.std() * .30 + .42, 0, 1)[..., None]
-    c = (1 - rust) * np.array([.300, .285, .265]) + rust * np.array([.265, .165, .100])
-    shine = np.clip((H - H[solid].min()) / np.ptp(H[solid]), 0, 1)
-    c = c * tone[..., None] * (.55 + .75 * shine[..., None])
+    ao = np.clip((H - ndimage.gaussian_filter(H, size / across / 5, mode="wrap")) * 27 + .62, .08, 1) * np.where(solid, 1, .25)
+    tone = np.r_[1.0, np.clip(rng.normal(.94, .17, n), .5, 1.4)][who]
+
+    def blotch(scale, seed):
+        q = ndimage.gaussian_filter(np.random.default_rng(seed).uniform(0, 1, (size, size)), scale, mode="wrap")
+        return (q - q.mean()) / q.std()
+    ringrust = np.r_[0, rng.normal(0, .20, n)][who]                      # some took the wet worse than the ones beside them
+    rust = np.clip(.40 + .24 * blotch(size / 16, 1) + .13 * blotch(size / 60, 2) + ringrust, 0, 1)[..., None]
+    grime = np.clip(.5 + .42 * blotch(size / 22, 3), 0, 1)[..., None]
+    fresh = np.r_[0, (rng.uniform(0, 1, n) > .955) * 1.0][who][..., None]                # a ring somebody did mend
+    c = (1 - rust) * np.array([.300, .285, .265]) + rust * np.array([.265, .160, .095])
+    c = c * (1 - fresh) + np.array([.42, .40, .37]) * fresh
+    shine = np.clip((H - np.percentile(H[solid], 1)) / (np.percentile(H[solid], 99.5) - np.percentile(H[solid], 1)), 0, 1)
+    c = c * tone[..., None] * (.50 + .80 * shine[..., None]) * (1 - .42 * grime)
     c = np.where(solid[..., None], c, np.array([.030, .026, .024]))
-    save = lambda n, a: Image.fromarray((np.clip(a, 0, 1) * 255 + .5).astype("u1")).save(OUT / f"mail_{n}.jpg", quality=93, subsampling=0)  # noqa: E731
+    save = lambda n, a: Image.fromarray((np.clip(a, 0, 1) * 255 + .5).astype("u1")).save(OUT / f"mail_{n}.jpg", quality=90, subsampling=0)  # noqa: E731
     save("albedo", c)
     save("normal", N * .5 + .5)
-    save("orm", np.stack([ao, np.where(solid, .42 + .3 * rust[..., 0], .9), np.where(solid, .75 - .35 * rust[..., 0], 0)], -1))
+    save("orm", np.stack([ao * (1 - .25 * grime[..., 0]), np.where(solid, np.clip(.40 + .32 * rust[..., 0] + .12 * grime[..., 0], 0, 1), .9), np.where(solid, .78 - .42 * rust[..., 0] - .15 * grime[..., 0], 0)], -1))
 
 
 def unwrap(P, I, kind, rep, sky, sheet):
@@ -493,10 +519,9 @@ def paint(pts, n, open_, mat, P, I, kind):
     vein = np.clip(1 - np.abs(cloud(p, 34, 99, 2) - .5) * 26, 0, 1)
     c = mix(c, np.array([.30, .15, .19]), vein * .30)
     ax = np.abs(p[:, 0])
-    ring = np.abs((np.abs(p[:, 0] / .0600) ** 2.4 + np.abs((p[:, 1] - 2.622) / .0275) ** 2.4) ** (1 / 2.4) - 1)
-    lip = np.exp(-(ring / .30) ** 2) * step(.20, .235, p[:, 2])
+    lip = np.exp(-((face.gape(p) + .0045) / .0070) ** 2) * step(.20, .235, p[:, 2])
     c = mix(c, np.array([.37, .185, .180]), lip * .38)
-    inside = step(.271, .262, p[:, 2]) * (np.abs(p[:, 1] - 2.622) < .034) * (ax < .058)
+    inside = step(.271, .262, p[:, 2]) * (face.gape(p) > -.006) * (ax < .062)
     c = mix(c, np.array([.22, .035, .04]), inside * .85)
     under = step(2.722, 2.745, p[:, 1])                                                                    # behind the mask: black
     c = mix(c, np.array([.030, .016, .015]), under * .94)

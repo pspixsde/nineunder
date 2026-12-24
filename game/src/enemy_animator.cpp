@@ -25,6 +25,15 @@ nu::Mat4 placement(const nu::Vec3& feet, float yaw, EnemyType type, float scale 
 
 /// Seconds in which one clip melts into another; 0 cuts. (Loops blend among themselves: AnimationPlayer.)
 float blendSeconds(std::string_view from, std::string_view to) {
+    if (to == "kick") {
+        return 0.06f;
+    }
+    if (to == "roar") {
+        return 0.28f;
+    }
+    if (to == "guard_raise") {
+        return 0.18f;
+    }
     if (to == "chop" || to == "sweep" || to == "backhand" || to.ends_with("_recover")) {
         return 0.0f; // the axe clips share their boundary poses
     }
@@ -90,6 +99,10 @@ void tint(std::span<nu::DrawItem> draws, const Enemy& e, const Tuning& tuning, f
         }
     } else if (brute) {
         rim = {0.80f, 0.62f, 0.50f, 0.18f}; // pale already
+        if (e.alive && e.warden.enraged && e.warden.roarLeft <= kWardenRoar - kRoarBurst) {
+            rim = {1.0f, 0.22f, 0.04f, 0.45f + 0.12f * std::sin(time * 5.0f)}; // he burns, and his eyes with him
+            scale = 3.0f;
+        }
     }
     if (e.alive && e.windingUp) {
         if (hound) {
@@ -193,6 +206,15 @@ void EnemyAnimator::load(nu::Renderer& renderer, const EnemyArchetypes& types) {
         nu::computeSkinPalette(skeleton, pose, globals, c.idle);
         if (!twin && hasFinisher(static_cast<EnemyType>(i))) {
             c.anchor = skeleton.find(finisherMove(static_cast<EnemyType>(i)).anchorJoint);
+        }
+
+        if (i == static_cast<size_t>(EnemyType::Warden)) {
+            wardenLantern_ = skeleton.find("lantern");
+            for (const char* n : {"head", "chest", "spine", "pelvis", "pauldron_l", "pauldron_r", "forearm_l", "forearm_r", "thigh_l", "thigh_r", "shin_l", "shin_r"}) {
+                if (const int joint = skeleton.find(n); joint >= 0) {
+                    wardenBody_.push_back(joint);
+                }
+            }
         }
 
         // The last wind-up key and the first recoil key are identical. Cache that exact
@@ -329,7 +351,11 @@ void EnemyAnimator::update(float dt, std::span<const Enemy> enemies, const Tunin
                 bendInto(state.pose, state, e, c.spine, c.neck);
             }
         }
-        const bool committed = e.type == EnemyType::Warden && (e.ai != EnemyAiState::Chase || e.warden.roarLeft > 0.0f);
+        const bool committed = e.type == EnemyType::Warden &&
+                               (e.ai != EnemyAiState::Chase || e.warden.roarLeft > 0.0f || e.warden.lantern != LanternMove::Down);
+        if (e.type == EnemyType::Warden && e.alive && !committed && !e.windingUp && e.staggerTimer <= 0.0f) {
+            bendInto(state.pose, state, e, {}, c.neck); // working his way round him, he does not take his eyes off him
+        }
         if (!committed && e.alive && e.hitFlashTimer > 0.0f && e.staggerTimer <= 0.0f && e.spitTimer <= 0.0f && !e.windingUp) {
             if (const auto* hit = c.model->findAnimation("hit")) {
                 const float t = std::clamp(1.0f - e.hitFlashTimer / std::max(feel.hitFlash, 0.001f), 0.0f, 1.0f);
@@ -383,6 +409,28 @@ nu::Vec3 EnemyAnimator::core(size_t index) const {
     return nu::Vec3{state.root * state.palette[static_cast<size_t>(state.anchor)] * nu::Vec4{state.move->core, 1.0f}};
 }
 
+std::optional<nu::Vec3> EnemyAnimator::lantern(size_t index) const {
+    constexpr nu::Vec4 kGlass{0.0f, -0.323f, 0.0f, 1.0f}; // under the ring it hangs by
+    if (wardenLantern_ < 0 || index >= poses_.size() || static_cast<size_t>(wardenLantern_) >= poses_[index].globals.size()) {
+        return std::nullopt;
+    }
+    const EnemyPoseState& state = poses_[index];
+    return nu::Vec3{state.root * state.globals[static_cast<size_t>(wardenLantern_)] * kGlass};
+}
+
+std::vector<nu::Vec3> EnemyAnimator::embers(size_t index) const {
+    std::vector<nu::Vec3> out;
+    if (index < poses_.size()) {
+        const EnemyPoseState& state = poses_[index];
+        for (const int joint : wardenBody_) {
+            if (static_cast<size_t>(joint) < state.globals.size()) {
+                out.push_back(nu::Vec3{state.root * state.globals[static_cast<size_t>(joint)][3]});
+            }
+        }
+    }
+    return out;
+}
+
 nu::Vec3 EnemyAnimator::mouth(size_t index) const {
     if (index >= poses_.size() || impJaw_ < 0 || static_cast<size_t>(impJaw_) >= poses_[index].palette.size()) {
         return index < poses_.size() ? nu::Vec3{poses_[index].root[3]} + nu::Vec3{0.0f, 1.25f, 0.0f} : nu::Vec3{0.0f};
@@ -434,6 +482,13 @@ bool EnemyAnimator::appendDraws(std::vector<nu::DrawItem>& draws, size_t index, 
     const size_t first = draws.size();
     c.model->appendDraws(draws, state.renderRoot, 0, state.renderPalette);
     tint(std::span{draws}.subspan(first), e, tuning, time_);
+    constexpr size_t kGlassDraw = 3; // chr_warden/export.py: the glass of the lantern is the last of his parts
+    if (e.type == EnemyType::Warden && draws.size() - first > kGlassDraw) {
+        // Hardly alight until it has drunk; then it tells how much is in it.
+        const float cold = e.alive ? 1.0f : std::clamp(1.0f - e.deathTime / 1.2f, 0.0f, 1.0f);
+        const float flicker = 1.0f + 0.12f * std::sin(time_ * 13.0f + static_cast<float>(index)) * std::sin(time_ * 7.3f);
+        draws[first + kGlassDraw].material.emissiveMapScale = (0.22f + 2.6f * e.warden.glow) * cold * flicker;
+    }
     return true;
 }
 

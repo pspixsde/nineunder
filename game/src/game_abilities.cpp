@@ -773,6 +773,11 @@ void GameApp::updateCombat(float dt) {
                 nearest = &e;
             }
         }
+        if (devAutoAim_ > 2) {
+            for (const Enemy& e : enemies_) {
+                nearest = e.alive && e.warden.lantern == LanternMove::Guard ? &e : nearest;
+            }
+        }
         if (nearest != nullptr) {
             const nu::Vec3 to = nearest->position - camera().position();
             const float off = std::remainder(glm::degrees(std::atan2(to.z, to.x)) - camera().yaw, 360.0f);

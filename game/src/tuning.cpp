@@ -186,15 +186,18 @@ std::vector<TuningField> tuningFields(Tuning& t) {
             add(k + "ringRadius", e.ringRadius);
             add(k + "strikeGap", e.strikeGap);
             add(k + "guardRange", e.guardRange);
+            add(k + "guardFar", e.guardFar);
             add(k + "guardChance", e.guardChance);
             add(k + "guardSpeed", e.guardSpeed);
             add(k + "guardSeconds", e.guardSeconds);
+            add(k + "guardAlone", e.guardAlone);
             add(k + "guardInterval", e.guardInterval);
             add(k + "lanternReach", e.lanternReach);
             addInt(k + "lanternCharges", e.lanternCharges);
             add(k + "flameDamage", e.flameDamage);
             add(k + "flameSpeed", e.flameSpeed);
             add(k + "flameTurn", e.flameTurn);
+            add(k + "flameHunt", e.flameHunt);
             add(k + "enrageSpeed", e.enrageSpeed);
             add(k + "enrageWindup", e.enrageWindup);
             add(k + "enrageRest", e.enrageRest);

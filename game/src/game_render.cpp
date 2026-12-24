@@ -760,7 +760,7 @@ void GameApp::onRender(float alpha) {
                 continue;
             }
             if (proj.flame) {
-                abilityFx_.appendShot(sprites, at, dir, 2.1f, proj.wake, scene.time, scene.draws);
+                abilityFx_.appendShot(sprites, at, dir, 1.15f, proj.wake, scene.time, scene.draws);
                 scene.pointLights.push_back({at, 8.0f, {1.0f, 0.24f, 0.05f}, 7.0f});
             } else if (ours) {
                 abilityFx_.appendShot(sprites, at, dir, shotPower(proj), proj.wake, scene.time, scene.draws);

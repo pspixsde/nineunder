@@ -255,7 +255,7 @@ of him; after every blow they change places, and their blows never land within `
 - **Kick:** no wind-up at all for whoever stands at his belt. Little damage, but it throws him
   metres away, and he can do nothing while he slides. The barrier stops it.
 - **Lantern:** empty at the start. Raised, it draws in shots from the front, one flame for each (two for
-  Pyroclasm's). With three or more in it he raises it again and they come back from all round him.
+  Pyroclasm's). With two or more in it he raises it again and they come back from all round him.
   Q or a stagger makes him drop it; from behind or the side it catches nothing.
 - **The survivor** drinks his brother's fire: HP back up to `enrageHeal`, a full lantern that refills by
   itself, faster on his feet and with his axe, and a backhand after every sweep.
@@ -291,16 +291,19 @@ Swings follow the [authored clips](docs/CHARACTERS.md#unbound-warden-chr_warden-
 | Kick throw (m) | `enemies.warden.kickShove` | 6.5 | | |
 | Kick stun (s) | `enemies.warden.kickStun` | 0.65 | | |
 | Between kicks (s) | `enemies.warden.kickInterval` | 4 | | The other twin waits 40 % of it too |
-| Lantern from (m) | `enemies.warden.guardRange` | 9 | | Farther off than this he raises it to drink |
+| Lantern from (m) | `enemies.warden.guardRange` | 8 | | Farther off than this he raises it to drink... |
+| Lantern up to (m) | `enemies.warden.guardFar` | 14 | | ...but from beyond this he runs at him first |
 | Lantern closer in (chance/s) | `enemies.warden.guardChance` | 0.08 | | |
 | Walk behind it (m/s) | `enemies.warden.guardSpeed` | 1.4 | | His `guard_walk` clip is made for this speed |
-| Lantern up, at most (s) | `enemies.warden.guardSeconds` | 4.5 | | |
+| Lantern up, at most (s) | `enemies.warden.guardSeconds` | 5 | | |
+| His brother keeps off for (s) | `enemies.warden.guardAlone` | 2.8 | | He goes round behind him meanwhile, out of the line of fire |
 | Between lanterns (s) | `enemies.warden.guardInterval` | 8 | | 2 s if there is something in it to spill |
 | Pull on shots (m) | `enemies.warden.lanternReach` | 7 | | |
 | Flames it holds | `enemies.warden.lanternCharges` | 9 | | |
 | Flame damage | `enemies.warden.flameDamage` | 30 | | All nine: 270 |
 | Flame speed (m/s) | `enemies.warden.flameSpeed` | 15.5 | | |
-| Flame turn rate (degrees/s) | `enemies.warden.flameTurn` | 155 | | A dash across its path shakes it off |
+| Flame turn rate (degrees/s) | `enemies.warden.flameTurn` | 155 | | |
+| Flame hunts him for (s) | `enemies.warden.flameHunt` | 0.75 | | Then it flies on straight: dash once they turn on him |
 | Survivor: chase multiplier | `enemies.warden.enrageSpeed` | 1.4 | | |
 | Survivor: wind-up share | `enemies.warden.enrageWindup` | 0.78 | | |
 | Survivor: recovery and rest share | `enemies.warden.enrageRest` | 0.55 | | |

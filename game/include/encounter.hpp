@@ -26,7 +26,7 @@ inline constexpr float kGuardLower = 0.50f;
 inline constexpr float kRelease = 2.05f;
 inline constexpr float kReleaseOut = 0.62f;  ///< The first flame leaves the lantern...
 inline constexpr float kReleaseSpan = 0.80f; ///< ...and the last one, so much later.
-inline constexpr int kFewestFlames = 3;      ///< With less in it he does not open the lantern.
+inline constexpr int kFewestFlames = 2;      ///< With less in it he does not open the lantern.
 
 struct AxeTiming {
     float swing;

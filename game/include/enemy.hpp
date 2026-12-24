@@ -98,16 +98,19 @@ struct EnemyArchetype {
     float ringRadius = 5.4f;  ///< Where the one that is not pressing him circles.
     float strikeGap = 0.45f;  ///< Seconds between the blows of the two.
     // His lantern.
-    float guardRange = 9.0f;  ///< Farther off than this he raises it.
+    float guardRange = 8.0f;  ///< Farther off than this he raises it...
+    float guardFar = 14.0f;   ///< ...but from beyond this he comes at a run first.
     float guardChance = 0.08f; ///< Per second, that he does so closer in.
     float guardSpeed = 1.4f;
-    float guardSeconds = 4.5f;
+    float guardSeconds = 5.0f;
+    float guardAlone = 2.8f;  ///< So long his brother keeps off, out of the line of fire.
     float guardInterval = 8.0f;
     float lanternReach = 7.0f; ///< Shots at him bend towards it from here on.
     int lanternCharges = 9;
     float flameDamage = 30.0f;
     float flameSpeed = 15.5f;
     float flameTurn = 155.0f; ///< Degrees per second a flame can bend after him.
+    float flameHunt = 0.75f;  ///< Seconds it goes after him; then it flies on straight.
     // The survivor.
     float enrageSpeed = 1.4f;
     float enrageWindup = 0.78f; ///< Of his wind-ups...

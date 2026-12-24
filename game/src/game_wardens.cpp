@@ -25,7 +25,6 @@ constexpr float kBladeGap = 2.6f;       ///< A lunge ends this far from him.
 constexpr float kHesitate = 1.2f;       ///< Seconds he goes after a chop that he cannot reach.
 constexpr float kCircleSpeed = 2.3f;    ///< Round him, once he is on the ring.
 constexpr float kGuardClose = 4.2f;     ///< He lowers the lantern when he comes this close.
-constexpr float kGuardFar = 22.0f;      ///< From farther off he comes at a run first.
 constexpr float kChargedWait = 2.0f;    ///< From the last shot he caught to the first he sends back.
 constexpr float kSwallow = 0.45f;       ///< Metres from the glass.
 constexpr float kDrawnSpeed = 15.0f;    ///< Of a shot the lantern has hold of.
@@ -316,16 +315,12 @@ void GameApp::updateWardenAi(Enemy& enemy, float dt) {
     const bool spill = w.charge >= kFewestFlames;
     const bool wants = spill ? dist > kGuardClose
                              : dist > arch.guardRange || (dist > kGuardClose + 1.0f && std::uniform_real_distribution<float>(0.0f, 1.0f)(rng_) < arch.guardChance * dt);
-    if (wants && dist < kGuardFar && w.lanternCooldown <= 0.0f && glm::dot(heading(enemy.yaw), toPlayer) > kFacing &&
+    if (wants && dist < arch.guardFar && w.lanternCooldown <= 0.0f && glm::dot(heading(enemy.yaw), toPlayer) > kFacing &&
         !(brother && (brother->warden.lantern != LanternMove::Down || brother->warden.roarLeft > 0.0f)) &&
         !stoneBeforeMouth(enemy.position, player)) {
         w.lantern = LanternMove::Raise;
         w.lanternTime = 0.0f;
         w.spill = spill;
-        if (brother) {
-            w.pressing = false;
-            brother->warden.pressing = true;
-        }
         if (aiDebug_) {
             NU_GAME_INFO("Warden raises his lantern to {} at {:.1f} m ({} flames)", spill ? "spill it" : "drink", dist, w.charge);
         }
@@ -333,8 +328,15 @@ void GameApp::updateWardenAi(Enemy& enemy, float dt) {
         return;
     }
 
-    if (!brother) {
-        w.pressing = true;
+    // While his brother drinks he leaves him the shots; then the fight up close is his.
+    const LanternMove his = brother ? brother->warden.lantern : LanternMove::Down;
+    const bool keepsOff = brother && !brother->warden.spill &&
+                          (his == LanternMove::Raise || (his == LanternMove::Guard && brother->warden.lanternTime < arch.guardAlone));
+    if (!brother || his != LanternMove::Down) {
+        w.pressing = !keepsOff;
+        if (brother) {
+            brother->warden.pressing = false;
+        }
     } else if (w.pressing == brother->warden.pressing) {
         w.pressing = dist <= flatDistance(brother->position, player);
         brother->warden.pressing = !w.pressing;
@@ -382,7 +384,7 @@ void GameApp::updateWardenAi(Enemy& enemy, float dt) {
     }
 
     // Within reach, on his level, facing him, nothing in the way, and not on top of his brother's blow.
-    if (enemy.attackCooldown > 0.0f || dist > arch.sweepRange || !level ||
+    if (keepsOff || enemy.attackCooldown > 0.0f || dist > arch.sweepRange || !level ||
         glm::dot(heading(enemy.yaw), toPlayer) < kFacing) {
         return;
     }
@@ -516,7 +518,7 @@ void GameApp::steerFlame(Projectile& flame, float dt) {
         dir = bendToward(dir, want, glm::radians(found ? arch.flameTurn : 3.0f * arch.flameTurn) * dt);
         const float hang = std::clamp(age / 0.45f, 0.0f, 1.0f);
         speed += (arch.flameSpeed * glm::mix(0.35f, 1.0f, hang) - speed) * std::min(1.0f, 9.0f * dt);
-        flame.spent = age > 0.5f && gap < 4.0f && glm::dot(dir, to) < 0.0f;
+        flame.spent = age > arch.flameHunt || (age > 0.5f && gap < 4.0f && glm::dot(dir, to) < 0.0f);
     }
     flame.velocity = dir * speed;
 }

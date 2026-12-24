@@ -361,8 +361,10 @@ void GameApp::updateProjectiles(float dt) {
                 hitPlayer(proj.damage, from + dir * *t, proj.source);
                 if (proj.flame) {
                     const nu::Vec3 at = from + dir * *t;
-                    abilityFx_.extendWake(proj.wake, at);
                     sounds_.playAt(Sfx::FireballHit, at);
+                    if (aiDebug_) {
+                        NU_GAME_INFO("A flame hits him (player HP {})", run_.hp);
+                    }
                     if (!proj.onBarrier) {
                         abilityFx_.burst(at, -dir, 1.2f, true, terrain_.surfaceHeight(at));
                     }
@@ -392,7 +394,9 @@ void GameApp::updateProjectiles(float dt) {
             proj.lifetime = 0.0f;
         } else if (proj.position.y < water - 6.0f) {
             proj.lifetime = 0.0f; // fell out of the world without hitting anything
-        } else if (proj.owner == ProjectileOwner::Player || proj.flame) {
+        } else if (proj.flame) {
+            abilityFx_.shedFire(proj.position, proj.velocity, dt);
+        } else if (proj.owner == ProjectileOwner::Player) {
             abilityFx_.extendWake(proj.wake, proj.position + proj.muzzle);
         } else if (!proj.onBarrier) {
             sludge_.shed(proj.position - dir * std::min(proj.travelled, 1.1f), proj.velocity, dt);

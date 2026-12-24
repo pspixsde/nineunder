@@ -40,6 +40,9 @@ changes by theme. They have no separate builds or release dates.
 
 - Brutes are 20% larger and both Wardens are a third larger. Their hit volumes grow with them. The twins have a wider den and more room in the entrance shot.
 
+- **The Scavenger Brute has been remade up close.** His hood is a sagging sack, ripped over the mouth and stitched shut badly, with
+  hardly a tooth showing. He has real hands and feet with nails, torn cloth that hangs, bandages, and skin that changes at every seam.
+  Shoulders and hips no longer pinch or stretch when he swings the coffin.
 - **Imps look like the dead they are.** Their skin is paler and greyer, still warm enough to stand out from the paving.
 - **Imps no longer square up.** Their arms hang and drag as they walk and run. Before a spit the belly cramps: both
   hands clutch it, the Imp rears back, then folds over and retches.

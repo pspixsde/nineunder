@@ -188,7 +188,7 @@ def toes(q, s):
 def nail(root, way, up, w, L, seed, thick=.0011):
     """A curved plate, broken off at its end: old, ridged, too long."""
     rng = np.random.default_rng(seed)
-    n, m = 9, 8
+    n, m = 7, 6
     u, v = np.meshgrid(np.linspace(-1, 1, n), np.linspace(0, 1, m), indexing="ij")
     side = np.cross(up, way)
     edge = 1 + .10 * np.interp(np.linspace(-1, 1, n), np.linspace(-1, 1, 6), rng.uniform(-1, 1, 6))[:, None] * step(.5, 1, v) - .10 * u ** 2 * step(.6, 1, v)

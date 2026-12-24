@@ -19,10 +19,10 @@ import hood
 import rig
 import shapes as S
 
-LOW, HEAD = 46000, 13000                    # triangles of the skin (cloth will hide a third of it) and of the hood
+LOW, HEAD = 43000, 14500                    # triangles of the skin (cloth will hide a third of it) and of the hood
 SPREAD = .9                                 # how softly one joint hands the skin over to the next: less is softer
 REACH = .050                                # and how far at most it reaches from there, however thick he is
-KINDS = ["skin", "hood", "cloth", "leather", "iron", "rope", "bone", "wood", "dark", "feather", "wire", "eye", "flesh", "tooth", "horn", "nail"]
+KINDS = ["skin", "hood", "cloth", "leather", "iron", "rope", "bone", "wood", "dark", "feather", "wire", "eye", "flesh", "tooth", "horn", "nail", "thread", "linen"]
 
 
 def segment(P, a, b):
@@ -219,8 +219,8 @@ def main():
     u, inv = np.unique(bf, return_inverse=True)
     b, bf, bw = b[u], inv.reshape(-1, 3), bw[u]
     parts.append((b, bf, bw, "skin", b[:, 1] * rig.SCALE))
-    parts += hood.parts(HEAD)
-    parts += gear.dress(own, cut)
+    sack, worn, thread = hood.wear(own, HEAD)
+    parts += worn + gear.dress(own, cut, sack)
     rigid = np.eye(len(rig.NAMES), dtype="f4")
     for v, t, along, kind in coffin.build():
         parts.append((v / rig.SCALE + rig.SCULPT[rig.INDEX["coffin"]], t, np.tile(rigid[rig.INDEX["coffin"]], (len(v), 1)), kind, along))
@@ -240,7 +240,7 @@ def main():
         n += len(v)
     V, F = np.concatenate(V), np.concatenate(F)
     rig.OUT.mkdir(parents=True, exist_ok=True)
-    np.savez(rig.OUT / "body.npz", P=V, I=F, J=np.concatenate(J), W=np.concatenate(Wn), kind=np.concatenate(K), along=np.concatenate(A), part=np.concatenate(G),
+    np.savez(rig.OUT / "body.npz", P=V, I=F, J=np.concatenate(J), W=np.concatenate(Wn), kind=np.concatenate(K), along=np.concatenate(A), part=np.concatenate(G), thread=thread,
              box=np.concatenate([np.full(len(q[1]), k >= len(parts) - len(coffin.build())) for k, q in enumerate(parts)]))
     print("body", len(V), "points", len(F), "triangles", count, "tall", round(float(np.ptp(V[np.unique(F[np.concatenate(K) <= 1])], 0)[1] * rig.SCALE), 2))
 

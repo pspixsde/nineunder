@@ -380,7 +380,7 @@ def floor(ch, n, sink=.02):
     main = J[np.arange(len(P)), W.argmax(1)]
     of = lambda *names: np.isin(main, [i for i, m in enumerate(rig.NAMES) if m.startswith(names)])  # noqa: E731
     ends = lambda s, *names: np.isin(main, [i for i, m in enumerate(rig.NAMES) if m.endswith("_" + s) and m.startswith(names)])  # noqa: E731
-    parts = {"py": of("pelvis", "spine", "neck", "Head", "clavicle", "upperarm", "thigh")}
+    parts = {"py": of("pelvis", "spine", "neck", "Head", "clavicle", "shoulder", "upperarm", "hip", "thigh")}
     for s in "lrt":
         parts[f"hh_{s}"] = ends(s, "lowerarm", "hand", "thumb", *rig.FINGERS)
     for s in "lr":

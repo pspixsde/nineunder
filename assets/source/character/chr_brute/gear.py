@@ -1,8 +1,8 @@
-"""What he wears, stitched on to the naked sculpt: collar, apron, skirt, belt, bracer, wrappings, the bones and
+"""What he wears below the hood: apron, skirt, belt, bracer, bandages, his nails, the bones and
 hooks he has gathered, and the staples that hold him together. Sculpt units, except inside shapes.py.
 
 Cloth that lies on him is an offset of his own skin, smoothed so that it spans the hollows, and torn along its edges;
-cloth that hangs is a sheet on the skirt joints; hard things are rigid and ride on the skin under them.
+cloth that hangs fell in cloth.py; hard things are rigid and ride on the skin under them.
 A part is (points, triangles, weights, kind, along)."""
 import numpy as np
 from scipy import ndimage
@@ -51,8 +51,8 @@ def headless(q):
 
 
 class Body:
-    def __init__(self, P, I, p, f, W):
-        self.P, self.p, self.f, self.W = P, p, f, W
+    def __init__(self, P, I, p, f, W, seams):
+        self.P, self.p, self.f, self.W, self.seams = P, p, f, W, seams
         self.N = normals(P, I)
         self.tree, self.low = cKDTree(P), cKDTree(p)
         self.lo = P.min(0) - 14 * H
@@ -163,15 +163,6 @@ def chest(own, q):
     return .5 - own.weigh(q)[:, [k for k, n in enumerate(rig.NAMES) if n.split("_")[0] in ("upperarm", "lowerarm", "hand", "thumb", *rig.FINGERS)]].sum(1)
 
 
-def collar(q):
-    x, y, z = q.T
-    a = np.arctan2(x, z + .01)
-    front = z > .02
-    low = np.where(front, .246, .252) + .010 * np.cos(2 * a)
-    e = 1 - (x / .176) ** 2 - (np.maximum(.350 - y, 0) / (.350 - low)) ** 2
-    return np.minimum(e * .06 + .013 * wave(a * 5.2, 3), .420 - y)
-
-
 def apron(q):
     x, y, z = q.T
     ax = np.abs(x + .006)
@@ -179,17 +170,7 @@ def apron(q):
     top = .206 - .020 * (1 - (ax / .08) ** 2) - .012 * step(-.01, .05, x) * step(.07, .03, x)
     bib = np.minimum(np.minimum(wide - ax, top - y) + .006 * wave(y * 46 + np.sign(x) * 3, 5) * (z > 0), np.where(z > .015, .05, (z - .0) * 1.0 + .3 * step(.055, .035, y)))
     band = .046 + .009 * wave(np.arctan2(x, z) * 5.5, 9) - y
-    # what is left of a strap across his back
-    d = np.array([-.13, -.105]) / np.hypot(.13, .105)
-    t = (x + .005) * d[0] + (y - .150) * d[1]
-    tail = np.where(z < 0, np.minimum(.015 * step(-.01, .05, t) + .005 * wave(t * 60, 12) - np.abs((x + .005) * d[1] - (y - .150) * d[0]), np.minimum(t, .17 - t)), -1)
-    return np.minimum(np.maximum(np.maximum(bib, band), tail), y + .035)
-
-
-def shin(q):
-    x, y, z = q.T
-    a = np.arctan2(np.abs(x) - .12, z + .07) * 3.1 + (x > 0) * 5
-    return np.minimum(-.302 + .012 * wave(a, 15) - y, y + .446 - .012 * wave(a, 17) - .10 * np.maximum(z + .02, 0))
+    return np.minimum(np.maximum(bib, band), y + .035)
 
 
 def round_limb(own, a, b, s, off, n=22, tilt=(0, 0), lap=1.0, start=0.0):
@@ -258,52 +239,76 @@ class Hips:
         return W
 
 
-def sheet(own, hips, a0, a1, long, off, seed, folds=.007, cols=40, rows=16, holes=0, top=.012, lap=.62):
-    """A hanging cloth between two angles; long(a): its lowest point. Two faces and an edge."""
-    s, t = np.meshgrid(np.linspace(0, 1, cols), np.linspace(0, 1, rows), indexing="ij")
-    whole = a1 - a0 > 6.2
-    a = a0 + (a1 - a0) * s
-    end = long(a[:, 0])[:, None]
-    y = top + (end - top) * t ** .92
-    fold = np.sin(a * 11 + 2.2 * wave(a * 2, seed)) + .5 * np.sin(a * 23 + seed)
-    r = off + folds * fold * step(0, .55, t) + .012 * t * t + .003 * wave(a * 8 + t * 4, seed + 1)
-    V = hips.point(a.ravel(), y.ravel(), r.ravel())
-    n = rows
-    F = []
-    rng = np.random.default_rng(seed)
-    gone = [(rng.uniform(.15, .85), rng.uniform(.55, .88), rng.uniform(.012, .03), rng.uniform(.03, .06)) for _ in range(holes)]
-    for i in range(cols - 1):
-        for j in range(rows - 1):
-            u, v = (i + .5) / (cols - 1), (j + .5) / (rows - 1)
-            if any(((u - p) / ru) ** 2 + ((v - q) / rv) ** 2 < 1 for p, q, ru, rv in gone):
-                continue
-            k = i * n + j
-            quad = [[k, k + 1, k + n], [k + 1, k + n + 1, k + n]] if (i + j) % 2 else [[k, k + 1, k + n + 1], [k, k + n + 1, k + n]]
-            F += quad
-    F = np.array(F)
-    if whole:
-        F = np.where(F >= (cols - 1) * n, F - (cols - 1) * n, F)
-    W = hips.weights(a.ravel(), y.ravel(), lap)
-    up = step(-.050, -.005, V[:, 1])[:, None]              # its hem at the belt bends with his belly
-    W = W * (1 - up) + own.weigh(V, own.arm < .1, 24) * up
-    N = normals(V, F)
-    if ((V - [0, 0, MID[2]]) * N * [1, 0, 1]).sum() < 0:
-        F, N = F[:, ::-1], -N
-    m, th = len(V), .0028
-    V2, F2 = np.concatenate([V, V - N * th]), np.concatenate([F, F[:, ::-1] + m])
-    W = np.concatenate([W, W])
-    e = np.concatenate([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]])
-    key = np.sort(e, 1) @ np.array([1 << 32, 1])
-    _, first, c = np.unique(key, return_index=True, return_counts=True)
-    e = e[first[c == 1]]
-    k = len(V2)
-    V2 = np.concatenate([V2, V2[e[:, 0]], V2[e[:, 1]], V2[e[:, 0] + m], V2[e[:, 1] + m]])
-    W = np.concatenate([W, W[e[:, 0]], W[e[:, 1]], W[e[:, 0]], W[e[:, 1]]])
-    q = np.arange(len(e))
-    p0, p1, p2, p3 = (k + q + j * len(e) for j in range(4))
-    F2 = np.concatenate([F2, np.stack([p1, p0, p2], 1), np.stack([p1, p2, p3], 1)])
-    u, inv = np.unique(F2, return_inverse=True)
-    return V2[u], inv.reshape(-1, 3), W[u], "cloth", V2[u][:, 1] * rig.SCALE
+class Skirt:
+    """The skirt as it fell (cloth.py): a ragged layer all round, and four rags over it."""
+
+    def __init__(self, own, hips):
+        import cloth
+        g = cloth.load("skirt")
+        F = cloth.halves(g["F"])
+        part = g["part"][F[:, 0]]
+        P, Q, n = [], [], 0
+        for k in np.unique(part):
+            u, f = np.unique(F[part == k], return_inverse=True)
+            v, f = fast_simplification.simplify(g["P"][u].astype("f4"), f.reshape(-1, 3).astype("i4"), target_reduction=.36, agg=2)
+            P.append(v.astype(float)), Q.append(f.astype(int) + n)
+            n += len(v)
+        self.P, self.F = np.concatenate(P), np.concatenate(Q)
+        self.a, self.r = np.arctan2(self.P[:, 0], self.P[:, 2] - MID[2]), np.hypot(self.P[:, 0], self.P[:, 2] - MID[2])
+        self.tree = cKDTree(np.stack([self.a * .17, self.P[:, 1]], 1))
+        W = hips.weights(self.a, self.P[:, 1], .62)
+        up = step(-.050, -.005, self.P[:, 1])[:, None]                # its hem at the belt bends with his belly
+        self.W = W * (1 - up) + own.weigh(self.P, own.arm < .1, 24) * up
+
+    def out(self, q):
+        """How far out the cloth reaches where q is."""
+        q = np.asarray(q, float)
+        a = np.arctan2(q[:, 0], q[:, 2] - MID[2])
+        d, i = self.tree.query(np.stack([a * .17, q[:, 1]], 1), k=6)
+        return np.where(d < .016, self.r[i], 0).max(1)
+
+    def part(self, th=.0026):
+        """Two faces and an edge."""
+        V, F, W = self.P, self.F, self.W
+        N, m = normals(V, F), len(V)
+        V2, F2, W = np.concatenate([V, V - N * th]), np.concatenate([F, F[:, ::-1] + m]), np.concatenate([W, W])
+        e = np.concatenate([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]])
+        key = np.sort(e, 1) @ np.array([1 << 32, 1])
+        _, first, c = np.unique(key, return_index=True, return_counts=True)
+        e = e[first[c == 1]]
+        k, q = len(V2), np.arange(len(e))
+        rows = [e[:, 0], e[:, 1], e[:, 0] + m, e[:, 1] + m]
+        p0, p1, p2, p3 = (k + q + j * len(e) for j in range(4))
+        V2, W = np.concatenate([V2] + [V2[x] for x in rows]), np.concatenate([W] + [W[x] for x in rows])
+        F2 = np.concatenate([F2, np.stack([p1, p0, p2], 1), np.stack([p1, p2, p3], 1)])
+        u, inv = np.unique(F2, return_inverse=True)
+        return V2[u], inv.reshape(-1, 3), W[u], "cloth", V2[u][:, 1] * rig.SCALE
+
+
+def bandage(own, bone, s0, s1, laps, wide, seed, off=.0030, only=None, start=0.0):
+    """Strips wound down a limb, each turn half over the last."""
+    A, B = limb(bone)
+    L = np.linalg.norm(B - A)
+    nu, nv = int(26 * laps), 5
+    u, v = np.meshgrid(np.linspace(0, 1, nu), np.linspace(0, 1, nv), indexing="ij")
+    f = S.frame(B - A, (0, 0, 1))
+    w = start + u * laps * 2 * np.pi
+    s = s0 + (s1 - s0) * u + (v - .5) * wide / L * (1 + .18 * wave(u * laps * 3, seed)) + .010 * np.sin(w + seed) / L + .0016 / L * wave(u * laps * 9, seed + 4) * (np.abs(v - .5) > .4)
+    d = np.cos(w)[..., None] * f[1] + np.sin(w)[..., None] * f[0]
+    o = A + (B - A) * s[..., None]
+    lift = off * (.7 + 1.1 * v) + .0010 * np.sin(v * np.pi) + .0008 * wave(u * laps * 6 + v, seed + 2)          # its lower edge lies over the turn before
+    V = own.cast(o.reshape(-1, 3), d.reshape(-1, 3), 0, .12) + (d * lift[..., None]).reshape(-1, 3)
+    V = V.reshape(nu, nv, 3)
+    V = (np.concatenate([V[:1], V[:-1]]) + 2 * V + np.concatenate([V[1:], V[-1:]])) / 4
+    V = V.reshape(-1, 3)
+    i, j = (x.ravel() for x in np.meshgrid(np.arange(nu - 1), np.arange(nv - 1), indexing="ij"))
+    k = i * nv + j
+    F = np.concatenate([np.stack([k, k + 1, k + nv + 1], 1), np.stack([k, k + nv + 1, k + nv], 1)])
+    g = np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]])
+    if (g * d.reshape(-1, 3)[F[:, 0]]).sum() < 0:
+        F = F[:, ::-1]
+    V, F, W = rim(V, F, normals(V, F), own.weigh(V, only), .0022)
+    return V, F, W, "linen", V[:, 1] * rig.SCALE
 
 
 # ---- small things he has tied on ----------------------------------------------------------------------------
@@ -342,8 +347,7 @@ def staples(own, path, gap, half, r, rng, off=.0006):
     """A seam closed with wire: the line, and what crosses it."""
     path = np.asarray(path, float)
     s = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(path, axis=0), axis=1))])
-    fine = np.stack([np.interp(np.linspace(0, s[-1], max(12, int(s[-1] / .004))), s, path[:, k]) for k in range(3)], 1)
-    line, n = own.snap(fine, off)
+    line, n = own.snap(np.stack([np.interp(np.linspace(0, s[-1], max(12, int(s[-1] / .004))), s, path[:, k]) for k in range(3)], 1), off)
     s = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(line, axis=0), axis=1))])
     out = []
     for c in np.arange(gap * .6, s[-1], gap):
@@ -355,64 +359,57 @@ def staples(own, path, gap, half, r, rng, off=.0006):
         q, m = own.snap(line[i] + across * np.array([-1, -.92, 0, .92, 1])[:, None] * h, 0)
         q += m * np.array([-.0025, .0016, .0030, .0016, -.0025])[:, None]
         out.append((*S.tube(q, r, 4), line[i]))
-    return line, out
+    return out
 
 
-# seams, as rough points near his skin
-SEAMS = [
-    ([(0, .262, -.13), (0, .20, -.13), (.002, .12, -.13), (0, .05, -.11)], .0165, .0085),                          # the spine
-    ([(-.075, .235, -.13), (-.085, .19, -.13), (-.075, .15, -.12)], .017, .008), ([(.085, .23, -.13), (.098, .17, -.13), (.075, .10, -.11), (.055, .055, -.10)], .017, .008),
-    ([(-.150, .325, .03), (-.125, .285, .10), (-.098, .235, .11), (-.105, .19, .11)], .0165, .0090),              # his right breast
-    ([(.185, .345, .0), (.155, .305, .08), (.135, .265, .09), (.118, .225, .11)], .0165, .0095),                   # his left shoulder
-    ([(.205, .315, .06), (.232, .27, .05), (.252, .235, .03)], .018, .008),
-    ([(-.078, .16, .12), (-.100, .12, .10), (-.112, .075, .08)], .018, .007), ([(.118, .175, .08), (.112, .125, .08)], .017, .007),
-    ([(.070, -.115, .08), (.10, -.15, .08), (.125, -.185, .05)], .017, .009), ([(-.055, -.125, .08), (-.095, -.15, .08), (-.13, -.165, .04)], .017, .009),
-    ([(.150, .10, .075), (.166, .06, .085), (.180, .02, .08)], .016, .0065),                                        # the arm that is not his
-    ([(.13, -.27, -.13), (.115, -.30, -.13)], .016, .007),
-]
-RINGS = [("upperarm_l", .66, (.012, .004), .0165, .0090), ("upperarm_t", .16, (.004, .010), .0145, .0085), ("lowerarm_t", .80, (.0, .006), .014, .006), ("upperarm_r", .93, (.01, 0), .018, .008)]
-
-
-def dress(own, cut):
+def dress(own, cut, sack):
     rng = np.random.default_rng(7)
-    out, seams = [], []
+    out = []
     trunk = own.arm < .35
     rs = rig.SCALE
 
     # ---- cloth on the skin
     wrap = own.soft(.0055, .010)
     out.append(shell(own, cut, wrap, lambda q: np.minimum(apron(q), chest(own, q) * .1), "leather", .0110, trunk, .0045, 2))
-    out.append(shell(own, cut, own.soft(.0095, .011, own.bust), lambda q: np.minimum(collar(q), .03), "hood", .0105, own.arm < .75, .0055, 4, .010))
-    out.append(shell(own, cut, own.soft(.0050, .005), lambda q: np.minimum(shin(q), .12 - np.abs(np.abs(q[:, 0]) - .12)), "cloth", .0110, None, .0042, 6))
+    for sd, k in (("l", 0), ("r", 1)):
+        out.append(bandage(own, f"calf_{sd}", .30, .82, 5.2, .036, 15 + k, .0044, start=k * 2.0))
+    out.append(bandage(own, "lowerarm_l", .66, .93, 2.6, .026, 21, .0026, own.arm > .5, 1.0))
+    out.append(bandage(own, "lowerarm_t", .52, .74, 2.6, .017, 23, .0018, own.arm > .5, 2.0))
 
-    # ---- the skirt: a short one all round, a long tongue before and behind
+    # ---- the skirt
     hips = Hips(own)
-    deg = np.radians
-    ragged = lambda at, amp, f, s: lambda a: at(a) + amp * wave(a * f, s, 1.3)  # noqa: E731
-    out.append(sheet(own, hips, -np.pi, np.pi, ragged(lambda a: -.150 - .020 * np.abs(np.sin(a)), .030, 7.5, 21), .0075, 3, .0055, 121, 10))
-    out.append(sheet(own, hips, deg(-31), deg(27), ragged(lambda a: -.300 + .105 * np.abs((a + .03) / .52) ** 1.6, .034, 15, 23), .0150, 5, .0050, 35, 17, holes=3))
-    out.append(sheet(own, hips, deg(180 - 36), deg(180 + 36), ragged(lambda a: -.272 + .080 * np.abs((a - np.pi) / .62) ** 1.6, .036, 13, 25), .0140, 8, .0055, 35, 16, holes=4))
-    out.append(sheet(own, hips, deg(52), deg(104), ragged(lambda a: -.185 + 0 * a, .022, 12, 27), .0125, 11, .0045, 21, 11, holes=1))
-    out.append(sheet(own, hips, deg(-112), deg(-58), ragged(lambda a: -.180 + 0 * a, .022, 12, 29), .0125, 13, .0045, 21, 11, holes=1))
+    skirt = Skirt(own, hips)
+    out.append(skirt.part())
 
     # ---- belt: two turns of rope and a chain
     a = np.linspace(-np.pi, np.pi, 72, endpoint=False)
     for k, (y, tilt, ph) in enumerate(((.020, .004, .4), (.006, .006, 2.0))):
-        out.append(cord(own, hips.point(a, y + tilt * np.sin(a + ph), .0185 + .001 * np.sin(a * 5)), .0068, "rope", 7, ring=True, only=own.arm < .1))
+        out.append(cord(own, hips.point(a, y + tilt * np.sin(a + ph), .0245 + .001 * np.sin(a * 5)), .0068, "rope", 7, ring=True, only=own.arm < .1))
+
+    def outside(q, off):
+        """Pushed out until it clears the skirt."""
+        r = np.hypot(q[:, 0], q[:, 2] - MID[2])
+        k = np.maximum(ndimage.gaussian_filter1d(np.maximum(skirt.out(q) + off, r), 1.5, mode="wrap") / r, 1)[:, None]
+        return (q - MID) * np.concatenate([k, 0 * k + 1, k], 1) + MID
     line = hips.point(a, -.012 - .020 * np.cos(a - .5) - .008 * np.cos(2 * a), .0245)
+    line = outside(line, .0060)
     v, f, al = S.chain(np.concatenate([line, line[:1]]) * rs, .062, .0062)
     out.append((v / rs, f, own.weigh(np.repeat(v.reshape(-1, 60, 3).mean(1), 60, 0) / rs, own.arm < .1, 24), "iron", al))
 
     def hang(deg_, y, made, kind, off=.026, cordlen=0.0):
         """Something on a cord from the belt; it swings with the cloth behind it."""
         a = np.radians([deg_])
-        top = hips.point(a, np.array([y]), off)[0]
+        top = outside(hips.point(a, np.array([y]), off), .004)[0]
         w = hips.weights(a, np.array([-.070]))[0]
         face = np.array([np.sin(a[0]), 0, np.cos(a[0])])
         low = top - [0, cordlen, 0]
+        made_ = made(face) if kind is None else [(made(face), kind)]
+        for m, _ in made_:                                       # clear of the cloth behind it, from end to end
+            q = m[0] / rs + low
+            low = low + face * np.clip((skirt.out(q) + .0015 - (q - MID) @ face / np.maximum(np.cos(np.arctan2(q[:, 0], q[:, 2] - MID[2]) - a[0]), .6)).max(), 0, .035)
         if cordlen:
             out.append(cord(own, [top + [0, .008, 0] - face * .006, top, low - [0, .002, 0]], .0022, "rope", 5, weights=w))
-        for m, kd in (made(face) if kind is None else [(made(face), kind)]):
+        for m, kd in made_:
             out.append(hard(own, m, low, kd, weights=w))
 
     zero = np.zeros(3)
@@ -429,17 +426,25 @@ def dress(own, cut):
             hang(d + k * 3.0, y, lambda f, k=k: feather(zero, .235 - .03 * (k % 2), .021, (k - (n - 1) / 2) * .07, f), "feather", .027 + .003 * k, cordlen=.022)
 
     # ---- the pouch at his left hip
-    c = hips.point(np.radians([88.0]), np.array([-.045]), .034)[0]
-    g = np.stack(np.meshgrid(np.linspace(0, np.pi, 11), np.linspace(0, 2 * np.pi, 16, endpoint=False), indexing="ij"), -1).reshape(-1, 2)
-    ball = np.stack([np.sin(g[:, 0]) * np.cos(g[:, 1]), np.cos(g[:, 0]), np.sin(g[:, 0]) * np.sin(g[:, 1])], 1)
-    ball *= (1 + .10 * wave(g[:, 1] * 2.5, 3) * np.sin(g[:, 0]) - .30 * step(.35, .85, ball[:, 1]))[:, None]
+    c = outside(hips.point(np.radians([88.0]), np.array([-.045]), .034), .030)[0]
+    prof = np.array([(.0, -.052), (.016, -.051), (.026, -.044), (.030, -.030), (.0275, -.012), (.020, .003), (.0115, .012), (.0095, .017), (.0125, .023), (.0165, .031), (.0135, .030), (.0, .018)])
+    nr = 26
+    th = np.arange(nr) / nr * 2 * np.pi
+    pleat = np.interp(prof[:, 1], [-.03, .003, .017, .031], [.0, .07, .16, .22])[:, None] * np.sin(th * 7 + .8 * np.sin(2 * th))[None]
+    lump = .07 * np.sin(2 * th + 1)[None] * np.sin(np.linspace(0, np.pi, len(prof)))[:, None] + .05 * np.sin(3 * th + 14 * prof[:, 1:])
+    r_ = prof[:, :1] * (1 + pleat + lump)
+    v = c + np.stack([.80 * r_ * np.cos(th) - .004, np.repeat(prof[:, 1:], nr, 1) + .0025 * np.sin(th * 2) * (prof[:, 1:] > .02), 1.05 * r_ * np.sin(th)], -1).reshape(-1, 3)
     bf = []
-    for i in range(10):
-        for j in range(16):
-            p, q = i * 16 + j, i * 16 + (j + 1) % 16
-            bf += [[p, q, q + 16], [p, q + 16, p + 16]]
-    v = c + ball * [.026, .036, .034]
-    out.append((v, S.outward(v, np.array(bf)), np.repeat(hips.weights(np.array([np.radians(88.)]), np.array([-.05])), len(v), 0), "leather", v[:, 1] * rs))
+    for i in range(len(prof) - 1):
+        for j in range(nr):
+            p, q = i * nr + j, i * nr + (j + 1) % nr
+            bf += [[p, q, q + nr], [p, q + nr, p + nr]]
+    wp = hips.weights(np.array([np.radians(88.)]), np.array([-.05]))
+    bf = np.array(bf)
+    ok = np.linalg.norm(np.cross(v[bf[:, 1]] - v[bf[:, 0]], v[bf[:, 2]] - v[bf[:, 0]]), axis=1) > 1e-12
+    out.append((v, S.outward(v, bf[ok]), np.repeat(wp, len(v), 0), "leather", v[:, 1] * rs))
+    for k in (-1, 1):
+        out.append(cord(own, c + np.stack([.0100 * np.cos(th) * .85 - .004, .0155 + .0022 * k + 0 * th, .0108 * np.sin(th)], 1), .0020, "rope", 5, ring=True, weights=wp[0]))
 
     # ---- straps of the apron, and the bones tied on it
     front = lambda pts, off: own.snap(np.asarray(pts), off)[0]  # noqa: E731
@@ -458,30 +463,23 @@ def dress(own, cut):
         out.append(cord(own, front(np.array(a_) * (1 - t) + np.array(b_) * t, .0105), .0030, "rope", 5, trunk))
 
     # ---- round his neck: rope, and what hangs from it
-    a = np.linspace(-np.pi, np.pi, 40, endpoint=False)
-    over = own.soft(.0095, .011, own.bust)
-    ys = np.arange(.400, .250, -.002)
-    for k in (0, 1):                                         # where the sack goes into the collar
-        d = np.stack([np.sin(a), 0 * a, np.cos(a)], 1)
-        t = np.arange(.02, .13, .0015)
-        q = (np.stack([0 * ys, ys, .030 + 0 * ys], 1)[None, :, None] + d[:, None, None] * t[None, None, :, None]).reshape(-1, 3)
-        r = t[np.argmax(hood.field(q, False).reshape(40, len(ys), -1) > 0, 2)]
-        on = np.stack([0 * ys, ys, .030 + 0 * ys], 1)[None] + d[:, None] * r[..., None]
-        i = np.maximum(np.argmax(own.at(on.reshape(-1, 3), over).reshape(40, -1) < .002, 1) - 1 - 4 * k, 0)
-        ringp = on[np.arange(40), i] + d * (.0042 - .0008 * k) + [0, .002, 0]
-        ringp = ndimage.gaussian_filter1d(ringp, 1.6, axis=0, mode="wrap")
-        out.append(cord(own, ringp, .0052, "rope", 6, own.arm < .3, ring=True))
+    for k in (0, 1):
+        ringp = sack.rope(.0045 - .0085 * k)
+        ringp = ringp + S.unit((ringp - [0, 0, .015]) * [1, 0, 1]) * .0012 + [0, .0012, 0] * np.sin(np.arange(len(ringp)) * .43 + k)[:, None]
+        v, f, al = S.tube(ringp, .0050, 7, ring=True)
+        out.append((v, f, np.repeat(sack.tied[None], len(v), 0), "rope", al * rs))
         if k == 0:
             neck = ringp
-    for d, L, kind in ((-46, .13, 0), (-30, .10, 1), (-15, .12, 0), (0, .165, 1), (14, .10, 0), (29, .13, 0), (44, .10, 1)):
-        i = int(np.argmin(np.abs(np.degrees(a) - d)))
-        way = np.array([np.sin(np.radians(d * .8)), 0, np.cos(np.radians(d * .8))])
-        lie = [np.array([0, y, .02]) + way * np.arange(.02, .2, .001)[np.argmax(own.at(np.array([0, y, .02]) + way * np.arange(.02, .2, .001)[:, None], over) > .0035 + .15 * (.272 - y))] for y in (.272, .232)]
-        top, lay = lie[0], lie[1] - lie[0]
-        w = own.weigh(top[None] * [1, 1, .8], own.arm < .3)[0]
-        m = S.bone(zero, S.unit(lay) * L, .0085) if kind else S.spike(zero, S.unit(lay) * L, .0115, (.012, 0, .012), 7, 8)
-        out.append(hard(own, m, top + S.unit(lay) * .010, "bone", weights=w))
-        out.append(cord(own, [neck[i], neck[i] * .45 + top * .55 + way * .004, top, top + S.unit(lay) * .014], .0024, "rope", 5, weights=w))
+    a = np.degrees(np.arctan2(neck[:, 0], neck[:, 2] - .015))
+    for d, L, kind in ((-52, .12, 0), (-33, .10, 1), (-17, .125, 0), (4, .165, 1), (20, .10, 0), (37, .13, 0), (55, .10, 1)):
+        i = int(np.argmin(np.abs(a - d)))
+        p0 = neck[i]
+        lie, n = sack.on(p0 + np.array([[np.sin(np.radians(d)) * .012, -.022, .02], [np.sin(np.radians(d)) * .024, -.062, .03]]), (np.sin(np.radians(d)), .2, 1), .0050)
+        way = S.unit(lie[1] - lie[0])
+        w = sack.weigh(lie[:1])[0]
+        m = S.bone(zero, way * L, .0085) if kind else S.spike(zero, way * L, .0115, (.012, 0, .012), 7, 8)
+        out.append(hard(own, m, lie[0] + way * .010 + n[0] * .002, "bone", weights=w))
+        out.append(cord(own, [p0 + n[0] * .004, p0 * .45 + lie[0] * .55 + n[0] * .003, lie[0], lie[0] + way * .014], .0022, "rope", 5, weights=w))
 
     # ---- bones lashed to his right arm and shoulder
     def lashed(at, d, L, r, lift=.012, more=()):
@@ -570,25 +568,18 @@ def dress(own, cut):
                 out.append(hard(own, S.spike(-d * .008, d * .036, .0040, sides=4, n=3), path[k], "wire"))
     for sd in ("l", "r"):                                                          # twine over the wrappings
         A, B = limb(f"calf_{sd}")
-        for s0, s1, ph in ((.38, .86, 0), (.80, .42, 1.6)):
-            out.append(cord(own, round_limb(own, A, B, np.linspace(s0, s1, 44), .0088, 44, (.0, .010), 1.8, ph), .0027, "rope", 5))
+        for s0, s1, ph in ((.40, .78, 0), (.76, .42, 1.6)):
+            out.append(cord(own, round_limb(own, A, B, np.linspace(s0, s1, 90), .0068, 90, (.0, .003), 1.8, ph), .0024, "rope", 5))
 
-    # ---- staples
-    for pts, gap, half in SEAMS:
-        line, st = staples(own, pts, gap, half, .0015, rng)
-        seams.append(line)
-        out += [(v, f_, own.rigid(c, len(v)), "wire", a_ * rs) for v, f_, a_, c in st if collar(c[None])[0] < -.004]
-    for name, s, tilt, gap, half in RINGS:
-        A, B = limb(name)
-        ring = round_limb(own, A, B, s, .0, 30, tilt)
-        line, st = staples(own, np.concatenate([ring, ring[:1]]), gap, half, .0015, rng)
-        seams.append(line)
-        out += [(v, f_, own.rigid(c, len(v)), "wire", a_ * rs) for v, f_, a_, c in st]
-    rig.OUT.mkdir(parents=True, exist_ok=True)
-    np.savez(rig.OUT / "seams.npz", **{f"s{k}": v for k, v in enumerate(seams)})
+    # ---- staples, and the nails he has left
+    for path, gap, half in own.seams:
+        out += [(v, f_, own.rigid(c, len(v)), "wire", a_ * rs) for v, f_, a_, c in staples(own, path, gap, half, .0013, rng) if hood.hem(c[None])[0] < -.004]
+    import hands
+    one = np.eye(len(rig.NAMES))
+    out += [(v, f_, np.repeat(one[rig.INDEX[j]][None], len(v), 0), kind, v[:, 1] * rs) for v, f_, j, kind in hands.nails()]
     return out
 
 
 def covered(own, q):
     """> 0 where cloth hides the skin for good."""
-    return np.minimum(np.maximum(np.maximum(collar(q), apron(q)) - .022, 0) * (chest(own, q) > .45), 1) + np.maximum(shin(q) - .022, 0) * (np.abs(q[:, 1] + .37) < .1)
+    return np.minimum(np.maximum(np.maximum(hood.hem(q), apron(q)) - .024, 0) * (chest(own, q) > .45), 1)

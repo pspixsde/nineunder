@@ -142,6 +142,14 @@ struct Projectile {
     int source = -1;        ///< Enemy shots: enemies_ index of the shooter (Returning Fire).
     float seed = 0.0f;      ///< Enemy shots: no two ropes of sludge alike.
     bool onBarrier = false; ///< Enemy shots: it broke on the barrier's skin; no longer drawn inside it.
+    int drawnBy = -1;       ///< His shots: enemies_ index of the Warden whose lantern has hold of it...
+    float drawn = 0.0f;     ///< ...for so many seconds.
+    // Out of a Warden's lantern (game_wardens.cpp): first to its place round him, then at him.
+    bool flame = false;
+    bool homing = false;
+    bool spent = false;     ///< It has missed him and flies straight on.
+    float bearing = 0.0f;   ///< Where its place round him lies.
+    float age = 0.0f;       ///< Seconds since it left the lantern, or since it turned on him.
 };
 
 struct ScorchZone {
@@ -272,6 +280,12 @@ struct PlayerCombat {
     float dashScorchDistance = 0.0f; ///< Metres since the last scorch patch.
     std::vector<size_t> dashHits;    ///< Cinder Rush: enemies_ indices this dash already struck.
 
+    // Struck off his feet: he slides away and can do nothing (shovePlayer).
+    float shoveTimer = 0.0f;
+    float shoveTime = 1.0f;
+    float shoveSpeed = 0.0f; ///< At the start of it.
+    nu::Vec3 shoveDir{0.0f, 0.0f, 1.0f};
+
     Finisher finisher;       ///< The one in progress.
     int finisherPrompt = -1; ///< enemies_ index of the Imp a press would finish now.
     float finisherPress = 0.0f; ///< Seconds the last press still counts; it waits for the lava wave to let him go.
@@ -363,7 +377,28 @@ private:
     /// Melee enemies: run him down (from a flank while far), wind up when close, lunge.
     void updateMeleeAi(Enemy& enemy, float dt);
     void updateLunge(Enemy& enemy, float dt);
+    // The Unbound Wardens (game_wardens.cpp)
+    void updateWardenAi(Enemy& enemy, float dt);
+    /// What runs on whatever he is doing: cooldowns, the glow of the lantern, the fire on the survivor.
+    void tickWarden(Enemy& enemy, float dt);
+    void updateWardenRoar(Enemy& enemy, float dt);
     void updateAxe(Enemy& enemy, float dt);
+    void startSwing(Enemy& enemy);
+    bool tryKick(Enemy& enemy);
+    void updateLantern(Enemy& enemy, float dt);
+    void looseFlame(Enemy& enemy, int index, int count);
+    void steerFlame(Projectile& flame, float dt);
+    /// A shot of his that a raised lantern has hold of. True once it is swallowed.
+    [[nodiscard]] bool drawIntoLantern(Projectile& shot, float dt);
+    /// The other twin, if he lives.
+    [[nodiscard]] Enemy* brotherOf(const Enemy& warden);
+    /// The glass of his lantern (world).
+    [[nodiscard]] nu::Vec3 lanternOf(const Enemy& warden) const;
+    void drawWardenLights(nu::RenderScene& scene) const;
+    /// Throws him `metres` along the flat `dir`; for `seconds` he can do nothing. Not through his barrier.
+    void shovePlayer(const nu::Vec3& dir, float metres, float seconds);
+    void updateShove(float dt);
+    [[nodiscard]] float shoveSpeedNow() const;
     /// The end of a MeleeSlam: one blow along its lungeDir.
     void slamDown(Enemy& enemy);
     void drawEnemy(nu::RenderScene& scene, size_t index);

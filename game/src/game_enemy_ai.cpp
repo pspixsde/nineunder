@@ -238,15 +238,12 @@ void GameApp::updateEnemyAiOne(Enemy& enemy, float dt) {
         enemy.riseTimer = std::max(0.0f, enemy.riseTimer - dt);
         return; // still climbing out of the ink
     }
-    if (enemy.warden.roarLeft > 0.0f) {
-        const float before = enemy.warden.roarLeft;
-        enemy.warden.roarLeft = std::max(0.0f, before - dt);
-        constexpr float roarCue = kWardenRoar - 1.1f;
-        if (before > roarCue && enemy.warden.roarLeft <= roarCue) {
-            sounds_.playAt(Sfx::BruteWindup, enemy.position);
-            cameraFeel_.shake(tuning_.feel.shakeSlam);
+    if (enemy.type == EnemyType::Warden) {
+        tickWarden(enemy, dt);
+        if (enemy.warden.roarLeft > 0.0f) {
+            updateWardenRoar(enemy, dt);
+            return;
         }
-        return;
     }
     if (enemy.attackCooldown > 0.0f) {
         enemy.attackCooldown = std::max(0.0f, enemy.attackCooldown - dt);
@@ -326,11 +323,7 @@ void GameApp::updateEnemyAiOne(Enemy& enemy, float dt) {
                 enemy.attackCooldown = arch.attackInterval;
                 break;
             case EnemyAttack::WardenAxe:
-                enemy.lungeDir = heading(enemy.yaw);
-                enemy.pace = enemy.yawRate = 0.0f;
-                enemy.ai = EnemyAiState::Lunge;
-                enemy.lungeTimer = axeTiming(enemy.warden.blow).swing;
-                sounds_.playAt(arch.attackSfx, enemy.position);
+                startSwing(enemy);
                 break;
             case EnemyAttack::MeleeLunge:
             case EnemyAttack::MeleeSlam:
@@ -376,8 +369,10 @@ void GameApp::updateEnemyAiOne(Enemy& enemy, float dt) {
         break;
     case EnemyAttack::MeleeLunge:
     case EnemyAttack::MeleeSlam:
-    case EnemyAttack::WardenAxe:
         updateMeleeAi(enemy, dt);
+        break;
+    case EnemyAttack::WardenAxe:
+        updateWardenAi(enemy, dt);
         break;
     }
 }
@@ -392,8 +387,7 @@ void GameApp::updateMeleeAi(Enemy& enemy, float dt) {
 
     if (enemy.flankAngle == 0.0f) {
         // Its own side to come from, so a pair arrives from two directions.
-        const float side = enemy.type == EnemyType::Warden ? (enemy.warden.mirrored ? 1.0f : -1.0f)
-                         : std::uniform_int_distribution<int>(0, 1)(rng_) == 0 ? -1.0f : 1.0f;
+        const float side = std::uniform_int_distribution<int>(0, 1)(rng_) == 0 ? -1.0f : 1.0f;
         enemy.flankAngle = side * std::uniform_real_distribution<float>(0.35f, 0.8f)(rng_);
     }
 
@@ -412,8 +406,7 @@ void GameApp::updateMeleeAi(Enemy& enemy, float dt) {
     steerTo(enemy, goal);
     const bool stuck = !enemy.pathReached && enemy.pathIndex >= enemy.path.size();
     const float standOff = arch.attack == EnemyAttack::MeleeLunge ? 1.2f : arch.bodyRadius + kSlamStandOff;
-    const float speed = arch.chaseSpeed * (enemy.warden.enraged ? arch.enrageSpeed : 1.0f);
-    if (dist > standOff && !stuck && followPath(enemy, speed * enemyMoveMultiplier(enemy), dt)) {
+    if (dist > standOff && !stuck && followPath(enemy, arch.chaseSpeed * enemyMoveMultiplier(enemy), dt)) {
         // on its way
     } else if (arch.turnRate > 0.0f) {
         stride(enemy, toPlayer, 0.0f, dt); // at his feet, or as close as it can get: watch him
@@ -431,49 +424,6 @@ void GameApp::updateMeleeAi(Enemy& enemy, float dt) {
         if (aiDebug_ && enemy.windingUp) {
             NU_GAME_INFO("{} winds up at {:.1f} m", arch.name, dist);
         }
-    }
-}
-
-void GameApp::updateAxe(Enemy& enemy, float dt) {
-    const EnemyArchetype& arch = archetype(enemy);
-    const AxeTiming timing = axeTiming(enemy.warden.blow);
-    const float before = enemy.lungeTimer;
-    enemy.lungeTimer -= dt;
-    const float cue = timing.swing - timing.contact;
-    if (before > cue && enemy.lungeTimer <= cue) {
-        const bool chop = enemy.warden.blow == AxeBlow::Chop;
-        const nu::Vec3 player = character().position();
-        if (chop) {
-            const nu::Vec3 tip = enemy.position + enemy.lungeDir * arch.slamReach;
-            sounds_.playAt(Sfx::BruteSlam, tip);
-            cameraFeel_.shake(tuning_.feel.shakeSlam * std::clamp(1.4f - flatDistance(enemy.position, player) / 12.0f, 0.0f, 1.0f));
-            motes_.puffAsh(tip, tuning_.feel.footfallAsh * 2);
-        }
-        const nu::Vec3 chest = enemy.position + nu::Vec3{0.0f, arch.halfHeight, 0.0f};
-        if (axeInReach(enemy, arch, player) && std::abs(player.y - kPlayerFootOffset - enemy.position.y) < kLungeMaxRise &&
-            !stoneBeforeMouth(enemy.position, {player.x, chest.y, player.z})) {
-            if (barrierActive()) {
-                abilityFx_.strikeBarrier(chest);
-            }
-            hitPlayer(chop ? arch.attackDamage : arch.sweepDamage, chest, static_cast<int>(&enemy - enemies_.data()));
-        }
-        if (aiDebug_) {
-            const char* blow = chop ? "chop" : enemy.warden.blow == AxeBlow::Sweep ? "sweep" : "backhand";
-            NU_GAME_INFO("Warden axe contact: {} (player HP {})", blow, run_.hp);
-        }
-    }
-    // Returning Fire may already have interrupted this swing.
-    if (enemy.lungeTimer > 0.0f || !enemy.alive || enemy.ai != EnemyAiState::Lunge) {
-        return;
-    }
-    if (enemy.warden.enraged && enemy.warden.blow == AxeBlow::Sweep) {
-        enemy.warden.blow = AxeBlow::Backhand;
-        enemy.lungeTimer = axeTiming(AxeBlow::Backhand).swing;
-        sounds_.playAt(arch.attackSfx, enemy.position);
-    } else {
-        enemy.ai = EnemyAiState::Recover;
-        enemy.recoverTimer = timing.recover;
-        enemy.attackCooldown = timing.recover + arch.attackInterval;
     }
 }
 

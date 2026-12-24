@@ -172,10 +172,34 @@ std::vector<TuningField> tuningFields(Tuning& t) {
         if (e.attack == EnemyAttack::WardenAxe) {
             add(k + "slamReach", e.slamReach);
             add(k + "slamRadius", e.slamRadius);
+            add(k + "sweepRange", e.sweepRange);
             add(k + "sweepWindup", e.sweepWindup);
             add(k + "sweepDamage", e.sweepDamage);
             add(k + "sweepReach", e.sweepReach);
+            add(k + "sweepLunge", e.sweepLunge);
+            add(k + "kickRange", e.kickRange);
+            add(k + "kickReach", e.kickReach);
+            add(k + "kickDamage", e.kickDamage);
+            add(k + "kickShove", e.kickShove);
+            add(k + "kickStun", e.kickStun);
+            add(k + "kickInterval", e.kickInterval);
+            add(k + "ringRadius", e.ringRadius);
+            add(k + "strikeGap", e.strikeGap);
+            add(k + "guardRange", e.guardRange);
+            add(k + "guardChance", e.guardChance);
+            add(k + "guardSpeed", e.guardSpeed);
+            add(k + "guardSeconds", e.guardSeconds);
+            add(k + "guardInterval", e.guardInterval);
+            add(k + "lanternReach", e.lanternReach);
+            addInt(k + "lanternCharges", e.lanternCharges);
+            add(k + "flameDamage", e.flameDamage);
+            add(k + "flameSpeed", e.flameSpeed);
+            add(k + "flameTurn", e.flameTurn);
             add(k + "enrageSpeed", e.enrageSpeed);
+            add(k + "enrageWindup", e.enrageWindup);
+            add(k + "enrageRest", e.enrageRest);
+            add(k + "enrageHeal", e.enrageHeal);
+            add(k + "enrageRefill", e.enrageRefill);
             add(k + "knockback", e.knockback);
             add(k + "turnRate", e.turnRate);
         } else {

@@ -37,6 +37,24 @@ nu::Vec3 rotateToward(const nu::Vec3& from, const nu::Vec3& to, float maxRadians
     return {std::sin(turned), 0.0f, std::cos(turned)};
 }
 
+nu::Vec3 bendToward(const nu::Vec3& from, const nu::Vec3& to, float maxRadians) {
+    const float len = glm::length(to);
+    if (len < 1.0e-5f) {
+        return from;
+    }
+    const nu::Vec3 want = to / len;
+    const float angle = std::acos(std::clamp(glm::dot(from, want), -1.0f, 1.0f));
+    if (angle <= maxRadians || angle < 1.0e-4f) {
+        return want;
+    }
+    nu::Vec3 off = want - from * glm::dot(from, want);
+    if (glm::dot(off, off) < 1.0e-8f) { // right behind it: any way round
+        off = glm::cross(from, std::abs(from.y) < 0.9f ? nu::Vec3{0.0f, 1.0f, 0.0f} : nu::Vec3{1.0f, 0.0f, 0.0f});
+    }
+    const float turn = std::max(0.0f, maxRadians);
+    return from * std::cos(turn) + glm::normalize(off) * std::sin(turn);
+}
+
 float waveHalfWidth(float t, float startWidth, float endWidth) {
     const float k = std::clamp(t, 0.0f, 1.0f);
     return 0.5f * (startWidth + (endWidth - startWidth) * k);

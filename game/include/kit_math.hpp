@@ -31,6 +31,9 @@ inline constexpr float kWavePlunge = 0.21f / 1.25f;    // lava_wave there: his c
 /// flat and normalised; the result is flat and unit length. A zero `to` keeps `from`.
 [[nodiscard]] nu::Vec3 rotateToward(const nu::Vec3& from, const nu::Vec3& to, float maxRadians);
 
+/// The same in space, both ways: `from` (unit length) turned toward `to` by at most `maxRadians`.
+[[nodiscard]] nu::Vec3 bendToward(const nu::Vec3& from, const nu::Vec3& to, float maxRadians);
+
 /// Half-width of the lava wave when its front is `t` (0..1) of the way along its range.
 [[nodiscard]] float waveHalfWidth(float t, float startWidth, float endWidth);
 

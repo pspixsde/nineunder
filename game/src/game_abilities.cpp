@@ -57,6 +57,10 @@ void GameApp::updatePlayerMoveSpeed() {
         character().setMoveSpeedMultiplier(player_.finisher.speed / kPlayerRunSpeed);
         return;
     }
+    if (player_.shoveTimer > 0.0f) {
+        character().setMoveSpeedMultiplier(shoveSpeedNow() / kPlayerRunSpeed);
+        return;
+    }
     if (dashActive()) {
         character().setMoveSpeedMultiplier(dashSpeedNow() / kPlayerRunSpeed); // ink does not slow a dash
         return;
@@ -287,6 +291,10 @@ bool GameApp::staggerEnemy(Enemy& enemy, float seconds) {
     enemy.windupTimer = 0.0f;
     enemy.windupFlashTimer = 0.0f;
     enemy.attackCooldown = std::max(enemy.attackCooldown, seconds);
+    if (enemy.warden.lantern != LanternMove::Down) { // his arm drops
+        dropLantern(enemy.warden);
+        enemy.warden.lanternCooldown = std::max(enemy.warden.lanternCooldown, 0.4f * archetype(enemy).guardInterval);
+    }
     if (archetype(enemy).attack != EnemyAttack::RangedSpit) {
         enemy.ai = EnemyAiState::Recover; // knocked off its feet: stands still, then chases again
         enemy.recoverTimer = enemy.type == EnemyType::Warden ? seconds : std::max(enemy.recoverTimer, seconds);
@@ -614,6 +622,8 @@ void GameApp::runDevAbilityPlan(float dt) {
                     killEnemy(enemy);
                 }
             }
+        } else if (it->ability == "mend") { // long fights without a hand on the keys
+            run_.hp = run_.maxHp;
         } else if (it->ability == "tolls") {
             for (const TollChain& chain : encounter_.tolls) {
                 strikeProp(chain.anchor, 99, {0.0f, 0.0f, 1.0f});
@@ -774,8 +784,8 @@ void GameApp::updateCombat(float dt) {
         }
     }
     runDevAbilityPlan(dt);
-    if (player_.finisher.active()) {
-        // Committed: nothing pressed meanwhile counts, now or later.
+    if (player_.finisher.active() || player_.shoveTimer > 0.0f) {
+        // Committed, or struck off his feet: nothing pressed meanwhile counts, now or later.
         for (const Action a : {Action::Fire, Action::Melee, Action::Dash, Action::Barrier, Action::Ultimate, Action::Reload,
                                Action::Finisher}) {
             (void)consumeActionPressed(a);

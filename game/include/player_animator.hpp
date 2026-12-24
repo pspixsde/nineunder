@@ -16,7 +16,7 @@
 namespace nine {
 
 /// One-off moves the player model acts out on top of locomotion.
-enum class PlayerAction : std::uint8_t { Cast, LavaWave, Dash, Barrier, Ult, Reload, Hit, Death, Wake, Finisher };
+enum class PlayerAction : std::uint8_t { Cast, LavaWave, Dash, Barrier, Ult, Reload, Hit, Shoved, Death, Wake, Finisher };
 
 struct PlayerAnimInput {
     nu::Vec3 position{0.0f}; ///< Character capsule centre (velocity comes from its change).

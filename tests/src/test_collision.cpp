@@ -1,3 +1,4 @@
+#include "level_ground.hpp"
 #include "map_data.hpp"
 #include "props.hpp"
 #include "surface.hpp"
@@ -38,6 +39,11 @@ TEST_CASE("collision: a body's user data carries its surface and what it stops")
     CHECK(nine::blocksShots(shots));
     CHECK_FALSE(nine::blocksMovement(shots));
     CHECK_FALSE(nine::blocksCamera(shots));
+    const uint64_t backdrop = nine::surfaceUserData(Surface::Stone, BodyUse::Backdrop);
+    CHECK(nine::blocksShots(backdrop));
+    CHECK(nine::blocksCamera(backdrop));
+    CHECK_FALSE(nine::blocksMovement(backdrop));
+
     const uint64_t movement = nine::surfaceUserData(Surface::Iron, BodyUse::Movement);
     CHECK_FALSE(nine::blocksShots(movement));
     CHECK(nine::blocksMovement(movement));
@@ -102,7 +108,7 @@ TEST_CASE("collision: no part of a prop in Arena I hangs over a ledge") {
     nine::ArenaMap map;
     REQUIRE(nine::loadArenaMap(std::filesystem::path{NU_TEST_SOURCE_DIR} / "assets/maps/arena_i.json", map));
     nine::Terrain terrain;
-    terrain.build(map);
+    terrain.build(map, nine::buildGroundField(map.ground, true));
     for (const nine::MapObject& obj : map.objects) {
         if (!nine::isPropKind(obj.kind)) {
             continue;
@@ -124,7 +130,7 @@ TEST_CASE("collision: no part of a prop in Arena I hangs over a ledge") {
                 CAPTURE(obj.position.z);
                 CAPTURE(at.x);
                 CAPTURE(at.z);
-                CHECK(terrain.surfaceHeight(at) == doctest::Approx(ground).epsilon(0.05));
+                CHECK(std::abs(terrain.surfaceHeight(at) - ground) < 0.2f); // the floor rises and falls a little
             }
         }
     }

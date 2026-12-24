@@ -156,7 +156,7 @@ bool GameApp::noticesHim(const Enemy& enemy, float distance) {
 }
 
 bool GameApp::losesHim(const Enemy& enemy, float distance) {
-    return enemy.place >= 0 && enemy.type != EnemyType::Warden && enemy.aggroed && !enemy.windingUp && distance > kChaseOn &&
+    return enemy.place >= 0 && enemy.type != EnemyType::Warden && enemy.aggroed && enemy.grudge <= 0.0f && !enemy.windingUp && distance > kChaseOn &&
            !nearPlace(enemy.place, character().position(), kPlaceEdge);
 }
 
@@ -172,43 +172,12 @@ void GameApp::alarmPack(const Enemy& fallen) {
     }
 }
 
-/// Starts the next wave of a place. The last place's first one brings along whoever he left behind on the way.
+/// Starts the next wave of a place. Whoever he left behind elsewhere stays there; what had not risen yet never does.
 void GameApp::startPlaceWave(int place) {
     EncounterState& e = encounter_;
     const MapPlace& p = arenaMap_.places[static_cast<size_t>(place)];
     PlaceState& state = e.places[static_cast<size_t>(place)];
-    const auto stray = [&e](EnemyType type) {
-        ++(type == EnemyType::Imp ? e.strays.imps : type == EnemyType::Hellhound ? e.strays.hellhounds : e.strays.brutes);
-    };
-    while (e.wave.remaining() > 0) { // he outran the rest of another place's wave
-        stray(e.wave.order[static_cast<size_t>(e.wave.sent++)]);
-    }
-    WaveSpec wave = p.waves[static_cast<size_t>(state.wave)];
-    if (p.last && state.wave == 0) {
-        for (Enemy& enemy : enemies_) {
-            if (enemy.alive && enemy.place != place) {
-                enemy.place = place;
-                if (flatDistance(enemy.position, character().position()) > 40.0f) {
-                    stray(enemy.type);
-                    enemy.alive = false;
-                    enemy.deathTime = -1.0f;
-                }
-            }
-        }
-        for (size_t i = 0; i < e.places.size(); ++i) {
-            for (size_t w = static_cast<size_t>(e.places[i].wave); static_cast<int>(i) != place && w < arenaMap_.places[i].waves.size(); ++w) {
-                const WaveSpec& missed = arenaMap_.places[i].waves[w];
-                e.strays.imps += missed.imps;
-                e.strays.hellhounds += missed.hellhounds;
-                e.strays.brutes += missed.brutes;
-                ++e.places[i].wave;
-            }
-        }
-        wave.imps += e.strays.imps;
-        wave.hellhounds += e.strays.hellhounds;
-        wave.brutes += e.strays.brutes;
-        e.strays = {};
-    }
+    const WaveSpec& wave = p.waves[static_cast<size_t>(state.wave)];
     ++state.wave;
     ++run_.wave;
     e.place = place;

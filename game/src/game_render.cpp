@@ -436,6 +436,7 @@ void GameApp::applySceneMood(nu::RenderScene& scene) {
     scene.fogDensity = 0.011f;
     scene.fogHeightDensity = 0.035f;
     scene.fogHeightFalloff = 0.5f;
+    scene.drawDistance = 212.0f; // nothing is left of it by 230 m (mesh.slang, fogFactor)
     scene.fogBaseHeight = 0.0f;
     scene.fogMax = 1.0f;
 
@@ -518,6 +519,7 @@ void GameApp::applySceneMood(nu::RenderScene& scene) {
     }
     if (devNoFog_) {
         scene.fogDensity = scene.fogHeightDensity = 0.0f;
+        scene.drawDistance = 0.0f;
         scene.ambientColor = nu::Vec3{0.5f, 0.52f, 0.55f};
     }
 }

@@ -258,6 +258,7 @@ void GameApp::updateEnemyAiOne(Enemy& enemy, float dt) {
     const float dist = flatDistance(enemy.position, playerPos);
     const float moveMul = enemyMoveMultiplier(enemy);
 
+    enemy.grudge = std::max(0.0f, enemy.grudge - dt);
     if (!enemy.aggroed && noticesHim(enemy, dist)) {
         enemy.aggroed = true;
         enemy.returning = false;

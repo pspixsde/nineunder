@@ -115,7 +115,8 @@ TEST_CASE("breakables: every breakable prop in Arena I has pieces for all of its
             CHECK(nine::breakableRadius(obj.kind) > 0.0f);
         }
     }
-    for (const MapObjectKind kind : {MapObjectKind::Urn, MapObjectKind::Husk, MapObjectKind::Tally, MapObjectKind::Cage}) {
+    for (const MapObjectKind kind : {MapObjectKind::Urn, MapObjectKind::Husk, MapObjectKind::Tally, MapObjectKind::Cage,
+                                     MapObjectKind::Coffin}) {
         CHECK(kinds[static_cast<size_t>(kind)] >= 3);
     }
 }

@@ -248,7 +248,7 @@ ArenaGreybox buildArenaOneGreybox(nu::MeshFactory& meshes, nu::PhysicsWorld& phy
         art.upload(meshes, rocksBeyond, pool, arena.beyond);
         art.upload(meshes, ruinsBeyond, pool, arena.beyond, false);
         for (const SceneBuilder* scene : std::initializer_list<const SceneBuilder*>{&rocks, &ruins, &path, &rocksBeyond, &ruinsBeyond}) {
-            addShotBodies(*scene, kArenaScaleV2, physics);
+            addShotBodies(*scene, kArenaScaleV2, physics, nullptr, scene == &rocks ? BodyUse::Backdrop : BodyUse::Shots);
         }
     }
     // Inkin: one still, black sheet to the horizon. It is left out well inside the ground, so it never

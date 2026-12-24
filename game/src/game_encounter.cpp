@@ -364,6 +364,11 @@ void GameApp::devClearArena() {
     encounter_.wave = {};
     encounter_.rising.clear();
     finishPlaces(static_cast<int>(arenaMap_.places.size()));
+    if (!arenaMap_.places.empty()) { // he is where it matters: the near end of the last place
+        const MapPlace& last = arenaMap_.places.back();
+        const nu::Vec2 at{last.position.x, last.position.z + 0.5f * last.size.z - 6.0f};
+        character().setPosition({at.x, terrain_.surfaceHeight(at) + kPlayerFootOffset + 0.05f, at.y});
+    }
     run_.wave = waveCount() - 1;
     encounter_.phase = EncounterPhase::Cleared;
     encounter_.phaseTimer = kGateBreath;

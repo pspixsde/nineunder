@@ -64,10 +64,10 @@ Standing still in the open against four Imps that all hit (one spit each per ~1.
 him in about 6 s; a lone hound that lands every bite, in about 23 s. Moving, cover, the
 barrier and Q are what close that gap.
 
-**Arena I** starts with four placed Imps. The first kill alerts the rest. Later waves
-draw from nearby pools in groups, with a pause to spend Nox between waves. See
+**Arena I** is a way through eight places. Four Imps meet him first. Enemies stand in most
+places; some rise from the pools there as he clears it or breaks a toll chain. See
 [Progression](#progression-v0120-playtest-18) for the roster and [Encounter](#encounter)
-for the pace. The last wave has 2,050 HP, enough to reward saving the ultimate for it.
+for the pace. The last wave at the gate has 2,050 HP, enough to reward saving the ultimate for it.
 
 **What each ability is for:** fireball = steady single-target damage, the main source. Q =
 hit a line, push it back and break wind-ups (the answer to a lunging hound or a pack lining up
@@ -342,19 +342,20 @@ shipped map.
 **1. XP = 2.5 per fireball an enemy takes to kill.** Its XP is the work it costs, not how scary
 it is: Imp (4 fireballs) **10**, Hellhound (6) **15**. Scavenger Brute (12) **30**.
 
-**2. Arena I waves** give 630 XP before the boss. The first two clears each pay a level,
-so the first major can be ready for the Brute in wave 3. Level 6 comes during wave 5 and
-level 9 during wave 7. That gives a budget of 16 Nox and 3 Pure Nox before the den opens.
+**2. Arena I** gives 630 XP before the boss, as its seven waves did. The first two fights each
+pay a level, so the first major can be ready for the Brute in the Weighing Court. The two wings can be
+taken in either order. That gives a budget of 16 Nox and 3 Pure Nox before the den opens. Whoever he
+runs past stays behind, and so does the XP.
 
-| Wave | Imps | Hounds | Brutes | XP | Total XP | Level |
-|------|------|--------|--------|----|----------|-------|
-| 1 | 4 | 0 | 0 | 40 | 40 | 2 |
-| 2 | 2 | 2 | 0 | 50 | 90 | 3 |
-| 3 | 3 | 1 | 1 | 75 | 165 | 4 |
-| 4 | 3 | 4 | 0 | 90 | 255 | 5 |
-| 5 | 4 | 2 | 1 | 100 | 355 | 6 |
-| 6 | 3 | 2 | 2 | 120 | 475 | 7 |
-| 7 | 5 | 3 | 2 | 155 | 630 | 9 |
+| Place | Imps | Hounds | Brutes | XP | Total XP | Level |
+|-------|------|--------|--------|----|----------|-------|
+| The Tally Road | 4 | 0 | 0 | 40 | 40 | 2 |
+| The Drowned Colonnade | 5 | 3 | 0 | 95 | 135 | 3 |
+| The Weighing Court | 2 | 1 | 1 | 65 | 200 | 4 |
+| The Long Wait (west wing) | 5 | 3 | 0 | 95 | 295 | 5 |
+| The Collectors' Yard (east wing) | 1 | 2 | 2 | 100 | 395 | 7 |
+| The Pilgrims' Stair | 2 | 2 | 0 | 50 | 445 | 7 |
+| The Threshold | 5 | 3 | 3 | 185 | 630 | 9 |
 
 Both Wardens together pay another 240 XP. A full clear earns 870 total XP and reaches level 11.
 
@@ -366,7 +367,7 @@ costs 1 Pure Nox. Two minors lead to each major. The tree pauses the game.
 | Imp XP | `enemies.imp.xp` | 10 | | Rule 1: 4 fireballs × 2.5 |
 | Hellhound XP | `enemies.hellhound.xp` | 15 | | Rule 1: 6 fireballs × 2.5 |
 | Scavenger Brute XP | `enemies.brute.xp` | 30 | | Rule 1: 12 fireballs × 2.5 |
-| XP for level 2 | `economy.xpFirstLevel` | 40 | | Rule 3: exactly Arena I's wave 1 |
+| XP for level 2 | `economy.xpFirstLevel` | 40 | | Rule 3: exactly Arena I's first fight |
 | XP step per level | `economy.xpLevelStep` | 10 | | Rule 3: one level per wave early, slower later |
 | Nox per level | `economy.noxPerLevel` | 2 | | Two minors a level |
 | Pure Nox every N levels | `economy.pureNoxEveryLevels` | 3 | | Levels 3, 6, 9 …: one major per ~arena |

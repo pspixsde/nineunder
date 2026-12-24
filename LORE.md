@@ -99,6 +99,14 @@ The Dread Pit is currently conceived as **nine arenas**. Details are still in pr
 
 - **Husks.** When the aura finally presses a forgotten soul into an Imp, something is left behind: the shape it sat in for centuries, hugging its knees, dried hollow, the back split open where the Imp climbed out. They are brittle. Nobody comes to clear them away.
 - **Tally slabs.** The Wardens were meant to count every soul that crossed the threshold, and scratched the count into slabs, five strokes at a time. On each slab the strokes stop halfway.
+- **The way in.** Souls came ashore at the Ferryman's Landing, were counted on the Tally Road, stood in rows in the Drowned Colonnade and
+  were weighed in the Weighing Court. The great scales still stand there, one pan sunk, nobody at them. Whoever passed crossed the
+  bridge and climbed the Pilgrims' Stair to the gate.
+- **The bridge.** The Wardens had it drawn up, so that nobody would bring them work. Two **toll chains** hold it, each bound into a stone.
+- **The Long Wait.** Those nobody called went west and sat down. Rows of husks, on a spit of land under the ribs of something that
+  waited there longer than any of them.
+- **The Collectors' Yard.** Where the Scavenger Brutes bring what they drag in: coffins, carts, and nobody left to take delivery.
+- **The old ferry.** A boat like the Ferryman's lies sunk at the landing. Not his: nobody has seen him leave that one.
 - **Urns.** Clay jars for ink drawn from the river, black inside. What the Wardens wanted with it is open.
 
 One side of the platform forms a distinct shore against the river **Inkin** (also known as **Sinner Man's River**): a vast body of **Ink** so wide that the opposite bank is entirely invisible. Even the most hardened, ancient denizens of the Pit feel an absolute, paralyzing terror at the thought of entering it.

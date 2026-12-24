@@ -604,6 +604,14 @@ void GameApp::runDevAbilityPlan(float dt) {
             const nu::Vec3 to = arenaMap_.places.at(static_cast<size_t>(std::atoi(it->ability.c_str() + 4))).position;
             const nu::Vec2 free = nearestWalkable(nav_, {to.x, to.z}, 12.0f).value_or(nu::Vec2{to.x, to.z});
             character().setPosition({free.x, terrain_.surfaceHeight(free) + kPlayerFootOffset + 0.05f, free.y});
+        } else if (it->ability == "sweep") { // everyone who stands in this place goes down
+            run_.hp = run_.maxHp;
+            for (Enemy& enemy : enemies_) {
+                if (enemy.alive && enemy.riseTimer <= 0.0f && nearPlace(enemy.place, character().position(), 0.0f)) {
+                    enemy.hp = 0.0f;
+                    killEnemy(enemy);
+                }
+            }
         } else if (it->ability == "tolls") {
             for (const TollChain& chain : encounter_.tolls) {
                 strikeProp(chain.anchor, 99, {0.0f, 0.0f, 1.0f});

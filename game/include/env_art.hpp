@@ -103,6 +103,6 @@ inline constexpr float kTileMetres = 40.0f;
 
 /// The same for merged scenery: one body per surface. `scale`: metres per unit of its vertices.
 void addShotBodies(const SceneBuilder& scene, float scale, nu::PhysicsWorld& physics,
-                   std::vector<nu::PhysicsBodyId>* bodies = nullptr);
+                   std::vector<nu::PhysicsBodyId>* bodies = nullptr, BodyUse use = BodyUse::Shots);
 
 } // namespace nine

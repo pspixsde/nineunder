@@ -102,6 +102,7 @@ void GameApp::damageEnemy(Enemy& imp, float amount, const nu::Vec3& hitPos, bool
     }
 
     // Damage always aggroes, even outside aggro radius.
+    imp.grudge = kGrudgeSeconds;
     if (!imp.aggroed) {
         imp.aggroed = true;
         imp.returning = false;

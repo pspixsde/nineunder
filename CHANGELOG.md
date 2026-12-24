@@ -11,15 +11,22 @@ changes by theme. They have no separate builds or release dates.
 
 ### Added
 
+- **Arena I is a journey now.** He comes ashore far from the gate and finds his way to it through eight places: a landing, a road, a
+  drowned colonnade, a court with a great pair of scales, two wings, a stair and the old court before the wall. Each has its own
+  name, look, enemies and dangers. Only the enemies of the place he is in hunt him, and they give up if he gets away.
+- **The toll chains.** The bridge to the gate is up. Two chains hold it, one anchored at the end of each wing. Take the wings in
+  either order, strike the glowing anchors until they burst, and be ready for what rises then. When the second goes, the bridge falls.
+- The line at the top of the screen says what to do next, and names the place he is fighting in.
+- Coffins break. New ruins to find: statues, ramparts, a rib cage to walk through, a sunken ferry, carts and lamps.
+
 - **Enemy testing ground.** Run `.\scripts\run.ps1 --test-enemy brute` to fight one enemy on a flat floor.
   F5 restarts the fight and F6 cycles through Imps, Hellhounds, Brutes and single Wardens.
 
-- **The Scavenger Brute**, the third enemy of Arena I. In wave 3, a three-armed giant in a sack hood
+- **The Scavenger Brute**, the third enemy of Arena I. A three-armed giant in a sack hood
   drags a coffin by its handle. He is slow and takes 12 fireballs. He swings the coffin over his head and brings it down
   for 140 damage; sidestep or dash late in the swing, or break it with Q, and hit him while he hauls it back.
-- **Seven waves in Arena I.** The first kill wakes the other Imps. Hounds and six Brutes join the hunt
-  in stages. Reinforcements rise from the ink when two enemies remain.
-- The map editor places Brutes and sets how many rise in each wave.
+- **Three kinds of enemy in Arena I.** Hounds and six Brutes join the hunt in stages. Reinforcements rise from the ink when two enemies remain.
+- The map editor places Brutes and the new ruins, and sets the waves of the place you look at.
 - **The Wardens' den.** A ruined guard post in a black bluff on the east side of Arena I, chained shut and too dark to see
   into. Nobody can enter it.
 - **The Unbound Wardens** break through the chains after the final wave. Each twin has his own health bar.
@@ -31,6 +38,7 @@ changes by theme. They have no separate builds or release dates.
 
 ### Fixed
 
+- Rocks in front of the gate wall no longer show the light of its windows through them.
 - Imps step while recovering from a spit, including when backing away or strafing. Both arms stay clear of the torso during the finisher.
 - The fallen Brute rests his head and hands on the ground.
 

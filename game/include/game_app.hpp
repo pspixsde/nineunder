@@ -103,7 +103,6 @@ struct EncounterState {
     float valeLeft = 1.0f; ///< Sun-Glint Vale behind the wall: it dissolves as he walks into it (1 .. 0).
     std::vector<PlaceState> places; ///< One per place of the map.
     int place = -1;                 ///< Whose wave `wave` is.
-    WaveSpec strays;                ///< Left behind on the way: they rise with the last place's first wave.
     std::vector<TollChain> tolls;
     float bridgeTime = -1.0f;       ///< Into its scene; < 0: still up.
     float bannerTimer = 0.0f;

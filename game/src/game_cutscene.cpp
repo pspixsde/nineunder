@@ -116,8 +116,10 @@ void GameApp::updateCutscene(float dt) {
     updateCameraCollision(dt);
     updateEncounter(dt);
     updateFootsteps();
-    updateEnemyAi(dt); // the last bodies come to rest
-    updateProjectiles(dt);
+    if (c.kind != CutsceneKind::Bridge) { // there he may be in the middle of a fight: it waits
+        updateEnemyAi(dt);                // the last bodies come to rest
+        updateProjectiles(dt);
+    }
     updateLavaWaves(dt);
     updateZonesAndBurns(dt);
     updateVfx(dt);
@@ -146,8 +148,6 @@ void GameApp::finishCutscene() {
     const bool skipped = cutscene_.skipped >= 0.0f;
     if (cutscene_.kind == CutsceneKind::Bridge) {
         setBridge(true);
-        camera().yaw = lookFrom(character().position(), drawbridge()->position, kCameraFov).yaw;
-        camera().pitch = kCameraPitch;
         screenFade_ = 1.0f;
     } else if (cutscene_.kind == CutsceneKind::Wardens) {
         for (Enemy& enemy : enemies_) {

@@ -132,6 +132,8 @@ void GameApp::onInit() {
     // `--level N` starts at level N; `--shotview file.ppm` paints what shots hit
     // from the camera, to hold against a screenshot: scenery that is missing there lets shots through;
     // `--orbit yaw,pitch,distance[,height]` looks at him from there while he keeps aiming where he was;
+    // `--place N` starts with the places before N (from 0) cleared, at the landing: `goto7` takes him there, `sweep` kills everyone in
+    // the place he is in, `tolls` breaks both chains (all in `--autoability`).
     // `--windowed 1` stays in a window whatever the settings say; `--nofog 1` clears the mist (to look at the map from above).
     // `--skills id,id` owns those skill tree nodes. `--wardens secs` starts at the den after a delay.
     const auto floats = [](const std::string& text) {
@@ -210,7 +212,7 @@ void GameApp::onInit() {
             }
         }
     }
-    if (const auto wave = argValue("--wave"); wave && screen_ == AppScreen::Playing) {
+    if (const auto wave = argValue("--wave"); wave && screen_ == AppScreen::Playing && arenaMap_.places.empty()) {
         // Skip to wave N (1-based): the placed enemies are gone and wave N rises from the ink.
         const int n = std::clamp(std::atoi(wave->c_str()), 1, waveCount());
         if (n > 1) {
@@ -546,7 +548,7 @@ void GameApp::probeGround() {
     }
     NU_GAME_INFO("probe: {} ways into the den", open);
 
-    // Ways: from every pool, and from all over the level, to all over the level.
+    // Ways: from every pool, and from all over a place, to all over it (no enemy hunts from place to place).
     std::vector<nu::Vec2> ends;
     size_t pools = 0;
     for (const MapObject& obj : arenaMap_.objects) {
@@ -563,18 +565,23 @@ void GameApp::probeGround() {
         }
     }
     int lost = 0;
+    int asked = 0;
     double worst = 0.0;
     for (size_t i = 0; i < ends.size(); ++i) {
         for (size_t j = 0; j < ends.size(); ++j) {
+            if (i == j || placeAt(arenaMap_, {ends[i].x, 0.0f, ends[i].y}) != placeAt(arenaMap_, {ends[j].x, 0.0f, ends[j].y})) {
+                continue;
+            }
+            ++asked;
             const auto began = std::chrono::steady_clock::now();
-            const bool reached = i == j || pathfinder_.find(nav_, ends[i], ends[j]).reached;
+            const bool reached = pathfinder_.find(nav_, ends[i], ends[j]).reached;
             worst = std::max(worst, std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - began).count());
             if (!reached && ++lost <= 12) {
                 NU_LOG_WARN("probe: no way from ({:.1f}, {:.1f}) to ({:.1f}, {:.1f})", ends[i].x, ends[i].y, ends[j].x, ends[j].y);
             }
         }
     }
-    NU_GAME_INFO("probe: {} of {} ways not found ({} pools), slowest search {:.2f} ms", lost, ends.size() * (ends.size() - 1), pools, worst);
+    NU_GAME_INFO("probe: {} of {} ways not found ({} pools), slowest search {:.2f} ms", lost, asked, pools, worst);
 }
 
 void GameApp::writeShotView(const std::filesystem::path& path) {

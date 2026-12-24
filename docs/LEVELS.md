@@ -2,7 +2,7 @@
 
 Arena I uses the in-game map editor and [arena_i.json](../assets/maps/arena_i.json).
 The map stores terrain pieces, props, enemies, waves, spawn and exit positions.
-`game/src/arena_greybox.cpp` builds the island and places the environment kit.
+`game/src/level_ground.cpp` builds the ground from it and `game/src/arena_greybox.cpp` places the environment kit.
 
 ## Editing Arena I
 
@@ -23,11 +23,11 @@ The world is sized so that neither he nor the arena looks small:
 | Former humans (Imps, the Hunter) | 1.7–1.8 m | he towers over them |
 | Human-scale details | real-world: steps 0.18 m, urns 0.9 m, brazier bowls 1.1 m, cages 2.3 m | these are what make his size readable |
 | Architecture | monumental: columns about 7.5 m (1 m shaft), arches 6 m, wall 8–10 m, gate about 6.8 m | he stays small against the ruins |
-| Arena I footprint | about 97 × 82 m walkable (was 73 × 73 up to v0.20); outskirts and Inkin run on into the fog | no visible world edge |
+| Arena I footprint | about 165 × 270 m, of it 13,000 m² walkable; the court before the gate is 97 × 59 m; crags and Inkin run on into the fog | no visible world edge |
 | Terrain heights | terraces 1.8–3 m, the high ledge 4 m, sunken court 1.6 m deep; stair risers about 0.32 m; ramps 13–23° | Scoriath steps 0.4 m and walks slopes up to 50°; Imps step 0.45 m |
 
 Arena I is authored in v1 units and scaled by `kArenaScaleV2 = 1.3` at the end of the build
-(`game/src/arena_greybox.cpp`). Map JSON is in world units and carries `"version": 4`; maps
+(`game/src/arena_greybox.cpp`). Map JSON is in world units and carries `"version": 5`; maps
 without a version are scaled by 1.3 (x / z and pool radii) on load (`game/src/map_data.cpp`). Props (`game/src/props.cpp`)
 are authored directly at final scale and are not scaled again.
 
@@ -52,9 +52,34 @@ steeper camera makes the whole arena read as a diorama: keep it low when tuning.
 
 ### The shape of Arena I
 
-A rounded rectangle, cut straight by the gate wall in the north and by the den in the east. `kIslandRadiusX/Z`, `kIslandPower`
-and `IslandShape::center` in `arena_greybox.hpp` are the shape. Paving, litter, the ink's rise, the nav grid and collision all
-follow it. The wall line (`kIslandWallZ`) stays where it is: gate, path, vale and both cutscenes hang on it.
+A way of about 300 m from the shore in the south (z 240) to the gate wall in the north (z −32). The hub forks: both wings must be
+done, in either order, before the bridge comes down.
+
+```text
+                     the wall · THE GATE · the den (east)
+                            The Threshold            sunken court, two waves, then the Wardens
+                            The Pilgrims' Stair      first sight of the wall, then down to it
+                          ══ drawbridge ══           up until both toll chains are broken
+ The Long Wait ─────────── The Weighing Court ─────────── The Collectors' Yard
+ husks, rib cage, spit     the great scales, pylons       coffins, carts, terrace
+ [anchor 1]                                               [anchor 2]
+                            The Drowned Colonnade    flooded nave, ambush
+                          ── stone bridge ──
+                            The Tally Road           first fight
+                            The Ferryman's Landing   nobody here: look around
+```
+
+The map (`"version": 5`) says all of it; code only dresses it.
+
+- **`ground`**: `room`, `path` and `bridge` shapes with a height. `level_ground.cpp` joins them into one floor. `side` is how high the land
+  beside them stands: positive for crags, negative for a shore. `side` shapes change it locally. The edge along the wall and the
+  den's mouth is always cut straight: gate, path, vale and cutscenes hang on it. The editor cannot change `ground` or `places`; edit the JSON.
+- **`places`**: a box with a name, a line shown on first entry, and waves. Enemies placed or risen inside belong to it. They notice
+  him only there and give up when he is well out of it. Its waves rise from its own pools once it is quiet, or when its anchor breaks
+  (`onAnchor`). The `last` place brings the Wardens. Whoever was left behind on the way stays there. A place with waves needs two pools.
+- **`anchor`, `pylon`, `bridge`**: each anchor's chain runs over the nearest pylon to the raised leaf (`bridge` variant 0; variant 1 is the stone
+  bridge). All anchors broken: it falls. The nav grid always counts it as down; `IslandShape::bars` keeps everyone off it until then.
+- **Room for more.** Dead ends, terraces and the side room east of the colonnade are there for loot and secrets.
 
 Run the game with `--start play --probe 1` after changing the shape or the map. It logs holes in the ground, leaks around the
 edge, ways into the den, and places enemies can't walk between.
@@ -62,11 +87,11 @@ edge, ways into the den, and places enemies can't walk between.
 ### The Wardens' den
 
 The bosses' hiding place, a guard post cut into a bluff on the east edge (`buildDen` in `arena_greybox.cpp`, kit group `den`,
-model in `assets/source/env/kit_den.py`). It stands outside the island's outline and faces west, away from the sun.
+model in `assets/source/env/kit_den.py`). It stands outside the walkable ground and faces west, away from the sun.
 
 | Item | Where |
 |------|-------|
-| Position, facing, footprint | `kDen*` in `arena_greybox.hpp`; `inDen()` keeps scenery out of it |
+| Position, facing, footprint | `kDen*` in `level_ground.hpp`; `inDen()` keeps scenery out of it |
 | Mouth | 8.12 m wide, about 6 m high under the lintel after `kDenScale`, for two Wardens abreast |
 | Where the Wardens start and stop | `ArenaGreybox::den`: `inside[2]`, `outside[2]`, `yaw` |
 | Chains across the mouth | `den.chains`, drawn apart from the rest so that they can fall |
@@ -75,7 +100,7 @@ model in `assets/source/env/kit_den.py`). It stands outside the island's outline
 - **Nothing shows inside.** The throat is painted black, and six black sheets thicken toward the back, so no fire lights it.
 - **Keep the yard clear.** Braziers and clutter stand to both sides of the mouth, nothing in front of it.
 - `keepEnemyOnGround` pushes enemies back onto the island, so an enemy can't simply spawn at `inside`.
-- Clearing the final wave starts a skippable scene. Each Warden follows his track out of the den, then
+- Clearing the last place starts a skippable scene. Each Warden follows his track out of the den, then
   starts hunting from the yard. Skipping places both on the same marks. Both must die for the gate to move.
 - Use `--start play --wardens 2` to go straight to the entrance after two seconds. The editor shows the pair at their marks.
 
@@ -85,7 +110,7 @@ Built in code (`buildGateSlot` and `buildExitPath` in `game/src/arena_dressing.c
 
 | Item | Where | Keep in step with |
 |------|-------|-------------------|
-| Length, position of the ink fall | `kIslandPathLength`, `kInkFallSetback` in `arena_greybox.hpp` | `nextLevel` in the map |
+| Length, position of the ink fall | `kIslandPathLength`, `kInkFallSetback` in `level_ground.hpp` | `nextLevel` in the map |
 | Piers beside the path | `kPathPiers` in `arena_dressing.hpp` | the arch, pillars and cage standing on them in the map |
 | How far the gate sinks | `kGateTravel` in `arena_greybox.hpp` | the depth of the slot |
 
@@ -127,7 +152,7 @@ Two scripts write everything Arena I is dressed with. Edit them, not their outpu
 | Script | Writes | Run with |
 |--------|--------|----------|
 | `assets/source/env/textures.py [names…]` | `assets/textures/env/*` (tiling albedo, normal, ORM) | Python with numpy + Pillow |
-| `assets/source/env/kit.py [groups…]` (+ `kit_lib.py`) | `assets/models/env/arena_*.glb` | headless Blender 4.2 |
+| `assets/source/env/kit.py [groups…]` (+ `kit_lib.py`, `kit_journey.py`) | `assets/models/env/arena_*.glb` | headless Blender 4.2 |
 
 ## Authoring loop
 

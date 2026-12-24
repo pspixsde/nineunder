@@ -71,7 +71,7 @@ A frame, in order. Each step can be switched off with `--render-off <name>,...` 
 
 | Step | What it does | Name |
 |------|--------------|------|
-| Culling (`culling.hpp`, `mesh.hpp`) | Big meshes are split into chunks of up to 4096 triangles at load. Chunks, props and characters outside the view are skipped; characters use bounds that follow their joints. | `cull` |
+| Culling (`culling.hpp`, `mesh.hpp`) | Big meshes are split into chunks of up to 4096 triangles at load. Chunks, props and characters outside the view are skipped; characters use bounds that follow their joints. Static scenery past `RenderScene::drawDistance` (the fog has it) or a few pixels small is left out. | `cull` |
 | Batching (`draw_list.hpp`) | Equal mesh + material = one instanced draw. Per-draw data is in a storage buffer, not push constants. | `batch` |
 | Shadows | Casters marked `DrawItem::isStatic` are drawn once into a kept map; each frame restores and redraws only the patches moving casters touch. | `shadowcache` |
 | Lights (`light_clusters.hpp`) | The view is cut into 24 x 14 x 24 cells; a pixel only looks at the lights that reach its cell. | `lights` |
@@ -137,8 +137,10 @@ runs repeatable, for picture comparisons. Time the `release` preset: `dev` spend
 | `game_enemies.cpp` | Enemy spawning from the map, wind-up, spit, death |
 | `encounter.cpp` | Ink groups, axe timing and reach, the surviving twin and the gate condition (no GPU code, tested) |
 | `game_enemy_ai.cpp` | Enemy decisions and movement: roam, chase along nav paths, separation; Imps check their spit arc and reposition for a clear shot; Hellhounds flank, wind up and lunge; the Brute steps in and slams (`slamDown`); `--aidebug` overlay |
+| `game_journey.cpp` | The way through a level: its places, who belongs to them, when their waves start; the toll chains and the drawbridge (`--place N` starts with the places before N cleared) |
+| `level_ground.cpp` | The ground a level is made of (`GroundShape` in the map): one grid of heights and distances to its edge, bars that shut a bridge (no GPU code, tested) |
 | `game_encounter.cpp` | Waves rising from the ink, the Wardens and gate, keeping bodies on the island and on walkable ground (`moveEnemy`), how far the lava wave rolls (`groundReach`) |
-| `game_cutscene.cpp`, `cutscene.cpp` | The den, gate and Vale cutscenes (`AppScreen::Cutscene`): start, skip, end, his walk, titles; camera, cuts and how the vale goes over time (no GPU code, tested) |
+| `game_cutscene.cpp`, `cutscene.cpp` | The bridge, den, gate and Vale cutscenes (`AppScreen::Cutscene`): start, skip, end, his walk, titles; camera, cuts and how the vale goes over time (no GPU code, tested) |
 | `game_skills.cpp` | Skill tree: the constellation view (pan, zoom, tooltips), buying a node, `refreshSkills` (effective tuning) |
 | `game_menus.cpp` | Menus, Settings (incl. rebinding capture), HUD model, menu camera |
 | `ui/hud.cpp` | `Hud`: draws the `HudModel` and keeps its own motion (melting bars, reheating slots, flying Nox, the call to spend it). Knows nothing of the game. When to call is `skillCall` in `skill_tree.cpp` (tested); pictures are `ui::Art`, loaded by `GameApp::loadUiArt` |

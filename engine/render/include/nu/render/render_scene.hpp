@@ -114,6 +114,8 @@ struct RenderScene {
     float fogHeightFalloff = 0.5f;
     float fogBaseHeight = 0.0f;
     float fogMax = 1.0f;
+    /// > 0: static scenery farther off than this is left out (the fog has it), and so is what is tiny from afar.
+    float drawDistance = 0.0f;
     Vec4 clearColor{0.22f, 0.24f, 0.28f, 1.0f}; // stagnant dawn (linear HDR)
     float time = 0.0f;                          ///< Seconds; animates film grain.
     ShadowSettings shadow{};

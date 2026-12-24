@@ -297,7 +297,9 @@ void GameApp::drawMapEditorUi() {
         {"Bones", MapObjectKind::Bones},     {"Urn", MapObjectKind::Urn},          {"Cage", MapObjectKind::Cage},
         {"Terrace", MapObjectKind::Terrace}, {"Ramp", MapObjectKind::Ramp},        {"Stairs", MapObjectKind::Stairs},
         {"Basin", MapObjectKind::Basin},     {"Hellhound", MapObjectKind::Hellhound}, {"Husk", MapObjectKind::Husk},
-        {"Tally slab", MapObjectKind::Tally}, {"Brute", MapObjectKind::Brute},
+        {"Tally slab", MapObjectKind::Tally}, {"Brute", MapObjectKind::Brute},     {"Rampart", MapObjectKind::Rampart},
+        {"Statue", MapObjectKind::Statue},   {"Coffin", MapObjectKind::Coffin},    {"Cart", MapObjectKind::Cart},
+        {"Lantern", MapObjectKind::Lantern}, {"Ribs", MapObjectKind::Ribs},        {"Scales", MapObjectKind::Scales},
     };
     ImGui::TextDisabled("Add at the centre of the view");
     const float cellW = (ImGui::GetContentRegionAvail().x - ImGui::GetStyle().ItemSpacing.x * 2.0f) / 3.0f;
@@ -418,9 +420,17 @@ void GameApp::drawMapEditorUi() {
     }
 
     ImGui::Dummy(ImVec2{0.0f, 8.0f * s});
+    // In a level of places, each has its own: those of the place looked at.
+    std::vector<WaveSpec>* waves = &arenaMap_.waves;
+    if (!arenaMap_.places.empty()) {
+        const auto look = terrain_.raycast(camera().position(), camera().forward(), 600.0f);
+        const int place = placeAt(arenaMap_, look ? *look : camera().position());
+        waves = place >= 0 ? &arenaMap_.places[static_cast<size_t>(place)].waves : nullptr;
+        ImGui::TextUnformatted(place >= 0 ? arenaMap_.places[static_cast<size_t>(place)].name.c_str() : "Look at a place to edit its waves");
+    }
     ImGui::TextDisabled("Ink waves (after the placed enemies)");
-    for (size_t i = 0; i < arenaMap_.waves.size(); ++i) {
-        WaveSpec& wave = arenaMap_.waves[i];
+    for (size_t i = 0; waves != nullptr && i < waves->size(); ++i) {
+        WaveSpec& wave = (*waves)[i];
         char label[32];
         std::snprintf(label, sizeof(label), "Wave %zu Imps", i + 2);
         ImGui::SliderInt(label, &wave.imps, 0, 8);
@@ -433,12 +443,12 @@ void GameApp::drawMapEditorUi() {
         }
     }
     const float half = (ImGui::GetContentRegionAvail().x - ImGui::GetStyle().ItemSpacing.x) * 0.5f;
-    if (ImGui::Button("+ Wave", ImVec2{half, 0.0f}) && arenaMap_.waves.size() < 6) {
-        arenaMap_.waves.push_back({3, 0});
+    if (ImGui::Button("+ Wave", ImVec2{half, 0.0f}) && waves != nullptr && waves->size() < 6) {
+        waves->push_back({3, 0});
     }
     ImGui::SameLine();
-    if (ImGui::Button("- Wave", ImVec2{half, 0.0f}) && !arenaMap_.waves.empty()) {
-        arenaMap_.waves.pop_back();
+    if (ImGui::Button("- Wave", ImVec2{half, 0.0f}) && waves != nullptr && !waves->empty()) {
+        waves->pop_back();
     }
 
     ImGui::Dummy(ImVec2{0.0f, 12.0f * s});

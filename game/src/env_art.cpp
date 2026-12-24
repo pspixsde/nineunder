@@ -388,7 +388,7 @@ bool EnvArt::addShotBodies(std::string_view piece, const nu::Vec3& at, const nu:
     return true;
 }
 
-void addShotBodies(const SceneBuilder& scene, float scale, nu::PhysicsWorld& physics, std::vector<nu::PhysicsBodyId>* bodies) {
+void addShotBodies(const SceneBuilder& scene, float scale, nu::PhysicsWorld& physics, std::vector<nu::PhysicsBodyId>* bodies, BodyUse use) {
     std::array<std::future<nu::CollisionMeshPtr>, kEnvMatCount> jobs;
     for (size_t i = 0; i < kEnvMatCount; ++i) {
         if (!scene.parts[i].empty()) {
@@ -400,7 +400,7 @@ void addShotBodies(const SceneBuilder& scene, float scale, nu::PhysicsWorld& phy
             continue;
         }
         const nu::PhysicsBodyId body = physics.addMesh(jobs[i].get(), nu::Vec3{0.0f}, nu::Quat{1.0f, 0.0f, 0.0f, 0.0f}, scale, false);
-        physics.setUserData(body, surfaceUserData(shotSurface(static_cast<EnvMat>(i)), BodyUse::Shots));
+        physics.setUserData(body, surfaceUserData(shotSurface(static_cast<EnvMat>(i)), use));
         if (bodies != nullptr && body.valid) {
             bodies->push_back(body);
         }

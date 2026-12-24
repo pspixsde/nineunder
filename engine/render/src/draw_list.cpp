@@ -117,6 +117,9 @@ void DrawList::build(const RenderScene& scene, std::span<const int32_t> skinOffs
     staticSignature_ = 14695981039346656037ull;
     hashBytes(staticSignature_, &view.lightViewProj, sizeof(Mat4));
 
+    // Metres across per metre away: under this, a static thing is a few pixels in the haze.
+    constexpr float kTiny = 0.008f;
+    const float far2 = scene.drawDistance > 0.0f ? scene.drawDistance * scene.drawDistance : 0.0f;
     const Frustum camera(view.viewProj);
     const Frustum light(view.lightViewProj);
     for (size_t i = 0; i < scene.draws.size(); ++i) {
@@ -129,7 +132,9 @@ void DrawList::build(const RenderScene& scene, std::span<const int32_t> skinOffs
         const auto index = static_cast<uint32_t>(i);
         const Part whole{index, 0, item.mesh->indexCount, bounds.distance2(view.eye)};
 
-        if (!view.cull || camera.intersects(bounds)) {
+        const bool lost = view.cull && far2 > 0.0f && item.isStatic && !skinned && solid(item.blend) && layer(item) == 0 &&
+                          (whole.distance > far2 || glm::dot(bounds.max - bounds.min, bounds.max - bounds.min) < kTiny * kTiny * whole.distance);
+        if (!lost && (!view.cull || camera.intersects(bounds))) {
             if (!solid(item.blend)) {
                 const Vec3 d = Vec3{item.transform[3]} - view.eye;
                 blendedParts_.push_back({index, 0, item.mesh->indexCount, glm::dot(d, d)});
@@ -138,7 +143,7 @@ void DrawList::build(const RenderScene& scene, std::span<const int32_t> skinOffs
             } else {
                 for (const MeshChunk& chunk : item.mesh->chunks) {
                     const Bounds box = transformed(chunk.bounds, item.transform);
-                    if (camera.intersects(box)) {
+                    if (camera.intersects(box) && (far2 <= 0.0f || !item.isStatic || box.distance2(view.eye) < far2)) {
                         opaqueParts_.push_back({index, chunk.firstIndex, chunk.indexCount, box.distance2(view.eye)});
                     }
                 }

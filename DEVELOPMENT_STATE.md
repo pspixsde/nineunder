@@ -21,7 +21,7 @@ Related docs: [`README.md`](README.md) (build), [`docs/ARCHITECTURE.md`](docs/AR
 
 ## Current build
 
-Arena I is playable from Scoriath's awakening through seven waves, the Unbound Wardens, the gate opening and the
+Arena I is playable from Scoriath's awakening along the way to the gate (eight places, two toll chains, a drawbridge), the Unbound Wardens, the gate opening and the
 walk into Sun-Glint Vale. The run ends at the ink fall and returns to the menu. The owner
 playtested the combined Arena I content before the editor patch. [Focused checks](PLAYTEST.md#session-log) remain.
 
@@ -54,8 +54,8 @@ playtested the combined Arena I content before the editor patch. [Focused checks
 
 ### Gameplay / content
 
-- Arena I; map data in `assets/maps/arena_i.json` (map v4: waves list Imps,
-  Hellhounds and Brutes).
+- Arena I; map data in `assets/maps/arena_i.json` (map v5: ground shapes, and places with
+  their own waves of Imps, Hellhounds and Brutes). See [its shape](docs/LEVELS.md#the-shape-of-arena-i).
 - Terrain (`terrain.hpp`): Terrace, Ramp, Stairs and Basin pieces from the map give an
   analytic surface height, a terrain raycast and physics boxes; `arena_terrain.cpp` builds
   the ground as a 0.5 m grid mesh (render + Jolt mesh) with basins cut in, plus the piece
@@ -71,12 +71,12 @@ playtested the combined Arena I content before the editor patch. [Focused checks
   vantage spots. `--wave N` starts at wave N and `--wardens 0` starts at the boss entrance.
 - Shots sweep against the world each tick (`updateProjectiles`); impacts spawn embers or
   ink, a fading mark, a light flash and a sound by surface (`surface.hpp`).
-- Arena I is a bounded island built in code
-  (`arena_greybox.cpp`: outline, cliff, edge fence, wall with windows, gate, path, ink fall)
+- Arena I stands on the ground its map describes (`level_ground.cpp`), dressed in code
+  (`arena_greybox.cpp`: cliffs, crags, edge fence, wall with windows, gate, path, ink fall)
   with an art kit (`env_art.cpp`, `props.cpp`; `models/env/arena_*.glb`; override a prop with
   `models/env/<kind>.glb`), sky / mist / flames / ink (`arena_fx.cpp`), ash / ember
-  motes (`ambient_fx.cpp`) and an encounter loop (`game_encounter.cpp`): map Imps = wave 1,
-  further waves rise from ink pools. The gate sinks after both Wardens fall. Skippable scenes show
+  motes (`ambient_fx.cpp`) and an encounter loop (`game_journey.cpp`, `game_encounter.cpp`): enemies belong to a place and hunt
+  only there; its waves rise from its own pools. The gate sinks after both Wardens fall. Skippable scenes show
   the Wardens emerging, the gate opening and the walk into Sun-Glint Vale (see `docs/LEVELS.md`).
 - Audio: `nu::AudioEngine` has cached one-shots, spatial
   sound, looping handles with fades, Sfx / Ambience / Music / UI buses and OGG Vorbis;
@@ -95,7 +95,7 @@ playtested the combined Arena I content before the editor patch. [Focused checks
 - Map Editor: place / drag Imps, Hellhounds, Brutes, ink pools, props and terrain pieces (size, height, yaw,
   broken variant, snap). Terrain previews update live. Prop collision and navigation refresh
   after edits. Spawn + Next Level
-  (non-deletable); per-wave Imp, Hellhound and Brute counts.
+  (non-deletable); per place and wave: Imp, Hellhound and Brute counts.
 - Play: spawn from map, ink slow 50%, next-level → main menu.
 - [Progression](BALANCE.md#progression-v0120-playtest-18) covers XP per kill, the level curve
   and Nox rewards for clearing the waves and defeating the Wardens. XP bar with "LV n",
@@ -145,7 +145,7 @@ See `README.md`. Short path: VS Developer shell → `cmake --preset dev` →
   textures and some vertex positions differ. Keep the playtested model until a visual review
   of a replacement. See [the export check](docs/CHARACTERS.md#rebuilding-characters).
 - **Scavenger Brute.** Checked in scripted runs (rise, chase, slam, dodge, barrier, Q, death); feel and difficulty of
-  wave 3 are not yet checked by hand. His sounds are placeholders, with no footsteps or coffin drag. Open on the model:
+  the Weighing Court are not yet checked by hand. His sounds are placeholders, with no footsteps or coffin drag. Open on the model:
   finger and toe nails, a small pit in the skin of his upper back, a rough strap patch beside it.
 - **Wardens.** The twins reuse Brute sounds. Check attack timing, the solo backhand and the difficulty after buying skills.
 - **Audio.** Review the Imp's Zapsplat wind-up and death sounds alongside the new models.

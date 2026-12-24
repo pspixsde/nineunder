@@ -26,6 +26,7 @@ enum class BodyUse : uint8_t {
     All,
     Shots,    ///< Shots, the aim ray and the spit's arc only (add these bodies as not solid).
     Movement, ///< Walking and the camera only: another body stands in for shots.
+    Backdrop, ///< Shots and the camera: the rocks past the ground's edge, where nobody walks (not solid either).
 };
 
 /// `object`: which placed map object the body belongs to, if a hit should find it again.
@@ -62,12 +63,12 @@ inline constexpr size_t kNoObject = static_cast<size_t>(-1);
 
 /// What stops a body: the invisible walls too.
 [[nodiscard]] inline bool blocksMovement(uint64_t userData) {
-    return bodyUseFromUserData(userData) != BodyUse::Shots;
+    return bodyUseFromUserData(userData) != BodyUse::Shots && bodyUseFromUserData(userData) != BodyUse::Backdrop;
 }
 
 /// What the camera stays in front of.
 [[nodiscard]] inline bool blocksCamera(uint64_t userData) {
-    return surfaceFromUserData(userData) != Surface::Invisible && blocksMovement(userData);
+    return surfaceFromUserData(userData) != Surface::Invisible && bodyUseFromUserData(userData) != BodyUse::Shots;
 }
 
 } // namespace nine

@@ -253,7 +253,7 @@ void buildEdgeRocks(SceneBuilder& out, const EnvArt& art, const IslandShape& isl
             }
             if (hash01(id, 315) < (crag ? 0.62f : 0.42f)) { // and bigger ones behind it
                 const float size = crag ? range(id, 316, 2.6f, 6.4f) : range(id, 316, 0.8f, 3.2f);
-                lay(at + e.out * (size * 0.5f / kArenaScaleV2 + range(id, 312, 0.6f, crag ? 4.0f : 6.0f)), size, crag ? 0.22f : 0.10f, crag ? 1.15f : 1.0f);
+                lay(at + e.out * (size * 0.5f / kArenaScaleV2 + range(id, 312, 0.6f, crag ? 4.0f : 6.0f)), size, crag ? 0.36f : 0.10f, crag ? 1.15f : 1.0f);
             }
         }
     }

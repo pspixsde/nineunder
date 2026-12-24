@@ -72,20 +72,26 @@ TEST_CASE("progression: Arena I pace with the shipped tuning.json and map") {
     const int bruteXp = t.enemies[static_cast<size_t>(nine::EnemyType::Brute)].xp;
 
     nine::RunState run = nine::newRunState(t.player.maxHp);
-    std::vector<int> levelAfterWave;
-    int placed = 0;
-    for (const nine::MapObject& obj : map.objects) {
-        placed += obj.kind == nine::MapObjectKind::Imp ? impXp : obj.kind == nine::MapObjectKind::Hellhound ? houndXp : 0;
-    }
-    (void)nine::addXp(run, placed, t.economy);
-    levelAfterWave.push_back(run.level);
-    for (const nine::WaveSpec& wave : map.waves) {
-        (void)nine::addXp(run, wave.imps * impXp + wave.hellhounds * houndXp + wave.brutes * bruteXp, t.economy);
-        levelAfterWave.push_back(run.level);
+    std::vector<int> levelAfterPlace; // cleared one after the other
+    for (size_t i = 0; i < map.places.size(); ++i) {
+        int xp = 0;
+        for (const nine::MapObject& obj : map.objects) {
+            if (nine::placeAt(map, obj.position) == static_cast<int>(i)) {
+                xp += obj.kind == nine::MapObjectKind::Imp         ? impXp
+                      : obj.kind == nine::MapObjectKind::Hellhound ? houndXp
+                      : obj.kind == nine::MapObjectKind::Brute     ? bruteXp
+                                                                   : 0;
+            }
+        }
+        for (const nine::WaveSpec& wave : map.places[i].waves) {
+            xp += wave.imps * impXp + wave.hellhounds * houndXp + wave.brutes * bruteXp;
+        }
+        (void)nine::addXp(run, xp, t.economy);
+        levelAfterPlace.push_back(run.level);
     }
 
-    const std::vector<int> expected{2, 3, 4, 5, 6, 7, 9};
-    CHECK(levelAfterWave == expected);
+    const std::vector<int> expected{1, 2, 3, 4, 5, 7, 7, 9};
+    CHECK(levelAfterPlace == expected);
     CHECK(run.nox == 16);
     CHECK(run.pureNox == 3);
     CHECK(run.xp == 30);

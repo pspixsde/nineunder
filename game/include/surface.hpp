@@ -16,6 +16,7 @@ enum class Surface : uint8_t {
     Bone,      ///< Bone piles.
     Ink,       ///< Ink pools, the ink fall and Inkin.
     Clay,      ///< Urns.
+    Dark,      ///< Deep inside the Wardens' den: it swallows a shot, but it is not wet.
     Invisible, ///< Keeps Scoriath on the island; nothing else hits it.
     Count
 };

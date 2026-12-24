@@ -56,6 +56,7 @@ enum class Sfx : std::uint8_t {
     ImpactIron,  ///< a shot hits iron (cages, braziers)
     ImpactBone,  ///< a shot hits a bone pile
     InkSplat,    ///< Imp spit or a shot lands in ink
+    InkQuench,   ///< the molten rock of a fireball goes out in it
     ImpactClay,  ///< a shot hits an urn
     BreakClay,   ///< props going to pieces (breakables.hpp)
     BreakStone,

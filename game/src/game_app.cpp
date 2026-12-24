@@ -311,6 +311,7 @@ void GameApp::onShutdown() {
     }
     abilityFx_.destroy(renderer().meshes());
     sludge_.destroy(renderer().meshes());
+    inkFx_.destroy(renderer().meshes());
     renderer().meshes().destroy(basaltMesh_);
     renderer().meshes().destroy(cubeMesh_);
     renderer().meshes().destroy(cylinderMesh_);
@@ -339,6 +340,7 @@ void GameApp::buildArenaOne() {
     createLavaMeshes(factory);
     abilityFx_.create(factory);
     sludge_.create(factory);
+    inkFx_.create(factory);
     playerMesh_ = factory.createCapsule(0.4f, 0.5f, 10);
     impMesh_ = factory.createCapsule(0.35f, 0.45f, 10);
     projectileMesh_ = factory.createCube(1.0f);
@@ -600,7 +602,7 @@ void GameApp::writeShotView(const std::filesystem::path& path) {
     const nu::Vec3 right = camera().right();
     const nu::Vec3 up = glm::cross(right, forward);
     const float tall = std::tan(glm::radians(kCameraFov) * 0.5f);
-    constexpr nu::Vec3 kColors[] = {{0.8f, 0.8f, 0.8f}, {0.9f, 0.55f, 0.2f}, {0.4f, 0.6f, 1.0f}, {1.0f, 0.95f, 0.6f}, {0.7f, 0.3f, 0.9f}, {0.8f, 0.4f, 0.25f}}; // by Surface
+    constexpr nu::Vec3 kColors[] = {{0.8f, 0.8f, 0.8f}, {0.9f, 0.55f, 0.2f}, {0.4f, 0.6f, 1.0f}, {1.0f, 0.95f, 0.6f}, {0.7f, 0.3f, 0.9f}, {0.8f, 0.4f, 0.25f}, {0.15f, 0.15f, 0.15f}}; // by Surface
     std::ofstream file(path, std::ios::binary);
     file << "P6\n" << kWidth << " " << kHeight << "\n255\n";
     for (int y = 0; y < kHeight; ++y) {
@@ -1022,6 +1024,7 @@ void GameApp::resetEncounter() {
     scorchZones_.clear();
     abilityFx_.reset();
     sludge_.reset();
+    inkFx_.reset();
     trailParticles_.clear();
     impactParticles_.clear();
     impactDecals_.clear();

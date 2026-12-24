@@ -50,6 +50,7 @@ add_executable(NineUnder
     src/barrier_fx.cpp
     src/body_fire.cpp
     src/sludge_fx.cpp
+    src/ink_fx.cpp
     src/fissures.cpp
     src/ability_fx.cpp
     src/game_journey.cpp

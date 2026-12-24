@@ -13,6 +13,7 @@
 #include "encounter.hpp"
 #include "finisher.hpp"
 #include "map_data.hpp"
+#include "ink_fx.hpp"
 #include "kit_math.hpp"
 #include "navigation.hpp"
 #include "player_animator.hpp"
@@ -559,6 +560,8 @@ private:
     void updateProjectiles(float dt);
     /// Embers / ink, a decal, a light flash and a sound by material where a shot hits the world.
     void spawnImpact(const nu::Vec3& position, const nu::Vec3& normal, Surface surface, ProjectileOwner owner);
+    /// The pool whose ink stands over `position` (its height is ignored beyond a step or so).
+    [[nodiscard]] std::optional<InkSheet> inkPoolAt(const nu::Vec3& position) const;
     /// What a shot that hit a body with `bodySurface` at `position` actually struck: the ground
     /// inside an ink pool is Ink, next to a bone pile is Bone.
     [[nodiscard]] Surface shotSurfaceAt(const nu::Vec3& position, const nu::Vec3& normal, Surface bodySurface) const;
@@ -702,6 +705,7 @@ private:
     BodyFire bodyFire_;
     AbilityFx abilityFx_;
     SludgeFx sludge_;
+    InkFx inkFx_;
 
     SoundBank sounds_;
     nu::SoundHandle ambienceLoop_ = 0;

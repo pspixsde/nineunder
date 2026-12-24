@@ -11,6 +11,8 @@
 #include <cmath>
 #include <future>
 #include <optional>
+#include <unordered_map>
+#include <utility>
 
 namespace nine {
 namespace {
@@ -40,7 +42,9 @@ constexpr std::array<EnvSurface, kEnvMatCount> kSurfaces{{
 
 constexpr const char* kKitFiles[] = {"arena_columns", "arena_arches", "arena_ruins", "arena_iron", "arena_urns",
                                        "arena_husk",    "arena_tally",  "arena_wall",
-                                       "arena_windows", "arena_piers", "arena_gate", "arena_den"};
+                                       "arena_windows", "arena_piers", "arena_gate", "arena_den",
+                                       "arena_ramparts", "arena_statues", "arena_scales", "arena_bridges", "arena_pylon", "arena_tolls",
+                                       "arena_coffins", "arena_cart", "arena_lantern", "arena_ferry", "arena_ribs"};
 constexpr const char* kMaps[] = {"albedo", "normal", "orm"};
 
 [[nodiscard]] std::optional<EnvMat> matByName(std::string_view name) {
@@ -322,17 +326,43 @@ bool EnvArt::merge(std::string_view piece, const nu::Mat4& transform, SceneBuild
     return true;
 }
 
+std::vector<MeshBuilder> inTiles(const MeshBuilder& mesh, float metres) {
+    std::map<std::pair<int, int>, MeshBuilder> tiles;
+    std::map<std::pair<int, int>, std::unordered_map<uint32_t, uint32_t>> moved;
+    for (size_t i = 0; i + 2 < mesh.indices.size(); i += 3) {
+        const nu::Vec3 mid = (mesh.verts[mesh.indices[i]].position + mesh.verts[mesh.indices[i + 1]].position + mesh.verts[mesh.indices[i + 2]].position) *
+                             (mesh.unit / 3.0f);
+        const std::pair<int, int> key{static_cast<int>(std::floor(mid.x / metres)), static_cast<int>(std::floor(mid.z / metres))};
+        MeshBuilder& tile = tiles[key];
+        auto& known = moved[key];
+        for (size_t k = i; k < i + 3; ++k) {
+            const auto [it, fresh] = known.try_emplace(mesh.indices[k], static_cast<uint32_t>(tile.verts.size()));
+            if (fresh) {
+                tile.verts.push_back(mesh.verts[mesh.indices[k]]);
+            }
+            tile.indices.push_back(it->second);
+        }
+    }
+    std::vector<MeshBuilder> out;
+    for (auto& [key, tile] : tiles) {
+        out.push_back(std::move(tile));
+    }
+    return out;
+}
+
 void EnvArt::upload(nu::MeshFactory& factory, const SceneBuilder& scene, MeshPool& pool, std::vector<nu::DrawItem>& out,
                     bool castShadow) const {
     for (size_t i = 0; i < kEnvMatCount; ++i) {
         if (scene.parts[i].empty()) {
             continue;
         }
-        nu::DrawItem d;
-        d.mesh = pool.add(factory, scene.parts[i]);
-        dress(d, static_cast<EnvMat>(i));
-        d.castShadow = castShadow;
-        out.push_back(d);
+        for (const MeshBuilder& tile : inTiles(scene.parts[i], kTileMetres)) {
+            nu::DrawItem d;
+            d.mesh = pool.add(factory, tile);
+            dress(d, static_cast<EnvMat>(i));
+            d.castShadow = castShadow;
+            out.push_back(d);
+        }
     }
 }
 
@@ -358,7 +388,7 @@ bool EnvArt::addShotBodies(std::string_view piece, const nu::Vec3& at, const nu:
     return true;
 }
 
-void addShotBodies(const SceneBuilder& scene, float scale, nu::PhysicsWorld& physics, std::vector<nu::PhysicsBodyId>* bodies) {
+void addShotBodies(const SceneBuilder& scene, float scale, nu::PhysicsWorld& physics, std::vector<nu::PhysicsBodyId>* bodies, BodyUse use) {
     std::array<std::future<nu::CollisionMeshPtr>, kEnvMatCount> jobs;
     for (size_t i = 0; i < kEnvMatCount; ++i) {
         if (!scene.parts[i].empty()) {
@@ -370,7 +400,7 @@ void addShotBodies(const SceneBuilder& scene, float scale, nu::PhysicsWorld& phy
             continue;
         }
         const nu::PhysicsBodyId body = physics.addMesh(jobs[i].get(), nu::Vec3{0.0f}, nu::Quat{1.0f, 0.0f, 0.0f, 0.0f}, scale, false);
-        physics.setUserData(body, surfaceUserData(shotSurface(static_cast<EnvMat>(i)), BodyUse::Shots));
+        physics.setUserData(body, surfaceUserData(shotSurface(static_cast<EnvMat>(i)), use));
         if (bodies != nullptr && body.valid) {
             bodies->push_back(body);
         }

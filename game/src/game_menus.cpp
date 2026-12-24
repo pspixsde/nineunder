@@ -265,7 +265,13 @@ ui::HudModel GameApp::buildHudModel() {
     m.wave = run_.wave + 1;
     m.waveCount = waveCount();
     m.testEnemy = testEnemy_ ? archetype(*testEnemy_).name : nullptr;
-    m.enemiesAlive = encounter_.wave.remaining() + static_cast<int>(encounter_.rising.size());
+    const int here = arenaMap_.places.empty() ? -1 : placeHere();
+    if (!arenaMap_.places.empty()) { // where he is counts, not how often the ink has stirred
+        m.wave = 1 + 10 * (here + 1) + (here >= 0 ? encounter_.places[static_cast<size_t>(here)].wave : 0);
+        m.place = here >= 0 ? encounter_.places[static_cast<size_t>(here)].title.c_str() : "";
+        m.goal = journeyGoal();
+    }
+    m.enemiesAlive = here == encounter_.place ? encounter_.wave.remaining() + static_cast<int>(encounter_.rising.size()) : 0;
     m.inkStirring = encounter_.phase == EncounterPhase::InkStirring && encounter_.wave.sent == 0;
     m.wardens = encounter_.phase == EncounterPhase::Wardens;
     m.arenaCleared = exitOpen();
@@ -282,7 +288,7 @@ ui::HudModel GameApp::buildHudModel() {
         if (!imp.alive) {
             continue;
         }
-        ++m.enemiesAlive;
+        m.enemiesAlive += arenaMap_.places.empty() || imp.place == here ? 1 : 0;
         if (imp.type == EnemyType::Warden) {
             m.wardenHp[imp.warden.mirrored ? 1 : 0] = imp.hp / std::max(imp.maxHp, 1.0f);
             m.enraged = imp.warden.enraged;

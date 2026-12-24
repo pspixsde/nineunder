@@ -1,12 +1,16 @@
 #include "map_data.hpp"
 #include "encounter.hpp"
+#include "level_ground.hpp"
+#include "props.hpp"
 #include "terrain.hpp"
 
 #include <doctest/doctest.h>
 
+#include <algorithm>
 #include <deque>
 #include <filesystem>
 #include <fstream>
+#include <string_view>
 
 namespace {
 
@@ -232,40 +236,218 @@ TEST_CASE("map v3: plain wave numbers load as Imp-only waves") {
     CHECK(back.waves[1] == nine::WaveSpec{4, 0});
 }
 
-TEST_CASE("shipped Arena I: wave 1 is Imps only, reinforcements and Brutes build toward the final wave") {
+namespace {
+
+nine::ArenaMap shippedMap() {
     nine::ArenaMap map;
     REQUIRE(nine::loadArenaMap(std::filesystem::path(NU_TEST_SOURCE_DIR) / "assets/maps/arena_i.json", map));
-    bool placedHound = false;
-    for (const nine::MapObject& o : map.objects) {
-        placedHound = placedHound || o.kind == nine::MapObjectKind::Hellhound;
+    return map;
+}
+
+int placeNamed(const nine::ArenaMap& map, std::string_view id) {
+    for (size_t i = 0; i < map.places.size(); ++i) {
+        if (map.places[i].id == id) {
+            return static_cast<int>(i);
+        }
     }
-    CHECK_FALSE(placedHound);
-    REQUIRE(map.waves.size() == 6);
+    FAIL("no such place");
+    return -1;
+}
+
+/// Everything within `map` he and the enemies can walk to from the spawn.
+struct Reach {
+    nine::NavGrid grid;
+    std::vector<uint8_t> seen;
+
+    Reach(const nine::ArenaMap& map, bool bridgeUp) {
+        nine::IslandShape island;
+        island.field = nine::buildGroundField(map.ground, true);
+        nine::Terrain terrain;
+        terrain.build(map, island.field);
+        std::vector<nine::NavObstacle> props;
+        for (nine::MapObject obj : map.objects) {
+            if (!nine::isPropKind(obj.kind)) {
+                continue;
+            }
+            if (obj.kind == nine::MapObjectKind::Bridge && obj.variant == 0) {
+                const float yaw = glm::radians(obj.yaw);
+                const nu::Vec2 middle = nu::Vec2{obj.position.x, obj.position.z} + nu::Vec2{std::sin(yaw), std::cos(yaw)} * 8.6f;
+                island.bars.push_back({middle, {3.4f, 8.6f}, yaw, bridgeUp});
+                continue;
+            }
+            obj.position.y = terrain.surfaceHeight(obj.position);
+            std::vector<nine::PropCollider> parts;
+            nine::appendPropColliders(obj, parts);
+            for (const nine::PropCollider& c : parts) {
+                props.push_back({{c.center.x, c.center.z}, {c.halfExtents.x, c.halfExtents.z}, c.yaw,
+                                 c.center.y - c.halfExtents.y, c.center.y + c.halfExtents.y});
+            }
+        }
+        nu::Vec2 lo;
+        nu::Vec2 hi;
+        island.bounds(lo, hi);
+        grid = nine::bakeNavGrid(terrain, props, glm::floor(lo), hi, [&](nu::Vec2 p) { return island.walkable(p, 0.8f, false); });
+        seen.assign(static_cast<size_t>(grid.width * grid.depth), 0);
+        int sx = 0;
+        int sz = 0;
+        REQUIRE(grid.isWalkable({map.spawnPoint.x, map.spawnPoint.z}));
+        REQUIRE(grid.cellOf({map.spawnPoint.x, map.spawnPoint.z}, sx, sz));
+        std::deque<std::pair<int, int>> open{{sx, sz}};
+        seen[static_cast<size_t>(sz * grid.width + sx)] = 1;
+        while (!open.empty()) {
+            const auto [x, z] = open.front();
+            open.pop_front();
+            for (int k = 0; k < 9; ++k) {
+                const int nx = x + k % 3 - 1;
+                const int nz = z + k / 3 - 1;
+                if (k != 4 && grid.passable(x, z, nx, nz) && !seen[static_cast<size_t>(nz * grid.width + nx)]) {
+                    seen[static_cast<size_t>(nz * grid.width + nx)] = 1;
+                    open.emplace_back(nx, nz);
+                }
+            }
+        }
+    }
+
+    [[nodiscard]] bool leadsTo(const nu::Vec3& p, float radius) const {
+        for (float dz = -radius; dz <= radius; dz += nine::kNavCellSize) {
+            for (float dx = -radius; dx <= radius; dx += nine::kNavCellSize) {
+                int x = 0;
+                int z = 0;
+                if (dx * dx + dz * dz <= radius * radius && grid.cellOf({p.x + dx, p.z + dz}, x, z) &&
+                    seen[static_cast<size_t>(z * grid.width + x)]) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+};
+
+} // namespace
+
+TEST_CASE("shipped Arena I: it starts gently and builds toward the Threshold") {
+    const nine::ArenaMap map = shippedMap();
     CHECK(map.arena == 1);
-    CHECK(map.waves.front().brutes == 0);
-    CHECK(map.waves.back().brutes == 2);
-    const nine::EncounterTuning tuning;
+    CHECK(map.waves.empty());
+    REQUIRE(map.places.size() == 8);
+    CHECK(nine::placeAt(map, map.spawnPoint) == 0);
+    CHECK(map.places.back().last);
+    CHECK(std::count_if(map.places.begin(), map.places.end(), [](const nine::MapPlace& p) { return p.last; }) == 1);
+    CHECK(map.places.back().waves.size() == 2);
+    CHECK(map.places.back().waves.back().brutes == 2);
+
     int brutes = 0;
-    for (const auto& wave : map.waves) {
-        CHECK(wave.imps > 0);
-        CHECK(wave.hellhounds > 0);
-        brutes += wave.brutes;
-        nine::WaveQueue queue;
-        queue.start(wave);
-        REQUIRE(queue.remaining() == wave.total());
-        CHECK(std::count(queue.order.begin(), queue.order.end(), nine::EnemyType::Brute) == wave.brutes);
-        int alive = 0;
-        while (queue.remaining() > 0) {
-            const int count = queue.nextGroup(alive, tuning);
-            REQUIRE(count > 0);
-            queue.sent += count;
-            alive += count;
-            CHECK(alive <= tuning.waveCapacity);
-            CHECK(queue.nextGroup(alive, tuning) == 0);
-            alive = tuning.reinforceAt;
+    for (const nine::MapObject& obj : map.objects) {
+        if (!nine::isEnemyKind(obj.kind)) {
+            continue;
+        }
+        const int place = nine::placeAt(map, obj.position);
+        INFO("enemy at ", obj.position.x, ", ", obj.position.z);
+        CHECK(place >= 0); // nobody stands outside every place
+        CHECK((obj.kind == nine::MapObjectKind::Imp || place > placeNamed(map, "road")));
+        brutes += obj.kind == nine::MapObjectKind::Brute ? 1 : 0;
+    }
+    const nine::EncounterTuning tuning;
+    for (size_t i = 0; i < map.places.size(); ++i) {
+        const auto pools = std::count_if(map.objects.begin(), map.objects.end(), [&](const nine::MapObject& o) {
+            return o.kind == nine::MapObjectKind::InkPool && nine::placeAt(map, o.position) == static_cast<int>(i);
+        });
+        for (const nine::WaveSpec& wave : map.places[i].waves) {
+            INFO(map.places[i].id);
+            CHECK(pools >= 2); // it has somewhere to rise from
+            brutes += wave.brutes;
+            nine::WaveQueue queue;
+            queue.start(wave);
+            REQUIRE(queue.remaining() == wave.total());
+            CHECK(std::count(queue.order.begin(), queue.order.end(), nine::EnemyType::Brute) == wave.brutes);
+            int alive = 0;
+            while (queue.remaining() > 0) {
+                const int count = queue.nextGroup(alive, tuning);
+                REQUIRE(count > 0);
+                queue.sent += count;
+                alive += count;
+                CHECK(alive <= tuning.waveCapacity);
+                CHECK(queue.nextGroup(alive, tuning) == 0);
+                alive = tuning.reinforceAt;
+            }
         }
     }
     CHECK(brutes == 6);
+}
+
+TEST_CASE("shipped Arena I: both toll chains can be reached, the gate only over the bridge") {
+    const nine::ArenaMap map = shippedMap();
+    const Reach up(map, true);
+    const Reach down(map, false);
+    int anchors = 0;
+    for (const nine::MapObject& obj : map.objects) {
+        INFO(nine::mapObjectKindName(obj.kind), " at ", obj.position.x, ", ", obj.position.z);
+        if (obj.kind == nine::MapObjectKind::Anchor) {
+            CHECK(up.leadsTo(obj.position, 3.0f));
+            ++anchors;
+        } else if (nine::isEnemyKind(obj.kind)) {
+            CHECK(down.leadsTo(obj.position, 1.0f));
+        } else if (obj.kind == nine::MapObjectKind::InkPool) {
+            CHECK(down.leadsTo(obj.position, obj.radius + 1.5f));
+        }
+    }
+    CHECK(anchors == 2);
+    const int stair = placeNamed(map, "stair");
+    for (int i = 0; i < static_cast<int>(map.places.size()); ++i) {
+        INFO(map.places[static_cast<size_t>(i)].id);
+        CHECK(up.leadsTo(map.places[static_cast<size_t>(i)].position, 8.0f) == (i < stair));
+        CHECK(down.leadsTo(map.places[static_cast<size_t>(i)].position, 8.0f));
+    }
+}
+
+TEST_CASE("ground: a bar shuts a bridge and lets go again") {
+    nine::GroundShape room;
+    room.size = {40.0f, 0.0f, 40.0f};
+    room.rough = 0.0f;
+    nine::IslandShape island;
+    island.field = nine::buildGroundField(std::span(&room, 1), false);
+    CHECK(island.walkable({0.0f, 0.0f}, 0.5f, false));
+    CHECK_FALSE(island.walkable({30.0f, 0.0f}, 0.5f, false));
+    const nu::Vec3 in = island.clampInside({24.0f, 1.0f, 0.0f}, 0.5f);
+    CHECK(island.walkable({in.x, in.z}, 0.4f, false));
+    island.bars.push_back({{0.0f, 0.0f}, {3.0f, 6.0f}, 0.0f, true});
+    CHECK_FALSE(island.walkable({0.0f, 0.0f}, 0.5f, false));
+    CHECK(island.clampInside({0.0f, 0.0f, 5.0f}, 0.5f).z > 6.0f); // out by the shorter way
+    CHECK(island.clampInside({0.0f, 0.0f, -5.0f}, 0.5f).z < -6.0f);
+    island.bars.front().shut = false;
+    CHECK(island.walkable({0.0f, 0.0f}, 0.5f, false));
+}
+
+TEST_CASE("map v5: ground and places survive a save and load") {
+    nine::ArenaMap map;
+    nine::GroundShape path;
+    path.kind = nine::GroundKind::Path;
+    path.position = {1.0f, 2.0f, 3.0f};
+    path.to = {10.0f, 4.0f, -5.0f};
+    map.ground = {path};
+    nine::MapPlace place;
+    place.id = "yard";
+    place.name = "The Yard";
+    place.line = "A line.";
+    place.size = {10.0f, 0.0f, 20.0f};
+    place.onAnchor = true;
+    place.waves = {{1, 2, 1}};
+    map.places = {place};
+    const auto path5 = std::filesystem::temp_directory_path() / "nine_under_test_map_v5.json";
+    REQUIRE(nine::saveArenaMap(path5, map));
+    nine::ArenaMap back;
+    REQUIRE(nine::loadArenaMap(path5, back));
+    std::filesystem::remove(path5);
+    REQUIRE(back.ground.size() == 1);
+    CHECK(back.ground[0].kind == nine::GroundKind::Path);
+    CHECK(back.ground[0].to.z == doctest::Approx(-5.0f));
+    REQUIRE(back.places.size() == 1);
+    CHECK(back.places[0].name == "The Yard");
+    CHECK(back.places[0].onAnchor);
+    CHECK_FALSE(back.places[0].last);
+    CHECK(back.places[0].waves == map.places[0].waves);
+    CHECK(nine::placeAt(back, {4.0f, 0.0f, 9.0f}) == 0);
+    CHECK(nine::placeAt(back, {6.0f, 0.0f, 0.0f}) == -1);
 }
 
 TEST_CASE("arena roster applies to placed enemies and waves") {

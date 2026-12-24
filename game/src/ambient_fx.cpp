@@ -74,8 +74,20 @@ void AmbientMotes::puffAsh(const nu::Vec3& origin, int count) {
     }
 }
 
-void AmbientMotes::update(float dt) {
+void AmbientMotes::update(float dt, const nu::Vec3& around) {
     time_ += dt;
+    const nu::Vec3 went = around - around_;
+    around_ = around;
+    const nu::Vec3 size = max_ - min_;
+    for (Mote& m : motes_) {
+        if (m.ember || m.puff) {
+            continue;
+        }
+        m.position -= went; // ash is kept relative to him: what he leaves behind comes in again ahead
+        for (int k = 0; k < 3; k += 2) {
+            m.position[k] -= std::floor((m.position[k] - min_[k]) / size[k]) * size[k];
+        }
+    }
     for (Mote& m : motes_) {
         m.age += dt;
         const float sway = std::sin(time_ * 0.9f + m.phase);
@@ -88,7 +100,7 @@ void AmbientMotes::update(float dt) {
         }
     }
     for (Mote& m : motes_) {
-        if (!m.ember && !m.puff && (m.age >= m.lifetime || m.position.y < min_.y || m.position.z < min_.z)) {
+        if (!m.ember && !m.puff && (m.age >= m.lifetime || m.position.y < min_.y)) {
             respawnAsh(m, false);
         }
     }
@@ -98,7 +110,10 @@ void AmbientMotes::update(float dt) {
 }
 
 void AmbientMotes::appendDraws(const SpriteView& view, std::vector<nu::DrawItem>& out) const {
-    for (const Mote& m : motes_) {
+    for (Mote m : motes_) {
+        if (!m.ember && !m.puff) {
+            m.position += around_;
+        }
         const float life = std::clamp(m.age / m.lifetime, 0.0f, 1.0f);
         const float fade = std::min(1.0f, life * 6.0f) * (1.0f - life);
         if (m.ember) { // a spark, drawn out along its flight, cooling from yellow to red

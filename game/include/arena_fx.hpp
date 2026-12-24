@@ -75,8 +75,8 @@ void appendTongue(const SpriteView& view, const nu::Vec3& at, const nu::Vec3& ax
 /// The overcast sky; draw it last of the opaque scene, so covered sky costs nothing.
 void appendSky(const EnvArt& art, const nu::Vec3& eye, std::vector<nu::DrawItem>& out);
 
-/// Drifting ground mist over the shore, the sunken court and the wall's foot.
-void appendMist(const SpriteView& view, const ArenaGreybox& arena, float time, std::vector<nu::DrawItem>& out);
+/// Drifting mist beside the way and over the ink around `eye`, at the wall's foot and the den.
+void appendMist(const SpriteView& view, const ArenaGreybox& arena, const nu::Vec3& eye, float time, std::vector<nu::DrawItem>& out);
 
 /// Where the ink fall lands: spray boiling up and drops thrown out of it.
 void appendFallSpray(const SpriteView& view, const ArenaGreybox& arena, float time, std::vector<nu::DrawItem>& out);

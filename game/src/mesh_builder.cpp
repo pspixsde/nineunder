@@ -159,7 +159,7 @@ void MeshBuilder::slab(std::span<const nu::Vec2> outline, float top, nu::Vec2 ti
         return outline[static_cast<size_t>(k)];
     };
     const float turn = hash01(style.seed, 208) * 6.2831853f;
-    const nu::Vec3 up{0.0f, 1.0f, 0.0f};
+    const nu::Vec3 up = glm::normalize(nu::Vec3{-tilt.x, 1.0f, -tilt.y});
     const nu::Vec3 t{std::cos(turn), 0.0f, std::sin(turn)};
     const nu::Vec2 shift{hash01(style.seed, 209), hash01(style.seed, 210)};
     const nu::Vec4 face{color, 1.0f - style.wet};

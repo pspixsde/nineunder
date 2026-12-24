@@ -141,11 +141,20 @@ None open. Answered 2026-12-14:
 
 ## Session log
 
+### Unreleased — Arena I as a journey
+
+- Not yet checked by hand. Tests prove that every place, pool and anchor can be walked to, and the gate only over the bridge;
+  scripted runs showed the chains, the bridge scene, the waves at the gate and every start flag. Nobody has played it from shore to vale.
+- Play it from the landing. Is it clear where to go, and that the glowing anchors are to be struck? How long does it take to the den?
+- Try both orders of the wings, breaking an anchor before its guards are dead, and running past everyone to the bridge.
+  Whoever is left behind stays there, and he reaches the Wardens with less power. Is that a fair price?
+- Lure enemies out of their place. They should give up and walk back, without jitter at its border.
+- Dying anywhere starts again at the landing. Say if that is too far.
+- `--place 7` starts with only the gate left to do.
+
 ### Unreleased — Arena I integration
 
-- Not yet checked by hand. Check the larger arena, the sealed den, Imp spit, Hellhound movement
-  and the Brute’s wave 3 slam. Play all [seven waves](BALANCE.md#progression-v0120-playtest-18).
-  Look for pauses spent hunting a straggler, the hound pack in wave 4 and the two Brutes in each of waves 6 and 7.
+- Not yet checked by hand. Check the sealed den, Imp spit, Hellhound movement and the Brute’s slam.
 - Check the [Unbound Wardens](LORE.md#bosses) leaving the den. Dodge the chop, get behind the sweep,
   kill either twin, then watch for the survivor’s backhand. Check the gate stays shut until both die,
   walk through it and try a fresh run.

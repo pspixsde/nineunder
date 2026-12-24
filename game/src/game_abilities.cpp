@@ -591,6 +591,8 @@ void GameApp::runDevAbilityPlan(float dt) {
             }
         } else if (it->ability.starts_with("vale")) { // vale0.6: so much of it is left from here on
             devVale_ = std::strtof(it->ability.c_str() + 4, nullptr);
+        } else if (it->ability.starts_with("view")) { // view2: the third of the `--cam` views
+            devView_ = devViews_.at(static_cast<size_t>(std::atoi(it->ability.c_str() + 4)));
         } else if (it->ability == "skip") { // a cutscene
             skipCutscene();
         } else if (it->ability == "slay") { // scripted encounter checks: one real kill, never skip a pending rise
@@ -599,6 +601,22 @@ void GameApp::runDevAbilityPlan(float dt) {
                     damageEnemy(enemy, enemy.hp, enemy.position);
                     break;
                 }
+            }
+        } else if (it->ability.starts_with("goto")) { // goto3: to the middle of that place; tolls: the chains go
+            const nu::Vec3 to = arenaMap_.places.at(static_cast<size_t>(std::atoi(it->ability.c_str() + 4))).position;
+            const nu::Vec2 free = nearestWalkable(nav_, {to.x, to.z}, 12.0f).value_or(nu::Vec2{to.x, to.z});
+            character().setPosition({free.x, terrain_.surfaceHeight(free) + kPlayerFootOffset + 0.05f, free.y});
+        } else if (it->ability == "sweep") { // everyone who stands in this place goes down
+            run_.hp = run_.maxHp;
+            for (Enemy& enemy : enemies_) {
+                if (enemy.alive && enemy.riseTimer <= 0.0f && nearPlace(enemy.place, character().position(), 0.0f)) {
+                    enemy.hp = 0.0f;
+                    killEnemy(enemy);
+                }
+            }
+        } else if (it->ability == "tolls") {
+            for (const TollChain& chain : encounter_.tolls) {
+                strikeProp(chain.anchor, 99, {0.0f, 0.0f, 1.0f});
             }
         } else if (it->ability == "die") {
             it = devAbilityPlan_.erase(it);

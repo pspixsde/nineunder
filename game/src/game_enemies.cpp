@@ -53,6 +53,7 @@ void GameApp::syncEnemiesFromMap() {
         enemy.aggroRadius = aggroRadius > 0.5f ? aggroRadius : arch.aggroRadius;
         enemy.maxHp = arch.maxHp;
         enemy.hp = enemy.maxHp;
+        enemy.place = placeAt(arenaMap_, position);
         enemy.attackCooldown = arch.firstAttackDelay;
         pickEnemyRoamTarget(enemy);
         enemies_.push_back(enemy);
@@ -96,15 +97,7 @@ void GameApp::killEnemy(Enemy& enemy) {
     enemy.windupFlashTimer = 0.0f;
     enemy.burnStacks.clear();
 
-    // Once the first sentry falls the others hunt him, including the Imp on the far terrace.
-    if (run_.wave == 0) {
-        for (Enemy& other : enemies_) {
-            if (other.alive && !other.aggroed) {
-                other.aggroed = true;
-                other.ai = EnemyAiState::Chase;
-            }
-        }
-    }
+    alarmPack(enemy); // once the first falls, the others hunt him
 
     if (enemy.type == EnemyType::Warden) {
         for (Enemy& other : enemies_) {

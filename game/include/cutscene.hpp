@@ -8,6 +8,7 @@
 namespace nine {
 
 enum class CutsceneKind {
+    Bridge,  ///< The second toll chain has gone: the drawbridge comes down.
     Wardens, ///< Two Wardens emerge from the den.
     Gate, ///< The arena is cleared: the gate goes down, wherever he stands.
     Vale  ///< He steps through it: Sun-Glint Vale, until there is no vale.
@@ -36,6 +37,15 @@ struct CutsceneFrame {
 
 inline constexpr float kSceneSkipDelay = 0.6f; ///< Seconds before a key skips: one still held from the fight can't.
 inline constexpr float kSceneFade = 0.3f;      ///< To black, before a cut.
+
+// ---- The drawbridge ------------------------------------------------------------------------------
+inline constexpr float kBridgeLength = 6.6f;
+inline constexpr float kBridgeLetsGo = 1.2f;
+inline constexpr float kBridgeLandsAt = 3.3f;
+/// How far down it is at `t`: 0 upright .. 1 across, with the bounce.
+[[nodiscard]] float bridgeDown(float t);
+/// `hinge`: the foot of the bridge; `across`: the way it falls (unit length).
+[[nodiscard]] CutsceneFrame bridgeSceneFrame(float t, const nu::Vec3& hinge, const nu::Vec3& across);
 
 // ---- The den -----------------------------------------------------------------------------------
 inline constexpr float kDenLength = 6.2f;

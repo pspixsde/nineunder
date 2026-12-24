@@ -157,6 +157,8 @@ struct BreakableTuning {
     int tallyHits = 3;
     int brazierHits = 4;
     int cageHits = 5;
+    int coffinHits = 3;
+    int anchorHits = 6; ///< What a toll chain is anchored in.
     int waveHits = 3;  ///< The lava wave.
     int blastHits = 2; ///< Pyroclasm's burst, on top of the shot itself.
     int novaHits = 2;  ///< The barrier's nova.

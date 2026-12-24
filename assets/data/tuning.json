@@ -199,6 +199,8 @@
     "tallyHits": 3,
     "brazierHits": 4,
     "cageHits": 5,
+    "coffinHits": 3,
+    "anchorHits": 6,
     "waveHits": 3,
     "blastHits": 2,
     "novaHits": 2,

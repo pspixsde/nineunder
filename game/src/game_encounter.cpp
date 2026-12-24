@@ -52,7 +52,8 @@ void GameApp::resetEncounterState() {
         return;
     }
     setGateClosed(true);
-    showBanner("THE GREY THRESHOLD", "Clear the waves and defeat both Wardens.", 3.5f);
+    resetJourney();
+    showBanner("THE GREY THRESHOLD", arenaMap_.places.empty() ? "Clear the waves and defeat both Wardens." : "Find the way to the gate.", 3.5f);
 }
 
 void GameApp::setGateClosed(bool closed) {
@@ -79,15 +80,30 @@ void GameApp::updateEncounter(float dt) {
         const bool busy = dashActive() || ultCasting() || player_.reloading || !player_.windups.empty() || !character().onGround();
         return e.phaseTimer <= 0.0f && screen_ == AppScreen::Playing && !player_.finisher.active() && (!busy || e.phaseTimer < -4.0f);
     };
+    const auto openDen = [&] {
+        e.phase = EncounterPhase::Den;
+        e.phaseTimer = tuning_.encounter.waveBreather;
+        showBanner("THE DEN OPENS", "East of the courtyard", e.phaseTimer);
+    };
+    updateTolls(dt);
+    if (bridgeWaits() && readyForScene()) {
+        startCutscene(CutsceneKind::Bridge);
+        return;
+    }
+    const bool placesDone = updatePlaces();
     switch (e.phase) {
     case EncounterPhase::Fighting: {
-        const int alive = static_cast<int>(std::count_if(enemies_.begin(), enemies_.end(), [](const Enemy& enemy) {
-            return enemy.alive;
-        }));
+        const int alive = aliveIn(e.place);
         if (e.wave.remaining() > 0) {
             if (const int count = e.wave.nextGroup(alive, tuning_.encounter); count > 0) {
                 scheduleInkRises(count);
                 e.phase = EncounterPhase::InkStirring;
+            }
+            break;
+        }
+        if (!arenaMap_.places.empty()) {
+            if (placesDone) {
+                openDen();
             }
             break;
         }
@@ -109,9 +125,7 @@ void GameApp::updateEncounter(float dt) {
                               : wave.hellhounds > wave.imps ? "HELLHOUND PACK" : "THE INK STIRS";
             showBanner(title, sub, 2.8f);
         } else if (arenaMap_.arena == 1) {
-            e.phase = EncounterPhase::Den;
-            e.phaseTimer = tuning_.encounter.waveBreather;
-            showBanner("THE DEN OPENS", "East of the courtyard", e.phaseTimer);
+            openDen();
         } else {
             e.phase = EncounterPhase::Cleared;
             e.phaseTimer = kGateBreath;
@@ -198,7 +212,7 @@ void GameApp::scheduleInkRises(int count) {
     EncounterState& e = encounter_;
     std::vector<const MapObject*> pools;
     for (const MapObject& obj : arenaMap_.objects) {
-        if (obj.kind == MapObjectKind::InkPool) {
+        if (obj.kind == MapObjectKind::InkPool && (e.place < 0 || placeAt(arenaMap_, obj.position) == e.place)) {
             pools.push_back(&obj);
         }
     }
@@ -248,6 +262,7 @@ void GameApp::spawnRisenEnemy(EnemyType type, const nu::Vec3& position) {
     enemy.maxHp = arch.maxHp;
     enemy.hp = enemy.maxHp;
     enemy.aggroRadius = 40.0f;
+    enemy.place = encounter_.place;
     enemy.aggroed = true; // they come out of the ink already hunting
     enemy.ai = EnemyAiState::Chase;
     enemy.attackCooldown = arch.risenAttackDelay;
@@ -348,6 +363,12 @@ void GameApp::devClearArena() {
     }
     encounter_.wave = {};
     encounter_.rising.clear();
+    finishPlaces(static_cast<int>(arenaMap_.places.size()));
+    if (!arenaMap_.places.empty()) { // he is where it matters: the near end of the last place
+        const MapPlace& last = arenaMap_.places.back();
+        const nu::Vec2 at{last.position.x, last.position.z + 0.5f * last.size.z - 6.0f};
+        character().setPosition({at.x, terrain_.surfaceHeight(at) + kPlayerFootOffset + 0.05f, at.y});
+    }
     run_.wave = waveCount() - 1;
     encounter_.phase = EncounterPhase::Cleared;
     encounter_.phaseTimer = kGateBreath;

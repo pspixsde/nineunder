@@ -37,6 +37,10 @@ void appendPropDraws(const MapObject& obj, const PropPose& pose, const SceneryMo
     if (models.art == nullptr) {
         return;
     }
+    if (obj.kind == MapObjectKind::Lantern) {
+        models.art->append("lantern_light", pose.at, draws, {1.5f, 2.1f, 2.5f, 1.0f}, false);
+        lights.push_back({nu::Vec3{pose.at * nu::Vec4{0.0f, 2.85f, 0.62f, 1.0f}}, 9.0f, {0.62f, 0.82f, 1.0f}, 3.4f});
+    }
     const nu::Vec4 glow = highlight ? nu::Vec4{0.55f, 0.42f, 0.15f, 1.0f} : nu::Vec4{0.0f};
     for (const std::string& piece : propPieces(obj, pose.stage)) {
         models.art->append(piece, pose.at, draws, glow);

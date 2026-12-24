@@ -116,6 +116,8 @@ struct HudModel {
     int enemiesAlive = 0;
     int wave = 1;      // 1-based encounter wave
     int waveCount = 1;
+    const char* place = nullptr; ///< Where he is, in a level of places ("" between them); then `goal` says what to do.
+    const char* goal = nullptr;
     const char* testEnemy = nullptr;
     bool inkStirring = false;  // between waves, next one telegraphed
     bool wardens = false;

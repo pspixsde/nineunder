@@ -55,7 +55,7 @@ public:
     /// Merges a scatter piece (arena_ruins.glb: rocks, rubble, blocks, posts, grass) into builders.
     bool merge(std::string_view piece, const nu::Mat4& transform, SceneBuilder& out,
                const nu::Vec3& tint = nu::Vec3{1.0f}, float wet = 0.0f) const;
-    /// Uploads every used builder and appends one draw per surface.
+    /// Uploads every used builder and appends its draws, one per surface and square (kTileMetres).
     void upload(nu::MeshFactory& factory, const SceneBuilder& scene, MeshPool& pool, std::vector<nu::DrawItem>& out,
                 bool castShadow = true) const;
 
@@ -96,8 +96,13 @@ private:
     nu::GpuMesh dome_{};
 };
 
+/// Scenery is uploaded in squares of this size, so that what is far off or behind him costs nothing.
+inline constexpr float kTileMetres = 40.0f;
+/// `mesh` cut into such squares (world units).
+[[nodiscard]] std::vector<MeshBuilder> inTiles(const MeshBuilder& mesh, float metres);
+
 /// The same for merged scenery: one body per surface. `scale`: metres per unit of its vertices.
 void addShotBodies(const SceneBuilder& scene, float scale, nu::PhysicsWorld& physics,
-                   std::vector<nu::PhysicsBodyId>* bodies = nullptr);
+                   std::vector<nu::PhysicsBodyId>* bodies = nullptr, BodyUse use = BodyUse::Shots);
 
 } // namespace nine

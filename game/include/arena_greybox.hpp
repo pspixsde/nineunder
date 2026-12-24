@@ -39,6 +39,7 @@ struct ArenaGreybox {
     std::vector<nu::DrawItem> gateRunes; ///< Ember sigils burnt into them.
     std::vector<nu::PointLight> valeLights; ///< Sun-Glint Vale's daylight falling in through the windows (vale.hpp).
     std::vector<nu::Vec3> windows;       ///< Centres of the lit windows (world).
+    std::vector<nu::Vec4> openings;      ///< What the wall leaves open, the gate first: x0, x1, y0, y1 (world). A little more than the holes: the stone round them hides the rest.
     nu::Vec3 gateCenter{};
     nu::Vec3 gateHalfExtents{};
     WardenDen den;

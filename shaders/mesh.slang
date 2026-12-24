@@ -20,7 +20,7 @@ struct PointLight {
 };
 
 static const int kMaxBurnMarks = 128;
-static const int kMaxVeilOpenings = 8;
+static const int kMaxVeilOpenings = 16;
 static const int kBurnGroupSize = 8;
 static const float kBurnReach = 1.6; // ragged edges and ash reach this many half widths out (material.hpp)
 

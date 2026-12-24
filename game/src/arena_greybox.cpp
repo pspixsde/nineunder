@@ -11,6 +11,7 @@
 #include <cmath>
 #include <initializer_list>
 #include <iterator>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -24,6 +25,8 @@ constexpr float kPi = 3.14159265f;
 constexpr float kCourtHalfWidth = 37.4f; ///< Of the court, along the wall.
 constexpr float kBayWidth = 5.8f; ///< The wall kit's bays, 7.54 m, in v1 units.
 constexpr int kWindowBays[] = {1, 3}; ///< Bays (counted from the gate) with barred windows.
+constexpr float kWheelHeight = 11.3f; ///< Middle of the wheel window over the gate (m): ROSE_Y in kit.py.
+constexpr float kWheelRadius = 2.0f;  ///< ROSE_R there, and a little more.
 
 /// The arena is authored in v1 units (a 1.8 m hero) and scaled up once, at the end of the build,
 /// to the v2 footprint (kArenaScaleV2, docs/LEVELS.md). Colliders go through this wrapper.
@@ -180,9 +183,9 @@ ArenaGreybox buildArenaOneGreybox(nu::MeshFactory& meshes, nu::PhysicsWorld& phy
     const float wallHalf = (kCourtHalfWidth + 3.0f - 2.2f) * 0.5f; // from the gate posts past the court's edge
     phys.use = BodyUse::Movement; // shots hit the stone as it is drawn, and fly out through a breach
     for (const float side : {-1.0f, 1.0f}) {
-        phys.addBox({wallHalf, 3.5f, 0.35f}, {side * (2.2f + wallHalf), 3.5f, wallFace}, true);
+        phys.addBox({wallHalf, 6.6f, 0.35f}, {side * (2.2f + wallHalf), 6.6f, wallFace}, true);
         for (int k = 0; k < 12; ++k) { // pilasters
-            phys.addBox({0.55f, 3.75f, 0.55f}, {side * (kBayWidth * (0.75f + static_cast<float>(k))), 3.75f, wallFace + 0.45f}, true);
+            phys.addBox({0.55f, 6.6f, 0.55f}, {side * (kBayWidth * (0.75f + static_cast<float>(k))), 6.6f, wallFace + 0.45f}, true);
         }
         phys.addBox({0.5f, 3.6f, 0.5f}, {side * 2.7f, 3.6f, wallFace + 0.2f}, true); // gate jambs
         for (const int k : kWindowBays) {
@@ -334,34 +337,49 @@ ArenaGreybox buildArenaOneGreybox(nu::MeshFactory& meshes, nu::PhysicsWorld& phy
     // ---- The wall itself, from the kit (metres) -------------------------------------------------
     const float bay = kBayWidth * kArenaScaleV2;
     const float faceZ = wallFace * kArenaScaleV2;
-    const auto place = [&](const char* piece, float x, float yaw = 0.0f, bool shadow = true) {
+    const auto place = [&](const std::string& piece, float x, float yaw = 0.0f, bool shadow = true) {
         art.append(piece, trs({x, 0.0f, faceZ}, yaw, nu::Vec3{1.0f}), arena.draws, nu::Vec4{0.0f}, shadow);
         art.addShotBodies(piece, {x, 0.0f, faceZ}, procgen::yawQuat(yaw), 1.0f, physics);
     };
+    // The upper storey throws no shadow: the sun stands low behind the wall, and the whole court would lie in it.
     place("gatewall", 0.0f);
+    place("gatewall_up", 0.0f, 0.0f, false);
+    arena.openings = {{-3.4f, 3.4f, 0.0f, 7.1f}, {-kWheelRadius, kWheelRadius, kWheelHeight - kWheelRadius, kWheelHeight + kWheelRadius}};
+    arena.windows.push_back({0.0f, kWheelHeight, faceZ + 0.2f});
     for (const float side : {-1.0f, 1.0f}) {
         const int left = side < 0.0f ? 1 : 0;
         for (int k = 0; k < 12; ++k) { // on past the island, until the mist takes it
             const bool close = k < 6; // he can walk up to these
-            static constexpr const char* kPiers[] = {"pilaster_0", "pilaster_1", "pilaster_2"};
-            place(close ? kPiers[(k * 2 + left) % 3] : "pier_far", side * (0.75f + static_cast<float>(k)) * bay, 0.0f, close);
+            const auto wall = [&](const std::string& piece, const std::string& upper, float x) {
+                place(piece, x, 0.0f, close);
+                if (close) { // the far pieces are one from top to bottom
+                    place(upper, x, 0.0f, false);
+                }
+            };
+            const std::string pier = std::to_string((k * 2 + left) % 3);
+            wall(close ? "pilaster_" + pier : "pier_far", "pilaster_up_" + pier, side * (0.75f + static_cast<float>(k)) * bay);
             if (k == 0) {
                 continue; // the gate's own bay
             }
             const bool windows = std::find(std::begin(kWindowBays), std::end(kWindowBays), k) != std::end(kWindowBays);
-            const char* const piece = windows ? ((left != 0) == (k == 1) ? "window_0" : "window_1")
-                                      : close ? ((k + left) % 2 == 0 ? "bay_0" : "bay_1")
-                                             : ((k + left) % 2 == 0 ? "bay_far_0" : "bay_far_1");
-            place(piece, side * (0.25f + static_cast<float>(k)) * bay, 0.0f, close);
+            const std::string number = (windows ? (left != 0) == (k == 1) : (k + left) % 2 == 0) ? "0" : "1";
+            const std::string kind = windows ? "window_" : close ? "bay_" : "bay_far_";
+            wall(kind + number, kind + "up_" + number, side * (0.25f + static_cast<float>(k)) * bay);
         }
         // Windows with bars: Sun-Glint Vale lies behind them (vale.hpp).
         for (const int k : kWindowBays) {
             for (const float half : {-1.32f, 1.32f}) {
                 const nu::Vec3 at{side * (0.25f + static_cast<float>(k)) * bay + half, 4.6f, faceZ};
                 arena.windows.push_back(at + nu::Vec3{0.0f, 0.0f, 0.2f});
+                arena.openings.push_back({at.x - 0.80f, at.x + 0.80f, at.y - 1.10f, at.y + 1.25f});
                 // The bars are too close for a fireball.
                 physics.setUserData(physics.addBox({0.6f, 0.95f, 0.05f}, at, true), surfaceUserData(Surface::Iron, BodyUse::Shots));
             }
+            // And a tall one over each pair, in the upper storey.
+            const nu::Vec3 high{side * (0.25f + static_cast<float>(k)) * bay, 11.0f, faceZ};
+            arena.windows.push_back(high + nu::Vec3{0.0f, 0.0f, 0.2f});
+            arena.openings.push_back({high.x - 0.95f, high.x + 0.95f, high.y - 1.55f, high.y + 1.65f});
+            physics.setUserData(physics.addBox({0.75f, 1.4f, 0.05f}, high, true), surfaceUserData(Surface::Iron, BodyUse::Shots));
         }
     }
     buildDen(arena, meshes, physics, pool, art);

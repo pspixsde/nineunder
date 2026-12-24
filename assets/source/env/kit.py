@@ -276,7 +276,9 @@ def distant():
 
 BAY = 7.54            # pilaster to pilaster (two rubble tiles)
 FACE = .455           # half the wall's thickness
-STRING = 7.9          # string course under the parapet
+STRING = 7.9          # string course between the two storeys
+LEDGE = 8.06          # where the lower storey ends and the upper one stands on it: nothing opens below this but the windows
+CORNICE = 13.3        # the ledge on corbels under the parapet
 BONES = (2.25, 2.95)  # the course of bone, inside
 BONES_OUT = (3.0, 3.6)
 RUBBLE_H = None
@@ -346,9 +348,9 @@ def weathered(seed, top, soaked=False):
     return paint
 
 
-def panel(p, x0, x1, top, hole=None, res=.085, bottom=-.4, z=FACE, depth=1.0, tint=(1, 1, 1), shift=(0, 0), sink=None, paint=None):
+def panel(p, x0, x1, top, hole=None, res=.085, bottom=-.4, z=FACE, depth=1.0, tint=(1, 1, 1), shift=(0, 0), sink=None, paint=None, deep=.13):
     """Masonry face displaced by its own texture's height. `hole(x, y)` is true inside an opening,
-    `sink(x, y)` (0..1) sets parts of it back; `shift` slides the masonry (in tiles), so no two bays match."""
+    `sink(x, y)` (0..1) sets parts of it back by `deep`; `shift` slides the masonry (in tiles), so no two bays match."""
     nx = max(2, int((x1 - x0) / res) + 1)
     gx = np.linspace(x0, x1, nx)
     X0 = gx[None]
@@ -359,7 +361,7 @@ def panel(p, x0, x1, top, hole=None, res=.085, bottom=-.4, z=FACE, depth=1.0, ti
     Z = relief(X, Y, x0, x1, shift) * depth                     # flush where panels meet
     if sink is not None:
         s = sink(X.ravel(), Y.ravel()).reshape(X.shape)
-        Z = Z * (1 - s) - .13 * s
+        Z = Z * (1 - s) - deep * s
     Z = Z + z
     v = np.stack((X, Y, Z), 2).reshape(-1, 3)
     f = grid(nx, ny)
@@ -493,19 +495,6 @@ def footing(p, x0, x1, seed):
         k += 1
 
 
-def collapse(p, breaches, seed, outside=False):
-    """What came down out of a breach, at the foot of the wall."""
-    r = rnd(seed)
-    for c, half, low in breaches:
-        spots = [(c + r.normal(0, half * .7), FACE + .25 + abs(r.normal(0, .55))) for _ in range(7)]
-        debris(p, spots, seed + int(c * 10), .16, .46, tris=150)
-        if outside:
-            for k in range(2):                                      # whole lumps of masonry, half under the ink
-                s = r.uniform(.8, 1.25)
-                p.add(wear(box(s * 1.5, s, s * .85, .03), seed * 3 + k, .05, chips=16, chip=.3, tris=420), 'rubble', (.62, .62, .62),
-                      loc=(c + (k - .5) * r.uniform(1.4, 2.4), -.42, FACE + r.uniform(1.0, 1.9)), rot=(r.normal(0, .35), r.uniform(0, 6), r.normal(0, .35)), wet=.4)
-
-
 def plaster(p, x0, x1, y0, y1, seed, thr, hole=None, res=.06, z=FACE):
     """Render still clinging to the stone."""
     nx, ny = int((x1 - x0) / res) + 1, int((y1 - y0) / res) + 1
@@ -527,11 +516,11 @@ def plaster(p, x0, x1, y0, y1, seed, thr, hole=None, res=.06, z=FACE):
         p.add((pts[used], inv.reshape(-1, 3)), 'plaster', (.93, .92, .89), sharp=60)
 
 
-def arch_ring(p, cx, spring, r0, r1, depth, n, seed, key=True, tris=420, z=0.0, tint=STONE):
-    """Voussoirs from spring to spring, each a separate worn stone right through the wall."""
+def arch_ring(p, cx, spring, r0, r1, depth, n, seed, key=True, tris=420, z=0.0, tint=STONE, turn=PI):
+    """Voussoirs from spring to spring (`turn`: how far round), each a separate worn stone right through the wall."""
     r = rnd(seed)
     for k in range(n):
-        a0, a1 = PI * k / n + .006, PI * (k + 1) / n - .006
+        a0, a1 = turn * k / n + .006, turn * (k + 1) / n - .006
         big = key and k == n // 2
         ro, d = r1 + (.14 if big else r.uniform(-.02, .03)), depth + (.12 if big else r.uniform(-.02, .03))
         am = (a0 + a1) / 2
@@ -592,15 +581,14 @@ def in_window(x, y):
     return ((y > SILL - .12) & (y < SPRING) & (dx < WIN_R + .16)) | ((y >= SPRING) & (np.hypot(dx, y - SPRING) < WIN_R + .18))
 
 
-def masonry(p, half, seed, top, breaches, hole, y=STRING, res=.085, plastered=.60, bones=True):
-    """Both sides of a stretch of wall, its top, foundations and dressings. The outside is modelled facing
+def masonry(p, half, seed, hole, y=STRING, res=.085, plastered=.60, bones=True):
+    """Both sides of a stretch of the lower storey, its foundations and dressings; storey() stands on it. The outside is modelled facing
     +Z like the inside and turned round, so everything it reads is mirrored first."""
-    r = rnd(seed + 900)
-    slide = (r.random(), r.random())
+    slide = bedding(seed)
+    crown = lambda x: LEDGE
     mirror = lambda g: None if g is None else (lambda x, y: g(-x, y))
     for k, q in enumerate((p, Behind(p))):
         out = k == 1
-        crown = (lambda x: top(-x)) if out else top
         gap = mirror(hole) if out else hole
         band = BONES_OUT if out else BONES
         shy = None if hole is None else (lambda x, y: gap(x, y) | gap(x - .5, y) | gap(x + .5, y) | gap(x, y + .3))
@@ -613,18 +601,99 @@ def masonry(p, half, seed, top, breaches, hole, y=STRING, res=.085, plastered=.6
             ossuary(q, mask, -half + .7, half - .7, *band, seed + 60 + k, .14 if out else .125)
         covered = (lambda x, y: mask(x, y) > .05) if bones else (lambda x, y: np.zeros(len(x), bool))
         bare = covered if gap is None else (lambda x, y: gap(x, y) | covered(x, y))
-        low = min([9.9] + [b[2] for b in breaches])
-        plaster(q, -half + .6, half - .6, .9 if out else .3, min(y - .2, low - .3), seed + 4 + k, plastered + .03 * k, bare, res=.06 if not out else .09)
-    crest(p, -half, half, top, seed, res, shift=slide)
+        plaster(q, -half + .6, half - .6, .9 if out else .3, y - .2, seed + 4 + k, plastered + .03 * k, bare, res=.06 if not out else .09)
     footing(Behind(p), -half, half, seed + 70)
-    collapse(p, breaches, seed + 80)
-    collapse(Behind(p), [(-c, h, low) for c, h, low in breaches], seed + 85, outside=True)
 
 
-def bay(name, seed, windows, breaches, thr=.60):
+def bedding(seed):
+    """How far the masonry of a bay is slid along, so no two match; both storeys of one share it."""
+    r = rnd(seed + 900)
+    return r.random(), r.random()
+
+
+def corbels(p, x0, x1, seed, y, hole=None, step=.66):
+    """The row of stones that carries the upper ledge. A few have dropped out."""
+    r = rnd(seed)
+    n = int(round((x1 - x0) / step))
+    for k in range(n):
+        x = x0 + (k + .5) * (x1 - x0) / n
+        if r.random() < .08 or (hole is not None and hole(np.array([x]), np.array([y - .3]))[0]):
+            continue
+        m = join(box(.27, .20, .44, .02), move(box(.25, .20, .30, .02), (0, -.17, -.06)), move(box(.22, .15, .17, .02), (0, -.32, -.12)))
+        p.add(wear(m, seed * 31 + k, .03, chips=5, chip=.12, tris=110), 'limestone', tuple(np.array([.90, .89, .86]) * r.uniform(.74, 1.02)),
+              loc=(x + r.normal(0, .012), y - .28, FACE + .12), rot=(r.normal(0, .015), r.normal(0, .03), r.normal(0, .02)), shift=(r.random(), r.random()))
+
+
+def niche(p, cx, y0, spring, r0, seed, skull=False, tris=84):
+    """The dressings of a blind arch in one face; panel() sets the masonry in it back."""
+    z = FACE - .02
+    arch_ring(p, cx, spring, r0, r0 + .27, .30, 9, seed, tris=tris, z=z)
+    for s in (-1, 1):
+        jamb(p, cx + s * r0, y0, spring, s * .27, .28, seed + 1 + s, tris, z=z)
+    p.add(wear(box(r0 * 2 + .78, .19, .46, .02), seed + 5, .03, chips=9, chip=.16, tris=3 * tris), 'limestone', STONE, loc=(cx, y0 - .09, z + .02))
+    if skull:                                                   # set out on the sill by somebody who was counting
+        if not SKULLS:
+            skulls()
+        r = rnd(seed + 6)
+        for k in range(r.integers(1, 4)):
+            v, f = SKULLS[r.integers(len(SKULLS))]
+            p.add((v * .82, f), 'bone', tuple(np.array([1.0, .96, .87]) * r.uniform(.7, .95)), loc=(cx - .3 + .3 * k + r.normal(0, .03), y0 - .01, FACE - .02), rot=(0, r.normal(0, .5), 0))
+
+
+NICHE_Y, NICHE_SPRING = 9.35, 11.45                             # sill and spring line of the blind arches
+
+
+def in_arch(cx, y0, spring, r, grow=0.0):
+    """True inside an arched opening of half width `r`, grown by `grow`."""
+    return lambda x, y: ((y > y0 - grow) & (y < spring) & (abs(x - cx) < r + grow)) | ((y >= spring) & (np.hypot(x - cx, y - spring) < r + grow))
+
+
+def storey(name, half, seed, lo, hi, breaches, niches, hole=None, cornice=CORNICE, res=.125):
+    """The upper storey: blind arches, a ledge on corbels, and what is left of the parapet. A breach never comes down
+    to the ledge, so nobody in the arena sees over the wall. `niches`: (centre, sill, spring line, half width)."""
+    p = Piece(name, reach=1.0, ground=False)
+    top = skyline(seed + 7, -half, half, lo, hi, breaches)
+    slide = bedding(seed)
+    r = rnd(seed + 11)
+    for k, q in enumerate((p, Behind(p))):
+        out = k == 1
+        m = -1 if out else 1
+        crown = (lambda x: top(-x)) if out else top
+        gap = None if hole is None else ((lambda x, y: hole(-x, y)) if out else hole)
+        arches = [in_arch(m * c, y0, spring, r0, .06) for c, y0, spring, r0 in niches]
+        sunk = lambda x, y: np.any([a(x, y) for a in arches], 0).astype(float) if arches else np.zeros(len(x))
+        panel(q, -half, half, crown, gap, res, bottom=LEDGE - .2, shift=slide, sink=sunk, paint=weathered(seed + 20 + k, crown), deep=.24)
+        string_course(q, -half, half, seed + 52 + k, crown, cornice, gone=.12, tris=220)
+        corbels(q, -half, half, seed + 54 + k, cornice)
+        for i, (c, y0, spring, r0) in enumerate(niches):
+            niche(q, m * c, y0, spring, r0, seed + 60 + 9 * i + 40 * k, not out and r.random() < .6, tris=48 if out else 84)
+        shut = (lambda x, y: (sunk(x, y) > 0) if gap is None else (sunk(x, y) > 0) | gap(x, y))
+        plaster(q, -half + .4, half - .4, LEDGE + .3, cornice - .5, seed + 9 + k, .60, shut, res=.11)
+    crest(p, -half, half, top, seed + 7, res, shift=slide)
+    return p
+
+
+HIGH_R, HIGH_SILL, HIGH_SPRING = .74, 9.6, 11.7                  # the high windows over the barred ones
+
+
+def bars(p, cx, sill, spring, r0, seed, n):
+    """Iron across an arched opening."""
+    r = rnd(seed)
+    step = 2 * r0 / n
+    for k in range(n - 1):
+        x = -r0 + (k + 1) * step
+        top = spring + math.sqrt(max(0, r0 ** 2 - x * x)) + .05
+        b = r.normal(0, .014)
+        p.add(tube([(cx + x, sill - .02, .02), (cx + x + b, (sill + top) / 2, .02 + b), (cx + x, top, .02)], .024, 6), 'iron', IRON, sharp=60)
+    for y in np.linspace(sill + .5, spring + r0 * .35, 4):
+        w = r0 if y <= spring else math.sqrt(r0 ** 2 - (y - spring) ** 2)
+        p.add(box(w * 2 + .1, .05, .024, .005), 'iron', IRON, loc=(cx, y, .02))
+
+
+def bay(name, seed, windows, thr=.60):
     p = Piece(name, reach=1.2)
     h = BAY / 2
-    masonry(p, h, seed, skyline(seed, -h, h, 8.35, 9.7, breaches), breaches, in_window if windows else None, plastered=thr)
+    masonry(p, h, seed, in_window if windows else None, plastered=thr)
     if windows:
         window(p, WIN_X, seed + 20)
         window(p, -WIN_X, seed + 30)
@@ -633,27 +702,44 @@ def bay(name, seed, windows, breaches, thr=.60):
     return p
 
 
-def pilaster(name, seed, height, capped=True):
+def bay_up(name, seed, windows, breaches):
+    h = BAY / 2
+    niches = [(s * 2.05, NICHE_Y, NICHE_SPRING, .56) for s in (-1, 1)] + ([] if windows else [(0, NICHE_Y, NICHE_SPRING + .25, .72)])
+    p = storey(name, h, seed, 14.6, 16.3, breaches, niches, in_arch(0, HIGH_SILL, HIGH_SPRING, HIGH_R, .16) if windows else None)
+    if windows:
+        arch_ring(p, 0, HIGH_SPRING, HIGH_R, HIGH_R + .36, FACE * 2 + .10, 11, seed + 25, tris=220)
+        for s in (-1, 1):
+            jamb(p, s * HIGH_R, HIGH_SILL, HIGH_SPRING, s * .32, FACE * 2 + .06, seed + 26 + s, 200)
+        p.add(wear(box(2.2, .22, FACE * 2 + .34, .02), seed + 28, .03, chips=12, chip=.18, tris=700), 'limestone', STONE, loc=(0, HIGH_SILL - .11, .04))
+        bars(p, 0, HIGH_SILL, HIGH_SPRING, HIGH_R, seed + 29, 6)
+    return p
+
+
+def pilaster(name, seed, height, capped=True, base=0.0, w=1.24, z0=-FACE - .30, z1=1.24):
     """Pier: plinth, rubble core with dressed quoins, moulded cap (or a broken head). 1.43 m wide, 0.85 m
-    proud inside; it goes right through the wall and shows a little on the outside."""
-    p = Piece(name, reach=1.0)
-    w, z0, z1 = 1.24, -FACE - .30, 1.24
+    proud inside; it goes right through the wall and shows a little on the outside. With a `base` it stands
+    on another one's cap instead of a plinth."""
+    p = Piece(name, reach=1.0, ground=base == 0)
     deep, mid = z1 - z0, (z0 + z1) / 2
     r = rnd(seed)
     ragged = [r.uniform(-.55, 0) for _ in range(12)]
     for yaw, half, face in ((0, w / 2, z1), (PI, w / 2, -z0), (PI / 2, deep / 2, w / 2), (-PI / 2, deep / 2, w / 2)):
-        nx, ny = int(half * 2 / .1) + 1, int(height / .1)
-        X, Y = np.meshgrid(np.linspace(-half, half, nx), np.linspace(.8 if yaw != PI else -.6, height, ny))
+        nx, ny = int(half * 2 / .1) + 1, int((height - base) / .1)
+        X, Y = np.meshgrid(np.linspace(-half, half, nx), np.linspace(base - .1 if base else .8 if yaw != PI else -.6, height, ny))
         Z = face + (rubble_height(X + 9.1 + yaw * 2 + seed, Y) - .03) * smooth(0, .15, half - abs(X))
         q = np.stack((X, Y, Z), 2).reshape(-1, 3)
         p.add((q, grid(nx, ny)), 'rubble', (.97, .97, .95), rot=(0, yaw, 0), loc=(0, 0, 0) if yaw in (0, PI) else (0, 0, mid), sharp=180,
               shift=((9.1 + yaw * 2 + seed) / TILE['rubble'], 0), paint=weathered(seed + int(yaw * 3), lambda x: height, yaw == PI))
-    p.add(box(w + .16, 6.2, deep + .2, .02), 'rubble', (.3, .3, .32), loc=(0, -3.05, mid))
-    p.add(wear(join(move(box(1.62, .62, deep + .48, .03), (0, .31, 0)), move(box(1.46, .28, deep + .34, .04), (0, .74, 0))), seed, .034, chips=30, chip=.24, tris=2800),
-          'limestone', (.95, .94, .91), loc=(0, 0, mid))
+    if base:                                                    # a sloping course sheds the rain off the set-back
+        p.add(wear(join(move(box(w + .30, .20, deep + .36, .03), (0, .08, 0)), move(box(w + .16, .18, deep + .20, .04), (0, .25, 0))), seed, .036, chips=22, chip=.22, tris=1300),
+              'limestone', (.95, .94, .91), loc=(0, base, mid))
+    else:
+        p.add(box(w + .16, 6.2, deep + .2, .02), 'rubble', (.3, .3, .32), loc=(0, -3.05, mid))
+        p.add(wear(join(move(box(1.62, .62, deep + .48, .03), (0, .31, 0)), move(box(1.46, .28, deep + .34, .04), (0, .74, 0))), seed, .034, chips=30, chip=.24, tris=2800),
+              'limestone', (.95, .94, .91), loc=(0, 0, mid))
     for back in (0, 1):
         for s in (-1, 1):
-            y, k = (.88, 0)
+            y, k = (base + .34 if base else .88, 0)
             while y < height - .1:
                 h = min(r.uniform(.36, .5), height - y)
                 if r.random() > (.40 if back else .16):
@@ -664,41 +750,46 @@ def pilaster(name, seed, height, capped=True):
                 y += h
                 k += 1
     if capped:
-        cap = join(move(box(1.44, .16, deep + .12, .02), (0, .08, 0)), move(box(1.62, .16, deep + .30, .02), (0, .25, 0)), move(box(1.78, .22, deep + .46, .03), (0, .45, 0)))
+        cap = join(move(box(w + .20, .16, deep + .12, .02), (0, .08, 0)), move(box(w + .38, .16, deep + .30, .02), (0, .25, 0)), move(box(w + .54, .22, deep + .46, .03), (0, .45, 0)))
         p.add(wear(cap, seed + 3, .036, chips=34, chip=.28, tris=2600), 'limestone', STONE, loc=(0, height - .04, mid), rot=(0, 0, r.normal(0, .012)))
     else:                                                       # the cap is gone: courses come away one by one
         for k in range(16):
             s = r.uniform(.34, .62)
             p.add(wear(box(s * 1.2, s * .62, s, .02), seed * 5 + k, .034, chips=8, chip=.16, tris=150), 'limestone', tuple(np.array([.86, .85, .82]) * r.uniform(.6, 1.05)),
-                  loc=(((k % 3) - 1) * .40 + r.normal(0, .05), height - .02 + .10 * r.random() + (.24 if k >= 12 else 0), z0 + .25 + (k // 3 % 5) * (deep - .4) / 4),
+                  loc=(((k % 3) - 1) * .32 * w + r.normal(0, .05), height - .02 + .10 * r.random() + (.24 if k >= 12 else 0), z0 + .25 + (k // 3 % 5) * (deep - .4) / 4),
                   rot=(r.normal(0, .10), r.uniform(-.4, .4), r.normal(0, .10)), shift=(r.random(), r.random()))
-    plaster(p, -w / 2 + .1, w / 2 - .1, 1.2, height - .3, seed + 8, .56, z=z1 + .03)
+    plaster(p, -w / 2 + .1, w / 2 - .1, base + .5 if base else 1.2, height - .3, seed + 8, .56, z=z1 + .03)
     return p
 
 
 def wall():
-    return [bay('bay_0', 101, False, [(.9, 1.9, 5.1)], .57), bay('bay_1', 111, False, [(-1.9, 1.5, 6.5)], .62)]
+    return [bay('bay_0', 101, False, .57), bay('bay_1', 111, False, .62), bay_up('bay_up_0', 101, False, [(.9, 1.7, 13.7)]), bay_up('bay_up_1', 111, False, [(-1.9, 1.3, 14.1)])]
 
 
 def windows():
-    return [bay('window_0', 121, True, [(-2.5, 1.1, 6.9)], .60), bay('window_1', 131, True, [(.2, 1.5, 6.55)], .56)]
+    return [bay('window_0', 121, True, .60), bay('window_1', 131, True, .56), bay_up('window_up_0', 121, True, [(-2.5, 1.0, 13.9)]), bay_up('window_up_1', 131, True, [(1.7, 1.3, 14.0)])]
 
 
 def piers():
-    out = [pilaster('pilaster_0', 141, 9.5), pilaster('pilaster_1', 151, 8.75, capped=False), pilaster('pilaster_2', 155, 10.1)]
+    out = [pilaster('pilaster_0', 141, 8.4), pilaster('pilaster_1', 151, 8.4), pilaster('pilaster_2', 155, 8.4)]
+    out += [pilaster(f'pilaster_up_{k}', seed, height, capped, base=8.9, w=1.02, z0=-FACE - .20, z1=.98)
+            for k, (seed, height, capped) in enumerate(((241, 16.5, True), (251, 15.4, False), (255, 17.3, True)))]
     # Far bays, half lost in the mist: plain masonry on both sides, foundations running down the slope.
     h = BAY / 2
-    for k, breaches in enumerate(([(1.2, 2.1, 4.6)], [(-2.0, 1.2, 6.6), (2.6, .9, 7.0)])):
+    for k, breaches in enumerate(([(1.2, 2.1, 13.4)], [(-2.0, 1.2, 13.8), (2.6, .9, 14.2)])):
         far = Piece(f'bay_far_{k}', reach=1.5)
-        top = skyline(161 + k * 4, -h, h, 7.8, 9.6, breaches)
+        top = skyline(161 + k * 4, -h, h, 14.2, 16.2, breaches)
         for q, crown in ((far, top), (Behind(far), lambda x: top(-x))):
-            panel(q, -h, h, crown, None, .2, bottom=-6, shift=(.37 * k, .2 * k), paint=weathered(161 + k, crown, q is not far))
+            panel(q, -h, h, crown, None, .25, bottom=-6, shift=(.37 * k, .2 * k), paint=weathered(161 + k, crown, q is not far))
             string_course(q, -h, h, 162 + k, crown, tris=140)
-        crest(far, -h, h, top, 161 + k, .2, stones=1.2, shift=(.37 * k, .2 * k))
+            string_course(q, -h, h, 164 + k, crown, CORNICE, tris=140)
+        crest(far, -h, h, top, 161 + k, .25, stones=1.2, shift=(.37 * k, .2 * k))
         out.append(far)
     pier = Piece('pier_far', reach=1.5)
-    pier.add(wear(box(1.3, 16, 2.0, .03), 163, .07, chips=30, chip=.3, tris=800), 'rubble', (.95, .95, .93), loc=(0, 1.9, .24))
-    pier.add(wear(box(1.7, .5, 2.4, .03), 164, .06, chips=20, chip=.3, tris=450), 'limestone', (.92, .91, .88), loc=(0, 10.05, .24))
+    pier.add(wear(box(1.3, 14.6, 2.0, .03), 163, .07, chips=30, chip=.3, tris=700), 'rubble', (.95, .95, .93), loc=(0, 1.3, .24))
+    pier.add(wear(box(1.06, 8.2, 1.6, .03), 165, .07, chips=20, chip=.3, tris=500), 'rubble', (.95, .95, .93), loc=(0, 12.6, .20))
+    for y, w, seed in ((8.7, 1.7, 164), (16.8, 1.5, 166)):
+        pier.add(wear(box(w, .5, w + .7, .03), seed, .06, chips=20, chip=.3, tris=450), 'limestone', (.92, .91, .88), loc=(0, y, .24))
     out.append(pier)
     return out
 
@@ -706,14 +797,36 @@ def piers():
 # ---- The gate -------------------------------------------------------------------------------------------
 
 GATE_R, GATE_SPRING, GATE_HALF_H = 2.925, 3.8, 3.38   # half width, spring line, half the leaf's height
+ROSE_Y, ROSE_R = 11.3, 1.75                           # the wheel window over the gate
+
+
+def gate_up():
+    """Over the gate the wall is highest: a wheel of nine spokes, one for each circle, open to the sky behind."""
+    niches = [(s * 3.35, NICHE_Y, NICHE_SPRING + .55, .60) for s in (-1, 1)]
+    wheel = lambda x, y: np.hypot(x, y - ROSE_Y) < ROSE_R + .22
+    p = storey('gatewall_up', 5.655, 171, 16.2, 18.0, [(4.6, .9, 15.2)], niches, wheel, cornice=14.5)
+    arch_ring(p, 0, ROSE_Y, ROSE_R, ROSE_R + .56, FACE * 2 + .26, 22, 271, key=False, tris=300, z=.03, turn=2 * PI)
+    for k in range(18):                                         # a second, thinner moulding round it, half of it gone
+        if hash3(np.array([[k, 3, 7]]), 273)[0] < .62:
+            a = 2 * PI * (k + .5) / 18
+            p.add(wear(box(.80, .15, .20, .02), 274 + k, .026, chips=5, chip=.10, tris=150), 'limestone', tuple(np.array(STONE) * .92),
+                  loc=(math.cos(a) * (ROSE_R + .66), ROSE_Y + math.sin(a) * (ROSE_R + .66), FACE + .08), rot=(0, 0, a + PI / 2))
+    arch_ring(p, 0, ROSE_Y, .34, .56, .34, 9, 275, key=False, tris=160, z=.02, turn=2 * PI)
+    for k in range(9):
+        a = 2 * PI * k / 9 + PI / 2
+        c, s = math.cos(a), math.sin(a)
+        m = join(box(ROSE_R - .50, .13, .24, .02), move(box(.16, .22, .30, .02), (ROSE_R / 2 - .30, 0, 0)))
+        p.add(wear(m, 280 + k, .024, chips=6, chip=.09, tris=260), 'limestone', tuple(np.array(STONE) * .95), loc=(c * (ROSE_R + .54) / 2, ROSE_Y + s * (ROSE_R + .54) / 2, .02), rot=(0, 0, a))
+    ring = [(math.cos(a) * 1.18, ROSE_Y + math.sin(a) * 1.18, .02) for a in np.linspace(0, 2 * PI, 37)]
+    p.add(tube(ring, .026, 6), 'iron', IRON, sharp=60)
+    return p
 
 
 def gate():
     p = Piece('gatewall', reach=1.3)
     h = 5.655
-    breaches = [(4.3, 1.0, 7.3)]
     inside = lambda x, y: ((y < GATE_SPRING) & (abs(x) < GATE_R + .3)) | ((y >= GATE_SPRING) & (np.hypot(x, y - GATE_SPRING) < GATE_R + .35))
-    masonry(p, h, 171, skyline(171, -h, h, 8.7, 10.0, breaches), breaches, inside, 8.0)
+    masonry(p, h, 171, inside)
     arch_ring(p, 0, GATE_SPRING, GATE_R, GATE_R + .78, FACE * 2 + .24, 17, 173, tris=620, z=.04)
     for s in (-1, 1):
         jamb(p, s * GATE_R, .32, GATE_SPRING - .28, s * .85, FACE * 2 + .24, 174 + s, 620, z=.04)
@@ -777,7 +890,7 @@ def gate():
             for a, b in zip(path, path[1:]):
                 dx, dy = b[0] - a[0], b[1] - a[1]
                 g.add(box(math.hypot(dx, dy) + .02, .02, .012), 'glow', loc=(x + (a[0] + b[0]) / 2, rail + (a[1] + b[1]) / 2, face * .104), rot=(0, 0, math.atan2(dy, dx)))
-    return [p, d, g]
+    return [p, gate_up(), d, g]
 
 
 GROUPS = dict(columns=columns, arches=arches, ruins=ruins, iron=iron, urns=urns, husk=husk, tally=tally, wall=wall, windows=windows, piers=piers, gate=gate, den=den,

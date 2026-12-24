@@ -136,11 +136,7 @@ float grassDensity(float distance) {
 void Vale::build(nu::MeshFactory& meshes, const ArenaGreybox& arena) {
     planeZ_ = arena.gateCenter.z;
     edgeZ_ = planeZ_ - 0.80f;
-    // What the wall leaves open. A little more than the holes themselves: the stone round them hides the rest.
-    openings_ = {{-3.4f, 3.4f, 0.0f, 7.1f}};
-    for (const nu::Vec3& w : arena.windows) {
-        openings_.push_back({w.x - 0.80f, w.x + 0.80f, w.y - 1.10f, w.y + 1.25f});
-    }
+    openings_ = arena.openings;
     ground_ = {};
     ground_.mesh = pool_.add(meshes, plain(edgeZ_));
     ground_.material.mapFlags = nu::kMapVale;

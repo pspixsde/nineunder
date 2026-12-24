@@ -84,7 +84,7 @@ struct PointLightGpu {
 
 inline constexpr int kMaxBurnMarks = 128;
 inline constexpr float kBurnReach = 1.6f; ///< Ragged edges and ash reach this many half widths out. As in mesh.slang.
-inline constexpr int kMaxVeilOpenings = 8;
+inline constexpr int kMaxVeilOpenings = 16;
 inline constexpr int kBurnGroupSize = 8; ///< Marks are skipped eight at a time by a sphere round them.
 
 inline constexpr int kMaxHotSpots = 24;

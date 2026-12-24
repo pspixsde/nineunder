@@ -363,7 +363,8 @@ void GameApp::updateMenuCamera(float dt) {
     // Slow orbit around the arena centre as a living backdrop.
     const float angle = menuTime_ * 0.06f + 0.9f;
     const nu::Vec3 focus{0.0f, 1.0f, 1.0f};
-    const nu::Vec3 eye{focus.x + std::cos(angle) * 36.0f, 15.0f, focus.z + std::sin(angle) * 36.0f};
+    const float deep = std::sin(angle); // the orbit is flatter on the gate's side, to stay inside its wall
+    const nu::Vec3 eye{focus.x + std::cos(angle) * 36.0f, 15.0f, focus.z + deep * (30.0f + 6.0f * deep)};
     const nu::Vec3 dir = glm::normalize(focus - eye);
     camera().setMode(nu::CameraMode::Free);
     camera().setPosition(eye);

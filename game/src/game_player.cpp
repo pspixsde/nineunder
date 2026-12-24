@@ -1,10 +1,12 @@
 // Player presentation: Scoriath's animated model (or the capsule stand-in), ember glow.
 #include "game_app.hpp"
 
+#include "game_constants.hpp"
+#include "game_math.hpp"
+
 #include <imgui.h>
 
 #include <algorithm>
-#include <cmath>
 #include <cmath>
 
 namespace nine {
@@ -45,7 +47,67 @@ PlayerAnimInput GameApp::playerAnimInput() {
     }
     in.dashing = dashActive() || player_.finisher.active();
     in.dashDir = dashActive() ? player_.dashDir : player_.finisher.dir;
+    in.airborne = footing_.airborne();
+    in.wade = footing_.inInk();
+    in.sink = footing_.sink();
     return in;
+}
+
+nu::Vec3 GameApp::playerFeet() {
+    return character().position() - nu::Vec3{0.0f, kPlayerFootOffset, 0.0f};
+}
+
+void GameApp::updatePlayerFooting(float dt) {
+    const nu::Vec3 feet = playerFeet();
+    const nu::Vec3 velocity = character().velocity();
+    const auto sheet = inkPoolAt(feet);
+    FootingInput in;
+    in.onGround = character().onGround();
+    in.verticalSpeed = velocity.y;
+    in.clearance = feet.y - terrain_.surfaceHeight(feet);
+    in.inkEdge = sheet ? sheet->radius - flatDistance(feet, sheet->centre) : 0.0f;
+    in.moving = glm::length(nu::Vec2{velocity.x, velocity.z}) > 0.8f;
+    in.dashing = dashActive();
+    in.held = player_.finisher.active();
+    footing_.step(dt, in, tuning_.player);
+
+    if (const float hard = footing_.landed(); hard > 0.0f) {
+        playerAnim_.land(hard);
+        cameraFeel_.kick(0.8f + 2.4f * hard);
+        cameraFeel_.shake(tuning_.feel.shakeSlam * hard * hard);
+        if (sheet) {
+            inkFx_.plunge({feet.x, sheet->centre.y, feet.z}, 1.0f + 1.6f * hard, false, *sheet);
+            sounds_.play(Sfx::InkSplat);
+        } else {
+            sounds_.play(Sfx::LandHeavy, 0.45f + 0.55f * hard);
+            const nu::Vec3 side = glm::cross(nu::Vec3{0.0f, 1.0f, 0.0f}, playerFlatForward()) * 0.35f;
+            for (const float s : {-1.0f, 1.0f}) {
+                motes_.puffAsh(groundUnder(feet + side * s), static_cast<int>(static_cast<float>(tuning_.feel.footfallAsh) * (1.0f + 3.0f * hard)));
+            }
+        }
+    }
+
+    // The ink works on his legs for as long as it has them; a dash rips them out of it.
+    const auto joints = playerAnim_.legJoints();
+    std::array<InkLeg, 2> legs;
+    for (size_t i = 0; i < legs.size(); ++i) { // the bone that goes through the surface: the shin, or the thigh once the knee is under
+        const auto& [hip, knee, ankle] = joints[i];
+        legs[i] = sheet && knee.y < sheet->centre.y + 0.05f ? InkLeg{hip, knee} : InkLeg{knee, ankle};
+    }
+    if (sheet && footing_.inInk() > 0.05f && !in.dashing) {
+        inkFx_.wade(legs, {velocity.x, 0.0f, velocity.z}, footing_.inInk() * (0.35f + 0.65f * footing_.sunk()), *sheet, dt);
+    } else {
+        inkFx_.dripOff(legs, footing_.wet(), dt);
+    }
+    inkTear_ = std::max(0.0f, inkTear_ - dt);
+    if (sheet && footing_.brokeFree()) {
+        inkFx_.plunge({feet.x, sheet->centre.y, feet.z}, 2.0f, false, *sheet);
+        sounds_.play(Sfx::InkPull);
+        inkTear_ = 0.06f;
+    } else if (sheet && in.dashing && inkTear_ <= 0.0f) {
+        inkFx_.step(feet, 1.0f, *sheet);
+        inkTear_ = 0.06f;
+    }
 }
 
 void GameApp::updatePlayerAnimation(float dt, bool struck) {
@@ -57,7 +119,7 @@ void GameApp::updatePlayerAnimation(float dt, bool struck) {
     PlayerAnimInput input = playerAnimInput();
     input.holdAction = struck;
     playerAnim_.update(dt, input);
-    const float ground = playerAnim_.modelTransform()[3].y;
+    const float ground = playerAnim_.modelTransform()[3].y + footing_.sink();
     bodyFire_.update(dt, playerAnim_, screen_ == AppScreen::Death ? 0.0f : emberScale(), ground,
                      screen_ == AppScreen::Death ? 0.0f : fury_ * (player_.finisher.active() ? 0.35f : 1.0f)); // let the blow be seen
     const auto hands = playerAnim_.palms();

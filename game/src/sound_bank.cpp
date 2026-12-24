@@ -71,6 +71,8 @@ constexpr std::array<SfxDef, static_cast<size_t>(Sfx::Count)> kSfxDefs{{
     {"impact_bone", 0.75f, 0.92f, 1.08f, kSfx, 4.0f, 35.0f, "impact_stone", 1.3f},
     {"ink_splat", 0.75f, 0.90f, 1.10f, kSfx, 4.0f, 35.0f, "step_ink", 0.8f},
     {"ink_quench", 0.80f, 0.92f, 1.08f, kSfx, 4.0f, 38.0f, "reload_done", 0.7f},
+    {"ink_pull", 0.70f, 0.90f, 1.10f, kSfx, 4.0f, 30.0f, "step_ink", 0.8f},
+    {"land_heavy", 0.90f, 0.94f, 1.06f, kSfx, 5.0f, 40.0f, "reload_impact", 0.9f},
     {"impact_clay", 0.80f, 0.92f, 1.08f, kSfx, 4.0f, 40.0f, "impact_stone", 1.3f},
     {"break_clay", 0.95f, 0.93f, 1.07f, kSfx, 5.0f, 45.0f, "impact_clay", 0.85f},
     {"break_stone", 0.95f, 0.93f, 1.07f, kSfx, 5.0f, 45.0f, "impact_stone", 0.75f},

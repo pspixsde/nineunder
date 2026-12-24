@@ -2,6 +2,7 @@
 
 `export.py walk` writes only that clip, on the bare skeleton, to chr_scoriath_walk.glb: the game reads a clip from
 there when the model itself lacks it, so a new clip does not cost another copy of the model in git.
+`export.py moves` does the same for all of moves.py, in one file.
 """
 import json
 import struct
@@ -11,6 +12,7 @@ from pathlib import Path
 import numpy as np
 
 import clips
+import moves
 import rig
 import solver
 
@@ -64,7 +66,7 @@ def skeleton(g):
 def animations(g, names):
     anims, meta = [], {}
     for name in names:
-        ch, n = clips.CLIPS[name]()
+        ch, n = {**clips.CLIPS, **moves.CLIPS}[name]()
         q, t, _, _ = solver.solve(ch, n)
         time = g.add(np.arange(n) / clips.FPS, "SCALAR", 5126, None, True)
         one = g.add(np.array([0.0]), "SCALAR", 5126, None, True)
@@ -96,10 +98,10 @@ def write(path, doc, g):
         f.write(struct.pack("<II", len(g.bin), 0x004E4942) + bytes(g.bin))
 
 
-def clip_file(name):
+def clip_file(name, clip_names):
     g = Glb()
     nodes, ib = skeleton(g)
-    anims, meta = animations(g, [name])
+    anims, meta = animations(g, clip_names)
     out = OUT.with_name(f"{OUT.stem}_{name}.glb")
     write(out, {
         "asset": {"version": "2.0", "generator": "Nine Under molten/export.py"},
@@ -157,6 +159,6 @@ def main():
 
 if sys.argv[1:]:
     for clip in sys.argv[1:]:
-        clip_file(clip)
+        clip_file(clip, moves.CLIPS if clip == "moves" else [clip])
 else:
     main()

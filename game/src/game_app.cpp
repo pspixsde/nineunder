@@ -820,20 +820,6 @@ bool GameApp::isSimulating() const {
     return screen_ == AppScreen::Playing && !skillTreeOpen_;
 }
 
-bool GameApp::playerInInkPool() {
-    const nu::Vec3 p = character().position();
-    for (const MapObject& obj : arenaMap_.objects) {
-        if (obj.kind != MapObjectKind::InkPool) {
-            continue;
-        }
-        if (flatDistance(p, obj.position) <= obj.radius * 1.6f &&
-            std::abs(p.y - kPlayerFootOffset - obj.position.y) < 0.6f) {
-            return true;
-        }
-    }
-    return false;
-}
-
 nu::Vec3 GameApp::playerFlatForward() {
     nu::Vec3 f = camera().forward();
     f.y = 0.0f;
@@ -1037,6 +1023,7 @@ void GameApp::resetEncounter() {
     cameraFeel_.reset();
     hitPacer_ = HitPacer{};
     cameraRise_ = CameraRise{};
+    footing_.reset();
     fury_ = blast_ = 0.0f;
     levelToastTimer_ = 0.0f;
     skillTreeOpen_ = false;
@@ -1320,6 +1307,7 @@ void GameApp::onFixedUpdate(float dt) {
     }
 
     Application::onFixedUpdate(dt);
+    updatePlayerFooting(dt);
     updateCameraCollision(dt);
     updateCombat(dt);
     updateFinisher(dt);

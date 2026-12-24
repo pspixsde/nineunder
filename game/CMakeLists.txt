@@ -12,6 +12,7 @@ add_library(NineUnderLogic STATIC
     src/level_ground.cpp
     src/map_data.cpp
     src/navigation.cpp
+    src/player_footing.cpp
     src/progression.cpp
     src/prop_shapes.cpp
     src/skill_tree.cpp

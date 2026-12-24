@@ -87,7 +87,11 @@ a burst. Space = clear a wave.
 | Reload duration (s) | `player.reloadDuration` | 1.5 | | Sustained ~66 DPS; a short, real gap. Manual **R** reload mid-clip |
 | Projectile speed | `player.fireball.speed` | 36 | | PLAYTEST #8 (was 28) |
 | Projectile lifetime (s) | `player.fireball.lifetime` | 3 | | Reaches ~100 m; the arena is ~73 m |
-| Ink pool move speed × | `player.inkPoolSlow` | 0.5 | | While feet in pool; a dash ignores it |
+| Ink pool move speed × | `player.inkPoolSlow` | 0.42 | | The moment the ink has his legs; a dash ignores it |
+| ...once drawn down × | `player.inkSunkSlow` | 0.3 | | Staying in costs more than crossing; a dash tears him out and starts this over |
+| ...drawn down after (s) | `player.inkSinkSeconds` | 2 | | Standing still 1.4× as fast, wading 0.6×: a crossing (~1 s) barely feels it |
+| Landing: speed lost | `player.landSlow` | 0.55 | | From ~3 m down; a 1.2 m terrace costs about 60 % of that |
+| ...for (s) | `player.landSlowSeconds` | 0.3 | | Weight, not a punishment |
 
 ---
 

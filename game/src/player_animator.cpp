@@ -23,7 +23,10 @@ constexpr float kFootOffset = kPlayerFootOffset;
 constexpr float kRunClipSpeed = 7.0f;  // run_fwd ground speed at 1x, m/s
 constexpr float kBackClipSpeed = 4.6f; // run_back
 constexpr float kWalkClipSpeed = 1.5f; // walk
+constexpr float kWadeClipSpeed = 2.4f; // wade (moves.py): the feet are under the ink, they need not match
 constexpr std::array<float, 2> kWalkPlants{0.04f, 0.54f}; // the heel lands a little earlier
+constexpr std::array<float, 2> kWadePlants{0.06f, 0.56f};
+constexpr std::array<float, 2> kWadePulls{0.14f, 0.64f}; // right, left leg comes out of the ink
 constexpr std::array<float, 2> kRunPlants{0.06f, 0.44f}; // left, right foot plants, phase of run_fwd
 constexpr std::array<float, 2> kBackPlants{0.05f, 0.55f};
 constexpr float kCastStep = 0.32f;     // cast / cast_r: by then the other claw is drawn back
@@ -119,7 +122,13 @@ bool PlayerAnimator::load(nu::Renderer& renderer, const std::filesystem::path& p
     runBack_ = clip("run_back");
     stop_ = clip("stop");
     turn_ = {clip("turn_l"), clip("turn_r")};
-    loadWalk(path);
+    extra_.clear();
+    loadExtra(path, "walk");
+    loadExtra(path, "moves");
+    walk_ = clip("walk");
+    wade_ = clip("wade");
+    fall_ = clip("fall");
+    land_ = clip("land");
     if (!idle_ || !runFwd_ || runFwd_->duration <= 0.0f) {
         NU_LOG_WARN("Player model {} lacks idle/run_fwd clips (drawing the capsule)", path.string());
         destroy(renderer);
@@ -185,7 +194,8 @@ void PlayerAnimator::destroy(nu::Renderer& renderer) {
         model_->destroy(renderer);
         model_.reset();
     }
-    idle_ = runFwd_ = runBack_ = stop_ = nullptr;
+    idle_ = runFwd_ = runBack_ = stop_ = walk_ = wade_ = fall_ = land_ = nullptr;
+    extra_.clear();
     turn_ = {};
     plates_.clear();
     cloth_ = ClothSim{};
@@ -193,27 +203,29 @@ void PlayerAnimator::destroy(nu::Renderer& renderer) {
     globals_.clear();
 }
 
-void PlayerAnimator::loadWalk(const std::filesystem::path& path) {
-    walk_.reset();
-    if (const nu::AnimationClip* own = clip("walk")) {
-        walk_ = *own;
-        return;
-    }
-    const std::filesystem::path file = path.parent_path() / (path.stem().string() + "_walk.glb");
-    const auto scene = std::filesystem::exists(file) ? nu::loadGltf(file) : std::nullopt;
+void PlayerAnimator::loadExtra(const std::filesystem::path& path, const char* file) {
+    const std::filesystem::path from = path.parent_path() / (path.stem().string() + "_" + file + ".glb");
+    const auto scene = std::filesystem::exists(from) ? nu::loadGltf(from) : std::nullopt;
     if (!scene || scene->animations.empty()) {
-        NU_LOG_WARN("No walk clip in {}; he runs where he should walk", file.string());
+        NU_LOG_WARN("No clips in {}; he runs where he should do something else", from.string());
         return;
     }
-    walk_ = scene->animations.front();
-    for (nu::AnimationChannel& channel : walk_->channels) { // that file's joints, by name
-        channel.jointIndex = model_->skeleton().find(scene->skeleton.joints[static_cast<size_t>(channel.jointIndex)].name);
+    for (const nu::AnimationClip& found : scene->animations) {
+        auto own = std::make_unique<nu::AnimationClip>(found);
+        for (nu::AnimationChannel& channel : own->channels) { // that file's joints, by name
+            channel.jointIndex = model_->skeleton().find(scene->skeleton.joints[static_cast<size_t>(channel.jointIndex)].name);
+        }
+        std::erase_if(own->channels, [](const nu::AnimationChannel& channel) { return channel.jointIndex < 0; });
+        extra_.push_back(std::move(own));
     }
-    std::erase_if(walk_->channels, [](const nu::AnimationChannel& channel) { return channel.jointIndex < 0; });
 }
 
 const nu::AnimationClip* PlayerAnimator::clip(const char* name) const {
-    return model_ ? model_->findAnimation(name) : nullptr;
+    if (const nu::AnimationClip* own = model_ ? model_->findAnimation(name) : nullptr) {
+        return own;
+    }
+    const auto found = std::find_if(extra_.begin(), extra_.end(), [&](const auto& c) { return c->name == name; });
+    return found != extra_.end() ? found->get() : nullptr;
 }
 
 void PlayerAnimator::reset(const PlayerAnimInput& input) {
@@ -230,6 +242,13 @@ void PlayerAnimator::reset(const PlayerAnimInput& input) {
     backBlend_ = 0.0f;
     walkBlend_ = 0.0f;
     walkPhase_ = 0.0f;
+    wadeBlend_ = 0.0f;
+    wadePhase_ = 0.0f;
+    sink_ = 0.0f;
+    pulled_ = false;
+    airborne_ = false;
+    airBlend_ = 0.0f;
+    landTime_ = -1.0f;
     runTime_ = 0.0f;
     stopTime_ = -1.0f;
     turnTime_ = -1.0f;
@@ -377,9 +396,24 @@ void PlayerAnimator::sampleLocomotion(nu::Pose& out) {
             nu::blendPoses(out, scratch_, std::min(1.0f, std::abs(turnAngle_) / kTurnClipAngle), out);
         }
     }
-    if (moveBlend_ <= 0.001f) {
-        return;
+    if (moveBlend_ > 0.001f) {
+        sampleGait(out);
     }
+    // Over all of it: the drop off a ledge, and what he does with his weight at the bottom.
+    if (airBlend_ > 0.001f && fall_) {
+        nu::sampleClip(skeleton, *fall_, std::min(fallTime_, fall_->duration), false, scratch_);
+        nu::blendPoses(out, scratch_, smooth01(airBlend_), out);
+    }
+    if (landTime_ >= 0.0f && land_) {
+        nu::sampleClip(skeleton, *land_, landTime_, false, scratch_);
+        const float in = smooth01(landTime_ / 0.05f);
+        const float running = moveBlend_ * smooth01((landTime_ - 0.16f) / 0.20f); // his legs are off again before his back is up
+        nu::blendPoses(out, scratch_, landWeight_ * in * smooth01((land_->duration - landTime_) / 0.2f) * (1.0f - running), out);
+    }
+}
+
+void PlayerAnimator::sampleGait(nu::Pose& out) {
+    const nu::Skeleton& skeleton = model_->skeleton();
     // Both runs share one phase, so crossing from one to the other never tangles his feet.
     nu::sampleClip(skeleton, *runFwd_, runPhase_ * runFwd_->duration, true, scratch_);
     if (backBlend_ > 0.001f && runBack_) {
@@ -389,6 +423,10 @@ void PlayerAnimator::sampleLocomotion(nu::Pose& out) {
     if (walkBlend_ > 0.001f && walk_) {
         nu::sampleClip(skeleton, *walk_, walkPhase_ * walk_->duration, true, scratch2_);
         nu::blendPoses(scratch_, scratch2_, smooth01(walkBlend_), scratch_);
+    }
+    if (wadeBlend_ > 0.001f && wade_) {
+        nu::sampleClip(skeleton, *wade_, wadePhase_ * wade_->duration, true, scratch2_);
+        nu::blendPoses(scratch_, scratch2_, smooth01(wadeBlend_), scratch_);
     }
     nu::blendPoses(out, scratch_, moveBlend_, out);
 }
@@ -623,11 +661,11 @@ void PlayerAnimator::update(float dt, const PlayerAnimInput& input) {
     moveBlend_ = approach(moveBlend_, moveTarget, dead_ || (upper_.active && (upper_.action == PlayerAction::LavaWave || upper_.action == PlayerAction::Ult)) ? 20.0f : 10.0f, dt);
 
     // Out of a real run he cannot just stand there: the mass has to be braked.
-    if (speed > 4.0f && !input.dashing) {
+    if (speed > 4.0f && !input.dashing && !input.airborne) {
         runTime_ = std::min(runTime_ + dt, 1.0f);
         stopTime_ = -1.0f;
     } else if (speed < 1.0f) {
-        if (runTime_ > 0.3f && stop_ && !dead_) {
+        if (runTime_ > 0.3f && stop_ && !dead_ && !input.airborne && landTime_ < 0.0f) {
             stopTime_ = 0.0f;
             cut_ = true;
         }
@@ -649,20 +687,47 @@ void PlayerAnimator::update(float dt, const PlayerAnimInput& input) {
     }
     const bool walking = walkBlend_ > 0.5f;
 
+    // In the air his legs do not run; the fall takes over as soon as there is nothing under him.
+    if (input.airborne && !airborne_) {
+        fallTime_ = 0.0f;
+        landTime_ = -1.0f;
+    }
+    airborne_ = input.airborne;
+    fallTime_ += dt;
+    airBlend_ = approach(airBlend_, airborne_ && !dead_ ? 1.0f : 0.0f, airborne_ ? 14.0f : 22.0f, dt);
+    if (landTime_ >= 0.0f && land_) {
+        landTime_ += dt * (1.0f + 0.35f * moveBlend_);
+        if (landTime_ >= land_->duration || dead_) {
+            landTime_ = -1.0f;
+        }
+    }
+
+    sink_ = input.sink;
+    wadeBlend_ = wade_ ? approach(wadeBlend_, input.wade, 9.0f, dt) : 0.0f;
+    const float lastWade = wadePhase_;
+    if (wade_) {
+        wadePhase_ = std::fmod(wadePhase_ + dt * std::clamp(speed / kWadeClipSpeed, 0.45f, 1.5f) / wade_->duration, 1.0f);
+    }
+    const bool wading = wadeBlend_ > 0.5f;
+
     const bool backing = backBlend_ > 0.5f && runBack_;
     const nu::AnimationClip& stride = backing ? *runBack_ : *runFwd_;
     const float groundSpeed = (backing ? kBackClipSpeed : kRunClipSpeed) * kModelScale;
     const float rate = speed > 0.3f ? std::clamp(speed / groundSpeed, 0.55f, 2.0f) : 1.0f;
     const float lastPhase = runPhase_;
-    runPhase_ = std::fmod(runPhase_ + dt * rate / stride.duration, 1.0f);
-    if (moveBlend_ > 0.5f && full_.weight < 0.5f) {
-        const std::array<float, 2>& plants = walking ? kWalkPlants : backing ? kBackPlants : kRunPlants;
-        const float from = walking ? lastWalk : lastPhase;
-        const float to = walking ? walkPhase_ : runPhase_;
+    if (!airborne_) {
+        runPhase_ = std::fmod(runPhase_ + dt * rate / stride.duration, 1.0f);
+    }
+    if (moveBlend_ > 0.5f && full_.weight < 0.5f && !airborne_) {
+        const std::array<float, 2>& plants = wading ? kWadePlants : walking ? kWalkPlants : backing ? kBackPlants : kRunPlants;
+        const float from = wading ? lastWade : walking ? lastWalk : lastPhase;
+        const float to = wading ? wadePhase_ : walking ? walkPhase_ : runPhase_;
+        const auto passed = [&](float p) {
+            return to < from ? p > from || p <= to : from < p && p <= to;
+        };
+        pulled_ = pulled_ || (wading && (passed(kWadePulls[0]) || passed(kWadePulls[1])));
         for (size_t foot = 0; foot < plants.size(); ++foot) {
-            const float p = plants[foot];
-            const bool wrapped = to < from;
-            if ((!wrapped && from < p && p <= to) || (wrapped && (p > from || p <= to))) {
+            if (passed(plants[foot])) {
                 footfall_ = true;
                 footfallFoot_ = static_cast<int>(foot);
             }
@@ -678,9 +743,9 @@ void PlayerAnimator::update(float dt, const PlayerAnimInput& input) {
         updateLayer(full_, dt);
     }
 
-    // Standing still, the legs join in (a whole-body sweep); running, only the torso.
+    // Standing still, the legs join in (a whole-body sweep); running, falling or in ink, only the torso.
     for (size_t j = 0; j < actionMask_.size(); ++j) {
-        actionMask_[j] = std::max(upperMask_[j], 1.0f - moveBlend_);
+        actionMask_[j] = std::max(upperMask_[j], (1.0f - moveBlend_) * (1.0f - std::max({airBlend_, input.wade, landTime_ >= 0.0f ? landWeight_ : 0.0f})));
     }
 
     const nu::Skeleton& skeleton = model_->skeleton();
@@ -709,7 +774,7 @@ void PlayerAnimator::update(float dt, const PlayerAnimInput& input) {
 
     carryOver(dt);
 
-    const nu::Vec3 feet = input.position - nu::Vec3{0.0f, kFootOffset, 0.0f};
+    const nu::Vec3 feet = input.position - nu::Vec3{0.0f, kFootOffset + sink_, 0.0f};
     modelTransform_ = glm::translate(nu::Mat4{1.0f}, feet) *
                       glm::rotate(nu::Mat4{1.0f}, yaw_, nu::Vec3{0.0f, 1.0f, 0.0f}) *
                       glm::scale(nu::Mat4{1.0f}, nu::Vec3{kModelScale});
@@ -764,6 +829,38 @@ PlayerAnimator::Placed PlayerAnimator::onSkin(const SkinPoint& point, bool drawn
     }
     const nu::Mat4 m = (drawn ? renderTransform_ : modelTransform_) * point.blend(palette);
     return {nu::Vec3{m * nu::Vec4{point.position, 1.0f}}, glm::normalize(nu::Vec3{m * nu::Vec4{point.normal, 0.0f}})};
+}
+
+bool PlayerAnimator::consumePull() {
+    const bool p = pulled_;
+    pulled_ = false;
+    return p;
+}
+
+void PlayerAnimator::land(float weight) {
+    if (!land_ || dead_ || full_.active) {
+        return;
+    }
+    landTime_ = 0.0f;
+    landWeight_ = std::clamp(weight, 0.0f, 1.0f);
+    runPhase_ = std::fmod(kRunPlants[0] + 0.02f, 1.0f); // off again from the leading leg; its plant was the landing
+    footfall_ = false;
+}
+
+float PlayerAnimator::wadeSurge() const {
+    // He hangs longest as a leg comes out (kWadePulls) and is quickest falling onto it.
+    return 1.0f - 0.34f * wadeBlend_ * std::cos(4.0f * kPi * (wadePhase_ - 0.20f));
+}
+
+std::array<std::array<nu::Vec3, 3>, 2> PlayerAnimator::legJoints() const {
+    std::array<std::array<nu::Vec3, 3>, 2> out{};
+    for (size_t side = 0; side < legs_.size(); ++side) {
+        for (size_t k = 0; k < 3; ++k) {
+            const auto j = static_cast<size_t>(legs_[side][k]);
+            out[side][k] = j < globals_.size() ? nu::Vec3{modelTransform_ * globals_[j][3]} : nu::Vec3{modelTransform_[3]};
+        }
+    }
+    return out;
 }
 
 nu::Vec3 PlayerAnimator::footfallPosition() const {

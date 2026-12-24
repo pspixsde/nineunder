@@ -4,7 +4,11 @@
     "maxHp": 620,
     "clipSize": 6,
     "reloadDuration": 1.5,
-    "inkPoolSlow": 0.5,
+    "inkPoolSlow": 0.42,
+    "inkSunkSlow": 0.3,
+    "inkSinkSeconds": 2.0,
+    "landSlow": 0.55,
+    "landSlowSeconds": 0.3,
     "fireball": {
       "damage": 34,
       "interval": 0.32,

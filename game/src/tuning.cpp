@@ -84,6 +84,10 @@ std::vector<TuningField> tuningFields(Tuning& t) {
     addInt("player.clipSize", p.clipSize);
     add("player.reloadDuration", p.reloadDuration);
     add("player.inkPoolSlow", p.inkPoolSlow);
+    add("player.inkSunkSlow", p.inkSunkSlow);
+    add("player.inkSinkSeconds", p.inkSinkSeconds);
+    add("player.landSlow", p.landSlow);
+    add("player.landSlowSeconds", p.landSlowSeconds);
     add("player.fireball.damage", p.fireball.damage);
     add("player.fireball.interval", p.fireball.interval);
     add("player.fireball.speed", p.fireball.speed);

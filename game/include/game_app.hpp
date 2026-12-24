@@ -14,6 +14,7 @@
 #include "finisher.hpp"
 #include "map_data.hpp"
 #include "ink_fx.hpp"
+#include "player_footing.hpp"
 #include "kit_math.hpp"
 #include "navigation.hpp"
 #include "player_animator.hpp"
@@ -624,7 +625,9 @@ private:
     /// Between the key and the end of the pose: he does nothing else and nothing hurts him.
     [[nodiscard]] bool ultCasting() const;
     void eruptUltimate();
-    [[nodiscard]] bool playerInInkPool();
+    /// What is under his feet now, and what coming down or sinking into it does (after the physics step).
+    void updatePlayerFooting(float dt);
+    [[nodiscard]] nu::Vec3 playerFeet();
     [[nodiscard]] float currentFireInterval() const;
     [[nodiscard]] float currentReloadDuration() const;
     [[nodiscard]] float currentFireDamage() const;
@@ -716,6 +719,8 @@ private:
     nu::SoundHandle valeFade_ = 0;
     std::vector<WorldLoop> worldLoops_; // braziers, ink pools
     nu::Vec3 lastStepPos_{0.0f};
+    PlayerFooting footing_;
+    float inkTear_ = 0.0f; ///< Seconds to the next splash of a dash through ink.
     float stepDistance_ = 0.0f;
     float hurtSoundCooldown_ = 0.0f;
 

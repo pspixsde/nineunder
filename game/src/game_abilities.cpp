@@ -62,9 +62,7 @@ void GameApp::updatePlayerMoveSpeed() {
         return;
     }
     float mul = 1.0f;
-    if (playerInInkPool()) {
-        mul *= tuning_.player.inkPoolSlow;
-    }
+    mul *= footing_.speed(tuning_.player) * playerAnim_.wadeSurge();
     if (player_.dashSpeedTimer > 0.0f) {
         mul *= tuning_.abilities.dash.speedBuffMul;
     }

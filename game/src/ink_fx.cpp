@@ -446,7 +446,7 @@ void InkFx::wade(const std::array<InkLeg, 2>& legs, const nu::Vec3& velocity, fl
             if (c.grown <= 0.0f) { // it reaches for him again, from beside the leg
                 c.side = 6.2831853f * unit();
                 c.hold = std::clamp((top + 0.10f + 0.24f * unit() * (0.4f + 0.6f * depth) - leg.foot.y) / std::max(leg.knee.y - leg.foot.y, 0.1f), 0.15f, 0.95f);
-                c.width = 0.026f + 0.030f * unit() * (0.5f + 0.5f * depth);
+                c.width = 0.036f + 0.040f * unit() * (0.5f + 0.5f * depth);
                 const float r = 0.20f + 0.14f * unit();
                 c.root = {at.x + std::cos(c.side) * r, top, at.z + std::sin(c.side) * r};
             }
@@ -475,7 +475,7 @@ void InkFx::wade(const std::array<InkLeg, 2>& legs, const nu::Vec3& velocity, fl
     }
     bowDue_ -= speed * dt;
     if (bowDue_ <= 0.0f) { // pushed up in front of his shins
-        bowDue_ = 0.34f;
+        bowDue_ = 0.85f;
         const nu::Vec3 mid = (legs[0].foot + legs[1].foot) * 0.5f + (speed > 0.1f ? flat / speed * 0.25f : nu::Vec3{0.0f});
         swell(mid, 0.75f, 0.035f + 0.020f * depth, 1.1f, 0.0f, sheet);
     }

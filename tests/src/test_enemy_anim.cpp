@@ -238,6 +238,9 @@ TEST_CASE("The twins never strike at once, and one gets round behind him") {
     two.windupTimer = arch.sweepWindup;
     CHECK_FALSE(mayStrike(one, AxeBlow::Sweep, two, arch));
     CHECK(mayStrike(one, AxeBlow::Chop, two, arch)); // well after it
+    CHECK(mayStrike(one, AxeBlow::Kick, two, arch)); // no wind-up: it lands first
+    two.windupTimer = 0.1f;
+    CHECK_FALSE(mayStrike(one, AxeBlow::Kick, two, arch));
 
     const nu::Vec3 target{3, 0, -2};
     const nu::Vec3 brother = target + nu::Vec3{0, 0, 3};

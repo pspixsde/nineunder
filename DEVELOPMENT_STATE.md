@@ -111,7 +111,8 @@ playtested the combined Arena I content before the editor patch. [Focused checks
   any minor next to him (gold for a major). `--skills id,id`, `--skillview`.
 - Damage alerts enemies. The Imp spits, the Hellhound lunges and the Scavenger Brute slams.
   The two [Unbound Wardens](docs/CHARACTERS.md#unbound-warden-chr_warden-chr_warden_twin--the-gaoler-and-his-mirror-image)
-  share one archetype and have separate mirrored rigs. Their axes alternate chops and sweeps.
+  share one archetype and have separate mirrored rigs. One presses while the other circles behind him
+  (`game_wardens.cpp`): chops, lunging sweeps, a kick, and a lantern that swallows shots and spills them as homing flames.
   `EnemyAnimator` samples combat clips from simulation timers and plays locomotion at ground speed.
   Corpses fall, hold and sink (`feel.corpseHold / corpseSink`).
   Imp spit leaves the animated jaw. Missing models fall back to the old capsule / box draws.
@@ -149,7 +150,7 @@ See `README.md`. Short path: VS Developer shell → `cmake --preset dev` →
 - **Scavenger Brute.** Checked in scripted runs (rise, chase, slam, dodge, barrier, Q, death); feel and difficulty of
   the Weighing Court are not yet checked by hand. His sounds are placeholders, with no footsteps or coffin drag. Open on the model:
   finger and toe nails, a small pit in the skin of his upper back, a rough strap patch beside it.
-- **Wardens.** The twins reuse Brute sounds. Check attack timing, the solo backhand and the difficulty after buying skills.
+- **Wardens.** The twins reuse Brute sounds. Kick, lantern, flames, pair play and rage are checked in scripted runs only: feel, fairness and the difficulty after buying skills are not yet checked by hand.
 - **Audio.** Review the Imp's Zapsplat wind-up and death sounds alongside the new models.
   Other mixes reuse them, so check [audio dependencies](docs/AUDIO.md) before replacing files.
 

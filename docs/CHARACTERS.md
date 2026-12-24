@@ -234,7 +234,7 @@ of him as long as the coffin (`slamReach`, `slamRadius`). `test_enemy_anim.cpp` 
 ### Unbound Warden (`chr_warden`, `chr_warden_twin`) — the gaoler and his mirror image
 
 The boss of Arena I (`LORE.md`): two of them, the same man mirrored. They emerge from the [den](LEVELS.md#the-wardens-den) after the last wave.
-3.0 m in bind pose, about 3.9 m in game at idle, 146k triangles, 110 joints, 18 clips at 60 fps, three materials (plate and gear at 2048, tiling mail at 512).
+3.0 m in bind pose, about 3.9 m in game at idle, 168k triangles, 110 joints, 25 clips at 60 fps, four materials (plate and gear at 2048, tiling mail at 512, the glass of the lantern, which the game lights by how much is in it).
 The Warden has the axe in his right hand and the lantern in his left; the twin the other way round, joint names included, so `hand_r`
 is always the right hand. Built from `references/warden-sheet-no-weapon-or-lantern.jpeg` (shape) and
 `references/realistic-detailed-warden.jpeg` (axe, lantern, mood); where they differ, as in the round riveted helmet, the sheet decided. Both pictures are only on the owner's PC, not in git.
@@ -250,6 +250,7 @@ run in this order with the same Python as Scoriath's; work files go to `build/wa
 | `build_body.py` | Puts the parts together, thins them out and skins them |
 | `bake.py` | UVs and textures. The colours are painted here |
 | `check.py [clips]` | Measures every clip: sliding feet, floor, jerks, loop seams, joins, and axe, lantern, forearms or shoulders cutting through him. Fails on a broken limit |
+| `holes.py` | Looks at every clip from all sides, above and below, and counts the pixels where you see into the armour |
 | `export.py` | Both GLBs and `clips.json` |
 | `preview.py out.jpg [clips] [count] [angles]` | Pictures without the game |
 
@@ -264,12 +265,18 @@ and writes them back as joint rotations, so the game plays them like any other j
 | `walk`, `run` | 1.25 m/s, the weight dropped onto each foot; 3.9 m/s, leaning and keeping up with his belly |
 | `turn` | Round on the spot to his left, 60 degrees a second; played backwards to his right. The twin: the other way round |
 | `chop_windup`, `chop`, `chop_recover` | Over the head and into the floor at 0.30 s, where the blade sticks and he has to wrench it out |
-| `sweep_windup`, `sweep`, `sweep_recover` | Flat from the axe side across, in front of him at 0.20 s |
+| `sweep_windup`, `sweep`, `sweep_recover` | Flat from the axe side across, his weight thrown after it; in front of him at 0.22 s |
 | `backhand`, `backhand_recover` | Can follow `sweep` in place of its recovery: hauled back the other way, in front at 0.42 s |
-| `roar` | For when the other twin dies: he looks down, then everything goes up; roars from 1.1 s |
+| `kick`, `kick_recover` | No wind-up: the knee comes up and the boot is out at 0.20 s |
+| `guard_raise`, `guard`, `guard_walk`, `guard_lower` | The lantern held out before him, axe drawn back; he walks behind it at 1.05 m/s |
+| `release` | Swings the lantern up; the first flame leaves at 0.62 s |
+| `roar` | For when the other twin dies: he looks at him, holds the lantern out and drinks from 0.85 s; bursts and roars at 2.20 s |
 | `doze`, `wake` | On duty, asleep on his feet; then he lifts the lantern to see who is there |
 | `hit`, `stagger` | Hardly noticed; two steps back with the arms thrown out |
 | `death` | Knees at 0.95 s, falls on his face at 1.95 s; the lantern rolls onto its side |
+
+The game moves him forward during a blow along `travel` in `clips.json`, so that his feet do not slide. `encounter.hpp` holds the
+same moments, and `test_enemy_anim.cpp` checks that the axe is there at that time.
 
 Wind-up, blow and recovery start on the exact pose the last one ended on, hanging parts included. The moments above are
 under `events` in `clips.json`.

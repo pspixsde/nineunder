@@ -228,6 +228,7 @@ struct WardenState {
     float roarLeft = 0.0f;
     float lunge = 0.0f;           ///< Metres this blow carries him.
     float kickCooldown = 0.0f;
+    float blocked = 0.0f;         ///< Seconds stone has stood between him and his mark.
     float hesitated = 0.0f;       ///< Seconds he has wanted to chop what stays out of its reach.
     bool pressing = false;        ///< At his throat; the other twin works round behind him.
     LanternMove lantern = LanternMove::Down;

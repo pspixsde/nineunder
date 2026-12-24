@@ -25,6 +25,7 @@ constexpr float kBladeGap = 2.6f;       ///< A lunge ends this far from him.
 constexpr float kHesitate = 1.2f;       ///< Seconds he goes after a chop that he cannot reach.
 constexpr float kCircleSpeed = 2.3f;    ///< Round him, once he is on the ring.
 constexpr float kGuardClose = 4.2f;     ///< He lowers the lantern when he comes this close.
+constexpr float kGuardFar = 22.0f;      ///< From farther off he comes at a run first.
 constexpr float kChargedWait = 2.0f;    ///< From the last shot he caught to the first he sends back.
 constexpr float kSwallow = 0.45f;       ///< Metres from the glass.
 constexpr float kDrawnSpeed = 15.0f;    ///< Of a shot the lantern has hold of.
@@ -174,11 +175,15 @@ bool GameApp::tryKick(Enemy& enemy) {
         glm::dot(heading(enemy.yaw), flatDir(enemy.position, player)) < 0.5f) {
         return false;
     }
+    Enemy* brother = brotherOf(enemy);
+    if (brother && !mayStrike(enemy, AxeBlow::Kick, *brother, arch)) {
+        return false;
+    }
     dropLantern(enemy.warden);
     enemy.warden.blow = AxeBlow::Kick;
     enemy.warden.lunge = 0.0f;
     enemy.warden.kickCooldown = arch.kickInterval;
-    if (Enemy* brother = brotherOf(enemy)) { // he is not a ball
+    if (brother) { // he is not a ball
         brother->warden.kickCooldown = std::max(brother->warden.kickCooldown, 0.4f * arch.kickInterval);
     }
     enemy.lungeDir = heading(enemy.yaw);
@@ -311,7 +316,7 @@ void GameApp::updateWardenAi(Enemy& enemy, float dt) {
     const bool spill = w.charge >= kFewestFlames;
     const bool wants = spill ? dist > kGuardClose
                              : dist > arch.guardRange || (dist > kGuardClose + 1.0f && std::uniform_real_distribution<float>(0.0f, 1.0f)(rng_) < arch.guardChance * dt);
-    if (wants && w.lanternCooldown <= 0.0f && glm::dot(heading(enemy.yaw), toPlayer) > kFacing &&
+    if (wants && dist < kGuardFar && w.lanternCooldown <= 0.0f && glm::dot(heading(enemy.yaw), toPlayer) > kFacing &&
         !(brother && (brother->warden.lantern != LanternMove::Down || brother->warden.roarLeft > 0.0f)) &&
         !stoneBeforeMouth(enemy.position, player)) {
         w.lantern = LanternMove::Raise;
@@ -334,11 +339,29 @@ void GameApp::updateWardenAi(Enemy& enemy, float dt) {
         w.pressing = dist <= flatDistance(brother->position, player);
         brother->warden.pressing = !w.pressing;
     }
+    // Behind a column he is out of reach from this side: the other one takes him, or he goes round it himself.
+    // The same goes for a step too high or too low for him to strike from.
+    const bool level = std::abs(player.y - kPlayerFootOffset - enemy.position.y) <= kLevel;
+    const bool blocked = dist < arch.ringRadius + 1.0f &&
+                         stoneBeforeMouth(enemy.position, {player.x, enemy.position.y + arch.halfHeight, player.z}).has_value();
+    w.blocked = blocked || (!level && dist < arch.ringRadius + 1.0f) ? w.blocked + dt : 0.0f;
+    if (brother && w.pressing && w.blocked > 0.5f && brother->warden.lantern == LanternMove::Down && brother->warden.blocked <= 0.0f) {
+        w.pressing = false;
+        brother->warden.pressing = true;
+    }
     const float run = arch.chaseSpeed * (w.enraged ? arch.enrageSpeed : 1.0f) * enemyMoveMultiplier(enemy);
     if (w.pressing) {
-        steerTo(enemy, player);
+        nu::Vec3 goal = player;
+        if (blocked) {
+            const float at = std::atan2(-toPlayer.x, -toPlayer.z) + (w.mirrored ? -0.8f : 0.8f);
+            goal = player + heading(at) * kStandOff;
+            if (const std::optional<nu::Vec2> open = nearestWalkable(nav_, xz(goal), 2.0f)) {
+                goal = {open->x, goal.y, open->y};
+            }
+        }
+        steerTo(enemy, goal);
         const bool stuck = !enemy.pathReached && enemy.pathIndex >= enemy.path.size();
-        if (dist <= kStandOff || stuck || !followPath(enemy, run, dt)) {
+        if ((dist <= kStandOff && !blocked && level) || stuck || !followPath(enemy, run, dt)) {
             stride(enemy, toPlayer, 0.0f, dt); // at his feet, or as close as he can get: watch him
         }
     } else {
@@ -359,7 +382,7 @@ void GameApp::updateWardenAi(Enemy& enemy, float dt) {
     }
 
     // Within reach, on his level, facing him, nothing in the way, and not on top of his brother's blow.
-    if (enemy.attackCooldown > 0.0f || dist > arch.sweepRange || std::abs(player.y - kPlayerFootOffset - enemy.position.y) > kLevel ||
+    if (enemy.attackCooldown > 0.0f || dist > arch.sweepRange || !level ||
         glm::dot(heading(enemy.yaw), toPlayer) < kFacing) {
         return;
     }
@@ -371,8 +394,7 @@ void GameApp::updateWardenAi(Enemy& enemy, float dt) {
         }
         blow = AxeBlow::Sweep;
     }
-    const nu::Vec2 reach = xz(enemy.position + toPlayer * std::max(0.0f, dist - 1.0f));
-    if ((brother && !mayStrike(enemy, blow, *brother, arch)) || (nav_.valid() && !walkableLine(nav_, xz(enemy.position), reach))) {
+    if (blocked || (brother && !mayStrike(enemy, blow, *brother, arch))) {
         return;
     }
     w.hesitated = 0.0f;

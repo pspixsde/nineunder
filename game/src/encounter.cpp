@@ -50,6 +50,9 @@ float windupSeconds(const Enemy& enemy, const EnemyArchetype& arch) {
     if (enemy.type != EnemyType::Warden) {
         return arch.windupDuration;
     }
+    if (enemy.warden.blow == AxeBlow::Kick) {
+        return 0.0f;
+    }
     return (enemy.warden.blow == AxeBlow::Sweep ? arch.sweepWindup : arch.windupDuration) *
            (enemy.warden.enraged ? arch.enrageWindup : 1.0f);
 }

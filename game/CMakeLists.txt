@@ -31,10 +31,10 @@ add_executable(NineUnder
     src/game_breakables.cpp
     src/game_combat.cpp
     src/game_cutscene.cpp
+    src/game_death.cpp
     src/game_editor.cpp
     src/game_enemies.cpp
     src/game_enemy_ai.cpp
-    src/game_death.cpp
     src/game_finisher.cpp
     src/game_menus.cpp
     src/game_render.cpp

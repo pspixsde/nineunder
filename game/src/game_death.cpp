@@ -14,7 +14,7 @@ namespace nine {
 namespace {
 
 constexpr float kSlide = 0.45f;        // seconds until his own speed is spent
-constexpr float kSkipFrom = 0.5f;      // before that a press is still the fight
+constexpr float kSkipFrom = 1.0f;      // before that a press is still the fight
 constexpr float kSkipRate = 9.0f;      // how much faster the screen comes up once skipped
 constexpr float kViewFrom = 0.1f;      // the camera sets off,
 constexpr float kViewTime = 2.6f;      // and is there
@@ -40,6 +40,10 @@ void GameApp::beginDeath() {
     death_ = Death{};
     const nu::Vec3 v = character().velocity();
     death_.slide = {v.x, 0.0f, v.z};
+    if (const float speed = glm::length(death_.slide); speed > kPlayerRunSpeed) {
+        death_.slide *= kPlayerRunSpeed / speed; // a dash ends with him
+    }
+    player_.dashTimer = 0.0f;
     if (const int here = placeHere(); here >= 0 && here < static_cast<int>(encounter_.places.size())) {
         death_.place = encounter_.places[static_cast<size_t>(here)].title;
     }

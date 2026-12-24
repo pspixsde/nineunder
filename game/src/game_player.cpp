@@ -46,11 +46,11 @@ PlayerAnimInput GameApp::playerAnimInput() {
     if (!player_.windups.empty()) {
         in.aimForward = player_.windups.front().dir;
     }
+    in.dashing = dashActive() || player_.finisher.active();
+    in.dashDir = dashActive() ? player_.dashDir : player_.finisher.dir;
     if (screen_ == AppScreen::Death) {
         layOnGround(in);
     }
-    in.dashing = dashActive() || player_.finisher.active();
-    in.dashDir = dashActive() ? player_.dashDir : player_.finisher.dir;
     return in;
 }
 

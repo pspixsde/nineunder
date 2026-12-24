@@ -60,6 +60,7 @@ public:
 private:
     float sinceHit_ = 1.0e3f;
     float sinceStop_ = 1.0e3f;
+    float sinceHeavy_ = 1.0e3f;
 };
 
 /// Metres the camera still hangs behind his height, so that a stair is a glide and not a hop.
@@ -77,13 +78,18 @@ private:
     bool known_ = false;
 };
 
-/// How far back the camera may sit. In at once, never through a wall; out again only when the way has
-/// stayed clear for a moment, so a row of columns does not pump it.
+/// How far back the camera may sit. Never through a wall: it starts in before one gets in the way, and jumps
+/// only if nothing announced it. Out again only when the way has stayed clear for a moment, so a row of
+/// columns does not pump it.
 class CameraReach {
 public:
+    static constexpr float kLookAhead = 0.35f; ///< Seconds.
+    /// What `free` metres in `seconds` from now allow already: he grows evenly in the picture on the way in.
+    [[nodiscard]] static float early(float free, float wanted, float seconds);
     void hold() { held_ = reach_; }
-    /// `free`: metres clear behind the pivot, at least `wanted` if nothing is in the way.
-    void step(float free, float wanted, float dt);
+    /// `free`: metres clear behind the pivot, at least `wanted` if nothing is in the way. `coming`: the
+    /// least of early() over the way ahead; it pulls, where `free` holds.
+    void step(float free, float wanted, float dt, float coming = 1.0e6f);
     [[nodiscard]] float reach() const { return reach_; }
     [[nodiscard]] float held() const { return held_; }
 

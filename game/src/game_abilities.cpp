@@ -737,7 +737,7 @@ void GameApp::updateCombat(float dt) {
         requireFireRelease_ = false;
     }
     devAutoFire_ = std::max(0.0f, devAutoFire_ - dt);
-    if (devAutoAim_) { // `--autoaim`: turns to the nearest enemy; the height of his aim stays his own
+    if (devAutoAim_ > 0) { // `--autoaim 1`: turns to the nearest enemy; the height of his aim stays his own (2: that too)
         const Enemy* nearest = nullptr;
         for (const Enemy& e : enemies_) {
             if (e.alive && e.riseTimer <= 0.0f &&
@@ -749,6 +749,10 @@ void GameApp::updateCombat(float dt) {
             const nu::Vec3 to = nearest->position - camera().position();
             const float off = std::remainder(glm::degrees(std::atan2(to.z, to.x)) - camera().yaw, 360.0f);
             camera().yaw += std::clamp(off, -180.0f * dt, 180.0f * dt);
+            if (devAutoAim_ > 1) {
+                const float down = glm::degrees(std::atan2(to.y, std::hypot(to.x, to.z))) - camera().pitch;
+                camera().pitch += std::clamp(down, -90.0f * dt, 90.0f * dt);
+            }
         }
     }
     runDevAbilityPlan(dt);

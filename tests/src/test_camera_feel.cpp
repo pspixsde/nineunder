@@ -111,7 +111,7 @@ TEST_CASE("camera feel: a heavy blow still dips as deep as its number, over a fe
     CHECK(deepest > -1.05f * feel.cameraKickHeavy);
 }
 
-TEST_CASE("hit pacer: ordinary fire lands in full, rapid fire softens, heavy blows never do") {
+TEST_CASE("hit pacer: ordinary fire lands in full, rapid fire softens, a pack of blows stops the world once") {
     const FeelTuning feel;
     HitPacer pacer;
     const auto wait = [&](float seconds) { pacer.step(seconds); };
@@ -126,6 +126,14 @@ TEST_CASE("hit pacer: ordinary fire lands in full, rapid fire softens, heavy blo
     w = pacer.hit(false, feel);
     CHECK(w.kick < 0.5f * feel.cameraKickLight);
     CHECK(w.hitstop == 0.0f);
+    w = pacer.hit(true, feel);
+    CHECK(w.kick == feel.cameraKickHeavy);
+    CHECK(w.hitstop == feel.hitstopHeavy);
+    wait(0.05f); // the same dash meets the next one
+    w = pacer.hit(true, feel);
+    CHECK(w.kick < 0.5f * feel.cameraKickHeavy);
+    CHECK(w.hitstop == 0.0f);
+    wait(0.32f);
     w = pacer.hit(true, feel);
     CHECK(w.kick == feel.cameraKickHeavy);
     CHECK(w.hitstop == feel.hitstopHeavy);
@@ -148,6 +156,25 @@ TEST_CASE("camera rise: a stair is a glide") {
     CHECK(eye == doctest::Approx(1.32f).epsilon(0.001));
     rise.step(5.0f, kDt); // put somewhere else
     CHECK(rise.lag() == 0.0f);
+}
+
+TEST_CASE("camera reach: a column seen coming is a pull, not a jump") {
+    for (const float seenAt : {CameraReach::kLookAhead, 0.25f}) { // the second: he sets off right beside it
+        CAPTURE(seenAt);
+        CameraReach reach;
+        float at = 6.0f;
+        float step = 0.0f;
+        for (int i = 60; i >= 0; --i) { // the column is behind him at i = 0
+            const float t = static_cast<float>(i) * kDt;
+            const float coming = t <= seenAt ? CameraReach::early(2.4f, 6.0f, t) : 1.0e6f;
+            reach.step(i == 0 ? 2.4f : 1.0e6f, 6.0f, kDt, coming);
+            const float now = std::min(6.0f, reach.reach());
+            step = std::max(step, at - now);
+            at = now;
+        }
+        CHECK(at == doctest::Approx(2.4f));
+        CHECK(step < 0.45f);
+    }
 }
 
 TEST_CASE("camera reach: in at once, out only when the way stays clear") {

@@ -52,8 +52,7 @@ void GameApp::closeSkillTree() {
     }
     skillTreeOpen_ = false;
     skillDragging_ = false;
-    skillSeenNox_ = run_.nox;
-    skillSeenPure_ = run_.pureNox;
+    skillSeen_ = {run_.nox, run_.pureNox, skillCall(skillTree_, run_).call};
     if (screen_ == AppScreen::Playing) {
         gameplayActive_ = true;
         input().setRelativeMouse(true);

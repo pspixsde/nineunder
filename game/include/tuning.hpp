@@ -177,7 +177,7 @@ struct FeelTuning {
     float hitstopHeavy = 0.055f; ///< Melee / ult hit.
     float cameraKickLight = 0.55f; ///< Degrees of pitch.
     float cameraKickHeavy = 1.1f;
-    float hitGap = 0.3f;    ///< Light hits closer together than this soften, and stop the world only once.
+    float hitGap = 0.3f;    ///< Hits closer together than this soften, and stop the world only once.
     float hitFlash = 0.18f; ///< Enemy hit flash, seconds.
     float corpseHold = 1.0f; ///< Seconds on the ground after the fall.
     float corpseSink = 0.8f; ///< Seconds to sink out of sight.

@@ -679,8 +679,7 @@ private:
     Tuning tuning_{};     ///< What plays: tuningBase_ with the owned skills applied (refreshSkills).
     SkillTree skillTree_{};
     SkillFlags skillFlags_{};
-    int skillSeenNox_ = 0; ///< The wallet when the tree was last closed.
-    int skillSeenPure_ = 0;
+    SkillCallSeen skillSeen_{}; ///< As he left the tree.
     // Skill tree view (PLAYTEST #17): pan in pixels from the centre, zoom 0.6..1.8.
     nu::Vec2 skillPan_{0.0f, 0.0f};
     float skillZoom_ = 1.0f;
@@ -696,6 +695,8 @@ private:
     HitPacer hitPacer_{};
     CameraRise cameraRise_{};
     CameraReach cameraReach_{};
+    float cameraTurn_ = 0.0f; ///< Degrees a second, smoothed.
+    float cameraYaw_ = 0.0f;  ///< Last tick's.
     float fury_ = 0.0f;      ///< 0..1: how far the ultimate has him (it fades in and out).
     float blast_ = 0.0f;     ///< 1 at the eruption, gone in a second: the flash.
     float renderAlpha_ = 1.0f;
@@ -703,7 +704,7 @@ private:
     bool worldMoved_ = false;    ///< The last tick ran the whole simulation (no hitstop, no menu).
     nu::Vec3 heldPlayerPos_{0.0f};
     std::ofstream camLog_; ///< Dev: `--camlog`.
-    bool devAutoAim_ = false; ///< Dev: `--autoaim`.
+    int devAutoAim_ = 0; ///< Dev: `--autoaim`.
     nu::Camera viewCamera_;      ///< What the last frame was drawn from: the HUD projects with it.
     std::vector<Projectile> projectiles_;
     std::vector<Projectile> pendingProjectiles_; ///< Spawned during updateProjectiles; added after it.

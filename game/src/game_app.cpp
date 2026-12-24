@@ -190,7 +190,9 @@ void GameApp::onInit() {
     if (const auto fire = argValue("--autofire")) {
         devAutoFire_ = std::strtof(fire->c_str(), nullptr);
     }
-    devAutoAim_ = argValue("--autoaim").has_value();
+    if (const auto aim = argValue("--autoaim")) {
+        devAutoAim_ = std::max(1, std::atoi(aim->c_str()));
+    }
     if (argValue("--aidebug")) {
         aiDebug_ = true;
     }
@@ -988,7 +990,7 @@ void GameApp::resetEncounter() {
     skillPan_ = {0.0f, 0.0f};
     skillZoom_ = 1.0f;
     skillBurstNode_ = -1;
-    skillSeenNox_ = skillSeenPure_ = 0;
+    skillSeen_ = {};
     moveOverride_.reset();
     projectiles_.clear();
     scorchZones_.clear();
@@ -1118,14 +1120,34 @@ void GameApp::updateCameraCollision(float dt) {
     camera().setTarget(character().position() + nu::Vec3{0.0f, cameraRise_.lag(), 0.0f});
     // Cast from the orbit pivot back to where the camera wants to be; stop short of a hit.
     constexpr float kClearance = 0.35f;
-    const nu::Vec3 pivot = camera().pivot();
     const float wanted = camera().distance();
-    const nu::Vec3 back = -camera().forward();
-    float free = 1.0e6f;
-    if (const auto hit = physics().raycast(pivot, back, wanted + kClearance, blocksCamera)) {
-        free = std::max(0.6f, hit->distance - kClearance);
+    const auto clearBehind = [&](const nu::Camera& cam) {
+        const auto hit = physics().raycast(cam.pivot(), -cam.forward(), wanted + kClearance, blocksCamera);
+        return hit ? std::max(0.6f, hit->distance - kClearance) : 1.0e6f;
+    };
+    const float free = clearBehind(camera());
+    float coming = 1.0e6f;
+    // And from where he and the view are heading, to come in before a column is in the way.
+    constexpr int kLooks = 10;
+    constexpr float kMaxTurn = 360.0f;
+    const float turned = std::remainder(camera().yaw - cameraYaw_, 360.0f) / dt;
+    cameraTurn_ += (std::clamp(turned, -kMaxTurn, kMaxTurn) - cameraTurn_) * 0.35f;
+    cameraYaw_ = camera().yaw;
+    const nu::Vec3 at = character().position();
+    const nu::Vec3 moved = jumped(heldPlayerPos_, at) ? nu::Vec3{0.0f} : (at - heldPlayerPos_) / dt;
+    const nu::Vec3 speed{moved.x, 0.0f, moved.z};
+    for (int i = 1; i <= kLooks; ++i) {
+        const float t = CameraReach::kLookAhead * static_cast<float>(i) / kLooks;
+        const float way = glm::length(speed) * t;
+        if (way > 0.01f && physics().raycast(camera().pivot(), glm::normalize(speed), way, blocksCamera)) {
+            break; // he will not get there
+        }
+        nu::Camera ahead = camera();
+        ahead.yaw += cameraTurn_ * t;
+        ahead.setTarget(at + speed * t + nu::Vec3{0.0f, cameraRise_.lag(), 0.0f});
+        coming = std::min(coming, CameraReach::early(clearBehind(ahead), wanted, t));
     }
-    cameraReach_.step(free, wanted, dt);
+    cameraReach_.step(free, wanted, dt, coming);
     camera().setMaxDistance(cameraReach_.reach());
     camera().update();
 }
@@ -1183,10 +1205,10 @@ void GameApp::beginInterpolatedView(float alpha) {
         applyCutsceneView(renderBack_);
         return;
     }
-    // Collision pulls the camera in at once, never through a wall; it eases out.
+    // What nothing announced (a jump in one tick) is taken at once, never through a wall.
     const float now = std::min(cameraReach_.reach(), camera().distance());
     const float before = std::min(cameraReach_.held(), camera().distance());
-    camera().setMaxDistance(now < before ? now : glm::mix(before, now, alpha));
+    camera().setMaxDistance(now < before - 0.5f ? now : glm::mix(before, now, alpha));
     applyFinisherView(alpha);
     applyCameraFeel(alpha);
     camera().update();

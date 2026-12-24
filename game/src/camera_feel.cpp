@@ -22,6 +22,7 @@ constexpr float kRiseMax = 0.35f;  // metres
 constexpr float kRiseJump = 0.6f;  // more than a step in one tick: he was placed there
 constexpr float kReachWait = 0.2f; // seconds
 constexpr float kReachOut = 5.0f;
+constexpr float kReachIn = 4.5f; // 1/s, at most, for what is only coming
 
 float follow(float rate, float dt) {
     return 1.0f - std::exp(-rate * dt);
@@ -75,15 +76,18 @@ ViewOffset CameraFeel::view(float alpha, const FeelTuning& feel) const {
 void HitPacer::step(float dt) {
     sinceHit_ += dt;
     sinceStop_ += dt;
+    sinceHeavy_ += dt;
 }
 
 HitWeight HitPacer::hit(bool heavy, const FeelTuning& feel) {
     HitWeight w;
-    if (heavy) {
+    const float gap = std::max(feel.hitGap, 1.0e-3f);
+    if (heavy && sinceHeavy_ >= gap) {
         w = {feel.hitstopHeavy, feel.cameraKickHeavy};
-        sinceStop_ = 0.0f;
+        sinceStop_ = sinceHeavy_ = 0.0f;
+    } else if (heavy) { // one dash through a pack is one blow, not five
+        w.kick = feel.cameraKickHeavy * std::clamp(sinceHeavy_ / gap, kSoftest, 1.0f);
     } else {
-        const float gap = std::max(feel.hitGap, 1.0e-3f);
         w.kick = feel.cameraKickLight * std::clamp(sinceHit_ / gap, kSoftest, 1.0f);
         if (sinceStop_ >= gap) {
             w.hitstop = feel.hitstopLight;
@@ -105,7 +109,14 @@ void CameraRise::step(float height, float dt) {
     lag_ = std::clamp((lag_ - rose) * (1.0f - follow(kRiseRate, dt)), -kRiseMax, kRiseMax);
 }
 
-void CameraReach::step(float free, float wanted, float dt) {
+float CameraReach::early(float free, float wanted, float seconds) {
+    return free >= wanted ? free : free * std::pow(wanted / free, seconds / kLookAhead);
+}
+
+void CameraReach::step(float free, float wanted, float dt, float coming) {
+    if (coming < wanted) {
+        free = std::min(free, std::max(coming, std::min(reach_, wanted) * std::exp(-kReachIn * dt)));
+    }
     if (free < reach_ && free < wanted) {
         reach_ = free;
         wait_ = kReachWait;

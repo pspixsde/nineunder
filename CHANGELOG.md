@@ -38,7 +38,7 @@ changes by theme. They have no separate builds or release dates.
   camera ran on, so he jerked across the screen. Now only the world he hits stops, and rapid shots stop it less often.
 - **Your aim no longer creeps downward under rapid fire.** Hits and footsteps move the picture, never the aim.
 - Camera shake, hit kicks and the view's widening ease in instead of jumping, and swing slower and heavier. The camera glides
-  over stairs and no longer pumps in and out as columns pass behind Scoriath.
+  over stairs and no longer jumps or pumps in and out as columns pass behind Scoriath.
 - Imps step while recovering from a spit, including when backing away or strafing. Both arms stay clear of the torso during the finisher.
 - The fallen Brute rests his head and hands on the ground.
 
@@ -54,8 +54,8 @@ changes by theme. They have no separate builds or release dates.
 - **Stronger last majors.** Cinder Rush hits twice as hard and every enemy it hits brings the next dash closer. Returning Fire hits twice as
   hard and every blow on the barrier brings the next one closer. Twin Flow also recharges faster.
 - The Wardens give more XP: beating both pays a Pure Nox.
-- The HUD stops asking you to spend Nox once you have looked at the tree and closed it, until you earn more. It points to a major
-  power only when you can pay for the way there.
+- The HUD no longer calls you to the tree at every level. It asks once your Nox pays for any minor within reach, so it stays quiet while
+  you save, and about a major once, until more Pure Nox comes in.
 - Brutes are 20% larger and both Wardens are a third larger. Their hit volumes grow with them. The twins have a wider den and more room in the entrance shot.
 
 - **Imps look like the dead they are.** Their skin is paler and greyer, still warm enough to stand out from the paving.

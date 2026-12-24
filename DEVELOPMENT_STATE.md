@@ -107,8 +107,8 @@ playtested the combined Arena I content before the editor patch. [Focused checks
   behaviours: Kindling, Pyroclasm, Molten Wake, Twin Flow, Momentum, Cinder Rush, Barrier
   Nova, Returning Fire. Full-screen constellation: pan, zoom toward the cursor, tooltips
   with live before → after numbers and what they mean in a fight. A card shows Scoriath's
-  passive, the finisher. The SKILLS hint glows when a node is in reach (gold for
-  a major). `--skills id,id`, `--skillview`.
+  passive, the finisher. The SKILLS hint glows when the Nox in hand pays for
+  any minor next to him (gold for a major). `--skills id,id`, `--skillview`.
 - Damage alerts enemies. The Imp spits, the Hellhound lunges and the Scavenger Brute slams.
   The two [Unbound Wardens](docs/CHARACTERS.md#unbound-warden-chr_warden-chr_warden_twin--the-gaoler-and-his-mirror-image)
   share one archetype and have separate mirrored rigs. Their axes alternate chops and sweeps.

@@ -315,7 +315,7 @@ Only Scoriath's attacks break things. A hit in the second half of its count show
 | Hitstop heavy (s) | `feel.hitstopHeavy` | 0.055 | tune by ear | Lava wave (once per wave), Pyroclasm, nova, Cinder Rush |
 | Camera pitch kick light (°) | `feel.cameraKickLight` | 0.55 | | Picture only: the aim never moves. Eases in and out; dips never add up |
 | Camera pitch kick heavy (°) | `feel.cameraKickHeavy` | 1.1 | | |
-| Gap between full light hits (s) | `feel.hitGap` | 0.3 | | Under his own 0.32 s: normal fire always lands in full. Faster hits (the ultimate, 0.12) dip the view less and do not stop the world again |
+| Gap between full light hits (s) | `feel.hitGap` | 0.3 | | Under his own 0.32 s: normal fire always lands in full. Faster hits (the ultimate, 0.12) dip the view less and do not stop the world again. Heavy hits closer together than this, like a dash through a pack, also count as one |
 | Hit flash (s) | `feel.hitFlash` | 0.18 | | Damage flash (red-ish) |
 | Corpse hold (s) | `feel.corpseHold` | 1 | | After the fall finishes |
 | Corpse sink (s) | `feel.corpseSink` | 0.8 | | Time to disappear below the floor |
@@ -365,8 +365,9 @@ pays before the den. By then he can have
 - **the near major of three branches**: 4–5 Nox and 1 Pure Nox each.
 
 The first minor is there at level 2, the first major by level 4. After that he saves: following a branch, at most six of the
-eight level-ups before the den end in a purchase. The tree pauses the game, and once he has looked and closed it, the HUD stays quiet until
-more Nox comes in. `nu_tests` plays all four branches through.
+eight level-ups before the den end in a purchase. The tree pauses the game, so the HUD calls him there only when
+his Nox pays for any minor beside him: at levels 2, 3, 5, 7 and 9 if he buys what he can each time. What he has looked at and left, it does not
+repeat until more comes in. `nu_tests` plays all four branches through.
 
 | Stat | Key | Current | Suggested | Notes |
 |------|-----|---------|-----------|-------|

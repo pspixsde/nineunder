@@ -301,18 +301,26 @@ bool majorWithinNox(const SkillTree& tree, const RunState& run) {
 
 } // namespace
 
-SkillCallInfo skillCall(const SkillTree& tree, const RunState& run) {
+SkillCallInfo skillCall(const SkillTree& tree, const RunState& run, const SkillCallSeen& seen) {
     SkillCallInfo info;
     bool majorOpen = false;
+    int dearest = 0; // of the minors next to him
     for (size_t i = 0; i < tree.nodes.size(); ++i) {
-        const bool ok = checkSkillUnlock(tree, static_cast<int>(i), run) == SkillUnlock::Ok;
+        const SkillUnlock check = checkSkillUnlock(tree, static_cast<int>(i), run);
+        const bool ok = check == SkillUnlock::Ok;
         info.inReach += ok ? 1 : 0;
         majorOpen = majorOpen || (ok && tree.nodes[i].kind == SkillNodeKind::Major);
+        if (tree.nodes[i].kind == SkillNodeKind::Minor && (ok || check == SkillUnlock::NoNox)) {
+            dearest = std::max(dearest, tree.nodes[i].cost);
+        }
     }
-    if (majorOpen) {
-        info.call = SkillCall::PureReady;
-    } else if (info.inReach > 0) {
-        info.call = majorWithinNox(tree, run) ? SkillCall::PurePath : SkillCall::Nox;
+    const SkillCall pure = majorOpen                                      ? SkillCall::PureReady
+                           : info.inReach > 0 && majorWithinNox(tree, run) ? SkillCall::PurePath
+                                                                           : SkillCall::None;
+    if (pure != SkillCall::None && (pure > seen.call || run.pureNox > seen.pureNox)) {
+        info.call = pure;
+    } else if (dearest > 0 && run.nox >= dearest && run.nox > seen.nox) {
+        info.call = SkillCall::Nox;
     }
     return info;
 }

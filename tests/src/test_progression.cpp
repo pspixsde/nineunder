@@ -149,6 +149,49 @@ TEST_CASE("progression: Arena I pays for one branch or three powers, never the w
         CHECK(firstMajor <= 4);
         CHECK(levelsWithPurchase <= 6); // of 8 level-ups
     }
+
+    // The HUD must not send him to the tree at every level. He opens it only when called.
+    const auto callsBeforeDen = [&](bool buys) {
+        nine::RunState run = nine::newRunState(t.player.maxHp);
+        nine::SkillCallSeen seen;
+        std::vector<int> calls;
+        while (run.level < 9) {
+            (void)nine::addXp(run, nine::xpToNextLevel(run.level, t.economy), t.economy);
+            if (nine::skillCall(tree, run, seen).call == nine::SkillCall::None) {
+                continue;
+            }
+            calls.push_back(run.level);
+            for (bool again = buys; again;) { // majors first, then whatever he can pay for
+                again = false;
+                for (const auto kind : {nine::SkillNodeKind::Major, nine::SkillNodeKind::Minor}) {
+                    for (size_t i = 0; i < tree.nodes.size() && !again; ++i) {
+                        again = tree.nodes[i].kind == kind && nine::unlockSkill(tree, static_cast<int>(i), run) == nine::SkillUnlock::Ok;
+                    }
+                }
+            }
+            seen = {run.nox, run.pureNox, nine::skillCall(tree, run).call};
+        }
+        return calls;
+    };
+    const std::vector<int> buying = callsBeforeDen(true);
+    CAPTURE(buying);
+    CHECK(buying == std::vector<int>{2, 3, 5, 7, 9});
+
+    // Saving for a 4 Nox skill: the 2 Nox ones beside it do not call him back halfway.
+    nine::RunState saver = nine::newRunState(t.player.maxHp);
+    saver.skills.owned = {"pyre_hands", "pyre_clip"};
+    saver.nox = 2;
+    CHECK(nine::skillCall(tree, saver).inReach > 0);
+    CHECK(nine::skillCall(tree, saver).call == nine::SkillCall::None);
+    saver.nox = 4;
+    CHECK(nine::skillCall(tree, saver).call == nine::SkillCall::Nox);
+    // Left with a major open: he knows. More Pure Nox is news.
+    saver.pureNox = 1;
+    const nine::SkillCallSeen left{4, 1, nine::skillCall(tree, saver).call};
+    CHECK(left.call == nine::SkillCall::PureReady);
+    CHECK(nine::skillCall(tree, saver, left).call == nine::SkillCall::None);
+    saver.pureNox = 2;
+    CHECK(nine::skillCall(tree, saver, left).call == nine::SkillCall::PureReady);
     for (const nine::SkillNode& n : tree.nodes) {
         nox += n.kind == nine::SkillNodeKind::Minor ? n.cost : 0;
         pure += n.kind == nine::SkillNodeKind::Major ? n.cost : 0;

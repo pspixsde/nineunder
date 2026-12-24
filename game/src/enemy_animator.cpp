@@ -212,11 +212,9 @@ void EnemyAnimator::load(nu::Renderer& renderer, const EnemyArchetypes& types) {
 }
 
 const nu::AnimationClip* EnemyAnimator::Creature::clip(std::string_view name) const {
-    if (const nu::AnimationClip* own = model->findAnimation(name)) {
-        return own;
-    }
+    // The file beside the model is the newer one.
     const auto found = std::find_if(moves.begin(), moves.end(), [&](const nu::AnimationClip& c) { return c.name == name; });
-    return found != moves.end() ? &*found : nullptr;
+    return found != moves.end() ? &*found : model->findAnimation(name);
 }
 
 void EnemyAnimator::destroy(nu::Renderer& renderer) {

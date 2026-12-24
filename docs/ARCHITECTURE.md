@@ -133,11 +133,15 @@ runs repeatable, for picture comparisons. Time the `release` preset: `dev` spend
 | `game_breakables.cpp`, `breakables.cpp` | Props that break: strikes, bodies per state, flying pieces, what a break changes; the rules and shard motion (no GPU code, tested) |
 | `game_combat.cpp` | Damage, hit feel, projectiles (swept against the world and bodies), impacts, scorch / burn ticks, VFX, damage numbers, crosshair aim |
 | `camera_feel.cpp` | What blows do to the picture and never to the aim: shake, dips, the widening view, how much a hit weighs in rapid fire; the camera over stairs and past walls (no GPU code, tested). `--camlog file.csv` with `--autoaim 1 --autofire 40` records a fight frame by frame (`--autoaim 2` also aims at body height) |
+| `ink_fx.cpp`, `skin_mesh.hpp` | `InkFx`: what the ink does when something goes into it. The plunge of a shot (crown, rope, glow under a crust, steam), the wash and cords round his legs. Looks only, no damage. The skinned surface it draws them with |
+| `player_footing.cpp` | How deep the ink has him, whether he is falling and how hard he lands (no GPU code, tested) |
+| `navigation.cpp` | The walkable grid and the way through it, ledges to jump down from included (`navDrop`, `leapArc`; no GPU code, tested). `--probe 1` checks and times every way |
+| `clip_file.cpp` | Loads `<model>_<name>.glb`: clips that lie beside a model. They win over the model's own |
 | `cloth_sim.cpp` | The cloth round Scoriath's hips (in `NineUnderLogic`, tested) |
-| `game_finisher.cpp`, `finisher.cpp` | The finisher on a weak Imp: picking it, the charge, the blow, the slam, the camera, the fire he draws out of it; the rules, healing and timing (`finisher.hpp`, no GPU code, tested) |
+| `game_finisher.cpp`, `finisher.cpp` | The finisher on a weak Imp or Hellhound (a `FinisherMove` each): picking it, the charge, the blow, the slam, the camera, the fire he draws out of it; the rules, healing and timing (`finisher.hpp`, no GPU code, tested) |
 | `game_enemies.cpp` | Enemy spawning from the map, wind-up, spit, death |
 | `encounter.cpp` | Ink groups, axe timing and reach, the surviving twin and the gate condition (no GPU code, tested) |
-| `game_enemy_ai.cpp` | Enemy decisions and movement: roam, chase along nav paths, separation; Imps check their spit arc and reposition for a clear shot; Hellhounds flank, wind up and lunge; the Brute steps in and slams (`slamDown`); `--aidebug` overlay |
+| `game_enemy_ai.cpp` | Enemy decisions and movement: roam, chase along nav paths, jump down ledges (`updateLeap`), separation; Imps check their spit arc and reposition for a clear shot; Hellhounds flank, wind up and lunge; the Brute steps in and slams (`slamDown`); `--aidebug` overlay |
 | `game_journey.cpp` | The way through a level: its places, who belongs to them, when their waves start; the toll chains and the drawbridge (`--place N` starts with the places before N cleared) |
 | `level_ground.cpp` | The ground a level is made of (`GroundShape` in the map): one grid of heights and distances to its edge, bars that shut a bridge (no GPU code, tested) |
 | `game_encounter.cpp` | Waves rising from the ink, the Wardens and gate, keeping bodies on the island and on walkable ground (`moveEnemy`), how far the lava wave rolls (`groundReach`) |

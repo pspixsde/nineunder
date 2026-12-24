@@ -10,7 +10,7 @@
   "passive": {
     "name": "Ember Harvest",
     "action": "finisher",
-    "desc": "An Imp at {finisher.healthFraction%}% HP or less starts to glow. Within {finisher.reach} m he can tear it apart by hand: it dies at once, and its fire gives him back {finisher.healFraction%}% of his max HP."
+    "desc": "An Imp at {finisher.healthFraction%}% HP or less starts to glow. Within {finisher.reach} m he can tear it apart by hand: it dies at once, and its fire gives him back {finisher.healFraction%}% of his max HP. A Hellhound can be finished too, but there is no soul in it to burn: {finisher.houndHealFraction%}%."
   },
   "nodes": [
     {

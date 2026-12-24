@@ -178,11 +178,11 @@ using EnemyArchetypes = std::array<EnemyArchetype, static_cast<size_t>(EnemyType
     w.slamReach = 3.6f;
     w.slamRadius = 1.0f;
     w.knockback = 0.15f;
-    w.dropHeight = 0.0f; // made to guard what he stands on
     w.turnRate = 135.0f;
     w.windupSfx = Sfx::BruteWindup;
     w.attackSfx = Sfx::BruteSwing;
     w.deathSfx = Sfx::BruteDeath;
+    w.dropHeight = 0.0f; // made to guard what he stands on
     return a;
 }
 

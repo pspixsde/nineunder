@@ -209,11 +209,9 @@ void PlayerAnimator::destroy(nu::Renderer& renderer) {
 }
 
 const nu::AnimationClip* PlayerAnimator::clip(const char* name) const {
-    if (const nu::AnimationClip* own = model_ ? model_->findAnimation(name) : nullptr) {
-        return own;
-    }
+    // A file beside the model is newer than the model.
     const auto found = std::find_if(extra_.begin(), extra_.end(), [&](const auto& c) { return c->name == name; });
-    return found != extra_.end() ? found->get() : nullptr;
+    return found != extra_.end() ? found->get() : model_ ? model_->findAnimation(name) : nullptr;
 }
 
 void PlayerAnimator::reset(const PlayerAnimInput& input) {

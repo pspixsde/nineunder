@@ -484,6 +484,7 @@ the fireball and its minors:
 - Is a 7 s lava wave cooldown short enough that Q is used every fight beat, not saved?
 - Should the barrier block reload, or stay ammo-neutral only?
 - Is 15 % of max HP worth 1.6 s of standing still, or does the finisher only get used on the last Imp?
+- Is a Hellhound worth finishing at 2.5 %, now and then, when nothing else is near? It should not be more than that.
 
 ---
 

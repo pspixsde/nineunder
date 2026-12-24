@@ -578,6 +578,8 @@ void GameApp::probeGround() {
     int lost = 0;
     int asked = 0;
     double worst = 0.0;
+    double worstDrop = 0.0; // with ledges to jump down from
+    int drops = 0;
     for (size_t i = 0; i < ends.size(); ++i) {
         for (size_t j = 0; j < ends.size(); ++j) {
             if (i == j || placeAt(arenaMap_, {ends[i].x, 0.0f, ends[i].y}) != placeAt(arenaMap_, {ends[j].x, 0.0f, ends[j].y})) {
@@ -587,12 +589,16 @@ void GameApp::probeGround() {
             const auto began = std::chrono::steady_clock::now();
             const bool reached = pathfinder_.find(nav_, ends[i], ends[j]).reached;
             worst = std::max(worst, std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - began).count());
+            const auto again = std::chrono::steady_clock::now();
+            const NavPath path = pathfinder_.find(nav_, ends[i], ends[j], EnemyArchetype{}.dropHeight);
+            worstDrop = std::max(worstDrop, std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - again).count());
+            drops += std::find(path.leaps.begin(), path.leaps.end(), 1) != path.leaps.end() ? 1 : 0;
             if (!reached && ++lost <= 12) {
                 NU_LOG_WARN("probe: no way from ({:.1f}, {:.1f}) to ({:.1f}, {:.1f})", ends[i].x, ends[i].y, ends[j].x, ends[j].y);
             }
         }
     }
-    NU_GAME_INFO("probe: {} of {} ways not found ({} pools), slowest search {:.2f} ms", lost, asked, pools, worst);
+    NU_GAME_INFO("probe: {} of {} ways not found ({} pools), slowest search {:.2f} ms; {} jump down a ledge, slowest {:.2f} ms", lost, asked, pools, worst, drops, worstDrop);
 }
 
 void GameApp::writeShotView(const std::filesystem::path& path) {

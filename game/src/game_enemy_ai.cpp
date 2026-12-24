@@ -244,7 +244,7 @@ void GameApp::updateEnemyAiOne(Enemy& enemy, float dt) {
         constexpr float roarCue = kWardenRoar - 1.1f;
         if (before > roarCue && enemy.warden.roarLeft <= roarCue) {
             sounds_.playAt(Sfx::BruteWindup, enemy.position);
-            shakeCamera(tuning_.feel.shakeSlam);
+            cameraFeel_.shake(tuning_.feel.shakeSlam);
         }
         return;
     }
@@ -428,7 +428,7 @@ void GameApp::updateAxe(Enemy& enemy, float dt) {
         if (chop) {
             const nu::Vec3 tip = enemy.position + enemy.lungeDir * arch.slamReach;
             sounds_.playAt(Sfx::BruteSlam, tip);
-            shakeCamera(tuning_.feel.shakeSlam * std::clamp(1.4f - flatDistance(enemy.position, player) / 12.0f, 0.0f, 1.0f));
+            cameraFeel_.shake(tuning_.feel.shakeSlam * std::clamp(1.4f - flatDistance(enemy.position, player) / 12.0f, 0.0f, 1.0f));
             motes_.puffAsh(tip, tuning_.feel.footfallAsh * 2);
         }
         const nu::Vec3 chest = enemy.position + nu::Vec3{0.0f, arch.halfHeight, 0.0f};
@@ -525,7 +525,7 @@ void GameApp::slamDown(Enemy& enemy) {
     tip.y = terrain_.surfaceHeight(tip);
 
     sounds_.playAt(Sfx::BruteSlam, tip + nu::Vec3{0.0f, 0.3f, 0.0f});
-    shakeCamera(tuning_.feel.shakeSlam * std::clamp(1.4f - dist / 12.0f, 0.0f, 1.0f));
+    cameraFeel_.shake(tuning_.feel.shakeSlam * std::clamp(1.4f - dist / 12.0f, 0.0f, 1.0f));
     for (const float along : {0.5f, 0.75f, 1.0f}) {
         motes_.puffAsh(glm::mix(enemy.position, tip, along) + nu::Vec3{0.0f, 0.08f, 0.0f}, tuning_.feel.footfallAsh * 2);
     }

@@ -31,6 +31,11 @@ changes by theme. They have no separate builds or release dates.
 
 ### Fixed
 
+- **The camera no longer twitches when you land many hits.** In the ultimate, every hit held Scoriath still for a moment while the
+  camera ran on, so he jerked across the screen. Now only the world he hits stops, and rapid shots stop it less often.
+- **Your aim no longer creeps downward under rapid fire.** Hits and footsteps move the picture, never the aim.
+- Camera shake, hit kicks and the view's widening ease in instead of jumping, and swing slower and heavier. The camera glides
+  over stairs and no longer pumps in and out as columns pass behind Scoriath.
 - Imps step while recovering from a spit, including when backing away or strafing. Both arms stay clear of the torso during the finisher.
 - The fallen Brute rests his head and hands on the ground.
 

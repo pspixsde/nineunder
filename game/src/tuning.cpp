@@ -239,6 +239,7 @@ std::vector<TuningField> tuningFields(Tuning& t) {
     add("feel.hitstopHeavy", fe.hitstopHeavy);
     add("feel.cameraKickLight", fe.cameraKickLight);
     add("feel.cameraKickHeavy", fe.cameraKickHeavy);
+    add("feel.hitGap", fe.hitGap);
     add("feel.hitFlash", fe.hitFlash);
     add("feel.corpseHold", fe.corpseHold);
     add("feel.corpseSink", fe.corpseSink);

@@ -160,7 +160,7 @@ void GameApp::finishCutscene() {
             camera().pitch = kCameraPitch;
             camera().setDistance(kCameraDistance);
             camera().setTarget(character().position());
-            cameraReach_ = heldCameraReach_ = 1.0e6f;
+            cameraReach_ = CameraReach{};
             playerAnim_.reset(playerAnimInput());
             bodyFire_.reset();
             screenFade_ = 1.0f;
@@ -191,7 +191,7 @@ CutsceneFrame GameApp::cutsceneFrame(float back) {
 }
 
 void GameApp::applyCutsceneView(float back) {
-    camera().setMaxDistance(cameraReach_);
+    camera().setMaxDistance(cameraReach_.reach());
     camera().update();
     CutsceneFrame f = cutsceneFrame(back);
     const ShotPose own{camera().position(), camera().yaw, camera().pitch, kCameraFov};

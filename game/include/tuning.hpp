@@ -177,12 +177,13 @@ struct FeelTuning {
     float hitstopHeavy = 0.055f; ///< Melee / ult hit.
     float cameraKickLight = 0.55f; ///< Degrees of pitch.
     float cameraKickHeavy = 1.1f;
+    float hitGap = 0.3f;    ///< Light hits closer together than this soften, and stop the world only once.
     float hitFlash = 0.18f; ///< Enemy hit flash, seconds.
     float corpseHold = 1.0f; ///< Seconds on the ground after the fall.
     float corpseSink = 0.8f; ///< Seconds to sink out of sight.
     float footfallKick = 0.35f; ///< Degrees the camera dips on each of his steps (v0.13: was 0.18).
     int footfallAsh = 9;        ///< Ash motes kicked up by each step (v0.13: was 5).
-    float shakeDegrees = 2.2f;  ///< Camera shake at full strength; it never moves the aim.
+    float shakeDegrees = 1.8f;  ///< Camera shake at full strength; it never moves the aim.
     float shakeFade = 1.5f;     ///< Strength lost per second.
     float shakeSlam = 0.5f;     ///< Strength (0..1) when his claws or fists hit the ground.
     float shakeWave = 1.0f;     ///< Strength when the lava wave breaks out.

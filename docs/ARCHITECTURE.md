@@ -131,7 +131,8 @@ runs repeatable, for picture comparisons. Time the `release` preset: `dev` spend
 | `barrier_fx.cpp` | The barrier's part of `AbilityFx`: the shell's two halves (sorted in front of and behind him), its states in time, sparks and splinters. The look is `shadeBarrier` in `mesh.slang` |
 | `body_fire.cpp`, `fissures.cpp` | The flames, embers and drops on Scoriath's body; the cracks they come out of |
 | `game_breakables.cpp`, `breakables.cpp` | Props that break: strikes, bodies per state, flying pieces, what a break changes; the rules and shard motion (no GPU code, tested) |
-| `game_combat.cpp` | Damage, hit feel, projectiles (swept against the world and bodies), impacts, scorch / burn ticks, VFX, damage numbers, crosshair aim, camera shake (`shakeCamera`) |
+| `game_combat.cpp` | Damage, hit feel, projectiles (swept against the world and bodies), impacts, scorch / burn ticks, VFX, damage numbers, crosshair aim |
+| `camera_feel.cpp` | What blows do to the picture and never to the aim: shake, dips, the widening view, how much a hit weighs in rapid fire; the camera over stairs and past walls (no GPU code, tested). `--camlog file.csv` with `--autoaim 1 --autofire 40` records a fight frame by frame |
 | `cloth_sim.cpp` | The cloth round Scoriath's hips (in `NineUnderLogic`, tested) |
 | `game_finisher.cpp`, `finisher.cpp` | The finisher on a weak Imp: picking it, the charge, the blow, the slam, the camera, the fire he draws out of it; the rules, healing and timing (`finisher.hpp`, no GPU code, tested) |
 | `game_enemies.cpp` | Enemy spawning from the map, wind-up, spit, death |

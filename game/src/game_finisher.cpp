@@ -184,7 +184,7 @@ void GameApp::updateFinisher(float dt) {
             return;
         }
         sounds_.play(Sfx::FinisherGrab);
-        shakeCamera(tuning_.feel.shakeFinisher * 0.4f);
+        cameraFeel_.shake(tuning_.feel.shakeFinisher * 0.4f);
         motes_.puffAsh(pos - nu::Vec3{0.0f, kPlayerFootOffset, 0.0f}, 10);
     }
 
@@ -213,7 +213,7 @@ void GameApp::updateFinisher(float dt) {
         sounds_.play(Sfx::FinisherHeal);
         hitMarker_ = 1.0f;
         hitstopTimer_ = std::max(hitstopTimer_, tuning_.feel.hitstopFinisher);
-        shakeCamera(tuning_.feel.shakeFinisher * 0.8f);
+        cameraFeel_.shake(tuning_.feel.shakeFinisher * 0.8f);
         burstImp(chest, f.dir, 34);
         burstImp(chest, -f.dir, 10);
         burstSparks(chest);
@@ -229,7 +229,7 @@ void GameApp::updateFinisher(float dt) {
         nu::Vec3 at = enemyAnim_.chest(target);
         at.y = terrain_.surfaceHeight(at);
         sounds_.play(Sfx::FinisherSlam);
-        shakeCamera(tuning_.feel.shakeFinisher);
+        cameraFeel_.shake(tuning_.feel.shakeFinisher);
         motes_.puffAsh(at, 34);
         burstImp(at + nu::Vec3{0.0f, 0.1f, 0.0f}, nu::Vec3{0.0f, 1.0f, 0.0f}, 22);
         addScorchMark(at, 0.8f);
@@ -334,12 +334,12 @@ void GameApp::applyFinisherView(float alpha) {
     // Only the picture: the simulation keeps aiming from its own camera.
     nu::Camera& cam = camera();
     const float down = glm::mix(heldFinisherDown_, finisherDown_, alpha);
-    const float reach = std::min(cameraReach_, cam.distance());
+    const float reach = std::min(cameraReach_.reach(), cam.distance());
     cam.yaw += (finisherViewTurn_ - finisherViewTurnDown_ * down) * w;
     const float pitch = glm::mix(kViewPitch, kViewPitchDown, down);
     cam.pitch += (pitch - cam.pitch) * w;
     cam.setPivot(kPlayerShoulderAboveCenter + glm::mix(0.25f, 0.05f, w), glm::mix(kCameraShoulder, kViewShoulder, w), 0.15f);
-    cam.setTarget(playerRenderPosition() + finisherViewDir_ * (0.5f * kFinisherGap * w));
+    cam.setTarget(cameraTarget() + finisherViewDir_ * (0.5f * kFinisherGap * w));
     float distance = glm::mix(reach, kViewDistance, w);
     if (const auto hit = physics().raycast(cam.pivot(), -cam.forward(), distance + 0.35f, blocksCamera)) {
         distance = std::min(distance, std::max(0.6f, hit->distance - 0.35f));

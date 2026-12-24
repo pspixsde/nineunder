@@ -39,50 +39,29 @@ void GameApp::spawnDamageNumber(const nu::Vec3& worldPos, float amount) {
 
 void GameApp::triggerHitFeel(bool heavy) {
     hitMarker_ = 1.0f;
-    hitstopTimer_ = std::max(hitstopTimer_, heavy ? tuning_.feel.hitstopHeavy : tuning_.feel.hitstopLight);
-    const float kick = heavy ? tuning_.feel.cameraKickHeavy : tuning_.feel.cameraKickLight;
-    camera().pitch = std::clamp(camera().pitch - kick, -89.0f, 89.0f);
-    cameraKickPitch_ = kick;
-    camera().update();
+    const HitWeight weight = hitPacer_.hit(heavy, tuning_.feel);
+    hitstopTimer_ = std::max(hitstopTimer_, weight.hitstop);
+    cameraFeel_.kick(weight.kick);
 }
 
-void GameApp::shakeCamera(float strength) {
-    shake_ = std::max(shake_, std::clamp(strength, 0.0f, 1.0f));
-}
-
-void GameApp::applyCameraShake(float alpha) {
+void GameApp::applyCameraFeel(float alpha) {
     // This camera only lives for one drawn frame: the aim never feels any of it.
-    const float widen = glm::mix(heldWiden_, widen_, alpha);
-    camera().setFovY(kCameraFov + widen);
-    const float strength = glm::mix(heldShake_, shake_, alpha);
-    if (strength <= 0.001f) {
-        return;
-    }
-    const float t = shakeTime_ - (1.0f - alpha) * nu::kFixedDt;
-    const auto wave = [t](float a, float b, float phase) { return 0.62f * std::sin(t * a + phase) + 0.38f * std::sin(t * b + phase * 2.3f); };
-    const float amount = strength * strength * tuning_.feel.shakeDegrees;
-    camera().pitch = std::clamp(camera().pitch + amount * wave(41.0f, 73.0f, 0.4f), -89.0f, 89.0f);
-    camera().yaw += amount * 0.7f * wave(37.0f, 67.0f, 2.1f);
-    camera().roll = amount * 0.8f * wave(31.0f, 59.0f, 4.2f);
-    camera().setFovY(kCameraFov + widen + 5.0f * strength * strength); // the ground jumps at him
+    const ViewOffset v = cameraFeel_.view(alpha, tuning_.feel);
+    camera().pitch = std::clamp(camera().pitch + v.pitch, -89.0f, 89.0f);
+    camera().yaw += v.yaw;
+    camera().roll = v.roll;
+    camera().setFovY(kCameraFov + v.fov);
 }
 
 void GameApp::updateHitFeel(float dt) {
-    shake_ = std::max(0.0f, shake_ - tuning_.feel.shakeFade * dt);
-    shakeTime_ += dt;
     const float widen = player_.ultWindup > 0.0f ? -7.0f : std::max(dashActive() ? 9.0f : 0.0f, 13.0f * blast_);
-    widen_ += (widen - widen_) * std::min(1.0f, dt * (std::abs(widen) > std::abs(widen_) ? 14.0f : 6.0f));
+    cameraFeel_.step(dt, widen, tuning_.feel);
+    hitPacer_.step(dt);
     blast_ = std::max(0.0f, blast_ - 1.25f * dt);
     const float fury = !ultActive() ? 0.0f : player_.ultWindup > 0.0f ? 0.45f : 1.0f;
     fury_ += std::clamp(fury - fury_, -0.9f * dt, 3.5f * dt);
     if (hitstopTimer_ > 0.0f) {
         hitstopTimer_ = std::max(0.0f, hitstopTimer_ - dt);
-    }
-    if (cameraKickPitch_ > 0.001f) {
-        const float recover = std::min(cameraKickPitch_, cameraKickPitch_ * dt * 14.0f + dt * 2.0f);
-        camera().pitch = std::clamp(camera().pitch + recover, -89.0f, 89.0f);
-        cameraKickPitch_ = std::max(0.0f, cameraKickPitch_ - recover);
-        camera().update();
     }
 }
 

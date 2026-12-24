@@ -1,6 +1,7 @@
 # Game logic with no GPU / window dependency, shared with nu_tests.
 add_library(NineUnderLogic STATIC
     src/breakables.cpp
+    src/camera_feel.cpp
     src/cloth_sim.cpp
     src/cutscene.cpp
     src/encounter.cpp

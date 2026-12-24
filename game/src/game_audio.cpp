@@ -154,9 +154,7 @@ void GameApp::updateFootsteps() {
                     abilityFx_.scorch(groundUnder(playerAnim_.footfallPosition()), 0.24f, 1.3f);
                 }
             }
-            const float kick = scene ? 0.0f : tuning_.feel.footfallKick;
-            camera().pitch = std::clamp(camera().pitch - kick, -89.0f, 89.0f);
-            cameraKickPitch_ += kick;
+            cameraFeel_.kick(scene ? 0.0f : tuning_.feel.footfallKick);
         }
         return;
     }

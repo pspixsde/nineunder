@@ -107,7 +107,7 @@ void GameApp::tryFireProjectile() {
     proj.owner = ProjectileOwner::Player;
     proj.appliesBurn = ultActive() || hasSkill(SkillFlag::Kindling);
     proj.heavy = heavy;
-    proj.heavyFeel = ultActive() || heavy;
+    proj.heavyFeel = heavy;
     if (heavy) {
         proj.radius = 0.3f;
     }
@@ -167,7 +167,7 @@ void GameApp::releaseLavaWave(const WaveWindup& cast) {
         burstLava(vent, wave.dir);
         eruptGround(vent, wave.dir, 1.3f);
     }
-    shakeCamera(tuning_.feel.shakeWave);
+    cameraFeel_.shake(tuning_.feel.shakeWave);
     wave.nextMark = 1.0f;
     lavaWaves_.push_back(wave);
 
@@ -189,7 +189,7 @@ void GameApp::updateLavaWaves(float dt) {
         wave.front = std::min(wave.reach, front0 + std::max(0.1f, w.speed) * dt);
         const float half = waveHalfWidth((wave.front + kLavaWaveStart) / std::max(0.5f, w.range), w.startWidth,
                                          w.endWidth);
-        shakeCamera(tuning_.feel.shakeWave * 0.6f * (1.0f - 0.5f * wave.front / std::max(0.1f, wave.reach))); // it rumbles on
+        cameraFeel_.shake(tuning_.feel.shakeWave * 0.6f * (1.0f - 0.5f * wave.front / std::max(0.1f, wave.reach))); // it rumbles on
         const nu::Vec3 crest = wave.origin + wave.dir * wave.front;
         const float crestGround = terrain_.surfaceHeight(crest);
 
@@ -318,7 +318,7 @@ void GameApp::tryDash() {
     layScorch(start);
     abilityFx_.beginTrack(0.85f * tuning_.abilities.scorch.radius, tuning_.abilities.scorch.duration);
     abilityFx_.extendTrack(groundUnder(start), player_.dashDir);
-    shakeCamera(0.45f);
+    cameraFeel_.shake(0.45f);
     sounds_.play(Sfx::Dash);
     playerAnim_.trigger(PlayerAction::Dash, player_.dashDir, player_.dashTimer);
 
@@ -487,7 +487,7 @@ void GameApp::eruptUltimate() {
     }
     impactFlashes_.push_back({at + nu::Vec3{0.0f, 0.6f, 0.0f}, {1.0f, 0.48f, 0.13f}, 24.0f, 34.0f, 0.0f, 0.65f});
     blast_ = 1.0f;
-    shakeCamera(1.0f);
+    cameraFeel_.shake(1.0f);
     sounds_.play(Sfx::BarrierNova);
     sounds_.play(Sfx::ReloadImpact);
 }
@@ -735,6 +735,20 @@ void GameApp::updateCombat(float dt) {
         requireFireRelease_ = false;
     }
     devAutoFire_ = std::max(0.0f, devAutoFire_ - dt);
+    if (devAutoAim_) { // `--autoaim`: turns to the nearest enemy; the height of his aim stays his own
+        const Enemy* nearest = nullptr;
+        for (const Enemy& e : enemies_) {
+            if (e.alive && e.riseTimer <= 0.0f &&
+                (nearest == nullptr || flatDistance(e.position, camera().position()) < flatDistance(nearest->position, camera().position()))) {
+                nearest = &e;
+            }
+        }
+        if (nearest != nullptr) {
+            const nu::Vec3 to = nearest->position - camera().position();
+            const float off = std::remainder(glm::degrees(std::atan2(to.z, to.x)) - camera().yaw, 360.0f);
+            camera().yaw += std::clamp(off, -180.0f * dt, 180.0f * dt);
+        }
+    }
     runDevAbilityPlan(dt);
     if (player_.finisher.active()) {
         // Committed: nothing pressed meanwhile counts, now or later.

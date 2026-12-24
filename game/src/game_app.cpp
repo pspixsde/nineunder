@@ -132,6 +132,8 @@ void GameApp::onInit() {
     // `--level N` starts at level N; `--shotview file.ppm` paints what shots hit
     // from the camera, to hold against a screenshot: scenery that is missing there lets shots through;
     // `--orbit yaw,pitch,distance[,height]` looks at him from there while he keeps aiming where he was;
+    // `--autoaim 1` keeps turning him to the nearest enemy (with --autofire: a fight that plays itself);
+    // `--camlog file.csv` writes what each drawn frame did to the picture;
     // `--skills id,id` owns those skill tree nodes. `--wardens secs` starts at the den after a delay.
     const auto floats = [](const std::string& text) {
         std::vector<float> v;
@@ -188,6 +190,7 @@ void GameApp::onInit() {
     if (const auto fire = argValue("--autofire")) {
         devAutoFire_ = std::strtof(fire->c_str(), nullptr);
     }
+    devAutoAim_ = argValue("--autoaim").has_value();
     if (argValue("--aidebug")) {
         aiDebug_ = true;
     }
@@ -259,6 +262,10 @@ void GameApp::onInit() {
         if (got == 4) {
             skillForceHover_ = skillTree_.find(node);
         }
+    }
+    if (const auto path = argValue("--camlog")) {
+        camLog_.open(*path);
+        camLog_ << "time,aimPitch,pitch,yaw,roll,eyeY,distance,himX,himY,ult,moved,fov\n";
     }
     if (argValue("--nav") && screen_ == AppScreen::MapEditor) {
         editorShowNav_ = true;
@@ -995,17 +1002,17 @@ void GameApp::resetEncounter() {
     drainEmbers_.clear();
     finisherView_ = heldFinisherView_ = 0.0f;
     hitstopTimer_ = 0.0f;
-    cameraKickPitch_ = 0.0f;
-    shake_ = heldShake_ = 0.0f;
-    widen_ = heldWiden_ = 0.0f;
+    cameraFeel_.reset();
+    hitPacer_ = HitPacer{};
+    cameraRise_ = CameraRise{};
     fury_ = blast_ = 0.0f;
     levelToastTimer_ = 0.0f;
     skillTreeOpen_ = false;
     character().setPosition(spawnPosition());
     camera().yaw = -90.0f; // face the gate from the shore spawn
     camera().pitch = kCameraPitch;
-    cameraReach_ = 1.0e6f;
-    camera().setMaxDistance(cameraReach_);
+    cameraReach_ = CameraReach{};
+    camera().setMaxDistance(cameraReach_.reach());
     camera().setTarget(character().position());
     camera().update();
     playerAnim_.reset(playerAnimInput());
@@ -1106,35 +1113,27 @@ void GameApp::updateCameraCollision(float dt) {
     if (camera().mode() != nu::CameraMode::ThirdPerson) {
         return;
     }
+    cameraRise_.step(character().position().y, dt);
+    camera().setTarget(character().position() + nu::Vec3{0.0f, cameraRise_.lag(), 0.0f});
     // Cast from the orbit pivot back to where the camera wants to be; stop short of a hit.
     constexpr float kClearance = 0.35f;
     const nu::Vec3 pivot = camera().pivot();
     const float wanted = camera().distance();
     const nu::Vec3 back = -camera().forward();
-    float reach = 1.0e6f;
+    float free = 1.0e6f;
     if (const auto hit = physics().raycast(pivot, back, wanted + kClearance, blocksCamera)) {
-        reach = std::max(0.6f, hit->distance - kClearance);
+        free = std::max(0.6f, hit->distance - kClearance);
     }
-    if (reach < cameraReach_) {
-        cameraReach_ = reach; // pull in at once (never show the inside of a wall)
-    } else {
-        const float target = std::min(reach, wanted);
-        cameraReach_ = std::min(target, std::min(cameraReach_, wanted) + (target - std::min(cameraReach_, wanted)) *
-                                                                              std::min(1.0f, dt * 5.0f));
-        if (reach > wanted && cameraReach_ >= wanted - 0.01f) {
-            cameraReach_ = 1.0e6f;
-        }
-    }
-    camera().setMaxDistance(cameraReach_);
+    cameraReach_.step(free, wanted, dt);
+    camera().setMaxDistance(cameraReach_.reach());
     camera().update();
 }
 
 void GameApp::holdTick() {
     heldPlayerPos_ = character().position();
-    heldCameraReach_ = cameraReach_;
-    heldCameraKick_ = cameraKickPitch_;
-    heldShake_ = shake_;
-    heldWiden_ = widen_;
+    cameraReach_.hold();
+    cameraRise_.hold();
+    cameraFeel_.hold();
     worldMoved_ = false;
     playerAnim_.holdPose();
     enemyAnim_.holdPoses();
@@ -1144,6 +1143,10 @@ void GameApp::holdTick() {
 nu::Vec3 GameApp::playerRenderPosition() {
     const nu::Vec3 now = character().position();
     return jumped(heldPlayerPos_, now) ? now : glm::mix(heldPlayerPos_, now, renderAlpha_);
+}
+
+nu::Vec3 GameApp::cameraTarget() {
+    return playerRenderPosition() + nu::Vec3{0.0f, cameraRise_.lag(renderAlpha_), 0.0f};
 }
 
 void GameApp::beginInterpolatedView(float alpha) {
@@ -1157,7 +1160,7 @@ void GameApp::beginInterpolatedView(float alpha) {
     if (!followsPlayer || camera().mode() != nu::CameraMode::ThirdPerson) {
         return; // the other cameras already move every frame
     }
-    camera().setTarget(playerRenderPosition());
+    camera().setTarget(cameraTarget());
     if (devView_.size() >= 5) {
         camera().setMode(nu::CameraMode::Free);
         camera().setPosition({devView_[0], devView_[1], devView_[2]});
@@ -1180,12 +1183,11 @@ void GameApp::beginInterpolatedView(float alpha) {
         return;
     }
     // Collision pulls the camera in at once, never through a wall; it eases out.
-    const float now = std::min(cameraReach_, camera().distance());
-    const float before = std::min(heldCameraReach_, camera().distance());
+    const float now = std::min(cameraReach_.reach(), camera().distance());
+    const float before = std::min(cameraReach_.held(), camera().distance());
     camera().setMaxDistance(now < before ? now : glm::mix(before, now, alpha));
-    camera().pitch = std::clamp(camera().pitch + (cameraKickPitch_ - heldCameraKick_) * (1.0f - alpha), -89.0f, 89.0f);
     applyFinisherView(alpha);
-    applyCameraShake(alpha);
+    applyCameraFeel(alpha);
     camera().update();
 }
 
@@ -1259,6 +1261,9 @@ void GameApp::onFixedUpdate(float dt) {
     if (hitstopTimer_ > 0.0f) {
         Application::onFixedUpdate(dt);
         updateCameraCollision(dt);
+        if (!player_.finisher.active()) {
+            updatePlayerAnimation(dt, true); // he and the camera move on: only the world he struck stands still
+        }
         return;
     }
 

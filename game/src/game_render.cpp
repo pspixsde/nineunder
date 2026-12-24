@@ -456,7 +456,7 @@ void GameApp::applySceneMood(nu::RenderScene& scene) const {
     scene.post.gain = {1.0f, 1.0f, 1.02f};
 
     // The ultimate: the light goes out of everything while he gathers it, and comes back all at once.
-    const float gathered = std::clamp(-widen_ / 7.0f, 0.0f, 1.0f);
+    const float gathered = std::clamp(-cameraFeel_.widen() / 7.0f, 0.0f, 1.0f);
     scene.post.exposure *= (1.0f - 0.35f * gathered) * (1.0f + 0.45f * blast_ * blast_);
     scene.post.bloomIntensity += 0.45f * blast_ * blast_;
 
@@ -611,6 +611,19 @@ void GameApp::drawWardenDen(nu::RenderScene& scene) const {
             enemyAnim_.appendMarker(scene.draws, EnemyType::Warden, den.outside[i], den.yaw, false, i == 1);
         }
     }
+}
+
+void GameApp::logCamera(const nu::Camera& aim) {
+    // `--camlog file.csv`: what every drawn frame did to the picture, to hold against how it felt.
+    if (!camLog_.is_open() || screen_ != AppScreen::Playing) {
+        return;
+    }
+    const nu::Vec3 him = nu::Vec3{playerAnim_.modelTransform()[3]} + playerAnim_.renderOffset() + nu::Vec3{0.0f, 1.0f, 0.0f};
+    nu::Vec2 at{0.0f};
+    (void)projectWorldToScreen(viewCamera_, him, 1920.0f, 1080.0f, at);
+    camLog_ << menuTime_ << ',' << aim.pitch << ',' << viewCamera_.pitch << ',' << viewCamera_.yaw << ',' << viewCamera_.roll << ','
+            << viewCamera_.position().y << ',' << glm::length(viewCamera_.position() - viewCamera_.pivot()) << ',' << at.x << ',' << at.y
+            << ',' << (ultActive() ? 1 : 0) << ',' << (worldMoved_ ? 1 : 0) << "," << 2.0f * glm::degrees(std::atan(1.0f / std::abs(viewCamera_.projection()[1][1]))) << "\n";
 }
 
 void GameApp::onRender(float alpha) {
@@ -774,6 +787,7 @@ void GameApp::onRender(float alpha) {
     renderer().beginFrame();
     renderer().drawScene(camera(), scene);
     viewCamera_ = camera();
+    logCamera(tickCamera);
     camera() = tickCamera; // the simulation aims from its own
 
     imgui().beginFrame();

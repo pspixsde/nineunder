@@ -670,7 +670,7 @@ void PlayerAnimator::update(float dt, const PlayerAnimInput& input) {
     }
     idleTime_ += dt;
 
-    updateLayer(upper_, dt);
+    updateLayer(upper_, input.holdAction ? 0.0f : dt);
     if (wakeHold_ > 0.0f && full_.active && full_.action == PlayerAction::Wake) {
         wakeHold_ = std::max(0.0f, wakeHold_ - dt); // still lying there: hold the first frame
         updateLayer(full_, 0.0f);

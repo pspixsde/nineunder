@@ -23,6 +23,7 @@ struct PlayerAnimInput {
     nu::Vec3 aimForward{0.0f, 0.0f, 1.0f}; ///< Flat, normalised: the model turns to face it.
     bool dashing = false;                  ///< He faces dashDir instead of the aim (the finisher too).
     nu::Vec3 dashDir{0.0f};
+    bool holdAction = false;               ///< Hitstop: his arms hang in the blow while his legs carry him on.
     bool walking = false;                  ///< He walks instead of running (the vale's cutscene).
 };
 

@@ -311,16 +311,17 @@ Only Scoriath's attacks break things. A hit in the second half of its count show
 
 | Stat | Key | Current | Suggested | Notes |
 |------|-----|---------|-----------|-------|
-| Hitstop light (s) | `feel.hitstopLight` | 0.035 | tune by ear | Fireball |
-| Hitstop heavy (s) | `feel.hitstopHeavy` | 0.055 | tune by ear | Lava wave (once per wave) / ult |
-| Camera pitch kick light (°) | `feel.cameraKickLight` | 0.55 | | Recovers quickly |
+| Hitstop light (s) | `feel.hitstopLight` | 0.035 | tune by ear | Fireball, the ultimate's too. Only the world stands still: he and the camera move on |
+| Hitstop heavy (s) | `feel.hitstopHeavy` | 0.055 | tune by ear | Lava wave (once per wave), Pyroclasm, nova, Cinder Rush |
+| Camera pitch kick light (°) | `feel.cameraKickLight` | 0.55 | | Picture only: the aim never moves. Eases in and out; dips never add up |
 | Camera pitch kick heavy (°) | `feel.cameraKickHeavy` | 1.1 | | |
+| Gap between full light hits (s) | `feel.hitGap` | 0.3 | | Under his own 0.32 s: normal fire always lands in full. Faster hits (the ultimate, 0.12) dip the view less and do not stop the world again |
 | Hit flash (s) | `feel.hitFlash` | 0.18 | | Damage flash (red-ish) |
 | Corpse hold (s) | `feel.corpseHold` | 1 | | After the fall finishes |
 | Corpse sink (s) | `feel.corpseSink` | 0.8 | | Time to disappear below the floor |
 | Footfall camera dip (°) | `feel.footfallKick` | 0.35 | tune by feel | Each of his steps (v0.13 heavier body; was 0.18) |
 | Footfall ash motes | `feel.footfallAsh` | 9 | | Puffed at the planted foot (was 5, under the capsule) |
-| Camera shake at full strength (°) | `feel.shakeDegrees` | 2.2 | | Picture only, the aim never moves. 0 turns it off |
+| Camera shake at full strength (°) | `feel.shakeDegrees` | 1.8 | | Picture only, the aim never moves. 0 turns it off. Was 2.2, and twice as fast |
 | Camera shake fade (strength/s) | `feel.shakeFade` | 1.5 | | |
 | Shake, claws or fists on the ground (0..1) | `feel.shakeSlam` | 0.5 | | Felt as its square: a quarter of full |
 | Shake, lava wave (0..1) | `feel.shakeWave` | 1 | | Rumbles on while the wave rolls |

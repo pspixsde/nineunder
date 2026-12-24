@@ -4,6 +4,7 @@
 #include "ability_fx.hpp"
 #include "body_fire.hpp"
 #include "breakables.hpp"
+#include "camera_feel.hpp"
 #include "cutscene.hpp"
 #include "arena_greybox.hpp"
 #include "vale.hpp"
@@ -36,6 +37,7 @@
 #include "nu/render/vulkan_device.hpp"
 
 #include <array>
+#include <fstream>
 #include <optional>
 #include <random>
 #include <map>
@@ -350,6 +352,8 @@ private:
     /// Sets renderAlpha_ and puts the third-person camera where this frame sees from.
     void beginInterpolatedView(float alpha);
     [[nodiscard]] nu::Vec3 playerRenderPosition();
+    /// What the third-person camera looks at in the drawn frame: him, eased over stairs.
+    [[nodiscard]] nu::Vec3 cameraTarget();
     /// Dev overlay (`--aidebug`): paths and AI state markers.
     void drawAiDebug(nu::RenderScene& scene);
     void loadEnvModels();
@@ -394,7 +398,8 @@ private:
     void updateValeAudio();
     // Player model (player_animator.hpp)
     [[nodiscard]] PlayerAnimInput playerAnimInput();
-    void updatePlayerAnimation(float dt);
+    /// `struck`: a hitstop tick. His legs carry him on with the camera, his blow hangs.
+    void updatePlayerAnimation(float dt, bool struck = false);
     void drawPlayer(nu::RenderScene& scene);
     void openSettings(AppScreen returnScreen);
     void closeSettings();
@@ -491,9 +496,9 @@ private:
     void triggerBarrierNova();
     void beginEnemyWindup(Enemy& imp);
     void triggerHitFeel(bool heavy);
-    /// Shakes the picture (never the aim): `strength` 0..1, fading out. Shakes do not add up.
-    void shakeCamera(float strength);
-    void applyCameraShake(float alpha);
+    /// Shake, dips and the widening view, on the drawn picture only (camera_feel.hpp).
+    void applyCameraFeel(float alpha);
+    void logCamera(const nu::Camera& aim);
     void updateHitFeel(float dt);
     /// Pulls the third-person camera in front of walls, terraces and columns behind Scoriath.
     void updateCameraCollision(float dt);
@@ -683,21 +688,18 @@ private:
     PlayerCombat player_{};
     RunState run_{}; ///< What the run carries (HP, Nox, skills, wave); reset on death.
     float hitstopTimer_ = 0.0f;
-    float cameraKickPitch_ = 0.0f;
-    float shake_ = 0.0f;     ///< Camera shake strength, 0..1.
-    float heldShake_ = 0.0f;
-    float widen_ = 0.0f;     ///< Degrees the view opens up: the slide, the eruption (it closes in before that).
-    float heldWiden_ = 0.0f;
+    CameraFeel cameraFeel_{};
+    HitPacer hitPacer_{};
+    CameraRise cameraRise_{};
+    CameraReach cameraReach_{};
     float fury_ = 0.0f;      ///< 0..1: how far the ultimate has him (it fades in and out).
     float blast_ = 0.0f;     ///< 1 at the eruption, gone in a second: the flash.
-    float shakeTime_ = 0.0f;
-    float cameraReach_ = 1.0e6f; ///< Current camera distance limit from collision (eases back out).
     float renderAlpha_ = 1.0f;
     float renderBack_ = 0.0f;    ///< Seconds before the last tick this frame shows (0 if the world stood still).
     bool worldMoved_ = false;    ///< The last tick ran the whole simulation (no hitstop, no menu).
     nu::Vec3 heldPlayerPos_{0.0f};
-    float heldCameraReach_ = 1.0e6f;
-    float heldCameraKick_ = 0.0f;
+    std::ofstream camLog_; ///< Dev: `--camlog`.
+    bool devAutoAim_ = false; ///< Dev: `--autoaim`.
     nu::Camera viewCamera_;      ///< What the last frame was drawn from: the HUD projects with it.
     std::vector<Projectile> projectiles_;
     std::vector<Projectile> pendingProjectiles_; ///< Spawned during updateProjectiles; added after it.

@@ -48,13 +48,15 @@ PlayerAnimInput GameApp::playerAnimInput() {
     return in;
 }
 
-void GameApp::updatePlayerAnimation(float dt) {
+void GameApp::updatePlayerAnimation(float dt, bool struck) {
     if (!player_.finisher.active()) {
         playerAnim_.syncReload(player_.reloadTimer, player_.reloadDuration);
     }
     const float before = playerAnim_.actionPhase(PlayerAction::Reload);
     const float waveBefore = playerAnim_.actionPhase(PlayerAction::LavaWave);
-    playerAnim_.update(dt, playerAnimInput());
+    PlayerAnimInput input = playerAnimInput();
+    input.holdAction = struck;
+    playerAnim_.update(dt, input);
     const float ground = playerAnim_.modelTransform()[3].y;
     bodyFire_.update(dt, playerAnim_, screen_ == AppScreen::Death ? 0.0f : emberScale(), ground,
                      screen_ == AppScreen::Death ? 0.0f : fury_ * (player_.finisher.active() ? 0.35f : 1.0f)); // let the blow be seen
@@ -66,14 +68,14 @@ void GameApp::updatePlayerAnimation(float dt) {
         const auto palms = playerAnim_.palms();
         if (playerAnim_.reloadsOnGround()) {
             sounds_.play(Sfx::ReloadImpact);
-            shakeCamera(tuning_.feel.shakeSlam);
+            cameraFeel_.shake(tuning_.feel.shakeSlam);
             for (const auto& palm : palms) {
                 burstLava(nu::Vec3{palm[3]}, nu::Vec3{palm[1]});
                 bodyFire_.splash(nu::Vec3{palm[3]}, 9);
             }
         } else {
             sounds_.play(Sfx::ReloadClash);
-            shakeCamera(tuning_.feel.shakeSlam * 0.7f);
+            cameraFeel_.shake(tuning_.feel.shakeSlam * 0.7f);
             const nu::Vec3 between = (nu::Vec3{palms[0][3]} + nu::Vec3{palms[1][3]}) * 0.5f;
             burstSparks(between);
             bodyFire_.splash(between, 8);
@@ -81,7 +83,7 @@ void GameApp::updatePlayerAnimation(float dt) {
     }
     if (crossed(kWavePlunge, waveBefore, playerAnim_.actionPhase(PlayerAction::LavaWave))) {
         sounds_.play(Sfx::ReloadImpact);
-        shakeCamera(tuning_.feel.shakeSlam);
+        cameraFeel_.shake(tuning_.feel.shakeSlam);
         for (const auto& palm : playerAnim_.palms()) {
             const nu::Vec3 at{palm[3].x, terrain_.surfaceHeight(nu::Vec3{palm[3]}), palm[3].z};
             burstLava(at, nu::Vec3{0.0f, 1.0f, 0.0f});

@@ -1,6 +1,7 @@
 // Enemy decisions and movement: roam, chase along nav paths, keep range, spread out (PLAYTEST #5b).
 #include "game_app.hpp"
 
+#include "enemy_clips.hpp"
 #include "game_constants.hpp"
 #include "game_math.hpp"
 #include "surface.hpp"
@@ -56,6 +57,11 @@ constexpr float kBendSpeed = 0.28f;        ///< Of its speed, left while what it
 constexpr float kSideSlip = 0.30f;         ///< Radians it can step off its facing.
 constexpr float kLookReach = 1.0f;         ///< Radians the head turns off the body.
 
+// Jumping down off a ledge.
+constexpr float kGravityY = -18.0f;        ///< As the player falls (physics_world.cpp).
+constexpr float kLeapFar = 3.4f;           ///< Metres to the landing: farther, it is no longer at the edge.
+constexpr float kLeapFacing = 0.8f;        ///< Cosine: it turns that way before it goes.
+
 [[nodiscard]] nu::Vec2 xz(const nu::Vec3& p) {
     return {p.x, p.z};
 }
@@ -87,11 +93,13 @@ void GameApp::steerTo(Enemy& enemy, const nu::Vec3& goal) {
     // In the open a straight line is enough, and costs no search.
     if (!nav_.valid() || walkableLine(nav_, from, to)) {
         enemy.path.assign(1, to);
+        enemy.leaps.clear();
         enemy.pathReached = true;
     } else if (aiPathBudget_ > 0) {
         --aiPathBudget_;
-        NavPath p = pathfinder_.find(nav_, from, to);
+        NavPath p = pathfinder_.find(nav_, from, to, archetype(enemy).dropHeight);
         enemy.path = std::move(p.points);
+        enemy.leaps = std::move(p.leaps);
         enemy.pathReached = p.reached;
     } else if (enemy.pathIndex < enemy.path.size()) {
         return; // out of budget: keep walking the old path, try again next tick
@@ -171,6 +179,10 @@ bool GameApp::followPath(Enemy& enemy, float speed, float dt) {
         return false;
     }
     const nu::Vec2 wp = enemy.path[enemy.pathIndex];
+    if (enemy.pathIndex < enemy.leaps.size() && enemy.leaps[enemy.pathIndex] != 0) {
+        beginLeap(enemy, wp); // it stands at the edge
+        return true;
+    }
     nu::Vec3 dir = flatDir(enemy.position, {wp.x, enemy.position.y, wp.y});
     dir += separationPush(enemy) * kSeparationWeight;
     const float len = glm::length(dir);
@@ -185,6 +197,104 @@ bool GameApp::followPath(Enemy& enemy, float speed, float dt) {
     moveEnemy(enemy, dir * (speed * dt));
     faceToward(enemy, dir, dt);
     return true;
+}
+
+void GameApp::beginLeap(Enemy& enemy, nu::Vec2 below) {
+    const LeapTiming timing = leapTiming(enemy.type);
+    const nu::Vec2 from = xz(enemy.position);
+    const float away = glm::length(below - from);
+    if (away > kLeapFar || terrain_.surfaceHeight(below) > enemy.position.y - 0.5f * kNavMaxStep) {
+        enemy.path.clear(); // pushed off the way it had planned: look again
+        enemy.leaps.clear();
+        enemy.repathTimer = 0.0f;
+        return;
+    }
+    // The nearest safe spot is right under the wall. What runs flies on as far as its speed takes it.
+    const nu::Vec2 dir = away > 0.05f ? (below - from) / away : xz(heading(enemy.yaw));
+    const auto arcTo = [&](nu::Vec2 at) {
+        return leapArc(enemy.position, {at.x, terrain_.surfaceHeight(at), at.y}, timing.hop, -kGravityY);
+    };
+    enemy.leap.arc = arcTo(below);
+    const float carry = std::max(timing.clear, archetype(enemy).chaseSpeed * timing.carry * enemyMoveMultiplier(enemy) * enemy.leap.arc.time);
+    for (float on = 0.25f; away + on <= carry; on += 0.25f) {
+        if (!walkableLine(nav_, below, below + dir * on)) {
+            break;
+        }
+        enemy.leap.arc = arcTo(below + dir * on);
+    }
+    // At a run, and the right way round, it goes straight off the edge.
+    const bool running = enemy.pace > 2.5f && glm::dot(xz(heading(enemy.yaw)), dir) > kLeapFacing;
+    enemy.leap.time = running ? timing.gather : 0.0f;
+    enemy.leap.land = 0.0f;
+    enemy.windingUp = false;
+    ++enemy.pathIndex;
+    if (aiDebug_) {
+        NU_GAME_INFO("{} jumps down {:.1f} m from ({:.1f}, {:.1f})", archetype(enemy).name,
+                     enemy.position.y - terrain_.surfaceHeight(below), from.x, from.y);
+    }
+}
+
+bool GameApp::updateLeap(Enemy& enemy, float dt) {
+    EnemyLeap& leap = enemy.leap;
+    if (leap.land > 0.0f) {
+        leap.land = std::max(0.0f, leap.land - dt);
+        if (enemy.alive && archetype(enemy).turnRate > 0.0f) { // out of the landing it runs on, or slides to a stop
+            stride(enemy, heading(enemy.yaw), enemy.type == EnemyType::Hellhound ? 0.5f * archetype(enemy).chaseSpeed : 0.0f, dt);
+        }
+        return leap.land > 0.0f;
+    }
+    if (!leap.active()) {
+        return false;
+    }
+    const LeapTiming timing = leapTiming(enemy.type);
+    const nu::Vec3 along{leap.arc.velocity.x, 0.0f, leap.arc.velocity.z};
+    const bool onEdge = leap.time < timing.gather;
+    if (onEdge && (!enemy.alive || enemy.staggerTimer > 0.0f)) {
+        leap.time = -1.0f; // it never left the ground
+        enemy.repathTimer = 0.0f;
+        return false;
+    }
+    if (enemy.alive) {
+        faceToward(enemy, along, dt * 1.5f);
+    }
+    enemy.yawRate = 0.0f;
+    leap.time += dt;
+    if (leap.time < timing.gather) {
+        return true;
+    }
+    if (onEdge && glm::dot(heading(enemy.yaw), flatDir({}, along)) < kLeapFacing) {
+        leap.time = timing.gather - 0.5f * dt; // turns first
+        return true;
+    }
+    const float t = std::min(leap.time - timing.gather, leap.arc.time);
+    enemy.position = leap.arc.at(t);
+    enemy.position.y = std::max(enemy.position.y, terrain_.surfaceHeight(enemy.position));
+    enemy.pace = glm::length(along);
+    if (t >= leap.arc.time) {
+        landEnemy(enemy);
+    }
+    return true;
+}
+
+void GameApp::landEnemy(Enemy& enemy) {
+    const float fell = enemy.leap.arc.start.y - enemy.position.y;
+    const float hard = std::clamp(fell / 3.0f, 0.3f, 1.0f);
+    const bool brute = enemy.type == EnemyType::Brute;
+    enemy.leap.time = -1.0f;
+    enemy.leap.land = enemy.alive ? leapTiming(enemy.type).land : 0.0f;
+    enemy.repathTimer = 0.0f;
+    if (const auto sheet = inkPoolAt(enemy.position)) {
+        inkFx_.plunge({enemy.position.x, sheet->centre.y, enemy.position.z}, (brute ? 1.6f : 0.7f) + 1.2f * hard, false, *sheet);
+        sounds_.playAt(Sfx::InkSplat, enemy.position, 0.6f + 0.4f * hard);
+        return;
+    }
+    motes_.puffAsh(enemy.position + nu::Vec3{0.0f, 0.06f, 0.0f},
+                   static_cast<int>(static_cast<float>(tuning_.feel.footfallAsh) * hard * (brute ? 5.0f : 2.0f)));
+    sounds_.playAt(brute ? Sfx::BruteSlam : Sfx::LandHeavy, enemy.position, (brute ? 0.8f : 0.45f) * hard);
+    if (brute) {
+        const float felt = std::clamp(1.2f - flatDistance(enemy.position, character().position()) / 14.0f, 0.0f, 1.0f);
+        cameraFeel_.shake(tuning_.feel.shakeSlam * 0.7f * hard * felt);
+    }
 }
 
 void GameApp::separateEnemies() {
@@ -220,6 +330,7 @@ void GameApp::updateEnemyAiOne(Enemy& enemy, float dt) {
         if (enemy.deathTime >= 0.0f) {
             enemy.deathTime += dt;
         }
+        updateLeap(enemy, dt); // killed in the air, it still comes down
         return;
     }
     if (enemy.held()) {
@@ -252,6 +363,9 @@ void GameApp::updateEnemyAiOne(Enemy& enemy, float dt) {
         enemy.attackCooldown = std::max(0.0f, enemy.attackCooldown - dt);
     }
     enemy.repathTimer -= dt;
+    if (updateLeap(enemy, dt)) {
+        return;
+    }
 
     const EnemyArchetype& arch = archetype(enemy);
     const nu::Vec3 playerPos = character().position();
@@ -646,16 +760,18 @@ bool GameApp::pickVantage(Enemy& enemy) {
         const nu::Vec2 from = xz(enemy.position);
         if (walkableLine(nav_, from, c.at)) {
             enemy.path.assign(1, c.at);
+            enemy.leaps.clear();
         } else {
             if (aiPathBudget_ <= 0) {
                 return false; // try again next tick
             }
             --aiPathBudget_;
-            NavPath p = pathfinder_.find(nav_, from, c.at);
+            NavPath p = pathfinder_.find(nav_, from, c.at, arch.dropHeight);
             if (!p.reached) {
                 continue; // a ledge it can't climb to
             }
             enemy.path = std::move(p.points);
+            enemy.leaps = std::move(p.leaps);
         }
         enemy.pathIndex = 0;
         enemy.pathGoal = c.at;

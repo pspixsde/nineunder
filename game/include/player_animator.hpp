@@ -10,7 +10,9 @@
 
 #include <array>
 #include <filesystem>
+#include <memory>
 #include <optional>
+#include <string_view>
 #include <vector>
 
 namespace nine {
@@ -34,6 +36,9 @@ struct PlayerAnimInput {
     bool walking = false;                  ///< He walks instead of running (the vale's cutscene).
     float groundRise = 0.0f;               ///< Dying: how much higher the ground is where he comes to lie,
     nu::Vec3 groundUp{0.0f, 1.0f, 0.0f};   ///< and its slope.
+    bool airborne = false;                 ///< Nothing under him, and it is not just a step.
+    float wade = 0.0f;                     ///< 0..1: how much of his gait is fighting ink.
+    float sink = 0.0f;                     ///< Metres the ink has pulled him down.
 };
 
 /// Scoriath's skinned model (models/character/chr_scoriath.glb, built by
@@ -53,6 +58,8 @@ public:
     /// Direction and duration drive the dash. For Wake, duration is the initial hold; for Cast, the
     /// time to the next shot (0 = the usual interval): the claws alternate at that pace.
     void trigger(PlayerAction action, const nu::Vec3& direction = nu::Vec3{0.0f}, float duration = 0.0f);
+    /// `name`: FinisherMove::clip.
+    void triggerFinisher(std::string_view name);
     void update(float dt, const PlayerAnimInput& input);
 
     /// Start of every tick: the pose shown so far becomes the one drawing blends from.
@@ -102,6 +109,14 @@ public:
     [[nodiscard]] float castFlash() const { return castFlash_; }
     /// True once per foot plant of the run cycle (cleared by the call): heavy-step feedback.
     [[nodiscard]] bool consumeFootfall();
+    /// He comes down on his feet. `weight` 0..1: how hard. On the run he staggers on out of it.
+    void land(float weight);
+    /// True once per leg he tears out of the ink (cleared by the call).
+    [[nodiscard]] bool consumePull();
+    /// Wading goes in heaves: 1 on average, less while he hangs in the ink, more as he falls forward.
+    [[nodiscard]] float wadeSurge() const;
+    /// Hip, knee and ankle, left then right (world).
+    [[nodiscard]] std::array<std::array<nu::Vec3, 3>, 2> legJoints() const;
     /// Ground point under the foot of the last footfall (the model's feet height).
     [[nodiscard]] nu::Vec3 footfallPosition() const;
 
@@ -117,12 +132,12 @@ private:
     };
 
     const nu::AnimationClip* clip(const char* name) const;
-    /// The clip in <model>_<name>.glb: one that is newer than the model, or missing from it.
-    [[nodiscard]] std::optional<nu::AnimationClip> loadExtra(const std::filesystem::path& model, const char* name) const;
     void startLayer(ActionLayer& layer, PlayerAction action, const nu::AnimationClip* clip, float speed,
                     float startTime, bool hold, float strength);
     static void updateLayer(ActionLayer& layer, float dt);
     void sampleLocomotion(nu::Pose& out);
+    /// Running, backing away, walking or wading, on top of standing.
+    void sampleGait(nu::Pose& out);
     /// Rotates the spine about a model-space `axis` by `angle` (radians), spread over its joints:
     /// up = the counter-twist, horizontal axes = the weight-shift lean.
     void bendSpine(const nu::Vec3& axis, float angle);
@@ -142,8 +157,20 @@ private:
     const nu::AnimationClip* idle_ = nullptr;
     const nu::AnimationClip* runFwd_ = nullptr;
     const nu::AnimationClip* runBack_ = nullptr;
-    std::optional<nu::AnimationClip> walk_;
-    std::optional<nu::AnimationClip> death_;
+    std::vector<std::unique_ptr<nu::AnimationClip>> extra_;
+    const nu::AnimationClip* walk_ = nullptr;
+    const nu::AnimationClip* wade_ = nullptr;
+    const nu::AnimationClip* fall_ = nullptr;
+    const nu::AnimationClip* land_ = nullptr;
+    float wadeBlend_ = 0.0f; ///< Of the run, how much is wading instead.
+    float wadePhase_ = 0.0f;
+    float sink_ = 0.0f;
+    bool pulled_ = false;
+    bool airborne_ = false;
+    float airBlend_ = 0.0f;
+    float fallTime_ = 0.0f;
+    float landTime_ = -1.0f; ///< Into the landing; < 0 when it is over.
+    float landWeight_ = 0.0f;
     float walkBlend_ = 0.0f; ///< Of the run, how much is walk instead.
     float walkPhase_ = 0.0f;
     const nu::AnimationClip* stop_ = nullptr;

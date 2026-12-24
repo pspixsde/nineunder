@@ -11,6 +11,15 @@ changes by theme. They have no separate builds or release dates.
 
 ### Added
 
+- **The ink takes hold.** It is thicker than water: in a pool it has his legs at once, and the longer he stays, the deeper it draws him.
+  He wades, hauling each foot out with cords of ink hanging from it. A dash tears him loose.
+- **Molten rock dies in ink.** Fireballs that land in a pool, the river or the ink fall throw up a slow, heavy crown, glow on
+  under the surface while a crust forms, and go out in a hiss of steam. Imp spit only sinks in. Marks on stone are as before.
+- **Falls have weight.** Scoriath reaches for the ground as he drops off a ledge or a ramp and takes the landing in his knees, deeper from higher up.
+- **Ledges no longer stop them.** Imps, Hellhounds and Brutes jump down up to 6 m to get to him, each in its own way: the Hellhound
+  straight off the edge at a run, the Imp flailing, the Brute after gathering himself. Going up they still need a ramp. The Wardens keep to the ramps.
+- **A finisher for the Hellhound.** Weak enough, it can be pinned by the skull and beaten through the neck. There is no soul in it to
+  burn, so it gives back next to nothing: 2.5 % of his max HP, against 15 % for an Imp. Best kept for the last one standing.
 - **Scoriath's passive has a place in the skill tree.** A card beside the tree shows Ember Harvest, the finisher he always has: how weak
   an Imp must be, what it gives back and the button. It belongs to him; another character will have another.
 - **Skill tooltips say what you get.** "Hellhound: 6 → 5 fireballs", one more blow survived, damage a second.
@@ -41,6 +50,7 @@ changes by theme. They have no separate builds or release dates.
 
 ### Fixed
 
+- A single badly shaded pixel no longer flares up as a white flash for a frame.
 - **The camera no longer twitches when you land many hits.** In the ultimate, every hit held Scoriath still for a moment while the
   camera ran on, so he jerked across the screen. Now only the world he hits stops, and rapid shots stop it less often.
 - **Your aim no longer creeps downward under rapid fire.** Hits and footsteps move the picture, never the aim.

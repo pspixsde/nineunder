@@ -313,6 +313,7 @@ void GameApp::onShutdown() {
     }
     abilityFx_.destroy(renderer().meshes());
     sludge_.destroy(renderer().meshes());
+    inkFx_.destroy(renderer().meshes());
     renderer().meshes().destroy(basaltMesh_);
     renderer().meshes().destroy(cubeMesh_);
     renderer().meshes().destroy(cylinderMesh_);
@@ -341,6 +342,7 @@ void GameApp::buildArenaOne() {
     createLavaMeshes(factory);
     abilityFx_.create(factory);
     sludge_.create(factory);
+    inkFx_.create(factory);
     playerMesh_ = factory.createCapsule(0.4f, 0.5f, 10);
     impMesh_ = factory.createCapsule(0.35f, 0.45f, 10);
     projectileMesh_ = factory.createCube(1.0f);
@@ -580,6 +582,8 @@ void GameApp::probeGround() {
     int lost = 0;
     int asked = 0;
     double worst = 0.0;
+    double worstDrop = 0.0; // with ledges to jump down from
+    int drops = 0;
     for (size_t i = 0; i < ends.size(); ++i) {
         for (size_t j = 0; j < ends.size(); ++j) {
             if (i == j || placeAt(arenaMap_, {ends[i].x, 0.0f, ends[i].y}) != placeAt(arenaMap_, {ends[j].x, 0.0f, ends[j].y})) {
@@ -589,12 +593,16 @@ void GameApp::probeGround() {
             const auto began = std::chrono::steady_clock::now();
             const bool reached = pathfinder_.find(nav_, ends[i], ends[j]).reached;
             worst = std::max(worst, std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - began).count());
+            const auto again = std::chrono::steady_clock::now();
+            const NavPath path = pathfinder_.find(nav_, ends[i], ends[j], EnemyArchetype{}.dropHeight);
+            worstDrop = std::max(worstDrop, std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - again).count());
+            drops += std::find(path.leaps.begin(), path.leaps.end(), 1) != path.leaps.end() ? 1 : 0;
             if (!reached && ++lost <= 12) {
                 NU_LOG_WARN("probe: no way from ({:.1f}, {:.1f}) to ({:.1f}, {:.1f})", ends[i].x, ends[i].y, ends[j].x, ends[j].y);
             }
         }
     }
-    NU_GAME_INFO("probe: {} of {} ways not found ({} pools), slowest search {:.2f} ms", lost, asked, pools, worst);
+    NU_GAME_INFO("probe: {} of {} ways not found ({} pools), slowest search {:.2f} ms; {} jump down a ledge, slowest {:.2f} ms", lost, asked, pools, worst, drops, worstDrop);
 }
 
 void GameApp::writeShotView(const std::filesystem::path& path) {
@@ -604,7 +612,7 @@ void GameApp::writeShotView(const std::filesystem::path& path) {
     const nu::Vec3 right = camera().right();
     const nu::Vec3 up = glm::cross(right, forward);
     const float tall = std::tan(glm::radians(kCameraFov) * 0.5f);
-    constexpr nu::Vec3 kColors[] = {{0.8f, 0.8f, 0.8f}, {0.9f, 0.55f, 0.2f}, {0.4f, 0.6f, 1.0f}, {1.0f, 0.95f, 0.6f}, {0.7f, 0.3f, 0.9f}, {0.8f, 0.4f, 0.25f}}; // by Surface
+    constexpr nu::Vec3 kColors[] = {{0.8f, 0.8f, 0.8f}, {0.9f, 0.55f, 0.2f}, {0.4f, 0.6f, 1.0f}, {1.0f, 0.95f, 0.6f}, {0.7f, 0.3f, 0.9f}, {0.8f, 0.4f, 0.25f}, {0.15f, 0.15f, 0.15f}}; // by Surface
     std::ofstream file(path, std::ios::binary);
     file << "P6\n" << kWidth << " " << kHeight << "\n255\n";
     for (int y = 0; y < kHeight; ++y) {
@@ -822,20 +830,6 @@ bool GameApp::isSimulating() const {
     return screen_ == AppScreen::Playing && !skillTreeOpen_;
 }
 
-bool GameApp::playerInInkPool() {
-    const nu::Vec3 p = character().position();
-    for (const MapObject& obj : arenaMap_.objects) {
-        if (obj.kind != MapObjectKind::InkPool) {
-            continue;
-        }
-        if (flatDistance(p, obj.position) <= obj.radius * 1.6f &&
-            std::abs(p.y - kPlayerFootOffset - obj.position.y) < 0.6f) {
-            return true;
-        }
-    }
-    return false;
-}
-
 nu::Vec3 GameApp::playerFlatForward() {
     nu::Vec3 f = camera().forward();
     f.y = 0.0f;
@@ -1026,6 +1020,7 @@ void GameApp::resetEncounter() {
     scorchZones_.clear();
     abilityFx_.reset();
     sludge_.reset();
+    inkFx_.reset();
     trailParticles_.clear();
     impactParticles_.clear();
     impactDecals_.clear();
@@ -1038,6 +1033,7 @@ void GameApp::resetEncounter() {
     cameraFeel_.reset();
     hitPacer_ = HitPacer{};
     cameraRise_ = CameraRise{};
+    footing_.reset();
     fury_ = blast_ = 0.0f;
     levelToastTimer_ = 0.0f;
     skillTreeOpen_ = false;
@@ -1325,6 +1321,7 @@ void GameApp::onFixedUpdate(float dt) {
     }
 
     Application::onFixedUpdate(dt);
+    updatePlayerFooting(dt);
     updateCameraCollision(dt);
     updateCombat(dt);
     updateFinisher(dt);

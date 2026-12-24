@@ -142,12 +142,21 @@ void GameApp::updateFootsteps() {
         static_cast<void>(playerAnim_.consumeFootfall()); // the dash's own sound covers its strides
         return;
     }
-    const bool inInk = playerInInkPool();
+    const bool inInk = footing_.inInk() > 0.4f;
+    if (playerAnim_.consumePull()) {
+        sounds_.play(Sfx::InkPull, 0.6f + 0.4f * footing_.sunk());
+        cameraFeel_.kick(tuning_.feel.footfallKick * 0.7f);
+    }
     if (playerAnim_.ready()) {
         // Steps land when his feet do (foot plants of the run clip): sound, ash, a slight dip.
         if (playerAnim_.consumeFootfall()) {
             const bool grass = scene && valeLeft() > 0.8f; // no stone under him there, and no ash
             sounds_.play(inInk ? Sfx::StepInk : Sfx::Step, grass ? 0.3f : 1.0f);
+            if (const auto sheet = inInk ? inkPoolAt(playerFeet()) : std::nullopt) {
+                inkFx_.step(playerAnim_.footfallPosition(), 0.5f + 0.5f * footing_.sunk(), *sheet);
+            } else if (footing_.wet() > 0.08f) {
+                inkFx_.print(groundUnder(playerAnim_.footfallPosition()), footing_.wet());
+            }
             if (!inInk && !grass) {
                 motes_.puffAsh(playerAnim_.footfallPosition(), tuning_.feel.footfallAsh);
                 if (fury_ > 0.5f) { // the ultimate: he burns his footprints into the ground

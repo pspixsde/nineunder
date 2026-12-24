@@ -289,10 +289,12 @@ void GameApp::updateProjectiles(float dt) {
         nu::Vec3 worldNormal = kUp;
         Surface worldSurface = Surface::Stone;
         int worldObject = -1;
+        std::optional<InkSheet> worldInk; // level ink; none if it is the ink fall
         if (const auto hit = physics().raycast(from, dir, len, blocksShots)) {
             worldT = hit->distance;
             worldNormal = hit->normal;
             worldSurface = shotSurfaceAt(hit->position, hit->normal, surfaceFromUserData(hit->userData));
+            worldInk = worldNormal.y > 0.5f ? inkPoolAt(hit->position) : std::nullopt;
             worldObject = propAt(hit->position, hit->userData);
         }
         if (dir.y < -1.0e-4f && from.y >= water && proj.position.y < water) {
@@ -303,6 +305,21 @@ void GameApp::updateProjectiles(float dt) {
                 worldNormal = kUp;
                 worldSurface = Surface::Ink;
                 worldObject = -1;
+                worldInk = InkSheet{{p.x, water, p.z}};
+            }
+        }
+        for (const MapObject& obj : arenaMap_.objects) { // the pools' ink stands over the ground, and has no body
+            const float top = obj.position.y + kInkPoolDepth;
+            if (obj.kind != MapObjectKind::InkPool || dir.y > -1.0e-4f || from.y < top || proj.position.y >= top) {
+                continue;
+            }
+            const float t = (top - from.y) / dir.y;
+            if (t < worldT && flatDistance(from + dir * t, obj.position) <= obj.radius) {
+                worldT = t;
+                worldNormal = kUp;
+                worldSurface = Surface::Ink;
+                worldObject = -1;
+                worldInk = InkSheet{obj.position + nu::Vec3{0.0f, kInkPoolDepth, 0.0f}, obj.radius};
             }
         }
 
@@ -359,10 +376,28 @@ void GameApp::updateProjectiles(float dt) {
         if (worldT <= len) {
             proj.position = from + dir * worldT;
             spawnImpact(proj.position, worldNormal, worldSurface, proj.owner);
-            if (proj.owner == ProjectileOwner::Player) {
+            if (worldSurface == Surface::Ink) { // it goes in and goes out: no burst
+                const bool hot = proj.owner == ProjectileOwner::Player;
+                if (worldInk) {
+                    inkFx_.plunge(proj.position, hot ? shotPower(proj) : 1.0f, hot, *worldInk);
+                } else {
+                    inkFx_.intoFall(proj.position, worldNormal, hot ? shotPower(proj) : 1.0f, hot);
+                }
+                if (hot) {
+                    abilityFx_.extendWake(proj.wake, proj.position);
+                }
+            } else if (proj.owner == ProjectileOwner::Player) {
                 abilityFx_.extendWake(proj.wake, proj.position);
                 abilityFx_.burst(proj.position, worldNormal, shotPower(proj), false,
                                  worldNormal.y > 0.7f ? proj.position.y : terrain_.surfaceHeight(proj.position));
+            }
+            if (proj.owner == ProjectileOwner::Player && worldObject < 0 && worldSurface == Surface::Stone && worldNormal.y > 0.7f) {
+                const nu::Vec2 p{proj.position.x, proj.position.z};
+                const float wet = groundWetness(p / kArenaScaleV2, IslandShape{}) + 0.35f * arena_.island.shore(p); // as the ground is drawn
+                if (wet > 0.6f && !testEnemy_ && std::abs(proj.position.y - arena_.island.height(p)) < 0.06f) {
+                    inkFx_.puddle(proj.position, shotPower(proj));
+                    sounds_.playAt(Sfx::InkQuench, proj.position, 0.4f);
+                }
             }
             if (worldObject >= 0 && proj.owner == ProjectileOwner::Player) {
                 strikeProp(static_cast<size_t>(worldObject), 1, dir);
@@ -397,7 +432,7 @@ Surface GameApp::shotSurfaceAt(const nu::Vec3& position, const nu::Vec3& normal,
             continue;
         }
         const float d = flatDistance(position, obj.position);
-        if (obj.kind == MapObjectKind::InkPool && d <= obj.radius * 1.3f) {
+        if (obj.kind == MapObjectKind::InkPool && d <= obj.radius) {
             return Surface::Ink;
         }
         if (obj.kind == MapObjectKind::Bones && d <= 1.0f * std::max(0.3f, obj.scale)) {
@@ -407,8 +442,17 @@ Surface GameApp::shotSurfaceAt(const nu::Vec3& position, const nu::Vec3& normal,
     return bodySurface;
 }
 
+std::optional<InkSheet> GameApp::inkPoolAt(const nu::Vec3& position) const {
+    for (const MapObject& obj : arenaMap_.objects) {
+        if (obj.kind == MapObjectKind::InkPool && std::abs(position.y - obj.position.y) < 0.6f &&
+            flatDistance(position, obj.position) <= obj.radius) {
+            return InkSheet{obj.position + nu::Vec3{0.0f, kInkPoolDepth, 0.0f}, obj.radius};
+        }
+    }
+    return std::nullopt;
+}
+
 void GameApp::spawnImpact(const nu::Vec3& position, const nu::Vec3& normal, Surface surface, ProjectileOwner owner) {
-    constexpr size_t kMaxParticles = 400;
     constexpr size_t kMaxDecals = 64;
     constexpr size_t kMaxFlashes = 6;
     std::uniform_real_distribution<float> unit(0.0f, 1.0f);
@@ -419,24 +463,10 @@ void GameApp::spawnImpact(const nu::Vec3& position, const nu::Vec3& normal, Surf
     }
     const nu::Vec3 n = glm::length(normal) > 1.0e-4f ? glm::normalize(normal) : nu::Vec3{0.0f, 1.0f, 0.0f};
 
-    // Ink thrown up by a shot that lands in it. (A fireball's burst: AbilityFx; the Imps' sludge: SludgeFx.)
-    const int count = inkSurface ? 6 : 0;
-    for (int i = 0; i < count && impactParticles_.size() < kMaxParticles; ++i) {
-        const nu::Vec3 spread{unit(rng_) * 2.0f - 1.0f, unit(rng_) * 2.0f - 1.0f, unit(rng_) * 2.0f - 1.0f};
-        ImpactParticle p;
-        p.position = position + n * 0.05f;
-        p.ink = true;
-        const float speed = 1.5f + 2.5f * unit(rng_);
-        p.velocity = glm::normalize(n * 1.2f + spread) * speed;
-        p.lifetime = 0.45f + 0.35f * unit(rng_);
-        p.scale = 0.07f + 0.06f * unit(rng_);
-        impactParticles_.push_back(p);
-    }
-
-    // Mark: a scorch on whatever the fireball hit, a splat from an Imp. Ink swallows both.
+    // Mark: a scorch on whatever the fireball hit, a splat from an Imp. Ink swallows both (what it throws up: InkFx).
     if (!fire) {
         sludge_.splash(position, n, !inkSurface);
-    } else if (!inkSurface) {
+    } else if (!inkSurface && surface != Surface::Dark) {
         const nu::Vec3 at = position + n * 0.02f;
         auto same = std::find_if(impactDecals_.begin(), impactDecals_.end(), [&](const ImpactDecal& d) {
             return glm::dot(d.normal, n) > 0.9f && glm::length(d.position - at) < 0.25f;
@@ -458,7 +488,7 @@ void GameApp::spawnImpact(const nu::Vec3& position, const nu::Vec3& normal, Surf
         }
     }
 
-    if (fire) {
+    if (fire && !inkSurface) {
         if (impactFlashes_.size() >= kMaxFlashes) {
             impactFlashes_.erase(impactFlashes_.begin());
         }
@@ -493,7 +523,10 @@ void GameApp::spawnImpact(const nu::Vec3& position, const nu::Vec3& normal, Surf
         break;
     }
     if (fire) {
-        sounds_.playAt(material, position);
+        sounds_.playAt(material, position, surface == Surface::Dark ? 0.4f : 1.0f);
+        if (inkSurface) {
+            sounds_.playAt(Sfx::InkQuench, position);
+        }
     } else {
         sounds_.playAt(Sfx::InkSplat, position);
         if (!inkSurface) {
@@ -549,6 +582,7 @@ void GameApp::updateZonesAndBurns(float dt) {
 
 void GameApp::updateVfx(float dt) {
     abilityFx_.update(dt);
+    inkFx_.update(dt);
     sludge_.update(dt, terrain_);
     for (TrailParticle& p : trailParticles_) {
         p.age += dt;

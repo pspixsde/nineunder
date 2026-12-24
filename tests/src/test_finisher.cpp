@@ -29,7 +29,7 @@ int pick(const std::vector<Enemy>& enemies, bool clear = true) {
     return pickFinisherTarget(enemies, nu::Vec3{0.0f}, kForward, FinisherTuning{}, [clear](const Enemy&) { return clear; });
 }
 
-TEST_CASE("Only a badly hurt Imp that stands free can be finished") {
+TEST_CASE("Only a badly hurt Imp or Hellhound that stands free can be finished") {
     const FinisherTuning t;
     Enemy e = imp(0.0f, 2.0f, 130.0f * t.healthFraction);
     CHECK(finisherWeak(e, t));
@@ -37,7 +37,11 @@ TEST_CASE("Only a badly hurt Imp that stands free can be finished") {
     CHECK_FALSE(finisherWeak(e, t));
     e.hp = 20.0f;
     e.type = EnemyType::Hellhound;
-    CHECK_FALSE(finisherWeak(e, t));
+    CHECK(finisherWeak(e, t));
+    for (const EnemyType other : {EnemyType::Brute, EnemyType::Warden}) {
+        e.type = other;
+        CHECK_FALSE(finisherWeak(e, t));
+    }
     e.type = EnemyType::Imp;
     e.riseTimer = 0.1f;
     CHECK_FALSE(finisherWeak(e, t));
@@ -84,10 +88,27 @@ TEST_CASE("The finisher takes the Imp in reach that he is aiming at") {
     CHECK(pick({above}) == -1);
 }
 
+TEST_CASE("An Imp goes before a Hellhound, for what it gives; a Hellhound alone will do") {
+    Enemy hound = imp(0.0f, 1.8f);
+    hound.type = EnemyType::Hellhound;
+    CHECK(pick({hound}) == 0);
+    CHECK(pick({hound, imp(0.0f, 3.0f)}) == 1);
+    CHECK(pick({hound, imp(1.9f, 2.4f)}) == 0); // but not one he is not looking at
+}
+
+TEST_CASE("A Hellhound gives next to nothing, but not nothing") {
+    const Tuning t;
+    const float hound = finisherHeal(EnemyType::Hellhound, 620.0f, t.finisher).left;
+    CHECK(hound >= 10.0f);
+    CHECK(hound < 0.2f * finisherHeal(EnemyType::Imp, 620.0f, t.finisher).left);
+    // Never enough to pay for a single bite taken on the way.
+    CHECK(hound < 0.25f * t.enemies[static_cast<size_t>(EnemyType::Hellhound)].attackDamage);
+}
+
 TEST_CASE("The HP comes back with his max HP, over time, and exactly once") {
     const FinisherTuning t;
-    CHECK(finisherHeal(1000.0f, t).left == doctest::Approx(2.0f * finisherHeal(500.0f, t).left));
-    Regen r = finisherHeal(620.0f, t);
+    CHECK(finisherHeal(EnemyType::Imp, 1000.0f, t).left == doctest::Approx(2.0f * finisherHeal(EnemyType::Imp, 500.0f, t).left));
+    Regen r = finisherHeal(EnemyType::Imp, 620.0f, t);
     const float whole = r.left;
     CHECK(whole == doctest::Approx(620.0f * t.healFraction));
     float got = 0.0f;
@@ -102,10 +123,12 @@ TEST_CASE("The HP comes back with his max HP, over time, and exactly once") {
 }
 
 TEST_CASE("The camera is back behind him by the time he can aim again") {
-    CHECK(finisherView(0.0f) == 0.0f);
-    CHECK(finisherView(kFinisherBlow) == doctest::Approx(1.0f));
-    CHECK(finisherView(kFinisherSlam) == doctest::Approx(1.0f));
-    CHECK(finisherView(kFinisherFree) == doctest::Approx(0.0f));
+    for (const FinisherMove& move : {kImpFinisher, kHoundFinisher}) {
+        CHECK(finisherView(move, 0.0f) == 0.0f);
+        CHECK(finisherView(move, move.blow) == doctest::Approx(1.0f));
+        CHECK(finisherView(move, move.rip) == doctest::Approx(1.0f));
+        CHECK(finisherView(move, move.free) == doctest::Approx(0.0f));
+    }
 }
 
 TEST_CASE("A finished Imp plays its half of the clips, alive and dead, then lies and sinks") {
@@ -113,9 +136,9 @@ TEST_CASE("A finished Imp plays its half of the clips, alive and dead, then lies
     e.finisherTime = 0.3f;
     CHECK(enemyClipPhase(e, EnemyArchetype{}, 0.0f, false, 1.0f).name == "finished");
     e.alive = false;
-    e.finisherTime = kFinisherSlam;
+    e.finisherTime = kImpFinisher.ground;
     CHECK(enemyClipPhase(e, EnemyArchetype{}, 0.0f, false, 1.0f).name == "finished");
-    CHECK(enemyClipPhase(e, EnemyArchetype{}, 0.0f, false, 1.0f).phase == doctest::Approx(kFinisherSlam / kFinisherSeconds));
+    CHECK(enemyClipPhase(e, EnemyArchetype{}, 0.0f, false, 1.0f).phase == doctest::Approx(kImpFinisher.ground / kImpFinisher.seconds));
     e.finisherTime = 9.0f;
     CHECK(enemyClipPhase(e, EnemyArchetype{}, 0.0f, false, 1.0f).phase == 1.0f);
     e.finisherTime = -1.0f; // he dropped it
@@ -164,20 +187,39 @@ TEST_CASE("Both arms stay outside the Imp's torso throughout the finisher") {
     }
 }
 
+/// His hand and what it holds, from the grab until he lets go.
+void checkGrip(const FinisherMove& move, Sampled& his, Sampled& its, float shift, float until) {
+    // It stands an arm's length in front of him, face to face.
+    const nu::Mat4 facing = glm::rotate(glm::translate(nu::Mat4{1.0f}, nu::Vec3{0.0f, 0.0f, move.gap + shift}), 3.14159265f,
+                                        nu::Vec3{0.0f, 1.0f, 0.0f});
+    CHECK(its.clip->duration == doctest::Approx(move.seconds).epsilon(0.02));
+    for (float t = move.grab + 0.03f; t <= until; t += 0.05f) {
+        CAPTURE(t);
+        const nu::Vec3 grip{his.at(t, "hand_l", false) * nu::Vec4{kFinisherGrip, 1.0f}};
+        const nu::Vec3 held{facing * its.at(t, move.anchorJoint.data(), true) * nu::Vec4{move.anchor, 1.0f}};
+        CHECK(glm::length(grip - held) < 0.03f);
+    }
+}
+
 TEST_CASE("The two halves fit: the Imp's throat stays in his hand from the grab to the slam") {
     Sampled his("chr_scoriath.glb", "finisher");
     Sampled its("chr_imp.glb", "finished");
-    CHECK(his.clip->duration == doctest::Approx(kFinisherSeconds).epsilon(0.02));
-    CHECK(its.clip->duration == doctest::Approx(kFinisherSeconds).epsilon(0.02));
-    // It stands an arm's length in front of him, face to face.
-    const nu::Mat4 facing = glm::rotate(glm::translate(nu::Mat4{1.0f}, nu::Vec3{0.0f, 0.0f, kFinisherGap}), 3.14159265f,
+    CHECK(his.clip->duration == doctest::Approx(kImpFinisher.seconds).epsilon(0.02));
+    checkGrip(kImpFinisher, his, its, 0.0f, kImpFinisher.ground + 0.05f);
+}
+
+TEST_CASE("The two halves fit: the Hellhound's skull stays under his hand until he lets go") {
+    Sampled his("chr_scoriath_moves.glb", "finisher_hound");
+    Sampled its("chr_hellhound_moves.glb", "finished");
+    CHECK(his.clip->duration > kHoundFinisher.free);
+    checkGrip(kHoundFinisher, his, its, 0.17f, kHoundFinisher.letGo); // placement() draws it that far back
+    // The skull is on the ground when the fist arrives, and the fist arrives at it.
+    const nu::Mat4 facing = glm::rotate(glm::translate(nu::Mat4{1.0f}, nu::Vec3{0.0f, 0.0f, kHoundFinisher.gap + 0.17f}), 3.14159265f,
                                         nu::Vec3{0.0f, 1.0f, 0.0f});
-    for (float t = kFinisherGrab + 0.03f; t <= kFinisherSlam + 0.05f; t += 0.05f) {
-        CAPTURE(t);
-        const nu::Vec3 grip{his.at(t, "hand_l", false) * nu::Vec4{kFinisherGrip, 1.0f}};
-        const nu::Vec3 throat{facing * its.at(t, "spine_03", true) * nu::Vec4{kFinisherThroat, 1.0f}};
-        CHECK(glm::length(grip - throat) < 0.03f);
-    }
+    const nu::Vec3 core{facing * its.at(kHoundFinisher.blow, "head", true) * nu::Vec4{kHoundFinisher.core, 1.0f}};
+    const nu::Vec3 fist{his.at(kHoundFinisher.blow, "hand_r", false) * nu::Vec4{0.0f, -0.12f, 0.0f, 1.0f}};
+    CHECK(core.y < 0.6f);
+    CHECK(glm::length(core - fist) < 0.35f);
 }
 
 } // namespace

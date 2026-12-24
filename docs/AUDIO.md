@@ -47,15 +47,17 @@ Fallback = what plays if the event's own files are removed (a pitch-shifted othe
 | `step_heavy` (6) | each foot plant of his run (v0.13.0) | player | `step_ash` ×0.85 | Own mix (`step_ash` + `impact_stone` + synth) |
 | `step_ash` (10) | source for `step_heavy`; the `step_ink` placeholder | — | — | CC0 (Kenney) |
 | `step_ink` | footstep in an ink pool | player | `step_ash` ×0.8 | ElevenLabs |
+| `ink_pull` (4) | a leg torn out of the ink | player | `step_ink` ×0.8 | Own mix |
+| `land_heavy` (3) | Scoriath comes down off a ledge; a Hellhound or an Imp, quieter | player / at the enemy | `reload_impact` ×0.9 | Own mix |
 | `player_hurt` | hit (max ~3/s) | player | — | ElevenLabs |
 | `player_death` | death | player | — | ElevenLabs |
 | `imp_windup` | Imp starts its spit | at Imp | — | Zapsplat |
 | `imp_spit` | Imp spits | at Imp | — | ElevenLabs |
 | `imp_death` | Imp dies | at Imp | — | Zapsplat |
-| `finisher_grab` | finisher: his hand closes on the Imp's throat | at the Imp | `slash_hit` ×1.25 | Own mix (CC0 Kenney + `imp_windup`) |
-| `finisher_blow` | finisher: his claws go through it, 0.72 s in | at the Imp | `slash_hit` ×0.75 | Own mix (CC0 Kenney + synth) |
-| `finisher_slam` | finisher: it hits the ground, 1.26 s in | at the Imp | `reload_impact` ×0.8 | Own mix (CC0 Kenney + synth) |
-| `finisher_heal` | finisher: its fire runs into him | player | `barrier_up` ×0.8 | Own mix (synth) |
+| `finisher_grab` | finisher: his hand closes on the Imp's throat, or the Hellhound's skull | at the victim | `slash_hit` ×1.25 | Own mix (CC0 Kenney + `imp_windup`) |
+| `finisher_blow` | finisher: his claws go through it, 0.72 s in (Hellhound: 0.68) | at the victim | `slash_hit` ×0.75 | Own mix (CC0 Kenney + synth) |
+| `finisher_slam` | finisher: it hits the ground, 1.26 s in (Hellhound: 0.34, quieter) | at the victim | `reload_impact` ×0.8 | Own mix (CC0 Kenney + synth) |
+| `finisher_heal` | finisher: its fire runs into him (Hellhound: faint) | player | `barrier_up` ×0.8 | Own mix (synth) |
 | `hellhound_growl` (3) | Hellhound starts its lunge wind-up | at hound | `imp_windup` ×0.55 | Own mix (synth growl + `imp_windup`) |
 | `hellhound_lunge` (3) | Hellhound leaps (snap at 0.16 s) | at hound | `slash_swing` ×1.2 | Own mix (`slash_swing` + CC0 Kenney) |
 | `hellhound_death` (3) | Hellhound dies | at hound | `imp_death` ×0.6 | Own mix (`imp_death` + synth + CC0 Kenney) |
@@ -73,6 +75,7 @@ Fallback = what plays if the event's own files are removed (a pitch-shifted othe
 | `impact_clay` (3) | a shot hits an urn | at impact | `impact_stone` ×1.3 | CC0 (Kenney), layered |
 | `break_clay` / `break_stone` / `break_iron` / `break_bone` (3 each) | an urn / a tally slab / a cage or brazier / bones or a husk go to pieces | at the prop | that material's `impact_*`, slower | CC0 (Kenney), layered |
 | `ink_splat` (3) | Imp spit hits anything but Scoriath; any shot lands in ink | at impact | `step_ink` ×0.8 | CC0 (Kenney), layered |
+| `ink_quench` (3) | molten rock goes out in ink | at impact | `reload_done` ×0.7 | Own mix |
 | `ui_hover` (3 variants) | pointer moves onto a menu / editor / skill-tree widget | UI | — | CC0 (Kenney), layered |
 | `ui_confirm` | any menu / editor / skill-tree widget click | UI | — | CC0 (Kenney) + own sizzle, layered |
 | `ui_back` | BACK, Esc out of a menu | UI | `ui_confirm` ×0.8 | CC0 (Kenney), layered |
@@ -146,6 +149,8 @@ Full packs (with `License.txt`) are in `assets/source/audio/kenney/<pack>/`:
   or generation; the recipe is in the script's header. Loudest 50 ms: grab −15 dB, blow −11,
   slam −12, heal −18. In ffmpeg, write `bandpass=…:t=h:w=…`: without `t=h` the width is a Q
   factor and the filter whistles.
+- **Ink and landings** — `assets/source/audio/ink_sounds_mix.py`: `ink_quench`, `ink_pull`, `land_heavy`; no new recordings
+  or generation; the recipe is in the script.
 - **Heavy footsteps (v0.13.0)** — `assets/source/audio/footstep_heavy_mix.py`, six variants,
   no new recordings or generation. `step_heavy` = a sub thump (48–58 Hz sine dropping in
   pitch, 90 ms decay) + `impact_stone` ×0.6, low-passed at 900 Hz + `step_ash` ×0.8 for the

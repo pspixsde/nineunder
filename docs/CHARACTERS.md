@@ -79,8 +79,8 @@ as a rigid piece. Only the core underneath bends, and it is lava.
 **Clips** (`clips.py`) are key poses on the control channels of `solver.py` (hips, spine, shoulders,
 hand and foot targets, wrists, claws). The spine trails the hips, the shoulders the spine, the claws
 come last. `check.py` checks all 20 clips. The game takes `walk` and `death` from
-`chr_scoriath_walk.glb` and `chr_scoriath_death.glb`, before the model's own (`PlayerAnimator::loadExtra`).
-`export.py death` rebuilds that file alone. A full `export.py` writes the body from the cached
+`chr_scoriath_walk.glb` and `chr_scoriath_death.glb`, before the model's own (`PlayerAnimator::clip`).
+`export.py death` or `export.py walk` rebuilds just that clip. A full `export.py` writes the body from the cached
 `build/scoriath/mesh.npz`: run `build_body` and `bake` first, or an old body replaces the shipped one.
 The beats of `death` (steps, knees 1.02 s, chest 2.52 s) are `kDeathSteps`, `kDeathKnees` and `kDeathDown` in
 `player_animator.hpp`; its last pose is the first of `wake`.
@@ -92,7 +92,11 @@ so he can switch between them mid-way; the run is 7.0 m/s. `wake` lasts 5.4 s an
 
 **The finisher** is two clips made for each other: `finisher` here and the Imp's `finished`. Its times (grab, blow, rip,
 slam) stand in both `clips.py` and `game/include/finisher.hpp`; a test fails if the throat leaves his palm. After a
-change to `finisher()` run `chr_imp/finished.py` as well.
+change to `finisher()` run `chr_imp/finished.py` as well. The Hellhound's pair is `finisher_hound` in `moves.py` and its own
+`finished`: run `export.py moves`, then `chr_hellhound/flayed/moves.py`.
+
+**Clips beside the model:** `chr_scoriath_moves.glb` holds `wade`, `fall`, `land` and `finisher_hound` (`moves.py`, written by
+`export.py moves`), so a new clip does not touch the big file. Enemies do the same with `sidecar.py`; see *Enemy playback and export*.
 
 **Surface:** `kMapMolten` in `shaders/mesh.slang`. Vertex colour r = nearness to a plate's edge, g = rock /
 cloth / core, b = depth down a crack. Fire, embers and drops: `game/src/body_fire.cpp`. Flames (`kMapLick`)
@@ -278,6 +282,10 @@ Wind-up, blow and recovery start on the exact pose the last one ended on, hangin
 under `events` in `clips.json`.
 
 ### Enemy playback and export
+
+**Ledges.** `leap` and `land` of the Hellhound, the Imp and the Brute lie in `chr_<name>_moves.glb`, written by the `moves.py`
+beside their other scripts (`sidecar.py`: skeleton and clips only). `leap` is keyed for 0.8 s: the gather on the edge
+(`LeapTiming` in `enemy_clips.hpp`), then the fall, whose end holds if the drop is deeper. `land` ends standing.
 
 `EnemyAnimator` owns one model per type. Each enemy has its own pose and palette,
 indexed in spawn order. The editor and menu share the first idle frame. Fixed ticks

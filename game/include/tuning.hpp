@@ -26,7 +26,11 @@ struct PlayerTuning {
     float maxHp = 620.0f;
     int clipSize = 6;
     float reloadDuration = 1.5f;
-    float inkPoolSlow = 0.5f; ///< Move speed multiplier while standing in ink.
+    float inkPoolSlow = 0.42f; ///< Move speed multiplier the moment he stands in ink.
+    float inkSunkSlow = 0.3f; ///< ...and once it has drawn him all the way down. A dash tears him out.
+    float inkSinkSeconds = 2.0f; ///< How long that takes; quicker standing still, slower while he wades.
+    float landSlow = 0.55f; ///< Move speed lost the moment he lands from about 3 m; less from lower ledges.
+    float landSlowSeconds = 0.3f; ///< Until he has all of it back.
     FireballTuning fireball{};
 };
 
@@ -131,11 +135,12 @@ struct SkillTuning {
     ReturningFireTuning returningFire{};
 };
 
-/// Tearing a badly hurt Imp apart by hand (finisher.hpp): the only way to get HP back in a fight.
+/// Killing a badly hurt Imp or Hellhound by hand (finisher.hpp): the only way to get HP back in a fight.
 struct FinisherTuning {
-    float healthFraction = 0.3f; ///< An Imp at or below this share of its HP can be finished (3 fireballs in).
+    float healthFraction = 0.3f; ///< At or below this share of its HP it can be finished (an Imp: 3 fireballs in).
     float reach = 3.6f;          ///< Metres between the two of them, at most.
-    float healFraction = 0.15f;  ///< Of his max HP: two spits' worth.
+    float healFraction = 0.15f;  ///< An Imp's, of his max HP: two spits' worth.
+    float houndHealFraction = 0.025f; ///< A Hellhound's: next to nothing, it has no soul to burn.
     float healSeconds = 0.6f;    ///< It streams into him over this long, from the killing blow on.
 };
 
@@ -190,7 +195,7 @@ struct FeelTuning {
     float shakeSlam = 0.5f;     ///< Strength (0..1) when his claws or fists hit the ground.
     float shakeWave = 1.0f;     ///< Strength when the lava wave breaks out.
     float hitstopFinisher = 0.09f; ///< The finisher's killing blow.
-    float shakeFinisher = 0.75f;   ///< Strength when the Imp hits the ground.
+    float shakeFinisher = 0.75f;   ///< Strength when the victim hits the ground.
 };
 
 struct Tuning {

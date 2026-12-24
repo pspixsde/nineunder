@@ -178,6 +178,8 @@ TEST_CASE("skill tree: descriptions show live numbers") {
     CHECK(nine::formatTuningValue(t, "no.such.key") == "?");
     t.finisher.healFraction = 0.15f;
     CHECK(nine::describeSkill("{finisher.healFraction%}% back", t) == "15% back");
+    t.finisher.houndHealFraction = 0.025f;
+    CHECK(nine::describeSkill("{finisher.houndHealFraction%}%", t) == "2.5%");
 }
 
 TEST_CASE("skill tree: every shipped node has a name and a description that fills in") {

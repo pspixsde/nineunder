@@ -84,6 +84,10 @@ std::vector<TuningField> tuningFields(Tuning& t) {
     addInt("player.clipSize", p.clipSize);
     add("player.reloadDuration", p.reloadDuration);
     add("player.inkPoolSlow", p.inkPoolSlow);
+    add("player.inkSunkSlow", p.inkSunkSlow);
+    add("player.inkSinkSeconds", p.inkSinkSeconds);
+    add("player.landSlow", p.landSlow);
+    add("player.landSlowSeconds", p.landSlowSeconds);
     add("player.fireball.damage", p.fireball.damage);
     add("player.fireball.interval", p.fireball.interval);
     add("player.fireball.speed", p.fireball.speed);
@@ -146,6 +150,7 @@ std::vector<TuningField> tuningFields(Tuning& t) {
     add("finisher.healthFraction", fi.healthFraction);
     add("finisher.reach", fi.reach);
     add("finisher.healFraction", fi.healFraction);
+    add("finisher.houndHealFraction", fi.houndHealFraction);
     add("finisher.healSeconds", fi.healSeconds);
 
     for (EnemyArchetype& e : t.enemies) {
@@ -180,6 +185,7 @@ std::vector<TuningField> tuningFields(Tuning& t) {
             add(k + "turnRate", e.turnRate);
         } else {
             add(k + "windupFlashDuration", e.windupFlashDuration);
+            add(k + "dropHeight", e.dropHeight);
             add(k + "risenAttackDelay", e.risenAttackDelay);
             add(k + "riseDuration", e.riseDuration);
         }

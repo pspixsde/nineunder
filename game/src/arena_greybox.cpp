@@ -114,7 +114,7 @@ void buildDen(ArenaGreybox& arena, nu::MeshFactory& meshes, nu::PhysicsWorld& ph
     const uint64_t shut = surfaceUserData(Surface::Stone, BodyUse::Movement);
     physics.setUserData(physics.addBox({kDenFrontHalf, 6.0f * kDenScale, 3.5f * kDenScale}, at({0.0f, 6.0f, -2.9f}), turn, true), shut);
     // The dark swallows them, as ink does: no scorch glows in there to show how deep it is.
-    physics.setUserData(physics.addBox(nu::Vec3{5.0f, 4.0f, 0.2f} * kDenScale, at({0.0f, 4.0f, -5.4f}), turn, true), surfaceUserData(Surface::Ink, BodyUse::Shots));
+    physics.setUserData(physics.addBox(nu::Vec3{5.0f, 4.0f, 0.2f} * kDenScale, at({0.0f, 4.0f, -5.4f}), turn, true), surfaceUserData(Surface::Dark, BodyUse::Shots));
 
     // The dark itself. The kit's throat is painted black further in; these sheets thicken on the way there, so
     // that neither fire nor Scoriath's own glow reaches anything, and whoever walks out comes out of nothing.

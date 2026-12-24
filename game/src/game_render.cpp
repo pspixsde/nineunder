@@ -787,6 +787,8 @@ void GameApp::onRender(float alpha) {
 
         drawLavaWaves(scene);
         sludge_.appendDraws(renderBack_, scene.draws);
+        inkFx_.appendDraws(sprites, renderBack_, scene.draws);
+        inkFx_.appendLights(scene.pointLights);
         abilityFx_.appendDraws(sprites, renderBack_, scene.draws);
         abilityFx_.appendBurns(scene.burns);
         abilityFx_.appendLights(scene.pointLights);

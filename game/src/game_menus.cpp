@@ -259,7 +259,7 @@ ui::HudModel GameApp::buildHudModel() {
     m.fireSpread = interval > 0.0f ? std::clamp(player_.fireCooldown / interval, 0.0f, 1.0f) : 0.0f;
     m.hitMarker = std::clamp(hitMarker_, 0.0f, 1.0f);
     m.damageFlash = std::clamp(player_.damageFlash / 0.45f, 0.0f, 1.0f);
-    m.slowed = screen_ == AppScreen::Playing && playerInInkPool();
+    m.slowed = screen_ == AppScreen::Playing && footing_.inInk() > 0.4f;
     m.swift = hasSkill(SkillFlag::Momentum) ? std::clamp(player_.dashSpeedTimer / std::max(0.001f, tuning_.abilities.dash.speedBuffDuration), 0.0f, 1.0f) : 0.0f;
     m.fps = fps();
     m.wave = run_.wave + 1;

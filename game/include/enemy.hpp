@@ -5,6 +5,7 @@
 // Hellhound (PLAYTEST #7) runs you down and lunges, the Scavenger Brute walks up and brings a coffin down.
 
 #include "map_data.hpp"
+#include "navigation.hpp"
 #include "sound_bank.hpp"
 
 #include "nu/math/math.hpp"
@@ -81,6 +82,7 @@ struct EnemyArchetype {
     float slamReach = 2.7f;      ///< Metres from its feet to the far end of what it swings.
     float slamRadius = 0.9f;     ///< Half the width of the blow.
     float knockback = 1.0f;      ///< Part of a shove that moves it.
+    float dropHeight = 6.0f;     ///< Highest ledge it jumps down from while it hunts him; 0: it keeps to the ramps.
     float turnRate = 0.0f;       ///< Degrees per second it can turn; it runs where it faces. 0: turns freely.
 
     // WardenAxe: the chop uses attackDamage, windupDuration, slamReach and slamRadius.
@@ -180,6 +182,7 @@ using EnemyArchetypes = std::array<EnemyArchetype, static_cast<size_t>(EnemyType
     w.windupSfx = Sfx::BruteWindup;
     w.attackSfx = Sfx::BruteSwing;
     w.deathSfx = Sfx::BruteDeath;
+    w.dropHeight = 0.0f; // made to guard what he stands on
     return a;
 }
 
@@ -201,6 +204,15 @@ struct WardenState {
 };
 
 inline constexpr float kGrudgeSeconds = 7.0f;
+
+/// A jump down off a ledge: it steps up to the edge, falls, lands (LeapTiming in enemy_clips.hpp).
+struct EnemyLeap {
+    ShotArc arc{};
+    float time = -1.0f; ///< Seconds since it came to the edge, until it touches the ground; < 0: none.
+    float land = 0.0f;  ///< Seconds until it has its feet under it again.
+
+    [[nodiscard]] bool active() const { return time >= 0.0f; }
+};
 
 struct Enemy {
     WardenState warden{};
@@ -235,7 +247,9 @@ struct Enemy {
 
     // Navigation (navigation.hpp): the path being walked and where it leads.
     std::vector<nu::Vec2> path{};
+    std::vector<uint8_t> leaps{}; ///< Per point of the path: 1 where it jumps down to it (NavPath::leaps).
     size_t pathIndex = 0;
+    EnemyLeap leap{};
     nu::Vec2 pathGoal{};
     bool pathReached = false; ///< The path ends at the goal (false: only as close as it gets).
     float repathTimer = 0.0f;

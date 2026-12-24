@@ -87,7 +87,11 @@ a burst. Space = clear a wave.
 | Reload duration (s) | `player.reloadDuration` | 1.5 | | Sustained ~66 DPS; a short, real gap. Manual **R** reload mid-clip |
 | Projectile speed | `player.fireball.speed` | 36 | | PLAYTEST #8 (was 28) |
 | Projectile lifetime (s) | `player.fireball.lifetime` | 3 | | Reaches ~100 m; the arena is ~73 m |
-| Ink pool move speed × | `player.inkPoolSlow` | 0.5 | | While feet in pool; a dash ignores it |
+| Ink pool move speed × | `player.inkPoolSlow` | 0.42 | | The moment the ink has his legs; a dash ignores it |
+| ...once drawn down × | `player.inkSunkSlow` | 0.3 | | Staying in costs more than crossing; a dash tears him out and starts this over |
+| ...drawn down after (s) | `player.inkSinkSeconds` | 2 | | Standing still 1.4× as fast, wading 0.6×: a crossing (~1 s) barely feels it |
+| Landing: speed lost | `player.landSlow` | 0.55 | | From ~3 m down; a 1.2 m terrace costs about 60 % of that |
+| ...for (s) | `player.landSlowSeconds` | 0.3 | | Weight, not a punishment |
 
 ---
 
@@ -144,9 +148,10 @@ the clips (`game/include/finisher.hpp`), not from here.
 
 | Stat | Key | Current | Suggested | Notes |
 |------|-----|---------|-----------|-------|
-| Imp can be finished at (× its HP) | `finisher.healthFraction` | 0.3 | | 39 HP: after 3 fireballs, 2 ult shots, or Q + 1 |
+| Imp or Hellhound can be finished at (× its HP) | `finisher.healthFraction` | 0.3 | | Imp 39 HP: after 3 fireballs, 2 ult shots, or Q + 1. Hellhound 60 HP |
 | Reach (m) | `finisher.reach` | 3.6 | | He charges the last of it in 0.2 s |
-| HP given back (× max HP) | `finisher.healFraction` | 0.15 | | 93 of 620: two spits. Grows with max HP skills |
+| HP given back, Imp (× max HP) | `finisher.healFraction` | 0.15 | | 93 of 620: two spits. Grows with max HP skills |
+| HP given back, Hellhound (× max HP) | `finisher.houndHealFraction` | 0.025 | | 15 or 16 of 620, for 1.2 s of standing still. Meant to be nearly worthless: only for the last Hellhound of a wave, with nothing else near |
 | HP arrives over (s) | `finisher.healSeconds` | 0.6 | | From the killing blow; dying before it gives nothing |
 
 ---
@@ -169,6 +174,7 @@ from cover, not alone.
 | Attack interval (s) | `enemies.imp.attackInterval` | 1.35 | | After windup completes; one spit per ~1.8 s |
 | Windup duration (s) | `enemies.imp.windupDuration` | 0.45 | | Yellow flash + `imp_windup.wav`; Q cancels it |
 | Windup flash (s) | `enemies.imp.windupFlashDuration` | 0.45 | | |
+| Jumps down (m) | `enemies.imp.dropHeight` | 6 | | Highest ledge it jumps down from while it hunts him; ramps stay the way up |
 | First attack delay (s) | `enemies.imp.firstAttackDelay` | 0.6 | | Placed in the map |
 | Risen attack delay (s) | `enemies.imp.risenAttackDelay` | 1.2 | | Risen from the ink |
 | Rise duration (s) | `enemies.imp.riseDuration` | 0.7 | | Untouchable while climbing out |
@@ -198,6 +204,7 @@ outright. The 0.7 s landing is the moment to hit back.
 | Attack interval (s) | `enemies.hellhound.attackInterval` | 1.4 | | From landing to the next wind-up; a lunge cycle is ~2.9 s |
 | Windup duration (s) | `enemies.hellhound.windupDuration` | 0.55 | | Crouch + ember-red glow + `hellhound_growl` |
 | Windup flash (s) | `enemies.hellhound.windupFlashDuration` | 0.55 | | |
+| Jumps down (m) | `enemies.hellhound.dropHeight` | 6 | | At a run it goes straight off the edge |
 | First attack delay (s) | `enemies.hellhound.firstAttackDelay` | 0.8 | | Placed in the map |
 | Risen attack delay (s) | `enemies.hellhound.risenAttackDelay` | 1 | | Risen from the ink |
 | Rise duration (s) | `enemies.hellhound.riseDuration` | 0.7 | | Untouchable while climbing out |
@@ -229,6 +236,7 @@ at 70 % of the wind-up, so a late sidestep or a dash clears it; Q breaks the win
 | Attack interval (s) | `enemies.brute.attackInterval` | 1 | | From the end of the recovery to the next wind-up; a slam cycle is ~3.5 s |
 | Windup duration (s) | `enemies.brute.windupDuration` | 0.95 | | The coffin goes up over his head; Q cancels it |
 | Windup flash (s) | `enemies.brute.windupFlashDuration` | 0.95 | | |
+| Jumps down (m) | `enemies.brute.dropHeight` | 6 | | He gathers on the edge first and needs 0.85 s after the landing |
 | First attack delay (s) | `enemies.brute.firstAttackDelay` | 0.8 | | Placed in the map |
 | Risen attack delay (s) | `enemies.brute.risenAttackDelay` | 1 | | Risen from the ink |
 | Rise duration (s) | `enemies.brute.riseDuration` | 1.2 | | Untouchable while climbing out; the coffin comes first |
@@ -328,7 +336,7 @@ Only Scoriath's attacks break things. A hit in the second half of its count show
 | Shake, claws or fists on the ground (0..1) | `feel.shakeSlam` | 0.5 | | Felt as its square: a quarter of full |
 | Shake, lava wave (0..1) | `feel.shakeWave` | 1 | | Rumbles on while the wave rolls |
 | Hitstop, finisher (s) | `feel.hitstopFinisher` | 0.09 | tune by feel | The killing blow |
-| Shake, finisher (0..1) | `feel.shakeFinisher` | 0.75 | tune by feel | The Imp hits the ground; the blow and the grab get less |
+| Shake, finisher (0..1) | `feel.shakeFinisher` | 0.75 | tune by feel | The Imp hits the ground; the blow, the grab and a Hellhound get less |
 | HUD scale default | — | 1.5 | 1.25–1.75 | Settings → General (not in tuning.json) |
 
 ---
@@ -476,6 +484,7 @@ the fireball and its minors:
 - Is a 7 s lava wave cooldown short enough that Q is used every fight beat, not saved?
 - Should the barrier block reload, or stay ammo-neutral only?
 - Is 15 % of max HP worth 1.6 s of standing still, or does the finisher only get used on the last Imp?
+- Is a Hellhound worth finishing at 2.5 %, now and then, when nothing else is near? It should not be more than that.
 
 ---
 

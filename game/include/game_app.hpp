@@ -13,6 +13,8 @@
 #include "encounter.hpp"
 #include "finisher.hpp"
 #include "map_data.hpp"
+#include "ink_fx.hpp"
+#include "player_footing.hpp"
 #include "kit_math.hpp"
 #include "navigation.hpp"
 #include "player_animator.hpp"
@@ -359,6 +361,11 @@ private:
     bool followPath(Enemy& enemy, float speed, float dt);
     /// Push away from nearby enemies (x, z), 0 when nobody is close.
     [[nodiscard]] nu::Vec3 separationPush(const Enemy& enemy) const;
+    /// Down off the ledge it stands on, to `below` (x, z).
+    void beginLeap(Enemy& enemy, nu::Vec2 below);
+    /// True while the jump has it: nothing else moves it.
+    bool updateLeap(Enemy& enemy, float dt);
+    void landEnemy(Enemy& enemy);
     /// Bodies that overlap are moved apart (after the AI step).
     void separateEnemies();
     void faceToward(Enemy& enemy, const nu::Vec3& dir, float dt);
@@ -583,6 +590,8 @@ private:
     void updateProjectiles(float dt);
     /// Embers / ink, a decal, a light flash and a sound by material where a shot hits the world.
     void spawnImpact(const nu::Vec3& position, const nu::Vec3& normal, Surface surface, ProjectileOwner owner);
+    /// The pool whose ink stands over `position` (its height is ignored beyond a step or so).
+    [[nodiscard]] std::optional<InkSheet> inkPoolAt(const nu::Vec3& position) const;
     /// What a shot that hit a body with `bodySurface` at `position` actually struck: the ground
     /// inside an ink pool is Ink, next to a bone pile is Bone.
     [[nodiscard]] Surface shotSurfaceAt(const nu::Vec3& position, const nu::Vec3& normal, Surface bodySurface) const;
@@ -612,7 +621,7 @@ private:
     void pinFinisherTarget();
     /// Lets go of the Imp: blocked, or he died. No HP unless the blow had landed.
     void abortFinisher(const char* why);
-    void burstImp(const nu::Vec3& at, const nu::Vec3& dir, int count);
+    void burstImp(const nu::Vec3& at, const nu::Vec3& dir, int count, bool burning = true);
     void emitDrainEmbers(const nu::Vec3& from, int count);
     void updateDrainEmbers(float dt);
     void drawFinisherFx(nu::RenderScene& scene);
@@ -645,7 +654,9 @@ private:
     /// Between the key and the end of the pose: he does nothing else and nothing hurts him.
     [[nodiscard]] bool ultCasting() const;
     void eruptUltimate();
-    [[nodiscard]] bool playerInInkPool();
+    /// What is under his feet now, and what coming down or sinking into it does (after the physics step).
+    void updatePlayerFooting(float dt);
+    [[nodiscard]] nu::Vec3 playerFeet();
     [[nodiscard]] float currentFireInterval() const;
     [[nodiscard]] float currentReloadDuration() const;
     [[nodiscard]] float currentFireDamage() const;
@@ -727,6 +738,7 @@ private:
     BodyFire bodyFire_;
     AbilityFx abilityFx_;
     SludgeFx sludge_;
+    InkFx inkFx_;
 
     SoundBank sounds_;
     nu::SoundHandle ambienceLoop_ = 0;
@@ -737,6 +749,8 @@ private:
     nu::SoundHandle valeFade_ = 0;
     std::vector<WorldLoop> worldLoops_; // braziers, ink pools
     nu::Vec3 lastStepPos_{0.0f};
+    PlayerFooting footing_;
+    float inkTear_ = 0.0f; ///< Seconds to the next splash of a dash through ink.
     float stepDistance_ = 0.0f;
     float hurtSoundCooldown_ = 0.0f;
 
@@ -794,6 +808,7 @@ private:
     float heldFinisherDown_ = 0.0f;
     float finisherViewTurn_ = 0.0f; ///< Degrees; 0: no room there, the camera stays behind him.
     float finisherViewTurnDown_ = 0.0f; ///< Degrees more for the slam, if there is room.
+    float finisherViewLow_ = 0.0f; ///< Metres the camera drops while it lasts.
     nu::Vec3 finisherViewDir_{0.0f};
     std::mt19937 rng_{std::random_device{}()};
 

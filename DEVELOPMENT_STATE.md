@@ -96,7 +96,7 @@ playtested the combined Arena I content before the editor patch. [Focused checks
   broken variant, snap). Terrain previews update live. Prop collision and navigation refresh
   after edits. Spawn + Next Level
   (non-deletable); per place and wave: Imp, Hellhound and Brute counts.
-- Play: spawn from map, ink slow 50%, next-level → main menu.
+- Play: spawn from map, ink that slows him and draws him down, next-level → main menu.
 - [Progression](BALANCE.md#progression-v0120-playtest-18) covers XP per kill, the level curve
   and Nox rewards for clearing the waves and defeating the Wardens. XP bar with "LV n",
   level-up toast, embers and sound. `--level N`.
@@ -117,7 +117,7 @@ playtested the combined Arena I content before the editor patch. [Focused checks
   Imp spit leaves the animated jaw. Missing models fall back to the old capsule / box draws.
 - `RunState` (`run_state.hpp`): HP, level, XP, Nox, Pure Nox, owned skill ids, wave — reset
   on a new run or retry.
-- Finisher (`game_finisher.cpp`, right mouse) kills a weak Imp up close and restores HP.
+- Finisher (`game_finisher.cpp`, right mouse) kills a weak Imp or Hellhound up close and restores HP, from a Hellhound hardly any.
 - Scoriath fires molten rock with LMB. Q sends a Lava Wave over the terrain and interrupts attacks.
   Shift steers a slide that leaves scorched ground. E raises a barrier of molten glass.
   R reloads in place or on the move. Space triggers the ultimate. See [balance](BALANCE.md)
@@ -155,8 +155,8 @@ See `README.md`. Short path: VS Developer shell → `cmake --preset dev` →
 
 ### Gameplay and rendering
 
-- Enemies steer independently. Hellhounds can wait below a terrace if there is no nearby ramp.
-  They cannot jump down ledges. Verify shot volumes against the rebuilt bodies, especially
+- Enemies steer independently. Hellhounds can wait below a terrace if there is no nearby ramp;
+  they only jump down. The Wardens do not jump at all (`dropHeight` 0, no clips). Verify shot volumes against the rebuilt bodies, especially
   above the Imp's head and near the Hellhound's head and tail.
 - Without foot IK or root motion, feet can slide at extreme speeds or float on steps and slopes.
 - Flat impact marks can lift off curved surfaces. The renderer culls outside the view and uses

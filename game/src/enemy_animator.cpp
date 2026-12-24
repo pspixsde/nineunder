@@ -1,7 +1,8 @@
 #include "enemy_animator.hpp"
 
-#include "finisher.hpp"
+#include "clip_file.hpp"
 #include "encounter.hpp"
+#include "finisher.hpp"
 #include "game_math.hpp"
 
 #include "nu/core/log.hpp"
@@ -34,6 +35,9 @@ float blendSeconds(std::string_view from, std::string_view to) {
     if (from == "finished" || to == "finished") {
         return 0.13f;
     }
+    if (to == "land") {
+        return 0.05f;
+    }
     return to == "stagger" || to == "hit" || to == "death" ? 0.07f : 0.12f; // blows land hard
 }
 
@@ -45,11 +49,15 @@ constexpr float kLookMax = 0.9f;
 /// Leaning, climbing, bending: what the way it moves does to a Hellhound's whole body.
 void carryWeight(EnemyPoseState& s, const Enemy& e, float speed, float rise, float dt) {
     const auto ease = [dt](float& v, float to, float rate) { v += (to - v) * std::min(1.0f, dt * rate); };
-    const bool up = e.alive && e.staggerTimer <= 0.0f && e.ai != EnemyAiState::Lunge;
+    const bool up = e.alive && e.staggerTimer <= 0.0f && e.ai != EnemyAiState::Lunge && !e.leap.active() && !e.held();
     ease(s.pace, speed, 16.0f);
     ease(s.swing, up ? e.yawRate : 0.0f, 12.0f);
     ease(s.lean, up ? std::clamp(s.pace * s.swing * 0.014f, -kLeanMax, kLeanMax) : 0.0f, 9.0f);
-    if (speed > 0.6f && speed < 30.0f) {
+    if (e.held()) {
+        s.lean = s.swing = 0.0f; // he drags it about; that says nothing about the ground
+    } else if (e.leap.active()) {
+        ease(s.slope, 0.0f, 12.0f);
+    } else if (speed > 0.6f && speed < 30.0f) {
         ease(s.slope, std::clamp(std::atan(rise / speed), -0.5f, 0.5f), 7.0f);
     }
 }
@@ -114,8 +122,9 @@ void tint(std::span<nu::DrawItem> draws, const Enemy& e, const Tuning& tuning, f
     }
     if (e.finisherTime >= 0.0f) {
         // What burns in it flares up in his grip and goes out once his claw is through.
-        const float squeeze = std::clamp(e.finisherTime / kFinisherBlow, 0.0f, 1.0f);
-        const float out = std::clamp((e.finisherTime - kFinisherBlow) / (kFinisherSlam - kFinisherBlow), 0.0f, 1.0f);
+        const FinisherMove& move = finisherMove(e.type);
+        const float squeeze = std::clamp(e.finisherTime / move.blow, 0.0f, 1.0f);
+        const float out = std::clamp((e.finisherTime - move.blow) / (move.letGo - 0.1f - move.blow), 0.0f, 1.0f);
         scale = (1.0f + 0.25f * squeeze) * (1.0f - out); // little: its emissive map covers the whole skin
         glow = nu::Vec3{0.02f, 0.004f, 0.0f} * squeeze * std::pow(1.0f - out, 3.0f);
     } else if (!e.windingUp && finisherWeak(e, tuning.finisher)) {
@@ -155,6 +164,9 @@ void EnemyAnimator::load(nu::Renderer& renderer, const EnemyArchetypes& types) {
             continue;
         }
         const auto& skeleton = c.model->skeleton();
+        if (arch.dropHeight > 0.0f) {
+            c.moves = loadClipFile(path, "moves", skeleton);
+        }
         c.markerScale = enemyModelScale(arch);
         c.fall = c.model->findAnimation("death")->duration;
         for (const auto& joint : skeleton.joints) {
@@ -179,12 +191,14 @@ void EnemyAnimator::load(nu::Renderer& renderer, const EnemyArchetypes& types) {
         std::vector<nu::Mat4> globals, palette;
         nu::sampleClip(skeleton, *c.model->findAnimation("idle"), 0.0f, false, pose);
         nu::computeSkinPalette(skeleton, pose, globals, c.idle);
+        if (!twin && hasFinisher(static_cast<EnemyType>(i))) {
+            c.anchor = skeleton.find(finisherMove(static_cast<EnemyType>(i)).anchorJoint);
+        }
 
         // The last wind-up key and the first recoil key are identical. Cache that exact
         // pose for both LOS prediction and release, even before this tick's render update.
         if (i == static_cast<size_t>(EnemyType::Imp)) {
             impWaist_ = skeleton.find("spine_01");
-            impSpine_ = skeleton.find("spine_03");
             const auto* spit = c.model->findAnimation("spit");
             const int jaw = impJaw_ = skeleton.find("jaw");
             if (spit && jaw >= 0) {
@@ -193,8 +207,14 @@ void EnemyAnimator::load(nu::Renderer& renderer, const EnemyArchetypes& types) {
                 mouth_ = nu::Vec3{palette[static_cast<size_t>(jaw)] * kImpLip};
             }
         }
-        NU_GAME_INFO("{} ready: {} joints, {} clips", twin ? "Warden twin" : arch.name, skeleton.joints.size(), c.model->animations().size());
+        NU_GAME_INFO("{} ready: {} joints, {} clips", twin ? "Warden twin" : arch.name, skeleton.joints.size(), c.model->animations().size() + c.moves.size());
     }
+}
+
+const nu::AnimationClip* EnemyAnimator::Creature::clip(std::string_view name) const {
+    // The file beside the model is the newer one.
+    const auto found = std::find_if(moves.begin(), moves.end(), [&](const nu::AnimationClip& c) { return c.name == name; });
+    return found != moves.end() ? &*found : model->findAnimation(name);
 }
 
 void EnemyAnimator::destroy(nu::Renderer& renderer) {
@@ -224,11 +244,13 @@ void EnemyAnimator::update(float dt, std::span<const Enemy> enemies, const Tunin
         auto& state = poses_[i];
         const auto& feel = tuning.feel;
         const bool finishing = e.finisherTime >= 0.0f;
-        const float fall = finishing ? kFinisherSeconds - kFinisherBlow : c.fall;
+        const float fall = finishing ? finisherMove(e.type).seconds - finisherMove(e.type).blow : c.fall;
         state.sink = e.alive ? 0.0f : corpseSinkPhase(e.deathTime, fall, feel.corpseHold, feel.corpseSink);
         if (state.sink >= 1.0f) {
             continue;
         }
+        state.move = &finisherMove(e.type);
+        state.anchor = c.anchor;
         const auto& skeleton = c.model->skeleton();
         const auto& arch = tuning.enemies[type];
         state.yaw = e.yaw; // faceToward already smooths this, including the direction lock.
@@ -260,7 +282,7 @@ void EnemyAnimator::update(float dt, std::span<const Enemy> enemies, const Tunin
                           glm::rotate(nu::Mat4{1.0f}, -state.lean, nu::Vec3{0.0f, 0.0f, 1.0f});
         }
         const auto choice = enemyClipPhase(e, arch, speed, retreat, c.fall, sideSpeed);
-        const auto* clip = c.model->findAnimation(choice.name);
+        const auto* clip = c.clip(choice.name);
         if (!clip) {
             state.palette = c.idle;
             continue;
@@ -299,7 +321,7 @@ void EnemyAnimator::update(float dt, std::span<const Enemy> enemies, const Tunin
         if (brute && e.alive && state.playing != "slam" && state.playing != "recover") { // then the coffin leads
             bendInto(state.pose, state, e, c.spine, c.neck);
         }
-        if (hound) {
+        if (hound && !finishing) {
             if (state.playing == "lunge" || (state.playing == "recover" && choice.phase < 0.5f && e.recoverTimer > 0.0f)) {
                 state.carryLeft = std::min(state.carryLeft, 0.03f); // growl, lunge and recover run on from pose to pose
             }
@@ -342,23 +364,23 @@ void EnemyAnimator::update(float dt, std::span<const Enemy> enemies, const Tunin
     }
 }
 
-void EnemyAnimator::pinThroat(size_t index, const nu::Vec3& grip, const nu::Vec3& weight) {
-    if (index >= poses_.size() || impSpine_ < 0 || static_cast<size_t>(impSpine_) >= poses_[index].palette.size()) {
+void EnemyAnimator::pinVictim(size_t index, const nu::Vec3& grip, const nu::Vec3& weight) {
+    if (index >= poses_.size() || poses_[index].anchor < 0 || poses_[index].palette.empty()) {
         return;
     }
     EnemyPoseState& state = poses_[index];
-    const nu::Vec3 throat{state.root * state.palette[static_cast<size_t>(impSpine_)] * nu::Vec4{kFinisherThroat, 1.0f}};
-    const nu::Vec3 pin = (state.pin + grip - throat) * weight;
+    const nu::Vec3 held{state.root * state.palette[static_cast<size_t>(state.anchor)] * nu::Vec4{state.move->anchor, 1.0f}};
+    const nu::Vec3 pin = (state.pin + grip - held) * weight;
     state.root[3] += nu::Vec4{pin - state.pin, 0.0f};
     state.pin = pin;
 }
 
-nu::Vec3 EnemyAnimator::chest(size_t index) const {
-    if (index >= poses_.size() || impSpine_ < 0 || static_cast<size_t>(impSpine_) >= poses_[index].palette.size()) {
+nu::Vec3 EnemyAnimator::core(size_t index) const {
+    if (index >= poses_.size() || poses_[index].anchor < 0 || poses_[index].palette.empty()) {
         return index < poses_.size() ? nu::Vec3{poses_[index].root[3]} + nu::Vec3{0.0f, 1.0f, 0.0f} : nu::Vec3{0.0f};
     }
     const EnemyPoseState& state = poses_[index];
-    return nu::Vec3{state.root * state.palette[static_cast<size_t>(impSpine_)] * nu::Vec4{0.0f, 1.28f, 0.04f, 1.0f}};
+    return nu::Vec3{state.root * state.palette[static_cast<size_t>(state.anchor)] * nu::Vec4{state.move->core, 1.0f}};
 }
 
 nu::Vec3 EnemyAnimator::mouth(size_t index) const {

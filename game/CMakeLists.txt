@@ -12,6 +12,7 @@ add_library(NineUnderLogic STATIC
     src/level_ground.cpp
     src/map_data.cpp
     src/navigation.cpp
+    src/player_footing.cpp
     src/progression.cpp
     src/prop_shapes.cpp
     src/skill_tree.cpp
@@ -51,12 +52,14 @@ add_executable(NineUnder
     src/barrier_fx.cpp
     src/body_fire.cpp
     src/sludge_fx.cpp
+    src/ink_fx.cpp
     src/fissures.cpp
     src/ability_fx.cpp
     src/game_journey.cpp
     src/game_encounter.cpp
     src/game_audio.cpp
     src/game_player.cpp
+    src/clip_file.cpp
     src/player_animator.cpp
     src/enemy_animator.cpp
     src/sound_bank.cpp

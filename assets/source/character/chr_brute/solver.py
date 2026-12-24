@@ -176,7 +176,7 @@ def solve(ch, frames):
         K = np.array([[0, -ax[2], ax[1]], [ax[2], 0, -ax[0]], [-ax[1], ax[0], 0]])
         turn = lambda d: np.eye(3) + np.sin(np.radians(d))[:, None, None] * K + (1 - np.cos(np.radians(d)))[:, None, None] * (K @ K)  # noqa: E731
         if s == "r":
-            target[:, 1] = np.maximum(target[:, 1], .262)        # the bar when the box lies flat
+            target[:, 1] = np.maximum(target[:, 1], .325)        # the bar when the box lies flat on its lashings
             lean = c["cs"] * floor_angle(target[:, 1]) + 360 * c["over"]
             box = rot("y", c["cy"]) @ rot("x", c["cd"] * lean + (1 - c["cd"]) * c["cp"])
             bar = box[:, :, 0]

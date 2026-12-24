@@ -149,21 +149,26 @@ def hold(q):
     return (one[rig.INDEX["Head"]] * (1 - nape) + one[rig.INDEX["neck_01"]] * nape) * (1 - j) + one[rig.INDEX["jaw"]] * j
 
 
-def face():
+def face(sack):
     """What is seen through the holes: raw, dark, and out of the light. A piece of the head itself."""
     import fast_simplification
     from skimage import measure
     cell = .0018
-    lo, hi = np.array([-.056, .286, .045]), np.array([.056, .412, .135])
+    lo, hi = np.array([-.076, .270, .005]), np.array([.076, .412, .135])
     n = np.ceil((hi - lo) / cell).astype(int)
     q = np.stack(np.meshgrid(*[np.arange(k) for k in n], indexing="ij"), -1).reshape(-1, 3) * cell + lo
-    f = form(q).reshape(n)
+    f = form(q)
+    for at, r in (((-.045, .3175, .0900), (.0175, .0180, .0300)), ((.045, .3190, .0900), (.0175, .0180, .0300)), ((0, .3620, .1120), (.0150, .0260, .0330))):
+        f = blend(f, pad(q, at, I3, r), .008)                    # up against the cloth beside the rip and between the eyes, or one looks in and out again
+    d, i = sack.tree.query(q)
+    f = np.maximum(f, ((q - sack.P[i]) * sack.N[i]).sum(1) + .0060)     # but never through it
+    f = f.reshape(n)
     V, F, _, _ = measure.marching_cubes(f, 0.0)
     V = V * cell + lo
     g = np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]])
     if np.einsum("ij,ij->", g, V[F].mean(1) - [0, .35, .03]) < 0:
         F = F[:, ::-1]
-    p, F = fast_simplification.simplify(V.astype("f4"), F.astype("i4"), target_count=2200, agg=2)
+    p, F = fast_simplification.simplify(V.astype("f4"), F.astype("i4"), target_count=2800, agg=2)
     return p.astype(float) - [0, 0, .0012], F.astype(int)
 
 
@@ -181,8 +186,12 @@ class Sack:
         up = step(-.016, .006, self.t)[:, None]
         W = hold(self.P) * up + low * (1 - up)
         self.tied = W[np.abs(self.t) < .004].mean(0)             # the rope is one thing: it swings with him, it does not stretch
-        band = np.exp(-(self.t / .014) ** 2)[:, None]
-        self.W = W * (1 - band) + self.tied * band
+        W[np.abs(self.t) < .004] = self.tied
+        free = np.flatnonzero((np.abs(self.t) >= .004) & (self.t < .020) & (self.t > -.060))      # and the cloth shares the bend out
+        near = cloth.neighbours(self.F, len(self.P))[free]
+        for _ in range(400):
+            W[free] = near @ W
+        self.W = W
 
     def on(self, q, way=None, off=0.0):
         """Points moved on to the cloth, from the side `way` points to: (points, normals)."""
@@ -220,12 +229,12 @@ class Sack:
         return out + d * .0025
 
 
-def head(rng):
+def head(rng, sack):
     """[(points, triangles, weights, kind, along)]: his face, his eyes and what teeth he has."""
     one = np.eye(len(rig.NAMES))
     H, Jw = one[rig.INDEX["Head"]], one[rig.INDEX["jaw"]]
     out = []
-    v, f = face()
+    v, f = face(sack)
     low = (step(.3190, .3130, v[:, 1]) * step(.03, .08, v[:, 2]) * .6)[:, None]
     out.append((v, f, H * (1 - low) + Jw * low, "flesh", 0 * v[:, 0]))
     for e in EYES:
@@ -270,8 +279,17 @@ def wear(own, tris=15000):
     v, f = fast_simplification.simplify(sack.P.astype("f4"), sack.F.astype("i4"), target_count=tris, agg=2)
     v, f = v.astype(float), f.astype(int)
     f = f[(f[:, 0] != f[:, 1]) & (f[:, 1] != f[:, 2]) & (f[:, 0] != f[:, 2])]
+    inner = v - normals(v, f) * .0030                            # seen through its holes: one side alone would show the sky behind him
+    iv, i = fast_simplification.simplify(inner.astype("f4"), f.astype("i4"), target_count=tris // 6, agg=3)
+    iv, i = iv.astype(float), i.astype(int)[:, ::-1]
     v, f, w = rim(v, f, normals(v, f), sack.weigh(v), .0034)
-    out = [(v, f, w, "hood", v[:, 1] * rig.SCALE)] + head(rng)
+    out = [(v, f, w, "hood", v[:, 1] * rig.SCALE), (iv, i, sack.weigh(iv), "dark", iv[:, 1] * rig.SCALE)] + head(rng, sack)
+    for x, y, tall in ((-.036, float(rip(-.036)[0]), .013), (.036, float(rip(.036)[0]), .013), (.001, .3580, .018)):
+        at, n = sack.on([[x, y, .125]], (0, 0, 1))               # a fold inside, on edge: it moves with the cloth and stops the light between two holes
+        q, i = ball(np.zeros(3), 1.0, 10, 7)
+        side = S.unit(np.cross([0, 1, 0], n[0]))
+        q = at[0] - n[0] * .0165 + q[:, :1] * side * .0022 + q[:, 1:2] * np.array([0, tall, 0]) + q[:, 2:] * n[0] * .0135
+        out.append((q, i, np.repeat(sack.weigh(at), len(q), 0), "dark", 0 * q[:, 0]))
     lines = []
 
     def string(path, r, a=None, b=None):

@@ -99,13 +99,24 @@ def fall(name, P, F, hold, slack, sew, body, **how):
     return np.load(dst).astype(float) / m
 
 
+def edges(F):
+    """Every edge once, and how many faces it has."""
+    e = np.sort(np.concatenate([F[:, [k, (k + 1) % F.shape[1]]] for k in range(F.shape[1])]), 1)
+    return np.unique(e, axis=0, return_counts=True)
+
+
+def neighbours(F, n):
+    """A matrix that takes the mean of a point's neighbours."""
+    from scipy.sparse import coo_matrix, diags
+    u, _ = edges(F)
+    A = coo_matrix((np.ones(len(u) * 2), (np.r_[u[:, 0], u[:, 1]], np.r_[u[:, 1], u[:, 0]])), shape=(n, n)).tocsr()
+    return diags(1 / np.maximum(np.asarray(A.sum(1)).ravel(), 1)).dot(A).tocsr()
+
+
 def ease(P, F, rounds):
     """Takes the finest ripples out; edges stay as they are."""
-    from scipy.sparse import coo_matrix, diags
-    e = np.sort(np.concatenate([F[:, [k, (k + 1) % F.shape[1]]] for k in range(F.shape[1])]), 1)
-    u, n = np.unique(e, axis=0, return_counts=True)
-    A = coo_matrix((np.ones(len(u) * 2), (np.r_[u[:, 0], u[:, 1]], np.r_[u[:, 1], u[:, 0]])), shape=(len(P),) * 2).tocsr()
-    A = diags(1 / np.maximum(np.asarray(A.sum(1)).ravel(), 1)).dot(A)
+    u, n = edges(F)
+    A = neighbours(F, len(P))
     edge = np.zeros(len(P), bool)
     edge[u[n == 1]] = True
     for k in range(rounds):

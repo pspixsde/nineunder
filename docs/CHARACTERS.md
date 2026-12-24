@@ -194,7 +194,7 @@ runs out into a slide; the leap itself covers the same distance in the same time
 
 ### Scavenger Brute (`chr_brute`)
 
-2.58 m in bind pose, about 2.8–2.9 m in game at idle, 129,748 triangles, 3072 maps, 68 joints, 11 clips at 60 fps. Three arms: his own right one drags a coffin, a
+2.58 m in bind pose, about 2.8–2.9 m in game at idle, 166,865 triangles, 3072 maps, 88 joints, 11 clips at 60 fps. Three arms: his own right one drags a coffin, a
 lean one and a shorter grafted one hang on his left. Everything is in `assets/source/character/chr_brute/`, run in this
 order with the same Python as Scoriath's; work files go to `build/brute/`:
 
@@ -203,7 +203,7 @@ order with the same Python as Scoriath's; work files go to `build/brute/`:
 | `sculpt_source/` | Original front, left and back views. Rebuild from the saved body sculpt |
 | `clean_sculpt.py raw.glb` | The raw sculpt without its cloth: one closed naked skin, `sculpt_body.npz`. Only needed for a new sculpt |
 | `cloth.py [sack] [skirt]` | Lets the sack and the skirt fall on him in Blender (`drape.py`, in the background) and keeps them in `sculpt_cloth.npz`. Only needed when their cut or his body changes; `--again` skips the fall and redoes what follows it |
-| `build_body.py` | Skins the body and dresses it. `anatomy.py` works muscles, wounds and seams into the sculpt, `hands.py` replaces his hands and toes and gives them nails, `hood.py` sews the sack and models what shows through it, `gear.py` adds bandages, apron, ropes, bones and staples, `coffin.py` the coffin, `shapes.py` the basic forms |
+| `build_body.py` | Skins the body and dresses it. `anatomy.py` works muscles, wounds and seams into the sculpt, `hands.py` replaces his hands and toes and gives them nails, `hood.py` sews the sack and models what shows through it (the game draws no back faces: whatever can be looked into needs a dark inside), `gear.py` adds bandages, apron, ropes, bones and staples, `coffin.py` the coffin, `shapes.py` the basic forms |
 | `bake.py` | UVs and textures, all painted here; a size as an argument for a quick look |
 | `check.py` | Measures every clip: stretched skin, sliding feet, floor, jerks, loop seams, the coffin against the floor and his body, his fist on the bar, and that the three clips of the slam join up. Fails on a broken limit |
 | `export.py` | `assets/models/character/chr_brute.glb` and `clips.json` |
@@ -213,7 +213,7 @@ The mask is a sack tied at the neck. It has ripped over his mouth and been sewn 
 between them, and only a hint of short, worn teeth behind. No fangs. `rig.py` holds the joints. `shoulder_*` and `hip_*` turn half as far as the limb
 below them and carry the skin around the joint, so the clips never key them; `solver.py` works them out. In `solver.py` the coffin is solved first and the
 right arm follows its bar: `cd` 1 lets the far end lie on the floor, `cd` 0 points the coffin at `cp` (0 hangs, 90 straight
-back, 180 up, 270 straight ahead). `clips.py` is the acting; `slam_windup`, `slam` and `recover` are solved in one go and cut
+back, 180 up, 270 straight ahead). `clips.py` is the acting (run it to solve all clips at once; they are kept in `build/brute/clips/` until something changes); `slam_windup`, `slam` and `recover` are solved in one go and cut
 up after.
 
 | Clip | Cue |

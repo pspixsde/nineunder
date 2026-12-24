@@ -468,7 +468,7 @@ def main():
     q = np.flatnonzero(is_["flesh"])
     n1, n2 = noise(pts[q], 60, 150), noise(pts[q], 200, 151)
     c = C(.034, .013, .011) * (.35 + 1.1 * n1)[:, None] * (.15 + .85 * step(.05, .7, ao[q]))[:, None]
-    rgb[q], rough[q], metal[q], height[q] = c * .5, .95, .8, .0018 * (n2 - .5)      # half metal: in that hole no light lies on it
+    rgb[q], rough[q], metal[q], height[q] = c * .5, 1.0, 0, .0018 * (n2 - .5)       # matt: the game's highlights take no notice of the hole it lies in
 
     # eyes: a pale point in a red dark
     q = np.flatnonzero(is_["eye"])

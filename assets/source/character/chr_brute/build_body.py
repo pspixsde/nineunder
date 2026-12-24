@@ -219,6 +219,10 @@ def main():
     u, inv = np.unique(bf, return_inverse=True)
     b, bf, bw = b[u], inv.reshape(-1, 3), bw[u]
     parts.append((b, bf, bw, "skin", b[:, 1] * rig.SCALE))
+    c = b[bf].mean(1)                                        # his back from within: one can look in under the sack's hem, over his chest
+    u, i = np.unique(bf[(c[:, 1] > .13) & (c[:, 2] < .0) & (np.abs(c[:, 0]) < .17)][:, ::-1], return_inverse=True)
+    q, i = fast_simplification.simplify((b[u] - gear.normals(b, bf)[u] * .004).astype("f4"), i.reshape(-1, 3).astype("i4"), target_count=900, agg=3)
+    parts.append((q.astype(float), i.astype(int), bw[u][cKDTree(b[u]).query(q)[1]], "dark", q[:, 1] * rig.SCALE))
     sack, worn, thread = hood.wear(own, HEAD)
     parts += worn + gear.dress(own, cut, sack)
     rigid = np.eye(len(rig.NAMES), dtype="f4")

@@ -222,7 +222,7 @@ class Hips:
         """Which sheet of the skirt, and how far down it."""
         a = np.degrees((np.asarray(a) + np.pi) % (2 * np.pi) - np.pi)
         W = np.zeros((len(a), len(rig.NAMES)))
-        f, b = step(62, 36, np.abs(a)), step(118, 144, np.abs(a))
+        f, b = step(85, 15, np.abs(a)), step(95, 165, np.abs(a))       # wide: where sheets part suddenly the cloth twists
         side = 1 - f - b
         for s, w in (("f", f), ("b", b), ("l", side * (a > 0)), ("r", side * (a < 0))):
             line = rig.SHEETS[s]
@@ -232,7 +232,7 @@ class Hips:
             for k, n in enumerate(names):
                 W[:, rig.INDEX[n]] += w * np.clip(1 - np.abs(t - k), 0, 1)
         # what lies on a thigh goes with the thigh; the tongues between them hang free
-        go = lap * step(8, 34, np.abs(a)) * step(180, 158, np.abs(a)) * step(-.030, -.105, np.asarray(y))
+        go = lap * step(2, 70, np.abs(a)) * step(180, 118, np.abs(a)) * step(-.030, -.105, np.asarray(y))
         W *= (1 - go)[:, None]
         W[:, rig.INDEX["thigh_l"]] += go * (a > 0)
         W[:, rig.INDEX["thigh_r"]] += go * (a <= 0)
@@ -256,7 +256,7 @@ class Skirt:
         self.P, self.F = np.concatenate(P), np.concatenate(Q)
         self.a, self.r = np.arctan2(self.P[:, 0], self.P[:, 2] - MID[2]), np.hypot(self.P[:, 0], self.P[:, 2] - MID[2])
         self.tree = cKDTree(np.stack([self.a * .17, self.P[:, 1]], 1))
-        W = hips.weights(self.a, self.P[:, 1], .62)
+        W = hips.weights(self.a, self.P[:, 1], .35)
         up = step(-.050, -.005, self.P[:, 1])[:, None]                # its hem at the belt bends with his belly
         self.W = W * (1 - up) + own.weigh(self.P, own.arm < .1, 24) * up
 
@@ -505,7 +505,7 @@ def dress(own, cut, sack):
         out.append(hard(own, S.join([S.tube(np.stack([np.cos(t) * r * 1.35, np.full(9, .045 + .010 * k), np.sin(t) * r * 1.35], 1) @ S.frame(d)[[0, 2, 1]], .0050, 5, ring=True) for k in (0, 1, 2) for t in [np.arange(9) / 9 * 2 * np.pi]]), q[0], "rope"))
     A, B = limb("upperarm_r")
     for k, s in enumerate((.60, .68)):
-        out.append(cord(own, round_limb(own, A, B, s, .0045, 26, (.016, .006)), .0085, "leather", 6, None, .42, (0, 1, 0), True))
+        out.append(cord(own, round_limb(own, A, B, s, .0045, 26, (.016, .006)), .0085, "leather", 6, own.arm > .5, .42, (0, 1, 0), True))
     for ang, L in ((-35, .20), (5, .235), (48, .18), (150, .19)):
         f = S.frame(B - A, (0, 0, 1))
         d = np.cos(np.radians(ang)) * f[1] + np.sin(np.radians(ang)) * (-f[0])

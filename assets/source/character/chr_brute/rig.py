@@ -10,6 +10,38 @@ OUT = Path(__file__).resolve().parents[4] / "build" / "brute"
 SCALE = 2.65      # sculpt units -> metres
 FLOOR = -0.497    # sculpt y of the soles
 
+FINGERS = ("index", "middle", "ring", "pinky")
+
+
+def _hand(s):
+    """Where the bones of a hand begin, and its fingertips: {finger: four points}. Three joints to a finger; a thumb's first
+    is at the root of it. The fingers bend round Z, inwards."""
+    sx = -1 if s == "r" else 1
+    if s == "t":                                      # the graft: narrow, long and thin
+        c, u, pitch = np.array([.2265, -.103, .045]), np.array([-.30, 0, .954]), .0166
+        size, thumb = .84, [(.2000, -.066, .058), (.1860, -.088, .0700), (.1755, -.107, .0745), (.1690, -.1255, .0725)]
+    else:
+        c, u, pitch = np.array([.3440 if s == "l" else .3400, -.086, .0160 if s == "l" else .0290]), np.array([-.10, 0, .995]), .0236
+        size, thumb = 1.0, [(.3020, -.052, .048), (.2820, -.076, .0660), (.2690, -.101, .0710), (.2600, -.1270, .0680)]
+        thumb = [(x - (0 if s == "l" else .004), y, z + (0 if s == "l" else .012)) for x, y, z in thumb]
+    out = {"thumb": np.array(thumb) * [sx, 1, 1]}
+    for i, (f, scale, low) in enumerate(zip(FINGERS, (.93, 1.0, .95, .77), (.002, -.002, .001, .008))):
+        p = [c + u * pitch * (1.5 - i) + [0, low * size, 0]]
+        for bone, bend in ((.0425, 5), (.0290, 17), (.0225, 27)):
+            splay = np.radians((1.5 - i) * 3.2)
+            b = np.radians(bend)
+            p.append(p[-1] + bone * scale * size * 1.04 * np.array([-np.sin(b), -np.cos(b) * np.cos(splay), np.cos(b) * np.sin(splay)]))
+        out[f] = np.array(p) * [sx, 1, 1]
+    return out
+
+
+_DIGITS = {s: _hand(s) for s in "lrt"}
+
+
+def _fingers(s):
+    return [(f"{f}_0{k + 1}", f"{f}_0{k}" if k else "hand", tuple(p[k])) for f, p in _DIGITS[s].items() for k in range(3)]
+
+
 _CORE = [
     ("root", None, (0.0, FLOOR, 0.0)),
     ("pelvis", "root", (0.0, -0.005, -0.030)),
@@ -20,40 +52,33 @@ _CORE = [
     ("Head", "neck_01", (0.0, 0.380, 0.000)),
     ("jaw", "Head", (0.0, 0.372, 0.040)),
 ]
+# a shoulder and a hip turn half as far as the limb that hangs from them, and carry the skin over the joint
 _L = [
     ("clavicle", "spine_03", (0.035, 0.300, 0.015)),
+    ("shoulder", "clavicle", (0.172, 0.285, -0.008)),
     ("upperarm", "clavicle", (0.172, 0.285, -0.008)),
     ("lowerarm", "upperarm", (0.262, 0.097, -0.004)),
     ("hand", "lowerarm", (0.316, -0.028, 0.028)),
-    ("thumb_01", "hand", (0.285, -0.055, 0.050)), ("thumb_02", "thumb_01", (0.267, -0.090, 0.056)),
-    ("index_01", "hand", (0.334, -0.085, 0.049)), ("index_02", "index_01", (0.321, -0.130, 0.050)),
-    ("middle_01", "hand", (0.345, -0.085, 0.027)), ("middle_02", "middle_01", (0.347, -0.140, 0.027)),
-    ("ring_01", "hand", (0.350, -0.085, 0.004)), ("ring_02", "ring_01", (0.355, -0.138, -0.006)),
-    ("pinky_01", "hand", (0.343, -0.085, -0.017)), ("pinky_02", "pinky_01", (0.344, -0.127, -0.033)),
+    *_fingers("l"),
 ]
 _R = [
     ("clavicle", "spine_03", (-0.035, 0.300, 0.015)),
+    ("shoulder", "clavicle", (-0.172, 0.285, -0.008)),
     ("upperarm", "clavicle", (-0.172, 0.285, -0.008)),
     ("lowerarm", "upperarm", (-0.257, 0.100, 0.008)),
     ("hand", "lowerarm", (-0.308, -0.028, 0.038)),
-    ("thumb_01", "hand", (-0.281, -0.052, 0.060)), ("thumb_02", "thumb_01", (-0.262, -0.089, 0.063)),
-    ("index_01", "hand", (-0.325, -0.085, 0.062)), ("index_02", "index_01", (-0.313, -0.133, 0.060)),
-    ("middle_01", "hand", (-0.338, -0.085, 0.043)), ("middle_02", "middle_01", (-0.337, -0.140, 0.041)),
-    ("ring_01", "hand", (-0.345, -0.085, 0.018)), ("ring_02", "ring_01", (-0.351, -0.142, 0.009)),
-    ("pinky_01", "hand", (-0.343, -0.085, -0.006)), ("pinky_02", "pinky_01", (-0.345, -0.128, -0.021)),
+    *_fingers("r"),
     ("coffin", "hand", (-0.303, -0.105, 0.030)),     # the bar in his fist; the coffin hangs from here
 ]
 _T = [
+    ("shoulder", "spine_02", (0.130, 0.142, 0.012)),
     ("upperarm", "spine_02", (0.130, 0.142, 0.012)),
     ("lowerarm", "upperarm", (0.172, 0.052, 0.046)),
     ("hand", "lowerarm", (0.208, -0.042, 0.046)),
-    ("thumb_01", "hand", (0.194, -0.075, 0.045)), ("thumb_02", "thumb_01", (0.180, -0.098, 0.042)),
-    ("index_01", "hand", (0.213, -0.105, 0.069)), ("index_02", "index_01", (0.203, -0.137, 0.078)),
-    ("middle_01", "hand", (0.227, -0.105, 0.059)), ("middle_02", "middle_01", (0.228, -0.142, 0.059)),
-    ("ring_01", "hand", (0.235, -0.105, 0.036)), ("ring_02", "ring_01", (0.233, -0.138, 0.032)),
-    ("pinky_01", "hand", (0.230, -0.105, 0.019)), ("pinky_02", "pinky_01", (0.215, -0.138, 0.013)),
+    *_fingers("t"),
 ]
 _LEG = [
+    ("hip", "pelvis", (0.085, -0.035, -0.022)),
     ("thigh", "pelvis", (0.085, -0.035, -0.022)),
     ("calf", "thigh", (0.099, -0.228, -0.024)),
     ("foot", "calf", (0.129, -0.437, -0.086)),
@@ -62,13 +87,10 @@ _LEG = [
 # the skirt: front and back sheets of three, a flap of two at either hip
 SHEETS = {"f": [(0, -.020, .088), (0, -.105, .100), (0, -.190, .104)], "b": [(0, -.020, -.100), (0, -.105, -.112), (0, -.190, -.112)],
           "l": [(.128, -.020, -.010), (.142, -.085, -.008)], "r": [(-.128, -.020, -.010), (-.142, -.085, -.008)]}
-FINGERS = ("index", "middle", "ring", "pinky")
 # where a bone without a child ends, for the skin weights
 TIPS = {
     "Head": (0.0, 0.480, 0.020), "jaw": (0.0, 0.325, 0.095),
-    "thumb_02_l": (.262, -.127, .053), "index_02_l": (.297, -.175, .036), "middle_02_l": (.326, -.193, .007), "ring_02_l": (.337, -.183, -.029), "pinky_02_l": (.326, -.156, -.050),
-    "thumb_02_r": (-.257, -.125, .061), "index_02_r": (-.289, -.175, .045), "middle_02_r": (-.321, -.193, .018), "ring_02_r": (-.335, -.188, -.017), "pinky_02_r": (-.326, -.162, -.042),
-    "thumb_02_t": (.173, -.122, .039), "index_02_t": (.196, -.172, .070), "middle_02_t": (.209, -.190, .044), "ring_02_t": (.211, -.163, .025), "pinky_02_t": (.198, -.172, .021),
+    **{f"{f}_03_{s}": tuple(p[3]) for s in "lrt" for f, p in _DIGITS[s].items()},
     "ball_l": (.172, -.488, .045), "ball_r": (-.172, -.488, .045)}
 
 
@@ -107,7 +129,8 @@ def bones():
     """(joint, head, tail) of every bone that carries skin, in sculpt units."""
     follow = {"pelvis": "spine_01", "spine_01": "spine_02", "spine_02": "spine_03", "spine_03": "neck_01", "neck_01": "Head", "clavicle": "upperarm",
               "upperarm": "lowerarm", "lowerarm": "hand", "hand": "middle_01", "thigh": "calf", "calf": "foot", "foot": "ball",
-              **{f"{f}_01": f"{f}_02" for f in ("thumb", *FINGERS)}}
+              **{f"{f}_0{k}": f"{f}_0{k + 1}" for f in ("thumb", *FINGERS) for k in (1, 2)}}
+    half = {"shoulder": ("upperarm", .36), "hip": ("thigh", .30)}
     out = []
     for i, n in enumerate(NAMES):
         if n in ("root", "coffin") or n.startswith("skirt"):
@@ -116,7 +139,13 @@ def bones():
         if n in TIPS:
             tail = np.array(TIPS[n], float)
         else:
-            k = follow[base]
+            k = follow[half[base][0] if base in half else base]
             tail = SCULPT[INDEX[k + s if k + s in INDEX else k]]
-        out.append((i, SCULPT[i], tail))
+        head = SCULPT[i]
+        for b, (limb, share) in half.items():                # they share the bone
+            if base == b:
+                tail = head + (tail - head) * share
+            elif base == limb:
+                head = head + (tail - head) * share
+        out.append((i, head, tail))
     return out

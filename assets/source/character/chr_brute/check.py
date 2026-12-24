@@ -7,19 +7,19 @@ import numpy as np
 
 import clips
 import rig
+from build_body import KINDS
 
 m = np.load(rig.OUT / "mesh.npz")
 P, I, J, W = m["P"], m["I"].reshape(-1, 3), m["J"], m["W"]
-rng = np.random.default_rng(0)
 box = np.flatnonzero(m["box"])[::7]
 I = I[~m["box"][I[:, 0]]]
-some = I[rng.permutation(len(I))[:9000]]
-use, inv = np.unique(some, return_inverse=True)
+use, inv = np.unique(I, return_inverse=True)
 T = inv.reshape(-1, 3)
 E = np.concatenate([T[:, :2], T[:, 1:]])
 l0 = np.linalg.norm(P[use][E[:, 0]] - P[use][E[:, 1]], axis=1)
 E, l0 = E[l0 > .006], l0[l0 > .006]
-solid = ~np.array([n.startswith("skirt") for n in rig.NAMES])[J[use, W[use].argmax(1)]]    # cloth may
+solid = ~np.array([n.startswith("skirt") for n in rig.NAMES])[J[use, W[use].argmax(1)]] & (m["kind"][use] != KINDS.index("cloth"))    # cloth may
+whole = solid[E].all(1)
 trunk = np.isin(J[use, W[use].argmax(1)], [rig.INDEX[n] for n in ("pelvis", "spine_01", "spine_02", "spine_03", "Head", "neck_01", "thigh_r", "calf_r")])
 COF, HAND = rig.INDEX["coffin"], rig.INDEX["hand_r"]
 ends = {}
@@ -41,10 +41,10 @@ def angle(A, B):
 
 
 GAIT = {"walk": (clips.WALK_SPEED, clips.WALK_FEET), "stride": (clips.STRIDE_SPEED, clips.STRIDE_FEET)}
-print(f"{'clip':12s} {'stretch':>13s} {'floor':>7s} {'turn deg/f':>10s}  {'jerk':24s} {'seam':>5s} {'slide':>6s} {'coffin floor':>12s} {'in him %':>8s}")
+print(f"{'clip':12s} {'stretch':>13s} {'worst':>6s} {'floor':>7s} {'turn deg/f':>10s}  {'jerk':24s} {'seam':>5s} {'slide':>6s} {'coffin floor':>12s} {'in him %':>8s}")
 for name in clips.CLIPS:
     q, t, R, X, n = clips.solved(name)
-    lo, hi, floor, low, inside = 9, 0, 9, 9, 0
+    lo, hi, torn, floor, low, inside = 9, 0, 0, 9, 9, 0
     ends[name] = (R, X)
     for f in np.unique(np.linspace(0, n - 1, 14).astype(int)):
         s = skin(use, R[f], X[f])
@@ -54,6 +54,7 @@ for name in clips.CLIPS:
         inside = max(inside, 100 * float(((np.abs(q[:, 0]) < half) & (np.abs(q[:, 2]) < .20) & (q[:, 1] < -.135) & (q[:, 1] > -1.855)).mean()))
         r = np.linalg.norm(s[E[:, 0]] - s[E[:, 1]], axis=1) / l0
         lo, hi, floor = min(lo, np.percentile(r, 1)), max(hi, np.percentile(r, 99)), min(floor, s[solid, 1].min())
+        torn = max(torn, np.percentile(r[whole], 99.9))
     if name == "death":
         # The toes and coffin can touch while his face and free arms float.
         skin_end = skin(use, R[-1], X[-1])
@@ -75,7 +76,9 @@ for name in clips.CLIPS:
             u = np.array([((f / clips.FPS) - ph * dur) % dur for f in range(n - 1)])
             on = (u > .02) & (u < st * .9)
             slide = max(slide, np.ptp(X[:-1][on][:, rig.INDEX[f"ball_{s}"], 2] + speed * u[on]))
-    print(f"{name:12s} {lo:6.3f}-{hi:6.3f} {floor:7.3f} {step.max():10.1f}  {acc.max():5.1f} {rig.NAMES[k[1]]:11s}@{k[0] / clips.FPS:.2f} {seam:5.2f} {slide:6.3f} {low:12.3f} {inside:8.1f}")
+    print(f"{name:12s} {lo:6.3f}-{hi:6.3f} {torn:6.2f} {floor:7.3f} {step.max():10.1f}  {acc.max():5.1f} {rig.NAMES[k[1]]:11s}@{k[0] / clips.FPS:.2f} {seam:5.2f} {slide:6.3f} {low:12.3f} {inside:8.1f}")
+    if hi > 2.5 or torn > 4:
+        bad.append(f"{name}: skin pulled to {hi:.1f} times its length, {torn:.1f} at the worst")
     if seam > .5 or slide > .04:
         bad.append(f"{name}: seam or sliding feet")
     if acc.max() > (18 if name not in ("slam", "recover") else 30):

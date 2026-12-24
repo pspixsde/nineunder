@@ -1,7 +1,7 @@
-"""Step 3: unwrap him and paint him (build/brute/mesh.npz and albedo / normal / orm / emissive images).
+"""Step 4: unwrap him and paint him (build/brute/mesh.npz and albedo / normal / orm / emissive images).
 
 The skin's form comes from the dense sculpt; everything else is painted by its kind (build_body.KINDS): sackcloth,
-hide, leather, rusted iron, rope, bone, old boards. The third arm is another man's: greyer.
+linen, leather, rusted iron, rope, bone, old boards. Every piece of him is another man: his skin changes at the sutures.
 
   python bake.py [size]
 """
@@ -14,15 +14,19 @@ from PIL import Image
 from scipy import ndimage
 from scipy.spatial import cKDTree
 
+import anatomy
+import build_body
+import cloth
+import hands
 import hood
 import rig
-import sculpt_file
+import shapes as S
 from build_body import KINDS
 
 OUT = rig.OUT
 SIZE = int(sys.argv[1]) if len(sys.argv) > 1 else 3072
 # how much of the picture each stuff gets, for its size: the face most, the inside of boards least
-SHARE = {"skin": 1.12, "hood": 1.25, "wood": .66, "dark": .06, "cloth": .85, "eye": 2.2, "tooth": 1.6, "flesh": 1.2, "rope": .8, "iron": .85}
+SHARE = {"skin": 1.12, "hood": 1.25, "wood": .66, "dark": .06, "cloth": .85, "eye": 2.2, "tooth": 1.6, "flesh": 1.2, "rope": .8, "iron": .85, "nail": 1.7, "thread": 1.2, "linen": .9}
 VIEWS = 128                                              # directions the sky is looked for in
 TURN = np.linalg.qr(np.array([[.71, .32, -.62], [-.25, .94, .21], [.65, .01, .75]]))[0].astype("f4")   # no grain along the axes
 
@@ -148,6 +152,35 @@ def unwrap(P, I, N, part, share):
     return V, F, UV
 
 
+def in_two(f, q, size=200000):
+    """f gives two arrays; not for too many points at once."""
+    got = [f(q[n:n + size]) for n in range(0, len(q), size)]
+    return [np.concatenate([g[k] for g in got]).astype("f4") for k in (0, 1)]
+
+
+def whose(q):
+    """Where on him another man's skin begins: [(tint, how grey, 0..1 at every point)]. The borders are anatomy.RINGS."""
+    ok = {n: [] for n in ("upperarm_l", "upperarm_r", "hand_t", "thigh_l", "thigh_r")}
+    for n in range(0, len(q), 200000):
+        a = build_body.allowed(q[n:n + 200000].astype(float))
+        for k in ok:
+            ok[k].append(a[:, rig.INDEX[k]])
+    ok = {k: np.concatenate(v) for k, v in ok.items()}
+
+    def past(limb, on):
+        s, tilt = next((s, t) for n, s, t, _, _ in anatomy.RINGS if n == limb)
+        a, b = anatomy.limb(limb)
+        f = S.frame(b - a, (0, 0, 1))
+        r = q - a
+        w = np.arctan2(r @ f[0], r @ f[1])
+        far = r @ f[2] - np.linalg.norm(b - a) * s - (np.cos(w) * tilt[0] + np.sin(w) * tilt[1] + .0022 * np.sin(3 * w + 5 * s) + .0016 * np.sin(5 * w + 1))
+        return (step(-.0012, .0012, far) * on).astype("f4")
+    left, right, graft, legs = ok["upperarm_l"], ok["upperarm_r"], ok["hand_t"].astype("f4"), (ok["thigh_l"], ok["thigh_r"])
+    return [((.80, .74, .66), .25, past("upperarm_l", left)), ((1.22, 1.22, 1.12), .60, past("lowerarm_l", left)),
+            ((.92, .84, .76), .20, past("upperarm_r", right)), ((.98, 1.05, .90), .78, graft), ((.66, .62, .70), .35, past("lowerarm_t", ok["hand_t"])),
+            ((1.18, 1.16, 1.04), .55, past("thigh_l", legs[0])), ((.78, .72, .62), .25, past("calf_r", legs[1]))]
+
+
 def main():
     b = np.load(OUT / "body.npz")
     P, I, J, W = (b[k] for k in ("P", "I", "J", "W"))
@@ -177,16 +210,14 @@ def main():
     print("vertices", len(X), "triangles", len(F), flush=True)
 
     # ---- the atlas as points on him ---------------------------------------------------------------
-    names = np.array(rig.NAMES)
-    grafted = (W * np.isin(J, np.flatnonzero(np.char.endswith(names, "_t")))).sum(1)
     ctx = moderngl.create_standalone_context()
     pr = ctx.program(
-        vertex_shader="#version 330\nin vec2 u;in vec3 p;in vec3 n;in vec4 t;in vec4 e;out vec3 P;out vec3 N;out vec4 T;out vec4 E;"
+        vertex_shader="#version 330\nin vec2 u;in vec3 p;in vec3 n;in vec4 t;in vec3 e;out vec3 P;out vec3 N;out vec4 T;out vec3 E;"
                       "void main(){P=p;N=n;T=t;E=e;gl_Position=vec4(u*2-1,0,1);}",
-        fragment_shader="#version 330\nin vec3 P;in vec3 N;in vec4 T;in vec4 E;layout(location=0) out vec4 a;layout(location=1) out vec4 b;layout(location=2) out vec4 c;layout(location=3) out vec4 d;"
-                        "void main(){a=vec4(P,1);b=vec4(N,0);c=T;d=E;}")
-    data = np.concatenate([UV, X, Nn, T, hand[:, None], kind[V][:, None], b["along"][V][:, None], box[V][:, None], grafted[V][:, None]], 1).astype("f4")
-    va = ctx.vertex_array(pr, [(ctx.buffer(data.tobytes()), "2f 3f 3f 4f 4f", "u", "p", "n", "t", "e")], ctx.buffer(F.astype("u4").tobytes()))
+        fragment_shader="#version 330\nin vec3 P;in vec3 N;in vec4 T;in vec3 E;layout(location=0) out vec4 a;layout(location=1) out vec4 b;layout(location=2) out vec4 c;layout(location=3) out vec4 d;"
+                        "void main(){a=vec4(P,1);b=vec4(N,0);c=T;d=vec4(E,1);}")
+    data = np.concatenate([UV, X, Nn, T, hand[:, None], kind[V][:, None], b["along"][V][:, None], box[V][:, None]], 1).astype("f4")
+    va = ctx.vertex_array(pr, [(ctx.buffer(data.tobytes()), "2f 3f 3f 4f 3f", "u", "p", "n", "t", "e")], ctx.buffer(F.astype("u4").tobytes()))
     tex = [ctx.texture((SIZE, SIZE), 4, dtype="f4") for _ in range(4)]
     fb = ctx.framebuffer(tex)
     fb.use()
@@ -195,7 +226,7 @@ def main():
     a, b_, c_, e_ = (np.frombuffer(t.read(), "f4").reshape(SIZE, SIZE, 4) for t in tex)
     mask = a[..., 3] > .5
     pts, nl, tl, hd = a[mask][:, :3], unit(b_[mask][:, :3]), c_[mask][:, :3], c_[mask][:, 3]
-    kd, al, bx, gr = np.round(e_[mask][:, 0]).astype("u1"), e_[mask][:, 1], e_[mask][:, 2] > .5, e_[mask][:, 3]
+    kd, al, bx = np.round(e_[mask][:, 0]).astype("u1"), e_[mask][:, 1], e_[mask][:, 2] > .5
     del a, b_, c_, e_
     for t in tex:
         t.release()
@@ -207,7 +238,7 @@ def main():
     n = len(pts)
     nh, small, large, mark = nl.copy(), np.zeros(n, "f4"), np.zeros(n, "f4"), np.ones(n, "f4")
     from scipy.sparse import coo_matrix, diags
-    HP, HI, HC = sculpt_file.load("body")
+    HP, HI, HC, seams = anatomy.load()
     HN = normals(HP, HI).astype("f4")
     e = np.concatenate([HI[:, :2], HI[:, 1:], HI[:, [2, 0]]])
     A = coo_matrix((np.ones(len(e) * 2, "f4"), (np.r_[e[:, 0], e[:, 1]], np.r_[e[:, 1], e[:, 0]])), shape=(len(HP),) * 2).tocsr()
@@ -231,6 +262,14 @@ def main():
         nh[q] = unit((HN[i] * w[..., None]).sum(1))
         small[q], large[q], mark[q] = (L[0][i] * w).sum(1) / .0005, (L[1][i] * w).sum(1) / .0018, (marks[i] * w).sum(1)
     del A, HN, L, soft, tree
+    for name, kinds in (("sack", ("hood",)), ("skirt", ("cloth",))):     # and cloth from how it fell
+        g = cloth.load(name)
+        CN = normals(g["P"], cloth.halves(g["F"])).astype("f4")
+        on = np.flatnonzero(np.any([is_[k] for k in kinds], 0))
+        d, i = cKDTree(g["P"]).query(pts[on], k=5, workers=6)
+        w = np.clip(np.einsum("tkc,tc->tk", CN[i], nl[on]) - .5, 0, 1) / (d + 8e-4) ** 2 * (d < .006)
+        ok = w.sum(1) > 1e-3
+        nh[on[ok]] = unit((CN[i[ok]] * w[ok][..., None]).sum(1))
 
     # light: on every other point, he and his coffin apart (it will not stay where it hangs now)
     grid = np.zeros(mask.shape, bool)
@@ -252,34 +291,55 @@ def main():
     rgb, rough, metal, height, glow = np.zeros((n, 3), "f4"), np.full(n, .8, "f4"), np.zeros(n, "f4"), np.zeros(n, "f4"), np.zeros((n, 3), "f4")
     C = lambda *v: np.array(v, "f4")  # noqa: E731
     mix = lambda a, b, t: a + (b - a) * t[:, None]  # noqa: E731
-    z = np.load(OUT / "seams.npz")
-    cut = cKDTree(np.concatenate([z[k] for k in z.files]))
-    sewn = cKDTree(np.concatenate([np.stack([np.interp(np.linspace(0, len(p) - 1, 300), np.arange(len(p)), p[:, k]) for k in range(3)], 1) for p in hood.seams()]))
+    cut = cKDTree(np.concatenate([p for p, _, _ in seams]))
+    sewn = cKDTree(b["thread"])
 
     q = np.flatnonzero(is_["skin"])
     p, x, y, zz = pts[q], *pts[q].T
     n0, n1, n2, n3 = noise(p, 8, 9), noise(p, 38, 1), noise(p, 140, 2), noise(p, 420, 3)
     light = np.clip(.56 + .13 * large[q] + .10 * small[q] + .45 * (mark[q] - 1) + .30 * (n1 - .5) + .14 * (n2 - .5), 0, 1)
-    deep, flesh, pale = C(.056, .022, .017), C(.168, .090, .068), C(.285, .190, .145)
+    deep, flesh, pale = C(.040, .025, .021), C(.130, .092, .074), C(.245, .200, .160)
     c = np.where(light[:, None] < .5, mix(deep, flesh, light * 2), mix(flesh, pale, light * 2 - 1))
-    c = mix(c, c * C(.66, .58, .74), step(.52, .74, n0 * .6 + noise(p, 19, 11) * .4))                                   # bruises
-    c = mix(c, c.mean(1, keepdims=True) * C(1.12, 1.02, .76), step(.55, .72, noise(p, 13, 12)) * .55)                   # and old, yellow ones
-    c = mix(c, c.mean(1, keepdims=True) * C(1.10, 1.04, .84) * 1.08, step(.3, .7, gr[q]) * .72)                         # another man's arm
+    for tint, grey, on in whose(p):                                                                                     # who he was
+        c = mix(c, mix(c, c.mean(1, keepdims=True).repeat(3, 1), np.full(len(c), grey, "f4")) * C(*tint), on)
+    c = mix(c, c * C(.60, .56, .66), step(.50, .76, n0 * .6 + noise(p, 19, 11) * .4) * .8)                                   # bruises
+    c = mix(c, c.mean(1, keepdims=True) * C(1.12, 1.02, .76), step(.55, .72, noise(p, 13, 12)) * .45)                   # and old, yellow ones
     v = veins(p, 17, 20) * step(.40, .62, noise(p, 11, 30))
-    c *= 1 - .40 * v[:, None] * C(1, .75, .55)
+    c *= 1 - .34 * v[:, None] * C(1, .72, .50)
+    which, fold, beds, raw = np.full(len(p), -1.0, "f4"), *(np.zeros(len(p), "f4") for _ in range(3))
+    for s in "lrt":
+        w, _, _ = hands.palm(s)
+        k = np.flatnonzero((np.linalg.norm(p - w, axis=1) < .17) & (np.abs(p[:, 0]) > (.15 if s == "t" else .2)))
+        a_, f_ = in_two(lambda t, s=s: hands.finger(t, s), p[k].astype(float))
+        new = a_ >= 0
+        which[k[new]], fold[k[new]] = a_[new], f_[new]
+    k = np.flatnonzero((y < .02) & (np.abs(x) > .1))
+    beds[k], raw[k] = in_two(hands.beds, p[k].astype(float))
+    skinny = (which >= 0).astype("f4")
+    c = mix(c, C(.150, .062, .050) * (.6 + .7 * n2)[:, None], skinny * step(.45, .70, noise(p, 60, 45)) * .35)           # chapped
+    c *= (1 - .55 * step(.0003, .0011, np.abs(fold)))[:, None]                                                          # dirt in the creases
     dist = cut.query(p, workers=6)[0].astype("f4")
     sore = step(.016, .003, dist + .006 * (n1 - .5))
-    c = mix(c, C(.140, .030, .024) * (.6 + .8 * n2)[:, None], sore * .66)
+    c = mix(c, C(.105, .030, .024) * (.6 + .8 * n2)[:, None], sore * .62)
     c = mix(c, C(.030, .005, .005), step(.0026, .0010, dist + .0006 * (n3 - .5)))
     slash = np.clip(1 - np.abs(noise(p * C(.35, 1.0, .35), 34, 41) - .5) / .012, 0, 1) * step(.60, .70, noise(p, 10, 42))
     c = mix(c, C(.20, .026, .020), slash * .85)
     dirt = np.maximum(step(-.36, -.48, y), step(-.05, -.17, y) * step(.17, .2, np.abs(x)) * .8) * (.55 + .6 * n1)
-    c = mix(c, C(.050, .032, .020), np.clip(dirt * .72 + .35 * step(.62, .8, noise(p, 24, 44)), 0, .85))
+    dirt = np.maximum(dirt, skinny * step(.35, .75, n1) * .55)
+    c = mix(c, C(.060, .022, .020), beds * .55)
+    c = mix(c, C(.085, .010, .010) * (.5 + n2)[:, None], raw)
+    c = mix(c, C(.046, .032, .022), np.clip(dirt * .72 + .35 * step(.62, .8, noise(p, 24, 44)), 0, .85))
     c *= (.40 + .60 * step(.0, .80, ao[q]))[:, None]
-    rgb[q], rough[q] = c, .56 + .18 * (n2 - .5) + .12 * dirt - .22 * sore
+    rgb[q], rough[q] = c, .64 + .20 * (n2 - .5) + .12 * dirt - .20 * sore - .30 * raw
     height[q] = .0009 * (n2 - .5) + .0006 * (n3 - .5) + .0011 * v - .0035 * step(.0032, .0008, dist) + .0022 * step(.012, .004, dist) * step(.001, .004, dist) - .0016 * slash
-    glow[q] = c * C(.14, .05, .035)
-    # toe and finger nails would go here; the sculpt has none
+    glow[q] = c * C(.10, .045, .035)
+
+    q = np.flatnonzero(is_["nail"])
+    p = pts[q]
+    n1, n2 = noise(p, 120, 46), noise(p * C(1, .25, 1), 700, 47)
+    c = mix(C(.075, .050, .026), C(.250, .195, .115), np.clip(.5 + .9 * (n1 - .5) + .7 * (n2 - .5), 0, 1))
+    c *= (.30 + .70 * step(.25, .85, ao[q]))[:, None]
+    rgb[q], rough[q], height[q] = c, .42 + .2 * n1, .0006 * (n2 - .5)
 
     def weave(p, nn, f):
         """Sackcloth: threads over and under. Two directions out of three, by the way it faces."""
@@ -303,36 +363,47 @@ def main():
         rough[q] = .90 - .10 * n1
         return q, p, c, n0, n1, n2, n3
 
-    # the sack over his head, and the collar cut from the same cloth
-    q, p, c, n0, n1, n2, n3 = stuff("hood", C(.075, .050, .020), C(.200, .145, .062), C(.300, .225, .105), 780, 60, .8)
-    head = step(.255, .285, p[:, 1]) * step(.10, .085, np.abs(p[:, 0]))
-    eye = np.min([np.linalg.norm((p - e) * C(1, 1, .8), axis=1) for e in hood.EYES], 0)
-    c = mix(c, C(.055, .010, .008) * (.6 + .8 * n1)[:, None], step(.027, .014, eye + .006 * (n1 - .5)) * .93)
-    up, low = hood.lips(p[:, 0])
-    v = p[:, 1] - hood.MOUTH[1]
-    lip = np.hypot(np.maximum(np.maximum(v - up, low - v), 0), np.maximum(np.abs(p[:, 0]) - hood.CORNER, 0)) + .5 * np.maximum(.07 - p[:, 2], 0)
-    c = mix(c, C(.120, .014, .011) * (.5 + .9 * n1)[:, None], step(.016, .001, lip + .007 * (n1 - .5)) * .92)
-    drip = step(.52, .60, noise(p * C(1, .10, 1), 110, 71)) * step(.24, .29, p[:, 1]) * step(.31, .295, p[:, 1]) * step(.05, .035, np.abs(p[:, 0])) * step(.05, .08, p[:, 2])
-    c = mix(c, C(.070, .010, .008), drip * .8)
-    nose = step(.013, .006, np.linalg.norm((p - C(0, .356, .125)) * C(1, .6, .6), axis=1))
-    c = mix(c, C(.035, .006, .005), nose * .9)
+    # the sack over his head
+    q, p, c, n0, n1, n2, n3 = stuff("hood", C(.036, .025, .015), C(.118, .086, .051), C(.215, .166, .104), 700, 60, 1.3)
+    head = step(-.004, .010, hood.tie(p))
+    eye = np.min([np.linalg.norm((p - e) * C(.85, 1, .6), axis=1) for e in hood.EYES], 0)
+    c = mix(c, C(.030, .017, .011) * (.6 + .8 * n1)[:, None], step(.034, .013, eye + .010 * (n1 - .5)) * .85)            # he has wept, or leaked
+    weep = step(.50, .62, noise(p * C(1, .08, 1), 130, 71)) * step(.045, .012, np.min([np.abs(p[:, 0] - e[0]) + np.maximum(p[:, 1] - e[1], 0) * 3 for e in hood.EYES], 0)) * step(.300, .375, p[:, 1]) * step(.03, .06, p[:, 2])
+    c = mix(c, C(.034, .020, .013), weep * .55)
+    mid, wide = hood.rip(p[:, 0])
+    lip = np.hypot(np.maximum(np.abs(p[:, 1] - mid) - wide, 0) * np.where(p[:, 1] < mid, .62, 1.3), np.maximum(np.abs(p[:, 0]) - hood.CORNER, 0)) + 2 * np.maximum(.07 - p[:, 2], 0)
+    wet = step(.030, .003, lip + .012 * (n1 - .5) + .006 * (n2 - .5)) * head
+    c = mix(c, C(.038, .020, .013) * (.6 + .8 * n1)[:, None], wet * .84)                                                 # what has soaked through where he breathes
+    c = mix(c, C(.075, .014, .010) * (.5 + .9 * n2)[:, None], step(.010, .001, lip + .008 * (n1 - .5)) * step(.45, .65, noise(p, 70, 74)) * .6 * head)
     d = sewn.query(p, workers=6)[0].astype("f4")
-    c = mix(c, C(.045, .020, .012), step(.0055, .0012, d + .002 * (n2 - .5)) * .85)
-    rag = step(.60, .73, noise(p, 17, 72)) * (1 - head)                                                                  # damp and soil on the collar
-    c = mix(c, c * C(.50, .50, .44), rag)
-    stain = step(.60, .72, noise(p, 22, 73)) * head
-    c = mix(c, c * C(.72, .56, .42), stain)
+    c = mix(c, C(.040, .022, .013), step(.0060, .0010, d + .002 * (n2 - .5)) * .75)
+    c = mix(c, c * C(.42, .40, .36), step(.55, .72, noise(p, 17, 72)) * (1 - head) * .9)                                 # damp and soil on his shoulders
+    c = mix(c, c * C(.50, .40, .32), step(.48, .70, noise(p, 22, 73)) * head * .85)
+    c = mix(c, c * C(.40, .36, .32), step(.024, .004, np.abs(hood.tie(p))) * .6)                                         # greasy at the rope
+    edge = step(.030, .002, np.abs(hood.hem(p)) + .02 * head) * (1 - head)
+    c = mix(c, C(.042, .030, .021), edge * (.4 + .6 * n1) * .8)
     rgb[q] = c
-    height[q] += -.0030 * step(.0030, .0006, d) + .0010 * step(.010, .004, lip)
-    rough[q] -= .30 * step(.010, .001, lip) + .2 * drip
+    height[q] += -.0018 * step(.0024, .0006, d)
+    rough[q] -= .28 * step(.012, .002, lip) * head
 
-    q, p, c, n0, n1, n2, n3 = stuff("cloth", C(.035, .028, .014), C(.100, .078, .038), C(.165, .132, .070), 640, 80, 1.0)
+    q, p, c, n0, n1, n2, n3 = stuff("linen", C(.060, .046, .032), C(.185, .150, .108), C(.320, .275, .210), 900, 64, .8)
+    c = mix(c, C(.048, .034, .023), np.clip(step(-.36, -.46, p[:, 1]) * .8 + .8 * step(.50, .72, noise(p, 26, 65)), 0, 1) * .85)
+    c = mix(c, C(.070, .018, .012), step(.60, .72, noise(p, 30, 66)) * .7)
+    rgb[q] = c
+
+    q = np.flatnonzero(is_["thread"])
+    p = pts[q]
+    lay = np.sin(al[q] * 900 + 2 * np.arctan2(nl[q][:, 0], nl[q][:, 1] + .3))
+    c = mix(C(.014, .008, .006), C(.075, .043, .026), np.clip(.45 + .35 * lay + .7 * (noise(p, 160, 67) - .5), 0, 1))
+    rgb[q], rough[q], height[q] = c * (.5 + .5 * step(0, .8, ao[q]))[:, None], .85, .0007 * lay
+
+    q, p, c, n0, n1, n2, n3 = stuff("cloth", C(.026, .019, .015), C(.082, .060, .046), C(.148, .114, .088), 640, 80, 1.0)
     hem = step(-.10, -.27, p[:, 1]) * step(-.32, -.28, p[:, 1])
     c = mix(c, c * C(.50, .46, .42), np.clip(hem * .8 + .8 * step(.58, .70, noise(p, 15, 81)), 0, 1))
     c = mix(c, C(.045, .013, .008), step(.64, .74, noise(p * C(1, .45, 1), 19, 82)) * .60)                               # blood, long dry
     rgb[q] = c
 
-    q, p, c, n0, n1, n2, n3 = stuff("leather", C(.035, .018, .009), C(.118, .060, .027), C(.200, .112, .055), 300, 90, .06)
+    q, p, c, n0, n1, n2, n3 = stuff("leather", C(.026, .015, .009), C(.084, .048, .026), C(.150, .092, .052), 300, 90, .06)
     crack = np.clip(1 - np.abs(noise(p, 75, 91) + .5 * noise(p, 160, 92) - .75) / .05, 0, 1)
     c *= (1 - .45 * crack)[:, None]
     gore = np.maximum(step(.54, .66, noise(p * C(1, .30, 1), 21, 93)), step(.075, .02, np.abs(p[:, 0] + .01)) * step(.02, .06, p[:, 1]) * step(.42, .62, noise(p * C(1, .18, 1), 40, 94))) * (p[:, 2] > 0)
@@ -360,20 +431,21 @@ def main():
     c = mix(C(.060, .036, .016), C(.250, .165, .080), np.clip(.42 + .36 * lay + .5 * (n1 - .5) + .5 * (n3 - .5), 0, 1))
     rgb[q], rough[q], height[q] = c * (.45 + .55 * step(0, .8, ao[q]))[:, None], .92, .0019 * lay + .0006 * (n3 - .5)
 
-    for name, seed, dark, lit in (("bone", 120, C(.120, .070, .028), C(.480, .385, .235)), ("tooth", 124, C(.150, .070, .030), C(.520, .400, .230)), ("horn", 128, C(.050, .032, .020), C(.250, .175, .105))):
+    for name, seed, dark, lit in (("bone", 120, C(.085, .052, .024), C(.370, .295, .185)), ("tooth", 124, C(.026, .016, .009), C(.135, .098, .054)), ("horn", 128, C(.050, .032, .020), C(.250, .175, .105))):
         q = np.flatnonzero(is_[name])
         p = pts[q]
         n1, n2, n3 = noise(p, 55, seed), noise(p, 190, seed + 1), noise(p * C(1, .3, 1), 420, seed + 2)
         c = mix(dark, lit, np.clip(.62 + .55 * (n1 - .5) + .5 * (n2 - .5) + .3 * (n3 - .5) - .7 * step(.6, .15, ao[q]), 0, 1))
         if name == "tooth":
-            root = step(.006, .018, np.abs(p[:, 1] - hood.MOUTH[1] + .003))
-            c = mix(c, C(.120, .020, .014), root * .75)
+            c = mix(c, C(.030, .016, .010), step(.003, .010, np.abs(p[:, 1] - hood.MOUTH[1])) * .85)
         rgb[q], rough[q], height[q] = c, .50 + .2 * (n2 - .5), .0008 * (n2 - .5) + .0005 * (n3 - .5)
 
     q = np.flatnonzero(is_["wood"])
     p = pts[q]
     local = (p - rig.SCULPT[rig.INDEX["coffin"]].astype("f4")) * rig.SCALE
-    ring = np.floor(p @ C(37, 0, 41))
+    ny = np.abs(nl[q][:, 1])                                 # the end boards lie across: their grain does too
+    across = bx[q] & (ny > .5) & ((np.abs(local[:, 1] + .135) < .035) | (np.abs(local[:, 1] + 1.855) < .035))
+    p = np.where(across[:, None], p[:, [1, 0, 2]] + C(.31, .17, 0), p)
     n0, n1, n2 = noise(p, 7, 130), noise(p, 40, 131), noise(p, 420, 133)
     grain = noise(np.stack([p[:, 0] * 150, p[:, 1] * 5.5, p[:, 2] * 150], 1), 1.0, 132)
     fine = noise(np.stack([p[:, 0] * 520, p[:, 1] * 14, p[:, 2] * 520], 1), 1.0, 134)
@@ -386,7 +458,6 @@ def main():
     c = mix(c, C(.040, .012, .008), step(.66, .78, noise(p * C(1, .35, 1), 16, 136)) * .55)
     rgb[q], rough[q] = c * (.35 + .65 * step(0, .75, ao[q]))[:, None], .86 - .10 * n1
     height[q] = .0016 * (grain - .5) + .0012 * (fine - .5) - .0030 * split
-    del ring
 
     q = np.flatnonzero(is_["dark"])
     rgb[q], rough[q] = C(.006, .004, .004), 1.0
@@ -396,18 +467,18 @@ def main():
     rgb[q], rough[q], height[q] = c * (.75 + .35 * n2 + .10 * bar)[:, None], .8, .0006 * bar
     q = np.flatnonzero(is_["flesh"])
     n1, n2 = noise(pts[q], 60, 150), noise(pts[q], 200, 151)
-    c = C(.120, .012, .012) * (.35 + 1.1 * n1)[:, None] * (.30 + .70 * step(.0, .5, ao[q]))[:, None]
-    rgb[q], rough[q], height[q] = c, .26, .0018 * (n2 - .5)
+    c = C(.034, .013, .011) * (.35 + 1.1 * n1)[:, None] * (.15 + .85 * step(.05, .7, ao[q]))[:, None]
+    rgb[q], rough[q], metal[q], height[q] = c * .5, 1.0, 0, .0018 * (n2 - .5)       # matt: the game's highlights take no notice of the hole it lies in
 
     # eyes: a pale point in a red dark
     q = np.flatnonzero(is_["eye"])
     p = pts[q]
     e = p - hood.EYES[(p[:, 0] < 0).astype(int)].astype("f4")
     r = np.linalg.norm(e[:, :2] - C(0, -.0008), axis=1) / hood.EYE_R + 2 * (e[:, 2] < 0)
-    red = C(.150, .018, .014) * (.5 + .9 * noise(p, 260, 160))[:, None] * (1 - .5 * veins(p, 150, 161))[:, None]
-    core = step(.44, .26, r)
-    rgb[q], rough[q] = mix(red, C(.70, .60, .48), core), .12
-    glow[q] = C(1.0, .70, .46) * (.62 * core + .05 * step(.95, .4, r))[:, None]
+    red = C(.040, .012, .009) * (.5 + .9 * noise(p, 260, 160))[:, None] * (1 - .5 * veins(p, 150, 161))[:, None]
+    core = step(.40, .16, r)
+    rgb[q], rough[q] = mix(red, C(.42, .27, .14), core), .34
+    glow[q] = C(1.0, .62, .36) * (.42 * core + .025 * step(.95, .4, r))[:, None]
 
     rgb = np.clip(rgb, .003, .75)
 

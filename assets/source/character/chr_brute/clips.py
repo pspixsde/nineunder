@@ -4,12 +4,17 @@ He is dead weight with a will: the hips start everything, the trunk rolls after 
 not his come last (LAG). The coffin never leaves his right fist; its far end ploughs along behind him unless he
 swings it. The three clips of the slam run on from pose to pose: SWUNG ends the wind-up, STRUCK ends the blow.
 """
+import hashlib
+from pathlib import Path
+
 import numpy as np
 from scipy.interpolate import CubicSpline, PchipInterpolator
 
 import rig
+from build_body import KINDS
 from solver import BASE, solve
 
+HERE = Path(__file__).resolve().parent
 FPS = 60
 LAG = {"sp": .03, "sy": .035, "sr": .035, "cu": .04, "cf": .04, "hp": .06, "hy": .06, "hr": .07, "jw": .08, "fc": .10, "fs": .10, "tc": .10, "wf": .09, "wd": .09, "wt": .08}
 THIRD = 2.4                      # everything on the third arm comes this much later still
@@ -257,7 +262,7 @@ def slam_windup():
                    **right(hx=-.02, hh=.05, hz=-.40, cf=-16, cu=0, ex=.3, ey=0, ez=.5, fz=-.20, fh=0, fp=0), **left(hx=.06, hh=.16, hz=.20, cf=8, fz=.16, fh=0, fp=0), **third(hx=.04, hh=.10, hz=.12))),
         (.34, dict(py=-.110, pz=.02, ppitch=6, sp=6, sy=-20, hp=0, jw=6, cd=.8, cp=92, **right(hh=.24, hz=-.48, hx=-.02, cu=6))),
         (.54, dict(px=-.05, py=.010, pz=-.06, pyaw=-15, ppitch=-6, sp=-18, sy=-22, sr=2, hp=-4, hy=26, hr=-6, jw=18, cd=0, cp=134, cs=1, over=0,
-                   **right(hx=-.10, hh=1.02, hz=-.62, cu=20, cf=-14, ez=.8, fz=-.26), **left(hx=.10, hh=.56, hz=.30, cu=10, fz=.13, fh=.0), **third(hx=.14, hh=.24, hz=.06))),
+                   **right(hx=-.10, hh=1.02, hz=-.62, cu=20, cf=-14, ez=.8, fz=-.26), **left(hx=.10, hh=.56, hz=.30, cu=10, fz=.13, fh=.02), **third(hx=.14, hh=.24, hz=.06))),
         (.70, dict(py=.045, pz=-.115, ppitch=-13, sp=-32, sy=-18, hp=-6, cd=0, cp=160, cs=-1, over=1, **right(hx=-.08, hh=1.46, hz=-.14, cu=24), **left(hh=.80, fz=.10, fh=.12, fp=18))),
         (.86, dict({k: v for k, v in SWUNG.items() if k not in ("jw", "sp", "cp")}, sp=-39, cp=171, jw=20)),
         (d, SWUNG)], lag=.4, home=False)
@@ -352,35 +357,34 @@ def death():
     settle = np.clip((np.arange(n) / FPS - 1.32) / .28, 0, 1)
     settle = settle * settle * (3 - 2 * settle)
     for channel, change in {"ppitch": 7, "sp": -6, "hp": -8, "hh_l": -.11,
-                            "py": -.035, "hh_t": -.145, "hh_r": -.04, "ey_l": -.65, "ey_t": -.65,
-                            "wd_l": -86, "fc_l": -12, "fh_r": .035}.items():
+                            "hh_t": -.145, "hh_r": -.04, "ey_l": -.65, "ey_t": -.65,
+                            "wd_l": -50, "fc_l": -12, "fh_r": .035}.items():
         ch[channel] = ch.get(channel, BASE[channel]) + change * settle
     # As his weight settles, the ankles unroll and the shins drop.
     relax = np.clip((np.arange(n) / FPS - 1.52) / .40, 0., 1.)
     relax = relax * relax * (3 - 2 * relax)
-    ch["py"] -= .052 * relax
+    ch["py"] -= .022 * relax
     ch["sp"] -= 3 * relax
-    ch["hh_l"] += .02 * relax
+    ch["hh_l"] -= .010 * relax
     ch["hh_r"] += .045 * relax
     ch["hh_t"] -= .008 * relax
     for side in "lr":
         ch[f"kx_{side}"] += 1.6 * relax
         ch[f"fp_{side}"] += 42 * relax
         ch[f"fy_{side}"] += 26 * relax
-        ch[f"fh_{side}"] -= .18 * relax ** 1.5
+        ch[f"fh_{side}"] -= .20 * relax ** 1.5
     return ch, n
 
 
 def floor(ch, n, sink=.02):
     """Lifts the hips where trunk or head would go through the ground, and hands and feet where those would."""
     b = np.load(rig.OUT / "mesh.npz")
-    pick = np.flatnonzero(~b["box"])
-    pick = pick[np.random.default_rng(0).permutation(len(pick))[:3500]]
+    pick = np.flatnonzero(~b["box"] & (b["kind"] != KINDS.index("cloth")))            # cloth gives, it does not hold him up
     P, J, W = b["P"][pick], b["J"][pick], b["W"][pick]
     main = J[np.arange(len(P)), W.argmax(1)]
     of = lambda *names: np.isin(main, [i for i, m in enumerate(rig.NAMES) if m.startswith(names)])  # noqa: E731
     ends = lambda s, *names: np.isin(main, [i for i, m in enumerate(rig.NAMES) if m.endswith("_" + s) and m.startswith(names)])  # noqa: E731
-    parts = {"py": of("pelvis", "spine", "neck", "Head", "clavicle", "upperarm", "thigh")}
+    parts = {"py": of("pelvis", "spine", "neck", "Head", "clavicle", "shoulder", "upperarm", "hip", "thigh")}
     for s in "lrt":
         parts[f"hh_{s}"] = ends(s, "lowerarm", "hand", "thumb", *rig.FINGERS)
     for s in "lr":
@@ -403,7 +407,22 @@ SLAM = ("slam_windup", "slam", "recover")
 
 
 def solved(name):
-    """solver.solve() of a clip. The slam is solved in one go and cut up after, or his skirt would jump at the joins."""
+    """solver.solve() of a clip, and how many frames; kept in build/brute/clips/ until the motion or, for the fall, his body changes."""
+    files = [rig.OUT / "mesh.npz"] * (name == "death") + [HERE / f"{m}.py" for m in ("clips", "solver", "rig")]
+    key = hashlib.md5(b"".join(f.read_bytes() for f in files)).hexdigest()[:16]
+    kept = rig.OUT / "clips" / f"{name}_{key}.npz"
+    if not kept.exists():
+        made = solve_clip(name)
+        kept.parent.mkdir(exist_ok=True)
+        for old in kept.parent.glob(f"{name}_{'[0-9a-f]' * 16}.npz"):
+            old.unlink()
+        np.savez(kept, *made)
+    with np.load(kept) as z:
+        return (*(z[f"arr_{k}"] for k in range(4)), int(z["arr_4"]))
+
+
+def solve_clip(name):
+    """The slam is solved in one go and cut up after, or his skirt would jump at the joins."""
     if name not in SLAM:
         ch, n = CLIPS[name]()
         return (*solve(ch, n), n)
@@ -412,3 +431,9 @@ def solved(name):
     at = np.cumsum([0] + [n - 1 for _, n in made])
     k = SLAM.index(name)
     return (*(a[at[k]:at[k + 1] + 1] for a in solve(whole, at[-1] + 1)), made[k][1])
+
+
+if __name__ == "__main__":                      # python clips.py: all of them at once, for check.py and export.py to find
+    from concurrent.futures import ProcessPoolExecutor
+    with ProcessPoolExecutor(6) as pool:
+        list(pool.map(solved, CLIPS))

@@ -86,7 +86,9 @@ class View:
         self.pr["ground"] = 1
         self.gd.render()
         self.pr["ground"] = 0
+        c.enable(moderngl.CULL_FACE)                         # as the game does: nothing has a back that is not modelled
         self.va.render()
+        c.disable(moderngl.CULL_FACE)
         c.copy_framebuffer(self.out, self.fb)
         im = Image.frombytes("RGB", (self.w, self.h), self.out.read(components=3)).transpose(1)
         if text:

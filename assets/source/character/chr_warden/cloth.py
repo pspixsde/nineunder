@@ -6,7 +6,7 @@ from scipy.sparse.csgraph import connected_components
 
 import mesh as m
 import rig
-from gear import CLOTH, MAIL
+from gear import CLOTH, IRON, MAIL
 
 _PX = .000967 * 1.0
 # the hem, left to right as he is seen from the front, in the pixels of the sheet's front view; v from y = 400
@@ -127,7 +127,7 @@ def tabard(sheet):
 
 
 # ---- mail ----------------------------------------------------------------------------------------
-MAIL_TILE = .105                # metres one repeat of the ring texture covers
+MAIL_TILE = .315                # metres one repeat of the ring texture covers
 
 
 def around(a, y):
@@ -138,21 +138,29 @@ def around(a, y):
     return np.stack([np.sin(a) * r, y, np.cos(a) * r - .005], -1)
 
 
+# where links have let go: (a, b, width) in half turns from the front and shares of the length
+_RIPS = [((.335, .52), (.350, .74), .020), ((-.395, .60), (-.375, .84), .022), ((-.62, .40), (-.60, .58), .015), ((.70, .55), (.715, .80), .022), ((.215, .30), (.222, .40), .010),
+         ((-.21, .66), (-.205, .82), .013)]
+
+
 def skirt():
     """The mail that hangs from his belt, down to the thighs, its hem gone in points."""
-    a = np.linspace(-np.pi, np.pi, 81)
-    v = np.linspace(0, 1, 11)
+    a = np.linspace(-np.pi, np.pi, 145)
+    v = np.linspace(0, 1, 23)
     uv, I = _lattice(a, v)
     ang, t = uv[:, 0], uv[:, 1]
-    hem = np.interp(ang, np.linspace(-np.pi, np.pi, 34), 1.0 - .22 * (np.arange(34) % 2) - np.random.default_rng(5).uniform(0, .16, 34) * 1.0)
-    P2, I = _cut(np.c_[uv, 0 * ang], I, hem - t)
+    hem = np.interp(ang, np.linspace(-np.pi, np.pi, 34), 1.0 - .20 * (np.arange(34) % 2) - np.random.default_rng(5).uniform(0, .24, 34)) + .022 * np.sin(ang * 61) + .016 * np.sin(ang * 97 + 1)
+    d = np.minimum(hem - t, _slits(np.c_[ang / np.pi, t], _RIPS, 1.30, .60) / .60)
+    P2, I = _cut(np.c_[uv, 0 * ang], I, d)
     ang, t = P2[:, 0], P2[:, 1]
     y = 1.51 - .60 * t
 
     def shape(ang, y):
         X = around(ang, y)
         k = np.clip((1.51 - y) / .6, 0, 1)
-        X += np.stack([np.sin(ang), 0 * ang, np.cos(ang)], -1) * (.012 * np.sin(ang * 13) * k)[..., None]
+        # it hangs in heavy, uneven folds
+        hang = .014 * np.sin(ang * 13 + 1.6 * np.sin(ang * 3)) * k + .007 * np.sin(ang * 23 + y * 11) * k + .005 * np.sin(y * 47 + 2.4 * np.sin(ang * 5)) * k
+        X += np.stack([np.sin(ang), 0 * ang, np.cos(ang)], -1) * hang[..., None]
         return X
     X = shape(ang, y)
     n = m.unit(np.cross(shape(ang + 1e-3, y) - X, shape(ang, y + 1e-3) - X))
@@ -166,5 +174,31 @@ def skirt():
     J = np.tile([rig.INDEX["pelvis"], rig.INDEX["thigh_l"], rig.INDEX["thigh_r"], rig.INDEX["pelvis"]], (len(X), 1))
     W = np.stack([1 - .86 * k, .86 * k * left, .86 * k * (1 - left), 0 * k], 1)
     Y, K = m.shell(X, I, X - n * .008)
-    UV = np.stack([ang * .40 / MAIL_TILE, (1.51 - y) / MAIL_TILE], 1)
+    UV = np.stack([ang * .40 / MAIL_TILE + .012 * np.sin(y * 19 + ang * 3), (1.51 - y) / MAIL_TILE + .016 * np.sin(ang * 9 + 1.3 * np.sin(ang * 4))], 1)
     return Y, K, MAIL, np.concatenate([J, J]), np.concatenate([W, W]), np.concatenate([UV, UV])
+
+
+def loose_rings():
+    """Rings that hang by a neighbour from the torn hem: [(points, triangles, material, joints, weights, None)]."""
+    P, I, _, J, W, _ = skirt()
+    half = len(P) // 2
+    P, J, W = P[:half], J[:half], W[:half]
+    ang = np.arctan2(P[:, 0], P[:, 2])
+    rng = np.random.default_rng(12)
+    out = []
+    for a in np.sort(rng.uniform(-np.pi, np.pi, 46)):
+        near = np.flatnonzero(np.abs(np.angle(np.exp(1j * (ang - a)))) < .022)
+        if not len(near):
+            continue
+        k = near[P[near, 1].argmin()]                                   # the lowest point of the hem there
+        at, n = P[k].copy(), m.unit(P[k] * [1, 0, 1])
+        for link in range(rng.integers(1, 4)):
+            t = np.linspace(0, 2 * np.pi, 9)[:-1]
+            r = .0085 * rng.uniform(.9, 1.15)
+            y = m.unit(np.array([0, 1.0, 0]) + n * rng.normal(0, .25))
+            x = m.unit(np.cross(y, n) + n * (rng.normal(0, .5) + 1.2 * (link % 2)))
+            ring = at - y * r * .8 + r * (np.cos(t)[:, None] * y + np.sin(t)[:, None] * x)
+            p, i = m.tube(ring, .0020, 4, closed=True, up=np.cross(x, y))
+            out.append((p, i, IRON, np.tile(J[k], (len(p), 1)), np.tile(W[k], (len(p), 1)), None))
+            at = at - y * r * 1.65
+    return out

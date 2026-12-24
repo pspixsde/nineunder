@@ -14,7 +14,7 @@ from gear import CLOTH, IRON, KEY_RING_R, LEATHER, MAIL, RIVET, STEEL, chain, ke
 from plates import Plate, band, buckle
 
 R = np.radians
-MAIL_TILE = .105                # metres one repeat of the ring texture covers
+MAIL_TILE = .315                # metres one repeat of the ring texture covers
 
 
 def mirror(piece):
@@ -111,15 +111,15 @@ def torso():
     outline = outline[~((outline[:, 1] == 1.528) & (np.arange(len(outline)) > 0))]
     holes = [gash(.115, 1.735, .150, .020, 57, rng), gash(.165, 1.700, .085, .015, 40, rng), gash(-.120, 1.765, .070, .013, -50, rng), gash(-.215, 1.79, .04, .016, 20, rng)]
     lower = lambda uv, d: .010 * np.exp(-np.maximum(uv[:, 1] - 1.53, 0) / .018) * (uv[:, 1] < 1.62)  # noqa: E731
-    add(f.cut(outline, holes, h=.030, nicks=5, seed=1, lip=(.013, .005), flare=lower, dent=.0026, lines=[[(0, 1.54), (0, 2.12)]]), STEEL, "chest")
+    add(f.cut(outline, holes, h=.030, rim=1, nicks=5, seed=1, lip=(.013, .005), flare=lower, dent=.0026, lines=[[(0, 1.54), (0, 2.12)]]), STEEL, "chest")
     add(f.rivets(deg([(s * a, y) for s in (-1, 1) for a, y in ((11, 1.945), (88, 1.66), (88, 1.90), (66, 2.05), (62, 2.20))]), .013), RIVET, "chest")
     b = on_trunk(.0, np.pi)
     outline = both(deg([(0, 1.690), (89, 1.690), (90, 1.90), (84, 1.985), (66, 2.030), (53, 2.110), (45, 2.240), (42, 2.360), (39, 2.47), (0, 2.50)]))
-    add(b.cut(outline, [gash(.17, 2.02, .06, .012, -35, rng)], h=.032, nicks=4, seed=2, lip=(.013, .005), dent=.0026), STEEL, "chest")
+    add(b.cut(outline, [gash(.17, 2.02, .06, .012, -35, rng)], h=.032, rim=1, nicks=4, seed=2, lip=(.013, .005), dent=.0026), STEEL, "chest")
     # the band across the small of his back, its two lips turned out
     w = on_trunk(.013, np.pi)
     turned = lambda uv, d: .016 * np.exp(-np.minimum(uv[:, 1] - 1.632, 1.795 - uv[:, 1]) / .014)  # noqa: E731
-    add(w.cut(both(deg([(0, 1.632), (93, 1.640), (94, 1.790), (0, 1.795)])), h=.028, nicks=6, seed=3, flare=turned), STEEL, "spine")
+    add(w.cut(both(deg([(0, 1.632), (93, 1.640), (94, 1.790), (0, 1.795)])), h=.028, rim=1, nicks=6, seed=3, flare=turned), STEEL, "spine")
     add(w.rivets(deg([(a, 1.665) for a in (-80, -52, -26, 0, 26, 52, 80)]), .010), RIVET, "spine")
     # the leather under the lip of the breastplate, and the belt
     for lo, hi, off, j in ((1.505, 1.560, -.010, "spine"), (1.425, 1.490, .012, "pelvis")):
@@ -150,7 +150,7 @@ def torso():
     f_ = np.cross(P[I[:, 1]] - P[I[:, 0]], P[I[:, 2]] - P[I[:, 0]])
     I = I if (f_ * (P[I].mean(1) - [0, 1.9, _CZ])).sum() > 0 else I[:, ::-1]
     J, W = blend(("pelvis", "spine", "chest"), (step(1.62, 1.48, Y), step(1.48, 1.62, Y) * step(1.86, 1.72, Y), step(1.72, 1.86, Y)))
-    out.append((P, I, MAIL, J, W, np.stack([A * .42 / MAIL_TILE, -Y / MAIL_TILE], 1)))
+    out.append((P, I, MAIL, J, W, np.stack([A * .42 / MAIL_TILE, -Y / MAIL_TILE + .02 * np.sin(A * 7)], 1)))
     return out
 
 
@@ -179,20 +179,27 @@ def gorget():
                 L = .15 if half == 0 else .19
                 g = Plate(lambda uv, L=L: _collar(uv[:, 0] / w + half, 1 + uv[:, 1] / L), (0, 2.2, 0))
                 p = g.cut([(-R(91) * w, 0), (R(91) * w, 0), (R(91) * w, L), (0, L), (-R(91) * w, L)],
-                          h=.026, nicks=7, seed=sd, lip=(.012, .005))
+                          h=.026, nicks=7, seed=sd, lip=(.012, .005), rim=1)
                 out.append((*p, STEEL, "chest", None, None))
                 out.append((*g.rivets([(R(a) * w, L - .024) for a in (-78, -52, -26, 0, 26, 52, 78)], .0125), RIVET, "chest", None, None))
             else:
                 off, sink, L = (.0, .0, .09) if kind == "inner" else (.019, .046, .055)
                 g = Plate(lambda uv, off=off, sink=sink, L=L: _collar(uv[:, 0] / w + half, uv[:, 1] / L, off, sink), (0, 2.5, .05))
-                out.append((*g.cut([(-R(91) * w, 0), (R(91) * w, 0), (R(91) * w, L * 1.05), (-R(91) * w, L * 1.05)], h=.028, nicks=3, seed=sd + 9, lip=(.010, .005), rim=.2), STEEL, "chest", None, None))
-    # the mail about his neck
-    a, y = np.linspace(-np.pi, np.pi, 33), np.linspace(2.34, 2.64, 9)
-    A, Y = [q.ravel() for q in np.meshgrid(a, y)]
-    r = np.interp(Y, [2.34, 2.46, 2.56, 2.64], [.20, .165, .140, .125])
-    P = np.stack([np.sin(A) * r, Y, .045 + np.cos(A) * r * 1.05], 1)
-    J, W = blend(("chest", "neck", "head"), (step(2.50, 2.40, Y), step(2.40, 2.50, Y) * step(2.63, 2.55, Y), step(2.55, 2.63, Y)))
-    out.append((P, m.grid(33, 9, closed_u=False)[:, ::-1], MAIL, J, W, np.stack([A * .16 / MAIL_TILE, -Y / MAIL_TILE], 1)))
+                out.append((*g.cut([(-R(91) * w, 0), (R(91) * w, 0), (R(91) * w, L * 1.05), (-R(91) * w, L * 1.05)], h=.028, nicks=3, seed=sd + 9, lip=(.010, .005), rim=1), STEEL, "chest", None, None))
+    # the mail about his neck: a mantle that lies over the top of the shirt, under the steel, and fills the collar
+    a, v = np.linspace(-np.pi, np.pi, 49), np.r_[np.linspace(0, 1, 15), 1.12, 1.26, 1.36]
+    A, V = [q.ravel() for q in np.meshgrid(a, v)]
+    c, sn = np.cos(A), np.sin(A)
+    front = np.maximum(c, 0)
+    knots = [0, .22, .42, .60, .80, 1.0, 1.12, 1.26, 1.36]            # and closes inside the helmet
+    r = np.interp(V, knots, [.318, .262, .205, .168, .142, .125, .118, .080, .004])
+    tall = np.interp(V, knots, [2.400, 2.452, 2.482, 2.512, 2.570, 2.640, 2.720, 2.790, 2.815]) - front * np.interp(V, knots, [.150, .125, .085, .040, .010, 0, 0, 0, 0])
+    slack = np.sin(np.pi * np.clip(V / .85, 0, 1))                                      # it sags in folds where it is loose
+    fold = slack * (.010 * np.sin(A * 7 + 2.2 * np.sin(A * 2)) + .006 * np.sin(A * 13 + V * 9))
+    deep = np.interp(V, knots, [.020, .030, .042, .045, .045, .045, .050, .055, .055])
+    P = np.stack([sn * (r + fold), tall + .6 * fold, deep + c * (r + fold) * 1.05], 1)
+    J, W = blend(("chest", "neck", "head"), (step(.66, .36, V), step(.36, .66, V) * step(.97, .78, V), step(.78, .97, V)))
+    out.append((P, m.grid(49, len(v), closed_u=False)[:, ::-1], MAIL, J, W, np.stack([A * .19 / MAIL_TILE, -(2.4 + V * .34) / MAIL_TILE], 1)))
     return out
 
 
@@ -347,7 +354,7 @@ def shoulder(seed):
     holes = [_dome_uv([(.64, y, z)])[0] + np.stack([np.cos(q), np.sin(q)], 1) * .017 for z, y in ((-.005, 2.452), (-.212, 2.458))]
     lip = _dome_uv([(.72, 2.36, -.10)])[0]
     turned = lambda uv, d: .030 * np.exp(-d / .024) * step(-.02, -.10, uv[:, 1] - .10) * (np.abs(uv[:, 0]) < .30)  # noqa: E731
-    add(G.cut(np.concatenate([rim, low]), holes, t=.008, h=.027, lip=(.012, .0045), nicks=9, seed=seed, dent=.0026, flare=turned), STEEL, "pauldron_l")
+    add(G.cut(np.concatenate([rim, low]), holes, t=.008, h=.027, lip=(.012, .0045), nicks=9, seed=seed, dent=.0026, flare=turned, rim=1), STEEL, "pauldron_l")
     for z, y, L, r in ((.082, 2.523, .115, .031), (-.105, 2.590, .150, .034), (-.300, 2.523, .115, .031)):
         add(G.spike(_dome_uv([(.60, y, z)])[0], L * rng.uniform(.94, 1.06), r, (.15, .35, 0)), IRON, "pauldron_l")
     add(G.rivets(_dome_uv([(.66, 2.385, .055), (.55, 2.295, .150), (.66, 2.385, -.255), (.55, 2.31, -.340), (.70, 2.402, -.10)]), .012), RIVET, "pauldron_l")
@@ -364,7 +371,7 @@ def shoulder(seed):
     S = Plate(stand, (1.2, 2.45, -.09))                                    # its smooth face looks at his neck
     S.sign = 0
     top = [(p, .112 - .050 * (abs(p) / 112) ** 3.0) for p in np.linspace(-108, 102, 20)]
-    piece = S.cut([(R(p) * .33, v) for p, v in top] + [(R(102) * .33, .0), (0, -.008), (-R(108) * .33, .0)], t=.013, h=.027, lip=(.012, .004), nicks=10, seed=seed + 1, rim=.3)
+    piece = S.cut([(R(p) * .33, v) for p, v in top] + [(R(102) * .33, .0), (0, -.008), (-R(108) * .33, .0)], t=.013, h=.027, lip=(.012, .004), nicks=10, seed=seed + 1, rim=1)
     add(piece, STEEL, "pauldron_l")
     # two lames under it
     arm = Limb(rig.rest("upperarm_l"), rig.rest("forearm_l"))
@@ -372,7 +379,7 @@ def shoulder(seed):
         A = Plate(lambda uv, t0=t0, t1=t1, r0=r0, r1=r1: arm.at(uv[:, 0] / .2, uv[:, 1], np.interp(uv[:, 1], [t0, t1], [r0, r1])), arm.A + arm.d * .2)
         turned = lambda uv, d, t1=t1: .012 * np.exp(-(t1 - uv[:, 1]) / .012) * (d < .05)  # noqa: E731
         ends = [(-104, t1 - .052), (-92, t1 - .020), (-50, t1 - .012), (0, t1), (50, t1 - .012), (88, t1 - .026), (100, t1 - .060)]
-        add(A.cut([(R(a) * .2, t) for a, t in ends] + [(R(96) * .2, t0), (-R(100) * .2, t0)], t=.007, h=.028, lip=(.011, .004), nicks=6, seed=seed + sd, flare=turned), STEEL, j)
+        add(A.cut([(R(a) * .2, t) for a, t in ends] + [(R(96) * .2, t0), (-R(100) * .2, t0)], t=.007, h=.028, lip=(.011, .004), nicks=6, seed=seed + sd, flare=turned, rim=1), STEEL, j)
         add(A.rivets([(R(a) * .2, t1 - .042) for a in (-84, 78)], .0115), STEEL, j)
     # the roundel over the front of the armpit
     n = m.unit([.50, -.05, .86])
@@ -391,14 +398,15 @@ def arm(seed):
     S, E, H = rig.rest("upperarm_l"), rig.rest("forearm_l"), rig.rest("hand_l")
     U, F = Limb(S, E), Limb(E, H)
     # the mail sleeve, bunched over the elbow
-    path = m.polyline([S + (S - E) * .22, S, S + (E - S) * .55, E + [.012, -.004, -.012], E + (H - E) * .45, E + (H - E) * .8], .021)
+    path = m.polyline([[.170, 2.360, -.075], [.300, 2.395, -.095], S + [-.045, .030, .005], S + (E - S) * .10, S + (E - S) * .55, E + [.012, -.004, -.012], E + (H - E) * .45, E + (H - E) * .8], .021)
     t = np.r_[0, np.cumsum(np.linalg.norm(np.diff(path, axis=0), axis=1))]
     k0 = np.argmin(np.linalg.norm(path - E, axis=1))
-    g = t - t[k0]
+    g = t - t[k0]                                                       # metres down the arm, from the elbow
+    top = g[0]
     n = 34
     a = np.arange(n + 1) / n * 2 * np.pi
     T = m.unit(np.gradient(path, axis=0))
-    r = np.interp(g, [-.50, -.33, -.20, -.10, 0, .10, .20, .40], [.165, .172, .152, .146, .142, .134, .118, .104])
+    r = np.interp(g, [top, top + .10, top + .22, -.33, -.20, -.10, 0, .10, .20, .40], [.105, .135, .158, .170, .152, .146, .142, .134, .118, .104])
     rows = []
     for k in range(len(path)):
         o = m.unit(U.o * 1.0 - (U.o @ T[k]) * T[k])
@@ -412,9 +420,10 @@ def arm(seed):
     I = I if (fn * (P[I].mean(1) - c[I].mean(1))).sum() > 0 else I[:, ::-1]
     G = np.repeat(g, n + 1)
     low = step(-.085, .085, G)
-    cl = step(-.36, -.50, G)
-    J, W = blend(("clavicle_l", "upperarm_l", "forearm_l"), (cl, (1 - cl) * (1 - low), low))
-    out.append((P, I, MAIL, J, W, np.stack([np.tile(a, len(path)) * .145 / MAIL_TILE, G / MAIL_TILE], 1)))
+    cl = step(-.36, -.52, G)
+    ch = step(top + .20, top + .06, G)
+    J, W = blend(("chest", "clavicle_l", "upperarm_l", "forearm_l"), (ch, cl * (1 - ch), (1 - cl) * (1 - low), low))
+    out.append((P, I, MAIL, J, W, np.stack([np.tile(a, len(path)) * .150 / MAIL_TILE + .010 * np.sin(G * 31), G / MAIL_TILE + .014 * np.sin(np.tile(a, len(path)) * 3 + G * 9)], 1)))
     # a strap over the sleeve
     ring = lambda a, v: (U.at(a, v, .158), U.dir(a))  # noqa: E731
     add(band(ring, .330, .366, .007, 34), LEATHER, "upperarm_l")
@@ -431,7 +440,7 @@ def arm(seed):
     C = Plate(cop, E)
     half = [(-128, .030), (-95, .044), (-62, .080), (-30, .108), (0, .118), (30, .110), (66, .084), (92, .092), (112, .070), (134, .034)]
     turned = lambda uv, d: .010 * np.exp(-d / .014) * (np.abs(uv[:, 0]) < .30)  # noqa: E731
-    add(C.cut([(R(b) * .17, -v) for b, v in half] + [(R(b) * .17, v) for b, v in half[::-1]], t=.008, h=.026, lip=(.012, .0045), nicks=9, seed=seed + 4, flare=turned, lines=[[(-.30, 0), (.30, 0)]]), STEEL, "couter_l")
+    add(C.cut([(R(b) * .17, -v) for b, v in half] + [(R(b) * .17, v) for b, v in half[::-1]], t=.008, h=.026, lip=(.012, .0045), nicks=9, seed=seed + 4, flare=turned, rim=1, lines=[[(-.30, 0), (.30, 0)]]), STEEL, "couter_l")
     add(C.rivets([(R(b) * .17, v) for b, v in ((78, .050), (84, .005), (80, -.045), (-70, .045), (-70, -.045))], .011), RIVET, "couter_l")
     ring = lambda a, v: (K.at(a, v, .160), K.dir(a))  # noqa: E731
     add(band(ring, -.022, .026, .009, 40), LEATHER, "couter_l")
@@ -459,7 +468,7 @@ def arm(seed):
         return F.at(b + .12, uv[:, 1], prof(np.clip(uv[:, 1], .02, .455)) + .010 * np.exp(-np.abs(b) / .12))
     V = Plate(vam, F.A + F.d * .25)
     edge = [(-94, .070), (-60, .046), (-20, .036), (20, .036), (60, .048), (90, .074), (86, .20), (82, .32), (88, .425), (50, .436), (0, .452), (-50, .440), (-92, .428), (-84, .32), (-88, .20)]
-    add(V.cut([(R(b) * .145, v) for b, v in edge], t=.008, h=.028, lip=(.012, .0048), nicks=9, seed=seed + 6, dent=.0022, lines=[[(0, .04), (0, .45)]], rim=.16), STEEL, "forearm_l")
+    add(V.cut([(R(b) * .145, v) for b, v in edge], t=.008, h=.028, lip=(.012, .0048), nicks=9, seed=seed + 6, dent=.0022, lines=[[(0, .04), (0, .45)]], rim=1), STEEL, "forearm_l")
     add(V.rivets([(R(b) * .145, v) for b, v in ((-72, .095), (-30, .072), (30, .072), (70, .10), (-70, .405), (66, .40), (64, .25), (-66, .25))], .011), RIVET, "forearm_l")
     for v in (.185, .335):
         ring = lambda a, w: (F.at(a, w, np.array([pr(x) for x in w])), F.dir(a))  # noqa: E731
@@ -482,7 +491,7 @@ def tasset(seed):
     uv = [(R(a) * .42, y) for a, y in p]
     riv = [(R(a) * .42, y) for a, y in ((49, 1.455), (55, 1.375), (55, 1.235), (131, 1.470), (128, 1.36), (130, 1.24), (92, 1.165))]
     rng = np.random.default_rng(seed)
-    return [(*T.cut(uv, [gash(R(105) * .42, 1.40, .09, .010, 60, rng)], t=.009, h=.030, lip=(.013, .005), nicks=9, seed=seed + 7, flare=turned, dent=.0026, rim=.2), STEEL, "tasset_l", None, None),
+    return [(*T.cut(uv, [gash(R(105) * .42, 1.40, .09, .010, 60, rng)], t=.009, h=.030, lip=(.013, .005), nicks=9, seed=seed + 7, flare=turned, dent=.0026, rim=1), STEEL, "tasset_l", None, None),
             (*T.rivets(riv, .0125), RIVET, "tasset_l", None, None),
             *[(*m.place(m.box((.045, .13, .012), .004), m.basis((0, 1, 0), (np.sin(R(a)), 0, np.cos(R(a)))), f(np.array([[R(a) * .42, 1.512]]))[0] - [0, 0, 0]), LEATHER, "pelvis", None, None) for a in (62, 90, 118)]]
 
@@ -520,32 +529,32 @@ def leg(seed):
     o = lambda pts: [(R(a) * w, y) for a, y in pts]  # noqa: E731
     # boiled leather over the thigh
     C = plate(_LEG, .018, .0)
-    add(C.cut(o([(-92, 1.24), (100, 1.24), (103, .905), (72, .872), (30, .850), (0, .862), (-40, .850), (-88, .885)]), t=.012, h=.034, lip=(.010, .003), nicks=3, seed=seed, dent=.002), LEATHER, "thigh_l")
+    add(C.cut(o([(-92, 1.24), (100, 1.24), (103, .905), (72, .872), (30, .850), (0, .862), (-40, .850), (-88, .885)]), t=.012, h=.034, lip=(.010, .003), nicks=3, seed=seed, dent=.002, rim=1), LEATHER, "thigh_l")
     add(C.rivets(o([(96, 1.02), (97, .965), (96, 1.10)]), .012), RIVET, "thigh_l")
     # the knee: a keeled cup between a collar and a pointed skirt
     turned = lambda uv, d: .012 * np.exp(-d / .012)  # noqa: E731
     N = plate(_KNEE, .0, .012)
-    add(N.cut(o([(-84, .845), (-40, .872), (0, .905), (40, .872), (84, .845), (84, .700), (40, .640), (0, .578), (-40, .640), (-84, .700)]), t=.008, h=.027, lip=(.010, .003), seed=seed + 1, dent=.0026, lines=[[(0, .56), (0, .92)]]), STEEL, "poleyn_l")
+    add(N.cut(o([(-84, .845), (-40, .872), (0, .905), (40, .872), (84, .845), (84, .700), (40, .640), (0, .578), (-40, .640), (-84, .700)]), t=.008, h=.027, rim=1, lip=(.010, .003), seed=seed + 1, dent=.0026, lines=[[(0, .56), (0, .92)]]), STEEL, "poleyn_l")
     N2 = plate(_KNEE, .007, .010)
-    add(N2.cut(o([(-86, .880), (-42, .898), (0, .934), (42, .898), (86, .880), (86, .828), (42, .850), (0, .884), (-42, .850), (-86, .828)]), t=.009, h=.026, lip=(.010, .004), nicks=5, seed=seed + 2, lines=[[(0, .87), (0, .95)]], flare=lambda uv, d: .014 * step(.84, .93, uv[:, 1])), STEEL, "poleyn_l")
+    add(N2.cut(o([(-86, .880), (-42, .898), (0, .934), (42, .898), (86, .880), (86, .828), (42, .850), (0, .884), (-42, .850), (-86, .828)]), t=.009, h=.026, rim=1, lip=(.010, .004), nicks=5, seed=seed + 2, lines=[[(0, .87), (0, .95)]], flare=lambda uv, d: .014 * step(.84, .93, uv[:, 1])), STEEL, "poleyn_l")
     add(N2.rivets(o([(-62, .866), (-24, .882), (24, .882), (62, .866)]), .0095), RIVET, "poleyn_l")
     N3 = plate(_KNEE, .010, .012)
-    add(N3.cut(o([(-86, .722), (-42, .655), (0, .592), (42, .655), (86, .722), (87, .668), (44, .592), (0, .522), (-44, .592), (-87, .668)]), t=.009, h=.026, lip=(.010, .004), nicks=6, seed=seed + 3, lines=[[(0, .5), (0, .6)]]), STEEL, "poleyn_l")
+    add(N3.cut(o([(-86, .722), (-42, .655), (0, .592), (42, .655), (86, .722), (87, .668), (44, .592), (0, .522), (-44, .592), (-87, .668)]), t=.009, h=.026, rim=1, lip=(.010, .004), nicks=6, seed=seed + 3, lines=[[(0, .5), (0, .6)]]), STEEL, "poleyn_l")
     add(N3.rivets(o([(-66, .667), (-22, .590), (22, .590), (66, .667)]), .0095), RIVET, "poleyn_l")
     fan = m.smooth_poly([(.544 - x * .0012474, 1.5753 - y_ * .0012474) for x, y_ in ((418, 625), (470, 562), (525, 548), (568, 588), (556, 640), (586, 684), (568, 728), (512, 736), (450, 704))], (0, 4), 5)
     for s, cx in ((1, .508), (-1, .194)):
         Z = Plate(lambda uv, s=s, cx=cx: np.stack([cx + s * (.012 - 1.1 * (uv[:, 0] + .095) ** 2 - .5 * (uv[:, 1] - .77) ** 2 + .006 * np.sin((uv[:, 1] - .775) * 40)), uv[:, 1], uv[:, 0]], 1), (.35, .77, -.09))
         shape = fan if s > 0 else (fan - fan.mean(0)) * [.82, .80] + fan.mean(0)
-        add(Z.cut(shape, t=.009, h=.024, lip=(.010, .0045), nicks=4 if s > 0 else 1, seed=seed + 4, rim=.2), STEEL, "poleyn_l")
+        add(Z.cut(shape, t=.009, h=.024, lip=(.010, .0045), nicks=4 if s > 0 else 1, seed=seed + 4, rim=1), STEEL, "poleyn_l")
         add(Z.rivets([(-.012, .800), (-.010, .776), (-.115, .815)], .0095), RIVET, "poleyn_l")
     ring = lambda a, v: (leg_at(_LEG, a, v, .004), np.stack([np.sin(a), 0 * a, np.cos(a)], -1))  # noqa: E731
     add(band(ring, .782, .824, .008, 36), LEATHER, "poleyn_l")
     # the greave: two halves hinged down the sides
     G = plate(_GREAVE, .0, .010)
     turned = lambda uv, d: .010 * np.exp(-np.maximum(d, 0) / .014) * (uv[:, 1] < .30)  # noqa: E731
-    add(G.cut(o([(-101, .690), (101, .690), (101, .136), (70, .168), (35, .222), (0, .248), (-35, .222), (-70, .168), (-101, .136)]), t=.008, h=.030, lip=(.011, .0045), nicks=6, seed=seed + 5, flare=turned, dent=.0026, lines=[[(0, .24), (0, .70)]]), STEEL, "shin_l")
+    add(G.cut(o([(-101, .690), (101, .690), (101, .136), (70, .168), (35, .222), (0, .248), (-35, .222), (-70, .168), (-101, .136)]), t=.008, h=.030, rim=1, lip=(.011, .0045), nicks=6, seed=seed + 5, flare=turned, dent=.0026, lines=[[(0, .24), (0, .70)]]), STEEL, "shin_l")
     B = plate(_GREAVE, -.002, .0, np.pi)
-    add(B.cut(o([(-80, .668), (-40, .655), (0, .650), (40, .655), (80, .668), (80, .140), (40, .190), (0, .212), (-40, .190), (-80, .140)]), t=.008, h=.032, lip=(.011, .0045), nicks=5, seed=seed + 6, flare=turned, dent=.0026), STEEL, "shin_l")
+    add(B.cut(o([(-80, .668), (-40, .655), (0, .650), (40, .655), (80, .668), (80, .140), (40, .190), (0, .212), (-40, .190), (-80, .140)]), t=.008, h=.032, rim=1, lip=(.011, .0045), nicks=5, seed=seed + 6, flare=turned, dent=.0026), STEEL, "shin_l")
     add(B.rivets(o([(0, .620), (-66, .628), (66, .628)]), .0125), RIVET, "shin_l")
     add(G.rivets(o([(86, .640), (-86, .640), (90, .178), (-90, .178), (50, .245), (-50, .245)]), .0105), RIVET, "shin_l")
     H = plate(_GREAVE, .010, .0)

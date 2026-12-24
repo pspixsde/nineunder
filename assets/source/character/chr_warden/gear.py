@@ -14,9 +14,10 @@ MATERIALS = ("steel", "iron", "leather", "cloth", "mail", "flesh", "teeth", "gla
 _D = np.array([-.560, .828])
 _S = np.array([.828, .560])
 _AT = np.array([352.0, 820.0])          # on the haft, midway between the two collars
-AXE_SCALE = .00112
-HEAD_Y = .86                            # the middle of the head above the grip
-TIP_Y, BUTT_Y = 1.30, -.52
+HEAD_K = 1.42                           # the head against the painting's: a long haft wants a heavy one
+AXE_SCALE = .00112 * HEAD_K
+HEAD_Y = 1.56                           # the middle of the head above the grip
+TIP_Y, BUTT_Y = HEAD_Y + .44 * HEAD_K, -.80
 GRIP_R = .031                           # the haft where he holds it
 
 _CRESCENT = [(425, 690), (470, 742), (520, 793), (562, 806), (602, 776), (629, 720), (632, 790), (627, 868), (594, 868),
@@ -39,17 +40,22 @@ def _axe2(p):
     return np.stack([q @ _S, q @ _D], -1) * AXE_SCALE + [0, HEAD_Y]
 
 
+def _up(y):
+    """Heights as they were on the short haft of the painting -> on this one. The grip stays, the head keeps its shape."""
+    return float(np.interp(y, [.32, .60], [.32, HEAD_Y - .26 * HEAD_K])) if y < .60 else HEAD_Y + (y - .86) * HEAD_K
+
+
 def axe():
     out = []
     for line, sharp, hole, tris in ((_CRESCENT, _CRESCENT_SHARP, _CRESCENT_HOLE, 2600), (_HOOK, _HOOK_SHARP, _HOOK_HOLE, 2000)):
         o = m.smooth_poly(_axe2(line), sharp, 8)
         h = m.smooth_poly(_axe2(hole), (0, len(hole) - 1), 8)
-        out.append((*m.forged(o, [h], .034, .62, .0022, tris), BLADE))
+        out.append((*m.forged(o, [h], .046, .62, .0030, tris), BLADE))
     for a, b in _BARBS:
         a, b = _axe2(a), _axe2(b)
         d = np.r_[b - a, 0]
         L = np.linalg.norm(d)
-        out.append((*m.place(m.spike(L * 1.05, .0135, 6), m.basis(d), np.r_[a, 0]), BLADE))
+        out.append((*m.place(m.spike(L * 1.05, .0135 * HEAD_K, 6), m.basis(d), np.r_[a, 0]), BLADE))
     # the haft: grip bound in cord, then bare iron, two collars, the point
     R = GRIP_R
     y0, y1 = -.30, .32
@@ -58,20 +64,24 @@ def axe():
     out.append((*m.outward(*m.lathe([(0, y0 - .001)] + grip + [(0, y1 + .001)], 12)), LEATHER))
     out.append((*m.outward(*m.lathe([(0, BUTT_Y + .02), (R * .95, BUTT_Y + .02), (R * .95, y0), (0, y0)], 12)), IRON))
     out.append((*m.outward(*m.lathe([(0, BUTT_Y - .055), (.016, BUTT_Y - .035), (.036, BUTT_Y), (.036, BUTT_Y + .05), (.029, BUTT_Y + .06), (0, BUTT_Y + .06)], 10)), IRON))
-    shaft = [(0, y1), (R * 1.08, y1), (R * 1.12, .60), (R * 1.08, TIP_Y - .16), (0, TIP_Y - .16)]
+    shaft = [(0, y1), (R * 1.10, y1), (R * 1.26, .62), (R * 1.22, _up(.60)), (R * 1.30, TIP_Y - .23), (0, TIP_Y - .23)]
     out.append((*m.outward(*m.lathe(shaft, 14)), IRON))
-    for y, h, r in ((y1 + .012, .034, .041), (HEAD_Y - .155, .105, .045), (HEAD_Y + .158, .105, .045), (y0 - .01, .026, .036)):
+    # where a second hand would go, and the hoops that keep an old haft from splitting
+    turns = np.linspace(.62, .92, 21)
+    out.append((*m.outward(*m.lathe([(0, .619)] + [(R * 1.30 + .0035 * (k % 2), y) for k, y in enumerate(turns)] + [(0, .921)], 12)), LEATHER))
+    for y, h, r in ((y1 + .012, .034, .041), (_up(.86) - .155 * HEAD_K, .105 * HEAD_K, .058), (HEAD_Y + .158 * HEAD_K, .105 * HEAD_K, .058), (y0 - .01, .026, .036),
+                    (.605, .030, .046), (.935, .030, .046), (1.06, .022, .044), (-.55, .024, .036)):
         out.append((*m.outward(*m.lathe([(0, y - h / 2), (r * .93, y - h / 2), (r, y - h / 2 + .006), (r, y + h / 2 - .006), (r * .93, y + h / 2), (0, y + h / 2)], 14)), IRON))
         if h > .05:
             for a in (0, np.pi):
-                out.append((*m.place(m.rivet(.012, 8), m.basis((0, 0, np.cos(a))), (0, y, np.cos(a) * r)), IRON))
-    out.append((*m.outward(*m.lathe([(0, TIP_Y - .17), (.030, TIP_Y - .16), (.026, TIP_Y - .10), (.012, TIP_Y - .035), (0, TIP_Y)], 8)), BLADE))
+                out.append((*m.place(m.rivet(.015, 8), m.basis((0, 0, np.cos(a))), (0, y, np.cos(a) * r)), IRON))
+    out.append((*m.outward(*m.lathe([(0, TIP_Y - .25), (.043, TIP_Y - .235), (.037, TIP_Y - .15), (.016, TIP_Y - .05), (0, TIP_Y)], 8)), BLADE))
     for y, a, L in ((.40, 90, .060), (.43, -78, .052), (.49, -100, .066), (.53, 82, .070), (.60, -86, .058), (.625, 96, .060),
                     (.76, 90, .044), (.90, -92, .050), (.95, 88, .046), (.46, 5, .046), (.57, 178, .046)):
         d = np.array([np.sin(np.radians(a)), -.12 if y < .7 else .1, np.cos(np.radians(a))])
-        out.append((*m.place(m.spike(L, .0135, 6), m.basis(d), d * [R, 0, R] + [0, y, 0]), IRON))
+        out.append((*m.place(m.spike(L * 1.25, .0165, 6), m.basis(d), d * [R * 1.12, 0, R * 1.12] + [0, _up(y), 0]), IRON))
     for y in (.38, .515, .645):
-        out.append((*m.place(m.rivet(.010, 8), np.eye(3)[:, [0, 2, 1]] * [1, 1, 1], (0, y, R * 1.08)), IRON))
+        out.append((*m.place(m.rivet(.010, 8), np.eye(3)[:, [0, 2, 1]] * [1, 1, 1], (0, _up(y), R * 1.20)), IRON))
     return out
 
 

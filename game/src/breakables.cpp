@@ -91,6 +91,10 @@ bool strikeBreakable(Breakable& state, MapObjectKind kind, int needed, int power
     nu::Vec2 push{dir.x, dir.z};
     const float len = glm::length(push);
     push = len > 1.0e-4f ? push / len : nu::Vec2{0.0f, 1.0f};
+    if (state.hangs) {
+        state.leanVelocity += push * (0.42f * static_cast<float>(std::min(power, 3)));
+        return false;
+    }
     const float most = lookOf(kind).lean;
     const float step = most / static_cast<float>(std::max(1, needed - 1));
     state.leanRest += push * (step * static_cast<float>(power));
@@ -111,23 +115,46 @@ void updateBreakable(Breakable& state, float dt) {
         state.leanVelocity = nu::Vec2{0.0f};
         return;
     }
-    constexpr float kStiffness = 190.0f;
-    constexpr float kDamping = 7.0f;
-    state.leanVelocity += ((state.leanRest - state.lean) * kStiffness - state.leanVelocity * kDamping) * dt;
+    const float stiffness = state.hangs ? 6.5f : 190.0f; // a pendulum on a ring that grates
+    const float damping = state.hangs ? 0.8f : 7.0f;
+    state.leanVelocity += ((state.leanRest - state.lean) * stiffness - state.leanVelocity * damping) * dt;
     state.lean += state.leanVelocity * dt;
 }
 
-LeanPose leanPose(MapObjectKind kind, const nu::Vec2& lean, float scale) {
+LeanPose leanPose(MapObjectKind kind, const nu::Vec2& lean, float scale, bool hangs) {
     LeanPose pose;
     const float angle = glm::length(lean);
     if (angle < 1.0e-5f) {
         return pose;
     }
     const nu::Vec3 dir{lean.x / angle, 0.0f, lean.y / angle};
-    pose.turn = glm::angleAxis(angle, glm::cross(nu::Vec3{0.0f, 1.0f, 0.0f}, dir));
+    pose.turn = glm::angleAxis(hangs ? -angle : angle, glm::cross(nu::Vec3{0.0f, 1.0f, 0.0f}, dir));
+    if (hangs) {
+        const nu::Vec3 ring = kCageRing * scale;
+        pose.shift = ring - pose.turn * ring;
+        return pose;
+    }
     const nu::Vec3 edge = dir * (lookOf(kind).foot * scale);
     pose.shift = edge - pose.turn * edge;
     return pose;
+}
+
+void toppleCagePiece(CagePiece& piece, const nu::Vec3& middle, const nu::Vec3& push, const nu::Vec3& chance) {
+    nu::Vec3 out{piece.at.x - middle.x, 0.0f, piece.at.z - middle.z};
+    const float reach = glm::length(out);
+    out = reach > 0.05f ? out / reach : nu::Vec3{0.0f};
+    const nu::Vec3 up{0.0f, 1.0f, 0.0f};
+    if (piece.half.y > std::max(piece.half.x, piece.half.z) * 2.0f) { // a bar or a post
+        nu::Vec3 way = push * 0.8f + out * 0.75f + nu::Vec3{chance.x, 0.0f, chance.y} * 0.45f;
+        way = glm::length(way) > 0.05f ? glm::normalize(way) : nu::Vec3{1.0f, 0.0f, 0.0f};
+        const float struck = std::max(0.0f, -glm::dot(out, push)); // the side that took the blow
+        piece.spin = glm::cross(up, way) * (2.2f + 0.8f * chance.z + 1.3f * struck);
+        piece.velocity = glm::cross(piece.spin, up * piece.half.y);
+        return;
+    }
+    const bool roof = reach < 0.4f;
+    piece.velocity = push * (roof ? 0.9f : 1.3f) + out * (roof ? 0.0f : 0.8f + 0.4f * chance.z);
+    piece.spin = glm::cross(up, push) * (roof ? 0.5f : 1.2f) + chance * (roof ? 0.25f : 1.2f);
 }
 
 void updateShard(Shard& shard, float ground, float dt) {

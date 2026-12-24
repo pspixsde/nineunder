@@ -214,6 +214,9 @@ struct LavaWave {
 /// A piece of a broken prop on its way to the ground.
 struct PropShard {
     Shard body{};
+    nu::PhysicsBodyId rigid{};  ///< Moved by the physics engine until it lies still (cages); then it stays for good.
+    nu::Vec3 wasAt{0.0f};       ///< One tick ago, for drawing in between.
+    nu::Quat wasTurned{1.0f, 0.0f, 0.0f, 0.0f};
     const EnvArt::Shard* piece = nullptr;
     float scale = 1.0f;
 };
@@ -321,12 +324,13 @@ private:
     void rebuildObstacles();
     /// Everything stands again (a new run).
     void restoreProps();
+    void clearShards();
     /// The prop a shot hit: from the body, or a bone pile under the point. -1: none.
     [[nodiscard]] int propAt(const nu::Vec3& position, uint64_t userData) const;
     /// `power` hits on a prop from `dir`; does nothing to what does not break.
     void strikeProp(size_t index, int power, const nu::Vec3& dir);
     void strikePropsAround(const nu::Vec3& center, float radius, float height, int power);
-    void breakProp(size_t index, const nu::Mat4& at, const nu::Vec3& dir);
+    void breakProp(size_t index, const nu::Mat4& at, const nu::Vec3& dir, const nu::Vec2& swing);
     void updateBreakables(float dt);
     void drawShards(nu::RenderScene& scene);
     /// `--probe 1` (dev): casts down over everything walkable and logs holes and steps that do
@@ -691,6 +695,7 @@ private:
     std::vector<std::vector<nu::PhysicsBodyId>> mapBodies_; ///< Per object of arenaMap_.
     std::vector<Breakable> breakables_;                     ///< The same.
     std::vector<PropShard> shards_;
+    float clatterWait_ = 0.0f; ///< Until the next piece of falling iron may ring.
     std::vector<Obstacle> obstacles_;
     nu::PhysicsBodyId gateBody_{};
     EncounterState encounter_{};
@@ -786,6 +791,7 @@ private:
     float devAutoFire_ = 0.0f; ///< `--autofire secs` (dev): hold Fire this long, for scripted impact checks.
     int devSmashHits_ = 0; ///< `--smash hits,secs` (dev): strikes every breakable once.
     float devSmashTimer_ = 0.0f;
+    float devSmashAgain_ = 0.0f;
     struct DevAbilityUse {
         std::string ability; ///< q, dash, dashleft, dashright, barrier, ult
         float at = 0.0f;     ///< Seconds of play.

@@ -26,6 +26,7 @@ struct Breakable {
     nu::Vec2 lean{0.0f};
     nu::Vec2 leanVelocity{0.0f};
     nu::Vec2 leanRest{0.0f}; ///< Where the wobble settles.
+    bool hangs = false;      ///< Swings from its ring instead (the lean is then the way its foot goes).
 
     [[nodiscard]] bool touched() const { return hits > 0; }
     [[nodiscard]] bool moving() const;
@@ -45,12 +46,26 @@ bool strikeBreakable(Breakable& state, MapObjectKind kind, int needed, int power
 /// The wobble after a hit.
 void updateBreakable(Breakable& state, float dt);
 
+/// The ring a hanging cage swings from, in its own space (kit_breakables.py).
+inline constexpr nu::Vec3 kCageRing{0.0f, 2.78f, 0.0f};
+
 /// The turn and the shift that lean the prop standing at `foot`: world = shift + turn * (p - foot) + foot.
 struct LeanPose {
     nu::Quat turn{1.0f, 0.0f, 0.0f, 0.0f};
     nu::Vec3 shift{0.0f};
 };
-[[nodiscard]] LeanPose leanPose(MapObjectKind kind, const nu::Vec2& lean, float scale);
+[[nodiscard]] LeanPose leanPose(MapObjectKind kind, const nu::Vec2& lean, float scale, bool hangs = false);
+
+/// How a piece of a cage sets off when it gives way. World space, scaled.
+struct CagePiece {
+    nu::Vec3 at{0.0f};     ///< Its middle.
+    nu::Vec3 half{0.1f};   ///< Half extents, standing.
+    nu::Vec3 velocity{0.0f};
+    nu::Vec3 spin{0.0f};
+};
+/// `middle`: the cage's axis. `push`: the flat way of the blow, length 1 or 0. `chance`: three numbers from -1 to 1.
+/// Its uprights topple about their feet, its roof and rails only come loose. Nothing is thrown up.
+void toppleCagePiece(CagePiece& piece, const nu::Vec3& middle, const nu::Vec3& push, const nu::Vec3& chance);
 
 /// A flying piece: a box around the piece's middle that falls, bounces and ends up flat on the ground.
 struct Shard {

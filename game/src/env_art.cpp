@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <cmath>
 #include <future>
+#include <numeric>
 #include <optional>
 #include <unordered_map>
 #include <utility>
@@ -54,6 +55,53 @@ constexpr const char* kMaps[] = {"albedo", "normal", "orm"};
         }
     }
     return std::nullopt;
+}
+
+/// The points of each connected part of `mesh` (a bar, a plate), around `middle`; rivets are left out.
+[[nodiscard]] std::vector<std::vector<nu::Vec3>> convexParts(const nu::GltfMeshData& mesh, const nu::Vec3& middle) {
+    std::map<std::array<int, 3>, uint32_t> known; // vertices are split at hard edges: join them by place
+    std::vector<nu::Vec3> points;
+    std::vector<uint32_t> of(mesh.vertices.size());
+    for (size_t i = 0; i < mesh.vertices.size(); ++i) {
+        const nu::Vec3& p = mesh.vertices[i].position;
+        const std::array<int, 3> key{static_cast<int>(std::lround(p.x * 5000.0f)), static_cast<int>(std::lround(p.y * 5000.0f)),
+                                     static_cast<int>(std::lround(p.z * 5000.0f))};
+        const auto [it, fresh] = known.try_emplace(key, static_cast<uint32_t>(points.size()));
+        if (fresh) {
+            points.push_back(p - middle);
+        }
+        of[i] = it->second;
+    }
+    std::vector<uint32_t> parent(points.size());
+    std::iota(parent.begin(), parent.end(), 0u);
+    const auto root = [&](uint32_t i) {
+        while (parent[i] != i) {
+            i = parent[i] = parent[parent[i]];
+        }
+        return i;
+    };
+    for (size_t i = 0; i + 2 < mesh.indices.size(); i += 3) {
+        const uint32_t a = root(of[mesh.indices[i]]);
+        parent[root(of[mesh.indices[i + 1]])] = a;
+        parent[root(of[mesh.indices[i + 2]])] = a;
+    }
+    std::map<uint32_t, std::vector<nu::Vec3>> parts;
+    for (uint32_t i = 0; i < points.size(); ++i) {
+        parts[root(i)].push_back(points[i]);
+    }
+    std::vector<std::vector<nu::Vec3>> out;
+    for (auto& [first, part] : parts) {
+        nu::Vec3 lo = part.front();
+        nu::Vec3 hi = lo;
+        for (const nu::Vec3& p : part) {
+            lo = glm::min(lo, p);
+            hi = glm::max(hi, p);
+        }
+        if (parts.size() == 1 || glm::length(hi - lo) > 0.12f) {
+            out.push_back(std::move(part));
+        }
+    }
+    return out;
 }
 
 /// Tangents along texture u, averaged per vertex (the kit's files carry none).
@@ -225,7 +273,10 @@ void EnvArt::load(nu::Renderer& renderer) {
                     hi = glm::max(hi, v.position);
                 }
                 if (shards.empty() || shards.back().name != piece) {
-                    shards.push_back({piece, (lo + hi) * 0.5f, (hi - lo) * 0.5f, piece.compare(mark, 7, "_ember_") == 0});
+                    shards.push_back({piece, (lo + hi) * 0.5f, (hi - lo) * 0.5f, piece.compare(mark, 7, "_ember_") == 0, nullptr});
+                    if (piece.starts_with("cage_")) {
+                        shards.back().shape = nu::PhysicsWorld::buildDebris(convexParts(m, shards.back().center));
+                    }
                 } else { // another surface of the same part
                     Shard& s = shards.back();
                     lo = glm::min(lo, s.center - s.half);

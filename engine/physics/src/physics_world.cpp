@@ -1,5 +1,6 @@
 #include "nu/physics/physics_world.hpp"
 
+#include "layers.hpp"
 #include "nu/core/log.hpp"
 
 #include <Jolt/Jolt.h>
@@ -12,10 +13,13 @@
 #include <Jolt/Physics/Collision/CollisionCollectorImpl.h>
 #include <Jolt/Physics/Collision/RayCast.h>
 #include <Jolt/Physics/Body/BodyFilter.h>
+#include <Jolt/Physics/Collision/ContactListener.h>
 #include <Jolt/Physics/Collision/Shape/BoxShape.h>
+#include <Jolt/Physics/Collision/Shape/ConvexHullShape.h>
 #include <Jolt/Physics/Collision/Shape/CylinderShape.h>
 #include <Jolt/Physics/Collision/Shape/MeshShape.h>
 #include <Jolt/Physics/Collision/Shape/ScaledShape.h>
+#include <Jolt/Physics/Collision/Shape/StaticCompoundShape.h>
 #include <Jolt/Physics/PhysicsSystem.h>
 #include <Jolt/RegisterTypes.h>
 
@@ -35,10 +39,13 @@ public:
     JPH::ShapeRefC shape;
 };
 
-namespace {
+class DebrisShape {
+public:
+    explicit DebrisShape(JPH::ShapeRefC s) : shape(std::move(s)) {}
+    JPH::ShapeRefC shape;
+};
 
-constexpr JPH::ObjectLayer kSolidLayer = 0; ///< Also the characters' layer.
-constexpr JPH::ObjectLayer kQueryLayer = 1; ///< Found by raycasts only.
+namespace {
 
 static void joltTrace(const char* fmt, ...) {
     char buffer[1024];
@@ -58,7 +65,35 @@ static bool joltAssert(const char* expr, const char* msg, const char* file, uint
 
 } // namespace
 
+namespace {
+
+/// Loose pieces pass through what the application's filter rejects (invisible walls).
+class DebrisContacts final : public JPH::ContactListener {
+public:
+    RayBodyFilter filter;
+
+    JPH::ValidateResult OnContactValidate(const JPH::Body& a, const JPH::Body& b, JPH::RVec3Arg,
+                                          const JPH::CollideShapeResult&) override {
+        for (const JPH::Body* body : {&a, &b}) {
+            if (body->GetObjectLayer() != kDebrisLayer && filter && !filter(body->GetUserData())) {
+                return JPH::ValidateResult::RejectAllContactsForThisBodyPair;
+            }
+        }
+        return JPH::ValidateResult::AcceptAllContactsForThisBodyPair;
+    }
+};
+
+/// Rays find everything but loose pieces.
+class NoDebris final : public JPH::ObjectLayerFilter {
+public:
+    bool ShouldCollide(JPH::ObjectLayer layer) const override { return layer != kDebrisLayer; }
+};
+
+} // namespace
+
 struct PhysicsWorld::Impl {
+    DebrisContacts debrisContacts;
+    bool debrisMoving = true;
     JPH::TempAllocatorImpl* tempAllocator = nullptr;
     JPH::JobSystemThreadPool* jobSystem = nullptr;
     JPH::PhysicsSystem physicsSystem;
@@ -99,7 +134,7 @@ void PhysicsWorld::init() {
     constexpr JPH::uint cMaxBodyPairs = 65536;
     constexpr JPH::uint cMaxContactConstraints = 10240;
 
-    // One broadphase layer; two object layers: solid bodies, and bodies only raycasts find.
+    // One broadphase layer; the object layers are in layers.hpp.
     class BPLayerInterface final : public JPH::BroadPhaseLayerInterface {
     public:
         JPH::uint GetNumBroadPhaseLayers() const override { return 1; }
@@ -119,7 +154,9 @@ void PhysicsWorld::init() {
     class ObjectLayerPair final : public JPH::ObjectLayerPairFilter {
     public:
         bool ShouldCollide(JPH::ObjectLayer a, JPH::ObjectLayer b) const override {
-            return a == kSolidLayer && b == kSolidLayer;
+            const auto pair = [&](JPH::ObjectLayer x, JPH::ObjectLayer y) { return (a == x && b == y) || (a == y && b == x); };
+            return pair(kSolidLayer, kSolidLayer) || pair(kSolidLayer, kCharacterLayer) || pair(kDebrisLayer, kSolidLayer) ||
+                   pair(kDebrisLayer, kQueryLayer) || pair(kDebrisLayer, kDebrisLayer);
         }
     };
 
@@ -130,6 +167,10 @@ void PhysicsWorld::init() {
     impl_->physicsSystem.Init(cMaxBodies, cNumBodyMutexes, cMaxBodyPairs, cMaxContactConstraints, bpLayers, objVsBp,
                               objPair);
     impl_->physicsSystem.SetGravity(JPH::Vec3(0, -18.0f, 0));
+    impl_->physicsSystem.SetContactListener(&impl_->debrisContacts);
+    JPH::PhysicsSettings tuned = impl_->physicsSystem.GetPhysicsSettings();
+    tuned.mPenetrationSlop = 0.004f; // thin bars would sink half their width into the ground
+    impl_->physicsSystem.SetPhysicsSettings(tuned);
     impl_->bodyInterface = &impl_->physicsSystem.GetBodyInterface();
     registerPhysicsSystemForCharacter(&impl_->physicsSystem, impl_->tempAllocator);
 
@@ -159,7 +200,7 @@ void PhysicsWorld::shutdown() {
 }
 
 void PhysicsWorld::update(float dt) {
-    if (!impl_->tempAllocator) {
+    if (!impl_->tempAllocator || !impl_->debrisMoving) { // characters move themselves: only debris needs the step
         return;
     }
     impl_->physicsSystem.Update(dt, 1, impl_->tempAllocator, impl_->jobSystem);
@@ -276,6 +317,96 @@ PhysicsBodyId PhysicsWorld::addMesh(const CollisionMeshPtr& mesh, const Vec3& po
     return id;
 }
 
+DebrisShapePtr PhysicsWorld::buildDebris(const std::vector<std::vector<Vec3>>& parts) {
+    JPH::StaticCompoundShapeSettings compound;
+    compound.SetEmbedded();
+    JPH::ShapeRefC only;
+    int built = 0;
+    for (const std::vector<Vec3>& points : parts) {
+        JPH::Array<JPH::Vec3> hull;
+        hull.reserve(points.size());
+        for (const Vec3& p : points) {
+            hull.push_back(JPH::Vec3(p.x, p.y, p.z));
+        }
+        JPH::ConvexHullShapeSettings settings(hull, 0.006f);
+        settings.SetEmbedded();
+        const JPH::ShapeSettings::ShapeResult result = settings.Create();
+        if (result.HasError()) {
+            continue; // flat, or a few points in a row
+        }
+        only = result.Get();
+        compound.AddShape(JPH::Vec3::sZero(), JPH::Quat::sIdentity(), only);
+        ++built;
+    }
+    if (built == 0) {
+        return nullptr;
+    }
+    if (built == 1) {
+        return std::make_shared<const DebrisShape>(only);
+    }
+    const JPH::ShapeSettings::ShapeResult result = compound.Create();
+    if (result.HasError()) {
+        NU_LOG_WARN("Debris shape not built: {}", result.GetError().c_str());
+        return nullptr;
+    }
+    return std::make_shared<const DebrisShape>(result.Get());
+}
+
+PhysicsBodyId PhysicsWorld::addDebris(const DebrisShapePtr& shape, const Vec3& position, const Quat& rotation, float scale,
+                                      const Vec3& velocity, const Vec3& spin) {
+    if (!shape || !impl_->bodyInterface) {
+        return {};
+    }
+    JPH::ShapeRefC scaled = shape->shape;
+    if (scale != 1.0f) {
+        scaled = new JPH::ScaledShape(scaled, JPH::Vec3::sReplicate(scale));
+    }
+    JPH::BodyCreationSettings settings(scaled, JPH::RVec3(position.x, position.y, position.z),
+                                       JPH::Quat(rotation.x, rotation.y, rotation.z, rotation.w).Normalized(),
+                                       JPH::EMotionType::Dynamic, kDebrisLayer);
+    settings.mMotionQuality = JPH::EMotionQuality::LinearCast; // a bar is thinner than its way in one step
+    settings.mFriction = 0.55f;
+    settings.mRestitution = 0.12f;
+    settings.mAngularDamping = 0.25f;
+    settings.mLinearVelocity = JPH::Vec3(velocity.x, velocity.y, velocity.z);
+    settings.mAngularVelocity = JPH::Vec3(spin.x, spin.y, spin.z);
+    JPH::Body* body = impl_->bodyInterface->CreateBody(settings);
+    if (body == nullptr) {
+        return {};
+    }
+    impl_->bodyInterface->AddBody(body->GetID(), JPH::EActivation::Activate);
+    PhysicsBodyId id{};
+    id.index = static_cast<uint32_t>(impl_->bodies.size());
+    id.valid = true;
+    impl_->bodies.push_back({body->GetID(), true});
+    return id;
+}
+
+DebrisPose PhysicsWorld::debrisPose(PhysicsBodyId id) const {
+    DebrisPose pose;
+    if (!id.valid || id.index >= impl_->bodies.size() || !impl_->bodies[id.index].alive) {
+        return pose;
+    }
+    const JPH::BodyID body = impl_->bodies[id.index].id;
+    JPH::RVec3 p;
+    JPH::Quat q;
+    impl_->bodyInterface->GetPositionAndRotation(body, p, q);
+    const JPH::Vec3 v = impl_->bodyInterface->GetLinearVelocity(body);
+    pose.position = {static_cast<float>(p.GetX()), static_cast<float>(p.GetY()), static_cast<float>(p.GetZ())};
+    pose.rotation = Quat{q.GetW(), q.GetX(), q.GetY(), q.GetZ()};
+    pose.velocity = {v.GetX(), v.GetY(), v.GetZ()};
+    pose.awake = impl_->bodyInterface->IsActive(body);
+    return pose;
+}
+
+void PhysicsWorld::setDebrisFilter(RayBodyFilter filter) {
+    impl_->debrisContacts.filter = std::move(filter);
+}
+
+void PhysicsWorld::setDebrisMoving(bool moving) {
+    impl_->debrisMoving = moving;
+}
+
 void PhysicsWorld::setUserData(PhysicsBodyId id, uint64_t userData) {
     if (!id.valid || !impl_->bodyInterface || id.index >= impl_->bodies.size() || !impl_->bodies[id.index].alive) {
         return;
@@ -315,7 +446,7 @@ std::optional<RayHit> PhysicsWorld::raycast(const Vec3& origin, const Vec3& dir,
     const JPH::RRayCast ray{JPH::RVec3{origin.x, origin.y, origin.z}, JPH::Vec3{d.x, d.y, d.z}};
     const UserDataBodyFilter bodyFilter(filter);
     JPH::ClosestHitCollisionCollector<JPH::CastRayCollector> closest;
-    impl_->physicsSystem.GetNarrowPhaseQuery().CastRay(ray, JPH::RayCastSettings{}, closest, {}, {}, bodyFilter);
+    impl_->physicsSystem.GetNarrowPhaseQuery().CastRay(ray, JPH::RayCastSettings{}, closest, {}, NoDebris{}, bodyFilter);
     if (!closest.HadHit()) {
         return std::nullopt;
     }

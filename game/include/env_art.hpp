@@ -71,6 +71,7 @@ public:
         nu::Vec3 center{0.0f}; ///< Of its bounds, in the piece's space (where it sat before).
         nu::Vec3 half{0.0f};
         bool ember = false; ///< Burning coal.
+        nu::DebrisShapePtr shape; ///< Cages only: they come down as solid pieces that hit each other.
     };
     /// Empty for what does not break. The addresses stay valid until destroy().
     [[nodiscard]] const std::vector<Shard>& shards(std::string_view piece) const;

@@ -190,11 +190,13 @@ void GameApp::onInit() {
     if (const auto path = argValue("--shotview")) {
         writeShotView(*path);
     }
-    // `--smash hits,secs` strikes every breakable prop that many times after `secs` of play.
+    // `--smash hits,secs[,again]` strikes every breakable prop that many times after `secs` of play, then every `again`.
     if (const auto smash = argValue("--smash")) {
         devSmashHits_ = std::atoi(smash->c_str());
         const size_t comma = smash->find(',');
         devSmashTimer_ = comma == std::string::npos ? 1.0f : std::strtof(smash->c_str() + comma + 1, nullptr);
+        const size_t again = comma == std::string::npos ? comma : smash->find(',', comma + 1);
+        devSmashAgain_ = again == std::string::npos ? 0.0f : std::strtof(smash->c_str() + again + 1, nullptr);
     }
     if (const auto fire = argValue("--autofire")) {
         devAutoFire_ = std::strtof(fire->c_str(), nullptr);
@@ -403,6 +405,7 @@ void GameApp::loadArenaOne() {
         saveArenaMap(mapPath, arenaMap_);
     }
     auto& factory = renderer().meshes();
+    physics().setDebrisFilter(blocksShots); // loose pieces land on what you see
     arena_ = buildArenaOneGreybox(factory, physics(), arenaMeshes_, envArt_, arenaMap_);
     vale_.build(factory, arena_);
     rebuildWorld();
@@ -413,7 +416,7 @@ void GameApp::loadArenaOne() {
 
 void GameApp::snapMapToTerrain() {
     for (MapObject& obj : arenaMap_.objects) {
-        if (!isTerrainKind(obj.kind)) {
+        if (!isTerrainKind(obj.kind) && !hangs(obj)) {
             obj.position.y = terrain_.surfaceHeight(obj.position);
         }
     }
@@ -460,10 +463,11 @@ void GameApp::rebuildMapCollisions() {
             physics().removeBody(id);
         }
     }
-    shards_.clear();
+    clearShards();
     mapBodies_.assign(arenaMap_.objects.size(), {});
     breakables_.assign(arenaMap_.objects.size(), {});
     for (size_t i = 0; i < arenaMap_.objects.size(); ++i) {
+        breakables_[i].hangs = hangs(arenaMap_.objects[i]);
         addPropBodies(i);
     }
     rebuildObstacles();
@@ -1242,6 +1246,8 @@ void GameApp::beginInterpolatedView(float alpha) {
 
 void GameApp::onFixedUpdate(float dt) {
     holdTick();
+    // Falling pieces stand still with the rest of the world: in a pause, and while a hit lands.
+    physics().setDebrisMoving(screen_ == AppScreen::Cutscene || screen_ == AppScreen::Death || (isSimulating() && hitstopTimer_ <= 0.0f));
     updateHitFeel(dt);
     updateFinisherView(dt);
 

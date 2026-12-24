@@ -19,6 +19,18 @@ struct PhysicsBodyId {
 class CollisionMesh;
 using CollisionMeshPtr = std::shared_ptr<const CollisionMesh>;
 
+/// The shape of one loose piece, made of convex parts (PhysicsWorld::buildDebris).
+class DebrisShape;
+using DebrisShapePtr = std::shared_ptr<const DebrisShape>;
+
+/// Where a loose piece is, and whether it still moves.
+struct DebrisPose {
+    Vec3 position{0.0f};
+    Quat rotation{1.0f, 0.0f, 0.0f, 0.0f};
+    Vec3 velocity{0.0f};
+    bool awake = false;
+};
+
 /// Closest hit of PhysicsWorld::raycast.
 struct RayHit {
     Vec3 position{0.0f};
@@ -61,6 +73,18 @@ public:
     /// Prepares triangles for addMesh: the slow part, safe on any thread once init() has run.
     /// Null if the mesh is empty or cannot be built.
     [[nodiscard]] static CollisionMeshPtr buildMesh(const std::vector<Vec3>& vertices, const std::vector<uint32_t>& indices);
+
+    /// Prepares a loose piece from its convex parts, each given by its points. Null if none of them has a volume.
+    [[nodiscard]] static DebrisShapePtr buildDebris(const std::vector<std::vector<Vec3>>& parts);
+    /// A loose piece that falls, tumbles and comes to rest on the scenery and on other pieces. Characters
+    /// and raycasts pass through it. `velocity` is its middle's, `spin` in radians per second about the world's axes.
+    PhysicsBodyId addDebris(const DebrisShapePtr& shape, const Vec3& position, const Quat& rotation, float scale,
+                            const Vec3& velocity, const Vec3& spin);
+    [[nodiscard]] DebrisPose debrisPose(PhysicsBodyId id) const;
+    /// Which bodies stop loose pieces, by their user data. Called from several threads at once.
+    void setDebrisFilter(RayBodyFilter filter);
+    /// Loose pieces hang still while this is off (a pause, a hitstop).
+    void setDebrisMoving(bool moving);
 
     /// Application data carried by a body and reported by raycasts (e.g. a surface material).
     void setUserData(PhysicsBodyId id, uint64_t userData);

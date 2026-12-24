@@ -108,10 +108,6 @@ void buildDen(ArenaGreybox& arena, nu::MeshFactory& meshes, nu::PhysicsWorld& ph
     art.append("den", place, arena.draws);
     art.append("den_chains", place, den.chains);
     art.addShotBodies("den", den.mouth, turn, kDenScale, physics);
-    // Somebody was left to starve in the gibbet on the watch beam (it hangs off the kit's chain).
-    const nu::Vec3 gibbet = at({-7.33f, 4.05f, 1.02f});
-    for (const char* piece : {"cage_1", "cage_bones"})
-        art.append(piece, trs(gibbet, den.yaw + 0.35f, nu::Vec3{kDenScale}), arena.draws);
 
     // Nobody gets in: one solid block fills the mouth from jamb to jamb and stands higher than anyone can
     // climb. It ends in front of the chains, so the camera never sits among them. Shots fly on into the dark.

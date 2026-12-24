@@ -1,5 +1,6 @@
 #include "nu/physics/character_controller.hpp"
 
+#include "layers.hpp"
 #include "nu/core/log.hpp"
 
 #include <Jolt/Jolt.h>
@@ -102,8 +103,8 @@ void CharacterController::update(float dt, const Vec3& wishDir, bool jump) {
         impl_->character->SetLinearVelocity(velocity);
 
         impl_->character->ExtendedUpdate(dt, g_sharedPhysics.system->GetGravity(), updateSettings,
-                                         g_sharedPhysics.system->GetDefaultBroadPhaseLayerFilter(0),
-                                         g_sharedPhysics.system->GetDefaultLayerFilter(0), {}, {},
+                                         g_sharedPhysics.system->GetDefaultBroadPhaseLayerFilter(kCharacterLayer),
+                                         g_sharedPhysics.system->GetDefaultLayerFilter(kCharacterLayer), {}, {},
                                          *g_sharedPhysics.allocator);
 
         const JPH::Vec3 v = impl_->character->GetLinearVelocity();

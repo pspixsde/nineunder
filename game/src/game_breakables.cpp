@@ -9,11 +9,12 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 
 namespace nine {
 namespace {
 
-constexpr size_t kMaxShards = 220;
+constexpr size_t kMaxShards = 900; ///< All of Arena I's cages in pieces, and what else is flying.
 constexpr float kEmberCool = 5.0f; ///< Seconds a brazier's spilt coals keep glowing.
 
 [[nodiscard]] float propScale(const MapObject& obj) {
@@ -37,7 +38,7 @@ PropPose GameApp::propPose(size_t index) const {
     const Breakable& b = breakables_[index];
     pose.stage = propStage(b, hitsToBreak(obj.kind, tuning_.breakables));
     if (b.touched() && !b.broken) {
-        const LeanPose lean = leanPose(obj.kind, b.lean - b.leanVelocity * renderBack_, propScale(obj));
+        const LeanPose lean = leanPose(obj.kind, b.lean - b.leanVelocity * renderBack_, propScale(obj), b.hangs);
         pose.at = glm::translate(nu::Mat4{1.0f}, obj.position + lean.shift) * glm::mat4_cast(lean.turn) *
                   glm::translate(nu::Mat4{1.0f}, -obj.position) * pose.at;
         pose.moving = b.moving();
@@ -59,7 +60,7 @@ void GameApp::addPropBodies(size_t index) {
     // close cages and braziers: a fireball is too big for the gaps between bars and legs.
     bool exact = false;
     if (sceneryModels().overrides[static_cast<size_t>(obj.kind)] == nullptr) {
-        const LeanPose lean = leanPose(obj.kind, b.leanRest, scale);
+        const LeanPose lean = leanPose(obj.kind, b.leanRest, scale, b.hangs);
         const nu::Quat turn = lean.turn * procgen::yawQuat(glm::radians(obj.yaw));
         for (const std::string& piece : propPieces(obj, stage)) {
             exact |= envArt_.addShotBodies(piece, obj.position + lean.shift, turn, scale, physics(), &bodies, index);
@@ -69,7 +70,7 @@ void GameApp::addPropBodies(size_t index) {
         return; // you walk over what is left
     }
     const bool gaps = obj.kind == MapObjectKind::Cage || obj.kind == MapObjectKind::Brazier;
-    const BodyUse use = exact && !gaps ? BodyUse::Movement : BodyUse::All;
+    const BodyUse use = b.hangs ? BodyUse::Shots : exact && !gaps ? BodyUse::Movement : BodyUse::All;
     std::vector<PropCollider> colliders;
     appendPropColliders(obj, colliders);
     for (const PropCollider& c : colliders) {
@@ -91,7 +92,7 @@ void GameApp::rebuildObstacles() {
     obstacles_.clear();
     navObstacles_.clear();
     for (size_t i = 0; i < arenaMap_.objects.size(); ++i) {
-        if (breakables_[i].broken) {
+        if (breakables_[i].broken || breakables_[i].hangs) {
             continue;
         }
         std::vector<PropCollider> colliders;
@@ -105,8 +106,15 @@ void GameApp::rebuildObstacles() {
     }
 }
 
-void GameApp::restoreProps() {
+void GameApp::clearShards() {
+    for (PropShard& s : shards_) {
+        physics().removeBody(s.rigid);
+    }
     shards_.clear();
+}
+
+void GameApp::restoreProps() {
+    clearShards();
     if (std::none_of(breakables_.begin(), breakables_.end(), [](const Breakable& b) { return b.touched(); })) {
         return;
     }
@@ -141,8 +149,9 @@ void GameApp::strikeProp(size_t index, int power, const nu::Vec3& dir) {
         return;
     }
     const nu::Mat4 before = propPose(index).at; // the pieces start where he last saw them
+    const nu::Vec2 swing = b.leanVelocity;
     if (strikeBreakable(b, obj.kind, needed, power, dir)) {
-        breakProp(index, before, dir);
+        breakProp(index, before, dir, swing);
     } else {
         addPropBodies(index);
         motes_.puffAsh(obj.position + nu::Vec3{0.0f, 0.2f, 0.0f}, 4);
@@ -162,7 +171,7 @@ void GameApp::strikePropsAround(const nu::Vec3& center, float radius, float heig
     }
 }
 
-void GameApp::breakProp(size_t index, const nu::Mat4& at, const nu::Vec3& dir) {
+void GameApp::breakProp(size_t index, const nu::Mat4& at, const nu::Vec3& dir, const nu::Vec2& swing) {
     const MapObject& obj = arenaMap_.objects[index];
     const float scale = propScale(obj);
     std::uniform_real_distribution<float> unit(-1.0f, 1.0f);
@@ -179,8 +188,17 @@ void GameApp::breakProp(size_t index, const nu::Mat4& at, const nu::Vec3& dir) {
     const nu::Quat turn = glm::normalize(glm::quat_cast(nu::Mat3{at} / scale));
     const nu::Vec3 middle = nu::Vec3{at * nu::Vec4{0.0f, 0.4f, 0.0f, 1.0f}};
     const bool iron = propSurface(obj.kind) == Surface::Iron;
-    for (const EnvArt::Shard& piece : envArt_.shards(shardPiece(obj))) {
+    const bool hung = hangs(obj);
+    std::vector<const EnvArt::Shard*> pieces;
+    for (const std::string& name : hung ? propPieces(obj) : std::vector<std::string>{shardPiece(obj)}) {
+        for (const EnvArt::Shard& piece : envArt_.shards(name)) {
+            pieces.push_back(&piece);
+        }
+    }
+    for (const EnvArt::Shard* next : pieces) {
+        const EnvArt::Shard& piece = *next;
         if (shards_.size() >= kMaxShards) {
+            physics().removeBody(shards_.front().rigid);
             shards_.erase(shards_.begin());
         }
         PropShard s;
@@ -189,6 +207,26 @@ void GameApp::breakProp(size_t index, const nu::Mat4& at, const nu::Vec3& dir) {
         s.body.position = nu::Vec3{at * nu::Vec4{piece.center, 1.0f}};
         s.body.rotation = turn;
         s.body.half = glm::max(piece.half * scale, nu::Vec3{0.01f});
+        s.wasAt = s.body.position;
+        s.wasTurned = s.body.rotation;
+        if (piece.shape) {
+            CagePiece part{s.body.position, s.body.half};
+            const nu::Vec3 chance{unit(rng_), unit(rng_), unit(rng_)};
+            if (hung) { // its ring gives: all of it drops as it swung, and the ground takes it apart
+                const nu::Vec3 ring{at * nu::Vec4{kCageRing, 1.0f}};
+                part.spin = -glm::cross(nu::Vec3{0.0f, 1.0f, 0.0f}, nu::Vec3{swing.x, 0.0f, swing.y}) + chance * 0.15f;
+                part.velocity = glm::cross(part.spin, part.at - ring) + push * 0.8f;
+            } else {
+                toppleCagePiece(part, nu::Vec3{at[3]}, push, chance);
+            }
+            s.body.velocity = part.velocity;
+            s.rigid = physics().addDebris(piece.shape, s.body.position, turn, scale, part.velocity, part.spin);
+            if (s.rigid.valid) {
+                s.body.lifetime = std::numeric_limits<float>::max(); // a heap of iron stays
+                shards_.push_back(s);
+                continue;
+            }
+        }
         const float size = glm::length(s.body.half);
         const float ease = std::clamp(0.45f / std::max(size, 0.05f), 0.3f, 1.0f) * (iron ? 0.75f : 1.0f); // big and iron parts are heavy
         nu::Vec3 out = s.body.position - middle;
@@ -260,8 +298,28 @@ void GameApp::updateBreakables(float dt) {
             updateBreakable(breakables_[i], dt);
         }
     }
+    clatterWait_ -= dt;
     for (PropShard& s : shards_) {
-        updateShard(s.body, terrain_.surfaceHeight(s.body.position), dt);
+        s.wasAt = s.body.position;
+        s.wasTurned = s.body.rotation;
+        if (s.rigid.valid) {
+            const nu::DebrisPose pose = physics().debrisPose(s.rigid);
+            const float struck = pose.velocity.y - s.body.velocity.y;
+            if (struck > 2.6f && clatterWait_ <= 0.0f && glm::length(s.body.half) > 0.5f) {
+                sounds_.playAt(Sfx::ImpactIron, pose.position, std::min(1.0f, struck * 0.13f));
+                clatterWait_ = 0.075f;
+            }
+            s.body.position = pose.position;
+            s.body.rotation = pose.rotation;
+            s.body.velocity = pose.velocity;
+            if (!pose.awake) { // it lies where it lies
+                physics().removeBody(s.rigid);
+                s.body.velocity = nu::Vec3{0.0f};
+                s.body.resting = true;
+            }
+        } else if (!s.piece->shape) {
+            updateShard(s.body, terrain_.surfaceHeight(s.body.position), dt);
+        }
     }
     std::erase_if(shards_, [](const PropShard& s) { return s.body.age > s.body.lifetime + kShardSink; });
 
@@ -274,7 +332,8 @@ void GameApp::updateBreakables(float dt) {
                     strikeProp(i, devSmashHits_, {0.35f, 0.0f, -1.0f});
                 }
             }
-            devSmashHits_ = 0;
+            devSmashTimer_ = devSmashAgain_;
+            devSmashHits_ = devSmashAgain_ > 0.0f ? devSmashHits_ : 0;
         }
     }
 }
@@ -283,9 +342,10 @@ void GameApp::drawShards(nu::RenderScene& scene) {
     for (const PropShard& s : shards_) {
         const Shard& b = s.body;
         const float sink = std::clamp((b.age - b.lifetime) / kShardSink, 0.0f, 1.0f);
-        nu::Vec3 at = b.position - b.velocity * renderBack_;
+        const float back = renderBack_ / nu::kFixedDt; // 1: a whole tick ago
+        nu::Vec3 at = glm::mix(b.position, s.wasAt, back);
         at.y -= sink * sink * (0.1f + 2.0f * std::min({b.half.x, b.half.y, b.half.z}));
-        const nu::Mat4 world = glm::translate(nu::Mat4{1.0f}, at) * glm::mat4_cast(b.rotation) *
+        const nu::Mat4 world = glm::translate(nu::Mat4{1.0f}, at) * glm::mat4_cast(glm::slerp(b.rotation, s.wasTurned, back)) *
                                glm::scale(nu::Mat4{1.0f}, nu::Vec3{s.scale}) * glm::translate(nu::Mat4{1.0f}, -s.piece->center);
         const float heat = s.piece->ember ? std::max(0.0f, 1.0f - b.age / kEmberCool) : 0.0f;
         const size_t first = scene.draws.size();

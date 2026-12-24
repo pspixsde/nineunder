@@ -52,6 +52,39 @@ TEST_CASE("breakables: a leaning prop turns about the edge of its foot, away fro
     CHECK(glm::length(pose.shift + pose.turn * edge - edge) < 1.0e-4f);
 }
 
+TEST_CASE("breakables: a hanging cage swings from its ring and settles straight below it") {
+    const nine::BreakableTuning tuning;
+    const int needed = nine::hitsToBreak(MapObjectKind::Cage, tuning);
+    nine::Breakable cage;
+    cage.hangs = true;
+    CHECK_FALSE(nine::strikeBreakable(cage, MapObjectKind::Cage, needed, 1, {1.0f, 0.0f, 0.0f}));
+    float most = 0.0f;
+    for (int i = 0; i < 60 * 20; ++i) {
+        nine::updateBreakable(cage, 1.0f / 60.0f);
+        const nine::LeanPose pose = nine::leanPose(MapObjectKind::Cage, cage.lean, 1.0f, true);
+        CHECK(glm::length(pose.shift + pose.turn * nine::kCageRing - nine::kCageRing) < 1.0e-4f);
+        most = std::max(most, (pose.shift + pose.turn * nu::Vec3{0.0f}).x);
+    }
+    CHECK(most > 0.1f); // its foot goes the way of the shot
+    CHECK(most < 1.5f);
+    CHECK_FALSE(cage.moving());
+}
+
+TEST_CASE("breakables: a cage gives way outward and along the blow, never upward") {
+    const nu::Vec3 blow{1.0f, 0.0f, 0.0f};
+    for (const nu::Vec3& at : {nu::Vec3{0.8f, 1.2f, 0.0f}, nu::Vec3{-0.8f, 1.2f, 0.0f}, nu::Vec3{0.0f, 1.2f, 0.8f}}) {
+        nine::CagePiece bar{at, {0.03f, 1.1f, 0.03f}};
+        nine::toppleCagePiece(bar, nu::Vec3{0.0f}, blow, nu::Vec3{0.0f});
+        CHECK(bar.velocity.y == doctest::Approx(0.0f));
+        CHECK(bar.velocity.x > 0.0f);
+        const nu::Vec3 foot = bar.velocity + glm::cross(bar.spin, nu::Vec3{0.0f, -bar.half.y, 0.0f});
+        CHECK(glm::length(foot) < 1.0e-3f); // it topples about its foot
+    }
+    nine::CagePiece roof{{0.0f, 2.5f, 0.0f}, {0.87f, 0.35f, 0.87f}};
+    nine::toppleCagePiece(roof, nu::Vec3{0.0f}, blow, nu::Vec3{0.0f});
+    CHECK(roof.velocity.y == doctest::Approx(0.0f));
+}
+
 TEST_CASE("breakables: pieces come to rest flat on the ground") {
     for (const nu::Vec3 half : {nu::Vec3{0.12f, 0.15f, 0.02f}, nu::Vec3{0.04f, 1.15f, 0.04f}, nu::Vec3{0.9f, 0.3f, 0.9f}}) {
         nine::Shard s;

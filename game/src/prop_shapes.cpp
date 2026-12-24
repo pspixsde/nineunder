@@ -65,7 +65,10 @@ std::vector<std::string> propPieces(const MapObject& obj, PropStage stage) {
     case MapObjectKind::Bones:
         return {variant("bones", 2) + state};
     case MapObjectKind::Cage:
-        return obj.variant == 0 ? std::vector<std::string>{"cage_0" + state, "cage_bones"} : std::vector<std::string>{variant("cage", 2) + state};
+        if (obj.variant == 0 || (hangs(obj) && stage != PropStage::Broken)) { // somebody was left in it
+            return {variant("cage", 3) + state, "cage_bones"};
+        }
+        return {variant("cage", 3) + state};
     case MapObjectKind::Urn:
         return {variant("urn", 2) + state};
     case MapObjectKind::Husk:

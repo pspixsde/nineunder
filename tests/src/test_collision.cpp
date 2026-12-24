@@ -158,3 +158,47 @@ TEST_CASE("editor: rebaking a moved brazier frees the old footprint and blocks t
     CHECK(after.isWalkable({-3.0f, 0.0f}));
     CHECK_FALSE(after.isWalkable({3.0f, 0.0f}));
 }
+
+TEST_CASE("collision: loose pieces fall, pile up and come to rest, and nobody trips over them") {
+    World w;
+    w.physics.addPlane({0.0f, 0.0f, 0.0f}, 40.0f);
+    std::vector<std::vector<nu::Vec3>> bar(1);
+    for (int i = 0; i < 8; ++i) {
+        bar[0].push_back({(i & 1) != 0 ? 0.02f : -0.02f, (i & 2) != 0 ? 1.1f : -1.1f, (i & 4) != 0 ? 0.02f : -0.02f});
+    }
+    const nu::DebrisShapePtr shape = nu::PhysicsWorld::buildDebris(bar);
+    REQUIRE(shape);
+    CHECK_FALSE(nu::PhysicsWorld::buildDebris({{{0.0f, 0.0f, 0.0f}, {1.0f, 0.0f, 0.0f}}})); // no volume
+    std::vector<nu::PhysicsBodyId> bars;
+    for (int i = 0; i < 12; ++i) {
+        const float a = 0.52f * static_cast<float>(i);
+        bars.push_back(w.physics.addDebris(shape, {0.5f * std::cos(a), 1.2f, 0.5f * std::sin(a)}, kNoTurn, 1.0f, {0.6f, 0.0f, 0.0f}, {std::sin(a), 0.0f, -1.0f}));
+        REQUIRE(bars.back().valid);
+    }
+    CHECK_FALSE(w.physics.raycast({-5.0f, 1.0f, 0.5f}, {1.0f, 0.0f, 0.0f}, 10.0f)); // shots and the camera pass
+
+    w.physics.setDebrisMoving(false);
+    const nu::DebrisPose before = w.physics.debrisPose(bars[0]);
+    w.physics.update(1.0f / 60.0f);
+    CHECK(glm::length(w.physics.debrisPose(bars[0]).position - before.position) == 0.0f);
+    w.physics.setDebrisMoving(true);
+    for (int i = 0; i < 60 * 5; ++i) {
+        w.physics.update(1.0f / 60.0f);
+    }
+    for (nu::PhysicsBodyId& id : bars) {
+        const nu::DebrisPose pose = w.physics.debrisPose(id);
+        CHECK_FALSE(pose.awake);
+        CHECK(pose.position.y > 0.0f);
+        CHECK(pose.position.y < 0.6f);
+        w.physics.removeBody(id);
+    }
+
+    // Bodies the filter rejects do not hold them.
+    w.physics.setUserData(w.physics.addBox({2.0f, 0.5f, 2.0f}, {10.0f, 2.0f, 0.0f}, true), 7);
+    w.physics.setDebrisFilter([](uint64_t userData) { return userData != 7; });
+    const nu::PhysicsBodyId through = w.physics.addDebris(shape, {10.0f, 4.5f, 0.0f}, kNoTurn, 1.0f, nu::Vec3{0.0f}, nu::Vec3{0.0f});
+    for (int i = 0; i < 60 * 4; ++i) {
+        w.physics.update(1.0f / 60.0f);
+    }
+    CHECK(w.physics.debrisPose(through).position.y < 1.3f);
+}

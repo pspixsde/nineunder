@@ -66,14 +66,14 @@ class Thing:
         low = min(((m[0][m[1]].reshape(-1, 3) - c) @ r.T)[:, 1].min() for m, *_ in self.groups[group] if len(m[1]))
         return [(*part, r, np.array([at[0], -low - sink, at[1]]) - r @ c) for part in self.groups[group]]
 
-    def pieces(self, hurt, rest, stay=()):
-        """`stay`: groups that are part of the rest and never fly."""
+    def pieces(self, hurt, rest, stay=(), flying=None):
+        """`stay`: groups that are part of the rest and never fly. `flying`: groups to throw instead of the whole ones."""
         out = [self.piece('', self.whole)]
         if hurt is not None:
             out.append(self.piece('_hurt', hurt))
         out.append(self.piece('_rest', rest))
-        flying = [g for g in self.groups if g not in stay]
-        return out + [self.piece(f'_shard_{k:02d}', self.groups[g]) for k, g in enumerate(flying)]
+        flying = {g: parts for g, parts in (flying or self.groups).items() if g not in stay}
+        return out + [self.piece(f'_shard_{k:02d}', parts) for k, parts in enumerate(flying.values())]
 
 
 def curve(points, n):
@@ -369,8 +369,8 @@ def bones(name, count, skulls, spread, seed):
         for s in (-1, 1):
             horn = [(s * (.10 + .17 * math.sin(q)), .28 + .13 * q, -.06 - .16 * q * q) for q in np.linspace(0, 1.5 if k or s > 0 else .8, 9)]
             t.add(f'skull{k}', tube(horn, np.linspace(.034, .006, 9), 8), 'bone', (.42, .38, .33), loc=at, rot=(tilt, yaw, 0))
-    if name == 'cage_bones':   # stays with the cage's floor
-        return [t.piece('', t.whole)]
+    if name == 'cage_bones':   # stays with the cage's floor, or falls out of the hanging one
+        return [t.piece('', t.whole)] + [t.piece(f'_shard_{k:02d}', parts) for k, parts in enumerate(t.groups.values())]
     # What is left: snapped lengths, splinters and one half of a skull.
     rest = []
     for k in range(count + 3):
@@ -473,6 +473,8 @@ def brazier():
 
 
 def cage(variant):
+    """0 stands straight, 1 has sprung bars, 2 hangs: nothing carries it but its ring."""
+    hangs = variant == 2
     t = Thing(f'cage_{variant}', reach=.9)
     half, top = .8, 2.3
     levels = ((.07, 'floor', .11), (1.18, 'rail', .07), (top - .05, 'roof', .11))
@@ -486,10 +488,11 @@ def cage(variant):
         for k in range(8):
             q = -half + (k + .5) * half / 4
             bow = r.normal(0, .02) + (.16 if variant and side == 0 and k in (3, 4) else 0) * (1 if k == 4 else -1)
+            name = f'bar{side}{k}'   # they come down one by one
             pts = [(q + bow * math.sin(PI * h), .07 + h * (top - .1), half + r.normal(0, .004)) for h in np.linspace(0, 1, 6)]
             if variant and side == 0 and k == 5:
                 pts = pts[:3]
-            t.add(f'bar{side}{k // 2}', tube(pts, .021, 7), 'iron', IRON, rot=(0, side * PI / 2, 0), sharp=60, shift=(r.random(), r.random()))
+            t.add(name, tube(pts, .021, 7), 'iron', IRON, rot=(0, side * PI / 2, 0), sharp=60, shift=(r.random(), r.random()))
     for i, (x, z) in enumerate(((-1, -1), (-1, 1), (1, -1), (1, 1))):
         t.add(f'post{i}', box(.075, top, .075, .01), 'iron', IRON, loc=(x * half, top / 2, z * half))
         t.add('roof', tube([(x * half, top, z * half), (x * half * .75, top + .2, z * half * .75), (x * .1, top + .36, z * .1), (0, top + .38, 0)], .026, 7), 'iron', IRON, sharp=60)
@@ -500,9 +503,10 @@ def cage(variant):
     t.add('roof', tube([(math.cos(a) * .1, top + .48 + math.sin(a) * .1, 0) for a in np.linspace(0, 2 * PI, 17)], .02, 6), 'iron', IRON, sharp=60)
     t.add('rail1', box(.16, .22, .07, .015), 'iron', IRON, loc=(.5, 1.18, half + .07))   # lock
 
-    # Hurt: racked sideways, its bars sprung.
-    rack = leaning(.13, .1, .7)
-    hurt = []
+    # Hurt: racked sideways, its bars sprung. A hanging one only twists: its ring stays on the chain. The pieces
+    # it breaks into are cut from this one, so that nothing jumps when it goes.
+    rack = (lambda v: v) if hangs else leaning(.13, .1, .7)
+    bend = {}
     for g, parts in t.groups.items():
         push = r.uniform(.03, .13) * r.choice([-1, 1, 1]) if g.startswith('bar') else 0.0
         side = int(g[3]) * PI / 2 if g.startswith('bar') else 0.0
@@ -516,19 +520,17 @@ def cage(variant):
             return rack(np.stack((x, v[:, 1], z), 1))
 
         if g.startswith('bar'):   # long straight tubes need rings to bend at; they have six
-            hurt += bent(parts, spring)
+            bend[g] = bent(parts, spring)
         elif g == 'floor':
-            hurt += parts
+            bend[g] = parts
         else:
             fine = [((lambda m: remesh_long(m))(m), mat, tint, kw) for m, mat, tint, kw in parts]
-            hurt += bent(fine, spring)
-    rest = t.moved('floor')
-    for k, g in enumerate(r.permutation([g for g in t.groups if g.startswith('bar')])[:6]):
-        a, d = k * 1.05 + r.uniform(0, .4), r.uniform(.55, 1.0)
-        side = int(g[3]) * PI / 2
-        rest += t.laid(g, (math.cos(a) * d, math.sin(a) * d), r.uniform(0, 6), (math.sin(side), 0, math.cos(side)), r.normal(0, .015), sink=.0)
-    rest += t.laid('post1', (1.05, -.25), 1.25, (0, 0, 1), sink=.0) + t.laid('rail0', (-1.0, .35), 1.9, (0, 0, 1), sink=.0)
-    return t.pieces(hurt, rest, ('floor',))
+            bend[g] = bent(fine, spring)
+    hurt = [part for parts in bend.values() for part in parts]
+    if not hangs:   # its floor stays where it stood; the rest lies where it falls
+        return t.pieces(hurt, t.moved('floor'), ('floor',), bend)
+    t.groups['ring'] = [(tube([(math.cos(a) * .1, top + .48 + math.sin(a) * .1, 0) for a in np.linspace(.35, 2.5, 9)], .02, 6), 'iron', IRON, dict(sharp=60))]
+    return t.pieces(hurt, t.moved('ring'), (), bend)   # torn off below the ring
 
 
 def remesh_long(m, step=.4):
@@ -546,4 +548,4 @@ def remesh_long(m, step=.4):
 
 
 def iron():
-    return brazier() + cage(0) + cage(1) + bones('bones_0', 7, 1, .75, 41) + bones('bones_1', 9, 2, .85, 57) + bones('cage_bones', 5, 1, .42, 73)
+    return brazier() + cage(0) + cage(1) + cage(2) + bones('bones_0', 7, 1, .75, 41) + bones('bones_1', 9, 2, .85, 57) + bones('cage_bones', 5, 1, .42, 73)

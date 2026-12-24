@@ -406,7 +406,7 @@
     {"type": "pillar", "pos": [-11.5, 0, 16.5], "aggroRadius": 16, "radius": 1, "yaw": 40, "scale": 1, "variant": 2},
     {"type": "brazier", "pos": [40.3, 0, -9.6], "aggroRadius": 16, "radius": 1, "yaw": 0, "scale": 1, "variant": 0},
     {"type": "brazier", "pos": [43.5, 0, 4.4], "aggroRadius": 16, "radius": 1, "yaw": 0, "scale": 1, "variant": 0},
-    {"type": "cage", "pos": [42.3, 0, -11.3], "aggroRadius": 16, "radius": 1, "yaw": 75, "scale": 1, "variant": 0},
+    {"type": "cage", "pos": [39.4, 0, -15.4], "aggroRadius": 16, "radius": 1, "yaw": 75, "scale": 1, "variant": 0},
     {"type": "urn", "pos": [45.8, 0, 2.7], "aggroRadius": 16, "radius": 1, "yaw": 20, "scale": 1, "variant": 0},
     {"type": "urn", "pos": [45.8, 0, 3.6], "aggroRadius": 16, "radius": 1, "yaw": 140, "scale": 1, "variant": 1},
     {"type": "urn", "pos": [45.0, 0, 3.3], "aggroRadius": 16, "radius": 1, "yaw": 70, "scale": 1, "variant": 0},
@@ -415,6 +415,7 @@
     {"type": "bones", "pos": [41.6, 0, -7.8], "aggroRadius": 16, "radius": 1, "yaw": 30, "scale": 1, "variant": 1},
     {"type": "bones", "pos": [40.5, 0, 2.0], "aggroRadius": 16, "radius": 1, "yaw": 200, "scale": 0.8, "variant": 0},
     {"type": "brazier", "pos": [-15.0, 0, 17.6], "aggroRadius": 16, "radius": 1, "yaw": 0, "scale": 1, "variant": 0},
-    {"type": "brazier", "pos": [15.0, 0, 18.8], "aggroRadius": 16, "radius": 1, "yaw": 0, "scale": 1, "variant": 0}
+    {"type": "brazier", "pos": [15.0, 0, 18.8], "aggroRadius": 16, "radius": 1, "yaw": 0, "scale": 1, "variant": 0},
+    {"type": "cage", "pos": [43.005, 4.698, -11.545], "aggroRadius": 16, "radius": 1, "yaw": -57.4, "scale": 1.16, "variant": 2}
   ]
 }

@@ -125,6 +125,10 @@ struct ArenaMap {
 
 /// True for kinds that are pure set dressing (not enemies, ink pools or terrain).
 [[nodiscard]] bool isPropKind(MapObjectKind kind);
+/// A cage on a chain: it keeps the height the map gives it, and nobody walks into it.
+[[nodiscard]] inline bool hangs(const MapObject& obj) {
+    return obj.kind == MapObjectKind::Cage && obj.variant == 2;
+}
 /// Imps, Hellhounds and Brutes placed in the map.
 [[nodiscard]] bool isEnemyKind(MapObjectKind kind);
 /// Terraces, ramps, stairs and basins.

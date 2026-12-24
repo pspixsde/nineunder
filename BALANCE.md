@@ -271,7 +271,7 @@ recoveries follow the [authored clips](docs/CHARACTERS.md#unbound-warden-chr_war
 | Knockback share | `enemies.warden.knockback` | 0.15 | | |
 | Turn rate (degrees/s) | `enemies.warden.turnRate` | 135 | | |
 | Chop damage | `enemies.warden.attackDamage` | 165 | | |
-| XP per twin | `enemies.warden.xp` | 120 | | |
+| XP per twin | `enemies.warden.xp` | 190 | | |
 
 ---
 
@@ -334,16 +334,16 @@ Only Scoriath's attacks break things. A hit in the second half of its count show
 ## Progression (v0.12.0, PLAYTEST #18)
 
 Kills give **XP**; levels give **Nox** (minor skills) and, every third level, a **Pure Nox**
-(a major skill). Level, XP, Nox and skills reset every run (PLAYTEST Q7). Planned on paper
+(major skills). Level, XP, Nox and skills reset every run (PLAYTEST Q7). Planned on paper
 first, from the stat model above; `nu_tests` ("Arena I pace") checks the result against the
 shipped map.
 
 **1. XP = 2.5 per fireball an enemy takes to kill.** Its XP is the work it costs, not how scary
-it is: Imp (4 fireballs) **10**, Hellhound (6) **15**. Scavenger Brute (12) **30**.
+it is: Imp (4 fireballs) **10**, Hellhound (6) **15**. Scavenger Brute (12) **30**. An Unbound
+Warden (48) would be 120; the boss pays **190**, so that beating both gives level 12 and its Pure Nox.
 
-**2. Arena I waves** give 630 XP before the boss. The first two clears each pay a level,
-so the first major can be ready for the Brute in wave 3. Level 6 comes during wave 5 and
-level 9 during wave 7. That gives a budget of 16 Nox and 3 Pure Nox before the den opens.
+**2. Arena I waves** give 630 XP before the boss, about a level a wave. That is a budget of 16 Nox and 3 Pure Nox
+before the den opens. Both Wardens bring it to 22 and 4.
 
 | Wave | Imps | Hounds | Brutes | XP | Total XP | Level |
 |------|------|--------|--------|----|----------|-------|
@@ -355,10 +355,18 @@ level 9 during wave 7. That gives a budget of 16 Nox and 3 Pure Nox before the d
 | 6 | 3 | 2 | 2 | 120 | 475 | 7 |
 | 7 | 5 | 3 | 2 | 155 | 630 | 9 |
 
-Both Wardens together pay another 240 XP. A full clear earns 870 total XP and reaches level 11.
+**3. XP to the next level = 40 + 10 × (level − 1).** Every level pays 2 Nox. The curve is the one from v0.12: the pace of
+levels was right, but a level bought two of the 20 minors, so by the den he owned nearly all of them.
 
-**3. XP to the next level = 40 + 10 × (level − 1).** A minor costs 1 Nox and a major
-costs 1 Pure Nox. Two minors lead to each major. The tree pauses the game.
+**4. The budget buys a build, not the tree.** All minors cost 52 Nox and all majors 12 Pure Nox, over three times what Arena I
+pays before the den. By then he can have
+
+- **one branch to its end**: 9–11 Nox, both of its majors, and 5–7 Nox left for another; or
+- **the near major of three branches**: 4–5 Nox and 1 Pure Nox each.
+
+The first minor is there at level 2, the first major by level 4. After that he saves: following a branch, at most six of the
+eight level-ups before the den end in a purchase. The tree pauses the game, and once he has looked and closed it, the HUD stays quiet until
+more Nox comes in. `nu_tests` plays all four branches through.
 
 | Stat | Key | Current | Suggested | Notes |
 |------|-----|---------|-----------|-------|
@@ -367,44 +375,72 @@ costs 1 Pure Nox. Two minors lead to each major. The tree pauses the game.
 | Scavenger Brute XP | `enemies.brute.xp` | 30 | | Rule 1: 12 fireballs × 2.5 |
 | XP for level 2 | `economy.xpFirstLevel` | 40 | | Rule 3: exactly Arena I's wave 1 |
 | XP step per level | `economy.xpLevelStep` | 10 | | Rule 3: one level per wave early, slower later |
-| Nox per level | `economy.noxPerLevel` | 2 | | Two minors a level |
-| Pure Nox every N levels | `economy.pureNoxEveryLevels` | 3 | | Levels 3, 6, 9 …: one major per ~arena |
-| Minor skill cost (Nox) | `economy.minorSkillCost` | 1 | | |
-| Major skill cost (Pure Nox) | `economy.majorSkillCost` | 1 | | |
+| Nox per level | `economy.noxPerLevel` | 2 | | One cheap minor, or half a dear one |
+| Pure Nox every N levels | `economy.pureNoxEveryLevels` | 3 | | Levels 3, 6, 9 …: three before the den, a fourth from the boss |
 
 ---
 
 ## Skills (v0.12.0, PLAYTEST #17)
 
-The tree lives in `assets/data/skill_tree.json` (node list: PLAYTEST.md → v0.12.0). Four
-branches (Pyre, Magma, Ash, Ward), 20 minors and 8 majors. Two rules for the numbers:
+The tree lives in `assets/data/skill_tree.json`, prices included. Four branches (Pyre, Magma, Ash, Ward), 20 minors and 8
+majors, and one **passive** that is his from the start. The passive belongs to the character, so it comes with his tree;
+another character's file has another. Scoriath's is the [finisher](#finisher).
 
-**1. Minors are small bumps; majors change how you play.** No minor, and not even **every
-minor at once**, moves a hits-to-kill breakpoint of the stat model: Imp 4 fireballs, Hellhound
-6, Q + 2 for an Imp. `nu_tests` checks it on the shipped files. The Scavenger Brute is the exception: over
-twelve hits both fireball minors together save one (11).
+**1. 1 Nox = 5 % worth.** Worth is how much better a number gets, times how much of a fight that number is:
 
-**2. Percentages on one number add up and apply to the base** (two +6 % = +12 %, not
-1.06 × 1.06). Flat amounts are added after.
+| Number | Share of a fight | Why |
+|--------|------------------|-----|
+| Sustained fire (damage, clip, reload) | 1 | The main source of damage, always there |
+| Max HP | 1 | The barrier and the finisher grow with it |
+| Ultimate (damage, how often) | 0.5 | ~220 DPS for 10 of every 45 s is ~49 DPS, against 66 of plain fire |
+| Lava wave (how often) | 0.5 | 68 on two or three enemies every 7 s, and it breaks attacks. Its damage alone 0.4, its area 0.25 |
+| Barrier (absorb, how often) | 0.5 | 310 HP every 16 s next to 620 of his own. How long it lasts 0.3 |
+| Dash (how often, how far) | 0.4 | Escape, not damage |
+| Scorch trail (damage, how long) | 0.2 | Only what follows him feels it |
 
-| Node | Effect | Why this number |
-|------|--------|-----------------|
-| Hotter Coals, White Heat | Fireball damage +6 % each | Both: 34 → 38. An Imp needs 3.4 fireballs → still 4; a hound 5.3 → still 6 |
-| Deep Clip | Clip +1 (6 → 7) | One more shot before a reload; Pyroclasm's heavy shot comes one later |
-| Quick Hands | Reload −20 % (1.5 → 1.2 s) | Less dead time, still a window an Imp can punish |
-| Stone Hide, Basalt Hide | Max HP +8 % each | Both: 620 → 719, about one more Imp volley |
-| Quick Flow | Q cooldown −1 s (7 → 6) | Q every fight beat, not twice in one |
-| Long Flow | Q range +2 m (9 → 11) | Reaches the back of a pack |
-| Searing Flow | Q damage +10 % (68 → 75) | Q + 1 fireball (109) still short of an Imp (130) |
-| Short Breath | Dash cooldown −0.75 s | With Restless Embers: 5 → 3.75 s, never below 3 |
-| Long Stride | Dash duration +0.07 s | About 1.5 m more ground |
-| Lingering Ash | Scorch +1 s (3 → 4) | A trail that is still there when the hound comes round |
-| Cinder Soles | Scorch DPS +25 % (12 → 15) | Ground you leave behind matters, still not a kill on its own |
-| Thick Ward | Barrier absorbs +10 % of max HP (50 → 60 %) | One more bite before it breaks |
-| Quick Ward, Restless Embers | Barrier cooldown −2 s / −1 s | 16 → 13 s with both |
-| Long Ward | Barrier +1 s (4 → 5) | Time to walk through a volley, not camp |
-| Kiln Breath | Ultimate cooldown −5 s (45 → 40) | One more ult in a long arena |
-| Directional Dash, Barrier Reload | Behaviours | Carried over from v0.10 |
+The price is the worth ÷ 5, rounded. The two minors that switch on a behaviour cost 2. `nu_tests` works the prices out again.
+
+**2. What he pays for, he feels.** A minor that adds damage or HP takes a shot off a kill or adds a blow to his life. (Until now
+the rule was the opposite: both fireball minors together changed nothing on an Imp or a hound.) The tooltip works out which.
+
+**3. The passive stays in reach.** No sum of minors lets plain hits skip past an Imp's weak window: with +27 % fireball damage
+three shots would kill it outright, and he could never tear it apart. That is why there is one fireball minor, at +18 %.
+
+**4. Percentages on one number add up and apply to the base** (+10 % and +15 % = +25 %). Flat amounts are added after.
+
+| Minor | Cost | Effect | Worth | What it means |
+|-------|------|--------|-------|---------------|
+| Quick Hands | 2 | Reload −20 % (1.5 → 1.2 s) | 11 % | 66 → 73 DPS |
+| Deep Clip | 2 | Clip +2 (6 → 8) | 10 % | Two Imps to a clip |
+| Hotter Coals | 4 | Fireball damage +18 % (34 → 40) | 18 % | Hellhound 6 → 5, Brute 12 → 10, Warden 48 → 41 |
+| White Heat | 3 | Ultimate fireball +30 % (46 → 60) | 15 % | In the ultimate: Hellhound 5 → 4, Brute 9 → 7 |
+| Stone Hide | 2 | Max HP +10 % | 10 % | One more spit, bite or axe blow |
+| Quick Flow | 3 | Q cooldown −1.5 s (7 → 5.5) | 14 % | Q every fight beat |
+| Long Flow | 3 | Q range +3 m, end width +1.5 m | 15 % | 60 % more ground: the back of a pack |
+| Basalt Hide | 3 | Max HP +15 % | 15 % | With Stone Hide 620 → 775: a sixth Brute slam |
+| Directional Dash | 2 | Behaviour, and turning +60 °/s | — | Judged, not computed |
+| Short Breath | 3 | Dash cooldown −1.25 s (5 → 3.75) | 13 % | With Restless Embers 3.25, never below 3 |
+| Long Stride | 2 | Dash duration +0.1 s | 10 % | About 2 m more ground |
+| Lingering Ash | 3 | Scorch trail +2 s (3 → 5) | 13 % | Still there when the hound comes round |
+| Barrier Reload | 2 | Behaviour | — | A reload saved per barrier |
+| Thick Ward | 3 | Barrier absorbs +15 % of max HP (50 → 65 %) | 15 % | Two more spits, or one more bite |
+| Quick Ward | 2 | Barrier cooldown −3 s (16 → 13) | 12 % | With Restless Embers 11.5 |
+| Long Ward | 2 | Barrier +1.5 s (4 → 5.5) | 11 % | Never up more than half the time |
+| Searing Flow | 4 | Q damage +45 % (68 → 99) | 18 % | Q + 1 fireball kills an Imp, Q + 3 a Hellhound |
+| Cinder Soles | 2 | Scorch damage +50 % (12 → 18) | 10 % | Molten Wake burns with it |
+| Restless Embers | 2 | Dash cooldown −0.5 s, barrier −1.5 s | 10 % | |
+| Kiln Breath | 3 | Ultimate cooldown −10 s (45 → 35) | 14 % | One more ultimate in a long arena |
+
+| Major | Cost | Why that much |
+|-------|------|---------------|
+| Pyroclasm | 1 | A sixth more damage on one enemy, a fireball's worth to everything beside it |
+| Molten Wake | 1 | Half a wave again on whatever stays in it, and it slows |
+| Momentum | 1 | 1.5× speed for 2 of every 5 s |
+| Barrier Nova | 1 | A second Q every barrier, all round him |
+| Kindling | 2 | 24 burn on every hit of 34, stacking: up to +70 % on one enemy. It cost the same as Pyroclasm; now it ends the branch |
+| Twin Flow | 2 | Two charges, and Q's cooldown −1.5 s. The second charge alone never added a wave per minute |
+| Cinder Rush | 2 | 2 D to all he passes, and 0.5 s off the next dash for each: a pack feeds the dash |
+| Returning Fire | 2 | 2 D back at the spitter, and 0.5 s off the next barrier for each blow it takes |
 
 **Majors** are flags the game code checks; the numbers they need, in fireballs (D) so they follow
 the fireball and its minors:
@@ -416,16 +452,20 @@ the fireball and its minors:
 | Pyroclasm blast radius (m) | `skills.pyroclasm.blastRadius` | 2.5 | | A tight pack, not the room |
 | Molten Wake duration (s) | `skills.moltenWake.duration` | 3 | | Burns at scorch DPS while it lasts |
 | Twin Flow charges | `skills.twinFlow.charges` | 2 | | Recharged one at a time by Q's cooldown |
-| Cinder Rush hit (× D) | `skills.cinderRush.damageMul` | 1 | | Once per enemy per dash |
-| Cinder Rush stagger (s) | `skills.cinderRush.stagger` | 0.5 | | Breaks a wind-up or a lunge |
+| Cinder Rush hit (× D) | `skills.cinderRush.damageMul` | 2 | | Once per enemy per dash |
+| Cinder Rush stagger (s) | `skills.cinderRush.stagger` | 0.8 | | Breaks a wind-up or a lunge |
+| Cinder Rush refund (s) | `skills.cinderRush.refund` | 0.5 | | Off the dash's cooldown, per enemy hit |
 | Cinder Rush reach (m) | `skills.cinderRush.reach` | 0.6 | | Added to the enemy's body radius |
-| Returning Fire shot (× D) | `skills.returningFire.damageMul` | 1 | | Spit the barrier absorbs flies back |
-| Returning Fire stagger (s) | `skills.returningFire.stagger` | 0.6 | | A hound that bites the barrier, also set burning |
+| Returning Fire shot (× D) | `skills.returningFire.damageMul` | 2 | | Spit the barrier absorbs flies back |
+| Returning Fire refund (s) | `skills.returningFire.refund` | 0.5 | | Off the barrier's cooldown, per blow it takes |
+| Returning Fire stagger (s) | `skills.returningFire.stagger` | 0.8 | | Whatever strikes the barrier up close, also set burning |
 
 ---
 
 ## Open tuning questions
 
+- Pre-den builds now hold 5 or so minors and 2–3 majors instead of 16 and 3: stronger in one thing, weaker in the rest. Are the
+  Wardens still fair for a build with no HP or barrier in it?
 - Does a 4-fireball Imp feel like fodder in a real fight, or too fragile next to its
   repositioning? (If too fragile: Fodder = 5 D, HP 166.)
 - Is a 7 s lava wave cooldown short enough that Q is used every fight beat, not saved?

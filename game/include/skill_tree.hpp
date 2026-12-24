@@ -3,8 +3,9 @@
 // The skill tree (PLAYTEST #17): nodes, links and effects come from assets/data/skill_tree.json
 // (hot-reloaded in dev). Minor nodes change tuning numbers (a % on a key, or a flat add); majors
 // (and a few minors) switch on a behaviour, a `SkillFlag`, that the game code checks. A node can
-// be bought when it is linked to one you own (the origin counts as owned) and you can pay for it.
-// The node list and the reasoning behind each number: docs/archive/PLAYTEST_v0.7-v0.14.md -> v0.12.0, BALANCE.md -> Skills.
+// be bought when it is linked to one you own (the origin counts as owned) and you can pay for it:
+// each has its own `cost`, Nox for a minor and Pure Nox for a major.
+// The node list and the reasoning behind each number: BALANCE.md -> Skills.
 
 #include "run_state.hpp"
 #include "tuning.hpp"
@@ -69,13 +70,22 @@ struct SkillNode {
     std::string branch; ///< SkillBranch id ("" for the origin and bridges' own colour).
     std::string desc;   ///< May hold {tuning.key} placeholders (describeSkill).
     SkillNodeKind kind = SkillNodeKind::Minor;
+    int cost = 0;       ///< Nox (minor) or Pure Nox (major).
     nu::Vec2 pos{};     ///< Tree space, +y up; the origin at 0,0.
     std::vector<std::string> links; ///< As written in the file (one direction is enough).
     std::vector<int> neighbours;    ///< Resolved, both directions.
     std::vector<SkillEffect> effects;
 };
 
+/// What this character can do from the start, whatever he buys. It belongs to him, so it comes with his tree.
+struct SkillPassive {
+    std::string name; ///< Empty: none.
+    std::string desc; ///< As SkillNode::desc.
+    std::string action; ///< The input it is used with ("finisher"), or empty.
+};
+
 struct SkillTree {
+    SkillPassive passive{};
     std::vector<SkillBranch> branches;
     std::vector<SkillNode> nodes;
     int origin = -1;
@@ -103,23 +113,22 @@ enum class SkillUnlock : uint8_t {
 };
 
 /// Can `node` be bought now?
-[[nodiscard]] SkillUnlock checkSkillUnlock(const SkillTree& tree, int node, const RunState& run,
-                                           const EconomyTuning& economy);
+[[nodiscard]] SkillUnlock checkSkillUnlock(const SkillTree& tree, int node, const RunState& run);
 
 /// What the HUD tells the player about unspent Nox, weakest first.
 enum class SkillCall : uint8_t {
     None,
     Nox,      ///< A minor can be bought now.
-    PurePath, ///< Pure Nox is held for a major, but no path leads to one yet: a minor bought now opens it.
+    PurePath, ///< Pure Nox is held for a major, and the Nox in hand pays for the minors on the way to it.
     PureReady ///< A major can be bought now.
 };
 struct SkillCallInfo {
     SkillCall call = SkillCall::None;
     int inReach = 0; ///< Nodes that can be bought now.
 };
-[[nodiscard]] SkillCallInfo skillCall(const SkillTree& tree, const RunState& run, const EconomyTuning& economy);
+[[nodiscard]] SkillCallInfo skillCall(const SkillTree& tree, const RunState& run);
 /// Buys `node` if checkSkillUnlock is Ok (pays and marks it owned).
-SkillUnlock unlockSkill(const SkillTree& tree, int node, RunState& run, const EconomyTuning& economy);
+SkillUnlock unlockSkill(const SkillTree& tree, int node, RunState& run);
 
 /// The flags the owned nodes switch on.
 [[nodiscard]] SkillFlags skillFlags(const SkillTree& tree, const SkillTreeState& state);
@@ -131,7 +140,14 @@ SkillUnlock unlockSkill(const SkillTree& tree, int node, RunState& run, const Ec
 /// A tuning value by key (formatted shortest, e.g. "0.5", "34"); "?" if unknown.
 [[nodiscard]] std::string formatTuningValue(const Tuning& tuning, std::string_view key);
 
-/// The node's description with every {tuning.key} replaced by its value in `tuning`.
-[[nodiscard]] std::string describeSkill(const SkillNode& node, const Tuning& tuning);
+/// `desc` with every {tuning.key} replaced by its value in `tuning`; {tuning.key%} as a percentage.
+[[nodiscard]] std::string describeSkill(std::string_view desc, const Tuning& tuning);
+
+/// What going from `now` to `next` means in a fight, one line each: fewer shots to a kill, more blows
+/// survived, more damage a second. `arrow` stands between before and after.
+[[nodiscard]] std::vector<std::string> skillPayoffs(const Tuning& now, const Tuning& next, std::string_view arrow = "->");
+
+/// Damage a second of his own fire, reloads included.
+[[nodiscard]] float sustainedFire(const Tuning& tuning);
 
 } // namespace nine

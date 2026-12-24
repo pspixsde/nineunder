@@ -244,7 +244,10 @@ ui::HudModel GameApp::buildHudModel() {
     }
     m.skillTreeOpen = skillTreeOpen_;
     m.skillTreeKey = actionKeyLabels_[static_cast<size_t>(Action::SkillTree)].c_str();
-    const SkillCallInfo call = skillCall(skillTree_, run_, tuning_.economy);
+    SkillCallInfo call = skillCall(skillTree_, run_);
+    if (run_.nox <= skillSeenNox_ && run_.pureNox <= skillSeenPure_) {
+        call.call = SkillCall::None; // he has looked and is saving up: silent until more comes in
+    }
     m.powerCall = call.call == SkillCall::PureReady  ? ui::PowerCall::PureReady
                   : call.call == SkillCall::PurePath ? ui::PowerCall::PurePath
                   : call.call == SkillCall::Nox      ? ui::PowerCall::Nox

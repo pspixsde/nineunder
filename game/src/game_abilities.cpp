@@ -343,6 +343,7 @@ void GameApp::updateCinderRush() {
             continue;
         }
         player_.dashHits.push_back(i);
+        player_.dashCooldown = std::max(0.0f, player_.dashCooldown - c.refund);
         damageEnemy(enemy, tuning_.player.fireball.damage * c.damageMul, enemy.position + nu::Vec3{0.0f, 1.0f, 0.0f});
         bool broke = false;
         if (enemy.alive) {
@@ -350,7 +351,8 @@ void GameApp::updateCinderRush() {
         }
         triggerHitFeel(true);
         sounds_.playAt(Sfx::SlashHit, enemy.position + nu::Vec3{0.0f, 1.0f, 0.0f});
-        NU_GAME_INFO("Cinder Rush hit {} (HP {:.0f}{})", arch.name, enemy.hp, broke ? ", broke its attack" : "");
+        NU_GAME_INFO("Cinder Rush hit {} (HP {:.0f}{}); next dash in {:.2f} s", arch.name, enemy.hp, broke ? ", broke its attack" : "",
+                     player_.dashCooldown);
     }
 }
 

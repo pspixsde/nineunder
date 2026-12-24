@@ -505,6 +505,8 @@ private:
     void updatePlayerMoveSpeed();
     void toggleSkillTree();
     void closeSkillTree();
+    /// The character's passive, always on: a card beside the tree.
+    void drawPassiveCard(ImDrawList* dl, ImVec2 at, float right, float s, float time);
     /// Buys skillTree_.nodes[node] if it can be bought (skill_tree.hpp).
     void tryUnlockSkill(int node);
     void updateCombat(float dt);
@@ -677,6 +679,8 @@ private:
     Tuning tuning_{};     ///< What plays: tuningBase_ with the owned skills applied (refreshSkills).
     SkillTree skillTree_{};
     SkillFlags skillFlags_{};
+    int skillSeenNox_ = 0; ///< The wallet when the tree was last closed.
+    int skillSeenPure_ = 0;
     // Skill tree view (PLAYTEST #17): pan in pixels from the centre, zoom 0.6..1.8.
     nu::Vec2 skillPan_{0.0f, 0.0f};
     float skillZoom_ = 1.0f;

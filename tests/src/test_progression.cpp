@@ -1,5 +1,6 @@
 #include "map_data.hpp"
 #include "progression.hpp"
+#include "skill_tree.hpp"
 #include "tuning.hpp"
 
 #include <doctest/doctest.h>
@@ -91,6 +92,67 @@ TEST_CASE("progression: Arena I pace with the shipped tuning.json and map") {
     CHECK(run.xp == 30);
     const int wardenXp = t.enemies[static_cast<size_t>(nine::EnemyType::Warden)].xp;
     (void)nine::addXp(run, 2 * wardenXp, t.economy);
-    CHECK(run.level == 11);
+    CHECK(run.level == 12); // the boss pays a major power
     CHECK(run.xp == 20);
+    CHECK(run.nox == 22);
+    CHECK(run.pureNox == 4);
+}
+
+// The tree must ask for choices, not clicks (BALANCE.md -> Progression).
+TEST_CASE("progression: Arena I pays for one branch or three powers, never the whole tree") {
+    const nine::Tuning t = shippedTuning();
+    nine::SkillTree tree;
+    std::vector<std::string> warnings;
+    std::string error;
+    REQUIRE(nine::loadSkillTree(kSourceDir / "assets/data/skill_tree.json", tree, warnings, error));
+
+    const int noxAtDen = 8 * t.economy.noxPerLevel; // level 9
+    const int pureAtDen = 3;
+    int nox = 0;
+    int pure = 0;
+    for (const nine::SkillBranch& b : tree.branches) {
+        if (b.name.empty()) {
+            continue;
+        }
+        // Follow one branch: buy the next node on it as soon as it can be paid for.
+        std::vector<int> plan;
+        int branchNox = 0;
+        for (size_t i = 0; i < tree.nodes.size(); ++i) {
+            if (tree.nodes[i].branch == b.id) {
+                plan.push_back(static_cast<int>(i));
+                branchNox += tree.nodes[i].kind == nine::SkillNodeKind::Minor ? tree.nodes[i].cost : 0;
+            }
+        }
+        INFO(b.id);
+        CHECK(plan.size() == 6);
+        CHECK(branchNox <= noxAtDen);
+        nine::RunState run = nine::newRunState(t.player.maxHp);
+        int firstMajor = 0;
+        int levelsWithPurchase = 0;
+        while (run.level < 9) {
+            (void)nine::addXp(run, nine::xpToNextLevel(run.level, t.economy), t.economy);
+            bool bought = false;
+            for (bool again = true; again;) {
+                again = false;
+                for (const int i : plan) {
+                    if (nine::unlockSkill(tree, i, run) == nine::SkillUnlock::Ok) {
+                        again = bought = true;
+                        if (tree.nodes[static_cast<size_t>(i)].kind == nine::SkillNodeKind::Major && firstMajor == 0) {
+                            firstMajor = run.level;
+                        }
+                    }
+                }
+            }
+            levelsWithPurchase += bought ? 1 : 0;
+        }
+        CHECK(run.skills.owned.size() == 6); // both majors, right before the Wardens
+        CHECK(firstMajor <= 4);
+        CHECK(levelsWithPurchase <= 6); // of 8 level-ups
+    }
+    for (const nine::SkillNode& n : tree.nodes) {
+        nox += n.kind == nine::SkillNodeKind::Minor ? n.cost : 0;
+        pure += n.kind == nine::SkillNodeKind::Major ? n.cost : 0;
+    }
+    CHECK(nox >= 3 * noxAtDen);
+    CHECK(pure >= 3 * pureAtDen);
 }

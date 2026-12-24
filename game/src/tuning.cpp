@@ -137,8 +137,10 @@ std::vector<TuningField> tuningFields(Tuning& t) {
     add("skills.cinderRush.damageMul", s.cinderRush.damageMul);
     add("skills.cinderRush.stagger", s.cinderRush.stagger);
     add("skills.cinderRush.reach", s.cinderRush.reach);
+    add("skills.cinderRush.refund", s.cinderRush.refund);
     add("skills.returningFire.damageMul", s.returningFire.damageMul);
     add("skills.returningFire.stagger", s.returningFire.stagger);
+    add("skills.returningFire.refund", s.returningFire.refund);
 
     FinisherTuning& fi = t.finisher;
     add("finisher.healthFraction", fi.healthFraction);
@@ -231,8 +233,6 @@ std::vector<TuningField> tuningFields(Tuning& t) {
     addInt("economy.xpLevelStep", e.xpLevelStep);
     addInt("economy.noxPerLevel", e.noxPerLevel);
     addInt("economy.pureNoxEveryLevels", e.pureNoxEveryLevels);
-    addInt("economy.minorSkillCost", e.minorSkillCost);
-    addInt("economy.majorSkillCost", e.majorSkillCost);
 
     FeelTuning& fe = t.feel;
     add("feel.hitstopLight", fe.hitstopLight);

@@ -11,6 +11,9 @@ changes by theme. They have no separate builds or release dates.
 
 ### Added
 
+- **Scoriath's passive has a place in the skill tree.** A card beside the tree shows Ember Harvest, the finisher he always has: how weak
+  an Imp must be, what it gives back and the button. It belongs to him; another character will have another.
+- **Skill tooltips say what you get.** "Hellhound: 6 → 5 fireballs", one more blow survived, damage a second.
 - **Enemy testing ground.** Run `.\scripts\run.ps1 --test-enemy brute` to fight one enemy on a flat floor.
   F5 restarts the fight and F6 cycles through Imps, Hellhounds, Brutes and single Wardens.
 
@@ -43,6 +46,16 @@ changes by theme. They have no separate builds or release dates.
 
 ### Changed
 
+- **Skills cost what they are worth.** Minors cost 2 to 4 Nox, a branch's first major 1 Pure Nox and its last 2. The price stands
+  on the node. Arena I pays for one whole branch or three first majors before the Wardens, no longer for nearly everything.
+- **Skills are bigger.** Every damage and health skill now takes a shot off a kill or adds a blow to your life. Deep Clip gives two
+  shots, Hotter Coals +18 % damage, Searing Flow +45 %, Kiln Breath 10 s off the ultimate, and so on through the tree.
+- White Heat now strengthens the ultimate's fireballs. Quick Hands and Pyroclasm come early in Pyre; Kindling, the strongest, ends it.
+- **Stronger last majors.** Cinder Rush hits twice as hard and every enemy it hits brings the next dash closer. Returning Fire hits twice as
+  hard and every blow on the barrier brings the next one closer. Twin Flow also recharges faster.
+- The Wardens give more XP: beating both pays a Pure Nox.
+- The HUD stops asking you to spend Nox once you have looked at the tree and closed it, until you earn more. It points to a major
+  power only when you can pay for the way there.
 - Brutes are 20% larger and both Wardens are a third larger. Their hit volumes grow with them. The twins have a wider den and more room in the entrance shot.
 
 - **Imps look like the dead they are.** Their skin is paler and greyer, still warm enough to stand out from the paving.

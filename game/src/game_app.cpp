@@ -988,6 +988,7 @@ void GameApp::resetEncounter() {
     skillPan_ = {0.0f, 0.0f};
     skillZoom_ = 1.0f;
     skillBurstNode_ = -1;
+    skillSeenNox_ = skillSeenPure_ = 0;
     moveOverride_.reset();
     projectiles_.clear();
     scorchZones_.clear();

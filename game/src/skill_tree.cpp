@@ -1,5 +1,7 @@
 #include "skill_tree.hpp"
 
+#include "kit_math.hpp"
+
 #include "nu/platform/filesystem.hpp"
 
 #include <nlohmann/json.hpp>
@@ -7,6 +9,7 @@
 #include <algorithm>
 #include <charconv>
 #include <cmath>
+#include <limits>
 #include <map>
 #include <set>
 #include <system_error>
@@ -23,7 +26,8 @@ constexpr std::array<const char*, kSkillFlagCount> kFlagNames{
 
 std::string formatNumber(float v) {
     char buf[32];
-    const float rounded = std::round(v * 100.0f) / 100.0f; // descriptions: at most two decimals
+    const float digits = std::abs(v) >= 10.0f ? 10.0f : 100.0f; // descriptions: two decimals at most, one on big numbers
+    const float rounded = std::round(v * digits) / digits;
     const auto [end, ec] = std::to_chars(buf, buf + sizeof(buf), rounded);
     return ec == std::errc{} ? std::string(buf, end) : std::string("?");
 }
@@ -101,6 +105,10 @@ bool parseSkillTree(std::string_view text, SkillTree& tree, std::vector<std::str
         }
     }
 
+    if (const auto it = root.find("passive"); it != root.end() && it->is_object()) {
+        next.passive = {str(*it, "name"), str(*it, "desc"), str(*it, "action")};
+    }
+
     const auto nodesIt = root.find("nodes");
     if (nodesIt == root.end() || !nodesIt->is_array()) {
         error = "no \"nodes\" array";
@@ -121,6 +129,13 @@ bool parseSkillTree(std::string_view text, SkillTree& tree, std::vector<std::str
         node.kind = kind == "origin" ? SkillNodeKind::Origin : kind == "major" ? SkillNodeKind::Major : SkillNodeKind::Minor;
         if (kind != "origin" && kind != "major" && kind != "minor") {
             warnings.push_back(node.id + ": kind \"" + kind + "\" (expected origin, minor or major; using minor)");
+        }
+        if (node.kind != SkillNodeKind::Origin) {
+            node.cost = static_cast<int>(num(n, "cost"));
+            if (node.cost < 1) {
+                warnings.push_back(node.id + ": no cost (using 1)");
+                node.cost = 1;
+            }
         }
         if (const auto p = n.find("pos"); p != n.end() && p->is_array() && p->size() == 2 && (*p)[0].is_number() &&
                                           (*p)[1].is_number()) {
@@ -228,7 +243,7 @@ bool ownsSkill(const SkillTreeState& state, std::string_view id) {
     return std::find(state.owned.begin(), state.owned.end(), id) != state.owned.end();
 }
 
-SkillUnlock checkSkillUnlock(const SkillTree& tree, int node, const RunState& run, const EconomyTuning& economy) {
+SkillUnlock checkSkillUnlock(const SkillTree& tree, int node, const RunState& run) {
     if (node < 0 || node >= static_cast<int>(tree.nodes.size()) || node == tree.origin) {
         return SkillUnlock::NotANode;
     }
@@ -243,41 +258,75 @@ SkillUnlock checkSkillUnlock(const SkillTree& tree, int node, const RunState& ru
         return SkillUnlock::NotLinked;
     }
     if (n.kind == SkillNodeKind::Major) {
-        return run.pureNox >= economy.majorSkillCost ? SkillUnlock::Ok : SkillUnlock::NoPureNox;
+        return run.pureNox >= n.cost ? SkillUnlock::Ok : SkillUnlock::NoPureNox;
     }
-    return run.nox >= economy.minorSkillCost ? SkillUnlock::Ok : SkillUnlock::NoNox;
+    return run.nox >= n.cost ? SkillUnlock::Ok : SkillUnlock::NoNox;
 }
 
-SkillCallInfo skillCall(const SkillTree& tree, const RunState& run, const EconomyTuning& economy) {
+namespace {
+
+/// Does the Nox in hand pay for a way to a major the Pure Nox in hand can buy?
+bool majorWithinNox(const SkillTree& tree, const RunState& run) {
+    std::vector<int> spent(tree.nodes.size(), std::numeric_limits<int>::max());
+    std::vector<int> open;
+    for (size_t i = 0; i < tree.nodes.size(); ++i) {
+        if (static_cast<int>(i) == tree.origin || ownsSkill(run.skills, tree.nodes[i].id)) {
+            spent[i] = 0;
+            open.push_back(static_cast<int>(i));
+        }
+    }
+    while (!open.empty()) {
+        const int at = open.back();
+        open.pop_back();
+        for (const int n : tree.nodes[static_cast<size_t>(at)].neighbours) {
+            const SkillNode& node = tree.nodes[static_cast<size_t>(n)];
+            if (ownsSkill(run.skills, node.id) || n == tree.origin) {
+                continue;
+            }
+            if (node.kind == SkillNodeKind::Major) {
+                if (run.pureNox >= node.cost) {
+                    return true;
+                }
+                continue; // paid in the other coin: no way through
+            }
+            const int total = spent[static_cast<size_t>(at)] + node.cost;
+            if (total <= run.nox && total < spent[static_cast<size_t>(n)]) {
+                spent[static_cast<size_t>(n)] = total;
+                open.push_back(n);
+            }
+        }
+    }
+    return false;
+}
+
+} // namespace
+
+SkillCallInfo skillCall(const SkillTree& tree, const RunState& run) {
     SkillCallInfo info;
     bool majorOpen = false;
-    bool majorLeft = false;
     for (size_t i = 0; i < tree.nodes.size(); ++i) {
-        const SkillUnlock state = checkSkillUnlock(tree, static_cast<int>(i), run, economy);
-        const bool major = tree.nodes[i].kind == SkillNodeKind::Major;
-        info.inReach += state == SkillUnlock::Ok ? 1 : 0;
-        majorOpen = majorOpen || (major && state == SkillUnlock::Ok);
-        majorLeft = majorLeft || (major && state != SkillUnlock::Owned);
+        const bool ok = checkSkillUnlock(tree, static_cast<int>(i), run) == SkillUnlock::Ok;
+        info.inReach += ok ? 1 : 0;
+        majorOpen = majorOpen || (ok && tree.nodes[i].kind == SkillNodeKind::Major);
     }
-    const bool pureHeld = majorLeft && run.pureNox >= economy.majorSkillCost;
     if (majorOpen) {
         info.call = SkillCall::PureReady;
     } else if (info.inReach > 0) {
-        info.call = pureHeld ? SkillCall::PurePath : SkillCall::Nox;
+        info.call = majorWithinNox(tree, run) ? SkillCall::PurePath : SkillCall::Nox;
     }
     return info;
 }
 
-SkillUnlock unlockSkill(const SkillTree& tree, int node, RunState& run, const EconomyTuning& economy) {
-    const SkillUnlock check = checkSkillUnlock(tree, node, run, economy);
+SkillUnlock unlockSkill(const SkillTree& tree, int node, RunState& run) {
+    const SkillUnlock check = checkSkillUnlock(tree, node, run);
     if (check != SkillUnlock::Ok) {
         return check;
     }
     const SkillNode& n = tree.nodes[static_cast<size_t>(node)];
     if (n.kind == SkillNodeKind::Major) {
-        run.pureNox -= economy.majorSkillCost;
+        run.pureNox -= n.cost;
     } else {
-        run.nox -= economy.minorSkillCost;
+        run.nox -= n.cost;
     }
     run.skills.owned.push_back(n.id);
     return SkillUnlock::Ok;
@@ -346,19 +395,63 @@ std::string formatTuningValue(const Tuning& tuning, std::string_view key) {
     return "?";
 }
 
-std::string describeSkill(const SkillNode& node, const Tuning& tuning) {
+std::string describeSkill(std::string_view desc, const Tuning& tuning) {
     std::string out;
     size_t at = 0;
-    while (at < node.desc.size()) {
-        const size_t open = node.desc.find('{', at);
-        const size_t close = open == std::string::npos ? std::string::npos : node.desc.find('}', open);
-        if (close == std::string::npos) {
-            out += node.desc.substr(at);
+    while (at < desc.size()) {
+        const size_t open = desc.find('{', at);
+        const size_t close = open == std::string_view::npos ? std::string_view::npos : desc.find('}', open);
+        if (close == std::string_view::npos) {
+            out += desc.substr(at);
             break;
         }
-        out += node.desc.substr(at, open - at);
-        out += formatTuningValue(tuning, std::string_view(node.desc).substr(open + 1, close - open - 1));
+        out += desc.substr(at, open - at);
+        std::string_view key = desc.substr(open + 1, close - open - 1);
+        const bool percent = key.ends_with('%');
+        if (percent) {
+            key.remove_suffix(1);
+        }
+        std::string value = formatTuningValue(tuning, key);
+        if (float v = 0.0f; percent && std::from_chars(value.data(), value.data() + value.size(), v).ec == std::errc{}) {
+            value = std::to_string(std::lround(v * 100.0f));
+        }
+        out += value;
         at = close + 1;
+    }
+    return out;
+}
+
+float sustainedFire(const Tuning& tuning) {
+    // The reload starts with the last shot of the clip.
+    const float shots = static_cast<float>(std::max(1, tuning.player.clipSize));
+    const float seconds = (shots - 1.0f) * tuning.player.fireball.interval + tuning.player.reloadDuration;
+    return seconds > 0.0f ? shots * tuning.player.fireball.damage / seconds : 0.0f;
+}
+
+std::vector<std::string> skillPayoffs(const Tuning& now, const Tuning& next, std::string_view arrow) {
+    std::vector<std::string> out;
+    const auto change = [&](const std::string& what, int a, int b, const char* unit) {
+        if (a != b) {
+            out.push_back(what + ": " + std::to_string(a) + " " + std::string(arrow) + " " + std::to_string(b) + unit);
+        }
+    };
+    const auto shots = [](const Tuning& t, size_t enemy, float done, float damage) {
+        return done >= t.enemies[enemy].maxHp ? 0 : hitsToKill(t.enemies[enemy].maxHp - done, damage);
+    };
+    change("Fireball damage / s", static_cast<int>(std::lround(sustainedFire(now))),
+           static_cast<int>(std::lround(sustainedFire(next))), "");
+    for (size_t i = 0; i < now.enemies.size(); ++i) {
+        const std::string name = now.enemies[i].name;
+        change(name, shots(now, i, 0.0f, now.player.fireball.damage), shots(next, i, 0.0f, next.player.fireball.damage),
+               " fireballs");
+        if (now.abilities.lavaWave.damage != next.abilities.lavaWave.damage) {
+            change(name + " after a lava wave", shots(now, i, now.abilities.lavaWave.damage, now.player.fireball.damage),
+                   shots(next, i, next.abilities.lavaWave.damage, next.player.fireball.damage), " fireballs");
+        }
+        change(name, shots(now, i, 0.0f, now.abilities.ultimate.fireballDamage),
+               shots(next, i, 0.0f, next.abilities.ultimate.fireballDamage), " ultimate shots");
+        change("Falls to " + name, hitsToKill(now.player.maxHp, now.enemies[i].attackDamage),
+               hitsToKill(next.player.maxHp, next.enemies[i].attackDamage), " blows");
     }
     return out;
 }

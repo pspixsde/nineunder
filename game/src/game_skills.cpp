@@ -36,15 +36,14 @@ void GameApp::toggleSkillTree() {
     if (screen_ != AppScreen::Playing) {
         return;
     }
-    skillTreeOpen_ = !skillTreeOpen_;
-    skillDragging_ = false;
     if (skillTreeOpen_) {
-        gameplayActive_ = false;
-        input().setRelativeMouse(false);
-    } else {
-        gameplayActive_ = true;
-        input().setRelativeMouse(true);
+        closeSkillTree();
+        return;
     }
+    skillTreeOpen_ = true;
+    skillDragging_ = false;
+    gameplayActive_ = false;
+    input().setRelativeMouse(false);
 }
 
 void GameApp::closeSkillTree() {
@@ -53,6 +52,8 @@ void GameApp::closeSkillTree() {
     }
     skillTreeOpen_ = false;
     skillDragging_ = false;
+    skillSeenNox_ = run_.nox;
+    skillSeenPure_ = run_.pureNox;
     if (screen_ == AppScreen::Playing) {
         gameplayActive_ = true;
         input().setRelativeMouse(true);
@@ -60,7 +61,7 @@ void GameApp::closeSkillTree() {
 }
 
 void GameApp::tryUnlockSkill(int node) {
-    const SkillUnlock result = unlockSkill(skillTree_, node, run_, tuning_.economy);
+    const SkillUnlock result = unlockSkill(skillTree_, node, run_);
     if (result != SkillUnlock::Ok) {
         if (result != SkillUnlock::Owned && result != SkillUnlock::NotANode) {
             playUiBack(); // can't afford it, or nothing links to it yet
@@ -78,6 +79,39 @@ void GameApp::tryUnlockSkill(int node) {
     NU_GAME_INFO("Skill bought: {} ({}, {}) - {} Nox, {} Pure Nox left", n.name,
                  n.kind == SkillNodeKind::Major ? "major" : "minor", branchLabel(skillTree_, n), run_.nox,
                  run_.pureNox);
+}
+
+void GameApp::drawPassiveCard(ImDrawList* dl, ImVec2 at, float right, float s, float time) {
+    const SkillPassive& passive = skillTree_.passive;
+    if (passive.name.empty()) {
+        return;
+    }
+    ImFont* body = ui::fonts().body;
+    const float width = std::clamp(right - at.x, 210.0f * s, 330.0f * s);
+    const float left = at.x + 74.0f * s;
+    const float wrap = at.x + width - 16.0f * s - left;
+    const float bodySize = 14.0f * s;
+    const std::string desc = describeSkill(passive.desc, tuning_);
+    const float descHeight = body->CalcTextSizeA(bodySize, 1.0e6f, wrap, desc.c_str()).y;
+    const ImVec2 max{at.x + width, at.y + 84.0f * s + descHeight};
+    ui::framedPanel(dl, at, max, s, ui::col::kEmber);
+
+    // A mark of its own shape, always alight: nothing in the tree looks like it, because it is not for sale.
+    const ImVec2 mark{at.x + 40.0f * s, at.y + 44.0f * s};
+    const float beat = 0.5f + 0.5f * std::sin(time * 2.2f);
+    ui::softBlot(dl, mark, (30.0f + 5.0f * beat) * s, 405, ui::withAlpha(ui::col::kEmberDeep, 0.4f), 5);
+    ui::diamond(dl, mark, 22.0f * s, IM_COL32(30, 14, 9, 250));
+    ui::diamond(dl, mark, 22.0f * s, ui::col::kEmber, false, 2.2f * s);
+    ui::diamond(dl, mark, 16.0f * s, ui::withAlpha(ui::col::kGold, 0.55f), false, 1.2f * s);
+    ui::roughDiamond(dl, mark, 9.0f * s, 406, ui::lerpColor(ui::col::kEmber, ui::col::kGold, beat));
+
+    ui::text(dl, ui::fonts().heading, 11.0f * s, ImVec2{left, at.y + 13.0f * s}, ui::col::kEmber, "PASSIVE  \xC2\xB7  ALWAYS ACTIVE");
+    ui::text(dl, ui::fonts().heading, 19.0f * s, ImVec2{left, at.y + 27.0f * s}, ui::col::kBone, passive.name.c_str());
+    dl->AddText(body, bodySize, ImVec2{left, at.y + 54.0f * s}, ui::col::kBoneDim, desc.c_str(), nullptr, wrap);
+    if (passive.action == "finisher") {
+        const std::string key = "Press " + actionKeyLabels_[static_cast<size_t>(Action::Finisher)];
+        ui::text(dl, ui::fonts().bold, 13.0f * s, ImVec2{left, at.y + 60.0f * s + descHeight}, ui::col::kGold, key.c_str());
+    }
 }
 
 void GameApp::drawSkillTreePanel() {
@@ -127,14 +161,17 @@ void GameApp::drawSkillTreePanel() {
     std::vector<bool> owned(count, false);
     for (size_t i = 0; i < count; ++i) {
         owned[i] = static_cast<int>(i) == skillTree_.origin || ownsSkill(run_.skills, skillTree_.nodes[i].id);
-        state[i] = checkSkillUnlock(skillTree_, static_cast<int>(i), run_, tuning_.economy);
+        state[i] = checkSkillUnlock(skillTree_, static_cast<int>(i), run_);
     }
     const auto nodeColor = [&](const SkillNode& n) {
         const SkillBranch* b = skillTree_.branch(n.branch);
         return b != nullptr ? b->color : std::array<int, 3>{196, 146, 86};
     };
     const auto radiusOf = [&](const SkillNode& n) {
-        const float base = n.kind == SkillNodeKind::Origin ? 30.0f : n.kind == SkillNodeKind::Major ? 26.0f : 14.0f;
+        // A dearer node is a bigger one.
+        const float base = n.kind == SkillNodeKind::Origin  ? 30.0f
+                           : n.kind == SkillNodeKind::Major ? 21.0f + 4.0f * static_cast<float>(n.cost)
+                                                            : 10.0f + 2.0f * static_cast<float>(n.cost);
         return base * s * std::sqrt(skillZoom_);
     };
 
@@ -177,7 +214,7 @@ void GameApp::drawSkillTreePanel() {
         tip /= static_cast<float>(n);
         const float len = glm::length(tip);
         if (len > 1.0e-3f) {
-            tip = tip / len * 7.9f;
+            tip = tip / len * (std::abs(tip.x) > std::abs(tip.y) ? 8.5f : 7.9f); // clear of the last price, sideways
         }
         const ImVec2 p = toScreen(tip);
         char upper[32];
@@ -276,6 +313,22 @@ void GameApp::drawSkillTreePanel() {
                              n.name.c_str(), 1.5f);
         }
 
+        // Its price, until it is paid: bright once he can.
+        if (!owned[i]) {
+            const bool major = n.kind == SkillNodeKind::Major;
+            const float k = s * std::sqrt(skillZoom_);
+            const float lit = buyable ? 1.0f : reachable ? 0.75f : 0.5f;
+            const ImVec2 at{p.x + r * 0.8f + 7.0f * k, p.y - r * 0.8f - 3.0f * k};
+            const float half = (major ? 9.0f : 7.5f) * k;
+            hud_.image(dl, major ? ui::Art::PureNox : ui::Art::Nox, at, ImVec2{half, half}, ui::withAlpha(IM_COL32_WHITE, lit));
+            char price[8];
+            std::snprintf(price, sizeof(price), "%d", n.cost);
+            const float size = 13.0f * k;
+            const bool poor = state[i] == SkillUnlock::NoNox || state[i] == SkillUnlock::NoPureNox;
+            ui::text(dl, ui::fonts().bold, size, ImVec2{at.x + half * 0.9f, at.y - size * 0.55f},
+                     ui::withAlpha(poor ? IM_COL32(226, 112, 92, 255) : ui::col::kBone, lit), price);
+        }
+
         if (static_cast<int>(i) == skillBurstNode_ && skillBurstTime_ < 0.7f) {
             const float t = skillBurstTime_ / 0.7f;
             dl->AddCircle(p, r * (1.0f + 2.2f * t), ui::withAlpha(ui::col::kGold, 1.0f - t), 48, 3.0f * s * (1.0f - t) + 1.0f);
@@ -353,6 +406,8 @@ void GameApp::drawSkillTreePanel() {
                  chip.label);
     }
 
+    drawPassiveCard(dl, ImVec2{vpMin.x + 28.0f * s, vpMin.y + 26.0f * s}, cx - 160.0f * s, s, time);
+
     // Footer: how to use it.
     char help[160];
     std::snprintf(help, sizeof(help),
@@ -373,10 +428,10 @@ void GameApp::drawSkillTreePanel() {
         ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(rgb(nodeColor(n))), "%s", n.name.c_str());
         ImGui::PopFont();
         if (n.kind != SkillNodeKind::Origin) {
-            ImGui::TextDisabled("%s  \xC2\xB7  %s", n.kind == SkillNodeKind::Major ? "MAJOR" : "MINOR", branchLabel(skillTree_, n));
+            ImGui::TextDisabled("%s  \xC2\xB7  %s", n.kind != SkillNodeKind::Major ? "MINOR" : n.cost > 1 ? "CAPSTONE" : "MAJOR", branchLabel(skillTree_, n));
         }
         ImGui::Spacing();
-        ImGui::TextUnformatted(describeSkill(n, tuning_).c_str());
+        ImGui::TextUnformatted(describeSkill(n.desc, tuning_).c_str());
 
         // Before -> after for each number it changes.
         bool anyNumber = false;
@@ -404,10 +459,17 @@ void GameApp::drawSkillTreePanel() {
             }
         }
 
+        // And what that is worth in a fight.
+        if (!ownsIt) {
+            for (const std::string& line : skillPayoffs(tuning_, after, "\xE2\x86\x92")) {
+                ImGui::TextColored(ImVec4{0.72f, 0.86f, 0.62f, 1.0f}, "%s", line.c_str());
+            }
+        }
+
         if (n.kind != SkillNodeKind::Origin) {
             ImGui::Spacing();
             const bool major = n.kind == SkillNodeKind::Major;
-            const int cost = major ? tuning_.economy.majorSkillCost : tuning_.economy.minorSkillCost;
+            const int cost = n.cost;
             switch (state[static_cast<size_t>(hovered)]) {
             case SkillUnlock::Owned:
                 ImGui::TextColored(ImVec4{1.0f, 0.6f, 0.2f, 1.0f}, "Owned");

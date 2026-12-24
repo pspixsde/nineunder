@@ -96,6 +96,10 @@ void GameApp::hitPlayer(float amount, const nu::Vec3& hitPos, int source) {
         damagePlayer(amount, hitPos);
         return;
     }
+    if (hasSkill(SkillFlag::ReturningFire)) {
+        player_.barrierCooldown = std::max(0.0f, player_.barrierCooldown - tuning_.skills.returningFire.refund);
+        NU_GAME_INFO("Returning Fire: {:.0f} taken, next barrier in {:.2f} s", amount, player_.barrierCooldown);
+    }
     // Returning Fire: spit flies back at the Imp that spat it; what hits him at arm's length is set burning.
     if (hasSkill(SkillFlag::ReturningFire) && source >= 0 && static_cast<size_t>(source) < enemies_.size()) {
         Enemy& attacker = enemies_[static_cast<size_t>(source)];

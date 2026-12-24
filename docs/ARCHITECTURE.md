@@ -173,8 +173,8 @@ Data the game is built around:
   wave). Reset on death; the thing a save file will hold.
 - **`progression.hpp`** — the XP curve and level rewards (`xpToNextLevel`, `addXp`), from
   `economy.*` in `tuning.json` (v0.12).
-- **`skill_tree.hpp` / `assets/data/skill_tree.json`** — the skill tree as data (nodes,
-  links, effects, descriptions with `{tuning.key}` placeholders), hot-reloaded in dev.
+- **`skill_tree.hpp` / `assets/data/skill_tree.json`** — the skill tree as data (nodes with their prices,
+  links, effects, the character's passive, descriptions with `{tuning.key}` placeholders), hot-reloaded in dev.
   `applySkillEffects` turns the file's tuning plus the owned nodes into the tuning that
   plays; majors are `SkillFlag`s the game code checks (`GameApp::hasSkill`) (v0.12).
 

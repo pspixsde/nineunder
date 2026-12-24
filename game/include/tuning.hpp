@@ -111,14 +111,16 @@ struct TwinFlowTuning { ///< The lava wave holds charges.
 };
 
 struct CinderRushTuning { ///< The dash hits what it passes through.
-    float damageMul = 1.0f; ///< Of a fireball, once per enemy per dash.
-    float stagger = 0.5f;   ///< Seconds; breaks a wind-up or a lunge.
+    float damageMul = 2.0f; ///< Of a fireball, once per enemy per dash.
+    float stagger = 0.8f;   ///< Seconds; breaks a wind-up or a lunge.
     float reach = 0.6f;     ///< Metres beyond his and the enemy's bodies.
+    float refund = 0.5f;    ///< Seconds off the dash's cooldown per enemy.
 };
 
 struct ReturningFireTuning { ///< Spit the barrier absorbs flies back; biters burn.
-    float damageMul = 1.0f; ///< Of a fireball, the returned shot.
-    float stagger = 0.6f;   ///< Seconds a Hellhound that bit the barrier can't attack.
+    float damageMul = 2.0f; ///< Of a fireball, the returned shot.
+    float refund = 0.5f;    ///< Seconds off the barrier's cooldown per blow it takes.
+    float stagger = 0.8f;   ///< Seconds whatever struck the barrier can't attack.
 };
 
 struct SkillTuning {
@@ -168,8 +170,6 @@ struct EconomyTuning {
     int xpLevelStep = 10;       ///< Each further level needs this much more.
     int noxPerLevel = 2;
     int pureNoxEveryLevels = 3; ///< A Pure Nox at levels 3, 6, 9 ...
-    int minorSkillCost = 1;     ///< Nox.
-    int majorSkillCost = 1;     ///< Pure Nox.
 };
 
 struct FeelTuning {

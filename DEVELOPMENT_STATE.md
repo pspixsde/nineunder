@@ -101,11 +101,13 @@ playtested the combined Arena I content before the editor patch. [Focused checks
   and Nox rewards for clearing the waves and defeating the Wardens. XP bar with "LV n",
   level-up toast, embers and sound. `--level N`.
 - Skill tree (TAB, pauses; `skill_tree.hpp`, data in `assets/data/skill_tree.json`,
-  hot-reloaded): 28 nodes in four branches (Pyre, Magma, Ash, Ward) plus bridges; minors
+  hot-reloaded): 28 nodes in four branches (Pyre, Magma, Ash, Ward) plus bridges, each with
+  its own price in Nox or Pure Nox; minors
   change tuning numbers (effective tuning = file + owned effects), majors switch on
   behaviours: Kindling, Pyroclasm, Molten Wake, Twin Flow, Momentum, Cinder Rush, Barrier
   Nova, Returning Fire. Full-screen constellation: pan, zoom toward the cursor, tooltips
-  with live before → after numbers. The SKILLS hint glows when a node is in reach (gold for
+  with live before → after numbers and what they mean in a fight. A card shows Scoriath's
+  passive, the finisher. The SKILLS hint glows when a node is in reach (gold for
   a major). `--skills id,id`, `--skillview`.
 - Damage alerts enemies. The Imp spits, the Hellhound lunges and the Scavenger Brute slams.
   The two [Unbound Wardens](docs/CHARACTERS.md#unbound-warden-chr_warden-chr_warden_twin--the-gaoler-and-his-mirror-image)

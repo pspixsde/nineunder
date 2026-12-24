@@ -152,6 +152,10 @@ None open. Answered 2026-12-14:
 - Arena I’s roster is locked. The Imp, Hellhound and Scavenger Brute are the regular enemies.
   The twins are the only boss. Imps belong in every arena, Hellhounds in I–VII and Brutes only in I.
 - For a quick boss check, use `.\scripts\run.ps1 --start play --wardens 0 --level 9` and spend Nox with Tab.
+- Not yet checked by hand: the steadier camera. Use the ultimate on a pack and on the Wardens, run the stairs while firing, and pass
+  close to columns. Hits should feel heavy and the picture stay calm. If it is now too calm, raise `feel.shakeDegrees` (1.8, was 2.2).
+- Not yet checked by hand: the new [skill prices](BALANCE.md#skills-v0120-playtest-17). Play one run down a single branch and one across three. Watch how often
+  you open the tree, whether saving up feels worth it, and whether the Wardens are fair without a health or barrier skill.
 - Check the new HUD when earning Nox, buying a skill and claiming a major power.
 
 ### 2026-12-23 — v0.20.1, Housekeeping

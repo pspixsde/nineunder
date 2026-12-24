@@ -76,13 +76,15 @@
       "charges": 2
     },
     "cinderRush": {
-      "damageMul": 1,
-      "stagger": 0.5,
-      "reach": 0.6
+      "damageMul": 2,
+      "stagger": 0.8,
+      "reach": 0.6,
+      "refund": 0.5
     },
     "returningFire": {
-      "damageMul": 1,
-      "stagger": 0.6
+      "damageMul": 2,
+      "stagger": 0.8,
+      "refund": 0.5
     }
   },
   "finisher": {
@@ -179,7 +181,7 @@
       "knockback": 0.15,
       "turnRate": 135,
       "attackDamage": 165,
-      "xp": 120
+      "xp": 190
     }
   },
   "encounter": {
@@ -206,9 +208,7 @@
     "xpFirstLevel": 40,
     "xpLevelStep": 10,
     "noxPerLevel": 2,
-    "pureNoxEveryLevels": 3,
-    "minorSkillCost": 1,
-    "majorSkillCost": 1
+    "pureNoxEveryLevels": 3
   },
   "feel": {
     "hitstopLight": 0.035,

@@ -39,7 +39,7 @@ uv pip install --python build/charenv/Scripts/python.exe numpy==2.5.5 scipy==1.1
 
 After `references/archive/latest_reference_scoriath.jpeg`; he moves after `references/archive/ref_video_rough.mp4`
 (only on the owner's PC, not in git).
-2.3 m in his hunch, 110k tris, 118 joints (53 of them cloth and hip plates), 19 embedded clips plus a separate walk at 60 fps, 2048 textures. Everything is in
+2.3 m in his hunch, 110k tris, 118 joints (53 of them cloth and hip plates), 19 embedded clips plus a separate walk and death at 60 fps, 2048 textures. Everything is in
 `assets/source/character/chr_scoriath/molten/`. Run the scripts in this order.
 
 | Script | Job |
@@ -78,9 +78,12 @@ as a rigid piece. Only the core underneath bends, and it is lava.
 
 **Clips** (`clips.py`) are key poses on the control channels of `solver.py` (hips, spine, shoulders,
 hand and foot targets, wrists, claws). The spine trails the hips, the shoulders the spine, the claws
-come last. `check.py` checks all 20 clips. The shipped model uses `chr_scoriath_walk.glb` for the
-vale walk. `export.py walk` rebuilds that file alone. A full `export.py` embeds all 20 clips,
-including the walk. `PlayerAnimator::loadWalk` prefers the embedded clip if present.
+come last. `check.py` checks all 20 clips. The game takes `walk` and `death` from
+`chr_scoriath_walk.glb` and `chr_scoriath_death.glb`, before the model's own (`PlayerAnimator::loadExtra`).
+`export.py death` rebuilds that file alone. A full `export.py` writes the body from the cached
+`build/scoriath/mesh.npz`: run `build_body` and `bake` first, or an old body replaces the shipped one.
+The beats of `death` (steps, knees 1.02 s, chest 2.52 s) are `kDeathSteps`, `kDeathKnees` and `kDeathDown` in
+`player_animator.hpp`; its last pose is the first of `wake`.
 The game relies on these times: the claws of `lava_wave` land at 0.21 s (`kWavePlunge`)
 and the wave leaves at 0.28 s (`abilities.lavaWave.windup`); in `ult` he bursts at 0.5 s (`ULT_ERUPT`,
 `abilities.ultimate.windup`); `reload` and `reload_run` both hit at 55 % (`kReloadImpact`),

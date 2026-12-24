@@ -22,7 +22,7 @@ The world is sized so that neither he nor the arena looks small:
 |------|------|-----|
 | Former humans (Imps, the Hunter) | 1.7–1.8 m | he towers over them |
 | Human-scale details | real-world: steps 0.18 m, urns 0.9 m, brazier bowls 1.1 m, cages 2.3 m | these are what make his size readable |
-| Architecture | monumental: columns about 7.5 m (1 m shaft), arches 6 m, wall 8–10 m, gate about 6.8 m | he stays small against the ruins |
+| Architecture | monumental: columns about 7.5 m (1 m shaft), arches 6 m, gate wall 14–18 m, gate about 6.8 m | he stays small against the ruins |
 | Arena I footprint | about 165 × 270 m, of it 13,000 m² walkable; the court before the gate is 97 × 59 m; crags and Inkin run on into the fog | no visible world edge |
 | Terrain heights | terraces 1.8–3 m, the high ledge 4 m, sunken court 1.6 m deep; stair risers about 0.32 m; ramps 13–23° | Scoriath steps 0.4 m and walks slopes up to 50°; Imps step 0.45 m |
 
@@ -100,6 +100,7 @@ model in `assets/source/env/kit_den.py`). It stands outside the walkable ground 
 - **Nothing shows inside.** The throat is painted black, and six black sheets thicken toward the back, so no fire lights it.
 - **Keep the yard clear.** Braziers and clutter stand to both sides of the mouth, nothing in front of it.
 - `keepEnemyOnGround` pushes enemies back onto the island, so an enemy can't simply spawn at `inside`.
+- The cage beside the mouth hangs from its gibbet (`cage`, variant 2: `pos.y` is its floor). It swings when hit and can be broken.
 - Clearing the last place starts a skippable scene. Each Warden follows his track out of the den, then
   starts hunting from the yard. Skipping places both on the same marks. Both must die for the gate to move.
 - Use `--start play --wardens 2` to go straight to the entrance after two seconds. The editor shows the pair at their marks.
@@ -127,6 +128,11 @@ the gate. Which piece stands where depends on how far it is from the gate:
 | `bay_0/1` | `wall` | the bays after that |
 | `pilaster_0/1/2` | `piers` | between those bays, right through the wall |
 | `bay_far_0/1`, `pier_far` | `piers` | everything further out, half lost in the mist: plain masonry, few triangles |
+| `window_up_*`, `bay_up_*`, `pilaster_up_*`, `gatewall_up` | same as below them | the second storey: tall windows, the wheel window over the gate, the parapet |
+
+- **Nobody sees over it.** What is beyond shows only through windows and breaches. A new opening needs its entry in
+  `arena.openings` (at most `kMaxVeilOpenings`).
+- The upper storey throws no shadow: the sun stands low behind the wall, and the court would lie in the dark.
 
 - **Breaches are real holes.** The breach list of a bay in `kit.py` shapes the stone, the ledge and the rubble together.
   Shots fly through them; walking and the camera are still stopped by a plain box along the whole wall.

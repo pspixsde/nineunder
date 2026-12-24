@@ -119,7 +119,8 @@ bool PlayerAnimator::load(nu::Renderer& renderer, const std::filesystem::path& p
     runBack_ = clip("run_back");
     stop_ = clip("stop");
     turn_ = {clip("turn_l"), clip("turn_r")};
-    loadWalk(path);
+    walk_ = loadExtra(path, "walk");
+    death_ = loadExtra(path, "death");
     if (!idle_ || !runFwd_ || runFwd_->duration <= 0.0f) {
         NU_LOG_WARN("Player model {} lacks idle/run_fwd clips (drawing the capsule)", path.string());
         destroy(renderer);
@@ -193,23 +194,22 @@ void PlayerAnimator::destroy(nu::Renderer& renderer) {
     globals_.clear();
 }
 
-void PlayerAnimator::loadWalk(const std::filesystem::path& path) {
-    walk_.reset();
-    if (const nu::AnimationClip* own = clip("walk")) {
-        walk_ = *own;
-        return;
-    }
-    const std::filesystem::path file = path.parent_path() / (path.stem().string() + "_walk.glb");
+std::optional<nu::AnimationClip> PlayerAnimator::loadExtra(const std::filesystem::path& model, const char* name) const {
+    const std::filesystem::path file = model.parent_path() / (model.stem().string() + "_" + name + ".glb");
     const auto scene = std::filesystem::exists(file) ? nu::loadGltf(file) : std::nullopt;
     if (!scene || scene->animations.empty()) {
-        NU_LOG_WARN("No walk clip in {}; he runs where he should walk", file.string());
-        return;
+        const nu::AnimationClip* own = clip(name);
+        if (!own) {
+            NU_LOG_WARN("No {} clip in {} or {}", name, model.string(), file.string());
+        }
+        return own ? std::optional{*own} : std::nullopt;
     }
-    walk_ = scene->animations.front();
-    for (nu::AnimationChannel& channel : walk_->channels) { // that file's joints, by name
+    nu::AnimationClip extra = scene->animations.front();
+    for (nu::AnimationChannel& channel : extra.channels) { // that file's joints, by name
         channel.jointIndex = model_->skeleton().find(scene->skeleton.joints[static_cast<size_t>(channel.jointIndex)].name);
     }
-    std::erase_if(walk_->channels, [](const nu::AnimationChannel& channel) { return channel.jointIndex < 0; });
+    std::erase_if(extra.channels, [](const nu::AnimationChannel& channel) { return channel.jointIndex < 0; });
+    return extra;
 }
 
 const nu::AnimationClip* PlayerAnimator::clip(const char* name) const {
@@ -330,7 +330,7 @@ void PlayerAnimator::trigger(PlayerAction action, const nu::Vec3& direction, flo
     case PlayerAction::Death:
         dead_ = true;
         upper_.active = false;
-        startLayer(full_, action, clip("death"), 1.0f, 0.0f, true, 1.0f);
+        startLayer(full_, action, death_ ? &*death_ : nullptr, 1.0f, 0.0f, true, 1.0f);
         break;
     case PlayerAction::Wake: // the intro: lying on the shore -> up on one knee -> standing
         upper_.active = false;
@@ -709,8 +709,17 @@ void PlayerAnimator::update(float dt, const PlayerAnimInput& input) {
 
     carryOver(dt);
 
-    const nu::Vec3 feet = input.position - nu::Vec3{0.0f, kFootOffset, 0.0f};
-    modelTransform_ = glm::translate(nu::Mat4{1.0f}, feet) *
+    nu::Vec3 feet = input.position - nu::Vec3{0.0f, kFootOffset, 0.0f};
+    nu::Quat lie{1.0f, 0.0f, 0.0f, 0.0f};
+    if (dead_ && full_.active) { // on a stair or a slope he follows the ground: his knees down to it, then all of him
+        const float t = full_.player.time();
+        feet.y += input.groundRise * smooth01((t - 0.2f) / (kDeathKnees - 0.2f));
+        const nu::Vec3 up = input.groundUp;
+        lie = glm::slerp(lie, glm::normalize(nu::Quat{1.0f + up.y, up.z, 0.0f, -up.x}), smooth01((t - 2.0f) / (kDeathDown - 2.0f)));
+        const nu::Vec3 back = -kDeathBack * nu::Vec3{std::sin(yaw_), 0.0f, std::cos(yaw_)};
+        feet += back - lie * back;
+    }
+    modelTransform_ = glm::translate(nu::Mat4{1.0f}, feet) * glm::mat4_cast(lie) *
                       glm::rotate(nu::Mat4{1.0f}, yaw_, nu::Vec3{0.0f, 1.0f, 0.0f}) *
                       glm::scale(nu::Mat4{1.0f}, nu::Vec3{kModelScale});
     nu::computeSkinPalette(skeleton, pose_, globals_, palette_);

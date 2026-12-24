@@ -27,8 +27,10 @@ struct ControlsView {
 /// `time` drives ambient animation (drifting embers). The 3D arena renders behind it.
 [[nodiscard]] MainMenuAction drawMainMenu(float scale, float time);
 [[nodiscard]] PauseAction drawPauseMenu(float scale);
-/// `elapsed` = seconds since death; used to stage the fade-in.
-[[nodiscard]] DeathAction drawDeathMenu(float scale, float elapsed);
+inline constexpr float kDeathTitleAt = 2.6f; ///< He is down (player_animator.hpp: kDeathDown),
+inline constexpr float kDeathMenuAt = 3.3f;  ///< and there is something to choose.
+/// `elapsed` = seconds since death; stages the fade-in. `place` = where he fell (may be empty).
+[[nodiscard]] DeathAction drawDeathMenu(float scale, float elapsed, float time, const char* place);
 /// `overScene` darkens the backdrop more (opened from pause rather than the main menu).
 [[nodiscard]] SettingsResult drawSettingsMenu(GameSettings& settings, SettingsTab& tab, float scale, bool overScene,
                                              const ControlsView& controls);

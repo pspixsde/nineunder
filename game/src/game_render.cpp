@@ -475,7 +475,7 @@ void GameApp::applySceneMood(nu::RenderScene& scene) {
     scene.post.bloomIntensity += 0.45f * blast_ * blast_;
 
     // The nearer he comes to the ink fall, the more it takes: light, colour, the edges of his sight.
-    if (screen_ == AppScreen::Playing || screen_ == AppScreen::Paused || screen_ == AppScreen::Cutscene) {
+    if (screen_ == AppScreen::Playing || screen_ == AppScreen::Paused || screen_ == AppScreen::Cutscene || screen_ == AppScreen::Death) {
         const float from = arena_.island.wallZ - 12.0f;
         const float t = std::clamp((from - viewZ_) / (from - arenaMap_.nextLevelPoint.z), 0.0f, 1.0f);
         const float dread = t * t * (3.0f - 2.0f * t);
@@ -516,6 +516,14 @@ void GameApp::applySceneMood(nu::RenderScene& scene) {
         toward(scene.post.grain, 0.012f);
         toward(scene.post.lift, nu::Vec3{0.0f});
         toward(scene.post.gain, nu::Vec3{1.0f});
+    }
+    // His own light goes out: colour first, then the rest.
+    if (screen_ == AppScreen::Death) {
+        const float gone = std::clamp(death_.time / 3.2f, 0.0f, 1.0f);
+        const float dark = gone * gone * (3.0f - 2.0f * gone);
+        scene.post.saturation *= 1.0f - 0.35f * dark;
+        scene.post.exposure *= 1.0f - 0.06f * dark;
+        scene.post.vignette += 0.12f * dark;
     }
     if (devNoFog_) {
         scene.fogDensity = scene.fogHeightDensity = 0.0f;

@@ -174,6 +174,12 @@ void applyStyle(float scale) {
     ImGui::GetStyle() = st;
 }
 
+void fadeVertices(ImDrawList* dl, int firstVertex, float alpha) {
+    for (int i = firstVertex; alpha < 1.0f && i < dl->VtxBuffer.Size; ++i) {
+        dl->VtxBuffer[i].col = withAlpha(dl->VtxBuffer[i].col, alpha);
+    }
+}
+
 ImU32 withAlpha(ImU32 c, float alpha) {
     const float a = static_cast<float>((c >> IM_COL32_A_SHIFT) & 0xFF) * std::clamp(alpha, 0.0f, 1.0f);
     return (c & ~IM_COL32_A_MASK) | (static_cast<ImU32>(a + 0.5f) << IM_COL32_A_SHIFT);

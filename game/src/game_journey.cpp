@@ -150,13 +150,17 @@ int GameApp::aliveIn(int place) const {
 }
 
 bool GameApp::noticesHim(const Enemy& enemy, float distance) {
-    return distance <= enemy.aggroRadius &&
+    return screen_ != AppScreen::Death && distance <= enemy.aggroRadius &&
            (enemy.place < 0 || (nearPlace(enemy.place, character().position(), 3.0f) &&
                                 std::abs(character().position().y - enemy.position.y) < 7.0f));
 }
 
 bool GameApp::losesHim(const Enemy& enemy, float distance) {
-    return enemy.place >= 0 && enemy.type != EnemyType::Warden && enemy.aggroed && enemy.grudge <= 0.0f && !enemy.windingUp && distance > kChaseOn &&
+    if (screen_ == AppScreen::Death) {
+        // Nothing left to hunt: once its blow is done it goes home.
+        return enemy.aggroed && !enemy.windingUp && enemy.ai != EnemyAiState::Lunge && enemy.ai != EnemyAiState::Recover;
+    }
+    return enemy.ai == EnemyAiState::Chase && enemy.place >= 0 && enemy.type != EnemyType::Warden && enemy.aggroed && enemy.grudge <= 0.0f && !enemy.windingUp && distance > kChaseOn &&
            !nearPlace(enemy.place, character().position(), kPlaceEdge);
 }
 

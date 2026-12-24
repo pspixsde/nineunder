@@ -46,6 +46,8 @@ void applyStyle(float scale);
 /// Replace the alpha of a packed colour (alpha in 0..1, multiplied with the existing alpha).
 [[nodiscard]] ImU32 withAlpha(ImU32 c, float alpha);
 [[nodiscard]] ImU32 lerpColor(ImU32 a, ImU32 b, float t);
+/// Fades everything drawn into `dl` since it had `firstVertex` vertices.
+void fadeVertices(ImDrawList* dl, int firstVertex, float alpha);
 
 [[nodiscard]] ImVec2 textSize(ImFont* font, float size, const char* text);
 /// Text with a soft dark drop shadow for legibility over the 3D scene.

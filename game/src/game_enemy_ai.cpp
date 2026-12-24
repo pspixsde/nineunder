@@ -263,7 +263,7 @@ void GameApp::updateEnemyAiOne(Enemy& enemy, float dt) {
         enemy.aggroed = true;
         enemy.returning = false;
         enemy.ai = EnemyAiState::Chase;
-    } else if (enemy.ai == EnemyAiState::Chase && losesHim(enemy, dist)) {
+    } else if (losesHim(enemy, dist)) {
         enemy.aggroed = false;
         enemy.returning = true;
         enemy.ai = EnemyAiState::Roam;

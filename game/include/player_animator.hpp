@@ -18,6 +18,13 @@ namespace nine {
 /// One-off moves the player model acts out on top of locomotion.
 enum class PlayerAction : std::uint8_t { Cast, LavaWave, Dash, Barrier, Ult, Reload, Hit, Death, Wake, Finisher };
 
+/// The beats of the death clip in seconds (clips.py: death): his steps back, his knees on the ground,
+/// his chest on it. He comes to lie kDeathBack metres behind where he stood.
+inline constexpr std::array<float, 2> kDeathSteps{0.32f, 0.64f};
+inline constexpr float kDeathKnees = 1.02f;
+inline constexpr float kDeathDown = 2.52f;
+inline constexpr float kDeathBack = 0.55f;
+
 struct PlayerAnimInput {
     nu::Vec3 position{0.0f}; ///< Character capsule centre (velocity comes from its change).
     nu::Vec3 aimForward{0.0f, 0.0f, 1.0f}; ///< Flat, normalised: the model turns to face it.
@@ -25,6 +32,8 @@ struct PlayerAnimInput {
     nu::Vec3 dashDir{0.0f};
     bool holdAction = false;               ///< Hitstop: his arms hang in the blow while his legs carry him on.
     bool walking = false;                  ///< He walks instead of running (the vale's cutscene).
+    float groundRise = 0.0f;               ///< Dying: how much higher the ground is where he comes to lie,
+    nu::Vec3 groundUp{0.0f, 1.0f, 0.0f};   ///< and its slope.
 };
 
 /// Scoriath's skinned model (models/character/chr_scoriath.glb, built by
@@ -108,8 +117,8 @@ private:
     };
 
     const nu::AnimationClip* clip(const char* name) const;
-    /// The slow walk: the model's own, or the one in <model>_walk.glb.
-    void loadWalk(const std::filesystem::path& path);
+    /// The clip in <model>_<name>.glb: one that is newer than the model, or missing from it.
+    [[nodiscard]] std::optional<nu::AnimationClip> loadExtra(const std::filesystem::path& model, const char* name) const;
     void startLayer(ActionLayer& layer, PlayerAction action, const nu::AnimationClip* clip, float speed,
                     float startTime, bool hold, float strength);
     static void updateLayer(ActionLayer& layer, float dt);
@@ -134,6 +143,7 @@ private:
     const nu::AnimationClip* runFwd_ = nullptr;
     const nu::AnimationClip* runBack_ = nullptr;
     std::optional<nu::AnimationClip> walk_;
+    std::optional<nu::AnimationClip> death_;
     float walkBlend_ = 0.0f; ///< Of the run, how much is walk instead.
     float walkPhase_ = 0.0f;
     const nu::AnimationClip* stop_ = nullptr;

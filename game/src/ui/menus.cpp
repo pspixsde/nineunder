@@ -154,40 +154,61 @@ PauseAction drawPauseMenu(float s) {
     return action;
 }
 
-DeathAction drawDeathMenu(float s, float elapsed) {
+DeathAction drawDeathMenu(float s, float elapsed, float time, const char* place) {
     DeathAction action = DeathAction::None;
     const Screen sc = screen();
     ImDrawList* bg = ImGui::GetBackgroundDrawList();
+    const auto ramp = [elapsed](float from, float to) {
+        const float t = std::clamp((elapsed - from) / (to - from), 0.0f, 1.0f);
+        return t * t * (3.0f - 2.0f * t);
+    };
 
-    const float a = std::clamp(elapsed / 0.9f, 0.0f, 1.0f);
-    bg->AddRectFilledMultiColor(sc.min, sc.max, withAlpha(IM_COL32(18, 2, 3, 255), 0.7f * a),
-                                withAlpha(IM_COL32(18, 2, 3, 255), 0.7f * a), withAlpha(IM_COL32(70, 4, 6, 255), 0.85f * a),
-                                withAlpha(IM_COL32(70, 4, 6, 255), 0.85f * a));
-    vignette(bg, sc.min, sc.max, IM_COL32(0, 0, 0, 255), 0.85f * a, 0.35f);
+    // The dark closes in from the edges as he goes down. The middle stays open: he lies there.
+    const float dark = 0.45f * ramp(0.1f, 1.6f) + 0.55f * ramp(2.2f, 3.6f);
+    const float midY = sc.min.y + sc.h() * 0.5f;
+    const ImU32 above = withAlpha(IM_COL32(5, 3, 4, 255), 0.88f * dark);
+    const ImU32 below = withAlpha(IM_COL32(26, 4, 4, 255), 0.90f * dark);
+    bg->AddRectFilledMultiColor(sc.min, ImVec2{sc.max.x, midY}, above, above, withAlpha(above, 0.0f), withAlpha(above, 0.0f));
+    bg->AddRectFilledMultiColor(ImVec2{sc.min.x, midY}, sc.max, withAlpha(below, 0.0f), withAlpha(below, 0.0f), below, below);
+    vignette(bg, sc.min, sc.max, IM_COL32(0, 0, 0, 255), 0.55f * dark, 0.35f);
 
-    const float titleA = std::clamp((elapsed - 0.25f) / 0.8f, 0.0f, 1.0f);
+    const float cx = sc.min.x + sc.w() * 0.5f;
+    const float titleA = ramp(kDeathTitleAt, kDeathTitleAt + 1.1f);
     if (titleA > 0.0f) {
-        const float size = (64.0f + 8.0f * (1.0f - titleA)) * s;
+        const float size = 76.0f * s;
         const char* title = "YOU FELL";
         const ImVec2 dim = textSize(fonts().title, size, title);
-        const ImVec2 pos{sc.min.x + (sc.w() - dim.x) * 0.5f, sc.min.y + sc.h() * 0.3f};
-        glowText(bg, fonts().title, size, pos, withAlpha(col::kBloodBright, titleA),
-                 withAlpha(col::kBloodBright, titleA), 9.0f * s, title);
-        ornamentRule(bg, ImVec2{sc.min.x + sc.w() * 0.5f, pos.y + dim.y + 18.0f * s}, dim.x,
-                     withAlpha(col::kBlood, titleA), s);
+        const float y = sc.min.y + sc.h() * 0.13f + 10.0f * s * (1.0f - titleA);
+        const float flicker = 0.88f + 0.12f * std::sin(time * 2.1f) * std::sin(time * 3.3f + 1.0f);
+        glowText(bg, fonts().title, size, ImVec2{cx - dim.x * 0.5f, y}, withAlpha(col::kBloodBright, titleA),
+                 withAlpha(col::kBloodBright, titleA * flicker), 11.0f * s, title);
+        // The rule is drawn outward from the middle, and the place comes after it.
+        const float ruleA = ramp(kDeathTitleAt + 0.35f, kDeathTitleAt + 1.3f);
+        const float ruleY = y + dim.y + 18.0f * s;
+        const float ruleHalf = dim.x * 0.6f * ruleA;
+        bg->PushClipRect(ImVec2{cx - ruleHalf, ruleY - 20.0f * s}, ImVec2{cx + ruleHalf, ruleY + 20.0f * s}, true);
+        ornamentRule(bg, ImVec2{cx, ruleY}, dim.x, withAlpha(col::kBronze, 0.85f * ruleA), s);
+        bg->PopClipRect();
+        if (place && place[0] != '\0') {
+            textCentered(bg, fonts().heading, 19.0f * s, cx, ruleY + 16.0f * s,
+                         withAlpha(col::kBone, 0.8f * ramp(kDeathTitleAt + 0.6f, kDeathTitleAt + 1.5f)), place, 1.5f);
+        }
     }
 
-    if (elapsed > 0.6f) {
-        const ImVec2 size{360.0f * s, 140.0f * s};
-        const ImVec2 min{sc.min.x + (sc.w() - size.x) * 0.5f, sc.min.y + sc.h() * 0.52f};
-        ImGui::PushStyleVar(ImGuiStyleVar_Alpha, std::clamp((elapsed - 0.6f) / 0.4f, 0.0f, 1.0f));
+    if (elapsed > kDeathMenuAt) {
+        const ImVec2 size{360.0f * s, 96.0f * s};
+        const ImVec2 min{cx - size.x * 0.5f, sc.max.y - sc.h() * 0.09f - size.y};
+        ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2{0.0f, 0.0f});
         beginOverlayWindow("##DeathMenu", min, size);
-        if (menuButton("RISE AGAIN", 26.0f * s, size.x, s, false)) {
+        ImDrawList* dl = ImGui::GetWindowDrawList();
+        const int first = dl->VtxBuffer.Size;
+        if (menuButton("RISE AGAIN", 28.0f * s, size.x, s, false)) {
             action = DeathAction::Retry;
         }
-        if (menuButton("MAIN MENU", 22.0f * s, size.x, s, false)) {
+        if (menuButton("MAIN MENU", 20.0f * s, size.x, s, false)) {
             action = DeathAction::MainMenu;
         }
+        fadeVertices(dl, first, ramp(kDeathMenuAt, kDeathMenuAt + 0.6f));
         ImGui::End();
         ImGui::PopStyleVar();
     }

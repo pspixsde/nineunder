@@ -102,7 +102,8 @@ runs repeatable, for picture comparisons. Time the `release` preset: `dev` spend
 
 - Jolt Physics.
 - Player: `CharacterVirtual` capsule, keyboard/mouse or gamepad.
-- Two object layers: solid bodies, and bodies only raycasts find.
+- Four object layers (`engine/physics/src/layers.hpp`): solid bodies, bodies only raycasts find, debris, and the character.
+  Debris (`addDebris`: loose convex pieces) falls on solids and on itself; he walks through it and raycasts miss it.
 - Static bodies: boxes, upright cylinders (column shafts) and triangle meshes, which bodies can share
   (`CollisionMeshPtr`). Raycasts hit triangles from the front only, as they are drawn.
 - Each body can carry a `uint64` of user data; the game stores the surface it is made of and what
@@ -130,10 +131,11 @@ runs repeatable, for picture comparisons. Time the `release` preset: `dev` spend
 | `ability_fx.cpp` | `AbilityFx`: everything Scoriath's fire leaves in the world. Shots and their wakes, impacts, the dash's torn track, the eruption, round scorches. Looks only, no damage. Burnt ground goes to `scene.burns` (`nu::BurnMark`): the stone's own material chars, cracks and glows, so marks follow steps and ramps (`burnSurface` in `mesh.slang`; the newest 128 count) |
 | `barrier_fx.cpp` | The barrier's part of `AbilityFx`: the shell's two halves (sorted in front of and behind him), its states in time, sparks and splinters. The look is `shadeBarrier` in `mesh.slang` |
 | `body_fire.cpp`, `fissures.cpp` | The flames, embers and drops on Scoriath's body; the cracks they come out of |
-| `game_breakables.cpp`, `breakables.cpp` | Props that break: strikes, bodies per state, flying pieces, what a break changes; the rules and shard motion (no GPU code, tested) |
+| `game_breakables.cpp`, `breakables.cpp` | Props that break: strikes, bodies per state, flying pieces, cages that come down as loose iron, the hanging cage that swings; the rules and shard motion (no GPU code, tested) |
 | `game_combat.cpp` | Damage, hit feel, projectiles (swept against the world and bodies), impacts, scorch / burn ticks, VFX, damage numbers, crosshair aim |
 | `camera_feel.cpp` | What blows do to the picture and never to the aim: shake, dips, the widening view, how much a hit weighs in rapid fire; the camera over stairs and past walls (no GPU code, tested). `--camlog file.csv` with `--autoaim 1 --autofire 40` records a fight frame by frame (`--autoaim 2` also aims at body height) |
 | `cloth_sim.cpp` | The cloth round Scoriath's hips (in `NineUnderLogic`, tested) |
+| `game_death.cpp` | His death: the fall (steps, thuds, the slope he lies on), his fire going out, the slow camera, when the death screen comes up and skipping it |
 | `game_finisher.cpp`, `finisher.cpp` | The finisher on a weak Imp: picking it, the charge, the blow, the slam, the camera, the fire he draws out of it; the rules, healing and timing (`finisher.hpp`, no GPU code, tested) |
 | `game_enemies.cpp` | Enemy spawning from the map, wind-up, spit, death |
 | `encounter.cpp` | Ink groups, axe timing and reach, the surviving twin and the gate condition (no GPU code, tested) |

@@ -113,6 +113,16 @@ struct EncounterState {
     char bannerSub[64]{};
 };
 
+/// While AppScreen::Death.
+struct Death {
+    float time = 0.0f;        ///< Into the fall (fixed steps).
+    float shown = 0.0f;       ///< Into the death screen: runs ahead once skipped.
+    bool skipped = false;
+    nu::Vec3 slide{0.0f};     ///< His speed when he was struck down.
+    float viewTurn = 0.0f;    ///< Degrees the camera goes round him; 0: no room.
+    std::string place;        ///< Where he fell, in capitals.
+};
+
 /// The scene on screen while AppScreen::Cutscene (cutscene.hpp has its shots).
 struct Cutscene {
     CutsceneKind kind = CutsceneKind::Gate;
@@ -459,6 +469,16 @@ private:
     void pauseGame();
     void resumeGame();
     void killPlayer();
+    // Death (game_death.cpp)
+    void beginDeath();
+    void updateDeath(float dt);
+    void advanceDeathScreen(float dt);
+    void skipDeath(); ///< The screen comes up at once, but his fall is not cut.
+    [[nodiscard]] bool deathMenuUp() const;
+    [[nodiscard]] float deathGlow() const; ///< What is left of his fire, 0..1.
+    [[nodiscard]] nu::PointLight deathLight();
+    void applyDeathView(float alpha);
+    void layOnGround(PlayerAnimInput& in) const;
     void resetEncounter();
     void syncEnemiesFromMap();
     // Encounter (game_encounter.cpp)
@@ -785,6 +805,7 @@ private:
     char levelToastSub_[96]{};
     float menuTime_ = 0.0f;
     float screenTime_ = 0.0f;
+    Death death_;
     float introTime_ = 0.0f;
     float abilityInputLockout_ = 0.0f; ///< > 0: ability / fire input ignored (just after the intro)
     bool requireFireRelease_ = false;

@@ -1069,7 +1069,7 @@ void GameApp::killPlayer() {
     closeSkillTree();
     run_.hp = 0.0f;
     player_.windups.clear();
-    player_.braceTimer = 0.0f;
+    player_.braceTimer = player_.dashTimer = 0.0f;
     player_.ultTimer = player_.ultWindup = player_.ultHold = 0.0f; // the fury goes out with him
     player_.barrierTimer = player_.barrierHp = 0.0f;
     abilityFx_.dropBarrier(false, false); // and his barrier burns away over him
@@ -1077,6 +1077,7 @@ void GameApp::killPlayer() {
     abortFinisher("he died");
     sounds_.play(Sfx::PlayerDeath);
     playerAnim_.trigger(PlayerAction::Death);
+    beginDeath();
     screen_ = AppScreen::Death;
     gameplayActive_ = false;
     input().setRelativeMouse(false);
@@ -1120,6 +1121,10 @@ void GameApp::onEscapePressed() {
         return;
     }
     if (screen_ == AppScreen::Death) {
+        if (!deathMenuUp()) {
+            skipDeath();
+            return;
+        }
         enterMainMenu();
         return;
     }
@@ -1240,6 +1245,9 @@ void GameApp::beginInterpolatedView(float alpha) {
     const float before = std::min(cameraReach_.held(), camera().distance());
     camera().setMaxDistance(now < before - 0.5f ? now : glm::mix(before, now, alpha));
     applyFinisherView(alpha);
+    if (screen_ == AppScreen::Death) {
+        applyDeathView(alpha);
+    }
     applyCameraFeel(alpha);
     camera().update();
 }
@@ -1293,17 +1301,11 @@ void GameApp::onFixedUpdate(float dt) {
             character().update(dt, nu::Vec3{0.0f}, false); // settle onto the shore (no input)
             pollIntroSkip();
         }
-        if (screen_ == AppScreen::Death || screen_ == AppScreen::Intro) {
-            updatePlayerAnimation(dt); // the fall plays out behind the death screen; the wake-up in the intro
+        if (screen_ == AppScreen::Intro) {
+            updatePlayerAnimation(dt); // the wake-up
         }
         if (screen_ == AppScreen::Death) {
-            updateVfx(dt); // and what he set on fire burns out, instead of hanging in the air
-            for (Enemy& enemy : enemies_) {
-                if (!enemy.alive) {
-                    updateEnemyAiOne(enemy, dt);
-                }
-            }
-            enemyAnim_.update(dt, enemies_, tuning_);
+            updateDeath(dt);
         }
         return;
     }
@@ -1349,6 +1351,9 @@ void GameApp::onVariableUpdate(float dt) {
     menuTime_ += dt;
     screenTime_ += dt;
     screenFade_ = std::max(0.0f, screenFade_ - dt / 0.35f);
+    if (screen_ == AppScreen::Death) {
+        advanceDeathScreen(dt);
+    }
     hitMarker_ = std::max(0.0f, hitMarker_ - dt * 5.0f);
     if (isSimulating()) {
         levelToastTimer_ = std::max(0.0f, levelToastTimer_ - dt);

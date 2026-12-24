@@ -593,8 +593,8 @@ void GameApp::runDevAbilityPlan(float dt) {
             devVale_ = std::strtof(it->ability.c_str() + 4, nullptr);
         } else if (it->ability.starts_with("view")) { // view2: the third of the `--cam` views
             devView_ = devViews_.at(static_cast<size_t>(std::atoi(it->ability.c_str() + 4)));
-        } else if (it->ability == "skip") { // a cutscene
-            skipCutscene();
+        } else if (it->ability == "skip") { // a cutscene, or his death
+            screen_ == AppScreen::Death ? skipDeath() : skipCutscene();
         } else if (it->ability == "slay") { // scripted encounter checks: one real kill, never skip a pending rise
             for (Enemy& enemy : enemies_) {
                 if (enemy.alive && !enemy.held() && enemy.riseTimer <= 0.0f) {
@@ -621,6 +621,10 @@ void GameApp::runDevAbilityPlan(float dt) {
         } else if (it->ability == "die") {
             it = devAbilityPlan_.erase(it);
             killPlayer();
+            return;
+        } else if (it->ability == "rise") { // "Rise again"
+            it = devAbilityPlan_.erase(it);
+            startPlay();
             return;
         } else if (it->ability == "hurt") {
             damagePlayer(10.0f, character().position() + playerFlatForward());

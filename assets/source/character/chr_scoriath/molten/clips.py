@@ -510,19 +510,49 @@ def _feet(l, r):
     return {**{f"{k}_l": v for k, v in zip(ks, l)}, **{f"{k}_r": v for k, v in zip(ks, r)}}
 
 
+DEATH_KNEES, DEATH_DOWN = 1.02, 2.52  # seconds: his knees strike the ground, and his chest does (player_animator.hpp)
+
+
 def death():
-    """The core goes out: he staggers, drops to his knees, holds a moment on his claws, and topples."""
-    knee = _feet((-.42, .06, 58, 40, .06), (-.46, .06, 58, 40, .08))
-    return ground(*poses(2.4, [
-        (0.16, dict(pz=-.16, py=-.05, ppitch=-14, sp=-30, sy=14, sr=8, hp=-34, hr=10, **both(hx=.30, hh=.44, hz=.10, cu=18, cf=-16, wf=-26, wd=20, fc=-20, fs=16), **_feet((0, 0, 0, 0, 0), (-.14, .05, 0, 0, 0)))),
-        (0.46, dict(pz=-.10, py=-.26, ppitch=4, sp=6, sy=4, sr=2, hp=8, hr=4, **both(hx=.08, hh=.10, hz=.16, cu=-4, cf=8, wf=10, wd=0, fc=12, fs=0), **_feet((-.10, .02, 20, 18, 0), (-.30, .04, 30, 30, 0)))),
-        (0.74, dict(pz=-.06, py=-.66, ppitch=8, sp=18, sy=0, sr=-2, hp=18, hr=0, **both(hx=.06, hh=.16, hz=.24, cu=-8, cf=14, wf=-20, wd=40, fc=-4, fs=8), **knee)),
-        (1.16, dict(pz=-.04, py=-.60, ppitch=2, sp=2, sy=-4, sr=-4, hp=-8, hr=-6, **both(hx=.08, hh=.14, hz=.16, cu=2, cf=6, wf=0, wd=20, fc=6, fs=2), **knee)),
-        (1.52, dict(pz=-.10, py=-.74, ppitch=44, sp=10, sy=2, sr=2, hp=30, hr=4, hy=10, **both(hx=.16, hh=.22, hz=.40, cu=6, cf=10, wf=-14, wd=60, fc=-8, fs=8), **_feet((-.70, .06, 60, 20, .08), (-.66, .06, 60, 20, .14)))),
-        (1.74, _LIE),
-        (1.86, {**_LIE, "py": -.795, "hp": 34, "sp": -37}),
-        (2.02, _LIE),
-        (2.4, _LIE),
+    """The blow drives him back two steps. He claws at the core going out in his chest, his knees give, and he
+    kneels there swaying, lifts his head once more, and goes over on his face. The knees stay where they
+    landed: he topples over them into the pose wake() starts from."""
+    kneel = _feet((-1.20, .06, 58, 40, .05), (-1.10, .06, 58, 40, .09))
+    chest = right(hx=-.16, hh=.42, hz=.24, cu=8, cf=16, ex=.5, ey=.1, wf=34, wd=6, fc=22, fs=0)   # a claw on the core
+    return ground(*poses(3.4, [
+        # thrown back: the chest first, then the arms, the head last
+        (0.11, dict(pz=-.15, py=-.03, ppitch=-13, sp=-32, sy=12, sr=6, hp=-20, hr=6,
+                    **both(hx=.24, hh=.30, hz=.18, cu=16, cf=-12, wf=-22, wd=18, fc=-18, fs=14), **_feet((0, 0, 0, 0, 0), (-.16, .10, 4, 0, .02)))),
+        (0.20, dict(hp=-36, hr=10, **both(hx=.34, hh=.50, hz=.06))),
+        # one step, and the next, longer one
+        (0.32, dict(pz=-.42, py=-.14, ppitch=-6, sp=-14, sy=5, sr=-3, hp=-14, hr=2,
+                    **both(hx=.22, hh=.26, hz=.10, cu=6, cf=-2, wf=-4, wd=10, fc=0, fs=8), **_feet((-.06, .01, 10, 10, 0), (-.66, 0, 0, 0, .05)))),
+        (0.48, dict(pz=-.64, py=-.10, ppitch=0, sp=0, sy=-3, sr=-5, hp=2, hr=-3, **left(fz=-.62, fh=.15, fp=16, tb=6), **right(fz=-.66, fh=0, fp=2))),
+        (0.64, dict(pz=-.80, py=-.19, ppitch=4, sp=10, sy=-6, sr=-1, hp=14, hr=-2,
+                    **left(hx=.10, hh=.10, hz=.10, cu=0, cf=6, wf=8, wd=2, fc=10, fs=2), **chest, **left(fz=-1.20, fh=0, fp=0, tb=0, fx=.05), **right(fz=-.70, fh=.02, fp=14, tb=12))),
+        # the other foot is drawn in as his weight goes, and both knees give
+        (0.82, dict(pz=-.83, py=-.33, ppitch=7, sp=15, sy=-5, sr=1, hp=22, hr=0, **left(fz=-1.20, fh=.03, fp=22, tb=20), **right(fz=-1.08, fh=.06, fp=26, tb=22, fx=.09))),
+        (DEATH_KNEES, dict(pz=-.82, py=-.67, ppitch=10, sp=20, sy=-3, sr=1, hp=20, hr=0, **left(hx=.08, hh=.16, hz=.18, cu=4, cf=10, wf=-6, wd=24, fc=2, fs=4), **kneel)),
+        # the blow of it runs up through him: the chest folds on, the head nods after it
+        (1.13, dict(py=-.70, ppitch=13, sp=30, hp=36, hh_l=.08, cu_l=-6)),
+        (1.34, dict(pz=-.82, py=-.665, ppitch=8, sp=22, sy=-1, sr=-2, hp=30, hr=-2, hh_l=.10, cu_l=0)),
+        # a breath: the claw slips off his chest, and he looks up at where he was going
+        (1.56, dict(ppitch=2, sp=6, sr=-4, hp=6, hr=-5, **chest)),
+        (1.90, dict(pz=-.86, py=-.63, ppitch=-8, sp=-18, sy=2, sr=-4, hp=-34, hr=-7,
+                    **both(hx=.08, hh=.12, hz=.14, cu=4, cf=4, wf=4, wd=12, fc=8, fs=2, ex=.1, ey=0))),
+        # then there is nothing left to hold him up: slowly over the knees, and faster
+        (2.13, dict(pz=-.80, py=-.65, ppitch=6, sp=0, sy=3, sr=-1, hp=-6, hr=-3, **both(hh=.10, hz=.16, cu=0))),
+        (2.30, dict(pz=-.69, py=-.69, ppitch=24, sp=4, sy=5, sr=3, hp=20, hr=2, hy=4,
+                    **left(hx=.12, hh=.18, hz=.34, wd=36, wf=-6), **right(hx=.22, hh=.20, hz=.18, wd=36, wf=-4), **_feet((-1.22, .06, 66, 34, .05), (-1.10, .06, 66, 34, .12)))),
+        (2.43, dict(pz=-.55, py=-.755, ppitch=46, sp=-10, sy=7, sr=5, hp=26, hr=7, hy=14,
+                    **left(hx=.18, hh=.36, hz=.46, wd=64, wf=-12, fc=-6, fs=8), **right(hx=.34, hh=.36, hz=.18, wd=62, wf=-10, fc=-2, fs=6), **_feet((-1.27, .02, 104, 14, .03), (-1.09, .02, 104, 14, .16)))),
+        (DEATH_DOWN, {**_LIE, "py": -.83, "hp": 26, "sp": -30}),
+        # the head drops last, and what is left of a breath goes out of him
+        (2.60, {**_LIE, "py": -.805, "hp": 43, "sp": -36, "ppitch": 65}),
+        (2.72, {**_LIE, "hp": 37}),
+        (2.92, {**_LIE, "py": -.812, "sp": -31, **both(cu=16)}),
+        (3.30, _LIE),
+        (3.4, _LIE),
     ], lag=0.0, end_base=False))
 
 

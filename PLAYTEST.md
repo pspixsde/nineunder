@@ -141,6 +141,15 @@ None open. Answered 2026-12-14:
 
 ## Session log
 
+### Unreleased — Arena I polish
+
+- Not yet checked by hand. Scripted runs showed the longer causeway, the higher wall from every side, cages breaking frame by frame and
+  the death on flat ground, on stairs and in the middle of a dash. Nobody has played or listened to any of it.
+- Break a cage with fireballs, with the wave and by dashing. Does the iron fall with enough weight, and does the clatter fit?
+- Hit the hanging cage beside the Wardens' den until its chain gives.
+- Die a few times in a row. Does the fall stay good, and is the wait before "Rise again" right, or do you always skip it?
+- Walk from the gate to the ink fall. Is the way long enough now?
+
 ### Unreleased — Arena I as a journey
 
 - Not yet checked by hand. Tests prove that every place, pool and anchor can be walked to, and the gate only over the bridge;

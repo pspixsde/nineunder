@@ -20,6 +20,7 @@ changes by theme. They have no separate builds or release dates.
 - **The toll chains.** The bridge to the gate is up. Two chains hold it, one anchored at the end of each wing. Take the wings in
   either order, strike the glowing anchors until they burst, and be ready for what rises then. When the second goes, the bridge falls.
 - The line at the top of the screen says what to do next, and names the place he is fighting in.
+- **The cage by the Wardens' den breaks too.** It swings from its gibbet when hit, then its chain gives and it comes down.
 - Coffins break. New ruins to find: statues, ramparts, a rib cage to walk through, a sunken ferry, carts and lamps.
 - **Enemy testing ground.** Run `.\scripts\run.ps1 --test-enemy brute` to fight one enemy on a flat floor.
   F5 restarts the fight and F6 cycles through Imps, Hellhounds, Brutes and single Wardens.
@@ -53,6 +54,15 @@ changes by theme. They have no separate builds or release dates.
 
 ### Changed
 
+- **Scoriath's death.** The blow drives him back, his knees give, he looks up once more and goes over on his face, at his full weight.
+  His fire ebbs with him down to a last coal, the camera comes round to where he lies, and his
+  enemies finish their blow, lose interest and walk home.
+- **The death screen waits for him to fall.** The display fades, then "You fell", the place it happened, and the choices below him.
+  A click or key brings them up at once; Enter rises again.
+- **Cages come apart.** Bars, hoops and roof fall as loose iron, knock against each other and stay lying in a heap.
+- **The gate wall is almost twice as high.** A second storey with tall windows, a wheel window over the gate and a parapet. Nobody sees over
+  it any more: the vale shows only through its openings.
+- **A longer way to the ink fall.** Past the gate the causeway runs on for 48 m, between broken pillars and lamps.
 - **Skills cost what they are worth.** Minors cost 2 to 4 Nox, a branch's first major 1 Pure Nox and its last 2. The price stands
   on the node. Arena I pays for one whole branch or three first majors before the Wardens, no longer for nearly everything.
 - **Skills are bigger.** Every damage and health skill now takes a shot off a kill or adds a blow to your life. Deep Clip gives two

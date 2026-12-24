@@ -103,7 +103,7 @@ void GameApp::drawPauseMenu() {
 }
 
 void GameApp::drawDeathMenu() {
-    switch (ui::drawDeathMenu(gui(), screenTime_)) {
+    switch (ui::drawDeathMenu(gui(), death_.shown, menuTime_, death_.place.c_str())) {
     case ui::DeathAction::Retry:
         startPlay();
         break;
@@ -339,18 +339,14 @@ void GameApp::drawGameplayHud() {
         return;
     }
     const float step = ImGui::GetIO().DeltaTime / 0.35f;
-    hudShown_ = std::clamp(hudShown_ + (screen_ == AppScreen::Cutscene ? -step : step), 0.0f, 1.0f);
+    hudShown_ = std::clamp(hudShown_ + (screen_ == AppScreen::Cutscene || screen_ == AppScreen::Death ? -step : step), 0.0f, 1.0f);
     if (hudShown_ <= 0.0f) {
         return;
     }
     ImDrawList* dl = ImGui::GetBackgroundDrawList();
     const int first = dl->VtxBuffer.Size;
     hud_.draw(buildHudModel(), gui());
-    for (int i = first; hudShown_ < 1.0f && i < dl->VtxBuffer.Size; ++i) {
-        ImU32& color = dl->VtxBuffer[i].col;
-        const auto alpha = static_cast<ImU32>(static_cast<float>(color >> IM_COL32_A_SHIFT) * hudShown_);
-        color = (color & ~IM_COL32_A_MASK) | (alpha << IM_COL32_A_SHIFT);
-    }
+    ui::fadeVertices(dl, first, hudShown_);
     drawSkillTreePanel();
 }
 

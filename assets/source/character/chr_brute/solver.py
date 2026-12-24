@@ -72,6 +72,28 @@ def smooth(x, w):
     return np.convolve(np.pad(x, 2 * w, mode="edge"), k / k.sum(), "valid")
 
 
+def matrix(q):
+    x, y, z, w = (q / np.maximum(np.linalg.norm(q, axis=1, keepdims=True), 1e-6)).T
+    return np.stack([1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w), 2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w),
+                     2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)], -1).reshape(-1, 3, 3)
+
+
+def about(d, a):
+    """Turned about d by a, radians."""
+    return matrix(np.concatenate([np.sin(a / 2)[:, None] * d, np.cos(a / 2)[:, None]], 1))
+
+
+def between(A, B, d, share):
+    """Halfway from A to B as a limb along d swings; and how far that limb is wrung round itself, share(twist)."""
+    q = to_quat(np.swapaxes(A, -1, -2) @ B)
+    v, w = q[:, :3], q[:, 3:]
+    a = 2 * np.arctan2(v @ d, w[:, 0])
+    s, c = -np.sin(a / 2)[:, None] * d, np.cos(a / 2)[:, None]          # the swing alone
+    swing = np.concatenate([w * s + c * v + np.cross(v, s), w * c - (v * s).sum(1, keepdims=True)], 1)
+    swing *= np.sign(swing[:, 3:] + 1e-9)
+    return A @ matrix(swing + [0, 0, 0, 1]) @ about(d, share(a)), a
+
+
 def cloth(P, R, T, put, place):
     """The skirt hangs plumb and trails; a leg that swings forward takes its sheet along."""
     ring = T > 30 and np.linalg.norm(P[0, INDEX["pelvis"]] - P[-1, INDEX["pelvis"]]) < 1e-4
@@ -172,9 +194,16 @@ def solve(ch, frames):
             Ra, Rb = _limb(sh, target, pole, a0, b0)
             twist = sx * q("wt")
             hand = Rb @ turn(twist) @ rot("z", -sx * q("wf")) @ rot("x", -q("wd"))
-        put(f"upperarm_{s}", Ra)
+        # his right arm goes right round when he swings the box: its shoulder may not count the turns
+        round_ = lambda a: (a - .5) % (2 * np.pi) + .5  # noqa: E731
+        share = {"l": lambda a: .5 * ((a + np.pi) % (2 * np.pi) - np.pi), "r": lambda a: .75 * np.sin(a), "t": lambda a: .25 * round_(a)}[s]
+        place(f"shoulder_{s}")
+        half, wrung = between(chest if s == "t" else R[:, INDEX[f"clavicle_{s}"]], Ra, unit(a0), share)
+        put(f"shoulder_{s}", half)
+        wrung = round_(wrung) if s == "t" else np.zeros(T)       # the graft was sewn on the wrong way round: spread over its length
+        put(f"upperarm_{s}", Ra @ about(unit(a0), -.5 * wrung))
         place(f"lowerarm_{s}")
-        put(f"lowerarm_{s}", Rb @ turn(twist * .5))              # half of the twist lies in the forearm
+        put(f"lowerarm_{s}", Rb @ turn(twist * .5) @ about(ax, -.25 * wrung))              # half of the twist lies in the forearm
         place(f"hand_{s}")
         put(f"hand_{s}", hand)
         for i, f in enumerate(rig.FINGERS):
@@ -182,13 +211,17 @@ def solve(ch, frames):
             place(f"{f}_01_{s}")
             g = hand @ rot("z", -sx * q("fc") * stagger) @ rot("x", -(1.5 - i) * q("fs"))
             put(f"{f}_01_{s}", g)
-            place(f"{f}_02_{s}")
-            put(f"{f}_02_{s}", g @ rot("z", -sx * q("fc") * 1.2 * stagger))
+            for k, more in ((2, 1.05), (3, .62)):                # it rolls up: the middle joint most, the last one least
+                place(f"{f}_0{k}_{s}")
+                g = g @ rot("z", -sx * q("fc") * more * stagger)
+                put(f"{f}_0{k}_{s}", g)
         place(f"thumb_01_{s}")
-        g = hand @ rot("z", sx * q("tc") * .6) @ rot("x", -.5 * q("fs"))
+        g = hand @ rot("z", sx * q("tc") * .35) @ rot("x", -.5 * q("fs"))
         put(f"thumb_01_{s}", g)
-        place(f"thumb_02_{s}")
-        put(f"thumb_02_{s}", g @ rot("z", sx * q("tc")))
+        for k, more in ((2, .65), (3, .60)):
+            place(f"thumb_0{k}_{s}")
+            g = g @ rot("z", sx * q("tc") * more)
+            put(f"thumb_0{k}_{s}", g)
         if s == "r":
             place("coffin")
             put("coffin", box)
@@ -203,6 +236,8 @@ def solve(ch, frames):
                 np.stack([sx * q("kx"), np.zeros(T), np.ones(T)], -1)[..., None])[..., 0]
         Ra, Rb = _limb(hip, target, pole, OFFSET[INDEX[f"calf_{s}"]], OFFSET[INDEX[f"foot_{s}"]])
         put(f"thigh_{s}", Ra)
+        place(f"hip_{s}")
+        put(f"hip_{s}", between(pel, Ra, unit(OFFSET[INDEX[f"calf_{s}"]]), lambda a: .5 * ((a + np.pi) % (2 * np.pi) - np.pi))[0])
         place(f"calf_{s}")
         put(f"calf_{s}", Rb)
         place(f"foot_{s}")

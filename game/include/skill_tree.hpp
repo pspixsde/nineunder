@@ -144,8 +144,8 @@ SkillUnlock unlockSkill(const SkillTree& tree, int node, RunState& run);
 /// sum of add, per key; whole-number keys are rounded. Ids missing from the tree are ignored.
 [[nodiscard]] Tuning applySkillEffects(const Tuning& base, const SkillTree& tree, const SkillTreeState& state);
 
-/// A tuning value by key (formatted shortest, e.g. "0.5", "34"); "?" if unknown.
-[[nodiscard]] std::string formatTuningValue(const Tuning& tuning, std::string_view key);
+/// A tuning value by key (formatted shortest, e.g. "0.5", "34"; `percent`: 0.025 as "2.5"); "?" if unknown.
+[[nodiscard]] std::string formatTuningValue(const Tuning& tuning, std::string_view key, bool percent = false);
 
 /// `desc` with every {tuning.key} replaced by its value in `tuning`; {tuning.key%} as a percentage.
 [[nodiscard]] std::string describeSkill(std::string_view desc, const Tuning& tuning);

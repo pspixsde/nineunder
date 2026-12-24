@@ -49,6 +49,7 @@ changes by theme. They have no separate builds or release dates.
 
 ### Fixed
 
+- A single badly shaded pixel no longer flares up as a white flash for a frame.
 - **The camera no longer twitches when you land many hits.** In the ultimate, every hit held Scoriath still for a moment while the
   camera ran on, so he jerked across the screen. Now only the world he hits stops, and rapid shots stop it less often.
 - **Your aim no longer creeps downward under rapid fire.** Hits and footsteps move the picture, never the aim.

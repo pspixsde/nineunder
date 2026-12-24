@@ -8,6 +8,7 @@
 namespace nine {
 namespace {
 
+constexpr float kSwellFoot = 1.36f; // outer edge of the ring mesh, of its radius
 constexpr size_t kMaxDrops = 340;
 constexpr size_t kMaxCrowns = 10;
 constexpr size_t kMaxRopes = 8;
@@ -105,7 +106,7 @@ void InkFx::create(nu::MeshFactory& factory) {
         }
         return nu::Vec3{r * std::cos(a) + 0.10f * std::sin(y * 3.0f), y, r * std::sin(a)};
     });
-    ring_ = skin(factory, 9, 64, white, [](int i, float a) { // a soft swell, radius 1
+    ring_ = skin(factory, 9, 64, white, [](int i, float a) { // a soft swell, radius 1; its foot reaches out to kSwellFoot
         const float s = static_cast<float>(i) / 4.0f - 1.0f;
         const float r = 1.0f + 0.34f * s * (1.0f + 0.05f * std::sin(a * 3.0f));
         const float c = std::cos(s * 1.5707963f);
@@ -191,7 +192,8 @@ void InkFx::add(const Clot& clot) {
 }
 
 void InkFx::swell(const nu::Vec3& at, float reach, float height, float seconds, float delay, const InkSheet& sheet) {
-    const float edge = sheet.radius - glm::length(nu::Vec2{at.x - sheet.centre.x, at.z - sheet.centre.z}) + 0.30f; // it dies inside the curb
+    // It dies inside the curb, foot and all: the ink stands higher than the paving behind it.
+    const float edge = (sheet.radius - glm::length(nu::Vec2{at.x - sheet.centre.x, at.z - sheet.centre.z}) + 0.12f) / kSwellFoot;
     Ring r;
     r.position = {at.x, sheet.centre.y, at.z};
     r.to = std::min(reach, edge);

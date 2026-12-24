@@ -66,7 +66,8 @@ float4 downsampleMain(FsIn i) : SV_Target
     color += (d + e + j + k) * 0.125;
 
     if (uPost.p0.z > 0.5) {
-        color = min(color, uPost.p1.y); // tame fireflies
+        // One pixel that shaded to NaN must not flash: min() would turn it into the brightest there is.
+        color = any(isnan(color)) ? float3(0.0) : min(color, uPost.p1.y); // tame fireflies
         float threshold = uPost.p0.w;
         float knee = max(uPost.p1.x, 1e-4);
         float br = maxComponent(color);

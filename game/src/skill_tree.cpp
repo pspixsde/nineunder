@@ -393,11 +393,11 @@ Tuning applySkillEffects(const Tuning& base, const SkillTree& tree, const SkillT
     return out;
 }
 
-std::string formatTuningValue(const Tuning& tuning, std::string_view key) {
+std::string formatTuningValue(const Tuning& tuning, std::string_view key, bool percent) {
     Tuning copy = tuning;
     for (const TuningField& f : tuningFields(copy)) {
         if (f.key == key) {
-            return f.f != nullptr ? formatNumber(*f.f) : std::to_string(*f.i);
+            return f.f != nullptr ? formatNumber(percent ? *f.f * 100.0f : *f.f) : std::to_string(*f.i);
         }
     }
     return "?";
@@ -419,11 +419,7 @@ std::string describeSkill(std::string_view desc, const Tuning& tuning) {
         if (percent) {
             key.remove_suffix(1);
         }
-        std::string value = formatTuningValue(tuning, key);
-        if (float v = 0.0f; percent && std::from_chars(value.data(), value.data() + value.size(), v).ec == std::errc{}) {
-            value = std::to_string(std::lround(v * 100.0f));
-        }
-        out += value;
+        out += formatTuningValue(tuning, key, percent);
         at = close + 1;
     }
     return out;

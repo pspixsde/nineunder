@@ -231,8 +231,8 @@ void appendMist(const SpriteView& view, const ArenaGreybox& arena, const nu::Vec
         card(arena.den.mouth + arena.den.facing * range(k, 531, 0.8f, 3.5f) + across * (-3.0f + 3.0f * static_cast<float>(k)) + nu::Vec3{0.0f, 0.3f, 0.0f},
              range(k, 532, 6.0f, 9.0f), 1.5f, 0.38f, k + 100);
     }
-    for (int k = 0; k < 8; ++k) { // over the ink on both sides of the causeway
-        const float along = (static_cast<float>(k) + 0.5f) / 8.0f;
+    for (int k = 0; k < 15; ++k) { // over the ink on both sides of the causeway
+        const float along = (static_cast<float>(k) + 0.5f) / 15.0f;
         card({(k % 2 == 0 ? -1.0f : 1.0f) * range(k, 514, 6.5f, 12.0f), range(k, 515, 0.2f, 0.9f), glm::mix(arena.island.wallZ - 4.0f, arena.island.fallZ + 3.0f, along)},
              range(k, 516, 9.0f, 14.0f), range(k, 517, 2.2f, 3.6f), 0.5f, k + 80);
     }

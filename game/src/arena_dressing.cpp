@@ -846,9 +846,10 @@ std::vector<nu::Vec4> buildExitPath(SceneBuilder& out, const EnvArt& art, const 
             }
         }
         // Crags: they close in behind the wall, open out half way, and rise again toward the fall.
-        for (int r = 0; r < 30; ++r) {
-            const int id = 9000 + r + half * 50;
-            const float t = (static_cast<float>(r) + hash01(id, 434)) / 30.0f;
+        const int kCrags = static_cast<int>(1.15f * (island.wallZ - zEnd));
+        for (int r = 0; r < kCrags; ++r) {
+            const int id = 19000 + r + half * 500;
+            const float t = (static_cast<float>(r) + hash01(id, 434)) / static_cast<float>(kCrags);
             const float open = smooth(0.12f, 0.3f, t) * smooth(0.95f, 0.66f, t);
             if (hash01(id, 435) < 0.45f * open) {
                 continue;
@@ -863,10 +864,10 @@ std::vector<nu::Vec4> buildExitPath(SceneBuilder& out, const EnvArt& art, const 
             rockAt(out, art, "rock", 6, id, at, size, nu::Vec3{0.85f}, 0.25f, 1.25f);
             crags.push_back({at, size * 0.5f / kArenaScaleV2});
         }
-        for (int r = 0; r < 9; ++r) { // stones awash between them
+        for (int r = 0; r < 17; ++r) { // stones awash between them
             const int id = 9300 + r + half * 20;
             rockAt(out, art, r % 3 == 0 ? "rubble" : "rock", r % 3 == 0 ? 3 : 6, id,
-                   {side * (x1 + range(id, 437, 0.9f, 4.5f)), kInkWaterLevel - range(id, 438, 0.0f, 0.12f), island.wallZ - range(id, 439, 3.0f, 24.0f)},
+                   {side * (x1 + range(id, 437, 0.9f, 4.5f)), kInkWaterLevel - range(id, 438, 0.0f, 0.12f), island.wallZ - range(id, 439, 3.0f, kIslandPathLength - 2.0f)},
                    range(id, 440, 0.6f, 1.4f), nu::Vec3{0.85f}, 0.45f);
         }
         // The cliffs the ink pours between, and the rock face running on into the mist.
@@ -894,6 +895,12 @@ std::vector<nu::Vec4> buildExitPath(SceneBuilder& out, const EnvArt& art, const 
             const float out2 = 8.0f + 2.4f * static_cast<float>(r);
             rockAt(out, art, "rock", 6, id, {side * out2, range(id, 455, 1.6f, 2.8f), island.fallZ - 4.4f + 0.15f * out2}, range(id, 456, 7.5f, 9.0f), nu::Vec3{0.65f}, 0.3f, 1.2f);
         }
+        for (int r = 0; r < 10; ++r) { // and the high ground it all comes down from: he sees it from the far end of the causeway
+            const int id = 9380 + r + half * 10;
+            const float out2 = 1.8f + 4.2f * static_cast<float>(r) + range(id, 457, -0.8f, 0.8f);
+            const float up = 9.4f - 0.0062f * out2 * out2 + range(id, 458, -1.1f, 1.1f);
+            rockAt(out, art, "rock", 6, id, {side * out2, up * 0.62f, island.fallZ - 8.5f + 0.10f * out2}, range(id, 459, 12.0f, 15.5f), nu::Vec3{0.62f}, 0.25f, 1.25f);
+        }
         // Rocks the fall breaks on.
         for (int r = 0; r < 5; ++r) {
             const int id = 9250 + r + half * 10;
@@ -916,13 +923,15 @@ std::vector<nu::Vec4> buildExitPath(SceneBuilder& out, const EnvArt& art, const 
         float x, back, yaw, lean;
     };
     constexpr Relic kRelics[] = {{"far_arch", -13.5f, 13.0f, 0.5f, 0.0f},   {"far_pillar", 11.5f, 9.5f, 0.2f, 0.05f}, {"far_stub", 9.0f, 14.0f, 1.0f, -0.10f},
-                                 {"far_pillar", 15.5f, 18.5f, 0.7f, -0.09f}, {"far_stub", -9.5f, 20.0f, 0.3f, 0.12f}, {"far_pillar", -18.0f, 7.0f, 0.0f, 0.04f}};
+                                 {"far_pillar", 15.5f, 18.5f, 0.7f, -0.09f}, {"far_stub", -9.5f, 20.0f, 0.3f, 0.12f}, {"far_pillar", -18.0f, 7.0f, 0.0f, 0.04f},
+                                 {"far_pillar", -10.5f, 27.0f, 0.4f, -0.07f}, {"far_pillar", -14.0f, 30.5f, 0.9f, 0.05f}, {"far_arch", 13.0f, 30.0f, -0.45f, 0.03f},
+                                 {"far_stub", 9.0f, 36.5f, 0.6f, 0.14f},      {"far_pillar", -16.5f, 37.5f, 0.1f, 0.11f}, {"far_stub", -9.0f, 40.5f, 1.3f, -0.08f}};
     for (const Relic& r : kRelics) {
         art.merge(r.piece, placed({r.x, kInkWaterLevel - 0.55f, island.wallZ - r.back}, r.yaw, nu::Vec3{1.0f / kArenaScaleV2}, r.lean, r.lean * 0.6f), out, nu::Vec3{0.85f}, 0.1f);
     }
-    for (int k = 0; k < 9; ++k) { // the Ferryman's kind of post, long out of use (past the camera's reach)
+    for (int k = 0; k < 17; ++k) { // the Ferryman's kind of post, long out of use (past the camera's reach)
         const int id = 9600 + k;
-        art.merge("post_" + std::to_string(k % 3), placed({(k % 2 == 0 ? -1.0f : 1.0f) * range(id, 461, 7.0f, 10.0f), -1.5f + range(id, 462, -0.4f, 0.1f), island.wallZ - range(id, 463, 9.0f, 24.0f)},
+        art.merge("post_" + std::to_string(k % 3), placed({(k % 2 == 0 ? -1.0f : 1.0f) * range(id, 461, 7.0f, 10.0f), -1.5f + range(id, 462, -0.4f, 0.1f), island.wallZ - range(id, 463, 9.0f, kIslandPathLength - 3.0f)},
                                                           range(id, 464, 0.0f, 6.28f), nu::Vec3{range(id, 465, 0.9f, 1.2f) / kArenaScaleV2}, range(id, 466, -0.3f, 0.3f)),
                   out, nu::Vec3{range(id, 467, 0.7f, 1.0f)}, 0.2f);
     }

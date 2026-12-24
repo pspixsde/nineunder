@@ -81,7 +81,7 @@ void buildGateSlot(SceneBuilder& out, const IslandShape& island);
 
 /// Piers beside the causeway (v1 units behind the wall line). Columns and an arch from the map
 /// (assets/maps/arena_i.json) stand on them.
-inline constexpr float kPathPiers[] = {8.0f, 15.5f, 21.0f};
+inline constexpr float kPathPiers[] = {8.0f, 15.5f, 23.0f, 30.5f, 37.5f, 43.0f};
 
 /// The causeway behind the gate, from the arena's last masonry out to the ink fall: paving that
 /// thins to bare earth, broken kerbs, piers, crags, ruins in the mist, and steps going down under

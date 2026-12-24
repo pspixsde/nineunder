@@ -19,7 +19,7 @@ namespace nine {
 
 /// Arena I's wall and causeway in v1 units (before kArenaScaleV2).
 inline constexpr float kIslandWallZ = -25.0f;
-inline constexpr float kIslandPathLength = 26.0f; ///< Behind the gate, to the steps under the ink fall.
+inline constexpr float kIslandPathLength = 48.0f; ///< Behind the gate, to the steps under the ink fall. The vale scene ends about a third of the way out.
 inline constexpr float kInkFallSetback = 3.4f;    ///< The curtain lands this far past the path's end.
 
 // The Wardens' den (LORE.md): a guard post cut into a bluff on the eastern edge of the last court. It

@@ -63,6 +63,7 @@ void GameApp::enterMapEditor() {
 }
 
 void GameApp::leaveMapEditor(bool save) {
+    builtMap_ = {}; // edited, saved or not
     if (save) {
         saveArenaMap(arenaMapPath(), arenaMap_);
     }

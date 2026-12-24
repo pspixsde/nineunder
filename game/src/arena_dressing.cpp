@@ -1,10 +1,11 @@
 // Arena I set dressing after the reference (references/archive/arena 1 reference image.jpeg): broken
 // flagstones and puddles, a stony bank sinking into Inkin, mooring posts, and ground and ruins
-// that run on into the mist so the arena never reads as a floating island.
+// that run on into the mist so the level never reads as a floating island.
 // Authored in v1 units like arena_greybox.cpp (scaled with the rest of the arena).
 #include "arena_dressing.hpp"
 
 #include "arena_greybox.hpp"
+#include "level_ground.hpp"
 #include "map_data.hpp"
 #include "procgen.hpp"
 
@@ -22,8 +23,6 @@ using procgen::hash01;
 using procgen::range;
 
 constexpr float kPi = 3.14159265f;
-constexpr float kIslandRx = kIslandRadiusX;
-constexpr float kIslandRz = kIslandRadiusZ;
 
 [[nodiscard]] float smooth(float e0, float e1, float x) {
     const float t = std::clamp((x - e0) / (e1 - e0), 0.0f, 1.0f);
@@ -38,107 +37,143 @@ constexpr float kIslandRz = kIslandRadiusZ;
     return 0.5f + 0.5f * n;
 }
 
-/// Distance outside the island's edge (without its noise) along the ray from its centre.
-[[nodiscard]] float outsideDistance(const nu::Vec2& p, const IslandShape& island) {
-    const nu::Vec2 d = p - island.center;
-    const float len = glm::length(d);
-    if (len < 1.0e-4f) {
-        return -kIslandRx;
-    }
-    const nu::Vec2 dir = d / len;
-    return len - islandReach(dir);
+/// Height of the land at `p`, `d` beyond the ground's edge: beside high ground it climbs into crags,
+/// beside low ground it falls away under Inkin (GroundShape::side).
+[[nodiscard]] float outskirtsHeight(const nu::Vec2& p, const IslandShape& island, float d) {
+    const float n = wave(p.x, p.y, 0.0f);
+    const float floor = island.height(p);
+    const float side = island.side(p) / island.unit;
+    const float high = std::max(0.0f, side);
+    // Low banks swell gently; crags stand up at once, ledge over ledge.
+    const float foot = glm::mix(2.0f, 0.7f, smooth(1.6f, 4.0f, high));
+    const float run = glm::mix(24.0f, 4.2f, smooth(1.6f, 4.0f, high));
+    const float rough = high > 2.0f ? 0.62f + 0.62f * wave(p.x * 1.9f, p.y * 1.9f, 6.0f) : 0.35f + 0.65f * n;
+    float up = high * smooth(foot, foot + run, d) * rough;
+    up += high * 0.10f * std::sin(up * 4.2f + 3.0f * n) * smooth(2.0f, 4.0f, high);
+    const float land = floor + 0.17f * smooth(0.0f, 1.2f, d) + up + 0.35f * (wave(p.x * 2.3f, p.y * 2.3f, 4.0f) - 0.5f) * smooth(0.5f, 3.0f, d) + 0.018f * d;
+    // The higher the floor, the steeper its drop: a beach at the landing, cliffs over the channel.
+    const float reach = glm::mix(11.0f, 3.4f, smooth(0.6f, 2.6f, floor));
+    const float bottom = std::min(side, -1.2f) - 0.010f * d;
+    const float drop = floor + (bottom - floor) * (0.42f * smooth(0.0f, 0.24f * reach, d) + 0.58f * smooth(0.18f * reach, reach, d)) +
+                       0.5f * (wave(p.x * 2.9f, p.y * 2.9f, 8.0f) - 0.5f) * smooth(0.4f, 1.6f, d);
+    const float h = glm::mix(land, drop, smooth(0.35f, -0.35f, side));
+    const float north = smooth(0.0f, 4.0f, kIslandWallZ - p.y); // behind the wall: the cliff of the ink fall
+    const float cliff = -0.3f - 9.0f * smooth(1.0f, 7.0f, d);   // under the path floor, not through it
+    return glm::mix(h, cliff, north);
 }
 
-/// Outskirts height at distance `d` beyond the island edge, in direction `dir` from its centre.
-[[nodiscard]] float outskirtsHeight(const nu::Vec2& p, const nu::Vec2& dir, float d) {
-    const float south = smooth(0.05f, 0.5f, dir.y);   // toward Inkin
-    const float north = smooth(0.0f, 4.0f, kIslandWallZ - p.y); // behind the wall: the cliff of the ink fall
-    const float n = wave(p.x, p.y, 0.0f);
-    const float land = 0.22f * smooth(0.0f, 1.2f, d) + 1.6f * smooth(2.0f, 26.0f, d) * (0.35f + 0.65f * n) +
-                       0.35f * (wave(p.x * 2.3f, p.y * 2.3f, 4.0f) - 0.5f) * smooth(0.5f, 3.0f, d) + 0.018f * d;
-    const float bank = -0.65f * smooth(0.0f, 2.5f, d) - 0.9f * smooth(2.0f, 12.0f, d) - 0.01f * d;
-    const float cliff = -0.3f - 9.0f * smooth(1.0f, 7.0f, d); // under the path floor, not through it
-    float h = land + (bank - land) * south;
-    return h + (cliff - h) * north;
+/// Grid lines from `lo` to `hi`, `step` apart, then ever wider for `reach` beyond both ends.
+[[nodiscard]] std::vector<float> gridLines(float lo, float hi, float step, float reach) {
+    std::vector<float> out;
+    const int count = std::max(1, static_cast<int>(std::ceil((hi - lo) / step)));
+    for (int i = 0; i <= count; ++i) {
+        out.push_back(lo + (hi - lo) * static_cast<float>(i) / static_cast<float>(count));
+    }
+    float at = 0.0f;
+    float wide = step;
+    std::vector<float> before;
+    while (at < reach) {
+        wide *= 1.3f;
+        at += wide;
+        before.push_back(lo - at);
+        out.push_back(hi + at);
+    }
+    out.insert(out.begin(), before.rbegin(), before.rend());
+    return out;
+}
+
+/// Random points over the level, as many per area as `perOld` were over the court alone.
+[[nodiscard]] int spread(const IslandShape& island, int perOld) {
+    nu::Vec2 lo;
+    nu::Vec2 hi;
+    island.bounds(lo, hi);
+    return static_cast<int>(static_cast<float>(perOld) * (hi.x - lo.x) * (hi.y - lo.y) / 4600.0f);
+}
+
+[[nodiscard]] nu::Vec2 spotIn(const IslandShape& island, int seed, int salt) {
+    nu::Vec2 lo;
+    nu::Vec2 hi;
+    island.bounds(lo, hi);
+    return {range(seed, salt, lo.x, hi.x), range(seed, salt + 1, std::max(lo.y, island.wallZ + 0.6f), hi.y)};
 }
 
 } // namespace
 
-void buildOutskirts(MeshBuilder& out, const IslandShape& island) {
-    constexpr float kRings[] = {0.0f, 0.7f, 1.8f, 3.5f, 6.0f, 10.0f, 16.0f, 25.0f, 38.0f, 55.0f, 80.0f};
-    constexpr int kRingCount = static_cast<int>(std::size(kRings));
-    const int n = static_cast<int>(island.outline.size());
-    const uint32_t base = static_cast<uint32_t>(out.verts.size());
-    for (int r = 0; r < kRingCount; ++r) {
-        for (int i = 0; i < n; ++i) {
-            const nu::Vec2 o = island.outline[static_cast<size_t>(i)];
-            nu::Vec2 dir = o - island.center;
-            dir = glm::length(dir) > 1.0e-4f ? glm::normalize(dir) : nu::Vec2{0.0f, 1.0f};
-            const float d = kRings[r];
-            const nu::Vec2 p = o + dir * d;
-            float h = r == 0 ? 0.0f : outskirtsHeight(p, dir, d);
-            if (std::abs(o.x) < 3.6f && o.y < island.wallZ + 0.05f && r < 4) {
+float outskirtsHeight(nu::Vec2 p, const IslandShape& island) {
+    return outskirtsHeight(p, island, std::max(0.0f, -island.landDistance(p)));
+}
+
+void buildOutskirts(SceneBuilder& out, const IslandShape& island) {
+    nu::Vec2 lo;
+    nu::Vec2 hi;
+    island.bounds(lo, hi);
+    const std::vector<float> xs = gridLines(lo.x - 9.0f, hi.x + 9.0f, 0.95f, 85.0f);
+    const std::vector<float> zs = gridLines(lo.y - 9.0f, hi.y + 9.0f, 0.95f, 85.0f);
+    const size_t nx = xs.size();
+    const size_t nz = zs.size();
+    std::vector<float> height(nx * nz);
+    std::vector<float> depth(nx * nz); // metres (v1) in from the edge
+    for (size_t j = 0; j < nz; ++j) {
+        for (size_t i = 0; i < nx; ++i) {
+            const nu::Vec2 p{xs[i], zs[j]};
+            const float in = island.landDistance(p);
+            // It runs on a little under the ground, so no gap opens at the edge.
+            float h = in >= 0.0f ? island.height(p) - 0.12f : outskirtsHeight(p, island, -in) - 0.12f * smooth(0.8f, 0.0f, -in);
+            if (std::abs(p.x) < 4.4f && p.y < island.wallZ + 0.6f && p.y > island.wallZ - 3.6f) {
                 h = -7.0f; // nothing may cross the gate's slot; the threshold and the causeway cover the gap
             }
-            const nu::Vec2 den = toDen(p * out.unit);
-            if (r > 0 && std::abs(den.x) < 7.0f && den.y > -9.0f) {
+            const nu::Vec2 den = toDen(p * island.unit);
+            if (in < 0.0f && std::abs(den.x) < 7.0f && den.y > -9.0f && den.y < 1.0f) {
                 h = std::min(h, -1.0f); // the den has a floor of its own
             }
-            nu::Vertex v{};
-            v.position = {p.x, h, p.y};
-            v.normal = {0.0f, 1.0f, 0.0f};
-            const float n0 = wave(p.x * 1.7f, p.y * 1.7f, 9.0f);
-            const float tone = 0.7f + 0.5f * n0;
-            const float wet = smooth(0.1f, -0.4f, h); // darker where Inkin has soaked it
-            v.color = {nu::Vec3{tone, tone * 0.99f, tone * 0.97f} * (1.0f - 0.35f * wet), 1.0f - 0.55f * wet};
-            v.uv = p * (out.unit / out.tile);
-            v.tangent = {1.0f, 0.0f, 0.0f, 1.0f};
-            out.verts.push_back(v);
+            height[j * nx + i] = h;
+            depth[j * nx + i] = in;
         }
     }
-    const auto at = [&](int r, int i) { return base + static_cast<uint32_t>(r * n + (i + n) % n); };
-    for (int r = 0; r + 1 < kRingCount; ++r) {
-        for (int i = 0; i < n; ++i) {
-            // Wound so the faces look up (the outline runs counter-clockwise seen from +Y).
-            out.indices.insert(out.indices.end(), {at(r, i), at(r + 1, i + 1), at(r + 1, i), at(r, i), at(r, i + 1),
-                                                   at(r + 1, i + 1)});
-        }
-    }
-    // Smooth normals from the faces (and fix winding if the outline runs the other way).
-    std::vector<nu::Vec3> acc(out.verts.size() - base, nu::Vec3{0.0f});
-    for (size_t k = 0; k + 2 < out.indices.size(); k += 3) {
-        const uint32_t a = out.indices[k];
-        if (a < base) {
-            continue;
-        }
-        const nu::Vec3 fn = glm::cross(out.verts[out.indices[k + 1]].position - out.verts[a].position,
-                                       out.verts[out.indices[k + 2]].position - out.verts[a].position);
-        for (int c = 0; c < 3; ++c) {
-            acc[out.indices[k + static_cast<size_t>(c)] - base] += fn;
-        }
-    }
-    float up = 0.0f;
-    for (const nu::Vec3& a : acc) {
-        up += a.y;
-    }
-    const float flip = up < 0.0f ? -1.0f : 1.0f;
-    if (flip < 0.0f) {
-        for (size_t k = 0; k + 2 < out.indices.size(); k += 3) {
-            if (out.indices[k] >= base) {
-                std::swap(out.indices[k + 1], out.indices[k + 2]);
+    const auto at = [&](size_t i, size_t j) { return nu::Vec3{xs[i], height[j * nx + i], zs[j]}; };
+    const auto normalAt = [&](size_t i, size_t j) {
+        const size_t i0 = i > 0 ? i - 1 : i;
+        const size_t i1 = std::min(i + 1, nx - 1);
+        const size_t j0 = j > 0 ? j - 1 : j;
+        const size_t j1 = std::min(j + 1, nz - 1);
+        const nu::Vec3 n = glm::cross(at(i, j1) - at(i, j0), at(i1, j) - at(i0, j));
+        return glm::normalize(n);
+    };
+    const auto corner = [&](MeshBuilder& mb, size_t i, size_t j, int axis) {
+        const nu::Vec3 p = at(i, j);
+        nu::Vertex v{};
+        v.position = p;
+        v.normal = normalAt(i, j);
+        const float tone = 0.7f + 0.5f * wave(p.x * 1.7f, p.z * 1.7f, 9.0f);
+        const float wet = smooth(0.1f, -0.4f, p.y); // darker where Inkin has soaked it
+        v.color = {nu::Vec3{tone, tone * 0.99f, tone * 0.97f} * (1.0f - 0.35f * wet), 1.0f - 0.55f * wet};
+        v.uv = (axis == 1 ? nu::Vec2{p.x, p.z} : axis == 0 ? nu::Vec2{p.z, -p.y} : nu::Vec2{p.x, -p.y}) * (mb.unit / mb.tile);
+        v.tangent = {axis == 0 ? 0.0f : 1.0f, 0.0f, axis == 0 ? 1.0f : 0.0f, 1.0f};
+        mb.indices.push_back(static_cast<uint32_t>(mb.verts.size()));
+        mb.verts.push_back(v);
+    };
+    for (size_t j = 0; j + 1 < nz; ++j) {
+        for (size_t i = 0; i + 1 < nx; ++i) {
+            if (std::min({depth[j * nx + i], depth[j * nx + i + 1], depth[(j + 1) * nx + i], depth[(j + 1) * nx + i + 1]}) > 0.6f) {
+                continue; // under the ground
+            }
+            const size_t quad[2][3][2] = {{{i, j}, {i, j + 1}, {i + 1, j + 1}}, {{i, j}, {i + 1, j + 1}, {i + 1, j}}};
+            for (const auto& tri : quad) {
+                const nu::Vec3 a = at(tri[0][0], tri[0][1]);
+                const nu::Vec3 n = glm::abs(glm::normalize(glm::cross(at(tri[1][0], tri[1][1]) - a, at(tri[2][0], tri[2][1]) - a)));
+                const bool steep = n.y < 0.80f; // bare rock where earth could not lie
+                const int axis = !steep || n.y > std::max(n.x, n.z) ? 1 : n.x > n.z ? 0 : 2;
+                for (const auto& c : tri) {
+                    corner(out[steep ? EnvMat::Rock : EnvMat::Mud], c[0], c[1], axis);
+                }
             }
         }
-    }
-    for (size_t k = 0; k < acc.size(); ++k) {
-        const nu::Vec3 nrm = acc[k] * flip;
-        out.verts[base + k].normal = glm::dot(nrm, nrm) > 1.0e-10f ? glm::normalize(nrm) : nu::Vec3{0.0f, 1.0f, 0.0f};
     }
 }
 
 float groundWetness(nu::Vec2 p, const IslandShape& island) {
     const float mud = wave(p.x * 0.9f, p.y * 0.9f, 3.0f);
-    const float shore = smooth(island.center.y + 0.72f * kIslandRz, island.center.y + 1.0f * kIslandRz, p.y);
-    return std::clamp(smooth(0.60f, 0.84f, mud) + 0.35f * shore, 0.0f, 0.93f);
+    return std::clamp(smooth(0.60f, 0.84f, mud) + 0.35f * island.shore(p), 0.0f, 0.93f);
 }
 
 namespace {
@@ -177,70 +212,96 @@ void rockAt(SceneBuilder& out, const EnvArt& art, const char* kind, int kinds, i
               out, tint * range(seed, 305, 0.82f, 1.1f), wet);
 }
 
-[[nodiscard]] float edgeZ(const IslandShape& island, float x) {
-    const float t = std::clamp(std::abs(x) / kIslandRx, 0.0f, 0.98f);
-    return island.center.y + kIslandRz * std::pow(1.0f - std::pow(t, kIslandPower), 1.0f / kIslandPower);
+/// The southern edge of the ground at `x`, looking south from `from`.
+[[nodiscard]] float edgeZ(const IslandShape& island, float x, float from) {
+    float z = from;
+    while (z < from + 40.0f && island.landDistance({x, z}) > 0.0f) {
+        z += 0.1f;
+    }
+    return z;
 }
 
 } // namespace
 
-void buildEdgeRocks(SceneBuilder& out, const EnvArt& art, const IslandShape& island) {
-    const int n = static_cast<int>(island.outline.size());
-    for (int i = 0; i < n; ++i) {
-        const nu::Vec2 a = island.outline[static_cast<size_t>(i)];
-        const nu::Vec2 b = island.outline[static_cast<size_t>((i + 1) % n)];
-        if (a.y <= island.wallZ + 0.05f && b.y <= island.wallZ + 0.05f) {
-            continue; // under the wall
+void buildEdgeRocks(SceneBuilder& out, const EnvArt& art, const IslandShape& island, nu::Vec2 landing) {
+    int id = 0;
+    const auto lay = [&](nu::Vec2 p, float size, float sink, float flat) {
+        const float s = size / kArenaScaleV2;
+        if (p.y < island.wallZ + 0.4f || inDen(p * kArenaScaleV2, 0.0f) || island.edgeDistance(p) > -0.34f * s) {
+            return; // the wall, the den, and where he walks (the bridges too)
         }
-        nu::Vec2 out2 = glm::normalize((a + b) * 0.5f - island.center);
-        const bool south = out2.y > 0.25f;
-        const bool atSteps = std::abs(a.x) < 4.6f && a.y > island.center.y;
-        for (int k = 0; k < 3; ++k) {
-            const int id = i * 5 + k;
-            if (atSteps && k < 2) {
-                continue;
+        const float h = outskirtsHeight(p, island);
+        if (h < kInkWaterLevel - 0.35f * s) {
+            return;
+        }
+        rockAt(out, art, "rock", 6, id, {p.x, h - s * sink, p.y}, size, nu::Vec3{0.95f}, h < kInkWaterLevel + 0.5f ? 0.45f : 0.1f, flat);
+    };
+    for (const GroundEdge& e : island.landEdges()) {
+        const float len = glm::length(e.b - e.a);
+        const int count = std::max(1, static_cast<int>(std::lround(len / 1.25f)));
+        for (int k = 0; k < count; ++k) {
+            const nu::Vec2 at = glm::mix(e.a, e.b, (static_cast<float>(k) + hash01(++id, 313)) / static_cast<float>(count));
+            const bool atSteps = std::abs(at.x - landing.x) < 4.6f && at.y > landing.y;
+            const float side = island.side(at);
+            const bool crag = side > 3.0f;
+            if (len / static_cast<float>(count) < 0.8f && hash01(id, 314) > len) {
+                continue; // short stretches share
             }
-            const float size = k == 0 ? range(id, 311, 1.0f, 2.3f) : range(id, 311, 0.7f, south ? 3.4f : 2.6f); // metres
-            const float off = size * 0.40f + (k == 0 ? 0.1f : range(id, 312, 0.8f, south ? 4.5f : 7.0f));
-            const nu::Vec2 p = a + (b - a) * hash01(id, 313) + out2 * off;
-            if (inDen(p * kArenaScaleV2, 0.0f)) {
-                continue;
+            if (!atSteps) { // a kerb of split stone
+                const float size = range(id, 311, 0.9f, crag ? 2.6f : 1.9f);
+                lay(at + e.out * (size * 0.42f / kArenaScaleV2 + 0.12f), size, 0.10f, 0.75f);
             }
-            const float d = outsideDistance(p, island);
-            const float h = outskirtsHeight(p, out2, std::max(0.0f, d));
-            const float wet = h < kInkWaterLevel + 0.5f ? 0.45f : 0.1f;
-            rockAt(out, art, "rock", 6, id, {p.x, h - size * 0.10f, p.y}, size, nu::Vec3{0.95f}, wet, k == 0 ? 0.75f : 1.0f);
+            if (hash01(id, 315) < (crag ? 0.62f : 0.42f)) { // and bigger ones behind it
+                const float size = crag ? range(id, 316, 2.6f, 6.4f) : range(id, 316, 0.8f, 3.2f);
+                lay(at + e.out * (size * 0.5f / kArenaScaleV2 + range(id, 312, 0.6f, crag ? 4.0f : 6.0f)), size, crag ? 0.22f : 0.10f, crag ? 1.15f : 1.0f);
+            }
         }
     }
     // Loose boulders further out, thinning into the mist.
-    for (int k = 0; k < 120; ++k) {
-        const float a = range(k, 321, 0.0f, 2.0f * kPi);
-        const nu::Vec2 dir{std::cos(a), std::sin(a)};
-        const float d = range(k, 322, 5.0f, 26.0f);
-        const nu::Vec2 p = island.center + dir * (islandReach(dir) + d);
-        if (p.y < island.wallZ + 3.0f || inDen(p * kArenaScaleV2, 3.0f)) {
-            continue; // the wall and the cliff behind it, or the den's bluff
-        }
-        const float h = outskirtsHeight(p, dir, d);
-        const float size = range(k, 323, 1.2f, 4.6f);
-        if (h < kInkWaterLevel - 0.35f * size) {
+    nu::Vec2 lo;
+    nu::Vec2 hi;
+    island.bounds(lo, hi);
+    for (int k = 0; k < 460; ++k) {
+        const nu::Vec2 p{range(k, 321, lo.x - 26.0f, hi.x + 26.0f), range(k, 322, island.wallZ + 3.0f, hi.y + 20.0f)};
+        const float d = -island.landDistance(p);
+        if (d < 5.0f || inDen(p * kArenaScaleV2, 3.0f) || hash01(k, 324) > smooth(30.0f, 6.0f, d)) {
             continue;
         }
-        rockAt(out, art, "rock", 6, k + 2000, {p.x, h - size * 0.12f, p.y}, size, nu::Vec3{0.9f}, h < 0.0f ? 0.4f : 0.0f);
+        id = k + 20000;
+        lay(p, range(k, 323, 1.2f, 4.6f), 0.12f, 1.0f);
     }
 }
 
+namespace {
+
+/// How the ground tilts at `p`: metres per metre along x and z.
+[[nodiscard]] nu::Vec2 slopeAt(const GroundQuery& ground, nu::Vec2 p) {
+    constexpr float e = 0.35f;
+    return nu::Vec2{ground.height(p + nu::Vec2{e, 0.0f}) - ground.height(p - nu::Vec2{e, 0.0f}),
+                    ground.height(p + nu::Vec2{0.0f, e}) - ground.height(p - nu::Vec2{0.0f, e})} / (2.0f * e);
+}
+
+[[nodiscard]] float steepAt(const GroundQuery& ground, nu::Vec2 p) {
+    return glm::length(slopeAt(ground, p));
+}
+
+} // namespace
+
 std::vector<SoilPatch> soilPatches(const IslandShape& island, nu::Vec2 landing, const GroundQuery& ground) {
     std::vector<SoilPatch> out;
-    for (int k = 0; k < 670; ++k) { // along the edges and the wall's foot, a few out in the open
-        const nu::Vec2 p{range(k, 61, -kIslandRx * 0.97f, kIslandRx * 0.97f),
-                         range(k, 62, island.wallZ + 0.6f, island.center.y + kIslandRz * 0.97f)};
-        const bool likely = std::abs(outsideDistance(p, island)) < 4.0f || p.y < island.wallZ + 2.0f;
+    const int tries = spread(island, 670);
+    for (int k = 0; k < tries; ++k) { // along the edges and the wall's foot, a few out in the open
+        const nu::Vec2 p = spotIn(island, k, 61);
+        const float in = island.landDistance(p);
+        if (in < 0.45f) {
+            continue;
+        }
+        const bool likely = in < 4.0f || p.y < island.wallZ + 2.0f;
         const float radius = range(k, 67, 0.26f, likely ? 0.62f : 0.46f);
         const bool lane = std::abs(p.x - landing.x) < 3.0f && std::abs(p.y - landing.y) < 4.0f; // the opening shot
         const bool gateway = std::abs(p.x) < 3.2f && p.y < island.wallZ + 2.4f;
-        if (lane || gateway || !island.walkable(p, 0.45f, false) || ground.keepClear(p, radius + 0.1f) || ground.occupied(p, radius * 0.7f) ||
-            groundWetness(p, island) > 0.45f || hash01(k, 63) > (likely ? 0.72f : 0.22f)) {
+        if (lane || gateway || ground.keepClear(p, radius + 0.1f) || ground.occupied(p, radius * 0.7f) ||
+            groundWetness(p, island) > 0.45f || steepAt(ground, p) > 0.5f || hash01(k, 63) > (likely ? 0.72f : 0.22f)) {
             continue;
         }
         const bool crowded = std::any_of(out.begin(), out.end(), [&](const SoilPatch& o) {
@@ -328,7 +389,7 @@ void buildPaving(SceneBuilder& out, const IslandShape& island, nu::Vec2 landing,
     // its own collider (buildArenaGround), so he stands on it, not in it.
     constexpr nu::Vec2 kLandingHalf = kSpawnLandingHalf;
     MeshBuilder& slate = out[EnvMat::Slate];
-    withLanding = withLanding && island.walkable(landing, 0.0f, false);
+    withLanding = withLanding && island.landDistance(landing) > 0.0f;
     if (withLanding) {
         const float y = ground.height(landing);
         BlockStyle style;
@@ -342,23 +403,31 @@ void buildPaving(SceneBuilder& out, const IslandShape& island, nu::Vec2 landing,
         const int id = i * 1009 + j;
         return nu::Vec2{static_cast<float>(i) + range(id, 101, -0.34f, 0.34f), static_cast<float>(j) + range(id, 102, -0.30f, 0.30f)} * kCell;
     };
-    const int ni = static_cast<int>(kIslandRx * 1.1f / kCell);
+    nu::Vec2 lo;
+    nu::Vec2 hi;
+    island.bounds(lo, hi);
+    const int i0 = static_cast<int>(std::floor(lo.x / kCell));
+    const int i1 = static_cast<int>(std::ceil(hi.x / kCell));
     const int j0 = static_cast<int>(std::floor(island.wallZ / kCell));
-    const int j1 = static_cast<int>(std::ceil((island.center.y + kIslandRz * 1.1f) / kCell));
+    const int j1 = static_cast<int>(std::ceil(hi.y / kCell));
     std::vector<nu::Vec2> poly;
     for (int j = j0; j <= j1; ++j) {
-        for (int i = -ni; i <= ni; ++i) {
+        for (int i = i0; i <= i1; ++i) {
             const int id = (j + 500) * 211 + i;
             const nu::Vec2 c = site(i, j);
-            if (!island.walkable(c, 0.55f, false) || ground.keepClear(c, kCell * 0.62f)) {
+            if (island.landDistance(c) < 0.55f || ground.keepClear(c, kCell * 0.62f)) {
                 continue;
+            }
+            const float paved = island.paved(c);
+            if (hash01(id, 118) > paved * 1.6f) {
+                continue; // nobody ever paved here, or it is long gone
             }
             if (withLanding && std::abs(c.x - landing.x) < kLandingHalf.x + kCell * 0.5f && std::abs(c.y - landing.y) < kLandingHalf.y + kCell * 0.5f) {
                 continue; // under the landing slab
             }
             const bool nearLanding = withLanding && glm::length((c - landing) / nu::Vec2{3.4f, 3.2f}) < 1.0f;
             const float mud = nearLanding ? 0.0f : wave(c.x * 0.9f, c.y * 0.9f, 3.0f);
-            if (!nearLanding && (mud > range(id, 103, 0.60f, 0.74f) || hash01(id, 104) < 0.07f)) {
+            if (!nearLanding && (mud > range(id, 103, 0.60f, 0.74f) * std::min(1.0f, 0.45f + 0.55f * paved) || hash01(id, 104) < 0.07f)) {
                 continue; // broken paving: mud shows through
             }
             if (std::any_of(soil.begin(), soil.end(), [&](const SoilPatch& s) { return glm::length(s.at - c) < 0.5f + 0.3f * s.radius; })) {
@@ -388,8 +457,9 @@ void buildPaving(SceneBuilder& out, const IslandShape& island, nu::Vec2 landing,
             if (hash01(id, 110) < 0.18f) {
                 tone *= 0.72f; // stained slab
             }
-            const float shore = smooth(island.center.y + 0.5f * kIslandRz, island.center.y + 0.95f * kIslandRz, c.y);
-            const float sunken = smooth(-0.1f, -1.0f, ground.height(c)); // basin floors: ink-stained
+            const float shore = island.shore(c);
+            const float sunken = smooth(-0.1f, -1.0f, ground.height(c) - island.height(c)); // basin floors: ink-stained
+            const nu::Vec2 tilt = glm::clamp(slopeAt(ground, c), nu::Vec2{-0.7f}, nu::Vec2{0.7f});
             tone *= (1.0f - 0.2f * shore) * (1.0f - 0.35f * sunken);
             const float warm = range(id, 111, -0.035f, 0.035f);
             const nu::Vec3 color{tone * (1.0f + warm), tone, tone * (1.0f - warm)};
@@ -399,7 +469,7 @@ void buildPaving(SceneBuilder& out, const IslandShape& island, nu::Vec2 landing,
             style.wet = std::clamp(groundWetness(c, island) * 0.62f + 0.35f * sunken, 0.0f, 0.7f);
             const auto lay = [&](const std::vector<nu::Vec2>& outline, int salt) {
                 const float lean = nearLanding ? 0.004f : 0.022f;
-                slate.slab(outline, top - (salt > 0 ? 0.008f : 0.0f), {range(id, 107 + salt, -lean, lean), range(id, 117 + salt, -lean, lean)}, 0.15f, color, style);
+                slate.slab(outline, top - (salt > 0 ? 0.008f : 0.0f), tilt + nu::Vec2{range(id, 107 + salt, -lean, lean), range(id, 117 + salt, -lean, lean)}, 0.15f, color, style);
             };
             if (hash01(id, 112) < 0.2f) { // cracked across
                 const float a = range(id, 113, 0.0f, kPi);
@@ -417,15 +487,15 @@ void buildPaving(SceneBuilder& out, const IslandShape& island, nu::Vec2 landing,
 
 void buildLitter(SceneBuilder& out, const EnvArt& art, const IslandShape& island, nu::Vec2 landing, const GroundQuery& ground,
                  std::span<const SoilPatch> soil) {
-    const auto spot = [&](int k, int salt) {
-        return nu::Vec2{range(k, salt, -kIslandRx * 0.97f, kIslandRx * 0.97f),
-                        range(k, salt + 1, island.wallZ + 0.6f, island.center.y + kIslandRz * 0.97f)};
-    };
     const auto lane = [&](nu::Vec2 p) { return std::abs(p.x - landing.x) < 3.0f && std::abs(p.y - landing.y) < 4.0f; }; // the opening shot
-    for (int k = 0; k < 2400; ++k) { // pebbles and chips, most of them where the paving has gone
-        const nu::Vec2 p = spot(k, 51);
+    const int pebbles = spread(island, 2400);
+    for (int k = 0; k < pebbles; ++k) { // pebbles and chips, most of them where the paving has gone
+        const nu::Vec2 p = spotIn(island, k, 51);
+        if (island.landDistance(p) < 0.35f) {
+            continue;
+        }
         const float mud = wave(p.x * 0.9f, p.y * 0.9f, 3.0f);
-        if (lane(p) || !island.walkable(p, 0.35f, false) || ground.keepClear(p, 0.25f) || hash01(k, 53) > 0.3f + mud) {
+        if (lane(p) || ground.keepClear(p, 0.25f) || hash01(k, 53) > 0.3f + mud + 0.4f * (1.0f - island.paved(p))) {
             continue;
         }
         const float s = range(k, 54, 0.05f, 0.13f) * (hash01(k, 55) < 0.08f ? 1.9f : 1.0f);
@@ -439,28 +509,28 @@ void buildLitter(SceneBuilder& out, const EnvArt& art, const IslandShape& island
         const int tufts = 1 + static_cast<int>(patch.radius * 6.0f * range(patch.seed, 68, 0.6f, 1.2f));
         buildSoilPatch(out, art, patch, ground.height(patch.at), tufts, groundWetness(patch.at, island) * 0.6f);
     }
-    for (int k = 0; k < 72; ++k) { // small spills of broken stone against the wall and out on the mud
-        nu::Vec2 p = spot(k, 71);
-        if (k % 2 == 0) {
+    const int spills = spread(island, 72);
+    for (int k = 0; k < spills; ++k) { // small spills of broken stone against the wall and out on the mud
+        nu::Vec2 p = spotIn(island, k, 71);
+        if (k < 36) {
+            p.x = range(k, 71, -36.0f, 36.0f);
             p.y = island.wallZ + range(k, 73, 0.25f, 0.8f);
         }
-        if (lane(p) || std::abs(p.x) < 3.4f || !island.walkable(p, 0.1f, false) || ground.keepClear(p, 0.7f)) {
+        if (lane(p) || (p.y < 0.0f && std::abs(p.x) < 3.4f) || island.landDistance(p) < 0.1f || ground.keepClear(p, 0.7f)) {
             continue;
         }
         rockAt(out, art, "rubble", 3, k + 4000, {p.x, ground.height(p) - 0.03f, p.y}, range(k, 74, 0.35f, 0.62f), nu::Vec3{0.9f}, 0.1f);
     }
 }
 
-namespace {
-
-} // namespace
-
 void buildVeins(MeshBuilder& out, const IslandShape& island, const GroundQuery& ground) {
-    const int count = static_cast<int>(island.outline.size());
-    for (int v = 0; v < 18; ++v) {
-        const int start = (count / 8) + static_cast<int>(hash01(v, 41) * static_cast<float>(count / 3));
-        nu::Vec2 p = island.outline[static_cast<size_t>(start % count)];
-        const nu::Vec2 dir = glm::normalize(island.center - p);
+    std::vector<GroundEdge> shore = island.landEdges();
+    std::erase_if(shore, [&](const GroundEdge& e) { return island.shore(e.a - e.out * 0.8f) < 0.5f; });
+    const int count = shore.empty() ? 0 : 44;
+    for (int v = 0; v < count; ++v) {
+        const GroundEdge& e = shore[static_cast<size_t>(hash01(v, 41) * 0.999f * static_cast<float>(shore.size()))];
+        nu::Vec2 p = glm::mix(e.a, e.b, hash01(v, 42));
+        const nu::Vec2 dir = -e.out;
         float ang = std::atan2(dir.y, dir.x);
         constexpr int kSteps = 46;
         nu::Vec2 left{};
@@ -473,7 +543,7 @@ void buildVeins(MeshBuilder& out, const IslandShape& island, const GroundQuery& 
             const float width = (0.13f * (1.0f - t) + 0.012f) * (0.55f + 0.9f * wave(p.x * 7.0f, p.y * 7.0f, 2.0f + static_cast<float>(v)));
             const nu::Vec2 l = p + side * width;
             const nu::Vec2 r = p - side * width;
-            if (k > 0 && !ground.keepClear(p, 0.3f)) {
+            if (k > 0 && !ground.keepClear(p, 0.3f) && island.landDistance(p) > 0.0f) {
                 const float y = ground.height(p) + 0.032f; // over the slabs: it runs across them
                 out.quad({left.x, y, left.y}, {right.x, y, right.y}, {r.x, y, r.y}, {l.x, y, l.y}, nu::Vec3{0.007f, 0.008f, 0.010f}, 1.0f);
             }
@@ -484,10 +554,10 @@ void buildVeins(MeshBuilder& out, const IslandShape& island, const GroundQuery& 
     }
 }
 
-void buildShore(SceneBuilder& out, const EnvArt& art, const IslandShape& island) {
+void buildShore(SceneBuilder& out, const EnvArt& art, const IslandShape& island, nu::Vec2 landing) {
     MeshBuilder& stone = out[EnvMat::Limestone];
     // Steps down into Inkin below the spawn, cracked and partly gone.
-    const float top = edgeZ(island, 0.0f) - 1.2f;
+    const float top = edgeZ(island, landing.x, landing.y) - 1.2f;
     for (int k = 0; k < 8; ++k) {
         const float z = top + static_cast<float>(k) * 0.62f;
         const float y = -0.17f * static_cast<float>(k);
@@ -502,17 +572,18 @@ void buildShore(SceneBuilder& out, const EnvArt& art, const IslandShape& island)
             style.bevel = 0.045f;
             style.jitter = 0.02f;
             style.wet = std::clamp(0.12f * static_cast<float>(k), 0.0f, 0.6f);
-            const nu::Mat4 m = placed({static_cast<float>(b) * w + range(id, 132, -0.05f, 0.05f), y - 0.6f, z + 0.31f},
+            const nu::Mat4 m = placed({landing.x + static_cast<float>(b) * w + range(id, 132, -0.05f, 0.05f), y - 0.6f, z + 0.31f},
                                       range(id, 133, -0.04f, 0.04f), nu::Vec3{1.0f}, range(id, 134, -0.03f, 0.05f));
             stone.block(m, {w - 0.03f, 1.2f, 0.68f}, nu::Vec3{range(id, 135, 0.75f, 0.98f) * (1.0f - 0.05f * static_cast<float>(k))}, style);
         }
     }
-    // A collapsed slab pier, west of the steps, sliding under the ink: two slabs abreast.
+    // A collapsed slab pier, east of the steps, sliding under the ink: two slabs abreast.
+    const float pier = landing.x + 7.5f;
     for (int k = 0; k < 12; ++k) {
         const int row = k / 2;
         const float side = k % 2 == 0 ? -1.0f : 1.0f;
-        const float x = -9.0f + side * 0.85f + range(k, 141, -0.12f, 0.12f);
-        const float z = edgeZ(island, -9.0f) - 0.8f + static_cast<float>(row) * 1.75f + side * 0.2f;
+        const float x = pier + side * 0.85f + range(k, 141, -0.12f, 0.12f);
+        const float z = edgeZ(island, pier, landing.y) - 0.8f + static_cast<float>(row) * 1.75f + side * 0.2f;
         BlockStyle style;
         style.seed = k + 900;
         style.bevel = 0.05f;
@@ -524,28 +595,44 @@ void buildShore(SceneBuilder& out, const EnvArt& art, const IslandShape& island)
         out[EnvMat::Slate].block(m, {1.62f, 0.34f, 1.7f}, nu::Vec3{range(k, 145, 0.85f, 1.1f)}, style);
     }
     // Mooring posts: the Ferryman's landing, rotting in the water.
-    for (int k = 0; k < 26; ++k) {
-        const float x = range(k, 151, -kIslandRx * 0.65f, kIslandRx * 0.65f);
-        const float z = edgeZ(island, x) + range(k, 152, 1.4f, 9.0f);
-        const float s = range(k, 153, 1.0f, 1.35f) / kArenaScaleV2;
-        art.merge("post_" + std::to_string(k % 3), placed({x, -1.35f + range(k, 154, -0.35f, 0.25f), z}, range(k, 157, 0.0f, 6.28f), nu::Vec3{s}, range(k, 156, -0.26f, 0.26f)),
-                  out, nu::Vec3{range(k, 155, 0.75f, 1.1f)}, 0.15f);
+    int id = 0;
+    for (const GroundEdge& e : island.landEdges()) {
+        const nu::Vec2 at = (e.a + e.b) * 0.5f;
+        if (hash01(++id, 158) > 0.30f * glm::length(e.b - e.a) || island.shore(at - e.out * 0.8f) < 0.6f || std::abs(at.x - landing.x) < 3.0f) {
+            continue;
+        }
+        const nu::Vec2 p = at + e.out * range(id, 152, 1.4f, 7.0f);
+        if (island.edgeDistance(p) > -1.0f) {
+            continue;
+        }
+        const float s = range(id, 153, 1.0f, 1.35f) / kArenaScaleV2;
+        art.merge("post_" + std::to_string(id % 3), placed({p.x, -1.35f + range(id, 154, -0.35f, 0.25f), p.y}, range(id, 157, 0.0f, 6.28f), nu::Vec3{s}, range(id, 156, -0.26f, 0.26f)),
+                  out, nu::Vec3{range(id, 155, 0.75f, 1.1f)}, 0.15f);
     }
 }
 
 void buildDistantRuins(SceneBuilder& out, const EnvArt& art, const IslandShape& island) {
-    // Column groups and lone shafts standing in the mist, east and west (and a little south),
-    // like the colonnades fading out at the reference's far left.
-    for (int g = 0; g < 13; ++g) {
-        const float side = g % 2 == 0 ? -1.0f : 1.0f;
-        const float a = range(g, 161, -0.55f, 0.75f);
-        const float dist = range(g, 162, kIslandRx + 9.0f, kIslandRx + 28.0f);
-        const nu::Vec2 dir{side * std::cos(a), std::sin(a)};
-        const nu::Vec2 c = island.center + dir * dist;
-        if (inDen(c * kArenaScaleV2, 9.0f) || c.y < island.wallZ + 5.0f) {
+    // Column groups and lone shafts standing in the mist all round, like the colonnades fading out at
+    // the reference's far left.
+    nu::Vec2 lo;
+    nu::Vec2 hi;
+    island.bounds(lo, hi);
+    for (int g = 0; g < 150; ++g) {
+        const nu::Vec2 c{range(g, 161, lo.x - 24.0f, hi.x + 24.0f), range(g, 162, island.wallZ + 5.0f, hi.y + 12.0f)};
+        const float d = -island.landDistance(c);
+        if (d < 8.0f || d > 26.0f || inDen(c * kArenaScaleV2, 9.0f) || hash01(g, 170) > 0.6f) {
             continue; // the den's bluff stands alone, and nothing grows through the wall
         }
-        const float ground = outskirtsHeight(c, glm::normalize(dir), outsideDistance(c, island));
+        float ground = outskirtsHeight(c, island);
+        bool level = ground > -3.0f;
+        for (const nu::Vec2& o : {nu::Vec2{3.0f, 0.0f}, nu::Vec2{-3.0f, 0.0f}, nu::Vec2{0.0f, 3.0f}, nu::Vec2{0.0f, -3.0f}}) {
+            const float h = outskirtsHeight(c + o, island);
+            level = level && std::abs(h - ground) < 1.1f;
+            ground = std::min(ground, h);
+        }
+        if (!level) {
+            continue;
+        }
         const float yaw = range(g, 164, 0.0f, kPi);
         const nu::Vec2 along{std::cos(yaw), -std::sin(yaw)};
         const float s = 1.0f / kArenaScaleV2;

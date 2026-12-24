@@ -28,6 +28,10 @@ struct BreakLook {
         return {0.09f, 0.80f, 0.95f};
     case MapObjectKind::Bones:
         return {0.0f, 0.0f, 0.9f};
+    case MapObjectKind::Coffin:
+        return {0.05f, 0.42f, 0.9f};
+    case MapObjectKind::Anchor:
+        return {0.03f, 1.0f, 1.1f};
     default:
         return {0.0f, 0.0f, 0.0f};
     }
@@ -53,6 +57,10 @@ int hitsToBreak(MapObjectKind kind, const BreakableTuning& tuning) {
         return std::max(1, tuning.cageHits);
     case MapObjectKind::Bones:
         return std::max(1, tuning.bonesHits);
+    case MapObjectKind::Coffin:
+        return std::max(1, tuning.coffinHits);
+    case MapObjectKind::Anchor:
+        return std::max(1, tuning.anchorHits);
     default:
         return 0;
     }

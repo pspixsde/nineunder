@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <utility>
 
 namespace nine {
 namespace {
@@ -47,7 +48,7 @@ float TerrainPiece::lowTop() const {
         // The collider runs along the step nosings, half a riser above the step fronts.
         return base + riser() * 0.5f;
     case MapObjectKind::Basin:
-        return -size.y;
+        return base - size.y;
     default:
         return base + size.y;
     }
@@ -97,7 +98,7 @@ TerrainPiece terrainPieceFrom(const MapObject& obj) {
     TerrainPiece p;
     p.kind = obj.kind;
     p.center = {obj.position.x, obj.position.z};
-    p.base = obj.kind == MapObjectKind::Basin ? 0.0f : obj.position.y;
+    p.base = obj.position.y;
     p.size = {std::max(0.5f, obj.size.x), std::max(0.05f, obj.size.y), std::max(0.5f, obj.size.z)};
     p.yaw = glm::radians(obj.yaw);
     p.variant = obj.variant;
@@ -106,7 +107,8 @@ TerrainPiece terrainPieceFrom(const MapObject& obj) {
 
 // ---- Terrain -----------------------------------------------------------------------------------
 
-void Terrain::build(const ArenaMap& map) {
+void Terrain::build(const ArenaMap& map, std::shared_ptr<const GroundField> ground) {
+    ground_ = std::move(ground);
     pieces_.clear();
     for (const MapObject& obj : map.objects) {
         if (isTerrainKind(obj.kind)) {
@@ -116,7 +118,8 @@ void Terrain::build(const ArenaMap& map) {
 }
 
 float Terrain::groundHeight(nu::Vec2 p) const {
-    float h = 0.0f;
+    const float floor = ground_ ? ground_->sample(ground_->height, p) : 0.0f;
+    float h = floor;
     for (const TerrainPiece& piece : pieces_) {
         if (piece.kind != MapObjectKind::Basin || !piece.contains(p)) {
             continue;
@@ -124,7 +127,7 @@ float Terrain::groundHeight(nu::Vec2 p) const {
         // Distance in from the rim (the nearer side of the rectangle).
         const nu::Vec2 l = piece.toLocal(p);
         const float inside = std::min(piece.size.x * 0.5f - std::abs(l.x), piece.size.z * 0.5f - std::abs(l.y));
-        h = std::min(h, -piece.size.y * std::clamp(inside / kBasinRimBand, 0.0f, 1.0f));
+        h = std::min(h, floor - piece.size.y * std::clamp(inside / kBasinRimBand, 0.0f, 1.0f));
     }
     return h;
 }

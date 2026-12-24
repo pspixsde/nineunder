@@ -31,11 +31,17 @@ Surface propSurface(MapObjectKind kind) {
     switch (kind) {
     case MapObjectKind::Cage:
     case MapObjectKind::Brazier:
+    case MapObjectKind::Lantern:
         return Surface::Iron;
+    case MapObjectKind::Coffin:
+    case MapObjectKind::Cart:
+    case MapObjectKind::Ferry:
+        return Surface::Wood;
     case MapObjectKind::Urn:
         return Surface::Clay;
     case MapObjectKind::Husk:
     case MapObjectKind::Bones:
+    case MapObjectKind::Ribs:
         return Surface::Bone;
     default:
         return Surface::Stone;
@@ -66,6 +72,28 @@ std::vector<std::string> propPieces(const MapObject& obj, PropStage stage) {
         return {"husk" + state};
     case MapObjectKind::Tally:
         return {"tally" + state};
+    case MapObjectKind::Coffin:
+        return {variant("coffin", 2) + state};
+    case MapObjectKind::Anchor:
+        return {"anchor" + state};
+    case MapObjectKind::Rampart:
+        return {variant("rampart", 3)};
+    case MapObjectKind::Statue:
+        return {variant("statue", 2)};
+    case MapObjectKind::Ribs:
+        return {variant("ribs", 3)};
+    case MapObjectKind::Cart:
+        return {"cart"};
+    case MapObjectKind::Lantern:
+        return {"lantern"};
+    case MapObjectKind::Ferry:
+        return {"ferry"};
+    case MapObjectKind::Scales:
+        return {"scales"};
+    case MapObjectKind::Pylon:
+        return {"pylon"};
+    case MapObjectKind::Bridge: // the drawbridge moves: game_journey.cpp
+        return obj.variant == 0 ? std::vector<std::string>{} : std::vector<std::string>{"bridge_1"};
     default: // Imps, ink pools and terrain are not props
         return {};
     }
@@ -167,6 +195,79 @@ void appendPropColliders(const MapObject& obj, std::vector<PropCollider>& out) {
         break;
     case MapObjectKind::Cage:
         add({0.0f, 1.2f, 0.0f}, {0.85f, 1.2f, 0.85f});
+        break;
+    // The rest as modelled in kit_journey.py. Long shapes are several short ones: enemies steer round circles.
+    case MapObjectKind::Rampart: {
+        const float length = obj.variant == 0 ? 7.0f : obj.variant == 1 ? 4.6f : 4.2f;
+        const int parts = obj.variant == 0 ? 6 : 4;
+        const float w = length / static_cast<float>(parts);
+        for (int k = 0; k < parts; ++k) {
+            const float x = -length * 0.5f + (static_cast<float>(k) + 0.5f) * w;
+            const float top = obj.variant == 0 ? 3.7f - 0.3f * std::abs(x + 1.2f) : obj.variant == 1 ? 2.5f - 0.385f * (x + 1.8f) : 2.9f - 0.45f * (x + 2.1f);
+            add({x, top * 0.5f, 0.0f}, {w * 0.5f, top * 0.5f, 0.56f});
+        }
+        if (obj.variant == 2) {
+            add({-1.7f, 2.0f, 0.0f}, {0.85f, 2.0f, 0.87f});
+        }
+        break;
+    }
+    case MapObjectKind::Coffin:
+        if (obj.variant == 0) {
+            add({0.0f, 0.3f, -0.55f}, {0.45f, 0.3f, 0.55f});
+            add({0.0f, 0.3f, 0.55f}, {0.40f, 0.3f, 0.55f});
+        } else {
+            add({0.0f, 1.12f, 0.1f}, {0.45f, 1.12f, 0.38f});
+        }
+        break;
+    case MapObjectKind::Cart:
+        add({0.0f, 0.68f, -0.8f}, {0.95f, 0.68f, 0.75f});
+        add({0.0f, 0.68f, 0.7f}, {0.95f, 0.68f, 0.75f});
+        break;
+    case MapObjectKind::Lantern:
+        round({0.0f, 1.8f, 0.0f}, 0.26f, 1.8f);
+        break;
+    case MapObjectKind::Ferry:
+        for (int k = -2; k <= 2; ++k) {
+            const float in = 0.22f * static_cast<float>(k * k);
+            add({-0.2f, 0.8f, static_cast<float>(k) * 2.0f}, {1.75f - in, 0.8f, 1.0f});
+        }
+        break;
+    case MapObjectKind::Scales:
+        round({0.0f, 0.18f, 0.0f}, 2.65f, 0.18f);
+        round({0.0f, 0.38f, 0.0f}, 2.0f, 0.38f);
+        round({0.0f, 0.61f, 0.0f}, 1.4f, 0.61f);
+        round({0.0f, 3.9f, 0.0f}, 0.6f, 3.0f);
+        round({-4.23f, 1.45f, 0.0f}, 1.3f, 0.4f); // the pan that has sunk
+        break;
+    case MapObjectKind::Statue:
+        add({0.0f, 0.53f, 0.0f}, {1.22f, 0.53f, 1.12f});
+        round({0.0f, obj.variant == 0 ? 3.0f : 2.0f, 0.1f}, 0.85f, obj.variant == 0 ? 2.3f : 1.2f);
+        if (obj.variant == 1) {
+            round({1.5f, 0.45f, 1.75f}, 0.6f, 0.45f); // its head
+        }
+        break;
+    case MapObjectKind::Ribs:
+        if (obj.variant == 2) {
+            round({0.0f, 0.85f, -0.9f}, 1.1f, 0.85f);
+            round({0.0f, 0.6f, 0.4f}, 0.8f, 0.6f);
+            round({0.0f, 0.4f, 1.6f}, 0.5f, 0.4f);
+        } else {
+            round({-3.45f, 2.0f, 0.1f}, 0.36f, 2.0f);
+            round({3.45f, obj.variant == 0 ? 2.0f : 0.8f, 0.1f}, 0.36f, obj.variant == 0 ? 2.0f : 0.8f);
+        }
+        break;
+    case MapObjectKind::Pylon:
+        add({0.0f, 5.6f, 0.0f}, {1.3f, 5.6f, 1.3f});
+        break;
+    case MapObjectKind::Bridge:
+        for (int k = -5; obj.variant == 1 && k < 5; ++k) { // the parapets
+            for (const float side : {-2.3f, 2.3f}) {
+                add({side, 0.27f, 1.5f * (static_cast<float>(k) + 0.5f)}, {0.21f, 0.27f, 0.75f});
+            }
+        }
+        break;
+    case MapObjectKind::Anchor:
+        round({0.0f, 0.95f, 0.0f}, 1.05f, 0.95f);
         break;
     default: // bones (you walk over them), Imps, ink pools, terrain
         break;

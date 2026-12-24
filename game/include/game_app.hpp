@@ -36,6 +36,7 @@
 #include "nu/render/vulkan_device.hpp"
 
 #include <array>
+#include <filesystem>
 #include <optional>
 #include <random>
 #include <map>
@@ -75,6 +76,23 @@ struct InkRise {
     EnemyType type = EnemyType::Imp;
 };
 
+/// How far he has got in one of the map's places (MapPlace).
+struct PlaceState {
+    std::string title;    ///< Its name in capitals.
+    bool entered = false;
+    int wave = 0;         ///< The next of its waves.
+};
+
+/// One of the chains that hold up the drawbridge: from its anchor over the wheel of the nearest pylon to the leaf.
+struct TollChain {
+    size_t anchor = 0;    ///< Index into the map's objects.
+    int place = -1;       ///< Where the anchor stands.
+    float side = 1.0f;    ///< Of the bridge, in its own space.
+    nu::Vec3 shackle{};
+    nu::Vec3 wheel{};
+    float broken = -1.0f; ///< Seconds since.
+};
+
 struct EncounterState {
     EncounterPhase phase = EncounterPhase::Fighting;
     float phaseTimer = 0.0f;
@@ -83,6 +101,11 @@ struct EncounterState {
     bool gateMoving = false; ///< Cleared, and the gate has been set going (by its scene).
     float gateOpen = 0.0f; ///< 0 closed .. 1 fully sunk
     float valeLeft = 1.0f; ///< Sun-Glint Vale behind the wall: it dissolves as he walks into it (1 .. 0).
+    std::vector<PlaceState> places; ///< One per place of the map.
+    int place = -1;                 ///< Whose wave `wave` is.
+    WaveSpec strays;                ///< Left behind on the way: they rise with the last place's first wave.
+    std::vector<TollChain> tolls;
+    float bridgeTime = -1.0f;       ///< Into its scene; < 0: still up.
     float bannerTimer = 0.0f;
     float bannerDuration = 1.0f;
     const char* banner = nullptr;
@@ -432,6 +455,28 @@ private:
     void syncEnemiesFromMap();
     // Encounter (game_encounter.cpp)
     void resetEncounterState();
+    // The way through the level (game_journey.cpp)
+    void resetJourney();
+    [[nodiscard]] const MapObject* drawbridge() const;
+    [[nodiscard]] nu::Mat4 bridgePose(float down) const;
+    void setBridge(bool down);
+    void bridgeLands();
+    /// Every chain is broken, but the bridge has not come down yet.
+    [[nodiscard]] bool bridgeWaits() const;
+    void updateTolls(float dt);
+    /// Greets him in new places and starts waves. True once the last place's are over.
+    bool updatePlaces();
+    void startPlaceWave(int place);
+    /// Dev: as if he had cleared every place before this one.
+    void finishPlaces(int before);
+    [[nodiscard]] int placeHere();
+    [[nodiscard]] bool nearPlace(int place, const nu::Vec3& p, float margin) const;
+    [[nodiscard]] int aliveIn(int place) const;
+    [[nodiscard]] bool noticesHim(const Enemy& enemy, float distance);
+    [[nodiscard]] bool losesHim(const Enemy& enemy, float distance);
+    void alarmPack(const Enemy& fallen);
+    [[nodiscard]] const char* journeyGoal() const;
+    void drawJourney(nu::RenderScene& scene);
     void updateEncounter(float dt);
     void scheduleInkRises(int count);
     void bringOutWardens();
@@ -562,7 +607,7 @@ private:
     /// The stone rim of an ink pool of this radius (built on first use).
     [[nodiscard]] const std::vector<nu::DrawItem>& poolCurb(float radius);
     void drawAggroRadii(nu::RenderScene& scene);
-    void applySceneMood(nu::RenderScene& scene) const;
+    void applySceneMood(nu::RenderScene& scene);
 
     [[nodiscard]] bool isSimulating() const;
     [[nodiscard]] bool barrierActive() const;
@@ -626,6 +671,7 @@ private:
     int aiPathBudget_ = 0;   ///< A* searches left this tick.
     int aiVantageBudget_ = 0; ///< Vantage searches left this tick.
     bool aiDebug_ = false;   ///< `--aidebug`: draw enemy paths and states.
+    std::vector<nu::PhysicsBodyId> bridgeBodies_; ///< The drawbridge: a wall while it is up, its deck once it is down.
     std::vector<NavObstacle> navObstacles_;
     std::vector<nu::PhysicsBodyId> terrainBodies_;
     bool meshesReady_ = false;
@@ -642,6 +688,8 @@ private:
     std::vector<Obstacle> obstacles_;
     nu::PhysicsBodyId gateBody_{};
     EncounterState encounter_{};
+    std::filesystem::file_time_type builtMap_{}; ///< When the map the world stands on was saved.
+    bool devNoFog_ = false;
     Cutscene cutscene_{};
     bool cutsceneHidesHim_ = false; ///< This frame's camera all but stands in him.
     AmbientMotes motes_;
@@ -741,6 +789,7 @@ private:
     float devSteer_ = 0.0f; ///< -1 / +1: the scripted dash steers as if A / D were held.
     float viewZ_ = 0.0f;         ///< How far along the way out he is this frame.
     std::vector<float> devView_;  ///< `--cam` in play: x, y, z, yaw, pitch.
+    std::vector<std::vector<float>> devViews_;
     std::vector<float> devOrbit_; ///< `--orbit`: yaw offset, pitch, distance, height.
     float devVale_ = -1.0f; ///< `--vale`: how much of the vale is left, whatever the game says.
     float devWalkTimer_ = 0.0f; ///< `walk` / `walkturn` items: seconds of scripted walking left.

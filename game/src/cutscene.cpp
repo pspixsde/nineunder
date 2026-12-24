@@ -36,6 +36,28 @@ ShotPose mixPose(const ShotPose& a, const ShotPose& b, float t) {
     return out;
 }
 
+float bridgeDown(float t) {
+    const float u = std::clamp((t - kBridgeLetsGo) / (kBridgeLandsAt - kBridgeLetsGo), 0.0f, 1.0f);
+    const float after = std::clamp((t - kBridgeLandsAt) / 0.45f, 0.0f, 1.0f);
+    return u * u * (0.35f + 0.65f * u * u) - 0.022f * std::sin(after * 3.14159265f); // it tips slowly, then drops
+}
+
+CutsceneFrame bridgeSceneFrame(float t, const nu::Vec3& hinge, const nu::Vec3& across) {
+    CutsceneFrame f;
+    f.own = t < kSceneFade ? 1.0f : 0.0f;
+    f.bars = 1.0f - f.own;
+    f.black = std::max(blackAround(kSceneFade, t), ramp(kBridgeLength - kSceneFade, kBridgeLength, t));
+    const nu::Vec3 up{0.0f, 1.0f, 0.0f};
+    const nu::Vec3 side = glm::cross(across, up);
+    const float in = std::clamp(t / kBridgeLength, 0.0f, 1.0f); // from between the braziers, up at it, then over it
+    const float down = ramp(kBridgeLetsGo + 0.5f, kBridgeLandsAt + 0.3f, t);
+    const nu::Vec3 eye = hinge - across * (15.5f - 2.5f * in) - side * 2.6f + up * (1.5f + 0.9f * down);
+    f.pose = lookFrom(eye, hinge + glm::mix(up * 8.2f, across * 12.0f + up * 1.6f, down), glm::mix(62.0f, 50.0f, down));
+    f.title = std::min(ramp(kBridgeLandsAt + 0.25f, kBridgeLandsAt + 1.0f, t), 1.0f);
+    f.titleY = 0.70f;
+    return f;
+}
+
 float denProgress(float t) {
     return std::clamp((t - kSceneFade) / (kDenLength - 3.0f * kSceneFade), 0.0f, 1.0f);
 }

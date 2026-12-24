@@ -187,11 +187,8 @@ void appendSky(const EnvArt& art, const nu::Vec3& eye, std::vector<nu::DrawItem>
     out.push_back(d);
 }
 
-void appendMist(const SpriteView& view, const ArenaGreybox& arena, float time, std::vector<nu::DrawItem>& out) {
-    const nu::Vec2 c = arena.island.center;
+void appendMist(const SpriteView& view, const ArenaGreybox& arena, const nu::Vec3& eye, float time, std::vector<nu::DrawItem>& out) {
     const nu::Vec3 up{0.0f, 1.0f, 0.0f};
-    const float rx = kIslandRadiusX * kArenaScaleV2;
-    const float rz = kIslandRadiusZ * kArenaScaleV2;
     const auto card = [&](nu::Vec3 at, float width, float height, float alpha, int seed) {
         // Slow drift; the noise in the shader does the rest.
         at.x += std::sin(time * 0.05f + static_cast<float>(seed) * 1.7f) * 2.2f;
@@ -202,19 +199,32 @@ void appendMist(const SpriteView& view, const ArenaGreybox& arena, float time, s
         d.blend = nu::BlendMode::Alpha;
         out.push_back(d);
     };
-    for (int k = 0; k < 18; ++k) { // banks lying along the shore and the island's edges
-        const float a = (static_cast<float>(k) + range(k, 501, 0.0f, 0.7f)) / 18.0f * kTau * 0.62f - 0.19f * kTau + 0.0f;
-        const nu::Vec2 dir{std::cos(a + 0.35f), std::sin(a + 0.35f)};
-        const float reach = range(k, 502, 1.04f, 1.35f);
-        card({c.x + dir.x * rx * reach, range(k, 503, 0.4f, 1.3f), c.y + dir.y * rz * reach}, range(k, 504, 16.0f, 26.0f), range(k, 505, 3.2f, 6.0f), 0.6f, k);
+    // Banks beside the way and low over the open ground, in a grid of their own; only those near the eye.
+    constexpr float kEvery = 13.0f;
+    constexpr int kAround = 6;
+    const int cx = static_cast<int>(std::floor(eye.x / kEvery));
+    const int cz = static_cast<int>(std::floor(eye.z / kEvery));
+    for (int j = -kAround; j <= kAround; ++j) {
+        for (int i = -kAround; i <= kAround; ++i) {
+            const int k = 1000 + (cz + j) * 97 + cx + i;
+            const nu::Vec2 p{(static_cast<float>(cx + i) + hash01(k, 501)) * kEvery, (static_cast<float>(cz + j) + hash01(k, 506)) * kEvery};
+            const float fade = std::clamp((kEvery * static_cast<float>(kAround) - glm::length(p - nu::Vec2{eye.x, eye.z})) / 18.0f, 0.0f, 1.0f);
+            const float in = arena.island.landDistance(p);
+            if (fade <= 0.0f || in < -16.0f || p.y < arena.island.wallZ + 4.0f) {
+                continue;
+            }
+            const float ground = arena.island.height(p);
+            if (in < 1.0f) { // over the ink it lies on the ink
+                const bool low = arena.island.side(p) < 0.0f;
+                card({p.x, (low ? 0.0f : ground) + range(k, 503, 0.5f, 1.5f), p.y}, range(k, 504, 15.0f, 24.0f), range(k, 505, 3.0f, 5.6f), 0.55f * fade, k);
+            } else if (in > 4.0f && hash01(k, 507) < 0.4f) {
+                card({p.x, ground + 0.35f, p.y}, range(k, 522, 8.0f, 13.0f), 1.5f, 0.32f * fade, k);
+            }
+        }
     }
     for (int k = 0; k < 8; ++k) { // at the foot of the wall
         card({-35.0f + 10.0f * static_cast<float>(k), 0.9f, arena.island.wallZ + range(k, 511, 1.6f, 5.0f)}, range(k, 512, 9.0f, 14.0f),
              range(k, 513, 1.8f, 2.8f), 0.4f, k + 40);
-    }
-    for (int k = 0; k < 9; ++k) { // low over the open ground
-        const float a = range(k, 521, 0.0f, kTau);
-        card({c.x + std::cos(a) * rx * 0.55f, 0.35f, c.y + std::sin(a) * rz * 0.5f}, range(k, 522, 8.0f, 13.0f), 1.5f, 0.32f, k + 60);
     }
     for (int k = 0; k < 3; ++k) { // creeping out of the Wardens' den
         const nu::Vec3 across = glm::cross(nu::Vec3{0.0f, 1.0f, 0.0f}, arena.den.facing);

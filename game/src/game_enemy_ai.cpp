@@ -258,9 +258,16 @@ void GameApp::updateEnemyAiOne(Enemy& enemy, float dt) {
     const float dist = flatDistance(enemy.position, playerPos);
     const float moveMul = enemyMoveMultiplier(enemy);
 
-    if (!enemy.aggroed && dist <= enemy.aggroRadius) {
+    if (!enemy.aggroed && noticesHim(enemy, dist)) {
         enemy.aggroed = true;
+        enemy.returning = false;
         enemy.ai = EnemyAiState::Chase;
+    } else if (enemy.ai == EnemyAiState::Chase && losesHim(enemy, dist)) {
+        enemy.aggroed = false;
+        enemy.returning = true;
+        enemy.ai = EnemyAiState::Roam;
+        enemy.repathTimer = 0.0f;
+        enemy.hasVantage = false;
     }
 
     const bool weight = arch.turnRate > 0.0f;
@@ -337,6 +344,16 @@ void GameApp::updateEnemyAiOne(Enemy& enemy, float dt) {
         return;
     }
 
+    if (enemy.ai == EnemyAiState::Roam && enemy.returning) {
+        steerTo(enemy, enemy.spawnPosition);
+        const bool home = flatDistance(enemy.position, enemy.spawnPosition) < 3.0f;
+        if (home || !followPath(enemy, 0.7f * arch.chaseSpeed * moveMul, dt)) {
+            enemy.returning = !home && enemy.path.empty() && aiPathBudget_ <= 0; // no search left this tick: again
+            enemy.spawnPosition = enemy.returning ? enemy.spawnPosition : enemy.position;
+            enemy.roamRetargetTimer = 0.0f;
+        }
+        return;
+    }
     if (enemy.ai == EnemyAiState::Roam) {
         enemy.roamRetargetTimer -= dt;
         if (enemy.roamRetargetTimer <= 0.0f || flatDistance(enemy.position, enemy.roamTarget) < 0.4f) {

@@ -209,6 +209,8 @@ struct Enemy {
     float hp = 130.0f;
     float maxHp = 130.0f;
     float aggroRadius = 16.0f;
+    int place = -1;         ///< The place it belongs to (MapPlace), -1 in a map without any.
+    bool returning = false; ///< It has lost him and walks back to where it came from.
     bool alive = true;
     bool aggroed = false;
     float deathTime = 0.0f; ///< Elapsed since death. Negative for enemies removed by dev commands.

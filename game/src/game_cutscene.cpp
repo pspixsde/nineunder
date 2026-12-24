@@ -48,7 +48,8 @@ void GameApp::startCutscene(CutsceneKind kind) {
         cutscene_.cameAt = std::min(glm::length(nu::Vec2{v.x, v.z}), kPlayerRunSpeed);
         cutscene_.swing = std::abs(std::remainder(camera().yaw + 90.0f, 360.0f)) < 70.0f;
     }
-    NU_GAME_INFO("Cutscene: {}", kind == CutsceneKind::Wardens ? "the Wardens emerge"
+    NU_GAME_INFO("Cutscene: {}", kind == CutsceneKind::Bridge ? "the bridge comes down"
+                              : kind == CutsceneKind::Wardens ? "the Wardens emerge"
                               : kind == CutsceneKind::Gate ? "the gate opens" : "Sun-Glint Vale");
 }
 
@@ -68,7 +69,16 @@ void GameApp::updateCutscene(float dt) {
 
     nu::Vec3 wish{0.0f};
     float length = 0.0f;
-    if (c.kind == CutsceneKind::Wardens) {
+    if (c.kind == CutsceneKind::Bridge) {
+        length = kBridgeLength;
+        if (crossed(kBridgeLetsGo)) {
+            sounds_.play(Sfx::GateOpen);
+        }
+        if (crossed(kBridgeLandsAt)) {
+            bridgeLands();
+        }
+        encounter_.bridgeTime = c.time;
+    } else if (c.kind == CutsceneKind::Wardens) {
         length = kDenLength;
         if (crossed(kChainsFall)) {
             sounds_.play(Sfx::BreakIron);
@@ -134,7 +144,12 @@ void GameApp::skipCutscene() {
 
 void GameApp::finishCutscene() {
     const bool skipped = cutscene_.skipped >= 0.0f;
-    if (cutscene_.kind == CutsceneKind::Wardens) {
+    if (cutscene_.kind == CutsceneKind::Bridge) {
+        setBridge(true);
+        camera().yaw = lookFrom(character().position(), drawbridge()->position, kCameraFov).yaw;
+        camera().pitch = kCameraPitch;
+        screenFade_ = 1.0f;
+    } else if (cutscene_.kind == CutsceneKind::Wardens) {
         for (Enemy& enemy : enemies_) {
             if (enemy.type == EnemyType::Warden) {
                 enemy.position = enemy.spawnPosition; // a skip lands them at exactly the same marks
@@ -179,6 +194,12 @@ CutsceneFrame GameApp::cutsceneFrame(float back) {
     const Cutscene& c = cutscene_;
     const float t = std::max(0.0f, c.time - back);
     const nu::Vec3 foot{0.0f, kPlayerFootOffset, 0.0f};
+    if (c.kind == CutsceneKind::Bridge) {
+        const float yaw = glm::radians(drawbridge()->yaw);
+        CutsceneFrame f = bridgeSceneFrame(t, drawbridge()->position, {std::sin(yaw), 0.0f, std::cos(yaw)});
+        f.black = c.skipped < 0.0f ? f.black : std::max(f.black, std::clamp((c.skipped - back) / kSceneFade, 0.0f, 1.0f));
+        return f;
+    }
     CutsceneFrame f = c.kind == CutsceneKind::Wardens
                           ? denSceneFrame(t, arena_.den.mouth, arena_.den.facing)
                           : c.kind == CutsceneKind::Gate
@@ -202,6 +223,12 @@ void GameApp::applyCutsceneView(float back) {
         pose.pitch += 0.07f * moving * (std::sin(t * 47.0f) + 0.6f * std::sin(t * 71.0f + 1.0f));
         pose.yaw += 0.05f * moving * (std::sin(t * 39.0f + 2.0f) + 0.6f * std::sin(t * 63.0f));
     }
+    if (cutscene_.kind == CutsceneKind::Bridge) { // 20 tons of oak
+        const float t = cutscene_.time - back - kBridgeLandsAt;
+        const float hit = t > 0.0f ? std::exp(-3.5f * t) : 0.0f;
+        pose.pitch += 0.9f * hit * std::sin(t * 41.0f);
+        pose.yaw += 0.5f * hit * std::sin(t * 33.0f + 1.0f);
+    }
     camera().setMode(nu::CameraMode::Free);
     camera().setPosition(pose.eye);
     camera().yaw = pose.yaw;
@@ -210,7 +237,7 @@ void GameApp::applyCutsceneView(float back) {
     camera().setFovY(pose.fov);
     camera().update();
     cutsceneHidesHim_ = (cutscene_.kind == CutsceneKind::Wardens && f.own == 0.0f) ||
-                         (cutscene_.kind == CutsceneKind::Gate && glm::distance(playerRenderPosition(), pose.eye) < kCloseToLens);
+                         ((cutscene_.kind == CutsceneKind::Gate || cutscene_.kind == CutsceneKind::Bridge) && glm::distance(playerRenderPosition(), pose.eye) < kCloseToLens);
 }
 
 void GameApp::drawCutsceneOverlay() {
@@ -220,7 +247,8 @@ void GameApp::drawCutsceneOverlay() {
     const float bar = size.y * 0.09f * f.bars; // as the intro's
     if (f.title > 0.0f) {
         ui::HudModel m;
-        m.banner = cutscene_.kind == CutsceneKind::Wardens ? "THE UNBOUND WARDENS"
+        m.banner = cutscene_.kind == CutsceneKind::Bridge ? "THE BRIDGE IS DOWN"
+                 : cutscene_.kind == CutsceneKind::Wardens ? "THE UNBOUND WARDENS"
                  : cutscene_.kind == CutsceneKind::Gate ? kGateTitle : kValeTitle;
         m.bannerSub = cutscene_.kind == CutsceneKind::Gate ? kGateLine : nullptr;
         m.bannerAlpha = f.title;

@@ -8,6 +8,7 @@ add_library(NineUnderLogic STATIC
     src/finisher.cpp
     src/input_actions.cpp
     src/kit_math.cpp
+    src/level_ground.cpp
     src/map_data.cpp
     src/navigation.cpp
     src/progression.cpp
@@ -50,6 +51,7 @@ add_executable(NineUnder
     src/sludge_fx.cpp
     src/fissures.cpp
     src/ability_fx.cpp
+    src/game_journey.cpp
     src/game_encounter.cpp
     src/game_audio.cpp
     src/game_player.cpp

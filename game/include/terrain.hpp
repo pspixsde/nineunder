@@ -6,18 +6,20 @@
 // navigation grid are built from the same pieces, so what you see is what you walk on.
 // No GPU / window code: shared with nu_tests.
 
+#include "level_ground.hpp"
 #include "map_data.hpp"
 
 #include "nu/math/math.hpp"
 
 #include <cstdint>
 #include <functional>
+#include <memory>
 #include <optional>
 #include <vector>
 
 namespace nine {
 
-/// Width of a basin's rim, where the ground drops from 0 to the basin floor.
+/// Width of a basin's rim, where the ground drops down to the basin floor.
 inline constexpr float kBasinRimBand = 0.4f;
 /// Stairs aim for risers about this tall (Scoriath's stride: real stone steps are ~0.18 m,
 /// but these are monumental and broken).
@@ -33,7 +35,7 @@ struct TerrainBox {
 };
 
 /// One terrain piece in world space. Local frame: +X across (`size.x`), +Z along (`size.z`);
-/// ramps and stairs rise toward local +Z. Basins ignore `base` (they are cut down from y = 0).
+/// ramps and stairs rise toward local +Z; basins are cut down from the ground they lie in.
 struct TerrainPiece {
     MapObjectKind kind = MapObjectKind::Terrace;
     nu::Vec2 center{};  ///< (x, z)
@@ -62,10 +64,11 @@ struct TerrainPiece {
 
 class Terrain {
 public:
-    /// Collects the terrain pieces of `map` (everything else in the map is ignored).
-    void build(const ArenaMap& map);
+    /// Collects the terrain pieces of `map` (everything else in the map is ignored). They stand on
+    /// `ground`; without it, on a flat floor at y = 0.
+    void build(const ArenaMap& map, std::shared_ptr<const GroundField> ground = nullptr);
 
-    /// The base ground: y = 0, cut down where a basin lies.
+    /// The base ground: the level's floor, cut down where a basin lies.
     [[nodiscard]] float groundHeight(nu::Vec2 p) const;
     /// What stands under `p`: the ground or the top of a terrace / ramp / stairs, whichever is
     /// higher (pieces are solid, so the terrain is a height field).
@@ -86,6 +89,7 @@ public:
 
 private:
     std::vector<TerrainPiece> pieces_;
+    std::shared_ptr<const GroundField> ground_;
 };
 
 // ---- Navigation grid ---------------------------------------------------------------------------

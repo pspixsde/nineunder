@@ -367,6 +367,8 @@ void GameApp::drawMapObjects(nu::RenderScene& scene, bool editorView) {
         }
     }
 
+    drawJourney(scene);
+
     // Compulsory markers (the spawn capsule is an editor aid; hidden in play)
     if (editorView) {
         nu::DrawItem spawn;
@@ -418,7 +420,7 @@ void GameApp::drawAggroRadii(nu::RenderScene& scene) {
     }
 }
 
-void GameApp::applySceneMood(nu::RenderScene& scene) const {
+void GameApp::applySceneMood(nu::RenderScene& scene) {
     // Arena I, after the reference: a stagnant blue-grey dawn. The low sun never clears the wall
     // (it backlights it from the vale side), mist swallows every edge of the world; warmth comes
     // only from fire, embers and Scoriath himself.
@@ -437,8 +439,19 @@ void GameApp::applySceneMood(nu::RenderScene& scene) const {
     scene.fogBaseHeight = 0.0f;
     scene.fogMax = 1.0f;
 
-    scene.shadow.center = {1.0f, 0.0f, 8.0f};
+    // The shadows' middle goes with him, but in long steps along the shadow map's own axes: the static
+    // shadows are drawn again only when it takes one, and never swim.
     scene.shadow.radius = 58.0f;
+    {
+        const nu::Vec3 f = glm::normalize(scene.lightDir);
+        const nu::Vec3 right = glm::normalize(glm::cross(f, nu::Vec3{0.0f, 1.0f, 0.0f}));
+        constexpr float kStep = 11.328125f; // 400 of its texels
+        const nu::Vec3 at = devView_.empty() ? playerRenderPosition() : camera().position();
+        scene.shadow.center = nu::Vec3{0.0f};
+        for (const nu::Vec3& axis : {f, right, glm::cross(right, f)}) {
+            scene.shadow.center += axis * (std::round(glm::dot(at, axis) / kStep) * kStep);
+        }
+    }
     scene.shadow.strength = 0.85f;
 
     scene.fillDir = {-0.45f, -0.62f, -0.64f}; // from behind the shore: what he sees of the ruins is lit
@@ -502,6 +515,10 @@ void GameApp::applySceneMood(nu::RenderScene& scene) const {
         toward(scene.post.grain, 0.012f);
         toward(scene.post.lift, nu::Vec3{0.0f});
         toward(scene.post.gain, nu::Vec3{1.0f});
+    }
+    if (devNoFog_) {
+        scene.fogDensity = scene.fogHeightDensity = 0.0f;
+        scene.ambientColor = nu::Vec3{0.5f, 0.52f, 0.55f};
     }
 }
 
@@ -620,9 +637,6 @@ void GameApp::onRender(float alpha) {
     viewZ_ = devView_.empty() && !menu ? playerRenderPosition().z : camera().position().z;
     nu::RenderScene scene;
     applySceneMood(scene);
-    if (!menu && exitOpen() && character().position().z < kLeavingZ) {
-        scene.shadow.center.z = -34.0f; // the causeway and the ground behind him, instead of the whole arena
-    }
     scene.draws = arena_.draws;
     scene.draws.insert(scene.draws.end(), ground_.draws.begin(), ground_.draws.end());
     const auto markStatic = [&scene](size_t first) {
@@ -674,7 +688,7 @@ void GameApp::onRender(float alpha) {
     const size_t dressingLights = scene.pointLights.size();
     drawMapObjects(scene, editorView || menu);
     drawShards(scene);
-    appendMist(sprites, arena_, scene.time, scene.draws);
+    appendMist(sprites, arena_, camera().position(), scene.time, scene.draws);
     const float gate = gateShown();
     if (gate > 0.0f || editorView) { // the closed gate hides it
         appendFallSpray(sprites, arena_, scene.time, scene.draws);

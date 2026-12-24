@@ -12,6 +12,7 @@
 #include <initializer_list>
 #include <iterator>
 #include <utility>
+#include <vector>
 
 namespace nine {
 namespace {
@@ -20,16 +21,9 @@ using procgen::hash01;
 using procgen::trs;
 
 constexpr float kPi = 3.14159265f;
-constexpr int kOutlinePoints = 176;
+constexpr float kCourtHalfWidth = 37.4f; ///< Of the court, along the wall.
 constexpr float kBayWidth = 5.8f; ///< The wall kit's bays, 7.54 m, in v1 units.
 constexpr int kWindowBays[] = {1, 3}; ///< Bays (counted from the gate) with barred windows.
-
-[[nodiscard]] float distanceToSegment(nu::Vec2 p, nu::Vec2 a, nu::Vec2 b) {
-    const nu::Vec2 ab = b - a;
-    const float len2 = glm::dot(ab, ab);
-    const float t = len2 > 1.0e-6f ? std::clamp(glm::dot(p - a, ab) / len2, 0.0f, 1.0f) : 0.0f;
-    return glm::length(p - (a + ab * t));
-}
 
 /// The arena is authored in v1 units (a 1.8 m hero) and scaled up once, at the end of the build,
 /// to the v2 footprint (kArenaScaleV2, docs/LEVELS.md). Colliders go through this wrapper.
@@ -61,15 +55,7 @@ void scaleArena(ArenaGreybox& arena, float s) {
     }
     arena.gateCenter *= s;
     arena.gateHalfExtents *= s;
-    IslandShape& is = arena.island;
-    for (nu::Vec2& o : is.outline) {
-        o *= s;
-    }
-    is.center *= s;
-    is.wallZ *= s;
-    is.pathMin *= s;
-    is.pathMax *= s;
-    is.fallZ *= s;
+    arena.island = arena.island.scaled(s);
 }
 
 /// Moves the triangles behind the wall (z below `z`) out of `scene`.
@@ -99,11 +85,6 @@ void scaleArena(ArenaGreybox& arena, float s) {
         from.indices = std::move(kept);
     }
     return out;
-}
-
-[[nodiscard]] float smooth(float e0, float e1, float x) {
-    const float t = std::clamp((x - e0) / (e1 - e0), 0.0f, 1.0f);
-    return t * t * (3.0f - 2.0f * t);
 }
 
 /// The Wardens' den: the bluff from the kit, what stops him at its mouth, and the dark inside.
@@ -157,149 +138,46 @@ void buildDen(ArenaGreybox& arena, nu::MeshFactory& meshes, nu::PhysicsWorld& ph
 
 } // namespace
 
-float islandReach(nu::Vec2 dir) {
-    return std::pow(std::pow(std::abs(dir.x) / kIslandRadiusX, kIslandPower) + std::pow(std::abs(dir.y) / kIslandRadiusZ, kIslandPower),
-                    -1.0f / kIslandPower);
-}
-
-float islandHalfWidth(float z, float centerZ) {
-    const float rel = std::min(1.0f, std::abs(z - centerZ) / kIslandRadiusZ);
-    return kIslandRadiusX * std::pow(1.0f - std::pow(rel, kIslandPower), 1.0f / kIslandPower);
-}
-
-nu::Vec2 toDen(nu::Vec2 p) {
-    const nu::Vec2 d = p - kDenMouth;
-    return {d.x * kDenFacing.y - d.y * kDenFacing.x, glm::dot(d, kDenFacing)};
-}
-
-bool inDen(nu::Vec2 p, float margin) {
-    const nu::Vec2 q = toDen(p);
-    return std::abs(q.x) < kDenFrontHalf + 4.0f * kDenScale + margin && q.y < 0.5f * kDenScale + margin && q.y > -kDenDepth - margin;
-}
-
-void IslandShape::bounds(nu::Vec2& outMin, nu::Vec2& outMax) const {
-    outMin = nu::Vec2{1.0e9f};
-    outMax = nu::Vec2{-1.0e9f};
-    for (const nu::Vec2& o : outline) {
-        outMin = glm::min(outMin, o);
-        outMax = glm::max(outMax, o);
-    }
-}
-
-IslandShape IslandShape::scaled(float s) const {
-    IslandShape out = *this;
-    for (nu::Vec2& o : out.outline) {
-        o *= s;
-    }
-    out.center *= s;
-    out.wallZ *= s;
-    out.pathMin *= s;
-    out.pathMax *= s;
-    out.fallZ *= s;
-    return out;
-}
-
-bool IslandShape::walkable(nu::Vec2 p, float margin, bool includePath) const {
-    if (includePath && p.x >= pathMin.x + margin && p.x <= pathMax.x - margin && p.y >= pathMin.y + margin &&
-        p.y <= wallZ + 2.0f) {
-        return true;
-    }
-    // Even-odd point-in-polygon, then keep `margin` clear of every edge.
-    bool inside = false;
-    const size_t n = outline.size();
-    for (size_t i = 0, j = n - 1; i < n; j = i++) {
-        const nu::Vec2 a = outline[i];
-        const nu::Vec2 b = outline[j];
-        if ((a.y > p.y) != (b.y > p.y) && p.x < (b.x - a.x) * (p.y - a.y) / (b.y - a.y) + a.x) {
-            inside = !inside;
-        }
-    }
-    if (!inside) {
-        return false;
-    }
-    if (margin > 0.0f) {
-        for (size_t i = 0, j = n - 1; i < n; j = i++) {
-            if (distanceToSegment(p, outline[j], outline[i]) < margin) {
-                return false;
-            }
-        }
-    }
-    return true;
-}
-
-nu::Vec3 IslandShape::clampInside(const nu::Vec3& p, float margin) const {
-    const nu::Vec2 flat{p.x, p.z};
-    if (walkable(flat, margin, false)) {
-        return p;
-    }
-    // Binary search on the line toward the centre (fraction 1 = centre, assumed walkable).
-    float inside = 1.0f;
-    float outside = 0.0f;
-    for (int i = 0; i < 18; ++i) {
-        const float mid = (outside + inside) * 0.5f;
-        if (walkable(flat + (center - flat) * mid, margin, false)) {
-            inside = mid;
-        } else {
-            outside = mid;
-        }
-    }
-    const nu::Vec2 q = flat + (center - flat) * inside;
-    return {q.x, p.y, q.y};
-}
-
-ArenaGreybox buildArenaOneGreybox(nu::MeshFactory& meshes, nu::PhysicsWorld& physics, MeshPool& pool, const EnvArt& art) {
+ArenaGreybox buildArenaOneGreybox(nu::MeshFactory& meshes, nu::PhysicsWorld& physics, MeshPool& pool, const EnvArt& art,
+                                  const ArenaMap& map) {
     ArenaGreybox arena;
     ScaledPhysics phys{physics, kArenaScaleV2};
     IslandShape& island = arena.island;
     const float wallZ = island.wallZ;
 
-    // ---- Outline: noisy, north side cut flat by the wall, a straight front for the den ----------
-    island.outline.reserve(kOutlinePoints);
-    for (int i = 0; i < kOutlinePoints; ++i) {
-        const float a = static_cast<float>(i) / static_cast<float>(kOutlinePoints) * 2.0f * kPi;
-        const float r = 1.0f + 0.05f * std::sin(3.0f * a + 0.7f) + 0.035f * std::sin(7.0f * a + 2.1f) +
-                        0.04f * (hash01(i, 11) - 0.5f);
-        const nu::Vec2 dir{std::cos(a), std::sin(a)};
-        float reach = islandReach(dir) * r;
-        const float out = -glm::dot(dir, kDenFacing);
-        if (out > 0.5f) { // along the den's front the edge is the line of its mouth
-            const nu::Vec2 mouth = kDenMouth / kArenaScaleV2;
-            const float line = glm::dot(mouth - island.center, -kDenFacing) / out;
-            const float across = std::abs(toDen((island.center + dir * line) * kArenaScaleV2).x);
-            reach = glm::mix(line, reach, smooth(kDenFrontHalf, kDenFrontHalf + 8.0f, across));
-        }
-        const nu::Vec2 p = island.center + dir * reach;
-        island.outline.emplace_back(p.x, std::max(wallZ, p.y));
-    }
+    // ---- The ground (level_ground.hpp), seen in v1 units --------------------------------------
+    const std::vector<GroundShape> court = defaultGround();
+    island.field = buildGroundField(map.ground.empty() ? court : map.ground, true);
+    island.unit = kArenaScaleV2;
+    const nu::Vec2 landing = nu::Vec2{map.spawnPoint.x, map.spawnPoint.z} / kArenaScaleV2;
 
     // ---- Edge: invisible fence (the boulders along it are buildEdgeRocks) ----------------------
     phys.surface = Surface::Invisible;
-    for (int i = 0; i < kOutlinePoints; ++i) {
-        const nu::Vec2 a = island.outline[static_cast<size_t>(i)];
-        const nu::Vec2 b = island.outline[static_cast<size_t>((i + 1) % kOutlinePoints)];
-        if (a.y <= wallZ + 0.05f && b.y <= wallZ + 0.05f) {
+    for (const GroundEdge& e : island.walkEdges()) {
+        if (e.a.y <= wallZ + 0.05f && e.b.y <= wallZ + 0.05f) {
             continue; // under the wall
         }
-        const nu::Vec2 d = b - a;
-        const float len = glm::length(d);
-        if (len < 1.0e-3f) {
-            continue;
-        }
-        nu::Vec2 n{d.y, -d.x};
-        n /= len;
-        const nu::Vec2 mid = (a + b) * 0.5f;
-        if (glm::dot(n, mid - island.center) < 0.0f) {
-            n = -n;
-        }
-        const nu::Vec2 c = mid + n * 0.3f;
-        phys.addBox({len * 0.5f + 0.15f, 2.0f, 0.3f}, {c.x, 2.0f, c.y}, procgen::yawQuat(std::atan2(-d.y, d.x)), true);
+        const nu::Vec2 d = e.b - e.a;
+        const nu::Vec2 c = (e.a + e.b) * 0.5f + e.out * 0.3f;
+        const float low = std::min(island.height(e.a), island.height(e.b)) - 1.5f;
+        const float high = std::max(island.height(e.a), island.height(e.b)) + 8.0f; // over the highest terrace beside it
+        phys.addBox({glm::length(d) * 0.5f + 0.15f, (high - low) * 0.5f, 0.3f}, {c.x, (high + low) * 0.5f, c.y}, procgen::yawQuat(std::atan2(-d.y, d.x)), true);
     }
     phys.surface = Surface::Stone;
+    for (const GroundShape& g : map.ground) { // what he walks on over a bridge; its stones are a Bridge object
+        if (g.kind != GroundKind::Bridge) {
+            continue;
+        }
+        const nu::Vec3 along = g.to - g.position;
+        const float length = glm::length(along);
+        const nu::Quat turn = procgen::yawQuat(std::atan2(along.x, along.z)) * glm::angleAxis(-std::asin(along.y / length), nu::Vec3{1.0f, 0.0f, 0.0f});
+        physics.setUserData(physics.addBox({g.size.x * 0.5f, 0.4f, length * 0.5f + 0.3f}, (g.position + g.to) * 0.5f + turn * nu::Vec3{0.0f, -0.4f, 0.0f}, turn, true),
+                            surfaceUserData(Surface::Stone, BodyUse::Movement));
+    }
 
     // ---- Wall toward Sun-Glint Vale: colliders (the kit's bays are placed below) ---------------
     const float wallFace = wallZ - kGateSetback; // wall centre line
-    const float islandHalfSpan = islandHalfWidth(wallZ, island.center.y); // where the wall meets the island's edge
-    const float wallHalf = (islandHalfSpan + 3.0f - 2.2f) * 0.5f; // from the gate posts past the island edge
+    const float wallHalf = (kCourtHalfWidth + 3.0f - 2.2f) * 0.5f; // from the gate posts past the court's edge
     phys.use = BodyUse::Movement; // shots hit the stone as it is drawn, and fly out through a breach
     for (const float side : {-1.0f, 1.0f}) {
         phys.addBox({wallHalf, 3.5f, 0.35f}, {side * (2.2f + wallHalf), 3.5f, wallFace}, true);
@@ -336,19 +214,23 @@ ArenaGreybox buildArenaOneGreybox(nu::MeshFactory& meshes, nu::PhysicsWorld& phy
     // ---- The shore, the causeway and the outskirts: the world runs on into the mist ------------
     {
         SceneBuilder land(kArenaScaleV2);
-        buildOutskirts(land[EnvMat::Mud], island);
+        buildOutskirts(land, island);
         // Shots that fly past the edge land on the outskirts instead of passing through the hills.
-        std::vector<nu::Vec3> collision;
-        collision.reserve(land[EnvMat::Mud].verts.size());
-        for (const nu::Vertex& v : land[EnvMat::Mud].verts) {
-            collision.push_back(v.position * kArenaScaleV2);
+        for (const EnvMat mat : {EnvMat::Mud, EnvMat::Rock}) {
+            std::vector<nu::Vec3> collision;
+            collision.reserve(land[mat].verts.size());
+            for (const nu::Vertex& v : land[mat].verts) {
+                collision.push_back(v.position * kArenaScaleV2);
+            }
+            if (!collision.empty()) {
+                physics.setUserData(physics.addMesh(collision, land[mat].indices), surfaceUserData(Surface::Stone));
+            }
         }
-        physics.setUserData(physics.addMesh(collision, land[EnvMat::Mud].indices), surfaceUserData(Surface::Stone));
-        art.upload(meshes, land, pool, arena.land, false);
+        art.upload(meshes, land, pool, arena.land);
 
         SceneBuilder rocks(kArenaScaleV2);
-        buildEdgeRocks(rocks, art, island);
-        buildShore(rocks, art, island);
+        buildEdgeRocks(rocks, art, island, landing);
+        buildShore(rocks, art, island, landing);
         SceneBuilder ruins(kArenaScaleV2);
         buildDistantRuins(ruins, art, island);
         const SceneBuilder rocksBeyond = takeBeyond(rocks, wallFace);
@@ -369,34 +251,35 @@ ArenaGreybox buildArenaOneGreybox(nu::MeshFactory& meshes, nu::PhysicsWorld& phy
             addShotBodies(*scene, kArenaScaleV2, physics);
         }
     }
-    // Inkin: one still, black sheet to the horizon. It starts at the island's edge (the land
-    // above it hides it inland), so it never fills a sunken court.
+    // Inkin: one still, black sheet to the horizon. It is left out well inside the ground, so it never
+    // fills a sunken court.
     {
         MeshBuilder inkin;
         const nu::Vec3 ink{0.006f, 0.007f, 0.009f};
-        const size_t n = island.outline.size();
-        for (size_t i = 0; i < n; ++i) {
-            nu::Vec2 a = island.outline[i];
-            nu::Vec2 b = island.outline[(i + 1) % n];
-            const nu::Vec2 farA = island.center + glm::normalize(a - island.center) * 330.0f;
-            const nu::Vec2 farB = island.center + glm::normalize(b - island.center) * 330.0f;
-            const float y = kInkWaterLevel;
-            for (nu::Vec2* p : {&a, &b}) { // it starts behind the gate's slot, not across it
-                if (std::abs(p->x) < 4.2f && p->y < wallZ + 0.05f) {
-                    p->y = wallZ - 1.0f;
-                }
+        nu::Vec2 lo;
+        nu::Vec2 hi;
+        island.bounds(lo, hi);
+        const auto lines = [](float from, float to, std::initializer_list<float> exact) {
+            std::vector<float> out{from - 330.0f, from - 120.0f, from - 40.0f};
+            for (float at = from - 12.0f; at < to + 12.0f; at += 3.0f) {
+                out.push_back(at);
             }
-            inkin.quad({a.x, y, a.y}, {farA.x, y, farA.y}, {farB.x, y, farB.y}, {b.x, y, b.y}, ink);
-        }
-        // Face up whichever way the outline runs.
-        for (size_t k = 0; k + 3 < inkin.verts.size(); k += 4) {
-            if (inkin.verts[k].normal.y < 0.0f) {
-                for (size_t c = k; c < k + 4; ++c) {
-                    inkin.verts[c].normal = -inkin.verts[c].normal;
+            out.insert(out.end(), {to + 12.0f, to + 40.0f, to + 120.0f, to + 330.0f});
+            out.insert(out.end(), exact);
+            std::sort(out.begin(), out.end());
+            return out;
+        };
+        const std::vector<float> xs = lines(lo.x, hi.x, {-4.2f, 4.2f});
+        const std::vector<float> zs = lines(lo.y, hi.y, {wallZ, wallZ - 1.0f});
+        for (size_t j = 0; j + 1 < zs.size(); ++j) {
+            for (size_t i = 0; i + 1 < xs.size(); ++i) {
+                const nu::Vec2 mid{(xs[i] + xs[i + 1]) * 0.5f, (zs[j] + zs[j + 1]) * 0.5f};
+                const bool slot = std::abs(mid.x) < 4.2f && mid.y < wallZ && mid.y > wallZ - 1.0f; // the gate goes down there
+                if (slot || island.landDistance(mid) > 2.3f || xs[i + 1] - xs[i] < 1.0e-3f || zs[j + 1] - zs[j] < 1.0e-3f) {
+                    continue;
                 }
-                const size_t tri = k / 4 * 6;
-                std::swap(inkin.indices[tri + 1], inkin.indices[tri + 2]);
-                std::swap(inkin.indices[tri + 4], inkin.indices[tri + 5]);
+                const float y = kInkWaterLevel;
+                inkin.quad({xs[i], y, zs[j + 1]}, {xs[i + 1], y, zs[j + 1]}, {xs[i + 1], y, zs[j]}, {xs[i], y, zs[j]}, ink);
             }
         }
         nu::DrawItem d;
@@ -487,8 +370,7 @@ ArenaGreybox buildArenaOneGreybox(nu::MeshFactory& meshes, nu::PhysicsWorld& phy
     art.append("gate_leaf", gateAt, arena.gate);
     art.append("gate_runes", gateAt, arena.gateRunes, {4.0f, 1.1f, 0.2f, 1.0f}, false);
 
-    NU_LOG_INFO("Arena I: island ({} outline pts), wall + gate, path, shore; {} static draws", island.outline.size(),
-                arena.draws.size());
+    NU_LOG_INFO("Arena I: ground, wall + gate, path, shore; {} static draws", arena.draws.size());
     return arena;
 }
 

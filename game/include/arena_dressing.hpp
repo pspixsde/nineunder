@@ -18,12 +18,15 @@ inline constexpr float kInkWaterLevel = -0.35f;
 
 // Builders below work in v1 units (SceneBuilder / MeshBuilder with unit = kArenaScaleV2).
 
-/// Ground beyond the walkable island, out to the fog: rough rising land on the east, west and
-/// north; a stony bank sinking under Inkin on the south. Hides that the arena is an island.
-void buildOutskirts(MeshBuilder& out, const IslandShape& island);
+/// Height of the land at `p`, beyond the ground's edge (v1 units).
+[[nodiscard]] float outskirtsHeight(nu::Vec2 p, const IslandShape& island);
 
-/// Boulders and split rock along the island's edge and out over the near outskirts.
-void buildEdgeRocks(SceneBuilder& out, const EnvArt& art, const IslandShape& island);
+/// The land around the walkable ground, out to the fog: crags, banks and drops into Inkin
+/// (GroundShape::side). Hides that the level is an island.
+void buildOutskirts(SceneBuilder& out, const IslandShape& island);
+
+/// Boulders and split rock along the ground's edge and out over the near outskirts. `landing`: the spawn.
+void buildEdgeRocks(SceneBuilder& out, const EnvArt& art, const IslandShape& island, nu::Vec2 landing);
 
 /// The flat slab the spawn stands on (v1 units): half size in x / z and top height. The slab
 /// has a collider of this size, so the capsule rests on its top.
@@ -67,7 +70,7 @@ void buildLitter(SceneBuilder& out, const EnvArt& art, const IslandShape& island
 void buildVeins(MeshBuilder& out, const IslandShape& island, const GroundQuery& ground);
 
 /// Shore dressing: steps into Inkin at the spawn, a collapsed slab pier, mooring posts.
-void buildShore(SceneBuilder& out, const EnvArt& art, const IslandShape& island);
+void buildShore(SceneBuilder& out, const EnvArt& art, const IslandShape& island, nu::Vec2 landing);
 
 /// Ruins standing in the outskirts mist (column groups, fallen arches).
 void buildDistantRuins(SceneBuilder& out, const EnvArt& art, const IslandShape& island);

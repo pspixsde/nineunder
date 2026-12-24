@@ -2,11 +2,11 @@
 
 #include "nu/core/log.hpp"
 
+#include <nlohmann/json.hpp>
+
 #include <algorithm>
-#include <cstdlib>
-#include <cstdio>
+#include <cmath>
 #include <fstream>
-#include <sstream>
 #include <string>
 
 namespace nine {
@@ -16,39 +16,84 @@ void writeVec3(std::ostream& os, const nu::Vec3& v) {
     os << '[' << v.x << ", " << v.y << ", " << v.z << ']';
 }
 
-bool parseVec3(const std::string& s, size_t& i, nu::Vec3& out) {
-    while (i < s.size() && (s[i] == ' ' || s[i] == '\n' || s[i] == '\r' || s[i] == '\t')) {
-        ++i;
+using Json = nlohmann::json;
+
+void read(const Json& j, const char* key, float& out) {
+    if (const auto it = j.find(key); it != j.end() && it->is_number()) {
+        out = it->get<float>();
     }
-    if (i >= s.size() || s[i] != '[') {
-        return false;
+}
+
+void read(const Json& j, const char* key, int& out) {
+    if (const auto it = j.find(key); it != j.end() && it->is_number()) {
+        out = it->get<int>();
     }
-    ++i;
-    float vals[3]{};
-    for (int n = 0; n < 3; ++n) {
-        while (i < s.size() && (s[i] == ' ' || s[i] == ',')) {
-            ++i;
+}
+
+void read(const Json& j, const char* key, bool& out) {
+    if (const auto it = j.find(key); it != j.end() && it->is_boolean()) {
+        out = it->get<bool>();
+    }
+}
+
+void read(const Json& j, const char* key, std::string& out) {
+    if (const auto it = j.find(key); it != j.end() && it->is_string()) {
+        out = it->get<std::string>();
+    }
+}
+
+void read(const Json& j, const char* key, nu::Vec3& out) {
+    const auto it = j.find(key);
+    if (it == j.end() || !it->is_array() || it->size() != 3) {
+        return;
+    }
+    if ((*it)[0].is_number() && (*it)[1].is_number() && (*it)[2].is_number()) {
+        out = {(*it)[0].get<float>(), (*it)[1].get<float>(), (*it)[2].get<float>()};
+    }
+}
+
+/// v4: [{"imp": 2, "hellhound": 1}, ...]; before: [3, 4] (Imps only).
+[[nodiscard]] std::vector<WaveSpec> readWaves(const Json& list) {
+    std::vector<WaveSpec> waves;
+    for (const Json& j : list) {
+        WaveSpec wave;
+        if (j.is_number()) {
+            wave.imps = j.get<int>();
+        } else if (j.is_object()) {
+            read(j, "imp", wave.imps);
+            read(j, "hellhound", wave.hellhounds);
+            read(j, "brute", wave.brutes);
         }
-        size_t end = i;
-        while (end < s.size() && (s[end] == '-' || s[end] == '+' || s[end] == '.' || (s[end] >= '0' && s[end] <= '9') ||
-                                  s[end] == 'e' || s[end] == 'E')) {
-            ++end;
+        wave.imps = std::max(0, wave.imps);
+        wave.hellhounds = std::max(0, wave.hellhounds);
+        wave.brutes = std::max(0, wave.brutes);
+        waves.push_back(wave);
+    }
+    return waves;
+}
+
+void writeWaves(std::ostream& out, const std::vector<WaveSpec>& waves) {
+    out << '[';
+    for (size_t i = 0; i < waves.size(); ++i) {
+        out << (i > 0 ? ", " : "") << "{\"imp\": " << waves[i].imps << ", \"hellhound\": " << waves[i].hellhounds
+            << ", \"brute\": " << waves[i].brutes << '}';
+    }
+    out << ']';
+}
+
+constexpr const char* kGroundNames[] = {"room", "path", "bridge", "side"};
+
+/// Enemies a map's arena does not have are left out, placed or rising.
+void applyRoster(std::vector<WaveSpec>& waves, int arena) {
+    for (WaveSpec& wave : waves) {
+        if (arena > 7) {
+            wave.hellhounds = 0;
         }
-        if (end == i) {
-            return false;
+        if (arena != 1) {
+            wave.brutes = 0;
         }
-        vals[n] = std::strtof(s.c_str() + static_cast<long>(i), nullptr);
-        i = end;
     }
-    while (i < s.size() && s[i] != ']') {
-        ++i;
-    }
-    if (i >= s.size() || s[i] != ']') {
-        return false;
-    }
-    ++i;
-    out = {vals[0], vals[1], vals[2]};
-    return true;
+    std::erase_if(waves, [](const WaveSpec& wave) { return wave.total() == 0; });
 }
 
 } // namespace
@@ -110,6 +155,28 @@ const char* mapObjectKindName(MapObjectKind kind) {
         return "tally";
     case MapObjectKind::Brute:
         return "brute";
+    case MapObjectKind::Rampart:
+        return "rampart";
+    case MapObjectKind::Coffin:
+        return "coffin";
+    case MapObjectKind::Cart:
+        return "cart";
+    case MapObjectKind::Lantern:
+        return "lantern";
+    case MapObjectKind::Ferry:
+        return "ferry";
+    case MapObjectKind::Scales:
+        return "scales";
+    case MapObjectKind::Statue:
+        return "statue";
+    case MapObjectKind::Ribs:
+        return "ribs";
+    case MapObjectKind::Pylon:
+        return "pylon";
+    case MapObjectKind::Bridge:
+        return "bridge";
+    case MapObjectKind::Anchor:
+        return "anchor";
     case MapObjectKind::Count:
         break;
     }
@@ -141,6 +208,22 @@ bool isTerrainKind(MapObjectKind kind) {
            kind == MapObjectKind::Basin;
 }
 
+bool MapPlace::contains(const nu::Vec3& p) const {
+    const float c = std::cos(glm::radians(yaw));
+    const float s = std::sin(glm::radians(yaw));
+    const nu::Vec2 d{p.x - position.x, p.z - position.z};
+    return std::abs(d.x * c - d.y * s) <= size.x * 0.5f && std::abs(d.x * s + d.y * c) <= size.z * 0.5f;
+}
+
+int placeAt(const ArenaMap& map, const nu::Vec3& p) {
+    for (size_t i = 0; i < map.places.size(); ++i) {
+        if (map.places[i].contains(p)) {
+            return static_cast<int>(i);
+        }
+    }
+    return -1;
+}
+
 void scaleArenaMap(ArenaMap& map, float factor) {
     const auto scaleXZ = [factor](nu::Vec3& p) {
         p.x *= factor;
@@ -170,6 +253,39 @@ bool saveArenaMap(const std::filesystem::path& path, const ArenaMap& map) {
     writeVec3(out, map.spawnPoint);
     out << ",\n  \"nextLevel\": ";
     writeVec3(out, map.nextLevelPoint);
+    if (!map.ground.empty()) {
+        out << ",\n  \"ground\": [\n";
+        for (size_t i = 0; i < map.ground.size(); ++i) {
+            const GroundShape& g = map.ground[i];
+            out << "    {\"type\": \"" << kGroundNames[static_cast<size_t>(g.kind)] << "\", \"pos\": ";
+            writeVec3(out, g.position);
+            if (g.kind == GroundKind::Path || g.kind == GroundKind::Bridge) {
+                out << ", \"to\": ";
+                writeVec3(out, g.to);
+            }
+            out << ", \"size\": ";
+            writeVec3(out, g.size);
+            out << ", \"yaw\": " << g.yaw << ", \"round\": " << g.round << ", \"rough\": " << g.rough << ", \"side\": " << g.side
+                << ", \"paved\": " << g.paved << '}' << (i + 1 < map.ground.size() ? ",\n" : "\n");
+        }
+        out << "  ]";
+    }
+    if (!map.places.empty()) {
+        out << ",\n  \"places\": [\n";
+        for (size_t i = 0; i < map.places.size(); ++i) {
+            const MapPlace& p = map.places[i];
+            out << "    {\"id\": " << Json(p.id).dump() << ", \"name\": " << Json(p.name).dump() << ", \"line\": " << Json(p.line).dump()
+                << ", \"pos\": ";
+            writeVec3(out, p.position);
+            out << ", \"size\": ";
+            writeVec3(out, p.size);
+            out << ", \"yaw\": " << p.yaw << ", \"onAnchor\": " << (p.onAnchor ? "true" : "false") << ", \"last\": " << (p.last ? "true" : "false")
+                << ", \"waves\": ";
+            writeWaves(out, p.waves);
+            out << '}' << (i + 1 < map.places.size() ? ",\n" : "\n");
+        }
+        out << "  ]";
+    }
     out << ",\n  \"objects\": [\n";
     for (size_t i = 0; i < map.objects.size(); ++i) {
         const MapObject& o = map.objects[i];
@@ -188,12 +304,12 @@ bool saveArenaMap(const std::filesystem::path& path, const ArenaMap& map) {
         }
         out << '\n';
     }
-    out << "  ],\n  \"waves\": [";
-    for (size_t i = 0; i < map.waves.size(); ++i) {
-        out << (i > 0 ? ", " : "") << "{\"imp\": " << map.waves[i].imps << ", \"hellhound\": " << map.waves[i].hellhounds
-            << ", \"brute\": " << map.waves[i].brutes << '}';
+    out << "  ]";
+    if (map.places.empty()) {
+        out << ",\n  \"waves\": ";
+        writeWaves(out, map.waves);
     }
-    out << "]\n}\n";
+    out << "\n}\n";
     NU_LOG_INFO("Saved arena map {}", path.string());
     return true;
 }
@@ -203,145 +319,83 @@ bool loadArenaMap(const std::filesystem::path& path, ArenaMap& outMap) {
     if (!in) {
         return false;
     }
-    std::ostringstream ss;
-    ss << in.rdbuf();
-    const std::string text = ss.str();
+    const Json root = Json::parse(in, nullptr, false);
+    if (!root.is_object()) {
+        NU_LOG_WARN("Map {} is not valid JSON", path.string());
+        return false;
+    }
 
     ArenaMap map = makeDefaultArenaMap();
     map.objects.clear();
-
-    auto findKey = [&](const char* key) -> size_t {
-        const std::string needle = std::string("\"") + key + "\"";
-        const size_t at = text.find(needle);
-        if (at == std::string::npos) {
-            return std::string::npos;
-        }
-        size_t i = at + needle.size();
-        while (i < text.size() && text[i] != ':') {
-            ++i;
-        }
-        return i < text.size() ? i + 1 : std::string::npos;
-    };
-
-    if (size_t i = findKey("arena"); i != std::string::npos) {
-        map.arena = std::clamp(std::atoi(text.c_str() + i), 1, 9);
-    }
-    if (size_t i = findKey("spawn"); i != std::string::npos) {
-        parseVec3(text, i, map.spawnPoint);
-    }
-    if (size_t i = findKey("nextLevel"); i != std::string::npos) {
-        parseVec3(text, i, map.nextLevelPoint);
-    }
-
-    const size_t objectsKey = text.find("\"objects\"");
-    if (objectsKey != std::string::npos) {
-        size_t i = text.find('[', objectsKey);
-        if (i != std::string::npos) {
-            ++i;
-            while (i < text.size()) {
-                while (i < text.size() && text[i] != '{' && text[i] != ']') {
-                    ++i;
-                }
-                if (i >= text.size() || text[i] == ']') {
-                    break;
-                }
-                const size_t objEnd = text.find('}', i);
-                if (objEnd == std::string::npos) {
-                    break;
-                }
-                const std::string chunk = text.substr(i, objEnd - i + 1);
-                MapObject obj{};
-                obj.kind = MapObjectKind::Imp;
-                if (const size_t typeKey = chunk.find("\"type\""); typeKey != std::string::npos) {
-                    const size_t q0 = chunk.find('"', chunk.find(':', typeKey));
-                    const size_t q1 = q0 == std::string::npos ? q0 : chunk.find('"', q0 + 1);
-                    if (q1 != std::string::npos && !mapObjectKindFromName(chunk.substr(q0 + 1, q1 - q0 - 1), obj.kind)) {
-                        NU_LOG_WARN("Unknown map object type in {}", path.string());
-                        obj.kind = MapObjectKind::Imp;
-                    }
-                }
-                size_t local = 0;
-                const size_t posKey = chunk.find("\"pos\"");
-                if (posKey != std::string::npos) {
-                    local = posKey;
-                    while (local < chunk.size() && chunk[local] != '[') {
-                        ++local;
-                    }
-                    parseVec3(chunk, local, obj.position);
-                }
-                auto readFloatAfter = [&](const char* key, float& dst) {
-                    const size_t k = chunk.find(key);
-                    if (k == std::string::npos) {
-                        return;
-                    }
-                    size_t p = k;
-                    while (p < chunk.size() && chunk[p] != ':') {
-                        ++p;
-                    }
-                    if (p < chunk.size()) {
-                        dst = std::strtof(chunk.c_str() + static_cast<long>(p + 1), nullptr);
-                    }
-                };
-                if (const size_t sizeKey = chunk.find("\"size\""); sizeKey != std::string::npos) {
-                    size_t at = sizeKey;
-                    while (at < chunk.size() && chunk[at] != '[') {
-                        ++at;
-                    }
-                    parseVec3(chunk, at, obj.size);
-                }
-                readFloatAfter("\"aggroRadius\"", obj.aggroRadius);
-                readFloatAfter("\"radius\"", obj.radius);
-                readFloatAfter("\"yaw\"", obj.yaw);
-                readFloatAfter("\"scale\"", obj.scale);
-                float variant = 0.0f;
-                readFloatAfter("\"variant\"", variant);
-                obj.variant = static_cast<int>(variant);
-                map.objects.push_back(obj);
-                i = objEnd + 1;
-            }
-        }
-    }
-
-    // Optional wave list; older maps keep the default. v4: [{"imp": 2, "hellhound": 1}, ...];
-    // before: [3, 4] (Imps only).
-    if (size_t i = findKey("waves"); i != std::string::npos) {
-        const size_t open = text.find('[', i);
-        const size_t close = open == std::string::npos ? open : text.find(']', open);
-        if (close != std::string::npos) {
-            map.waves.clear();
-            const std::string list = text.substr(open + 1, close - open - 1);
-            const auto countAfter = [](const std::string& chunk, const char* key) {
-                const size_t k = chunk.find(key);
-                const size_t colon = k == std::string::npos ? k : chunk.find(':', k);
-                return colon == std::string::npos ? 0 : std::max(0, std::atoi(chunk.c_str() + colon + 1));
-            };
-            if (list.find('{') != std::string::npos) {
-                for (size_t at = list.find('{'); at != std::string::npos; at = list.find('{', at + 1)) {
-                    const size_t end = list.find('}', at);
-                    const std::string chunk = list.substr(at, end == std::string::npos ? std::string::npos : end - at);
-                    const WaveSpec wave{countAfter(chunk, "\"imp\""), countAfter(chunk, "\"hellhound\""),
-                                        countAfter(chunk, "\"brute\"")};
-                    if (wave.total() > 0) {
-                        map.waves.push_back(wave);
-                    }
-                }
-            } else {
-                std::istringstream items(list);
-                std::string item;
-                while (std::getline(items, item, ',')) {
-                    const int count = std::atoi(item.c_str());
-                    if (count > 0) {
-                        map.waves.push_back({count, 0});
-                    }
-                }
-            }
-        }
-    }
-
     int version = 1;
-    if (size_t i = findKey("version"); i != std::string::npos) {
-        version = std::atoi(text.c_str() + static_cast<long>(i));
+    read(root, "version", version);
+    read(root, "arena", map.arena);
+    map.arena = std::clamp(map.arena, 1, 9);
+    read(root, "spawn", map.spawnPoint);
+    read(root, "nextLevel", map.nextLevelPoint);
+
+    static const Json kNone = Json::array();
+    const auto list = [&root](const char* key) -> const Json& {
+        const auto it = root.find(key);
+        return it != root.end() && it->is_array() ? *it : kNone;
+    };
+    for (const Json& j : list("ground")) {
+        GroundShape g;
+        std::string type;
+        read(j, "type", type);
+        for (size_t k = 0; k < std::size(kGroundNames); ++k) {
+            if (type == kGroundNames[k]) {
+                g.kind = static_cast<GroundKind>(k);
+            }
+        }
+        read(j, "pos", g.position);
+        read(j, "to", g.to);
+        read(j, "size", g.size);
+        read(j, "yaw", g.yaw);
+        read(j, "round", g.round);
+        read(j, "rough", g.rough);
+        read(j, "side", g.side);
+        read(j, "paved", g.paved);
+        map.ground.push_back(g);
     }
+    for (const Json& j : list("places")) {
+        MapPlace p;
+        read(j, "id", p.id);
+        read(j, "name", p.name);
+        read(j, "line", p.line);
+        read(j, "pos", p.position);
+        read(j, "size", p.size);
+        read(j, "yaw", p.yaw);
+        read(j, "onAnchor", p.onAnchor);
+        read(j, "last", p.last);
+        if (const auto it = j.find("waves"); it != j.end() && it->is_array()) {
+            p.waves = readWaves(*it);
+        }
+        map.places.push_back(std::move(p));
+    }
+    for (const Json& j : list("objects")) {
+        MapObject obj{};
+        std::string type = mapObjectKindName(MapObjectKind::Imp);
+        read(j, "type", type);
+        if (!mapObjectKindFromName(type, obj.kind)) {
+            NU_LOG_WARN("Unknown map object type \"{}\" in {}", type, path.string());
+            obj.kind = MapObjectKind::Imp;
+        }
+        read(j, "pos", obj.position);
+        read(j, "aggroRadius", obj.aggroRadius);
+        read(j, "radius", obj.radius);
+        read(j, "yaw", obj.yaw);
+        read(j, "scale", obj.scale);
+        read(j, "variant", obj.variant);
+        read(j, "size", obj.size);
+        map.objects.push_back(obj);
+    }
+    if (!map.places.empty()) {
+        map.waves.clear(); // each place has its own
+    } else if (root.contains("waves")) { // older maps keep the default
+        map.waves = readWaves(list("waves"));
+    }
+
     if (version < 2) {
         scaleArenaMap(map, kArenaScaleV2);
         NU_LOG_INFO("Arena map {} is v{}: scaled x{} to v2 (save to keep)", path.string(), version, kArenaScaleV2);
@@ -352,15 +406,10 @@ bool loadArenaMap(const std::filesystem::path& path, ArenaMap& outMap) {
         return (map.arena > 7 && o.kind == MapObjectKind::Hellhound) ||
                (map.arena != 1 && o.kind == MapObjectKind::Brute);
     });
-    for (WaveSpec& wave : map.waves) {
-        if (map.arena > 7) {
-            wave.hellhounds = 0;
-        }
-        if (map.arena != 1) {
-            wave.brutes = 0;
-        }
+    applyRoster(map.waves, map.arena);
+    for (MapPlace& p : map.places) {
+        applyRoster(p.waves, map.arena);
     }
-    std::erase_if(map.waves, [](const WaveSpec& wave) { return wave.total() == 0; });
     outMap = std::move(map);
     NU_LOG_INFO("Loaded arena map {} ({} objects)", path.string(), outMap.objects.size());
     return true;

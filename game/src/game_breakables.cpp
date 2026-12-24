@@ -225,6 +225,7 @@ void GameApp::breakProp(size_t index, const nu::Mat4& at, const nu::Vec3& dir) {
         sounds_.playAt(Sfx::InkSplat, obj.position, 0.5f);
         break;
     case MapObjectKind::Bones:
+    case MapObjectKind::Coffin: // dry boards
         sounds_.playAt(Sfx::BreakBone, middle);
         break;
     case MapObjectKind::Brazier: {

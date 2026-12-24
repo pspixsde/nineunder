@@ -65,7 +65,7 @@ void GameApp::onInit() {
     playerAnim_.load(renderer(), nu::Paths::resolveData("models/character/chr_scoriath.glb"));
     enemyAnim_.load(renderer(), tuning_.enemies);
     setupHotReload();
-    motes_.init({-50.0f, -2.0f, -34.0f}, {50.0f, 12.0f, 52.0f}, 460);
+    motes_.init({-46.0f, -4.0f, -46.0f}, {46.0f, 11.0f, 46.0f}, 460);
     loadUiArt();
     camera().setFovY(kCameraFov);
     camera().setDistance(kCameraDistance);
@@ -132,6 +132,7 @@ void GameApp::onInit() {
     // `--level N` starts at level N; `--shotview file.ppm` paints what shots hit
     // from the camera, to hold against a screenshot: scenery that is missing there lets shots through;
     // `--orbit yaw,pitch,distance[,height]` looks at him from there while he keeps aiming where he was;
+    // `--windowed 1` stays in a window whatever the settings say; `--nofog 1` clears the mist (to look at the map from above).
     // `--skills id,id` owns those skill tree nodes. `--wardens secs` starts at the den after a delay.
     const auto floats = [](const std::string& text) {
         std::vector<float> v;
@@ -165,8 +166,14 @@ void GameApp::onInit() {
         }
     }
     if (const auto cam = argValue("--cam"); cam && screen_ == AppScreen::Playing) {
-        devView_ = floats(*cam);
+        for (size_t from = 0; from < cam->size();) { // several, set apart by semicolons: view2@4 goes to the third
+            const size_t to = std::min(cam->find(';', from), cam->size());
+            devViews_.push_back(floats(cam->substr(from, to - from)));
+            from = to + 1;
+        }
+        devView_ = devViews_.front();
     }
+    devNoFog_ = argValue("--nofog").has_value();
     if (const auto left = argValue("--vale")) { // 1 whole .. 0 dissolved
         devVale_ = std::strtof(left->c_str(), nullptr);
     }
@@ -214,6 +221,9 @@ void GameApp::onInit() {
             run_.wave = n - 2;
             encounter_.phase = EncounterPhase::Fighting;
         }
+    }
+    if (const auto place = argValue("--place"); place && screen_ == AppScreen::Playing) { // the places before this one (from 0) are behind him
+        finishPlaces(std::atoi(place->c_str()));
     }
     if (const auto at = argValue("--wardens"); at && screen_ == AppScreen::Playing && arenaMap_.arena == 1) {
         devClearArena();
@@ -336,9 +346,11 @@ void GameApp::buildTestingGround() {
     arenaMap_.waves.clear();
     arenaMap_.spawnPoint = {0.0f, 0.0f, 5.0f};
     constexpr int extent = 20;
-    auto& island = arena_.island;
-    island.center = {0.0f, 0.0f};
-    island.outline = {{-extent, -extent}, {extent, -extent}, {extent, extent}, {-extent, extent}};
+    GroundShape square;
+    square.size = {2.0f * extent, 0.0f, 2.0f * extent};
+    square.round = 0.0f;
+    square.rough = 0.0f;
+    arena_.island.field = buildGroundField(std::span(&square, 1), false);
     terrain_.build(arenaMap_);
     bakeNavGrid();
 
@@ -380,9 +392,11 @@ void GameApp::loadArenaOne() {
         saveArenaMap(mapPath, arenaMap_);
     }
     auto& factory = renderer().meshes();
-    arena_ = buildArenaOneGreybox(factory, physics(), arenaMeshes_, envArt_);
+    arena_ = buildArenaOneGreybox(factory, physics(), arenaMeshes_, envArt_, arenaMap_);
     vale_.build(factory, arena_);
     rebuildWorld();
+    std::error_code none;
+    builtMap_ = std::filesystem::last_write_time(mapPath, none);
     NU_GAME_INFO("Arena I ready ({} static draw items)", arena_.draws.size());
 }
 
@@ -395,7 +409,7 @@ void GameApp::snapMapToTerrain() {
 }
 
 void GameApp::rebuildTerrainVisuals() {
-    terrain_.build(arenaMap_);
+    terrain_.build(arenaMap_, arena_.island.field);
     snapMapToTerrain();
     const auto started = std::chrono::steady_clock::now();
     terrainMeshes_.destroy(renderer().meshes());
@@ -449,7 +463,8 @@ void GameApp::bakeNavGrid() {
     nu::Vec2 hi;
     arena_.island.bounds(lo, hi);
     lo = glm::floor(lo); // whole metres, as the terrain pieces are placed
-    const IslandShape& island = arena_.island;
+    IslandShape island = arena_.island;
+    island.bars.clear(); // the drawbridge holds enemies back itself while it is up (clampInside)
     nav_ = nine::bakeNavGrid(terrain_, navObstacles_, lo, hi,
                              [&island](nu::Vec2 p) { return island.walkable(p, 0.8f, false); });
     NU_GAME_INFO("Nav grid baked: {} x {} cells, {} walkable", nav_.width, nav_.depth, nav_.walkableCount());
@@ -494,23 +509,21 @@ void GameApp::probeGround() {
     NU_GAME_INFO("probe: {} samples, {} holes, {} lower than the surface height", samples, holes, low);
 
     // Containment: from just inside the edge, something must stop him within 3 m of it, at his
-    // waist and from the highest terrace. The path behind the gate is checked the same way.
+    // waist and from a terrace beside it. The path behind the gate is checked the same way.
     int leaks = 0;
-    const auto outward = [&](const nu::Vec2& from, const nu::Vec2& dir, bool terraces = false) {
-        for (const float y : {1.0f, terraces ? 4.6f : 1.8f}) {
+    const auto outward = [&](const nu::Vec2& from, const nu::Vec2& dir, float floor = 0.0f, bool terraces = false) {
+        for (const float up : {1.0f, terraces ? 6.0f : 1.8f}) {
+            const float y = floor + up;
             if (!physics().raycast({from.x, y, from.y}, {dir.x, 0.0f, dir.y}, 4.0f, blocksMovement) && ++leaks <= 12) {
                 NU_LOG_WARN("probe: nothing holds him in at ({:.2f}, {:.2f}), height {:.1f}", from.x, from.y, y);
             }
         }
     };
     const IslandShape& island = arena_.island;
-    for (size_t i = 0; i < island.outline.size(); ++i) {
-        const nu::Vec2 a = island.outline[i];
-        const nu::Vec2 b = island.outline[(i + 1) % island.outline.size()];
-        const nu::Vec2 mid = (a + b) * 0.5f;
-        const nu::Vec2 out = glm::normalize(mid - island.center);
+    for (const GroundEdge& e : island.walkEdges()) {
+        const nu::Vec2 mid = (e.a + e.b) * 0.5f;
         if (std::abs(mid.x) > island.pathMax.x + 0.5f || mid.y > 0.0f) {
-            outward(mid - out, out, true);
+            outward(mid - e.out, e.out, island.height(mid), true);
         }
     }
     for (float z = island.pathMin.y + 0.3f; z < island.wallZ - 1.5f; z += 0.5f) {
@@ -533,7 +546,7 @@ void GameApp::probeGround() {
     }
     NU_GAME_INFO("probe: {} ways into the den", open);
 
-    // Ways: from every pool, and from all over the island, to all over the island.
+    // Ways: from every pool, and from all over the level, to all over the level.
     std::vector<nu::Vec2> ends;
     size_t pools = 0;
     for (const MapObject& obj : arenaMap_.objects) {
@@ -542,8 +555,8 @@ void GameApp::probeGround() {
             ++pools;
         }
     }
-    for (float z = lo.y; z <= hi.y; z += 9.0f) {
-        for (float x = lo.x; x <= hi.x; x += 9.0f) {
+    for (float z = lo.y; z <= hi.y; z += 13.0f) {
+        for (float x = lo.x; x <= hi.x; x += 13.0f) {
             if (nav_.isWalkable({x, z})) {
                 ends.emplace_back(x, z);
             }
@@ -754,7 +767,7 @@ void GameApp::destroyUiArt() {
 }
 
 void GameApp::applySettings() {
-    window().setFullscreen(settings_.fullscreen);
+    window().setFullscreen(settings_.fullscreen && !argValue("--windowed"));
     input().setLookSensitivity(settings_.mouseSensitivity);
     applyVolumes();
     applyControls();
@@ -866,10 +879,16 @@ void GameApp::closeSettings() {
 
 void GameApp::startPlay() {
     if (!testEnemy_) {
-        if (std::filesystem::exists(arenaMapPath())) {
+        // The ground takes seconds to build: only for a map that has changed since.
+        std::error_code none;
+        const auto saved = std::filesystem::last_write_time(arenaMapPath(), none);
+        if (!none && saved != builtMap_) {
             loadArenaMap(arenaMapPath(), arenaMap_);
+            rebuildWorld();
+            builtMap_ = saved;
+        } else {
+            rebuildMapCollisions(); // everything he broke stands again
         }
-        rebuildWorld();
     }
     rescanSounds(); // dev: pick up sound files dropped in since the last run
     restartWorldLoops();
@@ -1302,7 +1321,7 @@ void GameApp::onVariableUpdate(float dt) {
             }
         }
     }
-    motes_.update(dt);
+    motes_.update(dt, camera().position());
     updateAudio(dt);
 }
 

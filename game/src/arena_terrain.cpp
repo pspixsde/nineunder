@@ -28,11 +28,11 @@ constexpr float kPi = 3.14159265f;
     return t * t * (3.0f - 2.0f * t);
 }
 
-/// Tint of the mud (v1 units): scorched patches, pale dust, ink-stained toward the southern shore.
+/// Tint of the mud (v1 units): scorched patches, pale dust, ink-stained toward the shore.
 [[nodiscard]] nu::Vec3 groundTint(float x, float z, const IslandShape& islandV1) {
     const float n = 0.5f + 0.25f * std::sin(x * 0.31f + z * 0.17f) + 0.2f * std::sin(x * 0.11f - z * 0.29f + 1.3f);
     const float tone = 0.72f + 0.55f * smooth(0.2f, 0.95f, n);
-    const float shore = smooth(islandV1.center.y + 0.6f * kIslandRadiusZ, islandV1.center.y + kIslandRadiusZ, z);
+    const float shore = islandV1.shore({x, z});
     return nu::Vec3{tone, tone * 0.99f, tone * 0.97f} * (1.0f - 0.35f * shore);
 }
 
@@ -330,7 +330,7 @@ void buildStairs(PieceWriter& w, const TerrainPiece& p, int seed) {
 void buildBasin(PieceWriter& w, const TerrainPiece& p, const Terrain& terrain, int seed) {
     const float hw = p.size.x * 0.5f;
     const float hd = p.size.z * 0.5f;
-    const float floorY = -p.size.y;
+    const float floorY = p.base - p.size.y;
     constexpr float kThick = 0.5f;
     constexpr float kSegment = 1.25f;
     // Is this stretch of rim the head of a ramp or stairs leading down? Then leave it open.
@@ -369,12 +369,12 @@ void buildBasin(PieceWriter& w, const TerrainPiece& p, const Terrain& terrain, i
             const int id = seed + k;
             // The wall's face is on the basin side, so the blocks stand behind that line.
             const nu::Vec2 face = s.inward * kThick;
-            masonry(w, from + face, from + face + dir * segLen, -s.inward, kThick, floorY - 0.12f, -0.07f, id * 131, 0.82f, 0.22f);
+            masonry(w, from + face, from + face + dir * segLen, -s.inward, kThick, floorY - 0.12f, p.base - 0.07f, id * 131, 0.82f, 0.22f);
             if (p.variant == 1 && hash01(id, 60) < 0.2f) {
                 continue; // the coping stone has gone
             }
             // Coping flush with the ground, a little proud of the rim on the basin side.
-            w.block(EnvMat::Limestone, {mid.x + s.inward.x * 0.06f, -0.07f, mid.y + s.inward.y * 0.06f}, {segLen - 0.022f, 0.24f, kThick + 0.16f},
+            w.block(EnvMat::Limestone, {mid.x + s.inward.x * 0.06f, p.base - 0.07f, mid.y + s.inward.y * 0.06f}, {segLen - 0.022f, 0.24f, kThick + 0.16f},
                     stoneTone(id, 62, 0.85f, 1.1f), id, yaw + range(id, 63, -0.012f, 0.012f), 0.0f, 0.045f, 0.05f, true);
         }
     }
@@ -440,41 +440,58 @@ ArenaGround buildArenaGround(nu::MeshFactory& factory, MeshPool& pool, const Env
     const int nz = static_cast<int>(std::ceil((hi.y - lo.y) / kGroundCellSize));
     MeshBuilder ground;
     std::vector<uint8_t> inside(static_cast<size_t>((nx + 1) * (nz + 1)), 0);
-    ground.verts.reserve(inside.size());
+    std::vector<uint32_t> index(inside.size(), UINT32_MAX);
     const auto groundAt = [&](nu::Vec2 p) { return terrain.groundHeight(p); };
+    const auto node = [&](int i, int j) { return static_cast<size_t>(j * (nx + 1) + i); };
+    const auto place = [&](int i, int j) { return lo + nu::Vec2{static_cast<float>(i), static_cast<float>(j)} * kGroundCellSize; };
     for (int j = 0; j <= nz; ++j) {
         for (int i = 0; i <= nx; ++i) {
-            const nu::Vec2 p = lo + nu::Vec2{static_cast<float>(i), static_cast<float>(j)} * kGroundCellSize;
-            const bool in = island.walkable(p, 0.0f, false);
-            inside[static_cast<size_t>(j * (nx + 1) + i)] = in ? 1 : 0;
-            nu::Vec2 q = p;
-            if (!in) {
-                const nu::Vec3 c = island.clampInside({p.x, 0.0f, p.y}, 0.0f);
-                q = {c.x, c.z};
-                q += glm::normalize(q - island.center) * 0.1f; // a cell cuts the outline's corners: leave no gap there
+            inside[node(i, j)] = island.landDistance(place(i, j)) > 0.0f ? 1 : 0;
+        }
+    }
+    const auto used = [&](int i, int j) { // a corner of a cell that reaches into the ground
+        for (int dj = -1; dj <= 1; ++dj) {
+            for (int di = -1; di <= 1; ++di) {
+                if (i + di >= 0 && j + dj >= 0 && i + di <= nx && j + dj <= nz && inside[node(i + di, j + dj)] != 0) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    };
+    for (int j = 0; j <= nz; ++j) {
+        for (int i = 0; i <= nx; ++i) {
+            if (!used(i, j)) {
+                continue;
+            }
+            nu::Vec2 q = place(i, j);
+            if (inside[node(i, j)] == 0) { // onto the edge, and a little over: a cell cuts its corners
+                for (int k = 0; k < 3; ++k) {
+                    q += island.outward(q) * (island.landDistance(q) + 0.1f);
+                }
             }
             const float h = groundAt(q);
             constexpr float e = kGroundCellSize * 0.5f;
             const nu::Vec3 n = glm::normalize(nu::Vec3{groundAt(q - nu::Vec2{e, 0.0f}) - groundAt(q + nu::Vec2{e, 0.0f}),
                                                        2.0f * e,
                                                        groundAt(q - nu::Vec2{0.0f, e}) - groundAt(q + nu::Vec2{0.0f, e})});
-            const nu::Vec2 rel = (q - island.center) / (nu::Vec2{kIslandRadiusX, kIslandRadiusZ} * s);
-            const float edge = glm::length(rel);
-            const float sunken = smooth(-0.05f, -1.0f, h); // basin floors: ink-soaked
-            const nu::Vec3 color = groundTint(q.x / s, q.y / s, islandV1) * (1.0f - 0.3f * smooth(0.85f, 1.0f, edge)) * (1.0f - 0.4f * sunken);
+            const float edge = smooth(6.0f, 0.0f, island.landDistance(q));
+            const float sunken = smooth(-0.05f, -1.0f, h - island.height(q)); // basin floors: ink-soaked
+            const nu::Vec3 color = groundTint(q.x / s, q.y / s, islandV1) * (1.0f - 0.3f * edge) * (1.0f - 0.4f * sunken);
             nu::Vertex v{};
             v.position = {q.x, h, q.y};
             v.normal = n;
             v.uv = q / envTileSize(EnvMat::Mud);
             v.color = {color, 1.0f - std::clamp(groundWetness(q / s, islandV1) + 0.35f * sunken, 0.0f, 0.95f)};
             v.tangent = {1.0f, 0.0f, 0.0f, 1.0f};
+            index[node(i, j)] = static_cast<uint32_t>(ground.verts.size());
             ground.verts.push_back(v);
         }
     }
-    const auto vi = [&](int i, int j) { return static_cast<uint32_t>(j * (nx + 1) + i); };
+    const auto vi = [&](int i, int j) { return index[node(i, j)]; };
     for (int j = 0; j < nz; ++j) {
         for (int i = 0; i < nx; ++i) {
-            if (!(inside[vi(i, j)] || inside[vi(i + 1, j)] || inside[vi(i, j + 1)] || inside[vi(i + 1, j + 1)])) {
+            if (!(inside[node(i, j)] || inside[node(i + 1, j)] || inside[node(i, j + 1)] || inside[node(i + 1, j + 1)])) {
                 continue;
             }
             // Wound counter-clockwise seen from above (+Y).
@@ -540,7 +557,7 @@ ArenaGround buildArenaGround(nu::MeshFactory& factory, MeshPool& pool, const Env
     for (nu::Vertex& v : veins.verts) {
         v.position *= s;
     }
-    if (withLanding && islandV1.walkable(landing, 0.0f, false)) {
+    if (withLanding && islandV1.landDistance(landing) > 0.0f) {
         result.landingTop = kSpawnLandingTop * s;
         result.colliders.push_back({{spawnXZ.x, result.landingTop * 0.5f, spawnXZ.y},
                                     {kSpawnLandingHalf.x * s, result.landingTop * 0.5f, kSpawnLandingHalf.y * s},
@@ -557,11 +574,13 @@ ArenaGround buildArenaGround(nu::MeshFactory& factory, MeshPool& pool, const Env
         pieceTriangles += mb.indices.size() / 3;
     }
     const size_t groundTriangles = ground.indices.size() / 3;
-    nu::DrawItem land;
-    land.mesh = pool.add(factory, ground);
-    art.dress(land, EnvMat::Mud);
-    land.castShadow = false;
-    result.draws.push_back(land);
+    for (const MeshBuilder& tile : inTiles(ground, kTileMetres)) {
+        nu::DrawItem land;
+        land.mesh = pool.add(factory, tile);
+        art.dress(land, EnvMat::Mud);
+        land.castShadow = false;
+        result.draws.push_back(land);
+    }
     art.upload(factory, dressing, pool, result.draws, false);
     art.upload(factory, pieces, pool, result.draws);
     result.pieces = std::move(pieces);

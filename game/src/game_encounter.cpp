@@ -272,7 +272,7 @@ void GameApp::spawnRisenEnemy(EnemyType type, const nu::Vec3& position) {
 }
 
 void GameApp::moveEnemy(Enemy& enemy, const nu::Vec3& delta) {
-    if (enemy.held()) {
+    if (enemy.held() || enemy.leap.active()) {
         return;
     }
     // Walk in short steps so a big shove (knockback) cannot hop a wall or a basin rim.

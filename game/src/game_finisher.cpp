@@ -19,11 +19,12 @@ constexpr float kPi = 3.14159265f;
 constexpr float kViewTurn = 62.0f; // degrees off his back
 constexpr float kViewPitch = -7.0f;
 constexpr float kViewPitchDown = -14.0f; // for the slam: down at the ground,
-constexpr float kViewTurnDown = 34.0f;   // and this much further round, so that he does not hide the Imp
+constexpr float kViewTurnDown = 34.0f;   // and this much further round, so that he does not hide the victim
 constexpr float kViewDistance = 4.6f;
 constexpr float kViewShoulder = 0.12f;
+constexpr float kViewLow = 0.65f; // a Hellhound is finished on the ground: the camera goes down with him
 constexpr float kViewClear = 3.2f; // metres that must be free there, or the camera stays where it is
-constexpr float kDropStagger = 0.6f; // an Imp he lets go of alive
+constexpr float kDropStagger = 0.6f; // a victim he lets go of alive
 
 float smooth(float t, float from, float to) {
     const float x = std::clamp((t - from) / (to - from), 0.0f, 1.0f);
@@ -69,16 +70,18 @@ void GameApp::tryFinisher() {
 
     Finisher f;
     f.target = target;
+    f.move = &finisherMove(e.type);
+    const float gap = f.move->gap;
     f.dir = distance > 0.05f ? flatDir(pos, e.position) : playerFlatForward();
     f.from = e.position;
     f.fromYaw = e.yaw;
-    f.stand = distance > kFinisherGap ? e.position - f.dir * kFinisherGap : pos;
-    if (distance < kFinisherGap) {
+    f.stand = distance > gap ? e.position - f.dir * gap : pos;
+    if (distance < gap) {
         // Too close for the clips: he shoves it out to arm's length, or steps back if it stands against a wall.
-        const float push = kFinisherGap - distance;
+        const float push = gap - distance;
         const nu::Vec3 to = e.position + f.dir * (push + 0.3f);
         if (groundReach(e.position, f.dir, push + 0.3f) < push || (nav_.valid() && !nav_.isWalkable({to.x, to.z}))) {
-            f.stand = e.position - f.dir * kFinisherGap;
+            f.stand = e.position - f.dir * gap;
         }
     }
 
@@ -90,13 +93,14 @@ void GameApp::tryFinisher() {
         finisherViewTurn_ = wrapDegrees(side - camera().yaw);
         // Further round for the slam, unless something as low as a terrace would then stand in front of it.
         const float low = glm::radians(side - kViewTurnDown);
-        const nu::Vec3 imp = nu::Vec3{f.stand.x, pos.y - kPlayerFootOffset + 0.6f, f.stand.z} + f.dir * kFinisherGap;
+        const nu::Vec3 imp = nu::Vec3{f.stand.x, pos.y - kPlayerFootOffset + 0.6f, f.stand.z} + f.dir * gap;
         const bool room = !physics().raycast(imp, -nu::Vec3{std::cos(low), 0.0f, std::sin(low)}, kViewClear, blocksCamera);
         finisherViewTurnDown_ = room ? kViewTurnDown : 0.0f;
     } else {
         finisherViewTurn_ = 0.0f;
     }
     finisherViewDir_ = f.dir;
+    finisherViewLow_ = e.type == EnemyType::Hellhound ? kViewLow : 0.0f;
     player_.finisher = f;
     player_.finisherPress = 0.0f;
 
@@ -104,14 +108,15 @@ void GameApp::tryFinisher() {
     e.aggroed = true;
     e.ai = EnemyAiState::Engage;
     e.windingUp = false;
+    e.lungeTimer = e.recoverTimer = e.yawRate = e.lookYaw = 0.0f;
     e.windupTimer = e.windupFlashTimer = e.staggerTimer = e.spitTimer = e.hitFlashTimer = 0.0f;
     e.burnStacks.clear();
     e.path.clear();
 
-    playerAnim_.trigger(PlayerAction::Finisher);
+    playerAnim_.triggerFinisher(f.move->clip);
     sounds_.play(Sfx::Dash, 0.6f);
     motes_.puffAsh(pos - nu::Vec3{0.0f, kPlayerFootOffset, 0.0f}, 12);
-    NU_GAME_INFO("Finisher: from {:.1f} m", distance);
+    NU_GAME_INFO("Finisher: {} from {:.1f} m", archetype(e).name, distance);
 }
 
 void GameApp::driveFinisher() {
@@ -122,12 +127,12 @@ void GameApp::driveFinisher() {
     // Rooted, except for the charge: whatever is left of the way, in whatever is left of the time.
     f.speed = 0.0f;
     nu::Vec3 wish{0.0f};
-    if (hitstopTimer_ <= 0.0f && f.time < kFinisherGrab) {
+    if (hitstopTimer_ <= 0.0f && f.time < f.move->grab) {
         const nu::Vec3 pos = character().position();
         const float left = flatDistance(pos, f.stand);
         if (left > 0.01f) {
             wish = flatDir(pos, f.stand);
-            f.speed = left / std::max(kFinisherGrab - f.time, nu::kFixedDt);
+            f.speed = left / std::max(f.move->grab - f.time, nu::kFixedDt);
         }
     }
     moveOverride_ = wish;
@@ -142,7 +147,7 @@ void GameApp::abortFinisher(const char* why) {
     drainEmbers_.clear();
     NU_GAME_INFO("Finisher ended early ({}) at {:.2f} s", why, f.time);
     Enemy& e = enemies_[static_cast<size_t>(f.target)];
-    if (f.time < kFinisherLetGo) {
+    if (f.time < f.move->letGo) {
         e.finisherTime = -1.0f; // it drops where it hangs: on its feet, or into its death
         e.position.y = terrain_.surfaceHeight(e.position);
         if (e.alive) {
@@ -156,7 +161,7 @@ void GameApp::abortFinisher(const char* why) {
 void GameApp::updateFinisher(float dt) {
     if (player_.regen.left > 0.0f && run_.hp > 0.0f) {
         run_.hp = std::min(run_.maxHp, run_.hp + player_.regen.step(dt));
-        player_.healGlow = 1.0f;
+        player_.healGlow = std::max(player_.healGlow, player_.regen.glow);
     }
     player_.healGlow = std::max(0.0f, player_.healGlow - 1.6f * dt);
     updateDrainEmbers(dt);
@@ -173,11 +178,13 @@ void GameApp::updateFinisher(float dt) {
         abortFinisher("target gone");
         return;
     }
+    const FinisherMove& move = *f.move;
+    const bool hound = e.type == EnemyType::Hellhound;
     const float before = f.time;
     f.time += dt;
     const nu::Vec3 pos = character().position();
 
-    if (crossed(kFinisherGrab, before, f.time)) {
+    if (crossed(move.grab, before, f.time)) {
         if (flatDistance(pos, f.stand) > 0.6f) {
             playerAnim_.dropFinisher();
             abortFinisher("blocked");
@@ -188,77 +195,84 @@ void GameApp::updateFinisher(float dt) {
         motes_.puffAsh(pos - nu::Vec3{0.0f, kPlayerFootOffset, 0.0f}, 10);
     }
 
-    // The Imp's place in the paired clips is an arm's length in front of him; it is dragged there while he
-    // charges, and ends on whatever ground is under it.
-    if (f.time < kFinisherLetGo) {
-        const nu::Vec3 paired = pos - nu::Vec3{0.0f, kPlayerFootOffset, 0.0f} + f.dir * kFinisherGap;
-        const float in = smooth(f.time, 0.0f, kFinisherGrab);
+    // Its place in the paired clips is an arm's length in front of him; it is dragged there while he
+    // charges, and ends on whatever ground is under it. A Hellhound never leaves the ground.
+    if (f.time < move.letGo) {
+        const nu::Vec3 paired = pos - nu::Vec3{0.0f, kPlayerFootOffset, 0.0f} + f.dir * move.gap;
+        const float in = smooth(f.time, 0.0f, move.grab);
         e.position = glm::mix(f.from, paired, in);
-        e.position.y = glm::mix(e.position.y, terrain_.surfaceHeight(e.position), smooth(f.time, kFinisherRip, kFinisherSlam));
+        e.position.y = glm::mix(e.position.y, terrain_.surfaceHeight(e.position), hound ? 1.0f : smooth(f.time, move.handUntil, move.groundFrom));
         const float turn = std::remainder(yawOf(-f.dir) - f.fromYaw, 2.0f * kPi);
         e.yaw = f.fromYaw + turn * in;
     }
 
     const auto target = static_cast<size_t>(f.target);
-    if (crossed(kFinisherBlow, before, f.time)) {
+    if (crossed(move.blow, before, f.time)) {
         f.killed = true;
-        const nu::Vec3 chest = enemyAnim_.chest(target);
+        const nu::Vec3 chest = enemyAnim_.core(target);
         killEnemy(e);
-        player_.regen = finisherHeal(run_.maxHp, tuning_.finisher);
+        player_.regen = finisherHeal(e.type, run_.maxHp, tuning_.finisher);
         if (const float gain = std::min(player_.regen.left, run_.maxHp - run_.hp); gain >= 1.0f && settings_.showDamageNumbers) {
             damageNumbers_.push_back({pos + nu::Vec3{0.0f, 1.15f, 0.0f}, gain, 0.0f, 1.3f, true});
         }
         NU_GAME_INFO("Finisher: +{:.0f} HP (from {:.0f} / {:.0f})", player_.regen.left, run_.hp, run_.maxHp);
         sounds_.play(Sfx::FinisherBlow);
-        sounds_.play(Sfx::FinisherHeal);
+        sounds_.play(Sfx::FinisherHeal, hound ? 0.35f : 1.0f);
         hitMarker_ = 1.0f;
         hitstopTimer_ = std::max(hitstopTimer_, tuning_.feel.hitstopFinisher);
         cameraFeel_.shake(tuning_.feel.shakeFinisher * 0.8f);
-        burstImp(chest, f.dir, 34);
-        burstImp(chest, -f.dir, 10);
-        burstSparks(chest);
+        if (hound) { // the fist goes down into it: what is in there comes back up
+            motes_.puffAsh({chest.x, terrain_.surfaceHeight(chest), chest.z}, 20);
+            burstImp(chest, {0.0f, 0.8f, 0.0f}, 26, false);
+        } else {
+            burstImp(chest, f.dir, 34);
+            burstImp(chest, -f.dir, 10);
+            burstSparks(chest);
+        }
     }
-    // What burnt in the Imp streams over to him while it still hangs there.
-    if (f.killed && f.time < kFinisherRip + 0.1f) {
-        emitDrainEmbers(enemyAnim_.chest(target), 1);
+    // What burnt in the Imp streams over to him while it still hangs there. In a Hellhound only the eyes did.
+    if (hound ? crossed(move.blow + 0.06f, before, f.time) : f.killed && f.time < move.rip + 0.1f) {
+        emitDrainEmbers(enemyAnim_.core(target), hound ? 4 : 1);
     }
-    if (crossed(kFinisherRip, before, f.time)) {
-        burstImp(enemyAnim_.chest(target), -f.dir + nu::Vec3{0.0f, 0.4f, 0.0f}, 14);
+    if (crossed(move.rip, before, f.time)) {
+        burstImp(enemyAnim_.core(target), -f.dir + nu::Vec3{0.0f, 0.4f, 0.0f}, 14, !hound);
     }
-    if (crossed(kFinisherSlam, before, f.time)) {
-        nu::Vec3 at = enemyAnim_.chest(target);
+    if (crossed(move.ground, before, f.time)) {
+        nu::Vec3 at = enemyAnim_.core(target);
         at.y = terrain_.surfaceHeight(at);
-        sounds_.play(Sfx::FinisherSlam);
-        cameraFeel_.shake(tuning_.feel.shakeFinisher);
-        motes_.puffAsh(at, 34);
-        burstImp(at + nu::Vec3{0.0f, 0.1f, 0.0f}, nu::Vec3{0.0f, 1.0f, 0.0f}, 22);
-        addScorchMark(at, 0.8f);
+        sounds_.play(Sfx::FinisherSlam, hound ? 0.6f : 1.0f);
+        cameraFeel_.shake(tuning_.feel.shakeFinisher * (hound ? 0.6f : 1.0f));
+        motes_.puffAsh(at, hound ? 18 : 34);
+        if (!hound) {
+            burstImp(at + nu::Vec3{0.0f, 0.1f, 0.0f}, nu::Vec3{0.0f, 1.0f, 0.0f}, 22);
+            addScorchMark(at, 0.8f);
+        }
     }
-    if (f.time >= kFinisherFree) {
+    if (f.time >= move.free) {
         f = Finisher{};
     }
 }
 
 void GameApp::pinFinisherTarget() {
     const Finisher& f = player_.finisher;
-    if (!f.active() || f.time >= kFinisherLetGo) {
+    if (!f.active() || f.time >= f.move->letGo) {
         return;
     }
     // The clips fit each other to the centimetre on flat ground. This takes up what is left over: his way of
     // stopping, a slope, a blend. On the way down the ground decides the height, not the hand.
-    const float in = smooth(f.time, 0.4f * kFinisherGrab, kFinisherGrab);
-    const float height = in * (1.0f - smooth(f.time, kFinisherRip, kFinisherSlam));
-    enemyAnim_.pinThroat(static_cast<size_t>(f.target), playerAnim_.gripPoint(), {in, height, in});
+    const float in = smooth(f.time, 0.4f * f.move->grab, f.move->grab);
+    const float height = in * f.move->lift * (1.0f - smooth(f.time, f.move->handUntil, f.move->groundFrom));
+    enemyAnim_.pinVictim(static_cast<size_t>(f.target), playerAnim_.gripPoint(), {in, height, in});
 }
 
-void GameApp::burstImp(const nu::Vec3& at, const nu::Vec3& dir, int count) {
+void GameApp::burstImp(const nu::Vec3& at, const nu::Vec3& dir, int count, bool burning) {
     std::uniform_real_distribution<float> unit(-1.0f, 1.0f);
     for (int i = 0; i < count && impactParticles_.size() < 400; ++i) {
         ImpactParticle p;
         p.position = at + nu::Vec3{unit(rng_), unit(rng_), unit(rng_)} * 0.07f;
         p.velocity = dir * (4.2f + 2.6f * unit(rng_)) + nu::Vec3{unit(rng_), 0.9f + unit(rng_), unit(rng_)} * 1.7f;
         // Mostly ink, with what was burning inside it.
-        p.lava = i % 3 == 2;
+        p.lava = burning && i % 3 == 2;
         p.ink = !p.lava;
         p.scale = p.lava ? 0.07f + 0.03f * unit(rng_) : 0.030f + 0.016f * unit(rng_);
         p.lifetime = 0.55f + 0.2f * unit(rng_);
@@ -305,9 +319,10 @@ void GameApp::drawFinisherFx(nu::RenderScene& scene) {
     // The heat in his grip, then in his chest as it arrives.
     const Finisher& f = player_.finisher;
     if (f.active()) {
-        const float squeeze = smooth(f.time, kFinisherGrab, kFinisherBlow) * (1.0f - smooth(f.time, kFinisherBlow, kFinisherSlam));
-        const nu::Vec3 chest = enemyAnim_.chest(static_cast<size_t>(f.target));
-        scene.pointLights.push_back({chest, 3.2f, {1.0f, 0.36f, 0.07f}, 5.0f * squeeze});
+        const float squeeze = smooth(f.time, f.move->grab, f.move->blow) * (1.0f - smooth(f.time, f.move->blow, f.move->letGo - 0.1f));
+        const nu::Vec3 chest = enemyAnim_.core(static_cast<size_t>(f.target));
+        const float heat = f.move == &kImpFinisher ? 5.0f : 1.2f;
+        scene.pointLights.push_back({chest, 3.2f, {1.0f, 0.36f, 0.07f}, heat * squeeze});
     }
     if (player_.healGlow > 0.0f) {
         scene.pointLights.push_back({playerRenderPosition() + nu::Vec3{0.0f, 0.5f, 0.0f}, 4.2f, {1.0f, 0.45f, 0.10f},
@@ -319,8 +334,8 @@ void GameApp::updateFinisherView(float dt) {
     heldFinisherView_ = finisherView_;
     heldFinisherDown_ = finisherDown_;
     if (player_.finisher.active()) {
-        finisherView_ = finisherView(player_.finisher.time);
-        finisherDown_ = smooth(player_.finisher.time, kFinisherRip - 0.12f, kFinisherSlam);
+        finisherView_ = finisherView(*player_.finisher.move, player_.finisher.time);
+        finisherDown_ = smooth(player_.finisher.time, player_.finisher.move->ground - 0.36f, player_.finisher.move->ground);
     } else {
         finisherView_ = std::max(0.0f, finisherView_ - dt / 0.35f); // cut short
     }
@@ -338,8 +353,8 @@ void GameApp::applyFinisherView(float alpha) {
     cam.yaw += (finisherViewTurn_ - finisherViewTurnDown_ * down) * w;
     const float pitch = glm::mix(kViewPitch, kViewPitchDown, down);
     cam.pitch += (pitch - cam.pitch) * w;
-    cam.setPivot(kPlayerShoulderAboveCenter + glm::mix(0.25f, 0.05f, w), glm::mix(kCameraShoulder, kViewShoulder, w), 0.15f);
-    cam.setTarget(cameraTarget() + finisherViewDir_ * (0.5f * kFinisherGap * w));
+    cam.setPivot(kPlayerShoulderAboveCenter + glm::mix(0.25f, 0.05f - finisherViewLow_, w), glm::mix(kCameraShoulder, kViewShoulder, w), 0.15f);
+    cam.setTarget(cameraTarget() + finisherViewDir_ * (0.5f * kImpFinisher.gap * w));
     float distance = glm::mix(reach, kViewDistance, w);
     if (const auto hit = physics().raycast(cam.pivot(), -cam.forward(), distance + 0.35f, blocksCamera)) {
         distance = std::min(distance, std::max(0.6f, hit->distance - 0.35f));

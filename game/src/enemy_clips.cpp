@@ -28,7 +28,7 @@ EnemyClipPhase enemyClipPhase(const Enemy& e, const EnemyArchetype& a, float spe
     const bool hound = e.type == EnemyType::Hellhound;
     const bool brute = e.type == EnemyType::Brute;
     if (e.finisherTime >= 0.0f) {
-        return {"finished", std::min(e.finisherTime / kFinisherSeconds, 1.0f)};
+        return {"finished", std::min(e.finisherTime / finisherMove(e.type).seconds, 1.0f)};
     }
     if (!e.alive) {
         return {"death", phase(deathDuration - e.deathTime, deathDuration)};
@@ -65,8 +65,14 @@ EnemyClipPhase enemyClipPhase(const Enemy& e, const EnemyArchetype& a, float spe
     if (e.riseTimer > 0.0f) {
         return {"rise", phase(e.riseTimer, a.riseDuration)};
     }
+    if (e.leap.active()) {
+        return {"leap", std::min(e.leap.time / kLeapSeconds, 1.0f)};
+    }
     if (e.staggerTimer > 0.0f) {
         return {hound ? "hit" : "stagger", phase(e.staggerTimer, e.staggerDuration)};
+    }
+    if (e.leap.land > 0.0f) {
+        return {"land", phase(e.leap.land, leapTiming(e.type).land)};
     }
     if (e.windingUp) {
         return {hound ? "growl" : brute ? "slam_windup" : "spit_windup", phase(e.windupTimer, a.windupDuration)};

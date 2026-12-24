@@ -26,11 +26,17 @@ namespace nine {
 /// The walkable cell centre closest to `p` within `maxRadius` (`p` itself if it is walkable).
 [[nodiscard]] std::optional<nu::Vec2> nearestWalkable(const NavGrid& grid, nu::Vec2 p, float maxRadius);
 
-/// Drops waypoints that a straight walk from the previous kept point already covers.
-void smoothPath(const NavGrid& grid, nu::Vec2 start, std::vector<nu::Vec2>& points);
+/// Drops waypoints that a straight walk from the previous kept point already covers. `leaps`, if given, says for
+/// each point whether it is jumped down to; it is kept in step with them.
+void smoothPath(const NavGrid& grid, nu::Vec2 start, std::vector<nu::Vec2>& points, std::vector<uint8_t>* leaps = nullptr);
+
+/// The first cell from (x, z) in direction (dx, dz) that an enemy can jump down to: past the edge right in front of it
+/// and the foot of the wall, at most `maxDrop` lower, nothing in the way. 0: none, else cells away.
+[[nodiscard]] int navDrop(const NavGrid& grid, int x, int z, int dx, int dz, float maxDrop);
 
 struct NavPath {
     std::vector<nu::Vec2> points; ///< Waypoints after the start, ending at (or nearest to) the goal.
+    std::vector<uint8_t> leaps;   ///< Per point: 1 where it is jumped down to from the one before.
     bool reached = false;         ///< False: the goal can't be walked to; the path ends where it got closest.
 };
 
@@ -39,8 +45,8 @@ class NavPathfinder {
 public:
     /// Path from `from` to `to`. If `to` can't be reached the path leads to the closest cell the
     /// search found (by straight distance). Empty with `reached == false` if `from` is nowhere
-    /// near a walkable cell. `maxExpanded` caps the work.
-    [[nodiscard]] NavPath find(const NavGrid& grid, nu::Vec2 from, nu::Vec2 to, int maxExpanded = 12000);
+    /// near a walkable cell. `maxExpanded` caps the work. `maxDrop`: metres it may jump down off a ledge.
+    [[nodiscard]] NavPath find(const NavGrid& grid, nu::Vec2 from, nu::Vec2 to, float maxDrop = 0.0f, int maxExpanded = 12000);
 
 private:
     std::vector<float> cost_;
@@ -65,6 +71,9 @@ struct ShotArc {
 /// The arc an Imp's spit flies from `start` to `target` (speed and gravity from its archetype):
 /// flight time from the horizontal distance at 0.9 × `speed`, clamped to 0.25–1.25 s.
 [[nodiscard]] ShotArc launchArc(const nu::Vec3& start, const nu::Vec3& target, float speed, float gravity);
+
+/// The jump off a ledge from `from` down to `to`: it leaves the ground at `hop` m/s upwards.
+[[nodiscard]] ShotArc leapArc(const nu::Vec3& from, const nu::Vec3& to, float hop, float gravity);
 
 /// Walks the arc in `segments` straight pieces up to `endFraction` of its flight time and asks
 /// `blocked(a, b)` for each. True as soon as one piece is blocked.

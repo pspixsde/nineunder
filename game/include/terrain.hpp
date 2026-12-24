@@ -119,11 +119,13 @@ struct NavGrid {
     int depth = 0;           ///< Cells along z.
     std::vector<float> heights;     ///< Surface height at each cell centre.
     std::vector<uint8_t> walkable;  ///< 1 where an enemy may stand.
+    std::vector<uint8_t> open;      ///< 1 where one could pass overhead: in the arena, clear of props.
 
     [[nodiscard]] bool valid() const { return width > 0 && depth > 0; }
     [[nodiscard]] bool cellOf(nu::Vec2 p, int& x, int& z) const;
     [[nodiscard]] nu::Vec2 cellCenter(int x, int z) const;
     [[nodiscard]] bool walkableCell(int x, int z) const;
+    [[nodiscard]] bool openCell(int x, int z) const;
     [[nodiscard]] float cellHeight(int x, int z) const;
     /// Walkable cell under `p` (false outside the grid).
     [[nodiscard]] bool isWalkable(nu::Vec2 p) const;

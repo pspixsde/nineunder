@@ -1,4 +1,4 @@
-"""What the ground does to him: wading in ink, dropping off a ledge, and landing. Own file and own GLB
+"""What the ground does to him (wading in ink, dropping off a ledge, landing), and the finisher on a Hellhound. Own file and own GLB
 (`export.py moves` -> chr_scoriath_moves.glb), so that a new move does not cost another copy of the model in git.
 
 The game: player_animator.cpp. Numbers it needs are in WADE_*; the clips are blended as part of his gait, so he can
@@ -7,7 +7,8 @@ still cast over them.
 import numpy as np
 
 import clips
-from clips import _feet, _run_foot, both, ground, left, loop, mirror, poses, right
+import rig
+from clips import _feet, _run_foot, both, ground, hold, left, loop, mirror, poses, right, track
 
 # Wading: the feet stay under the ink, so they may slide in it. What shows is the leg torn out of it at the knee.
 WADE_SPEED = 2.4
@@ -86,6 +87,73 @@ def land():
     return ground(ch, n)
 
 
-CLIPS = {"wade": wade, "fall": fall, "land": land}
+# Seconds into the clip (game: kHoundFinisher in finisher.hpp). The Hellhound's half is solved against this one:
+# chr_hellhound/flayed/moves.py, run after `export.py moves`.
+HOUND_DUR = 1.40
+HOUND_GRAB, HOUND_PIN, HOUND_BLOW, HOUND_RIP, HOUND_LET_GO = 0.18, 0.34, 0.68, 0.86, 0.94
+HOUND_GAP = 1.55  # from him to the Hellhound, metres
+
+
+def finisher_hound():
+    """Butchery, not a feast. He slaps the left claw over its skull and drives the head to the stone with all his weight,
+    kneels on the arm while it scrabbles, and puts the right fist down through the nape. He tears it out and is
+    already getting up; nothing in there was worth the stoop."""
+    from solver import solve
+    d = HOUND_DUR
+    g, p, b, r, o = HOUND_GRAB, HOUND_PIN, HOUND_BLOW, HOUND_RIP, HOUND_LET_GO
+    stand = _feet((.44, 0, 0, 0, .10), (-.42, .06, 30, 30, .12))
+    keys = [
+        (0.0, dict(py=-.08, ppitch=8, sp=6)),
+        (.09, dict(py=-.16, pz=.04, ppitch=14, sp=-8, hp=6, pyaw=8, sy=16, sr=4, **_feet((.42, .13, -12, 0, .04), (-.52, .10, 46, 30, .06)))),
+        (g, dict(py=-.30, pz=.10, ppitch=24, sp=10, hp=14, pyaw=-4, sy=-8, sr=-3, **stand)),
+        (p, dict(py=-.50, pz=.12, ppitch=34, sp=30, hp=20, pyaw=-8, sy=-14, sr=-6, hr=4, **stand)),
+        (p + .06, dict(py=-.48, pz=.12, ppitch=33, sp=28, hp=20, pyaw=-9, sy=-16, sr=-6, hr=5, **stand)),
+        (.52, dict(py=-.40, pz=.10, ppitch=28, sp=14, hp=24, pyaw=-14, sy=-30, sr=-12, hr=8, **stand)),
+        (.58, dict(py=-.38, pz=.09, ppitch=26, sp=12, hp=25, pyaw=-15, sy=-32, sr=-13, hr=8, **stand)),
+        (b, dict(py=-.56, pz=.16, ppitch=38, sp=36, hp=20, pyaw=6, sy=14, sr=8, hr=-4, **stand)),
+        (b + .10, dict(py=-.57, pz=.15, ppitch=38, sp=37, hp=18, pyaw=7, sy=16, sr=8, hr=-5, **stand)),
+        (r - .03, dict(py=-.53, pz=.12, ppitch=36, sp=32, hp=18, pyaw=5, sy=12, sr=6, hr=-3, **stand)),
+        (o, dict(py=-.44, pz=.02, ppitch=22, sp=2, hp=14, pyaw=-10, sy=-22, sr=-6, hr=4, **_feet((.40, 0, 0, 0, .09), (-.34, .05, 24, 22, .10)))),
+        (1.12, dict(py=-.12, pz=.0, ppitch=4, sp=-8, hp=6, pyaw=-3, sy=-6, sr=-2, hr=2, **_feet((.20, .05, 6, 0, .05), (-.10, .03, 10, 8, .05)))),
+        (1.26, dict(py=.01, ppitch=-1, sp=-4, hp=-2, **_feet((.04, .03, 3, 0, .02), (-.02, .02, 4, 2, .02)))),
+        # the left claw wide over the skull, then shut on it; the right one a fist that opens as it comes out
+        (0.0, left(cu=6, cf=10)),
+        (.10, left(cu=22, cf=10, wf=-20, wd=26, fc=-24, fs=22, tc=-16, ex=.5, ey=.2, ez=.3)),
+        (g + .02, left(cu=8, cf=20, wf=-4, wd=18, fc=2, fs=16, tc=4, ex=.5, ey=.1, ez=.2)),
+        (p, left(cu=0, cf=22, wf=-2, wd=22, fc=10, fs=16, tc=10, ex=.6, ey=.1, ez=.1)),
+        (r, left(cu=0, cf=22, wf=-2, wd=22, fc=10, fs=16, tc=10, ex=.6, ey=.1, ez=.1)),
+        (o + .10, left(cu=6, cf=4, wf=-12, wd=8, fc=-16, fs=14, tc=-8, ex=.1, ey=0, ez=0)),
+        (g, right(cu=6, cf=-6, wf=4, wd=-4, fc=8, fs=0, tc=0, ex=.1, ey=.1, ez=0)),
+        (.50, right(cu=24, cf=-20, wf=0, wd=0, fc=46, fs=-4, tc=34, ex=.5, ey=.3, ez=-.2)),
+        (b, right(cu=2, cf=26, wf=0, wd=0, fc=52, fs=-6, tc=38, ex=.5, ey=.4, ez=-.2)),
+        (r, right(cu=4, cf=24, wf=0, wd=0, fc=50, fs=-6, tc=36, ex=.5, ey=.4, ez=-.2)),
+        (o + .06, right(cu=18, cf=-10, wf=-18, wd=10, fc=-14, fs=18, tc=-6, ex=.3, ey=.2, ez=-.1)),
+    ]
+    merged = {}
+    for at, pose in keys:
+        merged.setdefault(round(at, 4), {}).update(pose)
+    ch, n = poses(d, sorted(merged.items(), key=lambda k: k[0]), lag=0.0)
+    t = np.arange(n) / clips.FPS
+    X = solve(ch, n)[3]
+    own = {k: X[0, rig.INDEX[f"hand_{k}"]] * [1 if k == "l" else -1, 1, 1] for k in "lr"}
+    press = track(n, [(0, own["l"]), (.10, (.42, 1.72, .86)), (g, (.16, 1.42, .74)), (p, (.13, .555, .80)), (p + .05, (.13, .575, .80)),
+                      (.52, (.13, .575, .80)), (b, (.13, .57, .80)), (b + .06, (.13, .565, .80)), (o, (.14, .57, .79)), (o + .12, (.34, .86, .58)), (d, own["l"])])
+    fist = track(n, [(0, own["r"]), (g, (.58, 1.12, .14)), (p, (.56, 1.00, .16)), (.50, (.60, 1.96, -.06)), (.59, (.58, 2.04, -.10)),
+                     (b - .035, (.32, 1.20, .74)), (b, (.07, .54, 1.12)), (b + .06, (.06, .52, 1.13)), (r - .02, (.07, .56, 1.12)),
+                     (o, (.42, 1.26, .62)), (o + .12, (.62, 1.24, .20)), (d, own["r"])])
+
+    def fade(a, z):
+        u = np.interp(t, [a, z], [1, 0])
+        return u * u * (3 - 2 * u)
+
+    into = np.interp(t, [0, .06], [0, 1])
+    ch, n = hold(ch, n, {"l": (press, into * fade(o + .06, d - .10)), "r": (fist, into * fade(o + .06, d - .06))})
+    # it bucks under his hand until the fist arrives
+    load = np.interp(t, [p, p + .06, b - .04, b], [0, 1, 1, 0])
+    buck = np.sin(2 * np.pi * 9 * t) + .5 * np.sin(2 * np.pi * 15 * t + 1)
+    return clips.add(ch, sr=.7 * load * buck, hh_l=.012 * load * np.roll(buck, 2)), n
+
+
+CLIPS = {"wade": wade, "fall": fall, "land": land, "finisher_hound": finisher_hound}
 LOOPS = {"wade"}
 assert not set(CLIPS) & set(clips.CLIPS)

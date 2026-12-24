@@ -1,6 +1,7 @@
 #pragma once
 
 #include "enemy_clips.hpp"
+#include "finisher.hpp"
 #include "tuning.hpp"
 
 #include "nu/assets/model_asset.hpp"
@@ -23,6 +24,8 @@ struct EnemyPoseState {
     nu::Mat4 renderRoot{1.0f};
     nu::Vec3 lastPosition{0.0f};
     float yaw = 0.0f;
+    const FinisherMove* move = &kImpFinisher; ///< The finisher that fits it...
+    int anchor = -1;    ///< ...and the joint he holds it by, -1: none.
     float pace = 0.0f;  ///< Hellhound, Brute: its speed, without the jolts of a shove.
     float lean = 0.0f;  ///< Hellhound: radians into the bend (+ to its left)...
     float slope = 0.0f; ///< ...nose up on a ramp...
@@ -50,10 +53,10 @@ public:
     void setRenderAlpha(float alpha);
     /// From where the enemy is to where it is drawn.
     [[nodiscard]] nu::Vec3 renderOffset(size_t index) const;
-    /// Finisher: moves the Imp so that its throat lies at `grip` (world), `weight` 0..1 of the way per axis.
-    void pinThroat(size_t index, const nu::Vec3& grip, const nu::Vec3& weight);
-    /// The middle of an Imp's chest (world).
-    [[nodiscard]] nu::Vec3 chest(size_t index) const;
+    /// Finisher: moves the victim so that what he holds it by (FinisherMove::anchor) lies at `grip` (world), `weight` 0..1 of the way per axis.
+    void pinVictim(size_t index, const nu::Vec3& grip, const nu::Vec3& weight);
+    /// Where the finisher's claw goes into it (world, FinisherMove::core).
+    [[nodiscard]] nu::Vec3 core(size_t index) const;
     /// An Imp's lips as posed now (world).
     [[nodiscard]] nu::Vec3 mouth(size_t index) const;
     [[nodiscard]] nu::Vec3 spitOrigin(const nu::Vec3& feet, float yaw) const;
@@ -65,11 +68,15 @@ public:
 private:
     struct Creature {
         std::optional<nu::ModelAsset> model;
+        std::vector<nu::AnimationClip> moves; ///< From its `_moves` file (clip_file.hpp).
         std::vector<float> hitMask;
         std::vector<int> spine, neck; ///< Hellhound, Brute: what it bends into a turn, what it looks with.
         std::vector<nu::Mat4> idle;
         float markerScale = 1.0f;
+        int anchor = -1; ///< FinisherMove::anchorJoint
         float fall = 0.0f;
+
+        [[nodiscard]] const nu::AnimationClip* clip(std::string_view name) const;
     };
     // The mirrored twin has his own skeleton and clips, but shares the Warden archetype.
     static constexpr size_t kTwin = static_cast<size_t>(EnemyType::Count);
@@ -78,7 +85,6 @@ private:
     std::vector<EnemyPoseState> poses_;
     nu::Vec3 mouth_{0.0f, 1.25f, 0.0f};
     int impWaist_ = -1; ///< First spine joint above the pelvis.
-    int impSpine_ = -1; ///< Carries its chest and throat.
     int impJaw_ = -1;
     float time_ = 0.0f;
 };

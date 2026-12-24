@@ -1,5 +1,7 @@
 #include "player_animator.hpp"
 
+#include "clip_file.hpp"
+
 #include "finisher.hpp"
 #include "game_math.hpp"
 #include "kit_math.hpp"
@@ -123,8 +125,11 @@ bool PlayerAnimator::load(nu::Renderer& renderer, const std::filesystem::path& p
     stop_ = clip("stop");
     turn_ = {clip("turn_l"), clip("turn_r")};
     extra_.clear();
-    loadExtra(path, "walk");
-    loadExtra(path, "moves");
+    for (const char* file : {"walk", "moves"}) {
+        for (nu::AnimationClip& found : loadClipFile(path, file, model_->skeleton())) {
+            extra_.push_back(std::make_unique<nu::AnimationClip>(std::move(found)));
+        }
+    }
     walk_ = clip("walk");
     wade_ = clip("wade");
     fall_ = clip("fall");
@@ -201,23 +206,6 @@ void PlayerAnimator::destroy(nu::Renderer& renderer) {
     cloth_ = ClothSim{};
     palette_.clear();
     globals_.clear();
-}
-
-void PlayerAnimator::loadExtra(const std::filesystem::path& path, const char* file) {
-    const std::filesystem::path from = path.parent_path() / (path.stem().string() + "_" + file + ".glb");
-    const auto scene = std::filesystem::exists(from) ? nu::loadGltf(from) : std::nullopt;
-    if (!scene || scene->animations.empty()) {
-        NU_LOG_WARN("No clips in {}; he runs where he should do something else", from.string());
-        return;
-    }
-    for (const nu::AnimationClip& found : scene->animations) {
-        auto own = std::make_unique<nu::AnimationClip>(found);
-        for (nu::AnimationChannel& channel : own->channels) { // that file's joints, by name
-            channel.jointIndex = model_->skeleton().find(scene->skeleton.joints[static_cast<size_t>(channel.jointIndex)].name);
-        }
-        std::erase_if(own->channels, [](const nu::AnimationChannel& channel) { return channel.jointIndex < 0; });
-        extra_.push_back(std::move(own));
-    }
 }
 
 const nu::AnimationClip* PlayerAnimator::clip(const char* name) const {
@@ -340,11 +328,7 @@ void PlayerAnimator::trigger(PlayerAction action, const nu::Vec3& direction, flo
         }
         break;
     case PlayerAction::Finisher:
-        // The charge is part of the clip; nothing of a run or a brake may show under it.
-        upper_.active = false;
-        runTime_ = 0.0f;
-        stopTime_ = turnTime_ = -1.0f;
-        startLayer(full_, action, clip("finisher"), 1.0f, 0.0f, false, 1.0f);
+        triggerFinisher(kImpFinisher.clip);
         break;
     case PlayerAction::Death:
         dead_ = true;
@@ -878,6 +862,17 @@ nu::Vec3 PlayerAnimator::gripPoint() const {
     const auto j = static_cast<size_t>(hands_[0]);
     return j < globals_.size() ? nu::Vec3{modelTransform_ * globals_[j] * nu::Vec4{kFinisherGrip, 1.0f}}
                                : nu::Vec3{modelTransform_ * nu::Vec4{0.0f, 1.6f, 1.2f, 1.0f}};
+}
+
+void PlayerAnimator::triggerFinisher(std::string_view name) {
+    if (!ready() || dead_) {
+        return;
+    }
+    // The charge is part of the clip; nothing of a run or a brake may show under it.
+    upper_.active = false;
+    runTime_ = 0.0f;
+    stopTime_ = turnTime_ = -1.0f;
+    startLayer(full_, PlayerAction::Finisher, clip(name.data()), 1.0f, 0.0f, false, 1.0f);
 }
 
 void PlayerAnimator::dropFinisher() {

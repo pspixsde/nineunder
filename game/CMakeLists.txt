@@ -58,6 +58,7 @@ add_executable(NineUnder
     src/game_encounter.cpp
     src/game_audio.cpp
     src/game_player.cpp
+    src/clip_file.cpp
     src/player_animator.cpp
     src/enemy_animator.cpp
     src/sound_bank.cpp

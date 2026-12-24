@@ -10,6 +10,9 @@ namespace nine {
 namespace {
 
 constexpr float kSqrt2 = 1.41421356f;
+constexpr int kDropReach = 4;       ///< Cells from the edge to where it lands...
+constexpr float kDropFar = 2.3f;    ///< ...and metres.
+constexpr float kDropCost = 3.0f;   ///< Cells of walk a jump is worth, whatever its height: a ramp close by is as good.
 
 [[nodiscard]] float octile(int ax, int az, int bx, int bz) {
     const float dx = static_cast<float>(std::abs(ax - bx));
@@ -86,12 +89,30 @@ std::optional<nu::Vec2> nearestWalkable(const NavGrid& grid, nu::Vec2 p, float m
     return best;
 }
 
-void smoothPath(const NavGrid& grid, nu::Vec2 start, std::vector<nu::Vec2>& points) {
+int navDrop(const NavGrid& grid, int x, int z, int dx, int dz, float maxDrop) {
+    const float height = grid.cellHeight(x, z);
+    const float step = grid.cellSize * (dx != 0 && dz != 0 ? kSqrt2 : 1.0f);
+    for (int k = 1; k <= kDropReach && step * static_cast<float>(k) <= kDropFar; ++k) {
+        const int nx = x + dx * k;
+        const int nz = z + dz * k;
+        const float drop = height - grid.cellHeight(nx, nz);
+        if (!grid.openCell(nx, nz) || drop <= kNavMaxStep) {
+            return 0; // no edge here, or something in the way
+        }
+        if (grid.walkableCell(nx, nz)) {
+            return drop <= maxDrop ? k : 0;
+        }
+    }
+    return 0;
+}
+
+void smoothPath(const NavGrid& grid, nu::Vec2 start, std::vector<nu::Vec2>& points, std::vector<uint8_t>* leaps) {
     if (points.size() < 2) {
         return;
     }
     std::vector<nu::Vec2> out;
     out.reserve(points.size());
+    std::vector<uint8_t> outLeaps;
     nu::Vec2 from = start;
     size_t i = 0;
     while (i < points.size()) {
@@ -101,13 +122,19 @@ void smoothPath(const NavGrid& grid, nu::Vec2 start, std::vector<nu::Vec2>& poin
             ++j;
         }
         out.push_back(points[j]);
+        if (leaps != nullptr) {
+            outLeaps.push_back(j == i ? (*leaps)[i] : uint8_t{0});
+        }
         from = points[j];
         i = j + 1;
     }
     points = std::move(out);
+    if (leaps != nullptr) {
+        *leaps = std::move(outLeaps);
+    }
 }
 
-NavPath NavPathfinder::find(const NavGrid& grid, nu::Vec2 from, nu::Vec2 to, int maxExpanded) {
+NavPath NavPathfinder::find(const NavGrid& grid, nu::Vec2 from, nu::Vec2 to, float maxDrop, int maxExpanded) {
     NavPath result;
     if (!grid.valid()) {
         return result;
@@ -196,17 +223,23 @@ NavPath NavPathfinder::find(const NavGrid& grid, nu::Vec2 from, nu::Vec2 to, int
                 if (dx == 0 && dz == 0) {
                     continue;
                 }
-                const int nx = x + dx;
-                const int nz = z + dz;
+                int nx = x + dx;
+                int nz = z + dz;
+                float step = (dx != 0 && dz != 0) ? kSqrt2 : 1.0f;
                 if (!navCanStep(grid, x, z, nx, nz)) {
-                    continue;
+                    const int down = maxDrop > 0.0f ? navDrop(grid, x, z, dx, dz, maxDrop) : 0;
+                    if (down == 0) {
+                        continue;
+                    }
+                    nx = x + dx * down;
+                    nz = z + dz * down;
+                    step = step * static_cast<float>(down) + kDropCost;
                 }
                 const size_t ni = index(nx, nz);
                 touch(ni);
                 if (closed_[ni] != 0) {
                     continue;
                 }
-                const float step = (dx != 0 && dz != 0) ? kSqrt2 : 1.0f;
                 const float g = cost_[ci] + step;
                 if (g < cost_[ni]) {
                     cost_[ni] = g;
@@ -219,18 +252,24 @@ NavPath NavPathfinder::find(const NavGrid& grid, nu::Vec2 from, nu::Vec2 to, int
 
     for (int32_t at = static_cast<int32_t>(bestIndex); at >= 0 && static_cast<size_t>(at) != startIndex;
          at = parent_[static_cast<size_t>(at)]) {
-        result.points.push_back(grid.cellCenter(at % grid.width, at / grid.width));
+        const int32_t before = parent_[static_cast<size_t>(at)];
+        const int x = at % grid.width;
+        const int z = at / grid.width;
+        result.points.push_back(grid.cellCenter(x, z));
+        result.leaps.push_back(navCanStep(grid, before % grid.width, before / grid.width, x, z) ? 0 : 1);
     }
     std::reverse(result.points.begin(), result.points.end());
+    std::reverse(result.leaps.begin(), result.leaps.end());
     result.reached = reached;
     if (reached && exactGoal) {
         if (result.points.empty()) {
             result.points.push_back(to);
+            result.leaps.push_back(0);
         } else {
             result.points.back() = to;
         }
     }
-    smoothPath(grid, from, result.points);
+    smoothPath(grid, from, result.points, &result.leaps);
     return result;
 }
 
@@ -250,6 +289,16 @@ ShotArc launchArc(const nu::Vec3& start, const nu::Vec3& target, float speed, fl
     arc.velocity = {delta.x / t, (delta.y + 0.5f * gravity * t * t) / t, delta.z / t};
     arc.gravity = gravity;
     arc.time = t;
+    return arc;
+}
+
+ShotArc leapArc(const nu::Vec3& from, const nu::Vec3& to, float hop, float gravity) {
+    const float down = std::max(0.0f, from.y - to.y);
+    ShotArc arc;
+    arc.time = (hop + std::sqrt(hop * hop + 2.0f * gravity * down)) / gravity;
+    arc.start = from;
+    arc.velocity = {(to.x - from.x) / arc.time, hop, (to.z - from.z) / arc.time};
+    arc.gravity = gravity;
     return arc;
 }
 

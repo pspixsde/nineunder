@@ -347,6 +347,11 @@ private:
     bool followPath(Enemy& enemy, float speed, float dt);
     /// Push away from nearby enemies (x, z), 0 when nobody is close.
     [[nodiscard]] nu::Vec3 separationPush(const Enemy& enemy) const;
+    /// Down off the ledge it stands on, to `below` (x, z).
+    void beginLeap(Enemy& enemy, nu::Vec2 below);
+    /// True while the jump has it: nothing else moves it.
+    bool updateLeap(Enemy& enemy, float dt);
+    void landEnemy(Enemy& enemy);
     /// Bodies that overlap are moved apart (after the AI step).
     void separateEnemies();
     void faceToward(Enemy& enemy, const nu::Vec3& dir, float dt);
@@ -592,7 +597,7 @@ private:
     void pinFinisherTarget();
     /// Lets go of the Imp: blocked, or he died. No HP unless the blow had landed.
     void abortFinisher(const char* why);
-    void burstImp(const nu::Vec3& at, const nu::Vec3& dir, int count);
+    void burstImp(const nu::Vec3& at, const nu::Vec3& dir, int count, bool burning = true);
     void emitDrainEmbers(const nu::Vec3& from, int count);
     void updateDrainEmbers(float dt);
     void drawFinisherFx(nu::RenderScene& scene);
@@ -778,6 +783,7 @@ private:
     float heldFinisherDown_ = 0.0f;
     float finisherViewTurn_ = 0.0f; ///< Degrees; 0: no room there, the camera stays behind him.
     float finisherViewTurnDown_ = 0.0f; ///< Degrees more for the slam, if there is room.
+    float finisherViewLow_ = 0.0f; ///< Metres the camera drops while it lasts.
     nu::Vec3 finisherViewDir_{0.0f};
     std::mt19937 rng_{std::random_device{}()};
 

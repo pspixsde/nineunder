@@ -150,6 +150,7 @@ std::vector<TuningField> tuningFields(Tuning& t) {
     add("finisher.healthFraction", fi.healthFraction);
     add("finisher.reach", fi.reach);
     add("finisher.healFraction", fi.healFraction);
+    add("finisher.houndHealFraction", fi.houndHealFraction);
     add("finisher.healSeconds", fi.healSeconds);
 
     for (EnemyArchetype& e : t.enemies) {
@@ -184,6 +185,7 @@ std::vector<TuningField> tuningFields(Tuning& t) {
             add(k + "turnRate", e.turnRate);
         } else {
             add(k + "windupFlashDuration", e.windupFlashDuration);
+            add(k + "dropHeight", e.dropHeight);
             add(k + "risenAttackDelay", e.risenAttackDelay);
             add(k + "riseDuration", e.riseDuration);
         }

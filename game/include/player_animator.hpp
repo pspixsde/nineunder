@@ -12,6 +12,7 @@
 #include <filesystem>
 #include <memory>
 #include <optional>
+#include <string_view>
 #include <vector>
 
 namespace nine {
@@ -48,6 +49,8 @@ public:
     /// Direction and duration drive the dash. For Wake, duration is the initial hold; for Cast, the
     /// time to the next shot (0 = the usual interval): the claws alternate at that pace.
     void trigger(PlayerAction action, const nu::Vec3& direction = nu::Vec3{0.0f}, float duration = 0.0f);
+    /// `name`: FinisherMove::clip.
+    void triggerFinisher(std::string_view name);
     void update(float dt, const PlayerAnimInput& input);
 
     /// Start of every tick: the pose shown so far becomes the one drawing blends from.
@@ -120,8 +123,6 @@ private:
     };
 
     const nu::AnimationClip* clip(const char* name) const;
-    /// Clips that came after the model: all in <model>_<file>.glb, on its joints.
-    void loadExtra(const std::filesystem::path& path, const char* file);
     void startLayer(ActionLayer& layer, PlayerAction action, const nu::AnimationClip* clip, float speed,
                     float startTime, bool hold, float strength);
     static void updateLayer(ActionLayer& layer, float dt);

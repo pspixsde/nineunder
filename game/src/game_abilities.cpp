@@ -633,17 +633,30 @@ void GameApp::runDevAbilityPlan(float dt) {
             tryFireProjectile();
         } else if (it->ability == "finish") {
             player_.finisherPress = kFinisherPress;
-        } else if (it->ability.starts_with("imp")) { // imp2.6: a badly hurt Imp that far in front of him
-            const float distance = std::strtof(it->ability.c_str() + 3, nullptr);
-            const auto imp = std::find_if(enemies_.begin(), enemies_.end(), [](const Enemy& e) {
-                return e.type == EnemyType::Imp && e.alive && e.riseTimer <= 0.0f;
+        } else if (it->ability.starts_with("imp") || it->ability.starts_with("hound")) { // imp2.6: a badly hurt Imp that far in front of him
+            const EnemyType type = it->ability[0] == 'i' ? EnemyType::Imp : EnemyType::Hellhound;
+            const float distance = std::strtof(it->ability.c_str() + (type == EnemyType::Imp ? 3 : 5), nullptr);
+            const auto found = std::find_if(enemies_.begin(), enemies_.end(), [&](const Enemy& e) {
+                return e.type == type && e.alive && e.riseTimer <= 0.0f;
             });
-            if (imp != enemies_.end()) {
-                imp->position = character().position() + playerFlatForward() * std::max(0.1f, distance);
-                keepEnemyOnGround(*imp);
-                imp->hp = imp->maxHp * 0.2f;
-                imp->aggroed = true;
-                imp->ai = EnemyAiState::Engage;
+            if (found != enemies_.end()) {
+                found->position = character().position() + playerFlatForward() * std::max(0.1f, distance);
+                keepEnemyOnGround(*found);
+                found->hp = found->maxHp * 0.2f;
+                found->aggroed = true;
+                found->ai = EnemyAiState::Engage;
+            }
+        } else if (it->ability.starts_with("put")) { // putbrute12:-27: a new one at that spot (x:z), hunting him
+            for (size_t i = 0; i < tuning_.enemies.size(); ++i) {
+                const std::string_view id = tuning_.enemies[i].id;
+                if (std::string_view{it->ability}.substr(3).starts_with(id)) {
+                    char* next = nullptr;
+                    const float x = std::strtof(it->ability.c_str() + 3 + id.size(), &next);
+                    const nu::Vec2 at{x, std::strtof(next + 1, nullptr)};
+                    spawnRisenEnemy(static_cast<EnemyType>(i), {at.x, terrain_.surfaceHeight(at), at.y});
+                    enemies_.back().riseTimer = 0.0f;
+                    enemies_.back().grudge = 60.0f;
+                }
             }
         } else if (it->ability.starts_with("walk")) { // walk, walkturn, walkback, walkside
             devWalkTimer_ = 1.6f;

@@ -227,6 +227,10 @@ float NavGrid::cellHeight(int x, int z) const {
     return heights[static_cast<size_t>(z * width + x)];
 }
 
+bool NavGrid::openCell(int x, int z) const {
+    return x >= 0 && z >= 0 && x < width && z < depth && open[static_cast<size_t>(z * width + x)] != 0;
+}
+
 bool NavGrid::isWalkable(nu::Vec2 p) const {
     int x = 0;
     int z = 0;
@@ -254,6 +258,7 @@ NavGrid bakeNavGrid(const Terrain& terrain, const std::vector<NavObstacle>& obst
     const size_t count = static_cast<size_t>(grid.width) * static_cast<size_t>(grid.depth);
     grid.heights.assign(count, 0.0f);
     grid.walkable.assign(count, uint8_t{0});
+    grid.open.assign(count, uint8_t{0});
     updateNavGrid(grid, terrain, obstacles, boundsMin, boundsMax, inArena);
     return grid;
 }
@@ -286,6 +291,7 @@ void updateNavGrid(NavGrid& grid, const Terrain& terrain, const std::vector<NavO
             const float h = terrain.surfaceHeight(c);
             grid.heights[i] = h;
             grid.walkable[i] = 0;
+            grid.open[i] = 0;
             if (inArena && !inArena(c)) {
                 continue;
             }
@@ -296,10 +302,11 @@ void updateNavGrid(NavGrid& grid, const Terrain& terrain, const std::vector<NavO
                     break;
                 }
             }
-            for (size_t o = 0; ok && o < obstacles.size(); ++o) {
+            bool open = true;
+            for (size_t o = 0; (ok || open) && o < obstacles.size(); ++o) {
                 const NavObstacle& ob = obstacles[o];
-                if (ob.top < h + 0.1f || ob.bottom > h + 2.0f) {
-                    continue; // below the feet or overhead
+                if (ob.top < h + 0.1f) {
+                    continue; // below the feet
                 }
                 const nu::Vec2 d = c - ob.center;
                 const float cs = std::cos(ob.yaw);
@@ -308,10 +315,12 @@ void updateNavGrid(NavGrid& grid, const Terrain& terrain, const std::vector<NavO
                 const nu::Vec2 out{std::max(0.0f, std::abs(l.x) - ob.halfExtents.x),
                                    std::max(0.0f, std::abs(l.y) - ob.halfExtents.y)};
                 if (glm::dot(out, out) < kNavAgentRadius * kNavAgentRadius) {
-                    ok = false;
+                    open = false;
+                    ok = ok && ob.bottom > h + 2.0f; // overhead
                 }
             }
             grid.walkable[i] = ok ? 1 : 0;
+            grid.open[i] = open ? 1 : 0;
         }
     }
 }

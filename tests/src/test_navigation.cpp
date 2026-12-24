@@ -4,6 +4,10 @@
 
 #include <doctest/doctest.h>
 
+#include <algorithm>
+#include <cmath>
+#include <functional>
+
 namespace {
 
 nine::MapObject piece(nine::MapObjectKind kind, nu::Vec3 pos, nu::Vec3 size, float yawDeg = 0.0f) {
@@ -134,4 +138,92 @@ TEST_CASE("spit arc: hits its target and is blocked by a wall in between") {
     };
     CHECK(nine::arcBlocked(arc, 6, 0.95f, wall(4.0f)));  // a column taller than the arc
     CHECK_FALSE(nine::arcBlocked(arc, 6, 0.95f, wall(0.8f))); // a low ruin it lobs over
+}
+
+TEST_CASE("jumping down: straight off a ledge, but up only by the ramp") {
+    nine::Terrain t;
+    const nine::NavGrid g = terraceGrid(true, t);
+    nine::NavPathfinder finder;
+    const nu::Vec2 top{5.0f, -2.0f};
+    const nu::Vec2 ground{0.0f, -2.0f};
+
+    const nine::NavPath walked = finder.find(g, top, ground);
+    REQUIRE(walked.reached);
+    CHECK(pathWalkable(g, top, walked.points));
+    CHECK(std::count(walked.leaps.begin(), walked.leaps.end(), 1) == 0);
+
+    const nine::NavPath down = finder.find(g, top, ground, 6.0f);
+    REQUIRE(down.reached);
+    REQUIRE(down.leaps.size() == down.points.size());
+    CHECK(std::count(down.leaps.begin(), down.leaps.end(), 1) == 1);
+    nu::Vec2 from = top;
+    for (size_t i = 0; i < down.points.size(); ++i) {
+        if (down.leaps[i] != 0) { // off the edge, down onto open ground close to it
+            CHECK(t.surfaceHeight(from) == doctest::Approx(2.0f));
+            CHECK(t.surfaceHeight(down.points[i]) == doctest::Approx(0.0f));
+            CHECK(g.isWalkable(down.points[i]));
+            CHECK(glm::length(down.points[i] - from) < 2.4f);
+        } else {
+            CHECK(nine::walkableLine(g, from, down.points[i]));
+        }
+        from = down.points[i];
+    }
+
+    const nine::NavPath up = finder.find(g, ground, top, 6.0f);
+    REQUIRE(up.reached);
+    CHECK(pathWalkable(g, ground, up.points));
+
+    // Too high for it: down the ramp until its side is low enough.
+    const nine::NavPath high = finder.find(g, top, ground, 1.5f);
+    REQUIRE(high.reached);
+    from = top;
+    for (size_t i = 0; i < high.points.size(); ++i) {
+        if (high.leaps[i] != 0) {
+            CHECK(t.surfaceHeight(from) - t.surfaceHeight(high.points[i]) <= 1.6f);
+        }
+        from = high.points[i];
+    }
+}
+
+TEST_CASE("jumping down: not over a fence, onto a prop or out of the arena") {
+    nine::ArenaMap map;
+    map.objects = {piece(nine::MapObjectKind::Terrace, {8.0f, 0.0f, 0.0f}, {8.0f, 2.0f, 8.0f})};
+    nine::Terrain t;
+    t.build(map);
+    const auto anyDrop = [&](const std::vector<nine::NavObstacle>& props, const std::function<bool(nu::Vec2)>& inArena) {
+        const nine::NavGrid g = nine::bakeNavGrid(t, props, {-15.0f, -15.0f}, {15.0f, 15.0f}, inArena);
+        for (int z = 0; z < g.depth; ++z) {
+            for (int x = 0; x < g.width; ++x) {
+                const nu::Vec2 c = g.cellCenter(x, z);
+                if (g.walkableCell(x, z) && std::abs(c.y) < 2.0f && c.x > 4.0f && c.x < 8.0f && nine::navDrop(g, x, z, -1, 0, 6.0f) != 0) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    };
+    const auto everywhere = [](nu::Vec2) { return true; };
+    CHECK(anyDrop({}, everywhere));
+    nine::NavObstacle fence;
+    fence.center = {4.2f, 0.0f};
+    fence.halfExtents = {0.1f, 4.0f};
+    fence.bottom = 2.0f;
+    fence.top = 3.0f;
+    CHECK_FALSE(anyDrop({fence}, everywhere));
+    nine::NavObstacle rubble; // where it would land
+    rubble.center = {2.5f, 0.0f};
+    rubble.halfExtents = {1.5f, 4.0f};
+    rubble.top = 1.0f;
+    CHECK_FALSE(anyDrop({rubble}, everywhere));
+    CHECK_FALSE(anyDrop({}, [](nu::Vec2 p) { return p.x > 3.5f; }));
+}
+
+TEST_CASE("the jump lands where it was aimed at") {
+    const nu::Vec3 from{1.0f, 3.0f, 2.0f};
+    const nu::Vec3 to{3.0f, 0.5f, 2.5f};
+    const nine::ShotArc arc = nine::leapArc(from, to, 2.2f, 18.0f);
+    CHECK(glm::length(arc.at(arc.time) - to) < 1.0e-4f);
+    CHECK(arc.at(0.1f).y > from.y); // it hops off the edge before it falls
+    CHECK(arc.time > 0.5f);
+    CHECK(arc.time < 0.8f);
 }

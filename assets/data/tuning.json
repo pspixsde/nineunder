@@ -95,6 +95,7 @@
     "healthFraction": 0.3,
     "reach": 3.6,
     "healFraction": 0.15,
+    "houndHealFraction": 0.025,
     "healSeconds": 0.6
   },
   "enemies": {
@@ -112,6 +113,7 @@
       "attackInterval": 1.35,
       "windupDuration": 0.45,
       "windupFlashDuration": 0.45,
+      "dropHeight": 6,
       "firstAttackDelay": 0.6,
       "risenAttackDelay": 1.2,
       "riseDuration": 0.7,
@@ -132,6 +134,7 @@
       "attackInterval": 1.4,
       "windupDuration": 0.55,
       "windupFlashDuration": 0.55,
+      "dropHeight": 6,
       "firstAttackDelay": 0.8,
       "risenAttackDelay": 1,
       "riseDuration": 0.7,
@@ -154,6 +157,7 @@
       "attackInterval": 1,
       "windupDuration": 0.95,
       "windupFlashDuration": 0.95,
+      "dropHeight": 6,
       "firstAttackDelay": 0.8,
       "risenAttackDelay": 1,
       "riseDuration": 1.2,

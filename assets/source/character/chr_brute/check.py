@@ -1,12 +1,15 @@
 """Measures every clip on the real body: sliding feet, loop seams, jerks, torn skin, him and his coffin through the floor,
-the coffin through his trunk, his fist off the bar, and whether the three clips of the slam run on from each other.
+the coffin through his trunk, his fist off the bar, how he holds it (from above to drag it, from below to lift it, and
+the way his forearm turns between the two), how the blow falls, and whether the three clips of the slam run on.
 Prints a table; exits 1 when a limit is broken."""
 import sys
 
 import numpy as np
 
 import clips
+import coffin
 import rig
+import solver
 from build_body import KINDS
 
 m = np.load(rig.OUT / "mesh.npz")
@@ -50,8 +53,8 @@ for name in clips.CLIPS:
         s = skin(use, R[f], X[f])
         low = min(low, (P[box] @ R[f][COF].T + X[f][COF] - R[f][COF] @ rig.rest("coffin"))[:, 1].min())
         q = (s[trunk] - X[f][COF]) @ R[f][COF]                   # in the coffin's own space
-        half = np.interp(-q[:, 1], [.135, .575, 1.855], [.23, .335, .19])
-        inside = max(inside, 100 * float(((np.abs(q[:, 0]) < half) & (np.abs(q[:, 2]) < .20) & (q[:, 1] < -.135) & (q[:, 1] > -1.855)).mean()))
+        half = np.interp(-q[:, 1], [coffin.NECK, coffin.NECK + coffin.AT, coffin.NECK + coffin.LONG], [coffin.HEAD, coffin.SHOULDER, coffin.FOOT])
+        inside = max(inside, 100 * float(((np.abs(q[:, 0]) < half) & (np.abs(q[:, 2]) < .20) & (q[:, 1] < -coffin.NECK) & (q[:, 1] > -coffin.NECK - coffin.LONG)).mean()))
         r = np.linalg.norm(s[E[:, 0]] - s[E[:, 1]], axis=1) / l0
         lo, hi, floor = min(lo, np.percentile(r, 1)), max(hi, np.percentile(r, 99)), min(floor, s[solid, 1].min())
         torn = max(torn, np.percentile(r[whole], 99.9))
@@ -89,9 +92,30 @@ for name in clips.CLIPS:
         bad.append(f"{name}: the coffin {-low:.2f} m into the ground")
     if inside > 4:
         bad.append(f"{name}: the coffin goes through him")
-    grip = np.linalg.norm(X[:, HAND] + np.einsum("tab,b->ta", R[:, HAND], rig.OFFSET[COF]) - X[:, COF], axis=1).max()
-    if grip > .03:
-        bad.append(f"{name}: his fist is {grip:.2f} m off the bar")
+    off = np.linalg.norm(X[:, HAND] + np.einsum("tab,b->ta", R[:, HAND], solver.HOLD) - X[:, COF], axis=1)
+    if name in ("slam_windup", "recover"):                       # he opens it to turn it over
+        if not (off > .03).any() or (off > .03).sum() > .30 * clips.FPS or off[[0, -1]].max() > .005:
+            bad.append(f"{name}: he does not let go and take hold again")
+    elif off.max() > .005:
+        bad.append(f"{name}: his fist is {off.max():.2f} m off the bar")
+    palm = R[:, HAND, 1, 0]                                      # how far up it faces
+    if name in ("idle", "walk", "stride", "turn") and palm.max() > -.5:
+        bad.append(f"{name}: he does not drag it palm down")
+    if name == "slam_windup":
+        lift = X[:, COF, 1] > X[0, COF, 1] + .1
+        thumb = R[:, HAND, :, 2]                                  # outwards at first, inwards at last; behind him in between
+        if palm[lift].min() < .8:
+            bad.append("slam_windup: he does not lift it palm up")
+        if thumb[np.abs(thumb[:, 0]).argmin(), 2] > -.5:
+            bad.append("slam_windup: his forearm turns over the wrong way")
+    if name == "slam":
+        foot = X[:, COF] - R[:, COF, :, 1] * (coffin.NECK + coffin.LONG)
+        fast = np.linalg.norm(np.diff(foot, axis=0), axis=1) * clips.FPS
+        print(f"             the coffin's foot: {fast[0]:.0f} m/s at first, {fast[-1]:.0f} as it lands, at x {foot[-1, 0]:.2f}, {foot[-1, 1]:.2f} up, {foot[-1, 2]:.2f} m before him")
+        if fast[-1] < .8 * fast.max() or (np.diff(fast) < -.12 * fast.max()).any():
+            bad.append("slam: it hangs or slows before it lands")
+        if abs(foot[-1, 0]) > .15:
+            bad.append("slam: it does not land in the middle")
 for a, b in (("slam_windup", "slam"), ("slam", "recover")):
     off, away = angle(ends[a][0][-1], ends[b][0][0]).max(), np.linalg.norm(ends[a][1][-1] - ends[b][1][0], axis=1).max()
     print(f"{a} -> {b}: {off:.2f} deg, {away * 1000:.1f} mm")

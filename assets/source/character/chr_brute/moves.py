@@ -55,4 +55,4 @@ assert not set(CLIPS) & set(clips.CLIPS)
 if __name__ == "__main__":
     sys.path.append(str(Path(__file__).resolve().parent.parent))
     import sidecar
-    sidecar.write("chr_brute", rig, solve, CLIPS, clips.FPS)
+    sidecar.write("chr_brute", rig, solve, CLIPS, clips.FPS, shifts=("pelvis", "coffin"))

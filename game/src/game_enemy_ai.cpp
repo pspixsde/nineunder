@@ -43,7 +43,9 @@ constexpr float kFlankRange = 6.0f;        ///< Farther than this, it runs at a 
 constexpr float kFlankOffset = 3.0f;
 constexpr float kLungeLockFraction = 0.3f; ///< The wind-up's last 30 %: the direction is locked.
 constexpr float kLungeMaxRise = 1.0f;      ///< Lunges only at him on about its own level.
-constexpr float kSlamStandOff = 0.8f;      ///< The room the Brute leaves between his body and him.
+constexpr float kSlamWait = 0.4f;          ///< The Brute comes this much closer only with the blow itself (slamStand).
+constexpr float kCoffinLength = 1.7f;      ///< What he swings, for the dust it beats up (chr_brute/coffin.py).
+constexpr float kCoffinHalfWidth = 0.32f;
 constexpr float kLungeSpring = 1.24f;      ///< The leap starts this much faster than it is on average...
 constexpr float kLungeLand = 0.28f;        ///< ...and lands this fast; the rest it slides out.
 constexpr float kLungeFacing = 0.3f;       ///< Cosine: it turns to him before it winds up.
@@ -519,7 +521,7 @@ void GameApp::updateMeleeAi(Enemy& enemy, float dt) {
     }
     steerTo(enemy, goal);
     const bool stuck = !enemy.pathReached && enemy.pathIndex >= enemy.path.size();
-    const float standOff = arch.attack == EnemyAttack::MeleeLunge ? 1.2f : arch.bodyRadius + kSlamStandOff;
+    const float standOff = arch.attack == EnemyAttack::MeleeLunge ? 1.2f : arch.slamStand + kSlamWait;
     if (dist > standOff && !stuck && followPath(enemy, arch.chaseSpeed * enemyMoveMultiplier(enemy), dt)) {
         // on its way
     } else if (arch.turnRate > 0.0f) {
@@ -550,12 +552,12 @@ void GameApp::updateLunge(Enemy& enemy, float dt) {
     enemy.lungeTimer -= dt;
     float step = arch.lungeDistance * (covered() - from);
     if (arch.attack == EnemyAttack::MeleeSlam) {
-        // He steps up to him, not through him: the blow lands in front of the body.
+        // He steps up to him only so far that the coffin's middle comes down on him, however often he strikes.
         const nu::Vec3 to = character().position() - enemy.position;
         const float ahead = to.x * enemy.lungeDir.x + to.z * enemy.lungeDir.z;
         const float aside = std::abs(to.x * enemy.lungeDir.z - to.z * enemy.lungeDir.x);
         if (ahead > 0.0f && aside < arch.bodyRadius) {
-            step = std::min(step, std::max(0.0f, ahead - arch.bodyRadius - kSlamStandOff));
+            step = std::min(step, std::max(0.0f, ahead - arch.slamStand));
         }
     }
     moveEnemy(enemy, enemy.lungeDir * step);
@@ -608,8 +610,15 @@ void GameApp::slamDown(Enemy& enemy) {
 
     sounds_.playAt(Sfx::BruteSlam, tip + nu::Vec3{0.0f, 0.3f, 0.0f});
     cameraFeel_.shake(tuning_.feel.shakeSlam * std::clamp(1.4f - dist / 12.0f, 0.0f, 1.0f));
-    for (const float along : {0.5f, 0.75f, 1.0f}) {
-        motes_.puffAsh(glm::mix(enemy.position, tip, along) + nu::Vec3{0.0f, 0.08f, 0.0f}, tuning_.feel.footfallAsh * 2);
+    const nu::Vec3 middle = enemy.position + enemy.lungeDir * (arch.slamReach - 0.5f * kCoffinLength);
+    if (const auto sheet = inkPoolAt(middle)) {
+        inkFx_.plunge({middle.x, sheet->centre.y, middle.z}, 2.6f, false, *sheet);
+        sounds_.playAt(Sfx::InkSplat, middle);
+    } else {
+        impactFx_.slam(tip - enemy.lungeDir * kCoffinLength, tip, kCoffinHalfWidth, terrain_);
+        for (const float along : {0.5f, 0.75f, 1.0f}) {
+            motes_.puffAsh(glm::mix(enemy.position, tip, along) + nu::Vec3{0.0f, 0.08f, 0.0f}, tuning_.feel.footfallAsh * 2);
+        }
     }
 
     // It hits what stands under the coffin, or against the body that swings it.

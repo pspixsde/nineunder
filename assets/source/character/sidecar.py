@@ -12,8 +12,9 @@ import numpy as np
 MODELS = Path(__file__).resolve().parents[2] / "models" / "character"
 
 
-def write(model, rig, solve, clips, fps, skip=()):
-    """clips: name -> function returning (channels, frames). skip: starts of joint names that the game moves itself."""
+def write(model, rig, solve, clips, fps, skip=(), shifts=("pelvis",)):
+    """clips: name -> function returning (channels, frames). skip: starts of joint names that the game moves itself.
+    shifts: the joints that also change their place, not only their direction."""
     blob, views, acc = bytearray(), [], []
 
     def add(a, kind, bounds=False):
@@ -50,7 +51,8 @@ def write(model, rig, solve, clips, fps, skip=()):
         for i, joint in enumerate(rig.NAMES):
             if not joint.startswith(tuple(skip)):
                 track(i, "rotation", q[:, i], "VEC4")
-        track(rig.INDEX["pelvis"], "translation", t[:, rig.INDEX["pelvis"]], "VEC3")
+        for joint in shifts:
+            track(rig.INDEX[joint], "translation", t[:, rig.INDEX[joint]], "VEC3")
         anims.append({"name": name, "samplers": samplers, "channels": channels})
         seconds[name] = round((n - 1) / fps, 3)
 

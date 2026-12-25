@@ -350,12 +350,15 @@ def staples(own, path, gap, half, r, rng, off=.0006):
     line, n = own.snap(np.stack([np.interp(np.linspace(0, s[-1], max(12, int(s[-1] / .004))), s, path[:, k]) for k in range(3)], 1), off)
     s = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(line, axis=0), axis=1))])
     out = []
-    for c in np.arange(gap * .6, s[-1], gap):
+    for c in np.arange(gap * .6, s[-1], gap):                    # by an unsteady hand: crooked, uneven, some long gone
+        c = min(c + gap * rng.uniform(-.30, .30), s[-1])
+        if rng.random() < .10:
+            continue
         i = min(int(np.searchsorted(s, c)), len(line) - 2)
         i = max(i, 1)
         t = S.unit(line[i + 1] - line[i - 1])
-        across = S.unit(S.unit(np.cross(n[i], t)) + t * rng.uniform(-.35, .35))
-        h = half * rng.uniform(.75, 1.2)
+        across = S.unit(S.unit(np.cross(n[i], t)) + t * (rng.uniform(-1.1, 1.1) if rng.random() < .22 else rng.uniform(-.4, .4)))
+        h = half * rng.uniform(.62, 1.38)
         q, m = own.snap(line[i] + across * np.array([-1, -.92, 0, .92, 1])[:, None] * h, 0)
         q += m * np.array([-.0025, .0016, .0030, .0016, -.0025])[:, None]
         out.append((*S.tube(q, r, 4), line[i]))

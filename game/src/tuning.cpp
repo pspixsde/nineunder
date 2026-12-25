@@ -234,6 +234,7 @@ std::vector<TuningField> tuningFields(Tuning& t) {
             add(k + "lungeRecover", e.lungeRecover);
             add(k + "slamReach", e.slamReach);
             add(k + "slamRadius", e.slamRadius);
+            add(k + "slamStand", e.slamStand);
             add(k + "knockback", e.knockback);
             add(k + "turnRate", e.turnRate);
         }

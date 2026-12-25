@@ -273,10 +273,10 @@ SWUNG = dict(px=-.07, py=.02, pz=-.13, pyaw=-31, ppitch=-9, proll=-3, sp=-24, sy
              **right(BELOW | elbow(-69, .15, -1, .15), we=-50, cu=20, cf=-12, fz=-.30, fx=.06, fh=0, fp=0, fy=26, tb=0),
              **left(hx=.14, hh=.70, hz=.30, ex=.2, ey=-.3, cu=12, cf=4, wf=-14, wd=16, fc=-8, fs=8, fz=.12, fh=.10, fp=10, tb=0),
              **third(hx=.14, hh=.26, hz=.06, wd=-10, fc=-8, fs=8))
-# And where it comes down: his whole weight on it, face to the ground.
-STRUCK = dict(px=.0, py=-.30, pz=.20, pyaw=6, ppitch=27, proll=-2, sp=27, sy=10, sr=-2, hp=16, hy=-6, hr=4, hw=.35, jw=14, carry=.4, cd=1, cp=276, cs=-1, over=1, cy=0,
-              **bar(-.37, .33, 1.32),
-              **right(BELOW, ex=.3, ey=0, ez=.0, we=-20, cu=-4, cf=26, fz=-.46, fx=.02, fh=.125, fp=36, tb=34, fy=14),
+# And where it comes down: right before him, his whole weight on it, face to the ground.
+STRUCK = dict(px=.0, py=-.30, pz=.20, pyaw=10, ppitch=27, proll=-2, sp=27, sy=17, sr=-2, hp=16, hy=-6, hr=4, hw=.35, jw=14, carry=.4, cd=1, cp=276, cs=-1, over=1, cy=0,
+              **bar(-.10, .33, 1.32),
+              **right(BELOW | elbow(27, -.7, -.7, -.3), we=-20, cu=-4, cf=26, fz=-.46, fx=.02, fh=.125, fp=36, tb=34, fy=14),
               **left(hx=.10, hh=.02, hz=.10, ex=.3, ey=.1, cu=4, cf=10, wf=-6, wd=24, fc=2, fs=8, fz=.44, fh=0, fp=0, tb=0),
               **third(hx=.02, hh=-.18, hz=.12, wd=20, fc=6, fs=4))
 
@@ -289,10 +289,10 @@ def slam_windup():
         (0, dict(carry=.4, cy=0, cp=60, cd=1, cs=1, over=0, hw=.9, **off_home(0, 0, 0), **right(ABOVE, ex=0, ey=0, ez=0, we=0))),
         (.13, dict(px=-.02, py=-.03, pyaw=-9, sp=3, sy=-9, hy=18, hr=-3, jw=-4, **off_home(0, .01, 0), **right(ABOVE | elbow(-18, .2, .2, -.8), we=0, fz=-.06, fh=.05, fy=6), **left(hx=.03, hh=.06, hz=.08))),
         (.22, dict(px=-.04, py=-.03, pyaw=-17, ppitch=2, sp=5, sy=-21, sr=3, hy=36, hr=-6, **off_home(0, -.01, 0), cy=3, **right(elbow(-38, .6, .2, -.6), fc=-62, tc=-95, gr=12, gx=-.03, gy=.05, gz=.03, we=-14, fz=-.20, fx=.04, fh=.02, fy=16))),
-        (.31, dict(px=-.06, py=-.05, pyaw=-23, ppitch=3, sp=5, sy=-31, sr=5, hy=48, jw=6, **off_home(-.01, -.07, 0), cy=6, **right(elbow(-54, 1, .1, -.1), fc=-78, tc=-100, gr=92, gx=-.07, gy=.04, gz=.10, we=-36, fz=-.28, fx=.06, fh=0, fy=24))),
-        (.40, dict(px=-.07, py=-.12, pyaw=-26, ppitch=6, sp=8, sy=-35, sr=7, hy=52, hp=-4, jw=10, **off_home(-.05, -.16, 0), cy=9, **right(elbow(-61, .9, -.2, .5), fc=-62, tc=-80, gr=172, gx=-.02, gy=-.06, gz=.07, we=-60))),
-        (.48, dict(px=-.08, py=-.20, pyaw=-27, ppitch=8, sp=10, sy=-36, sr=8, hy=52, jw=-6, **off_home(-.07, -.22, -.02), cy=12, cd=1, cp=62, **right(BELOW | elbow(-63, .7, -.3, .8), we=-64, cu=-6, cf=-8), **left(hx=.08, hh=.14, hz=.16, cu=2, fz=.06, fh=0, fp=0), **third(hx=.05, hh=.10, hz=.12))),
-        (.60, dict(px=-.08, py=-.19, pyaw=-28, ppitch=6, sp=8, sy=-37, sr=6, hy=53, hp=2, jw=2, **off_home(-.10, -.13, -.08), cy=17, cd=1, cp=64, **right(elbow(-65, .6, -.4, .8), we=-62, cu=2))),
+        (.31, dict(px=-.06, py=-.05, pyaw=-23, ppitch=3, sp=5, sy=-31, sr=5, hy=43, jw=6, **off_home(-.01, -.07, 0), cy=6, **right(elbow(-54, 1, .1, -.1), fc=-78, tc=-100, gr=92, gx=-.07, gy=.04, gz=.10, we=-36, fz=-.28, fx=.06, fh=0, fy=24))),
+        (.40, dict(px=-.07, py=-.12, pyaw=-26, ppitch=6, sp=8, sy=-35, sr=7, hy=42, hp=-4, jw=10, **off_home(-.05, -.16, 0), cy=9, **right(elbow(-61, .9, -.2, .5), fc=-62, tc=-80, gr=172, gx=-.02, gy=-.06, gz=.07, we=-60))),
+        (.48, dict(px=-.08, py=-.20, pyaw=-27, ppitch=8, sp=10, sy=-36, sr=8, hy=42, jw=-6, **off_home(-.07, -.22, -.02), cy=12, cd=1, cp=62, **right(BELOW | elbow(-63, .7, -.3, .8), we=-64, cu=-6, cf=-8), **left(hx=.08, hh=.14, hz=.16, cu=2, fz=.06, fh=0, fp=0), **third(hx=.05, hh=.10, hz=.12))),
+        (.60, dict(px=-.08, py=-.19, pyaw=-28, ppitch=6, sp=8, sy=-37, sr=6, hy=46, hp=2, jw=2, **off_home(-.10, -.13, -.08), cy=17, cd=1, cp=64, **right(elbow(-65, .6, -.4, .8), we=-62, cu=2))),
         (.84, dict(px=-.10, py=-.12, pz=-.08, pyaw=-30, ppitch=-1, proll=-3, sp=-6, sy=-39, sr=-2, hy=55, hp=0, jw=12, **bar(-.90, 1.28, -.52), cy=28, cd=.35, cp=72, **right(elbow(-69, .4, -.8, .6), we=-56, cu=10, cf=-10), **left(hx=.12, hh=.42, hz=.26, cu=8, fz=.10, fh=.0, fp=0), **third(hx=.10, hh=.20, hz=.10))),
         (1.04, dict(px=-.09, py=-.03, pz=-.12, pyaw=-31, ppitch=-7, sp=-18, sy=-40, sr=-6, hy=56, jw=17, **bar(-.94, 1.58, -.74), cy=38, cd=0, cp=78, **right(elbow(-71, .25, -1, .35), we=-52, cu=16), **left(hh=.60, fh=.03, fp=8))),
         (d, SWUNG)], lag=.4, home=False)
@@ -306,8 +306,8 @@ def slam():
     ch, n = poses(d, [
         (0, SWUNG),
         (.055, dict(px=-.05, py=.05, pz=-.08, pyaw=-17, ppitch=-7, sp=-24, sy=-34, sr=-6, hy=42, **bar(-.96, 2.20, -.66), cd=0, cp=112, cy=38, **right(elbow(-51, -.35, -.9, .3), fz=-.32, fp=8, tb=8, fh=.02, fy=20, we=-36), **left(hh=.62, fz=.24, fh=.17, fp=0))),
-        (.105, dict(px=-.02, py=.05, pz=.02, pyaw=-4, ppitch=0, sp=-16, sy=-14, sr=-2, hy=18, **bar(-.80, 2.50, .06), cd=0, cp=158, cy=18, **right(elbow(-18, -1, -.3, .4), fz=-.37, fp=18, tb=16, fh=.045, we=-24), **left(hh=.40, hz=.26, fz=.38, fh=.12, fp=-6))),
-        (.155, dict(py=-.09, pz=.13, pyaw=3, ppitch=14, sp=8, sy=2, sr=0, hy=2, hp=6, **bar(-.54, 1.78, 1.02), cd=0, cp=214, cy=5, **right(fz=-.42, fp=28, tb=26, fh=.08, we=-16), **left(hh=.16, hz=.16, fz=.44, fh=.0, fp=0))),
+        (.105, dict(px=-.02, py=.05, pz=.02, pyaw=-4, ppitch=0, sp=-16, sy=-14, sr=-2, hy=18, **bar(-.76, 2.50, .06), cd=0, cp=158, cy=18, **right(elbow(-18, -1, -.3, .4), fz=-.37, fp=18, tb=16, fh=.045, we=-24), **left(hh=.40, hz=.26, fz=.38, fh=.12, fp=-6))),
+        (.155, dict(py=-.09, pz=.13, pyaw=3, ppitch=14, sp=8, sy=2, sr=0, hy=2, hp=6, **bar(-.46, 1.78, 1.00), cd=0, cp=214, cy=5, **right(elbow(8, -1, -.3, .2), fz=-.42, fp=28, tb=26, fh=.08, we=-16), **left(hh=.16, hz=.16, fz=.44, fh=.0, fp=0))),
         (d, STRUCK)], lag=0, home=False)
     return ch, n
 
@@ -318,13 +318,13 @@ def recover():
     d = 1.20
     ch, n = poses(d, [
         (0, STRUCK),
-        (.05, dict(STRUCK, py=-.345, sp=32, hp=22, jw=22, cd=.80, cp=262, **bar(-.37, .36, 1.31))),
+        (.05, dict(STRUCK, py=-.345, sp=32, hp=22, jw=22, cd=.80, cp=262, **bar(-.10, .36, 1.31))),
         (.12, dict(STRUCK, py=-.325, sp=30, hp=18, cd=1)),
         (.32, dict(STRUCK, py=-.285, sp=25, hp=6, hr=-6, jw=8, pz=.16)),
-        (.50, dict(py=-.150, pz=.02, pyaw=-4, ppitch=12, sp=12, sy=-6, sr=0, hp=2, hy=8, jw=16, cd=0, cp=304, cs=-1, cy=0, **bar(-.62, 1.26, .92), **right(elbow(-10, -1, 0, -.3), we=-30, cu=8, cf=8, fz=-.36, fh=.080, fp=20, tb=18, fy=16), **left(hx=.10, hh=.10, hz=.02, fz=.30))),
-        (.66, dict(px=.02, py=.0, pz=-.06, pyaw=-16, ppitch=0, sp=-8, sy=-22, sr=-6, hp=-2, hy=34, jw=6, cd=0, cp=345, cs=-1, cy=6, **bar(-1.02, 1.93, .22), **right(elbow(-38, -1, .1, 0), we=-40, cu=20, cf=0, fz=-.22, fh=.05, fp=8, tb=4, fy=20), **left(hh=.16, hz=.02, fz=.16))),
+        (.50, dict(py=-.150, pz=.02, pyaw=-4, ppitch=12, sp=12, sy=-6, sr=0, hp=2, hy=8, jw=16, cd=0, cp=304, cs=-1, cy=0, **bar(-.50, 1.26, .92), **right(elbow(-10, -1, 0, -.3), we=-30, cu=8, cf=8, fz=-.36, fh=.080, fp=20, tb=18, fy=16), **left(hx=.10, hh=.10, hz=.02, fz=.30))),
+        (.66, dict(px=.02, py=.0, pz=-.06, pyaw=-16, ppitch=0, sp=-8, sy=-22, sr=-6, hp=-2, hy=34, jw=6, cd=0, cp=345, cs=-1, cy=6, **bar(-1.02, 1.98, .22), **right(elbow(-38, -1, .1, 0), we=-40, cu=20, cf=0, fz=-.22, fh=.05, fp=8, tb=4, fy=20), **left(hh=.16, hz=.02, fz=.16))),
         (.72, dict(cs=-1)), (.76, dict(cs=1)),
-        (.80, dict(px=.0, py=-.05, pz=-.05, pyaw=-22, sp=2, sy=-30, sr=-2, hy=46, cd=0, cp=392, cy=10, **bar(-1.03, 1.62, -.26), **right(elbow(-52, -1, 0, .3), we=-52, cu=10, fz=-.20, fh=0, fp=0, tb=0), **left(hh=.12, fz=.10))),
+        (.80, dict(px=.0, py=-.05, pz=-.05, pyaw=-22, sp=2, sy=-30, sr=-2, hy=46, cd=0, cp=392, cy=10, **bar(-1.03, 1.73, -.26), **right(elbow(-52, -1, 0, .3), we=-52, cu=10, fz=-.20, fh=0, fp=0, tb=0), **left(hh=.12, fz=.10))),
         (.91, dict(px=-.04, py=-.17, pz=-.02, pyaw=-20, ppitch=6, sp=9, sy=-27, sr=4, hp=0, hy=42, cd=1, cp=420, cs=1, cy=7, **off_home(-.05, -.10, -.03), **right(BELOW | elbow(-47, -1, .1, .1), we=-60, cu=-2, cf=-6, fz=-.19), **left(hx=.05, hh=.06, fz=.05, fh=.0))),
         (.97, dict(**off_home(-.02, -.14, 0), **right(elbow(-40, -1, .1, -.1), fc=-62, tc=-85, gr=195, gy=-.04, gz=.08, we=-45))),
         (1.04, dict(py=-.12, pyaw=-13, sy=-17, hy=27, **off_home(-.01, -.12, 0), **right(elbow(-30, -.8, .1, -.5), fc=-75, tc=-100, gr=280, gx=-.03, gy=.06, gz=.11, we=-28, fz=-.14, fh=.04, fy=8))),

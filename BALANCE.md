@@ -222,7 +222,8 @@ outright. The 0.7 s landing is the moment to hit back.
 ## Scavenger Brute
 
 Brute tier: 12 fireballs, a slam takes 22.6 % of his HP. The slowest regular enemy and the hardest hitter among them. He
-drags a coffin, swings it over his head and brings it down in front of him. The direction locks
+drags a coffin, takes it from below, heaves it slowly up behind his right shoulder and brings it down in front of him in
+0.2 s: the wind-up is the warning, the blow itself is too fast to answer. He keeps his distance between blows. The direction locks
 at 70 % of the wind-up, so a late sidestep or a dash clears it; Q breaks the wind-up outright. The
 1.2 s he needs to haul the coffin back is the moment to empty a clip into him.
 
@@ -232,20 +233,21 @@ at 70 % of the wind-up, so a late sidestep or a dash clears it; Q breaks the win
 | Aggro radius (m) | `enemies.brute.aggroRadius` | 22 | | |
 | Roam speed | `enemies.brute.roamSpeed` | 1.3 | | His `walk` clip is made for this speed |
 | Chase speed | `enemies.brute.chaseSpeed` | 3.6 | | Half of Scoriath's run; his `stride` clip is made for this speed |
-| Wind-up range (m) | `enemies.brute.attackRange` | 3.2 | | Step (1.2) + reach (2.7) cover it with 0.7 m to spare |
-| Attack interval (s) | `enemies.brute.attackInterval` | 1 | | From the end of the recovery to the next wind-up; a slam cycle is ~3.5 s |
-| Windup duration (s) | `enemies.brute.windupDuration` | 0.95 | | The coffin goes up over his head; Q cancels it |
-| Windup flash (s) | `enemies.brute.windupFlashDuration` | 0.95 | | |
+| Wind-up range (m) | `enemies.brute.attackRange` | 3.2 | | Step (0.9, down to `slamStand`) + reach (3.1) cover it with 0.8 m to spare |
+| Attack interval (s) | `enemies.brute.attackInterval` | 1 | | From the end of the recovery to the next wind-up; a slam cycle is ~3.6 s |
+| Windup duration (s) | `enemies.brute.windupDuration` | 1.2 | | He changes his grip (0.45 s), then lifts; Q cancels it. As long as his `slam_windup` clip |
+| Windup flash (s) | `enemies.brute.windupFlashDuration` | 1.2 | | |
 | Jumps down (m) | `enemies.brute.dropHeight` | 6 | | He gathers on the edge first and needs 0.85 s after the landing |
 | First attack delay (s) | `enemies.brute.firstAttackDelay` | 0.8 | | Placed in the map |
 | Risen attack delay (s) | `enemies.brute.risenAttackDelay` | 1 | | Risen from the ink |
 | Rise duration (s) | `enemies.brute.riseDuration` | 1.2 | | Untouchable while climbing out; the coffin comes first |
 | Slam damage | `enemies.brute.attackDamage` | 140 | | Rule 3: 22.6 % of his HP, 5 to kill him |
-| Slam step (m) | `enemies.brute.lungeDistance` | 1.2 | | He steps into the blow |
-| Slam duration (s) | `enemies.brute.lungeDuration` | 0.3 | | The coffin lands at the end of it |
+| Slam step (m) | `enemies.brute.lungeDistance` | 1.2 | | He steps into the blow, at most this far and never closer than `slamStand` |
+| Slam duration (s) | `enemies.brute.lungeDuration` | 0.2 | | The coffin lands at the end of it. As long as his `slam` clip |
 | Slam recovery (s) | `enemies.brute.lungeRecover` | 1.2 | | Bent over the coffin: Q + a clip |
-| Slam reach (m) | `enemies.brute.slamReach` | 2.7 | | Where the coffin's far end lies, measured from him |
+| Slam reach (m) | `enemies.brute.slamReach` | 3.1 | | Where the coffin's far end lies, measured from him |
 | Slam radius (m) | `enemies.brute.slamRadius` | 0.9 | | Half the width of the strip it hits |
+| Slam stand (m) | `enemies.brute.slamStand` | 2.3 | | How far from Scoriath he strikes: the middle of the coffin lands on him. Between blows he waits 0.4 m farther off |
 | Knockback share | `enemies.brute.knockback` | 0.4 | | How far Q moves him: 1 = like an Imp |
 | Turn rate (°/s) | `enemies.brute.turnRate` | 150 | | He comes round slowly: circle him |
 | Body radius (m) | `enemies.brute.bodyRadius` | 0.96 | | Hit volume |

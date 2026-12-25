@@ -11,6 +11,31 @@ import shapes as S
 WHO = {"l": dict(r=.0116, bony=.38, palm=.0165), "r": dict(r=.0122, bony=.22, palm=.0180), "t": dict(r=.0084, bony=.85, palm=.0118)}
 THICK = {"thumb": 1.12, "index": 1.0, "middle": 1.04, "ring": .97, "pinky": .84}
 DIGITS = ("thumb", *rig.FINGERS)
+PLAIN = dict(thick=1.0, knob=(1.0, 1.0, 1.0), side=(0.0, 0.0, 0.0), along=0.0, bow=(0.0, 0.0, 0.0), waist=1.0, nail=1.0, sore=.3)
+
+
+def _own():
+    """What a life did to every finger, in its own thickness r: how big its three knuckles are (knob) and how far each
+    sits off to a side, where the first one lies along the bone, how each bone bows, how lean it is between the
+    joints, how long its nail is, how raw its knuckles are. No two alike; and a few that were broken and never set."""
+    rng = np.random.default_rng(23)
+    out = {}
+    for s in "lrt":
+        for f in DIGITS:
+            out[s, f] = dict(thick=rng.uniform(.93, 1.07), knob=tuple(rng.uniform(.82, 1.16, 3)), side=tuple(rng.uniform(-.13, .13, 3)), along=rng.uniform(-.28, .22),
+                             bow=tuple(rng.uniform(-.13, .13, 3)), waist=rng.uniform(.86, .98), nail=rng.uniform(.72, 1.25), sore=rng.uniform(.0, .55))
+    hurt = {("l", "index"): dict(knob=(1.22, .98, 1.12), sore=.9), ("l", "middle"): dict(knob=(1.02, 1.42, .96), side=(.05, .26, -.05), bow=(.16, -.24, .05), sore=.7),
+            ("l", "ring"): dict(knob=(.80, .92, 1.26), along=-.40, sore=.1), ("l", "pinky"): dict(thick=1.07, knob=(1.14, 1.24, .9), bow=(0, .28, .10)),
+            ("l", "thumb"): dict(knob=(1.0, 1.24, .9), nail=1.3),
+            ("r", "index"): dict(knob=(1.05, 1.32, .9), side=(-.08, -.20, 0), sore=.8), ("r", "middle"): dict(knob=(1.36, 1.0, 1.10), along=.24, sore=1.0),
+            ("r", "ring"): dict(thick=.94, knob=(.86, 1.12, .84), sore=.2), ("r", "pinky"): dict(knob=(1.20, .88, 1.24), bow=(-.10, .22, 0), sore=.6), ("r", "thumb"): dict(thick=1.06, nail=.75),
+            ("t", "index"): dict(knob=(.95, 1.30, 1.05), side=(0, .16, 0)), ("t", "ring"): dict(knob=(1.18, 1.05, 1.25), bow=(0, -.20, .12)), ("t", "middle"): dict(nail=1.5)}
+    for k, v in hurt.items():
+        out[k].update(v)
+    return out
+
+
+OWN = _own()
 
 
 def step(a, b, x):
@@ -57,7 +82,7 @@ def palm(s):
 def digit(s, f):
     """Its joints, how thick it is at each, and the way its back faces at every bone."""
     J, (_, A, _), who = line(s, f), palm(s), WHO[s]
-    r = who["r"] * THICK[f]
+    r = who["r"] * THICK[f] * OWN[s, f]["thick"]
     d = S.unit(np.diff(J, axis=0))
     b = A[1] if f != "thumb" else S.unit(A[1] * .35 + A[0] * .95)
     back = S.unit(b - d * (d @ b)[:, None])
@@ -67,21 +92,25 @@ def digit(s, f):
 def meat(q, s, f):
     """One finger."""
     J, r, d, b = digit(s, f)
-    bony = WHO[s]["bony"]
+    bony, mine = WHO[s]["bony"], OWN[s, f]
     big = [1.12, 1.0, .91, .82] if f != "thumb" else [1.35, 1.12, 1.04, .86]
-    thin = 1 - .13 * bony
+    big = [b * (.72 + .28 * mine["knob"][k]) if k < 3 else b for k, b in enumerate(big)]
+    thin = (1 - .13 * bony) * mine["waist"]
     h = None
     for k in range(3):
         end = J[k + 1] - (d[k] * r * .55 if k == 2 else 0)
-        half = (J[k] + end) / 2
+        lat = np.cross(d[k], b[k])
+        half = (J[k] + end) / 2 + lat * r * mine["bow"][k]
         c = np.minimum(cone(q, J[k], half, r * big[k], r * big[k] * thin * .95), cone(q, half, end, r * big[k] * thin * .95, r * big[k + 1]))
         h = c if h is None else blend(h, c, r * .5)
-        ax = np.stack([d[k], np.cross(d[k], b[k]), b[k]])
+        ax = np.stack([d[k], lat, b[k]])
         ln = np.linalg.norm(end - J[k])
         soft = 1 - .35 * bony
         h = blend(h, pad(q, half - b[k] * r * .34 * soft, ax, (ln * .46, r * .90 * big[k + 1], r * .82 * big[k + 1])), r * .45)          # the soft side
         if k:                                                # a knuckle stands up
-            h = blend(h, pad(q, J[k] + (b[k] + b[k - 1]) * r * .20, ax, np.array((r * 1.0, r * (.80 + .16 * bony), r * (.72 + .12 * bony))) * big[k]), r * .55)
+            n = mine["knob"][k]
+            at = J[k] + (b[k] + b[k - 1]) * r * (.17 + .13 * (n - 1) + .04 * bony) + lat * r * mine["side"][k]
+            h = blend(h, pad(q, at, ax, np.array((r * (.86 + .16 * n), r * (.80 + .16 * bony) * (.55 + .45 * n), r * (.74 + .12 * bony) * (.5 + .5 * n))) * big[k]), r * .40)
     # the last bone flattens under its nail
     ax = np.stack([d[2], np.cross(d[2], b[2]), b[2]])
     h = blend(h, pad(q, J[3] - d[2] * r * .95 - b[2] * r * .10, ax, (r * 1.0, r * .92, r * .74)), r * .3)
@@ -120,7 +149,10 @@ def field(q, s):
         ax = np.stack([d[2], np.cross(d[2], b[2]), b[2]])
         if f != "thumb":
             i = rig.FINGERS.index(f)
-            h = blend(h, pad(q, J[0] + b[0] * r * (.34 + .16 * bony), ax, (r * 1.15, r * .84, r * .88)), r * .7)                             # the row of knuckles
+            mine = OWN[s, f]
+            n = mine["knob"][0]
+            at = J[0] + b[0] * r * (.34 + .16 * bony + .42 * (n - 1)) + d[0] * r * mine["along"] + np.cross(d[0], b[0]) * r * mine["side"][0]
+            h = blend(h, pad(q, at, ax, (r * (.75 + .38 * n), r * .84 * (.5 + .5 * n), r * .88 * (.6 + .4 * n))), r * .58)                     # the row of knuckles
             h = np.maximum(h, -((q - J[0]) @ d[0]) - r * 1.6)
             g = blend(g, h, r * .42)
             if i < 3:                                            # the web between two fingers
@@ -128,7 +160,9 @@ def field(q, s):
                 g = blend(g, pad(q, (J[0] + n[0]) / 2 + d[0] * r * 1.0 - b[0] * r * .15, ax, (r * .75, r * .80, r * .52)), r * .45)
         else:
             g = blend(g, h, r * .60)
-    near, c = finger(q, s)
+    _, c = finger(q, s)
+    s_ = "lrt".index(s) * 2.1
+    c = c + r0 * .030 * (np.sin(q @ [310., 170, 90] + s_ + 1.7 * np.sin(q @ [-90., 210, 150])) * np.sin(q @ [120., -260, 210] + 2 * s_) + .7 * np.sin(q @ [-610., 330, 420] + s_) * np.sin(q @ [280., 520, -470]))     # lumpy
     return g + c * step(0, .0025, r0 * .2 + .003 - np.abs(g))
 
 
@@ -237,7 +271,7 @@ def nails():
             if (s, f) in GONE:
                 continue
             at, way, up, w, r = nail_seat(s, f)
-            v, t = nail(at, S.unit(way - up * (way @ up)), up, w, r * (1.95 if s == "t" else 1.62), 7 * i + ord(s))
+            v, t = nail(at, S.unit(way - up * (way @ up)), up, w, r * (1.95 if s == "t" else 1.62) * OWN[s, f]["nail"], 7 * i + ord(s))
             out.append((v, t, f"{f}_03_{s}", "nail"))
     for s in "lr":
         for i in range(5):
@@ -268,3 +302,18 @@ def beds(q):
             (_, _, c), r, way = toe(i, s)
             out = np.maximum(out, step(1.5, .9, np.linalg.norm(q - c - [0, r * .6, 0], axis=1) / r))
     return out, raw
+
+
+def worn(q):
+    """0..1 over the knuckles: skinned, scabbed, each as much as it had to take."""
+    out = np.zeros(len(q), "f4")
+    for s in "lrt":
+        for f in DIGITS:
+            J, r, d, b = digit(s, f)
+            mine = OWN[s, f]
+            for k, much in ((0, 1.0), (1, .8), (2, .35)):
+                if f == "thumb" and k == 0:
+                    continue
+                at = J[k] + b[k] * r * 1.05 + d[k] * r * .25 * mine["side"][k] / .13
+                out = np.maximum(out, mine["sore"] * much * step(1.05, .30, np.linalg.norm(q - at, axis=1) / (r * mine["knob"][k])))
+    return out

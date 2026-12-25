@@ -13,6 +13,7 @@
 #include "encounter.hpp"
 #include "finisher.hpp"
 #include "map_data.hpp"
+#include "impact_fx.hpp"
 #include "ink_fx.hpp"
 #include "player_footing.hpp"
 #include "kit_math.hpp"
@@ -782,6 +783,7 @@ private:
     AbilityFx abilityFx_;
     SludgeFx sludge_;
     InkFx inkFx_;
+    ImpactFx impactFx_;
 
     SoundBank sounds_;
     nu::SoundHandle ambienceLoop_ = 0;

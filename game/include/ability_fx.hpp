@@ -23,6 +23,8 @@ public:
     /// Everything out and gone (a new run).
     void reset();
     void update(float dt);
+    /// Its broken stones, for whatever else breaks the ground.
+    [[nodiscard]] std::span<const nu::GpuMesh> rocks() const { return rocks_; }
 
     /// A new shot leaves a claw at `at`; returns the id its wake is extended with. `power` 1 = a fireball.
     int launch(const nu::Vec3& at, const nu::Vec3& direction, const nu::Vec3& carried, float power);

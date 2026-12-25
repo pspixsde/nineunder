@@ -793,6 +793,7 @@ void GameApp::onRender(float alpha) {
         sludge_.appendDraws(renderBack_, scene.draws);
         inkFx_.appendDraws(sprites, renderBack_, scene.draws);
         inkFx_.appendLights(scene.pointLights);
+        impactFx_.appendDraws(sprites, abilityFx_.rocks(), renderBack_, scene.draws);
         abilityFx_.appendDraws(sprites, renderBack_, scene.draws);
         abilityFx_.appendBurns(scene.burns);
         abilityFx_.appendLights(scene.pointLights);

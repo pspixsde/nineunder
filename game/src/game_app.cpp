@@ -1022,6 +1022,7 @@ void GameApp::resetEncounter() {
     abilityFx_.reset();
     sludge_.reset();
     inkFx_.reset();
+    impactFx_.reset();
     trailParticles_.clear();
     impactParticles_.clear();
     impactDecals_.clear();

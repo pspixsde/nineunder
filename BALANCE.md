@@ -402,7 +402,7 @@ runs past stays behind, and so does the XP.
 | The Drowned Colonnade | 5 | 3 | 0 | 95 | 135 | 3 |
 | The Weighing Court | 2 | 1 | 1 | 65 | 200 | 4 |
 | The Long Wait (west wing) | 5 | 3 | 0 | 95 | 295 | 5 |
-| The Collectors' Yard (east wing) | 1 | 2 | 2 | 100 | 395 | 7 |
+| The Collectors' Yard (east wing) | 1 | 4 | 1 | 100 | 395 | 7 |
 | The Pilgrims' Stair | 2 | 1 | 1 | 65 | 460 | 7 |
 | The Threshold | 5 | 3 | 3 | 185 | 645 | 9 |
 

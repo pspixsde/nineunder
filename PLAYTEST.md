@@ -144,8 +144,8 @@ None open. Answered 2026-12-14:
 ### Unreleased — Where enemies come from
 
 Owner request from chat: no enemy rises from the ink. Imps come out of husks, Hellhounds out of crevices, Brutes roam and in the last court leave the den.
-Checked in scripted runs and pictures: the whole path to the open gate, once as usual and once with every husk broken first; each crevice; the
-den's chains, also after a death. Not yet checked by hand:
+Checked in scripted runs and pictures: every place's wave as usual; the Threshold as usual until the Wardens came out; the whole path to the
+open gate with every husk broken first; each crevice; the den's chains, also after a death. Not yet checked by hand:
 
 - Does the first full husk come as a surprise, and is breaking them early fun or a nuisance? `tuning.json` has no switch for it: change `variant` in the map.
 - Is there time to react to the eyes and the growl? `encounter.riseTelegraph` 1.9 s.

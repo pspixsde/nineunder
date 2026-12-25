@@ -170,15 +170,19 @@ TEST_CASE("collision: loose pieces fall, pile up and come to rest, and nobody tr
     REQUIRE(shape);
     CHECK_FALSE(nu::PhysicsWorld::buildDebris({{{0.0f, 0.0f, 0.0f}, {1.0f, 0.0f, 0.0f}}})); // no volume
     std::vector<nu::PhysicsBodyId> bars;
-    // Start tipping in the direction of the spin so the flat ends cannot land
-    // balanced upright on some CPUs. Keep the bars close enough to collide.
-    const auto tilt = glm::angleAxis(glm::radians(-15.0f), nu::Vec3{0.0f, 0.0f, 1.0f});
+    // Drop three crossed layers so the pile has stable support on every toolchain.
+    const auto alongX = glm::angleAxis(glm::radians(90.0f), nu::Vec3{0.0f, 0.0f, 1.0f});
+    const auto alongZ = glm::angleAxis(glm::radians(90.0f), nu::Vec3{1.0f, 0.0f, 0.0f});
     for (int i = 0; i < 12; ++i) {
-        const float a = 0.52f * static_cast<float>(i);
-        bars.push_back(w.physics.addDebris(shape, {0.5f * std::cos(a), 1.2f, 0.5f * std::sin(a)}, tilt, 1.0f, {0.6f, 0.0f, 0.0f}, {std::sin(a), 0.0f, -1.0f}));
+        const int layer = i / 4;
+        const float offset = 0.5f * (static_cast<float>(i % 4) - 1.5f);
+        const float y = 1.0f + 0.2f * static_cast<float>(layer);
+        const bool middle = layer == 1;
+        const nu::Vec3 position = middle ? nu::Vec3{offset, y, 0.0f} : nu::Vec3{0.0f, y, offset};
+        bars.push_back(w.physics.addDebris(shape, position, middle ? alongZ : alongX, 1.0f, nu::Vec3{0.0f}, nu::Vec3{0.0f}));
         REQUIRE(bars.back().valid);
     }
-    CHECK_FALSE(w.physics.raycast({-5.0f, 1.0f, 0.5f}, {1.0f, 0.0f, 0.0f}, 10.0f)); // shots and the camera pass
+    CHECK_FALSE(w.physics.raycast({-5.0f, 1.0f, 0.25f}, {1.0f, 0.0f, 0.0f}, 10.0f)); // shots and the camera pass
 
     w.physics.setDebrisMoving(false);
     const nu::DebrisPose before = w.physics.debrisPose(bars[0]);
@@ -188,6 +192,7 @@ TEST_CASE("collision: loose pieces fall, pile up and come to rest, and nobody tr
     for (int i = 0; i < 60 * 5; ++i) {
         w.physics.update(1.0f / 60.0f);
     }
+    CHECK(w.physics.debrisPose(bars[8]).position.y > w.physics.debrisPose(bars[0]).position.y + 0.04f);
     for (nu::PhysicsBodyId& id : bars) {
         const nu::DebrisPose pose = w.physics.debrisPose(id);
         CHECK_FALSE(pose.awake);

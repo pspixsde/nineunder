@@ -3,6 +3,8 @@ name: CI
 on:
   push:
     branches: [main, master]
+    # BALANCE.md is an input to nu_tests.
+    paths: ['**', '!docs/**', '!*.md', 'BALANCE.md']
   pull_request:
     branches: [main, master]
 
@@ -20,6 +22,7 @@ jobs:
     name: Windows MSVC
     runs-on: windows-latest
     env:
+      SCCACHE_GHA_ENABLED: "true"
       VCPKG_ROOT: ${{ github.workspace }}/vcpkg
       VCPKG_BINARY_SOURCES: clear;files,${{ github.workspace }}/vcpkg-binary-cache,readwrite
     steps:
@@ -70,8 +73,15 @@ jobs:
           git -C $root checkout --force FETCH_HEAD
           & "$root\bootstrap-vcpkg.bat" -disableMetrics
 
+      - name: Cache compiled objects
+        uses: mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba # v0.0.11
+
       - name: Configure (dev)
-        run: cmake --preset dev
+        run: >-
+          cmake --preset dev
+          -DCMAKE_C_COMPILER_LAUNCHER=sccache
+          -DCMAKE_CXX_COMPILER_LAUNCHER=sccache
+          -DCMAKE_CXX_SCAN_FOR_MODULES=OFF
 
       - name: Build
         run: cmake --build --preset dev --parallel

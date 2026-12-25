@@ -201,7 +201,7 @@ runs out into a slide; the leap itself covers the same distance in the same time
 
 ### Scavenger Brute (`chr_brute`)
 
-2.58 m in bind pose, about 2.8–2.9 m in game at idle, 166,865 triangles, 3072 maps, 88 joints, 11 clips at 60 fps. Three arms: his own right one drags a coffin, a
+2.58 m in bind pose, about 2.8–2.9 m in game at idle, 167,201 triangles, 3072 maps, 88 joints, 11 clips at 60 fps. Three arms: his own right one drags a coffin, a
 lean one and a shorter grafted one hang on his left. Everything is in `assets/source/character/chr_brute/`, run in this
 order with the same Python as Scoriath's; work files go to `build/brute/`:
 
@@ -210,7 +210,7 @@ order with the same Python as Scoriath's; work files go to `build/brute/`:
 | `sculpt_source/` | Original front, left and back views. Rebuild from the saved body sculpt |
 | `clean_sculpt.py raw.glb` | The raw sculpt without its cloth: one closed naked skin, `sculpt_body.npz`. Only needed for a new sculpt |
 | `cloth.py [sack] [skirt]` | Lets the sack and the skirt fall on him in Blender (`drape.py`, in the background) and keeps them in `sculpt_cloth.npz`. Only needed when their cut or his body changes; `--again` skips the fall and redoes what follows it |
-| `build_body.py` | Skins the body and dresses it. `anatomy.py` works muscles, wounds and seams into the sculpt, `hands.py` replaces his hands and toes and gives them nails, `hood.py` sews the sack and models what shows through it (the game draws no back faces: whatever can be looked into needs a dark inside), `gear.py` adds bandages, apron, ropes, bones and staples, `coffin.py` the coffin, `shapes.py` the basic forms |
+| `build_body.py` | Skins the body and dresses it. `anatomy.py` works muscles, wounds and seams into the sculpt, `hands.py` replaces his hands and toes and gives them nails (`OWN` makes every finger different: thickness, knuckles, bends, old breaks), `hood.py` sews the sack and models what shows through it (the game draws no back faces: whatever can be looked into needs a dark inside), `gear.py` adds bandages, apron, ropes, bones and staples, `coffin.py` the coffin, `shapes.py` the basic forms |
 | `bake.py` | UVs and textures, all painted here; a size as an argument for a quick look |
 | `check.py` | Measures every clip: stretched skin, sliding feet, floor, jerks, loop seams, the coffin against the floor and his body, his fist on the bar, and that the three clips of the slam join up. Fails on a broken limit |
 | `export.py` | `assets/models/character/chr_brute.glb` and `clips.json` |
@@ -225,18 +225,19 @@ up after.
 
 | Clip | Cue |
 |---|---|
-| `idle` | Heavy breath, the coffin on the floor behind him |
+| `idle` | Heavy breath, the coffin on the floor behind him, its bar held from above, palm down |
 | `walk` / `stride` | Roaming at 1.30 m/s, the chase at 3.60 m/s, the coffin dragging. A planted foot stays put within 1 cm |
 | `turn` | Round on the spot to his left, 100 degrees a second; played backwards to his right |
-| `slam_windup` | Leans away and swings the coffin up over his head |
-| `slam` | Steps in and brings it down in front of him; it lands on the last key |
-| `recover` | Bent over it, then hauls it up and drops it behind him |
+| `slam_windup` | 1.2 s. Lets go of the bar, turns his forearm over clockwise and takes it from below, palm up; leans to his right and heaves the coffin off the ground to his shoulder |
+| `slam` | 0.2 s. Steps in and whips it over his head, down in the middle in front of him; it lands on the last key |
+| `recover` | 1.2 s. Bent over it, then hauls it up, drops it behind him and takes the bar from above again |
 | `hit` / `stagger` | Flinch; knocked back |
 | `death` | Knees give, falls on his face beside the coffin |
 | `rise` | The coffin comes out of the ink first, then he does |
 
 **In the game:** he moves with the Hellhound's weight (`GameApp::stride`). The blow is `GameApp::slamDown`: it hits a strip in front
-of him as long as the coffin (`slamReach`, `slamRadius`). `test_enemy_anim.cpp` checks that the clip lands it there.
+of him as long as the coffin (`slamReach`, `slamRadius`). He starts it from `slamStand` plus a little and never steps closer than `slamStand`.
+While the coffin leads, a hit shakes only his head and left arms (`slamMask`). The dust and stones are `ImpactFx`. `test_enemy_anim.cpp` checks that the clip lands it there.
 
 ### Unbound Warden (`chr_warden`, `chr_warden_twin`) — the gaoler and his mirror image
 

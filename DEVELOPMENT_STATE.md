@@ -66,8 +66,8 @@ playtested the combined Arena I content before the editor patch. [Focused checks
   arc against the physics world ~5×/s, wind up only with a clear shot, and after 0.5 s
   without one walk to a vantage spot (clear arc, reachable, prefers high ground, avoids
   spots other enemies hold). Hellhounds flank while far, wind up (direction locks at 70 %),
-  lunge 5 m and bite once, then recover. The Brute walks up, swings his coffin over his head
-  (same lock) and slams a 2.7 m strip in front of him. `--aidebug 1` shows paths, has-shot markers and
+  lunge 5 m and bite once, then recover. The Brute walks up, keeps his distance, heaves his coffin over his head
+  (same lock) and slams a 3.1 m strip in front of him. `--aidebug 1` shows paths, has-shot markers and
   vantage spots. `--wave N` starts at wave N and `--wardens 0` starts at the boss entrance.
 - Shots sweep against the world each tick (`updateProjectiles`); impacts spawn embers or
   ink, a fading mark, a light flash and a sound by surface (`surface.hpp`).
@@ -147,7 +147,7 @@ See `README.md`. Short path: VS Developer shell → `cmake --preset dev` →
 - **Scoriath.** The isolated rebuild matches the rig, all clips and skin weights. The UV layout,
   textures and some vertex positions differ. Keep the playtested model until a visual review
   of a replacement. See [the export check](docs/CHARACTERS.md#rebuilding-characters).
-- **Scavenger Brute.** Checked in scripted runs (rise, chase, slam, dodge, barrier, Q, death); feel and difficulty of
+- **Scavenger Brute.** Checked in scripted runs (rise, chase, slam, dodge, barrier, Q, death); the feel of his new smash and its dust, several Brutes at once, and the difficulty of
   the Weighing Court are not yet checked by hand. His sounds are placeholders, with no footsteps or coffin drag. Open on the model:
   finger and toe nails, a small pit in the skin of his upper back, a rough strap patch beside it.
 - **Wardens.** The twins reuse Brute sounds. Kick, lantern, flames, pair play and rage are checked in scripted runs only: feel, fairness and the difficulty after buying skills are not yet checked by hand.

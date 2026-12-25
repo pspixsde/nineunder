@@ -5,6 +5,7 @@
 #include "finisher.hpp"
 #include "game_math.hpp"
 #include "kit_math.hpp"
+#include "knockdown.hpp"
 #include "player_body.hpp"
 
 #include "nu/core/log.hpp"
@@ -312,14 +313,15 @@ void PlayerAnimator::trigger(PlayerAction action, const nu::Vec3& direction, flo
             startLayer(upper_, action, clip("hit"), 1.0f, 0.0f, false, 0.8f);
         }
         break;
-    case PlayerAction::Shoved:
-        // Thrown back on his heels, all of him; back in command of himself at the end of it.
+    case PlayerAction::Knockdown:
+        // Off his feet, on his back, and up again. The boot leaves no time to fade into it.
         upper_.active = false;
         yaw_ = std::atan2(-direction.x, -direction.z);
         runTime_ = 0.0f;
         stopTime_ = turnTime_ = -1.0f;
-        if (const nu::AnimationClip* c = clip("hit_heavy")) {
-            startLayer(full_, action, c, std::clamp(c->duration / (duration + 0.15f), 0.8f, 2.0f), 0.0f, false, 1.0f);
+        if (const nu::AnimationClip* c = clip("knockdown")) {
+            startLayer(full_, action, c, 1.0f, 0.0f, false, 1.0f);
+            full_.age = 0.6f * kLayerFadeIn;
         }
         break;
     case PlayerAction::Dash:
@@ -774,6 +776,13 @@ void PlayerAnimator::update(float dt, const PlayerAnimInput& input) {
         const nu::Vec3 up = input.groundUp;
         lie = glm::slerp(lie, glm::normalize(nu::Quat{1.0f + up.y, up.z, 0.0f, -up.x}), smooth01((t - 2.0f) / (kDeathDown - 2.0f)));
         const nu::Vec3 back = -kDeathBack * nu::Vec3{std::sin(yaw_), 0.0f, std::cos(yaw_)};
+        feet += back - lie * back;
+    } else if (full_.active && full_.action == PlayerAction::Knockdown) {
+        const float down = knockLying(full_.player.time());
+        const nu::Vec3 up = input.groundUp;
+        feet.y += input.groundRise * down;
+        lie = glm::slerp(lie, glm::normalize(nu::Quat{1.0f + up.y, up.z, 0.0f, -up.x}), down);
+        const nu::Vec3 back = -kKnockBack * nu::Vec3{std::sin(yaw_), 0.0f, std::cos(yaw_)};
         feet += back - lie * back;
     }
     modelTransform_ = glm::translate(nu::Mat4{1.0f}, feet) * glm::mat4_cast(lie) *

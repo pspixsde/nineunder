@@ -44,8 +44,13 @@ changes by theme. They have no separate builds or release dates.
 - **The Unbound Wardens** break through the chains after the final wave. Each twin has his own health bar.
   Defeat both to open the gate.
 - **The Wardens fight as a pair.** One presses while the other works round behind; after each blow they change places.
-  The **sweep** is quick and he throws himself after it. The **chop** is slow and the hardest hit in the arena. Stand at his belt and he
-  **kicks** you away: little damage, but you can do nothing until you land.
+  He charges, bowed over his axe, nearly as fast as Scoriath runs. Both wind-ups are as long as before, but the blows
+  themselves land in about a tenth of a second and leave an arc of fire. With the **sweep** he shoots forward and reaches you from
+  over 7 m away. The **chop** is the hardest hit in the arena and bursts where it strikes the stone.
+- **The Wardens' kick cannot be dodged.** Come too close, on any side, and the boot takes Scoriath off his feet: he flies, lands on his
+  back, slides, lies there and scrambles up. The barrier takes the damage, not the throw. Nothing can hurt him until he stands again.
+- **The lantern shows what is in it.** Empty, it is dark, smoked glass. Every flame it swallows makes it burn brighter: embers, then
+  fire, then flames that lick out through the bars and light the ground.
 - **The lantern.** From afar he raises it and walks at you, and your fire bends into the glass. Then he spills it: flames fly apart and
   come at you from all sides. Q or a stagger makes him drop it; shots from behind get past it.
 - **The last Warden drinks his brother's fire.** He heals to at least half, burns, moves and strikes faster, follows every sweep with a

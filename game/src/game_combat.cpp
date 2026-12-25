@@ -54,7 +54,7 @@ void GameApp::applyCameraFeel(float alpha) {
 }
 
 void GameApp::updateHitFeel(float dt) {
-    const float widen = player_.ultWindup > 0.0f ? -7.0f : std::max(dashActive() ? 9.0f : 0.0f, 13.0f * blast_);
+    const float widen = player_.ultWindup > 0.0f ? -7.0f : std::max(dashActive() ? 9.0f : player_.knock.active() && player_.knock.time < kKnockDown ? 11.0f : 0.0f, 13.0f * blast_);
     cameraFeel_.step(dt, widen, tuning_.feel);
     hitPacer_.step(dt);
     blast_ = std::max(0.0f, blast_ - 1.25f * dt);
@@ -94,6 +94,9 @@ void GameApp::damageEnemy(Enemy& imp, float amount, const nu::Vec3& hitPos, bool
 }
 
 void GameApp::hitPlayer(float amount, const nu::Vec3& hitPos, int source) {
+    if (player_.knock.active() || player_.spared > 0.0f) {
+        return; // he lies there: that was enough
+    }
     if (!barrierActive()) {
         damagePlayer(amount, hitPos);
         return;
@@ -138,7 +141,7 @@ void GameApp::hitPlayer(float amount, const nu::Vec3& hitPos, int source) {
 }
 
 void GameApp::damagePlayer(float amount, const nu::Vec3& hitPos) {
-    if (!isSimulating() || ultCasting()) {
+    if (!isSimulating() || ultCasting() || player_.knock.active() || player_.spared > 0.0f) {
         return;
     }
     run_.hp = std::max(0.0f, run_.hp - amount);

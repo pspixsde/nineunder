@@ -57,8 +57,8 @@ void GameApp::updatePlayerMoveSpeed() {
         character().setMoveSpeedMultiplier(player_.finisher.speed / kPlayerRunSpeed);
         return;
     }
-    if (player_.shoveTimer > 0.0f) {
-        character().setMoveSpeedMultiplier(shoveSpeedNow() / kPlayerRunSpeed);
+    if (helpless()) {
+        character().setMoveSpeedMultiplier(knockSpeed(player_.knock) / kPlayerRunSpeed);
         return;
     }
     if (dashActive()) {
@@ -576,7 +576,9 @@ void GameApp::runDevAbilityPlan(float dt) {
             continue;
         }
         NU_GAME_INFO("autoability: {} at {:.2f}s", it->ability, devPlayTime_);
-        if (it->ability == "q") {
+        if (helpless() && (it->ability == "q" || it->ability.starts_with("dash") || it->ability == "barrier" || it->ability == "ult")) {
+            NU_GAME_INFO("autoability: {} refused, he is off his feet", it->ability); // as it is for the player's own keys
+        } else if (it->ability == "q") {
             tryLavaWave();
         } else if (it->ability == "dash" || it->ability == "dashleft" || it->ability == "dashright") {
             tryDash();
@@ -659,6 +661,17 @@ void GameApp::runDevAbilityPlan(float dt) {
                 found->hp = found->maxHp * 0.2f;
                 found->aggroed = true;
                 found->ai = EnemyAiState::Engage;
+            }
+        } else if (it->ability.starts_with("charge")) { // charge5: so many flames in the Wardens' lanterns
+            for (Enemy& enemy : enemies_) {
+                enemy.warden.charge = std::atoi(it->ability.c_str() + 6);
+            }
+        } else if (it->ability.starts_with("beside")) { // beside180: stands 2.6 m from the first Warden, so many degrees off his front
+            const auto found = std::find_if(enemies_.begin(), enemies_.end(), [](const Enemy& e) { return e.type == EnemyType::Warden && e.alive; });
+            if (found != enemies_.end()) {
+                const float at = found->yaw + glm::radians(std::strtof(it->ability.c_str() + 6, nullptr));
+                const nu::Vec3 to = found->position + nu::Vec3{std::sin(at), 0.0f, std::cos(at)} * 2.6f;
+                character().setPosition({to.x, terrain_.surfaceHeight(to) + kPlayerFootOffset + 0.05f, to.z});
             }
         } else if (it->ability.starts_with("put")) { // putbrute12:-27: a new one at that spot (x:z), hunting him
             for (size_t i = 0; i < tuning_.enemies.size(); ++i) {
@@ -804,7 +817,7 @@ void GameApp::updateCombat(float dt) {
         }
     }
     runDevAbilityPlan(dt);
-    if (player_.finisher.active() || player_.shoveTimer > 0.0f) {
+    if (player_.finisher.active() || helpless()) {
         // Committed, or struck off his feet: nothing pressed meanwhile counts, now or later.
         for (const Action a : {Action::Fire, Action::Melee, Action::Dash, Action::Barrier, Action::Ultimate, Action::Reload,
                                Action::Finisher}) {

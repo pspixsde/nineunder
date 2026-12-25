@@ -155,6 +155,64 @@ def finisher_hound():
     return clips.add(ch, sr=.7 * load * buck, hh_l=.012 * load * np.roll(buck, 2)), n
 
 
-CLIPS = {"wade": wade, "fall": fall, "land": land, "finisher_hound": finisher_hound}
+# Seconds into the clip (game: knockdown.hpp, which moves him by the same beats): his back strikes the ground, he
+# stops sliding, he starts to get up.
+KNOCK_DUR = 1.90
+KNOCK_DOWN, KNOCK_STILL, KNOCK_RISE = 0.44, 0.86, 1.08
+
+
+def knockdown():
+    """The Warden's boot. He folds round it, is carried off the ground hips first with arms and legs trailing, and comes
+    down flat on his back; it knocks his legs up and his head back. He slides, lies there for a breath, and then he is
+    in a hurry: up on one arm, a foot under him, and out of the crouch."""
+    from clips import BASE
+
+    def at(**k):                                    # absolute values; poses() wants them from the stance
+        return {c: v - BASE[c] for c, v in k.items()}
+
+    def feet(l, r):
+        return at(**{f"{k}_{s}": v for s, p in (("l", l), ("r", r)) for k, v in zip(("fz", "fh", "fp", "fx"), p)})
+
+    def arm(s, hx, hh, hz, ex=.6, ey=.1, ez=-.6, **k):
+        return at(**{f"{c}_{s}": v for c, v in dict(hx=hx, hh=hh, hz=hz, ex=ex, ey=ey, ez=ez, **k).items()})
+
+    D, S, U = KNOCK_DOWN, KNOCK_STILL, KNOCK_RISE
+    lie = at(ku=100, py=-.93, pz=-.22, pyaw=3, ppitch=-84, proll=0, sp=8, sy=-4, sr=3, hp=-82, hy=0, hr=10, hw=.7)
+    ch, n = poses(KNOCK_DUR, [
+        # folded round the boot: the hips are gone already, everything else is still where it was
+        (.045, {**at(py=-.16, pz=-.30, ppitch=34, sp=70, sy=8, hp=44, hr=4), **feet((.10, .03, 14, .06), (.02, .08, 24, .06)),
+                **arm("l", .10, -.30, .60, fc=8, fs=10), **arm("r", .14, -.24, .62, fc=8, fs=10)}),
+        (.13, {**at(ku=10, py=.10, pz=-.32, ppitch=2, proll=3, sp=68, sy=10, sr=-4, hp=30, hr=6), **feet((.50, .42, -4, .06), (.34, .26, 14, .12)),
+               **arm("l", .16, -.10, .68, fc=-10, fs=16), **arm("r", .24, -.02, .66, fc=-10, fs=16)}),
+        (.26, {**at(ku=62, py=.08, pz=-.30, pyaw=5, ppitch=-42, proll=5, sp=48, sy=6, sr=-6, hp=-6, hr=8), **feet((.86, .88, -24, .08), (.66, .62, -6, .20)),
+               **arm("l", .34, .18, .52, ey=-.5, fc=-20, fs=20), **arm("r", .46, .30, .40, ey=-.5, fc=-20, fs=20)}),
+        (.37, {**at(ku=95, py=-.42, pz=-.26, ppitch=-72, proll=3, sp=22, sy=0, sr=-2, hp=-46, hr=8), **feet((.82, .98, -34, .10), (.62, .86, -20, .24)),
+               **arm("l", .52, .34, .12, ex=.1, ey=-.9, ez=.2), **arm("r", .58, .42, .02, ex=.1, ey=-.9, ez=.2)}),
+        (D, {**lie, **at(py=-.96, sp=-4, hp=-104), **feet((.74, .96, -40, .10), (.56, .92, -30, .26)),
+             **arm("l", .58, .10, -.10, ex=.1, ey=-.9, ez=.4, fc=-20, fs=20), **arm("r", .60, .12, -.16, ex=.1, ey=-.9, ez=.4, fc=-20, fs=20)}),
+        # the stone gives it back: the small of his back comes up again, the arms slap down
+        (.52, {**lie, **at(py=-.84, ppitch=-78, sp=20, hp=-66), **feet((.80, .72, -44, .10), (.58, .80, -24, .26)),
+               **arm("l", .60, -.24, -.14, ex=.1, ey=-.5, ez=.5, wf=-20, fc=-14, fs=18), **arm("r", .60, -.22, -.24, ex=.1, ey=-.5, ez=.5, wf=-20, fc=-14, fs=18)}),
+        (.62, {**lie, **at(py=-.95, sp=2, hp=-94), **feet((.94, .24, -60, .12), (.60, .40, -14, .24)),
+               **arm("l", .60, -.18, -.12, ex=.1, ey=-.5, ez=.5), **arm("r", .60, -.20, -.26, ex=.1, ey=-.5, ez=.5)}),
+        (.72, {**lie, **at(py=-.92, hp=-78), **feet((1.00, -.05, -72, .14), (.60, .0, 0, .20)),
+               **arm("l", .60, -.24, -.14, ex=.1, ey=-.5, ez=.5, fc=0, fs=8), **arm("r", .58, -.24, -.28, ex=.1, ey=-.5, ez=.5, fc=0, fs=8)}),
+        (S, {**lie, **feet((1.00, -.06, -72, .14), (.60, .0, 0, .20)), **arm("l", .60, -.24, -.12, ex=.1, ey=-.5, ez=.5), **arm("r", .58, -.24, -.28, ex=.1, ey=-.5, ez=.5)}),
+        (U, {**lie, **at(py=-.88, sp=14, hp=-66, hr=4), **feet((.96, -.05, -60, .13), (.52, .0, 0, .18)), **arm("l", .56, -.26, -.06, ex=.1, ey=-.45, ez=.3, fc=10), **arm("r", .50, -.20, -.04, ex=.2, ey=-.5, ez=.1, fc=16)}),
+        # up on the left arm, the right foot already flat and pulling
+        (1.24, {**at(ku=60, py=-.90, pz=-.20, pyaw=16, ppitch=-46, proll=-8, sp=42, sy=8, sr=-4, hp=2, hy=-14, hr=0, hw=.86), **feet((.66, .0, -10, .16), (.36, .0, 0, .14)),
+                **arm("l", .42, -.62, -.30, ex=.3, ey=-.1, ez=-.9, fc=16, fs=10), **arm("r", .22, -.10, .52, ex=.6, ey=-.5, ez=-.4, fc=-14, fs=16)}),
+        (1.40, {**at(ku=22, py=-.78, pz=-.10, pyaw=22, ppitch=-2, proll=-12, sp=48, sy=4, sr=-4, hp=12, hy=-14), **feet((.20, .05, 34, .20), (.22, .0, 0, .13)),
+                **arm("l", .40, -.78, -.22, ey=.2, ez=-.6, fc=16, fs=10), **arm("r", .20, -.30, .56, ey=0, ez=-.2, fc=0, fs=8)}),
+        (1.54, {**at(ku=0, py=-.60, pz=.02, pyaw=10, ppitch=38, proll=-4, sp=44, sy=-2, sr=0, hp=16, hy=-4), **feet((-.16, .06, 40, .12), (.20, .0, 0, .11)),
+                **arm("l", .34, -.66, .04, ey=.1, ez=-.8, fc=6), **arm("r", .16, -.62, .34, ey=.1, ez=-.6, fc=8)}),
+        (1.70, {**at(py=-.30, pz=.0, pyaw=2, ppitch=32, proll=1, sp=34, sy=-3, hp=4, hy=0), **feet((-.06, .08, 14, .08), (.10, .0, 0, .08)),
+                **both(hx=.10, hh=.10, hz=-.04, cu=8, cf=-6, wf=-8, fc=-10, fs=8)}),
+        (1.80, {**at(py=-.19, pz=-.08, ppitch=19, sp=34, hp=4), **feet((.0, .0, 0, .07), (.03, .015, 3, .07)), **both(hx=.02, hh=.02, cu=0, fc=4)}),
+    ], lag=.12)
+    return ground(ch, n)
+
+
+CLIPS = {"knockdown": knockdown, "wade": wade, "fall": fall, "land": land, "finisher_hound": finisher_hound}
 LOOPS = {"wade"}
 assert not set(CLIPS) & set(clips.CLIPS)

@@ -24,6 +24,7 @@ struct EnemyPoseState {
     nu::Mat4 renderRoot{1.0f};
     nu::Vec3 lastPosition{0.0f};
     float yaw = 0.0f;
+    bool mirrored = false;
     const FinisherMove* move = &kImpFinisher; ///< The finisher that fits it...
     int anchor = -1;    ///< ...and the joint he holds it by, -1: none.
     float pace = 0.0f;  ///< Hellhound, Brute: its speed, without the jolts of a shove.
@@ -61,6 +62,11 @@ public:
     [[nodiscard]] nu::Vec3 mouth(size_t index) const;
     /// The glass of a Warden's lantern as posed now (world), once he has been posed.
     [[nodiscard]] std::optional<nu::Vec3> lantern(size_t index) const;
+    /// The lantern as it is drawn this frame: the ring is at its origin, the cage hangs down its -y.
+    [[nodiscard]] std::optional<nu::Mat4> lanternFrame(size_t index) const;
+    /// The head of a Warden's axe (world), `seconds` into one of his clips, with him at `feet`.
+    [[nodiscard]] std::optional<nu::Vec3> axeHead(const Enemy& warden, std::string_view clip, float seconds, const nu::Vec3& feet,
+                                                  const EnemyArchetype& arch) const;
     /// Points all over a Warden, for the fire on him.
     [[nodiscard]] std::vector<nu::Vec3> embers(size_t index) const;
     [[nodiscard]] nu::Vec3 spitOrigin(const nu::Vec3& feet, float yaw) const;
@@ -91,6 +97,7 @@ private:
     int impWaist_ = -1; ///< First spine joint above the pelvis.
     int impJaw_ = -1;
     int wardenLantern_ = -1;       ///< The twins' joints are in the same order.
+    int wardenAxe_ = -1;
     std::vector<int> wardenBody_;
     float time_ = 0.0f;
 };

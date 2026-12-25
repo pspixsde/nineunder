@@ -28,6 +28,9 @@ public:
     int launch(const nu::Vec3& at, const nu::Vec3& direction, const nu::Vec3& carried, float power);
     /// The shot has come to `at`.
     void extendWake(int id, const nu::Vec3& at);
+    /// A clean arc of fire, as wide as a blade, that is gone after `seconds`. `age`: how long ago it passed `at`.
+    int beginStreak(const nu::Vec3& at, float width, float seconds);
+    void extendStreak(int id, const nu::Vec3& at, float age);
     /// What a Warden's flame leaves behind over one tick: puffs, because the wake's straight stretches would gape in its bends.
     void shedFire(const nu::Vec3& at, const nu::Vec3& velocity, float dt);
     /// The shot itself: a tumbling clot of molten rock with fire torn back off it.
@@ -132,6 +135,7 @@ private:
         int id = 0;
         float width = 0.3f;
         float lifetime = 0.4f;
+        bool streak = false;       ///< Bends hard (beginStreak): its stretches overlap, and fade where they come at the lens.
         std::vector<Point> points; ///< Oldest first.
     };
     struct Track {

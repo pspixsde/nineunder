@@ -84,7 +84,7 @@ while _left:
 WINDY = np.where(KIND == "lamp", LAMP_AIR, 1.0)[:, None]
 RUB = np.where(KIND == "chain", 2.5, 0.0)
 for _n in rig.KEY_RINGS:
-    RUB[[LINE[_n][1], LINE[_n + "_keys"][1]]] = 22.0
+    RUB[[LINE[_n][1], LINE[_n + "_keys"][1]]] = 45.0
 SIDE = np.where(KIND == "cloth_b", -1.0, 1.0)
 THIN = np.select([KIND == "lamp", KIND == "chain"], [.155, .030], .018)
 

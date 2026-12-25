@@ -16,6 +16,7 @@
 #include "ink_fx.hpp"
 #include "player_footing.hpp"
 #include "kit_math.hpp"
+#include "knockdown.hpp"
 #include "navigation.hpp"
 #include "player_animator.hpp"
 #include "enemy_animator.hpp"
@@ -295,11 +296,9 @@ struct PlayerCombat {
     float dashScorchDistance = 0.0f; ///< Metres since the last scorch patch.
     std::vector<size_t> dashHits;    ///< Cinder Rush: enemies_ indices this dash already struck.
 
-    // Struck off his feet: he slides away and can do nothing (shovePlayer).
-    float shoveTimer = 0.0f;
-    float shoveTime = 1.0f;
-    float shoveSpeed = 0.0f; ///< At the start of it.
-    nu::Vec3 shoveDir{0.0f, 0.0f, 1.0f};
+    int caughtBy = -1;       ///< enemies_ index of the Warden whose boot is on its way: there is no getting out of it.
+    Knockdown knock;         ///< Off his feet: until he is up again he can do nothing, and nothing hurts him.
+    float spared = 0.0f;     ///< Seconds after it that nothing hurts him yet.
 
     Finisher finisher;       ///< The one in progress.
     int finisherPrompt = -1; ///< enemies_ index of the Imp a press would finish now.
@@ -415,11 +414,19 @@ private:
     [[nodiscard]] Enemy* brotherOf(const Enemy& warden);
     /// The glass of his lantern (world).
     [[nodiscard]] nu::Vec3 lanternOf(const Enemy& warden) const;
-    void drawWardenLights(nu::RenderScene& scene) const;
+    void drawWardenLights(nu::RenderScene& scene, const SpriteView& sprites) const;
     /// Throws him `metres` along the flat `dir`; for `seconds` he can do nothing. Not through his barrier.
-    void shovePlayer(const nu::Vec3& dir, float metres, float seconds);
-    void updateShove(float dt);
-    [[nodiscard]] float shoveSpeedNow() const;
+    /// Nothing holds him that a boot cannot break: not the eruption, not a finisher, not a fall he is still in.
+    [[nodiscard]] bool canBeThrown() const;
+    [[nodiscard]] bool helpless() const { return player_.caughtBy >= 0 || player_.knock.active(); }
+    void breakOff();
+    void knockPlayerDown(const nu::Vec3& dir, float metres);
+    void landKick(Enemy& enemy);
+    /// The way nearest to `away` on which there is room to be thrown `metres`; failing that, the one with the most.
+    [[nodiscard]] nu::Vec3 openWay(const nu::Vec3& away, float metres);
+    /// The fire his blade drags through the air, from `before` to `now` seconds into the swing; `from`: where he stood.
+    void streakAxe(Enemy& enemy, const nu::Vec3& from, float before, float now);
+    void updateKnockdown(float dt);
     /// The end of a MeleeSlam: one blow along its lungeDir.
     void slamDown(Enemy& enemy);
     void drawEnemy(nu::RenderScene& scene, size_t index);
@@ -520,7 +527,8 @@ private:
     [[nodiscard]] float deathGlow() const; ///< What is left of his fire, 0..1.
     [[nodiscard]] nu::PointLight deathLight();
     void applyDeathView(float alpha);
-    void layOnGround(PlayerAnimInput& in) const;
+    /// `back`: how far behind his feet the middle of him comes to lie.
+    void layOnGround(PlayerAnimInput& in, float back) const;
     void resetEncounter();
     void syncEnemiesFromMap();
     // Encounter (game_encounter.cpp)

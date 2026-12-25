@@ -13,6 +13,7 @@ from rig import INDEX, NAMES, OFFSET, PARENT, REST, frame, rot, slerp_half, to_q
 BASE = {
     "px": 0.0, "py": -0.20, "pz": -0.10, "pyaw": 0.0, "ppitch": 20.0, "proll": 0.0,
     "sp": 38.0, "sy": 0.0, "sr": 0.0,          # spine: curl forward, twist, side bend (chest vs hips)
+    "ku": 0.0,                                  # degrees his knees point up from straight ahead (on his back)
     "carry": 1.0,                               # how much the chest's twist carries the hand targets round
     "hp": 6.0, "hy": 0.0, "hr": 0.0, "hw": 0.86, # head: absolute pitch / yaw / roll; hw = how level it stays
 }
@@ -157,7 +158,7 @@ def solve(ch, frames):
         ank0 = rig.rest(f"foot_{s}")
         foot = ypr(sx * q("fy"), q("fp") - SOLE_PITCH, sx * q("fr"))
         target = ank0 + np.stack([sx * q("fx"), q("fh") - SOLE_DROP, q("fz")], -1)
-        pole = (rot("y", c["pyaw"] * 0.6 + sx * q("fy") * 0.5) @
+        pole = (rot("y", c["pyaw"] * 0.6 + sx * q("fy") * 0.5) @ rot("x", -c["ku"]) @
                 np.stack([sx * q("kx"), np.zeros(T), np.ones(T)], -1)[..., None])[..., 0]
         a0 = rig.rest(f"calf_{s}") - rig.rest(f"thigh_{s}")
         b0 = ank0 - rig.rest(f"calf_{s}")

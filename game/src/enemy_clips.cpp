@@ -71,7 +71,7 @@ EnemyClipPhase enemyClipPhase(const Enemy& e, const EnemyArchetype& a, float spe
             return {"idle", 0.0f, 1.0f, true};
         }
         const bool walk = speed < 2.5f;
-        return {walk ? "walk" : "run", 0.0f, speed / (enemyModelScale(a) * (walk ? 1.25f : 3.9f)), true};
+        return {walk ? "walk" : "run", 0.0f, speed / (enemyModelScale(a) * (walk ? 1.25f : 4.8f)), true};
     }
     if (e.riseTimer > 0.0f) {
         return {"rise", phase(e.riseTimer, a.riseDuration)};

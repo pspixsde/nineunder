@@ -7,6 +7,7 @@
 #include "game_constants.hpp"
 #include "game_math.hpp"
 #include "kit_math.hpp"
+#include "procgen.hpp"
 
 #include "nu/core/log.hpp"
 
@@ -31,6 +32,9 @@ constexpr float kDrawnSpeed = 15.0f;    ///< Of a shot the lantern has hold of.
 constexpr float kFlameRing = 6.0f;      ///< The flames gather this far round him...
 constexpr float kFlameGather = 1.8f;    ///< ...or turn on him after this long.
 constexpr float kBurstReach = 6.0f;     ///< The survivor's fire throws him back from here.
+constexpr float kBootGap = 1.95f;       ///< From him to the one his boot meets, middle to middle.
+constexpr float kRoundTime = 0.18f;     ///< Seconds he takes to come round first, with him right behind.
+constexpr float kMercyWait = 1.45f;     ///< Into a knockdown: before that neither of them starts a blow.
 
 [[nodiscard]] nu::Vec2 xz(const nu::Vec3& p) {
     return {p.x, p.z};
@@ -156,7 +160,9 @@ void GameApp::updateWardenRoar(Enemy& enemy, float dt) {
         impactFlashes_.push_back({.position = chest, .color = {1.0f, 0.38f, 0.10f}, .radius = 16.0f, .intensity = 16.0f, .lifetime = 0.45f});
         motes_.puffAsh(enemy.position, tuning_.feel.footfallAsh * 4);
         if (flatDistance(player, enemy.position) < kBurstReach) {
-            shovePlayer(flatDir(enemy.position, player), 0.6f * arch.kickShove, 0.7f * arch.kickStun);
+            if (canBeThrown() && !barrierActive()) {
+                knockPlayerDown(openWay(flatDir(enemy.position, player), 0.8f * arch.kickShove), 0.8f * arch.kickShove);
+            }
         }
         NU_GAME_INFO("The surviving Warden burns with both fires (HP {:.0f}, {} flames)", enemy.hp, w.charge);
     }
@@ -168,10 +174,10 @@ void GameApp::updateWardenRoar(Enemy& enemy, float dt) {
 bool GameApp::tryKick(Enemy& enemy) {
     const EnemyArchetype& arch = archetype(enemy);
     const nu::Vec3 player = character().position();
-    if (enemy.warden.kickCooldown > 0.0f || enemy.warden.lantern == LanternMove::Release ||
-        player_.shoveTimer > 0.0f || flatDistance(enemy.position, player) > arch.kickRange ||
+    const float dist = flatDistance(enemy.position, player);
+    if (enemy.warden.kickCooldown > 0.0f || enemy.warden.lantern == LanternMove::Release || !canBeThrown() || dist > arch.kickRange ||
         std::abs(player.y - kPlayerFootOffset - enemy.position.y) > kLevel ||
-        glm::dot(heading(enemy.yaw), flatDir(enemy.position, player)) < 0.5f) {
+        stoneBeforeMouth(enemy.position, {player.x, enemy.position.y + arch.halfHeight, player.z})) {
         return false;
     }
     Enemy* brother = brotherOf(enemy);
@@ -180,7 +186,7 @@ bool GameApp::tryKick(Enemy& enemy) {
     }
     dropLantern(enemy.warden);
     enemy.warden.blow = AxeBlow::Kick;
-    enemy.warden.lunge = 0.0f;
+    enemy.warden.lunge = std::max(0.0f, dist - kBootGap); // he steps in: the boot meets him
     enemy.warden.kickCooldown = arch.kickInterval;
     if (brother) { // he is not a ball
         brother->warden.kickCooldown = std::max(brother->warden.kickCooldown, 0.4f * arch.kickInterval);
@@ -189,7 +195,15 @@ bool GameApp::tryKick(Enemy& enemy) {
     enemy.pace = enemy.yawRate = 0.0f;
     enemy.lungeHit = false;
     enemy.ai = EnemyAiState::Lunge;
-    enemy.lungeTimer = axeTiming(AxeBlow::Kick).swing;
+    const float off = std::acos(std::clamp(glm::dot(enemy.lungeDir, flatDir(enemy.position, player)), -1.0f, 1.0f));
+    enemy.lungeTimer = axeTiming(AxeBlow::Kick).swing + kRoundTime * glm::smoothstep(0.8f, 2.8f, off);
+    // From here on it lands. Whatever he was about to do ends now.
+    breakOff();
+    player_.caughtBy = static_cast<int>(&enemy - enemies_.data());
+    sounds_.playAt(Sfx::BruteSwing, enemy.position + nu::Vec3{0.0f, arch.halfHeight, 0.0f});
+    if (aiDebug_) {
+        NU_GAME_INFO("Warden {} kicks from {:.1f} m, {:.0f} degrees off", enemy.warden.mirrored ? "II" : "I", dist, glm::degrees(off));
+    }
     return true;
 }
 
@@ -203,6 +217,7 @@ void GameApp::startSwing(Enemy& enemy) {
     enemy.lungeHit = false;
     enemy.ai = EnemyAiState::Lunge;
     enemy.lungeTimer = axeTiming(enemy.warden.blow).swing;
+    enemy.warden.streak = 0;
     sounds_.playAt(arch.attackSfx, enemy.position + nu::Vec3{0.0f, arch.halfHeight, 0.0f});
 }
 
@@ -216,14 +231,19 @@ void GameApp::updateAxe(Enemy& enemy, float dt) {
     const nu::Vec3 player = character().position();
     const nu::Vec3 toPlayer = flatDir(enemy.position, player);
 
-    // The boot follows him; the backhand is hauled round to wherever he has got to.
-    const float turn = w.blow == AxeBlow::Kick && now < timing.contact ? 330.0f : w.blow == AxeBlow::Backhand && now < timing.from ? 230.0f : 0.0f;
+    // The boot is on him before it lands, wherever he stands; the backhand is hauled round to wherever he has got to.
+    float turn = w.blow == AxeBlow::Backhand && now < timing.from ? glm::radians(230.0f) * dt : 0.0f;
+    if (w.blow == AxeBlow::Kick && now < timing.contact) {
+        const float off = std::acos(std::clamp(glm::dot(enemy.lungeDir, toPlayer), -1.0f, 1.0f));
+        turn = off * std::min(1.0f, 1.6f * dt / std::max(0.75f * timing.contact - now, dt));
+    }
     if (turn > 0.0f) {
-        enemy.lungeDir = rotateToward(enemy.lungeDir, toPlayer, glm::radians(turn) * dt);
+        enemy.lungeDir = rotateToward(enemy.lungeDir, toPlayer, turn);
         enemy.yaw = std::atan2(enemy.lungeDir.x, enemy.lungeDir.z);
     }
 
     // His weight goes with it: up to him, not through him.
+    const nu::Vec3 stood = enemy.position;
     float step = w.lunge * (axeTravel(w.blow, now) - axeTravel(w.blow, before));
     if (step > 0.0f) {
         const nu::Vec3 to = player - enemy.position;
@@ -233,6 +253,12 @@ void GameApp::updateAxe(Enemy& enemy, float dt) {
             step = std::min(step, std::max(0.0f, ahead - arch.bodyRadius - 0.7f));
         }
         moveEnemy(enemy, enemy.lungeDir * step);
+        if (w.blow == AxeBlow::Sweep || w.blow == AxeBlow::Backhand) { // the ash he tears up with him
+            motes_.puffAsh(stood + kUp * 0.1f, tuning_.feel.footfallAsh);
+        }
+    }
+    if (w.blow != AxeBlow::Kick && now <= timing.until + 0.05f) {
+        streakAxe(enemy, stood, std::max(before, 0.0f), now);
     }
 
     const bool lands = before < timing.contact && now >= timing.contact;
@@ -244,26 +270,24 @@ void GameApp::updateAxe(Enemy& enemy, float dt) {
         for (const float along : {0.55f, 0.78f, 1.0f}) {
             motes_.puffAsh(glm::mix(enemy.position, tip, along) + kUp * 0.08f, tuning_.feel.footfallAsh * 3);
         }
+        const nu::Vec3 split = tip - enemy.lungeDir * 0.3f;
+        abilityFx_.burst(split, kUp, 1.7f, false, tip.y); // the paving breaks where the blade goes in
+        abilityFx_.scorch(split, 0.75f, 1.1f);
     }
-    if (!enemy.lungeHit && (lands || (now >= timing.contact && now <= timing.until)) && axeInReach(enemy, arch, player) &&
+    if (w.blow == AxeBlow::Kick) {
+        if (lands && player_.caughtBy == static_cast<int>(&enemy - enemies_.data())) {
+            landKick(enemy);
+        }
+    } else if (!enemy.lungeHit && (lands || (now >= timing.contact && now <= timing.until)) && axeInReach(enemy, arch, player) &&
         std::abs(player.y - kPlayerFootOffset - enemy.position.y) < kLevel) {
         const nu::Vec3 chest = enemy.position + nu::Vec3{0.0f, arch.halfHeight, 0.0f};
         if (!stoneBeforeMouth(enemy.position, {player.x, chest.y, player.z})) {
             enemy.lungeHit = true;
-            const bool kick = w.blow == AxeBlow::Kick;
-            const bool blocked = barrierActive();
-            if (blocked) {
+            if (barrierActive()) {
                 abilityFx_.strikeBarrier(chest);
             }
-            hitPlayer(kick ? arch.kickDamage : w.blow == AxeBlow::Chop ? arch.attackDamage : arch.sweepDamage, chest,
+            hitPlayer(w.blow == AxeBlow::Chop ? arch.attackDamage : arch.sweepDamage, chest,
                       static_cast<int>(&enemy - enemies_.data()));
-            if (kick) {
-                sounds_.playAt(Sfx::SlashHit, player);
-                cameraFeel_.shake(0.7f * tuning_.feel.shakeSlam);
-                if (!blocked) {
-                    shovePlayer(toPlayer, arch.kickShove, arch.kickStun);
-                }
-            }
             if (aiDebug_) {
                 NU_GAME_INFO("Warden {} hit at {:.1f} m (player HP {})", name(w.blow), flatDistance(enemy.position, player), run_.hp);
             }
@@ -292,6 +316,76 @@ void GameApp::updateAxe(Enemy& enemy, float dt) {
         w.pressing = false; // your turn
         brother->warden.pressing = true;
     }
+}
+
+void GameApp::streakAxe(Enemy& enemy, const nu::Vec3& from, float before, float now) {
+    // The blade crosses metres in a tick: the arc is drawn from the clip, finer than the ticks.
+    constexpr int kFine = 6;
+    for (int i = 1; i <= kFine; ++i) {
+        const float k = static_cast<float>(i) / kFine;
+        const auto at = enemyAnim_.axeHead(enemy, name(enemy.warden.blow), glm::mix(before, now, k), glm::mix(from, enemy.position, k), archetype(enemy));
+        if (!at) {
+            return;
+        }
+        if (enemy.warden.streak == 0) {
+            enemy.warden.streak = abilityFx_.beginStreak(*at, enemy.warden.enraged ? 1.15f : 0.85f, 0.20f);
+        } else {
+            abilityFx_.extendStreak(enemy.warden.streak, *at, (1.0f - k) * (now - before));
+        }
+    }
+}
+
+void GameApp::landKick(Enemy& enemy) {
+    const EnemyArchetype& arch = archetype(enemy);
+    const nu::Vec3 player = character().position();
+    const nu::Vec3 away = flatDir(enemy.position, player);
+    const nu::Vec3 boot = player - away * 0.35f + kUp * 0.25f;
+    player_.caughtBy = -1;
+    enemy.lungeHit = true;
+    if (barrierActive()) { // it takes the pain, not the weight
+        abilityFx_.strikeBarrier(boot);
+    }
+    hitPlayer(arch.kickDamage, boot, static_cast<int>(&enemy - enemies_.data()));
+    sounds_.playAt(Sfx::FinisherBlow, player);
+    sounds_.playAt(Sfx::SlashHit, player);
+    cameraFeel_.shake(tuning_.feel.shakeSlam);
+    abilityFx_.burst(boot, -away, 0.8f, true, enemy.position.y);
+    motes_.puffAsh(boot, tuning_.feel.footfallAsh * 2);
+    hitstopTimer_ = std::max(hitstopTimer_, tuning_.feel.hitstopFinisher); // the leg stands there; he is already flying
+    if (aiDebug_) {
+        NU_GAME_INFO("Warden kick lands at {:.1f} m (player HP {})", flatDistance(enemy.position, player), run_.hp);
+    }
+    if (isSimulating() && run_.hp > 0.0f) {
+        knockPlayerDown(openWay(away, arch.kickShove), arch.kickShove);
+    }
+}
+
+nu::Vec3 GameApp::openWay(const nu::Vec3& away, float metres) {
+    const nu::Vec3 at = character().position();
+    const float yaw = std::atan2(away.x, away.z);
+    nu::Vec3 best = away;
+    constexpr float kNear = 2.0f; // beside an edge or a stone he stands outside the grid himself: there only what is solid counts
+    const float inside = arena_.island.edgeDistance(xz(at));
+    float most = -1.0f;
+    for (const float off : {0.0f, 0.25f, -0.25f, 0.5f, -0.5f, 0.75f, -0.75f, 1.0f, -1.0f, 1.3f, -1.3f, 1.55f, -1.55f}) {
+        const nu::Vec3 dir = heading(yaw + off);
+        if (stoneBeforeMouth(at, at + dir * kNear)) {
+            continue;
+        }
+        const auto open = [&](float along) {
+            const nu::Vec2 p = xz(at + dir * along);
+            return !nav_.valid() || nav_.isWalkable(p) || (along <= kNear && arena_.island.edgeDistance(p) > std::min(inside - 0.02f, 0.5f));
+        };
+        float room = 0.0f;
+        while (room < metres && open(room + 0.5f)) {
+            room += 0.5f;
+        }
+        if (room > most + 0.6f) {
+            most = room;
+            best = dir;
+        }
+    }
+    return best;
 }
 
 void GameApp::updateWardenAi(Enemy& enemy, float dt) {
@@ -384,7 +478,7 @@ void GameApp::updateWardenAi(Enemy& enemy, float dt) {
     }
 
     // Within reach, on his level, facing him, nothing in the way, and not on top of his brother's blow.
-    if (keepsOff || enemy.attackCooldown > 0.0f || dist > arch.sweepRange || !level ||
+    if (keepsOff || (player_.knock.active() && player_.knock.time < kMercyWait) || player_.caughtBy >= 0 || enemy.attackCooldown > 0.0f || dist > arch.sweepRange || !level ||
         glm::dot(heading(enemy.yaw), toPlayer) < kFacing) {
         return;
     }
@@ -573,10 +667,11 @@ bool GameApp::drawIntoLantern(Projectile& shot, float dt) {
     return false;
 }
 
-void GameApp::shovePlayer(const nu::Vec3& dir, float metres, float seconds) {
-    if (!isSimulating() || ultCasting() || player_.finisher.active() || barrierActive()) {
-        return;
-    }
+bool GameApp::canBeThrown() const {
+    return isSimulating() && !ultCasting() && !player_.finisher.active() && !helpless() && player_.spared <= 0.0f;
+}
+
+void GameApp::breakOff() {
     if (dashActive()) {
         endDash("struck");
     }
@@ -584,43 +679,142 @@ void GameApp::shovePlayer(const nu::Vec3& dir, float metres, float seconds) {
     player_.waveCharges = std::min(waveMaxCharges(), player_.waveCharges + static_cast<int>(player_.windups.size()));
     player_.windups.clear();
     player_.braceTimer = 0.0f;
-    player_.shoveDir = dir;
-    player_.shoveSpeed = 2.0f * metres / std::max(seconds, 0.05f); // slides to a stop
-    player_.shoveTimer = player_.shoveTime = std::max(seconds, 0.05f);
-    playerAnim_.trigger(PlayerAction::Shoved, dir, seconds);
 }
 
-void GameApp::updateShove(float dt) {
-    if (player_.shoveTimer <= 0.0f) {
+void GameApp::knockPlayerDown(const nu::Vec3& dir, float metres) {
+    breakOff();
+    player_.caughtBy = -1;
+    player_.knock = {.dir = dir, .metres = metres, .time = 0.0f, .from = character().position()};
+    playerAnim_.trigger(PlayerAction::Knockdown, dir);
+}
+
+void GameApp::updateKnockdown(float dt) {
+    player_.spared = std::max(0.0f, player_.spared - dt);
+    if (player_.caughtBy >= 0) {
+        const auto by = static_cast<size_t>(player_.caughtBy);
+        if (by < enemies_.size() && enemies_[by].alive && !enemies_[by].held() && enemies_[by].ai == EnemyAiState::Lunge &&
+            enemies_[by].warden.blow == AxeBlow::Kick) {
+            moveOverride_ = nu::Vec3{0.0f};
+        } else { // he was stopped before it landed
+            player_.caughtBy = -1;
+            moveOverride_.reset();
+        }
         return;
     }
-    player_.shoveTimer = std::max(0.0f, player_.shoveTimer - dt);
-    const nu::Vec3 at = character().position();
-    const nu::Vec3 ahead = at + player_.shoveDir * (0.35f + 2.0f * shoveSpeedNow() * dt);
-    moveOverride_.reset();
-    if (player_.shoveTimer > 0.0f && arena_.island.walkable({ahead.x, ahead.z}, 0.5f, exitOpen())) {
-        moveOverride_ = player_.shoveDir;
-    } else if (player_.shoveTimer > 0.0f) {
-        moveOverride_ = nu::Vec3{0.0f}; // at the shore: he keeps his feet, but not his wits
+    Knockdown& k = player_.knock;
+    if (!k.active()) {
+        return;
     }
+    const float before = k.time;
+    k.time += dt;
+    if (aiDebug_ && before < kKnockStill && k.time >= kKnockStill) {
+        NU_GAME_INFO("Thrown {:.1f} of {:.1f} m", flatDistance(k.from, character().position()), k.metres);
+    }
+    if (k.time >= kKnockFree) {
+        k = {};
+        player_.spared = kKnockMercy;
+        moveOverride_.reset();
+        return;
+    }
+    const nu::Vec3 at = character().position();
+    const nu::Vec3 feet = at - kUp * kPlayerFootOffset;
+    if (before < kKnockDown && k.time >= kKnockDown) {
+        sounds_.play(Sfx::LandHeavy);
+        sounds_.playAt(Sfx::FinisherSlam, feet, 0.7f);
+        cameraFeel_.shake(0.8f * tuning_.feel.shakeSlam);
+        motes_.puffAsh(feet + k.dir * 0.4f, tuning_.feel.footfallAsh * 4);
+    } else if (k.time > kKnockDown && k.time < kKnockStill - 0.12f) {
+        motes_.puffAsh(feet + k.dir * 0.2f, 1); // he ploughs through it
+    }
+    // At the shore he comes down short of it; along it, or back from it, he may always go.
+    const float speed = knockSpeed(k);
+    const nu::Vec3 ahead = at + k.dir * (0.35f + 2.0f * speed * dt);
+    const bool open = arena_.island.walkable({ahead.x, ahead.z}, 0.5f, exitOpen()) ||
+                      arena_.island.edgeDistance(xz(ahead)) > arena_.island.edgeDistance(xz(at)) - 0.02f;
+    moveOverride_ = speed > 0.0f && open ? k.dir : nu::Vec3{0.0f};
 }
 
-float GameApp::shoveSpeedNow() const {
-    return player_.shoveSpeed * player_.shoveTimer / player_.shoveTime;
-}
-
-void GameApp::drawWardenLights(nu::RenderScene& scene) const {
+void GameApp::drawWardenLights(nu::RenderScene& scene, const SpriteView& sprites) const {
+    using procgen::hash01;
+    using procgen::range;
     for (size_t i = 0; i < enemies_.size(); ++i) {
         const Enemy& e = enemies_[i];
         if (e.type != EnemyType::Warden || !e.alive) {
             continue;
         }
-        const float flicker = 0.88f + 0.12f * std::sin(scene.time * 11.0f + static_cast<float>(i)) * std::sin(scene.time * 6.1f);
-        scene.pointLights.push_back({lanternOf(e) + enemyAnim_.renderOffset(i), 4.5f + 5.0f * std::min(e.warden.glow, 1.4f), {1.0f, 0.40f, 0.10f},
-                                     (0.7f + 7.0f * e.warden.glow) * flicker});
+        const float time = scene.time;
+        const float phase = 3.7f * static_cast<float>(i);
+        const float flicker = 0.86f + 0.14f * std::sin(time * 11.0f + phase) * std::sin(time * 6.1f + 0.4f * phase);
         if (e.warden.enraged && e.warden.roarLeft <= kWardenRoar - kRoarBurst) {
             scene.pointLights.push_back({e.position + enemyAnim_.renderOffset(i) + nu::Vec3{0.0f, 2.2f, 0.0f}, 8.0f, {1.0f, 0.26f, 0.06f}, 4.0f * flicker});
         }
+        const float glow = std::min(e.warden.glow, 1.4f);
+        const auto frame = enemyAnim_.lanternFrame(i);
+        if (glow < 0.015f || !frame) {
+            continue; // an empty cage: no light, no fire
+        }
+        // Everything below lives in the lantern's own space, so it swings with it: the floor of the cage, its lid,
+        // and the glass kLampWide round its middle.
+        constexpr float kLampFloor = -0.475f;
+        constexpr float kLampLid = -0.165f;
+        constexpr float kLampWide = 0.095f;
+        const float full = std::min(glow, 1.0f);
+        const float scale = glm::length(nu::Vec3{(*frame)[1]});
+        const auto in = [&](float x, float y, float z) { return nu::Vec3{*frame * nu::Vec4{x, y, z, 1.0f}}; };
+        const nu::Vec3 middle = in(0.0f, 0.5f * (kLampFloor + kLampLid), 0.0f);
+        const nu::Vec3 up = glm::normalize(kUp * 1.4f + nu::Vec3{(*frame)[1]} / scale); // a flame stands up, whatever its lamp does
+        const float beat = full > 0.95f ? 1.0f + 0.22f * std::sin(time * 9.0f + phase) : 1.0f; // brim-full: it throbs
+
+        // The fire: from a lick on the floor of the cage to one that fills it.
+        const float tall = glm::mix(0.10f, 0.34f, std::sqrt(full)) * scale;
+        const int puffs = 3 + static_cast<int>(5.0f * full);
+        for (int k = 0; k < puffs; ++k) {
+            const float turn = time * range(k, 911, 1.7f, 2.6f) + hash01(k, 912);
+            const float life = turn - std::floor(turn);
+            const int id = k + 31 * (static_cast<int>(turn) % 97);
+            const float wide = 0.05f * full;
+            const nu::Vec3 root = in(range(id, 913, -wide, wide), kLampFloor + 0.02f, range(id, 914, -wide, wide));
+            appendFire(sprites, root + up * (tall * (0.22f + 0.42f * life)), up, (0.11f + 0.13f * full) * scale * (1.0f - 0.35f * life), 0.62f * tall + 0.05f,
+                       (0.70f + 0.45f * full) * flicker * beat, 0.85f * std::min(1.0f, 6.0f * life) * std::min(1.0f, 3.0f * (1.0f - life)), 0.75f * life,
+                       static_cast<float>(id % 53), scene.draws, false);
+        }
+        // Nearly full, it no longer holds it: tongues of it lick out between the bars.
+        const float wild = glm::smoothstep(0.55f, 1.0f, full);
+        for (int k = 0; k < 6 && wild > 0.0f; ++k) {
+            const float turn = time * range(k, 941, 1.3f, 2.1f) + hash01(k, 942);
+            const float life = turn - std::floor(turn);
+            const int id = k + 37 * (static_cast<int>(turn) % 83);
+            const float way = 6.2831853f * hash01(id, 943);
+            const nu::Vec3 root = in(std::sin(way) * 0.12f, range(id, 944, -0.40f, -0.20f), std::cos(way) * 0.12f);
+            const nu::Vec3 axis = glm::normalize(glm::normalize(root - middle) * (0.7f - 0.5f * life) + kUp);
+            appendFire(sprites, root + axis * (0.22f * life * scale), axis, (0.15f - 0.05f * life) * scale, (0.24f + 0.14f * life) * scale,
+                       0.95f * flicker * beat, 0.8f * wild * std::min(1.0f, 6.0f * life) * (1.0f - life), life, static_cast<float>(id % 47), scene.draws, false);
+        }
+        // Embers, whirling round in it: more of them, and faster, the more it holds.
+        const int embers = 4 + static_cast<int>(34.0f * full);
+        for (int k = 0; k < embers; ++k) {
+            const float turn = time * range(k, 921, 0.35f, 0.85f) * (0.7f + 0.9f * full) + hash01(k, 922);
+            const float life = turn - std::floor(turn);
+            const float round = 6.2831853f * hash01(k, 923) + (time + phase) * range(k, 924, 2.2f, 5.0f) * (0.6f + full);
+            const float reach = kLampWide * std::sqrt(range(k, 925, 0.12f, 1.0f)) * (0.85f + 0.15f * std::sin(5.0f * time + 9.0f * hash01(k, 926)));
+            const nu::Vec3 at = in(std::sin(round) * reach, glm::mix(kLampFloor, kLampLid, life), std::cos(round) * reach);
+            const nu::Vec3 along = in(std::sin(round + 0.16f) * reach, glm::mix(kLampFloor, kLampLid, life + 0.02f), std::cos(round + 0.16f) * reach) - at;
+            const float shine = std::min(1.0f, 5.0f * life) * std::min(1.0f, 4.0f * (1.0f - life));
+            appendSpark(sprites, at, along, range(k, 927, 0.004f, 0.009f), nu::Vec3{6.5f, 1.9f, 0.32f} * (shine * (0.7f + 0.9f * full)), scene.draws);
+        }
+        // Some get out between the bars, once there are enough of them.
+        const int loose = static_cast<int>(9.0f * full * full);
+        for (int k = 0; k < loose; ++k) {
+            const float turn = time * range(k, 931, 0.7f, 1.2f) + hash01(k, 932);
+            const float life = turn - std::floor(turn);
+            const int id = k + 41 * (static_cast<int>(turn) % 89);
+            const float way = 6.2831853f * hash01(id, 933);
+            const nu::Vec3 out{std::sin(way), 0.0f, std::cos(way)};
+            const nu::Vec3 at = in(out.x * 0.13f, range(id, 934, -0.42f, -0.18f), out.z * 0.13f) + (out * 0.22f + kUp * (0.75f * life)) * life;
+            appendSpark(sprites, at, (out * 0.2f + kUp) * 0.03f, 0.008f, nu::Vec3{4.5f, 1.4f, 0.3f} * (1.0f - life), scene.draws);
+        }
+        appendGlow(sprites, middle, (0.55f + 1.15f * glow) * scale, nu::Vec3{1.0f, 0.34f, 0.07f} * (0.10f + 0.55f * glow) * flicker * beat, scene.draws);
+        scene.pointLights.push_back({middle, 3.0f + 7.0f * glow, {1.0f, 0.40f, 0.10f}, (0.8f + 9.5f * glow) * flicker * beat});
     }
 }
 

@@ -95,8 +95,8 @@ slam) stand in both `clips.py` and `game/include/finisher.hpp`; a test fails if 
 change to `finisher()` run `chr_imp/finished.py` as well. The Hellhound's pair is `finisher_hound` in `moves.py` and its own
 `finished`: run `export.py moves`, then `chr_hellhound/flayed/moves.py`.
 
-**Clips beside the model:** `chr_scoriath_moves.glb` holds `wade`, `fall`, `land` and `finisher_hound` (`moves.py`, written by
-`export.py moves`), so a new clip does not touch the big file. Enemies do the same with `sidecar.py`; see *Enemy playback and export*.
+**Clips beside the model:** `chr_scoriath_moves.glb` holds `wade`, `fall`, `land`, `knockdown` and `finisher_hound` (`moves.py`, written by
+`export.py moves`), so a new clip does not touch the big file. `knockdown` (thrown on his back, up again) keeps the beats of `knockdown.hpp`. Enemies do the same with `sidecar.py`; see *Enemy playback and export*.
 
 **Surface:** `kMapMolten` in `shaders/mesh.slang`. Vertex colour r = nearness to a plate's edge, g = rock /
 cloth / core, b = depth down a crack. Fire, embers and drops: `game/src/body_fire.cpp`. Flames (`kMapLick`)
@@ -269,11 +269,11 @@ and writes them back as joint rotations, so the game plays them like any other j
 | Clip | Cue |
 |---|---|
 | `idle` | Two breaths, the belly rising; he looks slowly from side to side |
-| `walk`, `run` | 1.25 m/s, the weight dropped onto each foot; 3.9 m/s, leaning and keeping up with his belly |
+| `walk`, `run` | 1.25 m/s, the weight dropped onto each foot; 4.8 m/s, a charge: bowed low, long strides, axe trailing, lantern held in |
 | `turn` | Round on the spot to his left, 60 degrees a second; played backwards to his right. The twin: the other way round |
-| `chop_windup`, `chop`, `chop_recover` | Over the head and into the floor at 0.30 s, where the blade sticks and he has to wrench it out |
-| `sweep_windup`, `sweep`, `sweep_recover` | Flat from the axe side across, his weight thrown after it; in front of him at 0.22 s |
-| `backhand`, `backhand_recover` | Can follow `sweep` in place of its recovery: hauled back the other way, in front at 0.42 s |
+| `chop_windup`, `chop`, `chop_recover` | Over the head and into the floor at 0.10 s, where the blade sticks and he has to wrench it out |
+| `sweep_windup`, `sweep`, `sweep_recover` | Flat from the axe side across, his whole body thrown after it; in front of him at 0.11 s |
+| `backhand`, `backhand_recover` | Can follow `sweep` in place of its recovery: hauled back the other way, in front at 0.36 s |
 | `kick`, `kick_recover` | No wind-up: the knee comes up and the boot is out at 0.20 s |
 | `guard_raise`, `guard`, `guard_walk`, `guard_lower` | The lantern held out before him, axe drawn back; he walks behind it at 1.05 m/s |
 | `release` | Swings the lantern up; the first flame leaves at 0.62 s |
@@ -287,6 +287,9 @@ same moments, and `test_enemy_anim.cpp` checks that the axe is there at that tim
 
 Wind-up, blow and recovery start on the exact pose the last one ended on, hanging parts included. The moments above are
 under `events` in `clips.json`.
+
+**In the game** (`game_wardens.cpp`): the axe head draws an arc of fire while a blow is quick (`streakAxe`). The lantern's glass, embers,
+flames and light all follow how full it is (`drawWardenLights`); empty, it has none.
 
 ### Enemy playback and export
 

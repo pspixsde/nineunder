@@ -125,6 +125,8 @@ def measure(name):
 JOBS = 4
 LIMIT = {"axe-body": .065, "lamp-body": .065, "axe-lamp": .03, "fore_l-trunk": .06, "fore_r-trunk": .06, "shoulder-head": .04}
 
+JERK = {"chop": 45, "sweep": 22, "kick": 22}          # six frames from the top into the stone; as fast across; the boot
+
 if __name__ == "__main__":
     names = sys.argv[1].split(",") if len(sys.argv) > 1 else list(clips.CLIPS)
     with ProcessPoolExecutor(JOBS) as pool:
@@ -141,7 +143,7 @@ if __name__ == "__main__":
             bad.append(f"{name}: the loop does not close")
         if o["slip"] > (.25 if name == "death" else .12):
             bad.append(f"{name}: a planted foot slides {o['slip']:.2f} m/s")
-        if o["body"][1] > (25 if name == "chop" else 16):          # the axe stops dead in the stone
+        if o["body"][1] > JERK.get(name, 16):
             bad.append(f"{name}: {o['body'][2]} jerks")
         for k, m in (("sole", -.03 if name != "death" else -.06), ("axe", -.03 if name not in ("chop", "chop_recover") else -.30), ("lamp", -.03 if name != "death" else -.06)):
             if o["low"][k][0] < m:

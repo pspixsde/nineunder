@@ -48,13 +48,16 @@ PlayerAnimInput GameApp::playerAnimInput() {
     if (!player_.windups.empty()) {
         in.aimForward = player_.windups.front().dir;
     }
-    if (player_.shoveTimer > 0.0f) {
-        in.aimForward = -player_.shoveDir; // whoever struck him sees his face
+    if (player_.caughtBy >= 0) {
+        in.aimForward = flatDir(in.position, enemies_[static_cast<size_t>(player_.caughtBy)].position);
+    } else if (player_.knock.active()) {
+        in.aimForward = -player_.knock.dir; // whoever struck him sees his face
+        layOnGround(in, kKnockBack);
     }
     in.dashing = dashActive() || player_.finisher.active();
     in.dashDir = dashActive() ? player_.dashDir : player_.finisher.dir;
     if (screen_ == AppScreen::Death) {
-        layOnGround(in);
+        layOnGround(in, kDeathBack);
     }
     in.airborne = footing_.airborne();
     in.wade = footing_.inInk();

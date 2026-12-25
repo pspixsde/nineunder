@@ -31,8 +31,8 @@ float blendSeconds(std::string_view from, std::string_view to) {
     if (to == "roar") {
         return 0.28f;
     }
-    if (to == "guard_raise") {
-        return 0.18f;
+    if (to == "guard_raise" || to == "chop_windup" || to == "sweep_windup") {
+        return 0.18f; // the axe comes round from behind him
     }
     if (to == "chop" || to == "sweep" || to == "backhand" || to.ends_with("_recover")) {
         return 0.0f; // the axe clips share their boundary poses
@@ -210,6 +210,7 @@ void EnemyAnimator::load(nu::Renderer& renderer, const EnemyArchetypes& types) {
 
         if (i == static_cast<size_t>(EnemyType::Warden)) {
             wardenLantern_ = skeleton.find("lantern");
+            wardenAxe_ = skeleton.find("axe");
             for (const char* n : {"head", "chest", "spine", "pelvis", "pauldron_l", "pauldron_r", "forearm_l", "forearm_r", "thigh_l", "thigh_r", "shin_l", "shin_r"}) {
                 if (const int joint = skeleton.find(n); joint >= 0) {
                     wardenBody_.push_back(joint);
@@ -264,6 +265,7 @@ void EnemyAnimator::update(float dt, std::span<const Enemy> enemies, const Tunin
             continue;
         }
         auto& state = poses_[i];
+        state.mirrored = e.warden.mirrored;
         const auto& feel = tuning.feel;
         const bool finishing = e.finisherTime >= 0.0f;
         const float fall = finishing ? finisherMove(e.type).seconds - finisherMove(e.type).blow : c.fall;
@@ -322,7 +324,9 @@ void EnemyAnimator::update(float dt, std::span<const Enemy> enemies, const Tunin
         if (choice.loop) {
             if (firstStep || state.movement.clip() != clip) {
                 const float start = choice.name == "idle" ? 0.0f : state.stridePhase * clip->duration;
-                state.movement.play(clip, !firstStep && state.movement.clip() ? 0.12f : 0.0f, true, choice.rate, start);
+                // Between his gaits the Warden's axe has a long way to go: from his side to behind him.
+                const float melt = e.type == EnemyType::Warden ? 0.32f : 0.12f;
+                state.movement.play(clip, !firstStep && state.movement.clip() ? melt : 0.0f, true, choice.rate, start);
             }
             state.movement.setSpeed(choice.rate);
             state.movement.update(dt);
@@ -418,6 +422,31 @@ std::optional<nu::Vec3> EnemyAnimator::lantern(size_t index) const {
     return nu::Vec3{state.root * state.globals[static_cast<size_t>(wardenLantern_)] * kGlass};
 }
 
+std::optional<nu::Mat4> EnemyAnimator::lanternFrame(size_t index) const {
+    const auto joint = static_cast<size_t>(wardenLantern_);
+    if (wardenLantern_ < 0 || index >= poses_.size() || joint >= poses_[index].renderPalette.size()) {
+        return std::nullopt;
+    }
+    const EnemyPoseState& state = poses_[index];
+    const Creature& c = creatures_[state.mirrored ? kTwin : static_cast<size_t>(EnemyType::Warden)];
+    return state.renderRoot * state.renderPalette[joint] * glm::inverse(c.model->skeleton().joints[joint].inverseBind);
+}
+
+std::optional<nu::Vec3> EnemyAnimator::axeHead(const Enemy& warden, std::string_view clip, float seconds, const nu::Vec3& feet,
+                                               const EnemyArchetype& arch) const {
+    const Creature& c = creatures_[warden.warden.mirrored ? kTwin : static_cast<size_t>(EnemyType::Warden)];
+    const nu::AnimationClip* swing = c.model ? c.clip(clip) : nullptr;
+    if (!swing || wardenAxe_ < 0) {
+        return std::nullopt;
+    }
+    const nu::Vec4 head{warden.warden.mirrored ? -0.384f : 0.384f, 0.70f, 1.38f, 1.0f}; // from the joint in his grip
+    nu::Pose pose;
+    std::vector<nu::Mat4> globals, palette;
+    nu::sampleClip(c.model->skeleton(), *swing, seconds, false, pose);
+    nu::computeSkinPalette(c.model->skeleton(), pose, globals, palette);
+    return nu::Vec3{placement(feet, warden.yaw, warden.type, enemyModelScale(arch)) * globals[static_cast<size_t>(wardenAxe_)] * head};
+}
+
 std::vector<nu::Vec3> EnemyAnimator::embers(size_t index) const {
     std::vector<nu::Vec3> out;
     if (index < poses_.size()) {
@@ -484,10 +513,13 @@ bool EnemyAnimator::appendDraws(std::vector<nu::DrawItem>& draws, size_t index, 
     tint(std::span{draws}.subspan(first), e, tuning, time_);
     constexpr size_t kGlassDraw = 3; // chr_warden/export.py: the glass of the lantern is the last of his parts
     if (e.type == EnemyType::Warden && draws.size() - first > kGlassDraw) {
-        // Hardly alight until it has drunk; then it tells how much is in it.
-        const float cold = e.alive ? 1.0f : std::clamp(1.0f - e.deathTime / 1.2f, 0.0f, 1.0f);
-        const float flicker = 1.0f + 0.12f * std::sin(time_ * 13.0f + static_cast<float>(index)) * std::sin(time_ * 7.3f);
-        draws[first + kGlassDraw].material.emissiveMapScale = (0.22f + 2.6f * e.warden.glow) * cold * flicker;
+        // Smoked glass, and nothing behind it until it has drunk. The fire inside: GameApp::drawWardenLights.
+        nu::DrawItem& glass = draws[first + kGlassDraw];
+        const float full = e.alive ? std::min(e.warden.glow, 1.4f) : 0.0f;
+        glass.blend = nu::BlendMode::Alpha;
+        glass.castShadow = false;
+        glass.material.baseColor.a = 0.20f + 0.12f * std::min(full, 1.0f);
+        glass.material.emissiveMapScale = 2.4f * full * full;
     }
     return true;
 }

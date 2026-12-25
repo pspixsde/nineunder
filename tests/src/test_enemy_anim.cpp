@@ -1,4 +1,5 @@
 #include "enemy_clips.hpp"
+#include "knockdown.hpp"
 #include "encounter.hpp"
 
 #include "nu/assets/gltf_loader.hpp"
@@ -205,7 +206,7 @@ TEST_CASE("Warden axe cues, locked direction and coverage") {
     }
 }
 
-TEST_CASE("A Warden's kick: no warning, short, and only at what is in front of him") {
+TEST_CASE("A Warden's kick: no warning, short, and no side of him is safe") {
     const auto arch = defaultEnemyArchetypes()[static_cast<size_t>(EnemyType::Warden)];
     Enemy enemy;
     enemy.type = EnemyType::Warden;
@@ -216,12 +217,38 @@ TEST_CASE("A Warden's kick: no warning, short, and only at what is in front of h
     CHECK(enemyClipPhase(enemy, arch, 0, false, 1).name == "kick");
     CHECK(axeTiming(AxeBlow::Kick).contact < 0.25f);
     CHECK(axeInReach(enemy, arch, {0, 0, arch.kickRange}));
-    CHECK_FALSE(axeInReach(enemy, arch, {2, 0, 0.2f}));
-    CHECK_FALSE(axeInReach(enemy, arch, {0, 0, arch.kickReach + 0.1f}));
+    CHECK(axeInReach(enemy, arch, {2, 0, 0.2f}));
+    CHECK(axeInReach(enemy, arch, {0, 0, -2}));
+    CHECK_FALSE(axeInReach(enemy, arch, {0, 0, arch.kickRange + 0.1f}));
     CHECK(arch.kickDamage < 0.5f * arch.sweepDamage);
-    CHECK(arch.kickShove > arch.kickReach);
+    CHECK(arch.kickShove > arch.kickRange);
     CHECK(arch.attackDamage > 1.5f * arch.sweepDamage); // the slow one is the one to fear
     CHECK(arch.windupDuration > 2.0f * arch.sweepWindup);
+}
+
+TEST_CASE("Thrown on his back: he flies, slides, lies there, and the clip agrees") {
+    Knockdown k;
+    k.metres = 7.5f;
+    CHECK_FALSE(k.active());
+    CHECK(knockSpeed(k) == 0.0f);
+    float went = 0.0f;
+    float down = 0.0f;
+    for (k.time = 0.0f; k.time < kKnockFree; k.time += 1.0f / 600.0f) {
+        went += knockSpeed(k) / 600.0f;
+        down = k.time < kKnockDown ? went : down;
+    }
+    CHECK(went == doctest::Approx(k.metres).epsilon(0.01));
+    CHECK(down > 0.6f * k.metres); // most of it through the air
+    CHECK(knockLying(0.0f) == 0.0f);
+    CHECK(knockLying(kKnockStill) == 1.0f);
+    CHECK(knockLying(kKnockFree) == 0.0f);
+
+    const auto moves = nu::loadGltf(std::filesystem::path(NU_TEST_SOURCE_DIR) / "assets/models/character/chr_scoriath_moves.glb");
+    REQUIRE(moves);
+    const auto clip = std::find_if(moves->animations.begin(), moves->animations.end(), [](const auto& c) { return c.name == "knockdown"; });
+    REQUIRE(clip != moves->animations.end());
+    CHECK(clip->duration > kKnockFree);
+    CHECK(clip->duration < kKnockFree + 0.3f);
 }
 
 TEST_CASE("The twins never strike at once, and one gets round behind him") {

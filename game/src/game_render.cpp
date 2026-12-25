@@ -757,7 +757,7 @@ void GameApp::onRender(float alpha) {
             for (size_t i = 0; i < enemies_.size(); ++i) {
                 drawEnemy(scene, i);
             }
-            drawWardenLights(scene);
+            drawWardenLights(scene, sprites);
         }
 
         for (const Projectile& proj : projectiles_) {

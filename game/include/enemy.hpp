@@ -86,21 +86,19 @@ struct EnemyArchetype {
     float turnRate = 0.0f;       ///< Degrees per second it can turn; it runs where it faces. 0: turns freely.
 
     // WardenAxe: the chop uses attackRange, attackDamage, windupDuration, slamReach and slamRadius.
-    float sweepRange = 5.6f;  ///< He starts a sweep from here: the lunge carries him the rest.
+    float sweepRange = 7.6f;  ///< He starts a sweep from here: the lunge carries him the rest.
     float sweepWindup = 0.55f;
     float sweepDamage = 105.0f;
-    float sweepReach = 4.8f;
-    float sweepLunge = 4.0f;  ///< Metres he throws himself forward at most.
-    float kickRange = 2.4f;   ///< Closer than this he kicks, without a wind-up.
-    float kickReach = 3.0f;
+    float sweepReach = 5.3f;
+    float sweepLunge = 6.5f;  ///< Metres he throws himself forward at most.
+    float kickRange = 2.9f;   ///< Closer than this he kicks, without a wind-up, and it always lands.
     float kickDamage = 30.0f;
-    float kickShove = 6.5f;   ///< Metres Scoriath flies...
-    float kickStun = 0.65f;   ///< ...and seconds he can do nothing.
+    float kickShove = 7.5f;   ///< Metres Scoriath is thrown (knockdown.hpp).
     float kickInterval = 4.0f;
     float ringRadius = 5.4f;  ///< Where the one that is not pressing him circles.
     float strikeGap = 0.45f;  ///< Seconds between the blows of the two.
     // His lantern.
-    float guardRange = 8.0f;  ///< Farther off than this he raises it...
+    float guardRange = 9.0f;  ///< Farther off than this he raises it...
     float guardFar = 14.0f;   ///< ...but from beyond this he comes at a run first.
     float guardChance = 0.08f; ///< Per second, that he does so closer in.
     float guardSpeed = 1.4f;
@@ -114,7 +112,7 @@ struct EnemyArchetype {
     float flameTurn = 155.0f; ///< Degrees per second a flame can bend after him.
     float flameHunt = 0.75f;  ///< Seconds it goes after him; then it flies on straight.
     // The survivor.
-    float enrageSpeed = 1.4f;
+    float enrageSpeed = 1.2f;
     float enrageWindup = 0.78f; ///< Of his wind-ups...
     float enrageRest = 0.55f;   ///< ...and of his recoveries and rests.
     float enrageHeal = 0.5f;    ///< His brother's fire brings him back up to this share of his HP.
@@ -197,7 +195,7 @@ using EnemyArchetypes = std::array<EnemyArchetype, static_cast<size_t>(EnemyType
     w.maxHp = 1632.0f;
     w.bodyRadius = 1.25f;
     w.halfHeight = 2.0f;
-    w.chaseSpeed = 4.8f;
+    w.chaseSpeed = 6.4f;
     w.attackRange = 4.2f;
     w.attackInterval = 0.85f;
     w.windupDuration = 1.35f;
@@ -234,6 +232,7 @@ struct WardenState {
     float roarLeft = 0.0f;
     float lunge = 0.0f;           ///< Metres this blow carries him.
     float kickCooldown = 0.0f;
+    int streak = 0;               ///< AbilityFx id of the fire this swing drags; 0: none yet.
     float blocked = 0.0f;         ///< Seconds stone has stood between him and his mark.
     float hesitated = 0.0f;       ///< Seconds he has wanted to chop what stays out of its reach.
     bool pressing = false;        ///< At his throat; the other twin works round behind him.

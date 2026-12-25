@@ -258,10 +258,12 @@ at 70 % of the wind-up, so a late sidestep or a dash clears it; Q breaks the win
 Each takes 48 base fireballs. One twin presses Scoriath while the other works round to the far side
 of him; after every blow they change places, and their blows never land within `strikeGap` of each other.
 
-- **Sweep:** short wind-up, and he throws himself forward with it. Hard to dodge: a dash, or distance.
-- **Chop:** long wind-up, the hardest hit in the arena. Its line locks for the last 30 % of the wind-up.
-- **Kick:** no wind-up at all for whoever stands at his belt. Little damage, but it throws him
-  metres away, and he can do nothing while he slides. The barrier stops it.
+- **Sweep:** short wind-up, then he shoots forward and the axe is across in 0.12 s. It starts from up to `sweepRange` away.
+  Dodge on the wind-up: once the blow starts it is too late.
+- **Chop:** long wind-up, the hardest hit in the arena. Its line locks for the last 30 % of the wind-up; then it lands in 0.10 s.
+- **Kick:** no wind-up and no way out for whoever comes within `kickRange`, on any side. Little damage, but it throws him
+  `kickShove` metres onto his back; he is on his feet again after 1.7 s. The barrier takes the damage, not the throw. While he is down,
+  and for 0.35 s after, nothing hurts him. In his own wind-up or recovery the Warden does not kick: that is the time to be close.
 - **Lantern:** empty at the start. Raised, it draws in shots from the front, one flame for each (two for
   Pyroclasm's). With two or more in it he raises it again and they come back from all round him.
   Q or a stagger makes him drop it; from behind or the side it catches nothing.
@@ -275,7 +277,7 @@ Swings follow the [authored clips](docs/CHARACTERS.md#unbound-warden-chr_warden-
 | Max HP per twin | `enemies.warden.maxHp` | 1632 | | |
 | Body radius (m) | `enemies.warden.bodyRadius` | 1.25 | | |
 | Body half-height (m) | `enemies.warden.halfHeight` | 2 | | Hit volume and model scale |
-| Chase speed (m/s) | `enemies.warden.chaseSpeed` | 4.8 | | |
+| Chase speed (m/s) | `enemies.warden.chaseSpeed` | 6.4 | | |
 | Turn rate (degrees/s) | `enemies.warden.turnRate` | 160 | | |
 | Knockback share | `enemies.warden.knockback` | 0.15 | | |
 | XP per twin | `enemies.warden.xp` | 190 | | |
@@ -288,18 +290,16 @@ Swings follow the [authored clips](docs/CHARACTERS.md#unbound-warden-chr_warden-
 | Chop damage | `enemies.warden.attackDamage` | 190 | | Rule 3: 30.6 % of his HP, 4 to kill him |
 | Chop reach (m) | `enemies.warden.slamReach` | 4.4 | | He steps 1 m into it |
 | Chop half-width (m) | `enemies.warden.slamRadius` | 1 | | |
-| Sweep range (m) | `enemies.warden.sweepRange` | 5.6 | | He starts it from here |
+| Sweep range (m) | `enemies.warden.sweepRange` | 7.6 | | He starts it from here |
 | Sweep wind-up (s) | `enemies.warden.sweepWindup` | 0.55 | | |
 | Sweep or backhand damage | `enemies.warden.sweepDamage` | 105 | | 16.9 % of his HP |
-| Sweep radius (m) | `enemies.warden.sweepReach` | 4.8 | | |
-| Sweep lunge, at most (m) | `enemies.warden.sweepLunge` | 4 | | He ends it about an axe's length from him |
-| Kick range (m) | `enemies.warden.kickRange` | 2.4 | | |
-| Kick reach (m) | `enemies.warden.kickReach` | 3 | | |
+| Sweep radius (m) | `enemies.warden.sweepReach` | 5.3 | | |
+| Sweep lunge, at most (m) | `enemies.warden.sweepLunge` | 6.5 | | He ends it about an axe's length from him |
+| Kick range (m) | `enemies.warden.kickRange` | 2.9 | | |
 | Kick damage | `enemies.warden.kickDamage` | 30 | | |
-| Kick throw (m) | `enemies.warden.kickShove` | 6.5 | | |
-| Kick stun (s) | `enemies.warden.kickStun` | 0.65 | | |
+| Kick throw (m) | `enemies.warden.kickShove` | 7.5 | | |
 | Between kicks (s) | `enemies.warden.kickInterval` | 4 | | The other twin waits 40 % of it too |
-| Lantern from (m) | `enemies.warden.guardRange` | 8 | | Farther off than this he raises it to drink... |
+| Lantern from (m) | `enemies.warden.guardRange` | 9 | | Farther off than this he raises it to drink... |
 | Lantern up to (m) | `enemies.warden.guardFar` | 14 | | ...but from beyond this he runs at him first |
 | Lantern closer in (chance/s) | `enemies.warden.guardChance` | 0.08 | | |
 | Walk behind it (m/s) | `enemies.warden.guardSpeed` | 1.4 | | His `guard_walk` clip is made for this speed |
@@ -312,7 +312,7 @@ Swings follow the [authored clips](docs/CHARACTERS.md#unbound-warden-chr_warden-
 | Flame speed (m/s) | `enemies.warden.flameSpeed` | 15.5 | | |
 | Flame turn rate (degrees/s) | `enemies.warden.flameTurn` | 155 | | |
 | Flame hunts him for (s) | `enemies.warden.flameHunt` | 0.75 | | Then it flies on straight: dash once they turn on him |
-| Survivor: chase multiplier | `enemies.warden.enrageSpeed` | 1.4 | | |
+| Survivor: chase multiplier | `enemies.warden.enrageSpeed` | 1.2 | | |
 | Survivor: wind-up share | `enemies.warden.enrageWindup` | 0.78 | | |
 | Survivor: recovery and rest share | `enemies.warden.enrageRest` | 0.55 | | |
 | Survivor: healed up to (share of HP) | `enemies.warden.enrageHeal` | 0.5 | | |

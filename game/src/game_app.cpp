@@ -1066,7 +1066,9 @@ void GameApp::killPlayer() {
     closeSkillTree();
     run_.hp = 0.0f;
     player_.windups.clear();
-    player_.braceTimer = player_.shoveTimer = 0.0f;
+    player_.braceTimer = 0.0f;
+    player_.knock = {};
+    player_.caughtBy = -1;
     moveOverride_.reset(); // struck dead while he slides
     player_.ultTimer = player_.ultWindup = player_.ultHold = 0.0f; // the fury goes out with him
     player_.barrierTimer = player_.barrierHp = 0.0f;
@@ -1311,7 +1313,7 @@ void GameApp::onFixedUpdate(float dt) {
     gameplayActive_ = true;
     updateDash(dt);
     driveFinisher();
-    updateShove(dt);
+    updateKnockdown(dt);
     updatePlayerMoveSpeed();
 
     if (hitstopTimer_ > 0.0f) {

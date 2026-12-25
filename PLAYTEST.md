@@ -166,7 +166,7 @@ None open. Answered 2026-12-14:
 - Not yet checked by hand. Check the sealed den, Imp spit, Hellhound movement and the Brute’s slam.
 - Check the [Unbound Wardens](LORE.md#bosses) leaving the den. Dodge the chop and the lunging sweep,
   stand close enough to be kicked, shoot into the raised lantern and dodge what comes back, then kill either twin and face the survivor.
-  Is the kick fair, can the flames be dodged, do the two feel like a pair, and is the survivor too much? Not yet checked by hand. Check the gate stays shut until both die,
+  Can you get out of the way of the fast blows by reading the wind-up, is the unavoidable kick fair, can the flames be dodged, do the two feel like a pair, and is the survivor too much? Not yet checked by hand. Check the gate stays shut until both die,
   walk through it and try a fresh run.
 - Arena I’s roster is locked. The Imp, Hellhound and Scavenger Brute are the regular enemies.
   The twins are the only boss. Imps belong in every arena, Hellhounds in I–VII and Brutes only in I.

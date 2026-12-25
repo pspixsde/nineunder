@@ -18,7 +18,7 @@
 namespace nine {
 
 /// One-off moves the player model acts out on top of locomotion.
-enum class PlayerAction : std::uint8_t { Cast, LavaWave, Dash, Barrier, Ult, Reload, Hit, Shoved, Death, Wake, Finisher };
+enum class PlayerAction : std::uint8_t { Cast, LavaWave, Dash, Barrier, Ult, Reload, Hit, Knockdown, Death, Wake, Finisher };
 
 /// The beats of the death clip in seconds (clips.py: death): his steps back, his knees on the ground,
 /// his chest on it. He comes to lie kDeathBack metres behind where he stood.
@@ -26,6 +26,7 @@ inline constexpr std::array<float, 2> kDeathSteps{0.32f, 0.64f};
 inline constexpr float kDeathKnees = 1.02f;
 inline constexpr float kDeathDown = 2.52f;
 inline constexpr float kDeathBack = 0.55f;
+inline constexpr float kKnockBack = 0.25f; ///< The same for one thrown on his back (knockdown.hpp).
 
 struct PlayerAnimInput {
     nu::Vec3 position{0.0f}; ///< Character capsule centre (velocity comes from its change).
@@ -34,7 +35,7 @@ struct PlayerAnimInput {
     nu::Vec3 dashDir{0.0f};
     bool holdAction = false;               ///< Hitstop: his arms hang in the blow while his legs carry him on.
     bool walking = false;                  ///< He walks instead of running (the vale's cutscene).
-    float groundRise = 0.0f;               ///< Dying: how much higher the ground is where he comes to lie,
+    float groundRise = 0.0f;               ///< Dying or knocked down: how much higher the ground is where he comes to lie,
     nu::Vec3 groundUp{0.0f, 1.0f, 0.0f};   ///< and its slope.
     bool airborne = false;                 ///< Nothing under him, and it is not just a step.
     float wade = 0.0f;                     ///< 0..1: how much of his gait is fighting ink.

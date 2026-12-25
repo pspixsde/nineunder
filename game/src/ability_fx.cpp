@@ -329,6 +329,37 @@ void AbilityFx::extendWake(int id, const nu::Vec3& at) {
     }
 }
 
+int AbilityFx::beginStreak(const nu::Vec3& at, float width, float seconds) {
+    Wake wake;
+    wake.id = nextWake_++;
+    wake.width = width;
+    wake.lifetime = seconds;
+    wake.streak = true;
+    wake.points.push_back({at, nu::Vec3{0.0f}, 0.0f, 0.0f});
+    wakes_.push_back(wake);
+    return wake.id;
+}
+
+void AbilityFx::extendStreak(int id, const nu::Vec3& at, float age) {
+    const auto wake = std::find_if(wakes_.begin(), wakes_.end(), [id](const Wake& w) { return w.id == id; });
+    if (wake == wakes_.end() || wake->points.empty()) {
+        return;
+    }
+    const Wake::Point last = wake->points.back();
+    const nu::Vec3 step = at - last.position;
+    const float length = glm::length(step);
+    if (length < 0.15f) { // the blade has all but stopped: a stub would stand across the arc
+        return;
+    }
+    wake->points.push_back({at, nu::Vec3{0.0f}, age, last.along + length});
+    Spark s; // flung off the edge
+    s.position = glm::mix(last.position, at, unit());
+    s.velocity = step / length * (6.0f + 12.0f * unit()) + anywhere() * 1.6f;
+    s.lifetime = 0.18f + 0.35f * unit() * unit();
+    s.size = 0.006f + 0.008f * unit();
+    addSpark(s);
+}
+
 void AbilityFx::shedFire(const nu::Vec3& at, const nu::Vec3& velocity, float dt) {
     const nu::Vec3 direction = glm::normalize(velocity);
     constexpr int kPuffs = 3;
@@ -858,17 +889,31 @@ void AbilityFx::appendDraws(const SpriteView& view, float back, std::vector<nu::
             if (length < 1.0e-3f) {
                 continue;
             }
+            float over = 0.0f;
+            float side = 1.0f;
+            if (w.streak) {
+                const nu::Vec3 dir = (b - a) / length;
+                const nu::Vec3 mid = (a + b) * 0.5f;
+                side = glm::smoothstep(0.20f, 0.70f, glm::length(glm::cross(dir, glm::normalize(view.eye() - mid))));
+                if (i > 0) {
+                    over = std::min(0.5f * length, 0.5f * w.width * glm::length(glm::cross(dir, glm::normalize(old.position - w.points[i - 1].position))));
+                }
+            }
             const auto ageOf = [&](const Wake::Point& p) { return std::clamp((p.age - back) / w.lifetime, 0.0f, 1.0f); };
-            const auto widthOf = [&](const Wake::Point& p) { return 0.55f + 0.95f * std::sqrt(ageOf(p)); };
+            const auto widthOf = [&](const Wake::Point& p) {
+                // A streak runs out to a point at either end.
+                const float end = w.streak ? std::min(p.along / 1.4f, (w.points.back().along - p.along) / 0.7f) : 1.0f;
+                return (0.55f + 0.95f * std::sqrt(ageOf(p))) * std::clamp(end, 0.03f, 1.0f);
+            };
             const float wide = std::max(widthOf(old), widthOf(young));
-            nu::DrawItem d = view.along((a + b) * 0.5f, b - a, w.width * wide, length);
+            nu::DrawItem d = view.along((a + b) * 0.5f, b - a, w.width * wide, length + 2.0f * over);
             // Thinner where he aims, but it never vanishes: this is what shows where the shot went.
             const float clear = glm::mix(0.40f, 1.0f, view.aimClearance(a, b));
-            d.material.baseColor = {0.0f, 0.0f, 0.0f, 0.9f * clear};
+            d.material.baseColor = {0.0f, 0.0f, 0.0f, 0.9f * clear * side};
             d.material.emissive = {1.0f, 1.0f, 1.0f, 3.1f * static_cast<float>(w.id % 41)};
             d.material.metallic = ageOf(young);
             d.material.roughness = ageOf(old);
-            d.material.rim = {young.along, old.along, widthOf(young) / wide, widthOf(old) / wide};
+            d.material.rim = {young.along + over, old.along - over, widthOf(young) / wide, widthOf(old) / wide};
             d.material.mapFlags = nu::kMapFireTrail;
             d.blend = nu::BlendMode::Alpha;
             out.push_back(d);

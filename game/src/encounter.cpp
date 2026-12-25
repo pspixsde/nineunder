@@ -34,10 +34,10 @@ int WaveQueue::nextGroup(int alive, const EncounterTuning& tuning) const {
 
 AxeTiming axeTiming(AxeBlow blow) {
     switch (blow) {
-    case AxeBlow::Sweep: return {0.517f, 0.20f, 0.32f, 1.05f, 2.0f, 0.04f, 0.38f};
-    case AxeBlow::Backhand: return {0.783f, 0.40f, 0.52f, 1.217f, 1.3f, 0.24f, 0.56f};
-    case AxeBlow::Kick: return {0.367f, 0.18f, 0.25f, 0.50f, 0.0f, 0.0f, 0.1f};
-    default: return {0.55f, 0.30f, 0.30f, 1.60f, 0.75f, 0.04f, 0.30f};
+    case AxeBlow::Sweep: return {0.45f, 0.083f, 0.167f, 1.05f, 3.2f, 0.0f, 0.12f};
+    case AxeBlow::Backhand: return {0.683f, 0.333f, 0.417f, 1.217f, 1.7f, 0.25f, 0.37f};
+    case AxeBlow::Kick: return {0.483f, 0.20f, 0.20f, 0.75f, 0.0f, 0.0f, 0.2f};
+    default: return {0.45f, 0.10f, 0.10f, 1.60f, 0.9f, 0.0f, 0.10f};
     }
 }
 
@@ -66,8 +66,7 @@ bool axeInReach(const Enemy& enemy, const EnemyArchetype& arch, nu::Vec3 target)
     const nu::Vec3 to{target.x - enemy.position.x, 0.0f, target.z - enemy.position.z};
     const float ahead = glm::dot(to, enemy.lungeDir);
     if (enemy.warden.blow == AxeBlow::Kick) {
-        const float dist = glm::length(to);
-        return dist <= arch.kickReach && ahead >= 0.5f * dist;
+        return glm::length(to) <= arch.kickRange; // whichever side of him: he comes round with it
     }
     if (ahead < 0.0f) {
         return false;

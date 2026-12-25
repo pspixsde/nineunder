@@ -175,11 +175,11 @@ nu::PointLight GameApp::deathLight() {
     return {over, 6.0f, {0.50f, 0.62f, 0.80f}, 5.0f * smooth(death_.time, 2.7f, 4.2f)};
 }
 
-void GameApp::layOnGround(PlayerAnimInput& in) const {
+void GameApp::layOnGround(PlayerAnimInput& in, float back) const {
     // The slope where he comes to lie. A drop or a wall beside him is no slope.
     const nu::Vec3 ahead{playerAnim_.modelTransform()[2]};
     const nu::Vec3 left{playerAnim_.modelTransform()[0]};
-    const nu::Vec3 middle = in.position - ahead * kDeathBack;
+    const nu::Vec3 middle = in.position - ahead * back;
     const float here = terrain_.surfaceHeight(in.position);
     const auto rise = [&](const nu::Vec3& to, float from) {
         const float d = terrain_.surfaceHeight(to) - from;

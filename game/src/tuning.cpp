@@ -183,10 +183,8 @@ std::vector<TuningField> tuningFields(Tuning& t) {
             add(k + "sweepReach", e.sweepReach);
             add(k + "sweepLunge", e.sweepLunge);
             add(k + "kickRange", e.kickRange);
-            add(k + "kickReach", e.kickReach);
             add(k + "kickDamage", e.kickDamage);
             add(k + "kickShove", e.kickShove);
-            add(k + "kickStun", e.kickStun);
             add(k + "kickInterval", e.kickInterval);
             add(k + "ringRadius", e.ringRadius);
             add(k + "strikeGap", e.strikeGap);

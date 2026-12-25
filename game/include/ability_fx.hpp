@@ -31,7 +31,7 @@ public:
     void extendWake(int id, const nu::Vec3& at);
     /// A blade too fast to see: the air it cut hangs there for `seconds`, bright where its edge went. `heel` and `toe`:
     /// the ends of the edge. `age`: how long ago it was there. `floor`: the ground it drags dust off. (steel_fx.cpp)
-    int beginSlash(const nu::Vec3& heel, const nu::Vec3& toe, float seconds);
+    int beginSlash(const nu::Vec3& heel, const nu::Vec3& toe, float seconds, float strength = 1.0f);
     void extendSlash(int id, const nu::Vec3& heel, const nu::Vec3& toe, float age, float floor);
     /// Iron strikes stone at `at`: chips, dust rolling out and a few pale sparks along `out`; from `power` 1 up the
     /// paving breaks and its slabs stand up along `along`. (steel_fx.cpp)
@@ -155,6 +155,7 @@ private:
         int id = 0;
         float lifetime = 0.2f;
         float seed = 0.0f;
+        float strength = 1.0f; ///< 0..1: how much of it is seen.
         std::vector<Edge> edges; ///< Oldest first.
     };
     struct Track {

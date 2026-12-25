@@ -44,13 +44,14 @@ void AbilityFx::createRibbon(nu::MeshFactory& factory) {
     ribbon_ = factory.createSkinned(v, skin, indices);
 }
 
-int AbilityFx::beginSlash(const nu::Vec3& heel, const nu::Vec3& toe, float seconds) {
+int AbilityFx::beginSlash(const nu::Vec3& heel, const nu::Vec3& toe, float seconds, float strength) {
     if (slashes_.size() >= kMaxSlashes) {
         slashes_.erase(slashes_.begin());
     }
     Slash slash;
     slash.id = nextWake_++;
     slash.lifetime = seconds;
+    slash.strength = strength;
     slash.seed = 40.0f * unit();
     slash.edges.push_back({heel, toe, 0.0f});
     slashes_.push_back(slash);
@@ -125,7 +126,7 @@ void AbilityFx::appendSlashes(const SpriteView& view, float back, std::vector<nu
         d.mesh = &ribbon_;
         d.skinPalette = rows;
         d.transform = nu::Mat4{1.0f};
-        d.material.baseColor = {0.90f, 0.96f, 1.0f, 0.85f};
+        d.material.baseColor = {0.90f, 0.96f, 1.0f, 0.85f * slash.strength};
         d.material.metallic = oldest / slash.lifetime;
         d.material.roughness = newest / slash.lifetime;
         d.material.rim = {slash.seed, length, 1.35f, 0.0f};

@@ -472,8 +472,15 @@ private:
     void loadBonds();
     /// The ring of the snare a Warden whirls (world), as updated or as `drawn`.
     [[nodiscard]] std::optional<nu::Vec3> snareRing(size_t index, bool drawn) const;
+    /// The air its balls cut from `before` to `now` into the throw.
+    void trailWhirl(Enemy& enemy, float before, float now);
     /// Every link on Scoriath.
-    [[nodiscard]] std::vector<nu::Mat4> boundLinks(bool drawn) const;
+    struct BoundChain {
+        std::vector<nu::Mat4> links;
+        std::vector<nu::Mat4> balls;
+        std::optional<nu::Mat4> ring;
+    };
+    [[nodiscard]] BoundChain boundChain(bool drawn) const;
     void drawSnares(nu::RenderScene& scene);
     /// The end of a MeleeSlam: one blow along its lungeDir.
     void slamDown(Enemy& enemy);

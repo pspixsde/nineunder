@@ -213,6 +213,54 @@ def knockdown():
     return ground(ch, n)
 
 
-CLIPS = {"knockdown": knockdown, "wade": wade, "fall": fall, "land": land, "finisher_hound": finisher_hound}
+# ---- the Wardens' chain snare -------------------------------------------------------------------------
+# Beats of game/include/snare.hpp, in seconds from the moment it reaches him.
+BOUND_WRAPPED, BOUND_STRAINS, BOUND_BURST, BOUND_FREE, BOUND_DUR = .20, (.52, .92), 1.34, 1.62, 1.86
+
+
+def snared():
+    """It folds him up and slams his arms to his body. Twice he throws himself against it, the second time with all he
+    has; then he goes down into his knees, and up out of the chains with both arms at once."""
+    def feet(l, r):
+        return {f"{c}_{s}": v for s, f in (("l", l), ("r", r)) for c, v in zip(("fz", "fh", "fp", "fx"), f)}
+    fists = {**left(hx=-.42, hh=.27, hz=.20, ex=-.35, ey=-.25, ez=-.25, cu=2, cf=6, wf=16, wd=4, fc=30, fs=-4),
+             **right(hx=-.38, hh=.12, hz=.22, ex=-.35, ey=-.25, ez=-.25, cu=2, cf=6, wf=16, wd=4, fc=30, fs=-4)}
+    ground_l, ground_r = (.04, 0, 0, -.02), (-.30, 0, 0, .06)
+    stand = {**fists, **dict(py=.05, pz=-.04, ppitch=-9, sp=-14, sy=0, sr=0, hp=4, hy=0, hr=0, pyaw=0, proll=0, px=0), **feet(ground_l, ground_r)}
+    d1, d2 = BOUND_STRAINS
+    ch, n = poses(BOUND_DUR, [
+        # it takes him in the chest: he folds over it, his arms are still where they were
+        (.045, {**dict(py=-.06, pz=-.10, ppitch=8, sp=16, hp=22, sy=5), **both(hx=.10, hh=.16, hz=.22, ey=.2, fc=-6, fs=14), **feet((.0, 0, 0, 0), (.0, .03, 8, .02))}),
+        (.11, {**fists, **dict(py=-.08, pz=-.18, ppitch=2, sp=6, hp=16, sy=-7, sr=5, hr=7, pyaw=-6), **feet((.0, 0, 0, 0), (-.20, .09, 14, .05))}),
+        (BOUND_WRAPPED, {**stand, **dict(py=-.03, pz=-.16, ppitch=-14, sp=-24, hp=-14, sy=-3, sr=-5, hr=-7, proll=3, pyaw=-4), **feet((.0, 0, -5, 0), ground_r)}),
+        (.32, {**stand, **dict(py=-.07, pz=-.06, ppitch=0, sp=-2, hp=20, hr=4, sr=2), **feet(ground_l, ground_r)}),
+        (.42, {**stand, **dict(py=-.13, pz=-.02, ppitch=5, sp=8, hp=24, sy=-9, hy=-6)}),
+        # the first time, with his shoulders
+        (d1, {**stand, **dict(py=.07, pz=-.05, ppitch=-15, sp=-27, hp=-20, sy=13, sr=7, hy=8, hr=8, pyaw=5, proll=-3), **left(hx=-.36, hh=.29, hz=.23, cu=16, cf=-8), **right(hx=-.32, hh=.14, hz=.25, cu=18, cf=-8)}),
+        (.62, {**stand, **dict(py=.05, ppitch=-13, sp=-23, hp=-16, sy=10, sr=5, hr=5), **both(cu=12, cf=-4)}),
+        (.72, {**stand, **dict(py=-.10, pz=.02, ppitch=3, sp=6, hp=24, sy=2, sr=-3, hr=-4)}),
+        # the second time with everything: bent back like a bow, half off his feet
+        (.82, {**stand, **dict(py=-.20, pz=.04, ppitch=9, sp=14, hp=28, sy=12, sr=-3, hy=6)}),
+        (d2, {**stand, **dict(py=.11, pz=-.07, ppitch=-19, sp=-35, hp=-32, sy=-17, sr=-9, hy=-8, hr=-11, pyaw=-7, proll=4), **left(hx=-.33, hh=.31, hz=.24, cu=20, cf=-12), **right(hx=-.29, hh=.16, hz=.26, cu=20, cf=-12), **feet((.04, .01, 12, -.02), (-.30, .02, 18, .06))}),
+        (1.04, {**stand, **dict(py=.07, ppitch=-15, sp=-29, hp=-26, sy=-12, sr=-6, hr=-7), **both(cu=15, cf=-7), **feet(ground_l, ground_r)}),
+        # down, gathering it
+        (1.18, {**stand, **dict(py=-.24, pz=.03, ppitch=14, sp=20, hp=26, sy=0, sr=0), **both(cu=-4, cf=14)}),
+        (1.27, {**stand, **dict(py=-.29, pz=.03, ppitch=17, sp=25, hp=24), **both(cu=-6, cf=18), **left(hx=-.44), **right(hx=-.40)}),
+        # and out
+        (BOUND_BURST + .02, {**dict(py=.09, pz=-.02, ppitch=-15, sp=-32, hp=-24, sy=0, sr=0, hr=0, hy=0), **both(hx=.42, hh=.46, hz=.02, ex=-.8, ey=-.7, ez=-.2, cu=14, cf=-20, wf=-22, wd=-8, fc=-16, fs=22), **feet((.04, .01, 10, 0), (-.30, .02, 14, .06))}),
+        (BOUND_BURST + .09, {**dict(py=.06, ppitch=-17, sp=-37, hp=-30), **both(hx=.50, hh=.38, hz=-.20, ex=-.8, ey=-.7, ez=-.2, cu=12, cf=-26, wf=-26, wd=-8, fc=-20, fs=26), **feet((.04, 0, 0, 0), (-.30, 0, 0, .06))}),
+        (BOUND_BURST + .20, {**dict(py=.0, pz=0, ppitch=-9, sp=-20, hp=-14), **both(hx=.40, hh=.18, hz=-.14, ex=-.6, ey=-.5, ez=-.1, cu=6, cf=-14, wf=-12, wd=0, fc=-10, fs=16), **feet((.04, 0, 0, 0), (-.28, .0, 6, .05))}),
+        (BOUND_FREE + .02, {**dict(py=-.05, pz=.03, ppitch=3, sp=4, hp=4), **both(hx=.12, hh=.02, hz=.04, ex=0, ey=0, ez=0, cu=0, cf=0, wf=0, fc=0, fs=4), **feet((.02, 0, 0, 0), (-.10, .08, 12, .03))}),
+        (BOUND_FREE + .12, feet((0, 0, 0, 0), (0, 0, 0, 0))),
+    ], lag=.18)
+    # held, every muscle of him shakes; most right before they give
+    t = np.arange(n) / clips.FPS
+    grip = np.interp(t, [.44, d1, d1 + .14, .80, d2, d2 + .16, 1.10, 1.28, BOUND_BURST, BOUND_BURST + .02], [0, 1, .2, .2, 1.3, .4, .5, 1.7, 1.7, 0])
+    buzz = lambda f, p: grip * np.sin(2 * np.pi * f * t + p)  # noqa: E731
+    clips.add(ch, sy=.9 * buzz(13, 0), sr=.8 * buzz(11, 1), hr=1.6 * buzz(12, 2), hp=1.3 * buzz(14, .5), cu_l=1.4 * buzz(13, 1), cu_r=1.4 * buzz(12, 2.4), hx_l=.005 * buzz(14, 0), hx_r=.005 * buzz(13, 2))
+    return ground(ch, n)
+
+
+CLIPS = {"snared": snared, "knockdown": knockdown, "wade": wade, "fall": fall, "land": land, "finisher_hound": finisher_hound}
 LOOPS = {"wade"}
 assert not set(CLIPS) & set(clips.CLIPS)

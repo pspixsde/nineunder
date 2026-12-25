@@ -65,6 +65,7 @@ void GameApp::startSnare(Enemy& enemy) {
     const EnemyArchetype& arch = archetype(enemy);
     dropLantern(enemy.warden);
     enemy.warden.snareTime = 0.0f;
+    enemy.warden.slash = 0;
     enemy.warden.snareCooldown = arch.snareInterval;
     enemy.pace = 0.0f;
     if (Enemy* brother = brotherOf(enemy)) {
@@ -99,6 +100,7 @@ void GameApp::updateSnareThrow(Enemy& enemy, float dt) {
     if (turns > 0.0f && std::floor(snareTurns(now) + 0.5f) > std::floor(snareTurns(before) + 0.5f)) {
         sounds_.playAt(Sfx::SnareWhirl, enemy.position + kUp * 4.0f, 0.7f + 0.3f * (now - kSnareDraw) / (kSnareLoose - kSnareDraw));
     }
+    trailWhirl(enemy, before, now);
     if (crossed(kSnareLoose)) {
         looseSnare(enemy);
     }
@@ -245,7 +247,12 @@ void GameApp::burstBonds() {
     const nu::Vec3 middle = character().position() + kUp * 0.25f;
     burstSparks(middle);
     std::uniform_real_distribution<float> unit(-1.0f, 1.0f);
-    for (const nu::Mat4& link : boundLinks(false)) {
+    const BoundChain chain = boundChain(false);
+    for (const nu::Mat4& ball : chain.balls) {
+        const nu::Vec3 out = glm::normalize(nu::Vec3{ball[3].x - middle.x, 0.0f, ball[3].z - middle.z} + nu::Vec3{1.0e-4f, 0.0f, 0.0f});
+        flingLink(ball, true, out * (3.6f + unit(rng_)) + kUp * (2.6f + unit(rng_)), 0.4f);
+    }
+    for (const nu::Mat4& link : chain.links) {
         const nu::Vec3 at{link[3]};
         const nu::Vec3 out = glm::normalize(nu::Vec3{at.x - middle.x, 0.0f, at.z - middle.z} + nu::Vec3{1.0e-4f, 0.0f, 0.0f});
         flingLink(link, false, out * (4.2f + 1.8f * unit(rng_)) + kUp * (2.2f + 1.8f * unit(rng_)) + nu::Vec3{unit(rng_), 0.0f, unit(rng_)} * 1.2f, 1.0f);

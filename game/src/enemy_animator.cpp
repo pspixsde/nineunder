@@ -32,7 +32,7 @@ float blendSeconds(std::string_view from, std::string_view to) {
     if (to == "roar") {
         return 0.28f;
     }
-    if (to == "guard_raise" || to == "chop_windup" || to == "sweep_windup") {
+    if (to == "guard_raise" || to == "chop_windup" || to == "sweep_windup" || to == "snare") {
         return 0.18f; // the axe comes round from behind him
     }
     if (to == "chop" || to == "sweep" || to == "backhand" || to.ends_with("_recover")) {
@@ -184,7 +184,7 @@ void EnemyAnimator::load(nu::Renderer& renderer, const EnemyArchetypes& types) {
             continue;
         }
         const auto& skeleton = c.model->skeleton();
-        if (arch.dropHeight > 0.0f) {
+        if (arch.dropHeight > 0.0f || arch.attack == EnemyAttack::WardenAxe) {
             c.moves = loadClipFile(path, "moves", skeleton);
         }
         c.markerScale = enemyModelScale(arch);
@@ -399,7 +399,37 @@ void EnemyAnimator::update(float dt, std::span<const Enemy> enemies, const Tunin
             nu::blendPoses(state.pose, state.carry, glm::smoothstep(0.0f, 1.0f, state.carryLeft / state.carryTime), state.pose);
         }
         nu::computeSkinPalette(skeleton, state.pose, state.globals, state.palette);
+        if (e.type == EnemyType::Warden) {
+            leaveAxe(state, e, skeleton, dt);
+        }
     }
+}
+
+void EnemyAnimator::leaveAxe(EnemyPoseState& state, const Enemy& e, const nu::Skeleton& skeleton, float dt) const {
+    constexpr float kHome = 0.22f; // seconds; if he is struck off it, it is back in his hand after so long
+    const auto axe = static_cast<size_t>(wardenAxe_);
+    if (wardenAxe_ < 0 || axe >= state.globals.size()) {
+        return;
+    }
+    const nu::Mat4 held = state.root * state.globals[axe];
+    if (e.alive && e.warden.snareTime >= kSnarePlant && e.warden.snareTime < kSnareTake) {
+        if (state.axeAway < 1.0f) {
+            state.axeAway = 1.0f;
+            state.axeStands = held;
+        }
+    } else {
+        state.axeAway = std::max(0.0f, state.axeAway - dt / kHome);
+    }
+    if (state.axeAway <= 0.0f) {
+        return;
+    }
+    const float k = glm::smoothstep(0.0f, 1.0f, state.axeAway);
+    const float scale = glm::length(nu::Vec3{held[0]});
+    const auto turn = [scale](const nu::Mat4& m) { return glm::normalize(glm::quat_cast(nu::Mat3{m} / scale)); };
+    const nu::Mat4 at = glm::translate(nu::Mat4{1.0f}, glm::mix(nu::Vec3{held[3]}, nu::Vec3{state.axeStands[3]}, k)) *
+                        glm::mat4_cast(glm::slerp(turn(held), turn(state.axeStands), k)) * glm::scale(nu::Mat4{1.0f}, nu::Vec3{scale});
+    state.globals[axe] = glm::inverse(state.root) * at;
+    state.palette[axe] = state.globals[axe] * skeleton.joints[axe].inverseBind;
 }
 
 void EnemyAnimator::pinVictim(size_t index, const nu::Vec3& grip, const nu::Vec3& weight) {

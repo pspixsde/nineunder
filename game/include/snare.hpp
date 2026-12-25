@@ -22,7 +22,7 @@ inline constexpr float kSnareDraw = 0.52f;  ///< ...the chain comes off his hip.
 inline constexpr float kSnareWhirl = 0.78f; ///< ...runs round over his head...
 inline constexpr float kSnareLoose = 1.52f; ///< ...and flies.
 inline constexpr float kSnareTake = 2.06f;  ///< He has the axe in his fist again.
-inline constexpr float kSnareSeconds = 2.45f;
+inline constexpr float kSnareSeconds = 2.65f;
 
 inline constexpr float kSnareGravity = 9.0f;
 inline constexpr float kSnareTurn = 0.44f;   ///< Radians it may leave him to either side of where he faces.

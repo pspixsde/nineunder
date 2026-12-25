@@ -41,6 +41,8 @@ struct EnemyPoseState {
     nu::Pose carry;          ///< The pose that the last cut left behind...
     float carryLeft = 0.0f;  ///< ...how long it still shows through, seconds...
     float carryTime = 1.0f;  ///< ...of how many.
+    float axeAway = 0.0f;    ///< Warden, throwing: 1 while his axe is stuck in the stone, then down to 0 as it comes back to his hand...
+    nu::Mat4 axeStands{1.0f}; ///< ...from there (world).
 };
 
 class EnemyAnimator {
@@ -79,6 +81,8 @@ public:
                       float yaw, bool selected, bool mirrored = false) const;
 
 private:
+    /// While he throws the snare his axe stays where he drove it in, whatever his hand does.
+    void leaveAxe(EnemyPoseState& state, const Enemy& e, const nu::Skeleton& skeleton, float dt) const;
     struct Creature {
         std::optional<nu::ModelAsset> model;
         std::vector<nu::AnimationClip> moves; ///< From its `_moves` file (clip_file.hpp).

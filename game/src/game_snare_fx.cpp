@@ -24,6 +24,7 @@ constexpr float kArm = kSnareLink * static_cast<float>(kSnareArmLinks); ///< Met
 constexpr float kOpen = 0.16f;      ///< Seconds after the throw until the three chains stand wide.
 constexpr float kFlightSpin = 23.0f; ///< Radians a second.
 constexpr int kLooseEnd = 6;        ///< Links still flying round him while the rest already lies tight.
+constexpr int kHangingLinks = 2;    ///< What is left over once it does, down to the ball.
 
 [[nodiscard]] nu::Vec3 heading(float yaw) {
     return {std::sin(yaw), 0.0f, std::cos(yaw)};
@@ -194,48 +195,100 @@ std::optional<nu::Vec3> GameApp::snareRing(size_t index, bool drawn) const {
     return whirlAt(*hand, enemy.yaw, enemy.warden.mirrored, std::min(enemy.warden.snareTime, kSnareLoose)).ring();
 }
 
-std::vector<nu::Mat4> GameApp::boundLinks(bool drawn) const {
-    std::vector<nu::Mat4> links;
+void GameApp::trailWhirl(Enemy& enemy, float before, float now) {
+    constexpr int kFine = 4;       // the balls go a metre in a tick
+    constexpr float kFrom = 1.02f; // before that they are not fast enough
+    const auto hand = enemyAnim_.throwingHand(static_cast<size_t>(&enemy - enemies_.data()), false);
+    if (!hand || now <= kFrom || before >= kSnareLoose) {
+        return;
+    }
+    for (int i = 1; i <= kFine; ++i) {
+        const float k = static_cast<float>(i) / kFine;
+        const Whirl w = whirlAt(*hand, enemy.yaw, enemy.warden.mirrored, std::min(glm::mix(before, now, k), kSnareLoose));
+        const nu::Vec3 heel = w.point(1.45f * kArm, 0.0f);
+        const nu::Vec3 toe = w.point(2.0f * kArm + 2.0f * kSnareBall, 0.0f);
+        if (enemy.warden.slash == 0) {
+            enemy.warden.slash = abilityFx_.beginSlash(heel, toe, 0.15f, 0.5f);
+        } else {
+            abilityFx_.extendSlash(enemy.warden.slash, heel, toe, (1.0f - k) * (now - before), enemy.position.y);
+        }
+    }
+}
+
+GameApp::BoundChain GameApp::boundChain(bool drawn) const {
+    BoundChain chain;
     const float time = player_.bonds.time - (drawn ? renderBack_ : 0.0f);
     const float on = std::clamp(time / kBoundWrapped, 0.0f, 1.0f);
+    const auto roll = [](int k) { return (k % 2 == 0 ? 0.25f : -0.25f) * kPi; };
+    nu::Vec3 middle{0.0f};
+    nu::Vec3 ahead{0.0f};
+    std::vector<PlayerAnimator::Placed> skin;
+    std::vector<float> along;
     for (const std::vector<SkinPoint>& strand : bondStrands_) {
         const int count = static_cast<int>(strand.size());
         if (count < 3) {
             continue;
         }
-        const float head = on * static_cast<float>(count - 1); // so far it lies on him
+        // Where he stretches it, all its links share the strain: they lie at even distances whatever his arms do.
+        skin.clear();
+        along.assign(1, 0.0f);
+        for (const SkinPoint& point : strand) {
+            skin.push_back(playerAnim_.onSkin(point, drawn));
+            if (skin.size() > 1) {
+                along.push_back(along.back() + glm::distance(skin.back().position, skin[skin.size() - 2].position));
+            }
+        }
+        middle += skin.front().position;
+        ahead += skin.front().normal;
+        const float pitch = along.back() / static_cast<float>(count - 1);
         const auto at = [&](float k) {
-            const int i = std::clamp(static_cast<int>(k), 0, count - 2);
-            const auto a = playerAnim_.onSkin(strand[static_cast<size_t>(i)], drawn);
-            const auto b = playerAnim_.onSkin(strand[static_cast<size_t>(i) + 1], drawn);
-            const float t = std::clamp(k - static_cast<float>(i), 0.0f, 1.0f);
-            return PlayerAnimator::Placed{glm::mix(a.position, b.position, t), glm::normalize(glm::mix(a.normal, b.normal, t))};
+            const float s = std::clamp(k * pitch, 0.0f, along.back());
+            const auto i = static_cast<size_t>(std::clamp<ptrdiff_t>(std::upper_bound(along.begin(), along.end(), s) - along.begin() - 1, 0, count - 2));
+            const float t = (s - along[i]) / std::max(along[i + 1] - along[i], 1.0e-5f);
+            return PlayerAnimator::Placed{glm::mix(skin[i].position, skin[i + 1].position, t), glm::normalize(glm::mix(skin[i].normal, skin[i + 1].normal, t))};
         };
-        const auto roll = [](int k) { return (k % 2 == 0 ? 0.25f : -0.25f) * kPi; };
+        const float head = on * static_cast<float>(count - 1); // so far it lies on him
         PlayerAnimator::Placed last = at(0.0f);
         int k = 0;
         for (; static_cast<float>(k + 1) <= head; ++k) {
             const PlayerAnimator::Placed next = at(static_cast<float>(k + 1));
-            links.push_back(linkFrame(last.position, next.position, last.normal, roll(k)));
+            chain.links.push_back(linkFrame(last.position, next.position, last.normal, roll(k)));
             last = next;
         }
-        if (on < 1.0f) { // the rest swings round after it
-            const PlayerAnimator::Placed here = at(head);
-            const nu::Vec3 along = glm::normalize(at(head + 0.4f).position - at(std::max(0.0f, head - 0.4f)).position + here.normal * 0.02f);
-            nu::Vec3 a = here.position;
-            for (int j = 0; j < std::min(kLooseEnd, count - k); ++j) {
-                const nu::Vec3 b = a + kSnareLink * glm::normalize(along + here.normal * (0.10f * static_cast<float>(j)));
-                links.push_back(linkFrame(a, b, here.normal, roll(k + j)));
-                a = b;
-            }
+        // Its end swings round after the rest, then hangs with the ball on it and jumps when he heaves.
+        const PlayerAnimator::Placed here = at(head);
+        const nu::Vec3 swung = glm::normalize(at(head + 0.4f).position - at(std::max(0.0f, head - 0.4f)).position + here.normal * 0.02f);
+        const float settle = glm::smoothstep(kBoundWrapped - 0.04f, kBoundWrapped + 0.18f, time);
+        float jump = 0.55f * std::exp(-5.0f * std::max(0.0f, time - kBoundWrapped));
+        for (const float strain : kBoundStrains) {
+            jump += time > strain ? 0.7f * std::exp(-7.0f * (time - strain)) : 0.0f;
         }
+        const nu::Vec3 level = glm::normalize(nu::Vec3{here.normal.x, 0.0f, here.normal.z} + nu::Vec3{1.0e-4f, 0.0f, 0.0f});
+        const nu::Vec3 side = glm::cross(kUp, level) * (0.3f * jump * std::sin(17.0f * time + static_cast<float>(count)));
+        const nu::Vec3 hung = glm::normalize(level * (0.42f + 0.8f * jump) - kUp + side);
+        nu::Vec3 a = here.position;
+        nu::Vec3 dir = swung;
+        const int loose = std::max(kHangingLinks, std::min(kLooseEnd, count - k));
+        for (int j = 0; j < loose; ++j) {
+            dir = glm::normalize(glm::mix(swung + here.normal * (0.10f * static_cast<float>(j)), hung, settle));
+            const nu::Vec3 b = a + kSnareLink * dir;
+            chain.links.push_back(linkFrame(a, b, here.normal, roll(k + j)));
+            a = b;
+        }
+        chain.balls.push_back(ballFrame(a + dir * kSnareBall, a, 0.0f));
     }
-    return links;
+    if (!chain.balls.empty()) {
+        const nu::Vec3 axis = glm::normalize(ahead);
+        nu::Mat4 m = linkFrame(nu::Vec3{0.0f}, glm::cross(axis, kUp + nu::Vec3{0.01f, 0.0f, 0.0f}), axis, 0.0f);
+        m[3] = nu::Vec4{middle / static_cast<float>(chain.balls.size()), 1.0f};
+        chain.ring = m;
+    }
+    return chain;
 }
 
 void GameApp::drawSnares(nu::RenderScene& scene) {
     const auto draw = [&](const nu::Mat4& at, const char* piece, float heat) {
-        const nu::Vec4 glow = nu::Vec4{1.9f, 0.34f, 0.04f, 0.0f} * (heat * heat);
+        const nu::Vec4 glow = nu::Vec4{0.095f, 0.014f, 0.001f, 0.0f} * (heat * heat); // dull red: it stays iron
         envArt_.append(piece, at, scene.draws, {glow.r, glow.g, glow.b, heat > 0.0f ? 1.0f : 0.0f});
     };
     const auto drawShape = [&](const Shape& shape) {
@@ -273,8 +326,17 @@ void GameApp::drawSnares(nu::RenderScene& scene) {
         for (const float at : kBoundStrains) {
             heat = std::max(heat, 0.75f * std::exp(-24.0f * (time - at - 0.06f) * (time - at - 0.06f)));
         }
-        for (const nu::Mat4& link : boundLinks(true)) {
-            draw(link, "snare_link", heat);
+        const BoundChain chain = boundChain(true);
+        for (const nu::Mat4& link : chain.links) {
+            // Not all alike: his cracks run under some of them.
+            const float hot = 0.62f + 0.38f * std::sin(2.4f * static_cast<float>(&link - chain.links.data()));
+            draw(link, "snare_link", heat * hot);
+        }
+        for (const nu::Mat4& ball : chain.balls) {
+            draw(ball, "snare_ball", 0.4f * heat);
+        }
+        if (chain.ring) {
+            draw(*chain.ring, "snare_ring", heat);
         }
     }
     for (const ChainBit& bit : chainBits_) {

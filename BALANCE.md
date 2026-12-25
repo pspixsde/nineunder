@@ -267,7 +267,7 @@ of him; after every blow they change places, and their blows never land within `
 - **Chain snare:** if he keeps more than `snareNear` metres away for 0.8 s, one of them drives his axe into the ground, whirls three
   chains over his head for a second and throws them where Scoriath will be. They do not follow him: stopping, turning or a dash
   after the throw gets clear, running straight on does not. Caught, he stands bound for 1.3 s and bursts them. Nothing else can
-  hurt him in that time, nor for 0.4 s after; the barrier breaks the chains. It takes the Warden 2.45 s, without his axe: a stagger
+  hurt him in that time, nor for 0.4 s after; the barrier breaks the chains. It takes the Warden 2.65 s, without his axe: a stagger
   ends it, and he does not kick meanwhile.
 - **Lantern:** empty at the start. Raised, it draws in shots from the front, one flame for each (two for
   Pyroclasm's). With two or more in it he raises it again and they come back from all round him.

@@ -4,8 +4,14 @@
 #include "player_body.hpp"
 #include "snare.hpp"
 
-#include <doctest/doctest.h>
+#include "nu/assets/gltf_loader.hpp"
 
+#include <doctest/doctest.h>
+#include <nlohmann/json.hpp>
+
+#include <algorithm>
+#include <filesystem>
+#include <fstream>
 #include <functional>
 
 namespace {
@@ -109,5 +115,108 @@ TEST_CASE("The beats of the snare follow each other, and an end to the throw end
     CHECK(enemyClipPhase(enemy, warden(), 0.0f, false, 1.0f).name == "snare");
     enrageSurvivor(enemy);
     CHECK(enemy.warden.snareTime < 0.0f);
+}
+
+const std::filesystem::path kModels = std::filesystem::path(NU_TEST_SOURCE_DIR) / "assets/models/character";
+
+/// Every joint `seconds` into a clip of a file, in the model's own space.
+struct Played {
+    explicit Played(const char* file, std::string_view name) : data(nu::loadGltf(kModels / file)) {
+        REQUIRE(data);
+        const auto it = std::find_if(data->animations.begin(), data->animations.end(), [&](const auto& c) { return c.name == name; });
+        REQUIRE(it != data->animations.end());
+        clip = &*it;
+    }
+    void at(float seconds) {
+        nu::Pose pose;
+        nu::sampleClip(data->skeleton, *clip, seconds, false, pose);
+        nu::computeSkinPalette(data->skeleton, pose, globals, palette);
+    }
+    [[nodiscard]] nu::Mat4 joint(const char* name) const {
+        const int i = data->skeleton.find(name);
+        REQUIRE(i >= 0);
+        return globals[static_cast<size_t>(i)];
+    }
+    decltype(nu::loadGltf(std::filesystem::path{})) data;
+    const nu::AnimationClip* clip = nullptr;
+    std::vector<nu::Mat4> globals, palette;
+};
+
+TEST_CASE("Both Wardens leave the axe in the stone and find it where they left it") {
+    for (const bool twin : {false, true}) {
+        CAPTURE(twin);
+        Played throwing(twin ? "chr_warden_twin_moves.glb" : "chr_warden_moves.glb", "snare");
+        const char* hand = twin ? "hand_l" : "hand_r";
+        const float side = twin ? -1.0f : 1.0f;
+        CHECK(throwing.clip->duration == doctest::Approx(kSnareSeconds).epsilon(0.01));
+        const auto edge = [&] { // the lower end of its edge, the corners of enemy_animator.cpp
+            const nu::Mat4 axe = throwing.joint("axe");
+            return std::min((axe * nu::Vec4{0.46f * side, 0.84f, 0.92f, 1.0f}).y, (axe * nu::Vec4{0.44f * side, 0.80f, 2.22f, 1.0f}).y);
+        };
+        throwing.at(0.5f * kSnarePlant);
+        CHECK(edge() > 0.5f);
+        throwing.at(kSnarePlant);
+        CHECK(edge() < 0.08f); // the horns of the crescent reach lower than its edge
+        CHECK(edge() > -0.25f);
+        const nu::Vec3 left{throwing.joint(hand)[3]};
+        throwing.at(kSnareTake);
+        CHECK(glm::distance(left, nu::Vec3{throwing.joint(hand)[3]}) < 0.04f);
+        throwing.at(kSnareLoose);
+        const nu::Vec3 loose{throwing.joint(hand)[3]};
+        CHECK(loose.y > 2.0f); // over his head, going forward
+        throwing.at(kSnareLoose - 0.08f);
+        CHECK(loose.z - throwing.joint(hand)[3].z > 0.2f);
+    }
+}
+
+TEST_CASE("The chains stay on Scoriath while he fights them, and he is out of them when they break") {
+    Played bound("chr_scoriath_moves.glb", "snared");
+    CHECK(bound.clip->duration > kBoundFree);
+    const auto fists = [&](float t) {
+        bound.at(t);
+        return glm::distance(nu::Vec3{bound.joint("hand_l")[3]}, nu::Vec3{bound.joint("hand_r")[3]});
+    };
+    for (float t = kBoundWrapped; t < kBoundBurst - 0.03f; t += 0.05f) {
+        CAPTURE(t);
+        CHECK(fists(t) < 0.8f);
+    }
+    CHECK(fists(kBoundBurst + 0.09f) > 1.4f);
+
+    std::ifstream file(kModels / "chr_scoriath_bonds.json");
+    REQUIRE(file);
+    const auto strands = nlohmann::json::parse(file).at("strands");
+    CHECK(strands.size() == static_cast<size_t>(kSnareArms));
+    for (float t = kBoundWrapped; t < kBoundBurst; t += 0.1f) {
+        CAPTURE(t);
+        bound.at(t);
+        for (const auto& strand : strands) {
+            CHECK(strand.size() > 20);
+            float length = 0.0f;
+            nu::Vec3 last{0.0f};
+            for (size_t k = 0; k < strand.size(); ++k) {
+                const auto& row = strand[k];
+                REQUIRE(row.size() == 14);
+                nu::Vec3 p{0.0f};
+                float whole = 0.0f;
+                for (size_t j = 0; j < 4; ++j) {
+                    const auto joint = row[6 + j].get<size_t>();
+                    const float weight = row[10 + j];
+                    REQUIRE(joint < bound.palette.size());
+                    p += weight * nu::Vec3{bound.palette[joint] * nu::Vec4{row[0].get<float>(), row[1].get<float>(), row[2].get<float>(), 1.0f}};
+                    whole += weight;
+                }
+                CHECK(whole == doctest::Approx(1.0f).epsilon(0.002));
+                CHECK(p.y > 0.2f);
+                CHECK(p.y < 2.9f);
+                CHECK(std::hypot(p.x, p.z) < 1.4f);
+                length += k > 0 ? glm::distance(p, last) : 0.0f;
+                last = p;
+            }
+            // The game shares the strain among the links: more than this and they come apart, or run into each other.
+            const float pitch = length / static_cast<float>(strand.size() - 1);
+            CHECK(pitch > 0.86f * kSnareLink);
+            CHECK(pitch < 1.12f * kSnareLink);
+        }
+    }
 }
 } // namespace

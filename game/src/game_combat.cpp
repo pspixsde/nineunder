@@ -94,8 +94,8 @@ void GameApp::damageEnemy(Enemy& imp, float amount, const nu::Vec3& hitPos, bool
 }
 
 void GameApp::hitPlayer(float amount, const nu::Vec3& hitPos, int source) {
-    if (player_.knock.active() || player_.spared > 0.0f) {
-        return; // he lies there: that was enough
+    if (helpless() || player_.spared > 0.0f) {
+        return; // held by a boot on its way or lying there: he cannot get out of anything else
     }
     if (!barrierActive()) {
         damagePlayer(amount, hitPos);

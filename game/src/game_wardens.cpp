@@ -211,7 +211,8 @@ void GameApp::startSwing(Enemy& enemy) {
     const EnemyArchetype& arch = archetype(enemy);
     const float dist = flatDistance(enemy.position, character().position());
     const float authored = axeTiming(enemy.warden.blow).travel * enemyModelScale(arch);
-    enemy.warden.lunge = enemy.warden.blow == AxeBlow::Chop ? authored : std::clamp(dist - kBladeGap, 0.45f * authored, arch.sweepLunge);
+    // Only the sweep shoots forward. The backhand catches who stayed near: whoever dashed clear of the sweep is clear of both.
+    enemy.warden.lunge = enemy.warden.blow == AxeBlow::Sweep ? std::clamp(dist - kBladeGap, 0.45f * authored, arch.sweepLunge) : authored;
     enemy.lungeDir = heading(enemy.yaw);
     enemy.pace = enemy.yawRate = 0.0f;
     enemy.lungeHit = false;
@@ -374,7 +375,7 @@ nu::Vec3 GameApp::openWay(const nu::Vec3& away, float metres) {
         }
         const auto open = [&](float along) {
             const nu::Vec2 p = xz(at + dir * along);
-            return !nav_.valid() || nav_.isWalkable(p) || (along <= kNear && arena_.island.edgeDistance(p) > std::min(inside - 0.02f, 0.5f));
+            return !nav_.valid() || nav_.isWalkable(p) || (along <= kNear && arena_.island.walkable(p, std::clamp(inside - 0.02f, 0.0f, 0.5f), exitOpen()));
         };
         float room = 0.0f;
         while (room < metres && open(room + 0.5f)) {
@@ -729,8 +730,7 @@ void GameApp::updateKnockdown(float dt) {
     // At the shore he comes down short of it; along it, or back from it, he may always go.
     const float speed = knockSpeed(k);
     const nu::Vec3 ahead = at + k.dir * (0.35f + 2.0f * speed * dt);
-    const bool open = arena_.island.walkable({ahead.x, ahead.z}, 0.5f, exitOpen()) ||
-                      arena_.island.edgeDistance(xz(ahead)) > arena_.island.edgeDistance(xz(at)) - 0.02f;
+    const bool open = arena_.island.walkable(xz(ahead), std::clamp(arena_.island.edgeDistance(xz(at)) - 0.02f, 0.0f, 0.5f), exitOpen());
     moveOverride_ = speed > 0.0f && open ? k.dir : nu::Vec3{0.0f};
 }
 

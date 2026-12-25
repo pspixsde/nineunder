@@ -259,7 +259,7 @@ Each takes 48 base fireballs. One twin presses Scoriath while the other works ro
 of him; after every blow they change places, and their blows never land within `strikeGap` of each other.
 
 - **Sweep:** short wind-up, then he shoots forward and the axe is across in 0.12 s. It starts from up to `sweepRange` away.
-  Dodge on the wind-up: once the blow starts it is too late.
+  Dodge on the wind-up: once the blow starts it is too late. Running does not get him clear, a dash in the first 0.35 s does.
 - **Chop:** long wind-up, the hardest hit in the arena. Its line locks for the last 30 % of the wind-up; then it lands in 0.10 s.
 - **Kick:** no wind-up and no way out for whoever comes within `kickRange`, on any side. Little damage, but it throws him
   `kickShove` metres onto his back; he is on his feet again after 1.7 s. The barrier takes the damage, not the throw. While he is down,
@@ -268,7 +268,8 @@ of him; after every blow they change places, and their blows never land within `
   Pyroclasm's). With two or more in it he raises it again and they come back from all round him.
   Q or a stagger makes him drop it; from behind or the side it catches nothing.
 - **The survivor** drinks his brother's fire: HP back up to `enrageHeal`, a full lantern that refills by
-  itself, faster on his feet and with his axe, and a backhand after every sweep.
+  itself, faster on his feet than Scoriath and faster with his axe, and a backhand after every sweep. The backhand does not
+  lunge like the sweep: a dash back or aside in the first 0.3 s of the wind-up gets clear of both.
 
 Swings follow the [authored clips](docs/CHARACTERS.md#unbound-warden-chr_warden-chr_warden_twin--the-gaoler-and-his-mirror-image).
 

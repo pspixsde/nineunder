@@ -53,8 +53,8 @@ changes by theme. They have no separate builds or release dates.
   fire, then flames that lick out through the bars and light the ground.
 - **The lantern.** From afar he raises it and walks at you, and your fire bends into the glass. Then he spills it: flames fly apart and
   come at you from all sides. Q or a stagger makes him drop it; shots from behind get past it.
-- **The last Warden drinks his brother's fire.** He heals to at least half, burns, moves and strikes faster, follows every sweep with a
-  backhand, and his lantern fills by itself.
+- **The last Warden drinks his brother's fire.** His roar throws Scoriath on his back, unless the barrier is up. He heals to at least half,
+  burns, outruns Scoriath, strikes faster, follows every sweep with a backhand at whoever is still near, and his lantern fills by itself.
 - The Wardens' armour is closed from every angle, their mail is torn and uneven, their mouths look alive, and their axes are longer.
 - **The HUD tells you when you can power up.** When a skill can be bought, violet soul fire catches on the level
   medallion and the skill tree key lights up under it. New Nox flies from Scoriath to the counter. The call opens on a

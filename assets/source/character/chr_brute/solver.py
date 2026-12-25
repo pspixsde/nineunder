@@ -2,6 +2,10 @@
 angles in degrees, lengths in metres. Side channels take _l / _r / _t (the third arm); +x is always outward.
 
 The coffin is solved first: the right hand's target is the bar, not the wrist, and the fist turns with the bar.
+`gr_r` is how he holds it: 0 from above, palm down and the thumb out; 180 from below, palm up. Between the two his
+forearm turns clockwise, as he sees it, and the thumb goes over the top. `we_r` bends the hand back at the wrist. While
+the fist is open, `gx_r` / `gy_r` / `gz_r` take it off the bar (metres, the world's axes) and the coffin stays where it is.
+With `bw` 1 the bar is at bx, by, bz in the world, and no longer goes where his shoulder goes.
 `cd` 1 lets the far end of the box lie on the floor, behind him (`cs` 1) or in front (-1), whatever height he holds
 it at; at `cd` 0 it points where `cp` says: 0 hangs, 90 straight back, 180 up, 270 straight ahead.
 The maths is Scoriath's."""
@@ -44,10 +48,12 @@ BASE = {
     "hp": 4.0, "hy": 0.0, "hr": 0.0, "hw": 0.9,          # head: pitch, yaw, roll; how level it stays
     "jw": 0.0,                                           # jaw: + gapes, - shuts (0 = as sculpted)
     "cd": 1.0, "cs": 1.0, "cp": 60.0, "cy": 0.0, "over": 0.0,   # the coffin; over: turns it has made over his head
+    "bw": 0.0, "bx": 0.0, "by": 0.0, "bz": 0.0,          # the bar in the world
 }
 _ARM = {"cu": 0.0, "cf": 6.0, "wf": 0.0, "wd": 0.0, "wt": 0.0, "fc": 10.0, "fs": 2.0, "tc": 0.0}
 _SIDE = {"l": _ARM | {"hx": 0.30, "hh": -0.70, "hz": 0.22, "ex": 1.0, "ey": 0.0, "ez": -0.7},
-         "r": _ARM | {"hx": 0.30, "hh": -0.93, "hz": -0.10, "ex": 1.0, "ey": 0.0, "ez": -0.8, "fc": 62.0, "fs": 0.0, "tc": 40.0},
+         "r": _ARM | {"hx": 0.28, "hh": -0.80, "hz": -0.44, "ex": 1.0, "ey": 0.0, "ez": -0.6, "fc": 100.0, "fs": 0.0, "tc": 100.0,       # fc, tc: % shut
+               "gr": 0.0, "we": 34.0, "gx": 0.0, "gy": 0.0, "gz": 0.0},
          "t": _ARM | {"hx": 0.13, "hh": -0.24, "hz": 0.30, "ex": 1.0, "ey": -0.2, "ez": -0.5, "wf": 6.0, "wd": 20.0}}
 _LEG = {"fx": 0.05, "fh": 0.0, "fz": 0.0,                # ankle from its bind place: out, up, forward
         "fp": 0.0, "fy": 10.0, "fr": 0.0, "tb": 0.0,     # foot: toes down, toes out, roll; toes bent up
@@ -56,7 +62,7 @@ for _s, _d in _SIDE.items():
     for _k, _v in (_d | (_LEG if _s != "t" else {})).items():
         BASE[f"{_k}_{_s}"] = _v
 
-BOX = np.array([(sx * w, y, sz * .245) for w, y in ((.255, -.135), (.365, -.575), (.215, -1.862)) for sx in (-1, 1) for sz in (-1, 1)])   # its corners
+BOX = np.array([(sx * w, y, sz * .245) for w, y in ((.255, -.165), (.365, -.605), (.215, -1.862)) for sx in (-1, 1) for sz in (-1, 1)])   # its corners
 
 
 def floor_angle(h):
@@ -92,6 +98,70 @@ def between(A, B, d, share):
     swing = np.concatenate([w * s + c * v + np.cross(v, s), w * c - (v * s).sum(1, keepdims=True)], 1)
     swing *= np.sign(swing[:, 3:] + 1e-9)
     return A @ matrix(swing + [0, 0, 0, 1]) @ about(d, share(a)), a
+
+
+def _close():
+    """How his right hand shuts on the bar: (where in the hand the bar lies, {finger: its three bends}, the thumb's four).
+    Every bone lies against the bar, as far off it as both are thick."""
+    import hands
+    from scipy.optimize import least_squares
+    at = {n: (REST[INDEX[n]] - REST[INDEX["hand_r"]]) for n in NAMES if n.endswith("_r") and n[:-5] in ("thumb", *rig.FINGERS)}
+    tip = {f: (rig.metres(rig.TIPS[f"{f}_03_r"]) - REST[INDEX["hand_r"]]) for f in ("thumb", *rig.FINGERS)}
+    thick = lambda f: hands.WHO["r"]["r"] * hands.THICK[f] * rig.SCALE  # noqa: E731
+    line = lambda f: np.array([*(at[f"{f}_0{k}_r"] for k in (1, 2, 3)), tip[f]])  # noqa: E731
+
+    def bent(f, turns):
+        p, R, out = line(f), np.eye(3), [line(f)[0]]
+        for k in range(3):
+            R = R @ turns[k]
+            out.append(out[-1] + R @ (p[k + 1] - p[k]))
+        return np.array(out)
+
+    def gap(a, b, h):                                            # from the bar (it runs along z through h) to a bone
+        d = (b - a)[:2]
+        t = np.clip(((h - a[:2]) @ d) / (d @ d), 0, 1)
+        return np.linalg.norm(a[:2] + d * t - h)
+    curl = lambda v: [rot("z", x)[0] for x in v]  # noqa: E731
+    knuckle = line("middle")[0]
+    palm = hands.WHO["r"]["palm"] * rig.SCALE * .80 + BAR
+
+    def fit(v):
+        q = bent("middle", curl(v[2:]))
+        far = BAR + thick("middle") * .92
+        return np.r_[[(gap(q[k], q[k + 1], v[:2]) - far) * 10 for k in range(3)], (gap(np.zeros(3), knuckle, v[:2]) - palm) * 10,
+                     .06 * (v[2:] - [84, 80, 56]) / 57]
+    s = least_squares(fit, np.r_[knuckle[0] + .09, knuckle[1] + .02, 84, 80, 56], bounds=([-.03, -.25, *LEAST], [.09, -.05, *MOST]))
+    hold = np.array([*s.x[:2], -.021])
+    out = {}
+    for f in rig.FINGERS:
+        far = BAR + thick(f) * .92
+        out[f] = least_squares(lambda v: np.r_[[(gap(*bent(f, curl(v))[k:k + 2], hold[:2]) - far) * 10 for k in range(3)], .06 * (v - s.x[2:]) / 57], s.x[2:], bounds=(LEAST, MOST)).x
+    turns = lambda v: [rot("y", v[0])[0] @ rot("z", v[1])[0], rot("z", v[2])[0], rot("z", v[3])[0]]  # noqa: E731
+
+    def oppose(v):                                               # the thumb goes round the other way, over the fingers' nails
+        q, far = bent("thumb", turns(v)), BAR + thick("thumb") * .95
+        return np.r_[[(np.linalg.norm(q[k, :2] - hold[:2]) - far) * 6 for k in (2, 3)], (q[3, 2] - hold[2] - .075) * 5, (q[3, 1] - hold[1] + .06) * 3, .10 * (v - [0, -10, -25, -30]) / 57]
+    return hold, out, least_squares(oppose, [0, -10., -25, -30]).x
+
+
+BAR = .027                       # the bar and what is wound round it: its radius
+LEAST, MOST = [55, 55, 25], [97, 105, 80]                      # how far a finger bends
+HOLD, SHUT, THUMB = _close()
+
+
+def fist(place, put, hand, shut, thumb):
+    """His right hand's fingers; shut, thumb: 0 open .. 1 round the bar."""
+    for i, f in enumerate(rig.FINGERS):
+        g = hand
+        for k in range(3):
+            place(f"{f}_0{k + 1}_r")
+            g = g @ rot("z", shut * SHUT[f][k]) @ (rot("x", (1.5 - i) * -9 * np.clip(1 - shut, 0, 1)) if k == 0 else np.eye(3))
+            put(f"{f}_0{k + 1}_r", g)
+    g = hand @ rot("y", thumb * THUMB[0]) @ rot("z", thumb * THUMB[1])
+    for k in range(3):
+        place(f"thumb_0{k + 1}_r")
+        g = g @ rot("z", thumb * THUMB[k + 1]) if k else g
+        put(f"thumb_0{k + 1}_r", g)
 
 
 def cloth(P, R, T, put, place):
@@ -180,13 +250,19 @@ def solve(ch, frames):
             lean = c["cs"] * floor_angle(target[:, 1]) + 360 * c["over"]
             box = rot("y", c["cy"]) @ rot("x", c["cd"] * lean + (1 - c["cd"]) * c["cp"])
             bar = box[:, :, 0]
-            hold = OFFSET[INDEX["coffin"]]
+            if c["bw"].any():
+                world = np.stack([c["bx"], c["by"], c["bz"]], -1)
+                target += (world - target) * c["bw"][:, None]
+            off = np.stack([q("gx"), q("gy"), q("gz")], -1)
+            roll, bend = np.radians(q("gr"))[:, None], np.radians(q("we"))[:, None]
             arm = unit(sh - target)
-            for _ in range(5):                                   # the fist lies on the bar, in line with the forearm
+            for _ in range(14):                                  # the fist lies on the bar, bent back at the wrist
                 y = unit(arm - bar * (arm * bar).sum(-1, keepdims=True))
-                hand = np.stack([np.cross(y, bar), y, bar], -1)
-                Ra, Rb = _limb(sh, target - (hand @ hold[:, None])[..., 0], pole, a0, b0)
-                arm = -unit((Rb @ b0[:, None])[..., 0])
+                thumb = -bar * np.cos(roll) + np.cross(y, bar) * np.sin(roll)
+                palm = np.cross(y, thumb)
+                hand = np.stack([palm * np.cos(bend) - y * np.sin(bend), y * np.cos(bend) + palm * np.sin(bend), thumb], -1)
+                Ra, Rb = _limb(sh, target + off - (hand @ HOLD[:, None])[..., 0], pole, a0, b0)
+                arm = unit(arm - unit((Rb @ b0[:, None])[..., 0]))
             inner = np.einsum("tba,tbc->tac", Rb, hand)
             twist = np.degrees(2 * np.arctan2(np.einsum("ab,tba->t", K, inner) * -1, 1 + np.einsum("tii->t", inner)))
             twist = np.degrees(np.unwrap(np.radians(twist)))     # it may go over the top, but it may not jump
@@ -206,8 +282,13 @@ def solve(ch, frames):
         put(f"lowerarm_{s}", Rb @ turn(twist * .5) @ about(ax, -.25 * wrung))              # half of the twist lies in the forearm
         place(f"hand_{s}")
         put(f"hand_{s}", hand)
+        if s == "r":
+            fist(place, put, hand, q("fc") / 100, q("tc") / 100)
+            P[:, INDEX["coffin"]] = P[:, INDEX["hand_r"]] + (hand @ HOLD[:, None])[..., 0] - off
+            put("coffin", box)
+            continue
         for i, f in enumerate(rig.FINGERS):
-            stagger = 1.0 + (0 if s == "r" else (i - 1.5) * 0.14)
+            stagger = 1.0 + (i - 1.5) * 0.14
             place(f"{f}_01_{s}")
             g = hand @ rot("z", -sx * q("fc") * stagger) @ rot("x", -(1.5 - i) * q("fs"))
             put(f"{f}_01_{s}", g)
@@ -222,9 +303,6 @@ def solve(ch, frames):
             place(f"thumb_0{k}_{s}")
             g = g @ rot("z", sx * q("tc") * more)
             put(f"thumb_0{k}_{s}", g)
-        if s == "r":
-            place("coffin")
-            put("coffin", box)
 
     for s, sx in (("l", 1.0), ("r", -1.0)):
         q = lambda k: c[f"{k}_{s}"]  # noqa: E731
@@ -255,4 +333,6 @@ def solve(ch, frames):
         quats[t][flip] *= -1
     trans = np.broadcast_to(OFFSET, (T, J, 3)).copy()
     trans[:, INDEX["pelvis"]] = P[:, INDEX["pelvis"]] - REST[INDEX["root"]]
+    h, k = INDEX["hand_r"], INDEX["coffin"]
+    trans[:, k] = np.einsum("tba,tb->ta", R[:, h], P[:, k] - P[:, h])
     return quats, trans, R, P

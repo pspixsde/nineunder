@@ -141,6 +141,18 @@ None open. Answered 2026-12-14:
 
 ## Session log
 
+### Unreleased — Where enemies come from
+
+Owner request from chat: no enemy rises from the ink. Imps come out of husks, Hellhounds out of crevices, Brutes roam and in the last court leave the den.
+Checked in scripted runs and pictures: the whole path to the open gate, once as usual and once with every husk broken first; each crevice; the
+den's chains, also after a death. Not yet checked by hand:
+
+- Does the first full husk come as a surprise, and is breaking them early fun or a nuisance? `tuning.json` has no switch for it: change `variant` in the map.
+- Is there time to react to the eyes and the growl? `encounter.riseTelegraph` 1.9 s.
+- Is a Brute from the den too long on his way at the Threshold? He starts first for that reason.
+- The Stair now has a Brute in place of a Hellhound, the Yard's anchor wave two Hellhounds in place of a Brute.
+- How `wave_stir` and `husk_hatch` sound. Nobody has listened to them yet.
+
 ### Unreleased — Arena I polish
 
 - Not yet checked by hand. Scripted runs showed the longer causeway, the higher wall from every side, cages breaking frame by frame and

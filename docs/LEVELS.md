@@ -74,12 +74,26 @@ The map (`"version": 5`) says all of it; code only dresses it.
 - **`ground`**: `room`, `path` and `bridge` shapes with a height. `level_ground.cpp` joins them into one floor. `side` is how high the land
   beside them stands: positive for crags, negative for a shore. `side` shapes change it locally. The edge along the wall and the
   den's mouth is always cut straight: gate, path, vale and cutscenes hang on it. The editor cannot change `ground` or `places`; edit the JSON.
-- **`places`**: a box with a name, a line shown on first entry, and waves. Enemies placed or risen inside belong to it. They notice
-  him only there and give up when he is well out of it. Its waves rise from its own pools once it is quiet, or when its anchor breaks
-  (`onAnchor`). The `last` place brings the Wardens. Whoever was left behind on the way stays there. A place with waves needs two pools.
+- **`places`**: a box with a name, a line shown on first entry, and waves. Enemies placed or come out inside belong to it. They notice
+  him only there and give up when he is well out of it. Its waves come out of its own husks and crevices once it is quiet, or when its anchor breaks
+  (`onAnchor`). The `last` place brings the Wardens. Whoever was left behind on the way stays there.
 - **`anchor`, `pylon`, `bridge`**: each anchor's chain runs over the nearest pylon to the raised leaf (`bridge` variant 0; variant 1 is the stone
   bridge). All anchors broken: it falls. The nav grid always counts it as down; `IslandShape::bars` keeps everyone off it until then.
 - **Room for more.** Dead ends, terraces and the side room east of the colonnade are there for loot and secrets.
+
+**Where waves come from** (`game_encounter.cpp`; `nu_tests` checks the shipped map against these rules)
+
+| Enemy | Out of | In the map |
+|-------|--------|------------|
+| Imp | a full husk: it cracks, shakes and bursts | `husk`, variant 1 (0 is empty). A place needs at least as many as its waves have Imps, and some empty ones among them |
+| Hellhound | a crevice: two eyes, a growl a second before, then it runs out | `crevice`, variant 0 (cleft) or 1 (under a slab), opening toward local +Z. At least one where a wave has hounds, two are better |
+| Scavenger Brute | the Wardens' den, last place only | Elsewhere place him: he roams up to 13 m around his spot, inside his place. The first one out tears the den's lower chains down |
+
+- From the front a full husk looks like an empty one. The back gives it away: open or only a seam. Now and then a full one near him twitches.
+- Breaking a full husk lets its Imp out at any time before the Wardens come.
+- **Setting a crevice.** Its mouth goes 1.8 m or more inside the ground's edge: the land beside the ground starts to climb right behind the edge and would show inside.
+  Keep 3 m in front of it clear. Loose rocks keep out of the opening by themselves (`buildEdgeRocks`).
+- The editor saves the map when you leave it, heights included. Check the diff.
 
 Run the game with `--start play --probe 1` after changing the shape or the map. It logs holes in the ground, leaks around the
 edge, ways into the den, and places enemies can't walk between.
@@ -94,12 +108,12 @@ model in `assets/source/env/kit_den.py`). It stands outside the walkable ground 
 | Position, facing, footprint | `kDen*` in `level_ground.hpp`; `inDen()` keeps scenery out of it |
 | Mouth | 8.12 m wide, about 6 m high under the lintel after `kDenScale`, for two Wardens abreast |
 | Where the Wardens start and stop | `ArenaGreybox::den`: `inside[2]`, `outside[2]`, `yaw` |
-| Chains across the mouth | `den.chains`, drawn apart from the rest so that they can fall |
+| Chains across the mouth | `den.chains` (high) and `den.lowChains`, drawn apart from the rest so that they can fall |
 
 - **Nobody gets in.** One solid block fills the mouth for bodies and the camera. Shots fly on and are swallowed further in.
 - **Nothing shows inside.** The throat is painted black, and six black sheets thicken toward the back, so no fire lights it.
 - **Keep the yard clear.** Braziers and clutter stand to both sides of the mouth, nothing in front of it.
-- `keepEnemyOnGround` pushes enemies back onto the island, so an enemy can't simply spawn at `inside`.
+- `keepEnemyOnGround` pushes enemies back onto the island, so an enemy can't simply spawn at `inside`. Brutes on their way out move along `Enemy::wayOut` until `riseTimer` ends.
 - The cage beside the mouth hangs from its gibbet (`cage`, variant 2: `pos.y` is its floor). It swings when hit and can be broken.
 - Clearing the last place starts a skippable scene. Each Warden follows his track out of the den, then
   starts hunting from the yard. Skipping places both on the same marks. Both must die for the gate to move.

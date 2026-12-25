@@ -58,7 +58,7 @@ void appendPropDraws(const MapObject& obj, const PropPose& pose, const SceneryMo
 [[nodiscard]] std::vector<std::string> propPieces(const MapObject& obj, PropStage stage = PropStage::Whole);
 
 /// A Hellhound starts this far inside a Crevice, along local -Z, and is out of it this far along +Z (m, before scale).
-inline constexpr float kCreviceDepth = 2.3f;
+inline constexpr float kCreviceDepth = 3.0f;
 inline constexpr float kCreviceOut = 2.2f;
 
 /// Plain shapes that stop bodies and the camera (none for bones). Shots use them only where the

@@ -8,6 +8,7 @@
 #include "level_ground.hpp"
 #include "map_data.hpp"
 #include "procgen.hpp"
+#include "props.hpp"
 
 #include <glm/gtc/matrix_inverse.hpp>
 
@@ -223,12 +224,24 @@ void rockAt(SceneBuilder& out, const EnvArt& art, const char* kind, int kinds, i
 
 } // namespace
 
-void buildEdgeRocks(SceneBuilder& out, const EnvArt& art, const IslandShape& island, nu::Vec2 landing) {
+void buildEdgeRocks(SceneBuilder& out, const EnvArt& art, const IslandShape& island, nu::Vec2 landing, std::span<const MapObject> objects) {
     int id = 0;
+    // The way out of a crevice stays open, from its depth to where the Hellhound comes free.
+    const auto inCrevice = [&](nu::Vec2 p, float size) {
+        return std::any_of(objects.begin(), objects.end(), [&](const MapObject& o) {
+            if (o.kind != MapObjectKind::Crevice) {
+                return false;
+            }
+            const nu::Vec2 out{std::sin(glm::radians(o.yaw)), std::cos(glm::radians(o.yaw))};
+            const nu::Vec2 d = p * kArenaScaleV2 - nu::Vec2{o.position.x, o.position.z};
+            const float along = std::clamp(glm::dot(d, out), -kCreviceDepth * o.scale, kCreviceOut * o.scale);
+            return glm::length(d - out * along) < size * 0.5f + 1.0f * o.scale;
+        });
+    };
     const auto lay = [&](nu::Vec2 p, float size, float sink, float flat) {
         const float s = size / kArenaScaleV2;
-        if (p.y < island.wallZ + 0.4f || inDen(p * kArenaScaleV2, 0.0f) || island.edgeDistance(p) > -0.34f * s) {
-            return; // the wall, the den, and where he walks (the bridges too)
+        if (p.y < island.wallZ + 0.4f || inDen(p * kArenaScaleV2, 0.0f) || island.edgeDistance(p) > -0.34f * s || inCrevice(p, size)) {
+            return; // the wall, the den, the crevices, and where he walks (the bridges too)
         }
         const float h = outskirtsHeight(p, island);
         if (h < kInkWaterLevel - 0.35f * s) {

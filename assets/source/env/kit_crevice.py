@@ -1,7 +1,7 @@
 """The splits in the rock that Hellhounds come out of (Crevice in game/include/map_data.hpp).
 
 Local space: the middle of the opening is the origin, on the ground, +Z leads out of it. The game walks the hound
-along Z from 2.3 m inside to 2.2 m outside (kCreviceDepth, kCreviceOut in props.hpp): there the way has to be clear,
+along Z from 3 m inside to 2.2 m outside (kCreviceDepth, kCreviceOut in props.hpp): there the way has to be clear,
 .7 m to either side and 1.3 m high. The back of the outcrop is meant to stand in a crag, a terrace wall or the shore.
 """
 import math
@@ -80,12 +80,13 @@ def scraps(p, seed, spots):
         p.add(tube([c - d * 1.1, c - d * .8, c, c + d * .8, c + d * 1.1], [.034, .024, .018, .024, .036], 7), 'bone', (.62, .58, .54), sharp=70)
 
 
-def floor(p, half):
-    """The ground in there takes the light like the ground outside; this lies over it and does not."""
-    xs, zs = np.linspace(-half, half, 7), np.linspace(-.25, -3.3, 9)
-    v = np.array([(x, .07 - .16 * smooth(-.9, -.25, z) + .02 * math.sin(x * 5 + z * 7), z) for z in zs for x in xs])
+def night(p, half, high):
+    """Black ground that turns up into a black wall 2 m in: no light falls past it, and what comes out steps through it."""
+    way = [(-.09, -.25), (.0, -.55), (.06, -.9), (.07, -1.35), (.12, -1.65), (.30, -1.85), (.8, -1.98), (high * .6, -2.02), (high, -2.0)]
+    xs = np.linspace(-half, half, 7)
+    v = np.array([(x, y + .02 * math.sin(x * 5 + z * 7), z) for y, z in way for x in xs])
     n = len(xs)
-    f = np.array([t for i in range(len(zs) - 1) for k in range(n - 1) for a in [i * n + k] for t in ([a, a + 1, a + n + 1], [a, a + n + 1, a + n])])
+    f = np.array([t for i in range(len(way) - 1) for k in range(n - 1) for a in [i * n + k] for t in ([a, a + 1, a + n + 1], [a, a + n + 1, a + n])])
     p.add((v, f), 'rock', (.03, .03, .032), ao=.4)
 
 
@@ -94,9 +95,9 @@ def cleft():
     p = Piece('crevice_0', reach=.9)
     crag = [(-1.85, 1.0, -1.6, 2.6, 3.6, 3.2, 0), (1.85, .9, -1.65, 2.5, 3.2, 3.2, 0), (-1.0, 2.5, -1.55, 2.3, 2.2, 2.7, .1), (1.05, 2.3, -1.6, 2.2, 2.0, 2.7, .1), (0, 1.2, -3.5, 4.4, 3.4, 1.8, 0),
             (-2.75, .2, -.75, 1.4, 1.3, 1.5, 0), (2.8, .15, -.85, 1.5, 1.1, 1.6, 0)]
-    tool = hole([(-.84, FLOOR - .3), (.86, FLOOR - .3), (.84, .55), (.66, 1.15), (.38, 1.6), (.26, 2.05), (.05, 2.75), (-.17, 2.05), (-.34, 1.6), (-.60, 1.15), (-.86, .60)], 901, .7)
+    tool = hole([(-.84, FLOOR - .3), (.86, FLOOR - .3), (.84, .55), (.66, 1.15), (.38, 1.6), (.24, 2.0), (.04, 2.4), (-.16, 2.0), (-.34, 1.6), (-.60, 1.15), (-.86, .60)], 901, .7)
     p.add(outcrop(crag, 910, tool, 9000), 'rock', (.80, .80, .82), paint=paint_for(.95, 2.3, 940), sharp=46)
-    floor(p, 1.15)
+    night(p, 1.15, 2.6)
     r = rnd(941)
     for k, (x, z, s) in enumerate(((-1.45, .15, .5), (-1.95, .45, .34), (1.5, .2, .46), (2.05, .5, .38), (1.25, .55, .22), (-1.2, .62, .2))):
         p.add(rock(942 + k, (s * 1.3, s * .8, s), 9, 160), 'rock', (.80, .80, .82), loc=(x, s * .2, z), rot=(0, r.uniform(0, 6), 0))
@@ -111,7 +112,7 @@ def trench():
             (-3.0, .1, -.7, 1.3, .9, 1.5, 0), (3.0, .1, -.8, 1.3, .9, 1.5, 0)]
     tool = hole([(-1.28, FLOOR - .3), (1.30, FLOOR - .3), (1.34, .5), (1.12, 1.08), (.55, 1.32), (.05, 1.26), (-.55, 1.40), (-1.10, 1.12), (-1.34, .55)], 902, -.5)
     p.add(outcrop(crag, 960, tool, 9000), 'rock', (.80, .80, .82), paint=paint_for(1.35, 1.35, 990), sharp=46)
-    floor(p, 1.5)
+    night(p, 1.5, 1.6)
     r = rnd(991)
     for k, (x, z, s) in enumerate(((-1.75, .35, .46), (-2.3, .55, .36), (1.8, .3, .52), (2.4, .5, .3), (-1.4, .75, .2), (1.45, .8, .24))):
         p.add(rock(992 + k, (s * 1.3, s * .8, s), 9, 160), 'rock', (.80, .80, .82), loc=(x, s * .2, z), rot=(0, r.uniform(0, 6), 0))

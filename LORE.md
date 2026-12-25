@@ -98,6 +98,10 @@ The Dread Pit is currently conceived as **nine arenas**. Details are still in pr
 **What lies around** *(proposals, edit freely)* —
 
 - **Husks.** When the aura finally presses a forgotten soul into an Imp, something is left behind: the shape it sat in for centuries, hugging its knees, dried hollow, the back split open where the Imp climbed out. They are brittle. Nobody comes to clear them away.
+  Not every one is empty. In some the pressing is done but nothing has woken yet: the Imp sits folded up inside, the back still closed. From the
+  front nobody can tell. A fight close by wakes them, and so does a blow.
+- **Crevices.** Splits in the crags and under heaved-up slabs, too low for a man to stand in. The Hellhounds lie up in there, out of the ink's reach,
+  with what they have dragged home to gnaw.
 - **Tally slabs.** The Wardens were meant to count every soul that crossed the threshold, and scratched the count into slabs, five strokes at a time. On each slab the strokes stop halfway.
 - **The way in.** Souls came ashore at the Ferryman's Landing, were counted on the Tally Road, stood in rows in the Drowned Colonnade and
   were weighed in the Weighing Court. The great scales still stand there, one pan sunk, nobody at them. Whoever passed crossed the
@@ -105,7 +109,8 @@ The Dread Pit is currently conceived as **nine arenas**. Details are still in pr
 - **The bridge.** The Wardens had it drawn up, so that nobody would bring them work. Two **toll chains** hold it, each bound into a stone.
 - **The Long Wait.** Those nobody called went west and sat down. Rows of husks, on a spit of land under the ribs of something that
   waited there longer than any of them.
-- **The Collectors' Yard.** Where the Scavenger Brutes bring what they drag in: coffins, carts, and nobody left to take delivery.
+- **The Collectors' Yard.** Where the Scavenger Brutes bring what they drag in: coffins, carts, and nobody left to take delivery. They walk their
+  rounds between here, the scales and the stair. Some lodge at the front of the Wardens' den, as long as the twins let them.
 - **The old ferry.** A boat like the Ferryman's lies sunk at the landing. Not his: nobody has seen him leave that one.
 - **Urns.** Clay jars for ink drawn from the river, black inside. What the Wardens wanted with it is open.
 
@@ -113,7 +118,7 @@ One side of the platform forms a distinct shore against the river **Inkin** (als
 
 On the **opposite side** of the floating arena lies **Sun-Glint Vale**. It is a green, beautiful valley with fresh grass and a bright sky — separated from the main arena by a thick, layered wall of cobblestone, brick, and something that resembles bone. Small openings in the wall are barred like windows; through them the vale seems as distant as a dream, yet enough of its beauty shows through. In the middle of the wall stands a great closed **gate** that no one can walk through. It is built to keep **every inmate of Arena I sealed inside**, and it is far too strong to smash. The far end of the valley is not visible; it is the closest thing to heaven that residents of the Pit can ever see.
 
-**Environmental hazards** — The arena is dotted with pools and cracked structures containing stagnant ink fed from the river. Because these pools are disconnected from the main current, their potency is diluted, but they remain highly hazardous. Mere contact with this sluggish, dark fluid saps a being's strength, slows movement, and infuses the mind with acute, unnatural dread. The effect lingers briefly even after one steps free.
+**Environmental hazards** — The arena is dotted with pools and cracked structures containing stagnant ink fed from the river. Because these pools are disconnected from the main current, their potency is diluted, but they remain highly hazardous. Mere contact with this sluggish, dark fluid saps a being's strength, slows movement, and infuses the mind with acute, unnatural dread. The effect lingers briefly even after one steps free. It weakens the Pit's own creatures like anyone else: nothing lives in it, and nothing comes out of it.
 
 This is the game’s **start location**: relatively small, suited to onboarding and early orientation (tutorial and preparation beats TBD).
 

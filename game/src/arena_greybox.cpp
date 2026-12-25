@@ -229,7 +229,7 @@ ArenaGreybox buildArenaOneGreybox(nu::MeshFactory& meshes, nu::PhysicsWorld& phy
         art.upload(meshes, land, pool, arena.land);
 
         SceneBuilder rocks(kArenaScaleV2);
-        buildEdgeRocks(rocks, art, island, landing);
+        buildEdgeRocks(rocks, art, island, landing, map.objects);
         buildShore(rocks, art, island, landing);
         SceneBuilder ruins(kArenaScaleV2);
         buildDistantRuins(ruins, art, island);

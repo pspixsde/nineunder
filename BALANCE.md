@@ -64,8 +64,8 @@ Standing still in the open against four Imps that all hit (one spit each per ~1.
 him in about 6 s; a lone hound that lands every bite, in about 23 s. Moving, cover, the
 barrier and Q are what close that gap.
 
-**Arena I** is a way through eight places. Four Imps meet him first. Enemies stand in most
-places; some rise from the pools there as he clears it or breaks a toll chain. See
+**Arena I** is a way through eight places. Two Imps meet him first, then two more hatch. Enemies stand in most
+places; more come as he clears one or breaks a toll chain: Imps out of husks, Hellhounds out of crevices. See
 [Progression](#progression-v0120-playtest-18) for the roster and [Encounter](#encounter)
 for the pace. The last wave at the gate has 2,050 HP, enough to reward saving the ultimate for it.
 
@@ -391,7 +391,7 @@ shipped map.
 it is: Imp (4 fireballs) **10**, Hellhound (6) **15**. Scavenger Brute (12) **30**. An Unbound
 Warden (48) would be 120; the boss pays **190**, so that beating both gives level 12 and its Pure Nox.
 
-**2. Arena I** gives 630 XP before the boss, as its seven waves did. The first two fights each
+**2. Arena I** gives 645 XP before the boss. The first two fights each
 pay a level, so the first major can be ready for the Brute in the Weighing Court. The two wings can be
 taken in either order. That gives a budget of 16 Nox and 3 Pure Nox before the den opens; both Wardens bring it to 22 and 4. Whoever he
 runs past stays behind, and so does the XP.
@@ -403,8 +403,15 @@ runs past stays behind, and so does the XP.
 | The Weighing Court | 2 | 1 | 1 | 65 | 200 | 4 |
 | The Long Wait (west wing) | 5 | 3 | 0 | 95 | 295 | 5 |
 | The Collectors' Yard (east wing) | 1 | 2 | 2 | 100 | 395 | 7 |
-| The Pilgrims' Stair | 2 | 2 | 0 | 50 | 445 | 7 |
-| The Threshold | 5 | 3 | 3 | 185 | 630 | 9 |
+| The Pilgrims' Stair | 2 | 1 | 1 | 65 | 460 | 7 |
+| The Threshold | 5 | 3 | 3 | 185 | 645 | 9 |
+
+- **Six Brutes, never two new things at once.** One each walks the Weighing Court, the Yard and the Stair from the start, so he sees them before
+  he fights them. Only the Threshold sends them in waves, one and then two, out of the den.
+- **Full husks.** 28 of the husks hold an Imp; the waves use 12. A wave takes the full ones nearest to him that he isn't standing beside. An Imp he
+  breaks out early is one more to fight as long as enough full husks are left for the wave; after that the wave is one smaller each. So at most 16 come on top.
+- **The reward for all 16** is 160 XP: one level, 2 Nox and up to 16 finishers. It buys one more minor or two, not a build. Husks close to
+  the next enemies make it a risk.
 
 **3. XP to the next level = 40 + 10 × (level − 1).** Every level pays 2 Nox. The curve is the one from v0.12: the pace of
 levels was right, but a level bought two of the 20 minors, so by the den he owned nearly all of them.

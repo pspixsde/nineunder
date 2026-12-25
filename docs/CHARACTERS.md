@@ -145,7 +145,7 @@ the jaw, which hang plumb and trail when it moves.
 | `hit` | Upper-body flinch |
 | `stagger` | Knocked back, returns to idle |
 | `death` | Knees give, falls on its face |
-| `rise` | Claws its way up through the ink |
+| `rise` | Unused since enemies stopped coming out of the ink; `hatch` replaced it |
 | `finished` | Scoriath's finisher: it hangs from his palm, is run through and slammed down |
 
 `finished.py` solves its clip against Scoriath's `finisher`. Its hips and feet swing below his hand.
@@ -190,7 +190,7 @@ the clip's own speed. To change a clip, edit its keys, then run `check.py` and `
 | `recover` | The haunches crash in under it, claws dig in, it shakes its head and stands |
 | `hit` | Flinch, also played full-body on stagger |
 | `death` | Forelegs buckle, the skull hits the stone, the rest topples over it |
-| `rise` | Claws out of the ink, one foreleg after the other |
+| `rise` | Unused: it runs out of a crevice with its gait |
 
 `growl`, `lunge` and `recover` start on the pose the last one ended on, so the brief blends preserve the motion.
 
@@ -233,7 +233,7 @@ up after.
 | `recover` | Bent over it, then hauls it up and drops it behind him |
 | `hit` / `stagger` | Flinch; knocked back |
 | `death` | Knees give, falls on his face beside the coffin |
-| `rise` | The coffin comes out of the ink first, then he does |
+| `rise` | Unused: he walks out of the den with his gait |
 
 **In the game:** he moves with the Hellhound's weight (`GameApp::stride`). The blow is `GameApp::slamDown`: it hits a strip in front
 of him as long as the coffin (`slamReach`, `slamRadius`). `test_enemy_anim.cpp` checks that the clip lands it there.
@@ -293,14 +293,16 @@ flames and light all follow how full it is (`drawWardenLights`); empty, it has n
 
 ### Enemy playback and export
 
+**Out of the husk.** The Imp's `hatch` (`chr_imp_moves.glb`, `moves.py`, 0.7 s = `enemies.imp.riseDuration`) starts folded up as the husk sat and ends standing.
+
 **Ledges.** `leap` and `land` of the Hellhound, the Imp and the Brute lie in `chr_<name>_moves.glb`, written by the `moves.py`
 beside their other scripts (`sidecar.py`: skeleton and clips only). `leap` is keyed for 0.8 s: the gather on the edge
 (`LeapTiming` in `enemy_clips.hpp`), then the fall, whose end holds if the drop is deeper. `land` ends standing.
 
 `EnemyAnimator` owns one model per type. Each enemy has its own pose and palette,
 indexed in spawn order. The editor and menu share the first idle frame. Fixed ticks
-sample wind-up, lunge, recover and rise by the fraction of the AI timer elapsed.
-Most changes of clip blend for 0.07 to 0.13 s (`blendSeconds`), except into `rise`, from the wind-up into the spit, and through the Brute's slam.
+sample wind-up, lunge, recover and hatch by the fraction of the AI timer elapsed.
+Most changes of clip blend for 0.07 to 0.13 s (`blendSeconds`), except into `hatch`, from the wind-up into the spit, and through the Brute's slam.
 Locomotion crossfades between loops and divides horizontal speed by the measured
 ground speed in each `clips.json`. For Brutes and Wardens, `enemyModelScale` scales the rig and
 stride length together from the tuned body half-height. Turning rates stay angular.

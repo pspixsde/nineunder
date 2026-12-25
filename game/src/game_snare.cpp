@@ -255,7 +255,7 @@ void GameApp::burstBonds() {
     for (const nu::Mat4& link : chain.links) {
         const nu::Vec3 at{link[3]};
         const nu::Vec3 out = glm::normalize(nu::Vec3{at.x - middle.x, 0.0f, at.z - middle.z} + nu::Vec3{1.0e-4f, 0.0f, 0.0f});
-        flingLink(link, false, out * (4.2f + 1.8f * unit(rng_)) + kUp * (2.2f + 1.8f * unit(rng_)) + nu::Vec3{unit(rng_), 0.0f, unit(rng_)} * 1.2f, 1.0f);
+        flingLink(link, false, out * (4.2f + 1.8f * unit(rng_)) + kUp * (2.2f + 1.8f * unit(rng_)) + nu::Vec3{unit(rng_), 0.0f, unit(rng_)} * 1.2f, linkHeat(static_cast<size_t>(&link - chain.links.data())));
     }
     motes_.puffAsh(playerFeet(), 16);
 }

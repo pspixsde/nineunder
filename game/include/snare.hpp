@@ -47,6 +47,11 @@ inline constexpr std::array<float, 2> kBoundStrains{0.52f, 0.92f}; ///< He throw
 inline constexpr float kBoundBurst = 1.34f;   ///< ...and they burst.
 inline constexpr float kBoundFree = 1.62f;    ///< He is himself again (the clip is fading out).
 
+/// 0..1: how much of his heat the `k`th link about him has taken up.
+[[nodiscard]] inline float linkHeat(size_t k) {
+    return 0.62f + 0.38f * std::sin(2.4f * static_cast<float>(k));
+}
+
 struct Bonds {
     float time = -1.0f;                   ///< Seconds since they closed; < 0: none.
     nu::Vec3 front{0.0f, 0.0f, 1.0f};     ///< Where he faced then: they hold him to it.

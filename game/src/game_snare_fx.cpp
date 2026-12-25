@@ -217,6 +217,9 @@ void GameApp::trailWhirl(Enemy& enemy, float before, float now) {
 
 void GameApp::loseSnare(Enemy& enemy) {
     const float time = enemy.warden.snareTime;
+    if (time < 0.0f) {
+        return;
+    }
     const auto hand = enemyAnim_.throwingHand(static_cast<size_t>(&enemy - enemies_.data()), false);
     if (hand && time >= kSnareDraw && time < kSnareLoose) {
         const Whirl w = whirlAt(*hand, enemy.yaw, enemy.warden.mirrored, time);
@@ -351,8 +354,7 @@ void GameApp::drawSnares(nu::RenderScene& scene) {
         const BoundChain chain = boundChain(true);
         for (const nu::Mat4& link : chain.links) {
             // Not all alike: his cracks run under some of them.
-            const float hot = 0.62f + 0.38f * std::sin(2.4f * static_cast<float>(&link - chain.links.data()));
-            draw(link, "snare_link", heat * hot);
+            draw(link, "snare_link", heat * linkHeat(static_cast<size_t>(&link - chain.links.data())));
         }
         for (const nu::Mat4& ball : chain.balls) {
             draw(ball, "snare_ball", 0.4f * heat);

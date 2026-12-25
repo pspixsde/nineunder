@@ -48,8 +48,8 @@ enum class Sfx : std::uint8_t {
     BruteSwing,  ///< ...comes down
     BruteSlam,   ///< ...and lands
     BruteDeath,
-    InkRise,
-    WaveStir,
+    HuskHatch, ///< an Imp comes out of its husk
+    WaveStir,  ///< the next wave stirs
     GateOpen,
     ImpactStone, ///< a shot hits stone (columns, walls, terrain, ground)
     ImpactWood,  ///< a shot hits wood (the gate)

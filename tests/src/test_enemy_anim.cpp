@@ -48,7 +48,7 @@ TEST_CASE("Enemy cues follow the simulation timers, including the direction lock
     CHECK(sample().name == "spit");
     CHECK(sample().phase == 0.0f);
     e.riseTimer = a.riseDuration * 0.75f;
-    CHECK(sample().name == "rise");
+    CHECK(sample().name == "hatch");
     CHECK(sample().phase == doctest::Approx(0.25f));
 }
 

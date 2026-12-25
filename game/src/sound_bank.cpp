@@ -62,7 +62,7 @@ constexpr std::array<SfxDef, static_cast<size_t>(Sfx::Count)> kSfxDefs{{
     {"brute_swing", 0.95f, 0.94f, 1.06f, kSfx, 5.0f, 45.0f, "slash_swing", 0.6f},
     {"brute_slam", 1.00f, 0.95f, 1.05f, kSfx, 7.0f, 55.0f, "finisher_slam", 0.75f},
     {"brute_death", 1.00f, 0.94f, 1.06f, kSfx, 6.0f, 50.0f, "hellhound_death", 0.62f},
-    {"ink_rise", 0.90f, 0.95f, 1.05f, kSfx, 5.0f, 45.0f, "imp_windup", 0.77f},
+    {"husk_hatch", 0.90f, 0.95f, 1.05f, kSfx, 5.0f, 45.0f, "imp_windup", 0.77f},
     {"wave_stir", 1.00f, 1.00f, 1.00f, kSfx, 4.0f, 40.0f, "imp_windup", 0.55f},
     {"gate_open", 1.00f, 1.00f, 1.00f, kSfx, 4.0f, 40.0f, "fireball_hit", 0.45f},
     {"impact_stone", 0.80f, 0.92f, 1.08f, kSfx, 4.0f, 40.0f, "fireball_hit", 0.7f},

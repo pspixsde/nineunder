@@ -200,8 +200,17 @@ def urns():
 
 # ---- Relics: what the Pit's neglect left standing ------------------------------------------------------------
 
-def husk():
-    """The shell a forgotten soul leaves when it collapses inward into an Imp: huddled, split along the back."""
+HUSK = 1.36   # big enough for an Imp folded up in it; breakables.cpp and prop_shapes.cpp know the size
+
+
+def husks():
+    """husk_0 is empty: the split in its back stands open. husk_1 still holds an Imp: the same body, the split only a seam."""
+    return husk('husk_0', 1.0) + husk('husk_1', .24)
+
+
+def husk(name, gape):
+    """The shell a forgotten soul leaves when it collapses inward into an Imp: huddled, split along the back.
+    `gape`: how far the split has opened."""
     parts = [tube([(0, .16, -.21), (0, .34, -.25), (0, .50, -.17), (0, .585, -.03), (0, .575, .09)], [.150, .142, .160, .128, .066], 14),
              move(ball(.165, 3, (1.08, .92, 1)), (0, .15, -.20)), move(ball(.112, 3, (.86, 1.14, 1.0)), (0, .575, .165), (.95, 0, 0)),
              tube([(-.17, .545, -.05), (0, .575, -.045), (.17, .545, -.05)], [.070, .085, .070], 12)]
@@ -224,7 +233,7 @@ def husk():
     hollow = [tube([(0, .17, -.21), (0, .34, -.25), (0, .49, -.17), (0, .54, -.09)], [.105, .108, .118, .070], 14)]
     # The split: a jagged leaf from the neck to the small of the back.
     zig = np.array([(.010, .20), (.034, .26), (.012, .30), (.058, .345), (.030, .39), (.066, .44), (.024, .49), (.004, .56), (-.022, .50), (-.050, .45), (-.026, .41), (-.064, .35), (-.030, .31), (-.040, .25)])
-    front, back = np.column_stack((zig, np.full(len(zig), -.17))), np.column_stack((zig * [1.5, 1], np.full(len(zig), -.55)))
+    front, back = np.column_stack((zig * [gape, 1], np.full(len(zig), -.17))), np.column_stack((zig * [1.5 * gape, 1], np.full(len(zig), -.55)))
     m = len(zig)
     k = np.arange(m)
     k2 = (k + 1) % m
@@ -233,34 +242,34 @@ def husk():
     if (a * np.cross(b, c)).sum() < 0:
         wedge = wedge[0], wedge[1][:, ::-1]
     shell = decimate(largest(remesh(cut(remesh((v, f), .010), remesh(join(*hollow, wedge), .010)), .010)), 7000)
-    shell = shell[0] * 1.16, shell[1]
+    shell = shell[0] * HUSK, shell[1]
     line = np.array([(0, .17, -.21), (0, .34, -.25), (0, .48, -.175)])
-    core = np.concatenate([np.linspace(a, b, 12) for a, b in zip(line, line[1:])]) * 1.16
+    core = np.concatenate([np.linspace(a, b, 12) for a, b in zip(line, line[1:])]) * HUSK
 
     def charred(p, nn):
         d = np.min([np.linalg.norm(p - q, axis=1) for q in core], axis=0)
-        inside = smooth(.146, .134, d + (fbm(p, 14, 305) - .5) * .012)
-        weep = smooth(.62, .74, fbm(p * [1, .35, 1], 8, 306)) * smooth(.12, -.05, p[:, 2]) * .7
+        inside = smooth(.146, .134, d / HUSK * 1.16 + (fbm(p, 14, 305) - .5) * .012)
+        weep = smooth(.62, .74, fbm(p * [1, .35, 1], 8, 306)) * smooth(.14, -.06, p[:, 2]) * .7
         s = np.maximum(inside, weep)
         return 1 - s[:, None] * (1 - np.array(INK) * 2.4), s * .9
 
-    t = Thing('husk', reach=.35)
+    t = Thing(name, reach=.4)
     t.add('body', shell, 'bone', (.56, .52, .50), sharp=48, paint=charred)
-    seeds = spread(shell[0][shell[0][:, 1] > .2], 14, 310, [(0, .05, -.12), (.2, .06, .18), (-.2, .06, .18)])
+    seeds = spread(shell[0][shell[0][:, 1] > .24], 14, 310, [(0, .06, -.14), (.23, .07, .21), (-.23, .07, .21)])
     t.shatter('body', seeds, (1.12, 1.08, 1.02))
     r = rnd(311)
     base = tuple(g for g in ('body00', 'body01', 'body02') if g in t.groups)
     names = [g for g in t.groups if g not in base]
-    mid = np.array([0, .35, 0])
+    mid = np.array([0, .41, 0])
     hurt = sum((t.moved(g) for g in base), [])
     lost = max(names, key=lambda g: t.centre(g)[1])
     for g in names:
         if g != lost:
             d = t.centre(g) - mid
             hurt += t.moved(g, euler(r.normal(0, .05, 3)), d / np.linalg.norm(d) * r.uniform(.006, .022) - [0, .006, 0])
-    rest = sum((t.moved(g) for g in base), []) + [(puddle(.42, 312), 'clay', INK, dict(wet=1.0, ao=1.0, sharp=180))]
+    rest = sum((t.moved(g) for g in base), []) + [(puddle(.48, 312), 'clay', INK, dict(wet=1.0, ao=1.0, sharp=180))]
     for k, g in enumerate(r.permutation(names)[:7]):
-        a, d = k * .9 + r.uniform(0, .5), r.uniform(.35, .75)
+        a, d = k * .9 + r.uniform(0, .5), r.uniform(.42, .88)
         rest += t.laid(g, (math.cos(a) * d, math.sin(a) * d), r.uniform(0, 6), (t.centre(g) - mid) * r.choice([-1, 1]), r.normal(0, .1))
     return t.pieces(hurt, rest, base)
 

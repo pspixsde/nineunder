@@ -176,8 +176,9 @@ from cover, not alone.
 | Windup flash (s) | `enemies.imp.windupFlashDuration` | 0.45 | | |
 | Jumps down (m) | `enemies.imp.dropHeight` | 6 | | Highest ledge it jumps down from while it hunts him; ramps stay the way up |
 | First attack delay (s) | `enemies.imp.firstAttackDelay` | 0.6 | | Placed in the map |
-| Risen attack delay (s) | `enemies.imp.risenAttackDelay` | 1.2 | | Risen from the ink |
-| Rise duration (s) | `enemies.imp.riseDuration` | 0.7 | | Untouchable while climbing out |
+| Wave attack delay (s) | `enemies.imp.risenAttackDelay` | 1.2 | | Out of a husk |
+| Roam radius (m) | `enemies.imp.roamRadius` | 6 | | How far from home it wanders |
+| Hatch duration (s) | `enemies.imp.riseDuration` | 0.7 | | Untouchable while it unfolds out of the husk |
 | Spit damage | `enemies.imp.attackDamage` | 46 | | Rule 3: 7.4 % of his HP, 14 to kill him |
 | Spit speed | `enemies.imp.projectileSpeed` | 32 | | 0.26 s from its desired range, 0.38 s from its farthest: a sidestep on the flash still clears it |
 | Spit gravity | `enemies.imp.projectileGravity` | 16 | | |
@@ -206,8 +207,8 @@ outright. The 0.7 s landing is the moment to hit back.
 | Windup flash (s) | `enemies.hellhound.windupFlashDuration` | 0.55 | | |
 | Jumps down (m) | `enemies.hellhound.dropHeight` | 6 | | At a run it goes straight off the edge |
 | First attack delay (s) | `enemies.hellhound.firstAttackDelay` | 0.8 | | Placed in the map |
-| Risen attack delay (s) | `enemies.hellhound.risenAttackDelay` | 1 | | Risen from the ink |
-| Rise duration (s) | `enemies.hellhound.riseDuration` | 0.7 | | Untouchable while climbing out |
+| Wave attack delay (s) | `enemies.hellhound.risenAttackDelay` | 0.4 | | Once it is out of its crevice; it cannot be hurt before |
+| Roam radius (m) | `enemies.hellhound.roamRadius` | 6 | | |
 | Bite damage | `enemies.hellhound.attackDamage` | 84 | | Rule 3: 13.5 % of his HP, 8 to kill him; once per lunge |
 | Lunge distance (m) | `enemies.hellhound.lungeDistance` | 5 | | A dash (~9.5 m) clears it |
 | Lunge duration (s) | `enemies.hellhound.lungeDuration` | 0.28 | | |
@@ -238,8 +239,8 @@ at 70 % of the wind-up, so a late sidestep or a dash clears it; Q breaks the win
 | Windup flash (s) | `enemies.brute.windupFlashDuration` | 0.95 | | |
 | Jumps down (m) | `enemies.brute.dropHeight` | 6 | | He gathers on the edge first and needs 0.85 s after the landing |
 | First attack delay (s) | `enemies.brute.firstAttackDelay` | 0.8 | | Placed in the map |
-| Risen attack delay (s) | `enemies.brute.risenAttackDelay` | 1 | | Risen from the ink |
-| Rise duration (s) | `enemies.brute.riseDuration` | 1.2 | | Untouchable while climbing out; the coffin comes first |
+| Wave attack delay (s) | `enemies.brute.risenAttackDelay` | 0.4 | | Once he is out of the den |
+| Roam radius (m) | `enemies.brute.roamRadius` | 13 | | He walks his whole place, never out of it |
 | Slam damage | `enemies.brute.attackDamage` | 140 | | Rule 3: 22.6 % of his HP, 5 to kill him |
 | Slam step (m) | `enemies.brute.lungeDistance` | 1.2 | | He steps into the blow |
 | Slam duration (s) | `enemies.brute.lungeDuration` | 0.3 | | The coffin lands at the end of it |
@@ -326,9 +327,9 @@ Swings follow the [authored clips](docs/CHARACTERS.md#unbound-warden-chr_warden-
 | Stat | Key | Current | Suggested | Notes |
 |------|-----|---------|-----------|-------|
 | Breather after a wave (s) | `encounter.waveBreather` | 2.2 | | |
-| Rise telegraph (s) | `encounter.riseTelegraph` | 1.9 | | Ink bubbles before the first rise |
+| Rise telegraph (s) | `encounter.riseTelegraph` | 1.9 | | Husks crack and shake, eyes burn in the crevices |
 | Rise stagger (s) | `encounter.riseStagger` | 0.8 | | Between enemies in each group |
-| Wave capacity | `encounter.waveCapacity` | 5 | | Includes enemies still rising |
+| Wave capacity | `encounter.waveCapacity` | 5 | | Includes enemies still on their way out |
 | Reinforce at | `encounter.reinforceAt` | 2 | | Survivors left when the next group is called |
 | Gate opening (s) | `encounter.gateOpenSeconds` | 3 | | |
 

@@ -543,13 +543,12 @@ void GameApp::drawEnemy(nu::RenderScene& scene, size_t index) {
         // Fallback: a long, low
         // charred body on four thin legs, head low and forward. Its embers stay dimmer than
         // Scoriath's. Crouches and glows red in the wind-up, stretches in the leap.
-        const float rising = enemy.riseTimer > 0.0f ? std::pow(enemy.riseTimer / arch.riseDuration, 1.5f) : 0.0f;
         const float windup = enemy.windingUp ? 1.0f - enemy.windupTimer / std::max(0.01f, arch.windupDuration) : 0.0f;
         const bool leaping = enemy.ai == EnemyAiState::Lunge;
         const float crouch = 1.0f - 0.25f * windup;
         const float stretch = leaping ? 1.25f : 1.0f;
         const float lift = leaping ? 0.25f : 0.0f;
-        const nu::Mat4 root = glm::translate(nu::Mat4{1.0f}, enemy.position + nu::Vec3{0.0f, lift - 1.3f * rising, 0.0f}) *
+        const nu::Mat4 root = glm::translate(nu::Mat4{1.0f}, enemy.position + nu::Vec3{0.0f, lift, 0.0f}) *
                               glm::rotate(nu::Mat4{1.0f}, enemy.yaw, nu::Vec3{0.0f, 1.0f, 0.0f});
 
         nu::Vec4 base{0.012f, 0.01f, 0.01f, 1.0f};
@@ -594,9 +593,8 @@ void GameApp::drawEnemy(nu::RenderScene& scene, size_t index) {
 
     nu::DrawItem impDraw;
     impDraw.mesh = &impMesh_;
-    const float rising = enemy.riseTimer > 0.0f ? std::pow(enemy.riseTimer / archetype(enemy).riseDuration, 1.5f) : 0.0f;
     impDraw.transform =
-        glm::translate(nu::Mat4{1.0f}, enemy.position + nu::Vec3{0.0f, 0.9f - 1.9f * rising, 0.0f});
+        glm::translate(nu::Mat4{1.0f}, enemy.position + nu::Vec3{0.0f, 0.9f, 0.0f});
     if (enemy.windupFlashTimer > 0.0f) {
         const float flash = enemy.windupFlashTimer / archetype(enemy).windupFlashDuration;
         impDraw.material.baseColor = {0.95f, 0.88f, 0.20f + 0.15f * flash, 1.0f};
@@ -630,6 +628,15 @@ void GameApp::drawWardenDen(nu::RenderScene& scene) const {
         for (nu::DrawItem chain : den.chains) {
             chain.transform[3].y -= drop;
             chain.isStatic = drop == 0.0f;
+            scene.draws.push_back(chain);
+        }
+    }
+    const float torn = std::max(fall, encounter_.denTorn - renderBack_);
+    const float down = 4.905f * torn * torn;
+    if (editor || (sealed && down < 5.0f) || (opening && down < 5.0f)) {
+        for (nu::DrawItem chain : den.lowChains) {
+            chain.transform[3].y -= down;
+            chain.isStatic = down == 0.0f;
             scene.draws.push_back(chain);
         }
     }

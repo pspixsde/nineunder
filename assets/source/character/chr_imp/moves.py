@@ -3,6 +3,7 @@
   leap    down off a ledge. The game: LeapTiming in enemy_clips.hpp. He leaves the ground at GATHER and the last
           pose is held until he lands.
   land    over LeapTiming::land, ends in his stance.
+  hatch   out of a husk, over enemies.imp.riseDuration; the husk goes to pieces on the first frame.
 
     python moves.py          # writes the file
 """
@@ -49,7 +50,26 @@ def land():
     return shiver(ch, n, 1.2, 0, .5)
 
 
-CLIPS = {"leap": leap, "land": land}
+def hatch():
+    """He sits in it as it was: folded round his knees. The back goes first; it throws him open, arms and jaw wide, a breath
+    he has waited for since he died. Then the weight of the head pulls him forward onto his feet."""
+    feet = dict(**left(fz=.10, fx=.06), **right(fz=-.02, fx=.06))
+    fold = dict(py=-.66, pz=-.10, ppitch=30, sp=46, hp=34, hw=.2, jw=-14, **feet,
+                **both(hx=.04, hh=.36, hz=.22, cu=14, cf=20, ex=.7, wf=20, wd=0, fc=22, fs=0, tc=10, kx=.05))
+    ch, n = poses(.70, [
+        (0, fold),
+        (.07, dict(fold, py=-.63, sp=50, hp=38, sr=3)),
+        (.22, dict(py=-.26, pz=-.09, ppitch=-6, sp=-30, sy=9, sr=5, hp=-34, hr=9, hw=0, jw=34, **feet,
+                   **left(hx=.36, hh=.52, hz=.02, cu=22, cf=-8, ex=.1, ey=.2, wf=-26, wd=10, fc=-22, fs=18, tc=-12, kx=.2),
+                   **right(hx=.42, hh=.34, hz=-.10, cu=20, cf=-12, ex=.1, ey=.2, wf=-26, wd=6, fc=-22, fs=18, tc=-12, kx=.2))),
+        (.34, dict(py=-.16, pz=-.04, ppitch=2, sp=-18, sy=-5, sr=-3, hp=-18, hr=-8, hw=.3, jw=30, **left(fz=.12, fx=.04, hx=.30, hh=.36, hz=.12), **right(fz=-.04, fx=.04, hx=.30, hh=.26, hz=.04))),
+        (.50, dict(py=-.17, pz=.05, ppitch=14, sp=16, sy=3, hp=8, hr=5, hw=.6, jw=8, **left(fz=.10, fx=.02), **right(fz=-.04, fx=.02),
+                   **both(hx=.05, hh=.03, hz=.12, cu=4, cf=8, wf=4, fc=8, fs=2))),
+        (.62, dict(py=-.04, pz=.01, ppitch=3, sp=2, hp=-4, hr=-2, jw=12, **left(fz=.03), **right(fz=-.01)))], lag=.45)
+    return shiver(ch, n, 1.8, 0, .7)
+
+
+CLIPS = {"leap": leap, "land": land, "hatch": hatch}
 assert not set(CLIPS) & set(imp_clips.CLIPS)
 
 if __name__ == "__main__":

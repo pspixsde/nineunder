@@ -1,7 +1,7 @@
 """Builds the Arena I model kit (assets/models/env/arena_<group>.glb).
 
     python assets/source/env/textures.py            # first: the wall is displaced by its texture
-    blender -b --factory-startup -P assets/source/env/kit.py -- columns arches ruins iron urns husk tally wall windows piers gate den
+    blender -b --factory-startup -P assets/source/env/kit.py -- columns arches ruins iron urns husk tally wall windows piers gate den crevice
         ramparts statues scales bridges pylon tolls coffins cart lantern ferry ribs     # kit_journey.py
 
 Sizes follow the scale contract in docs/LEVELS.md and the colliders in game/src/prop_shapes.cpp.
@@ -13,8 +13,9 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import numpy as np
 from kit_lib import *
-from kit_breakables import IRON, husk, iron, skull, tally, urns
+from kit_breakables import IRON, husks, iron, skull, tally, urns
 from kit_den import den
+import kit_crevice
 import kit_journey
 
 PI = math.pi
@@ -893,7 +894,7 @@ def gate():
     return [p, gate_up(), d, g]
 
 
-GROUPS = dict(columns=columns, arches=arches, ruins=ruins, iron=iron, urns=urns, husk=husk, tally=tally, wall=wall, windows=windows, piers=piers, gate=gate, den=den,
+GROUPS = dict(columns=columns, arches=arches, ruins=ruins, iron=iron, urns=urns, husk=husks, tally=tally, wall=wall, windows=windows, piers=piers, gate=gate, den=den, crevice=kit_crevice.crevices,
               ramparts=kit_journey.ramparts, statues=kit_journey.statues, scales=kit_journey.scales, bridges=kit_journey.bridges, pylon=kit_journey.pylon,
               tolls=kit_journey.tolls, coffins=kit_journey.coffins, cart=kit_journey.cart, lantern=kit_journey.lantern, ferry=kit_journey.ferry, ribs=kit_journey.ribs)
 

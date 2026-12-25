@@ -24,7 +24,8 @@ struct WardenDen {
     float yaw = 0.0f;                   ///< Radians about +Y: a model facing +Z looks out of the mouth.
     std::array<nu::Vec3, 2> inside{};   ///< Side by side in the dark, out of sight.
     std::array<nu::Vec3, 2> outside{};  ///< Straight ahead of those, in the yard, on walkable ground.
-    std::vector<nu::DrawItem> chains;   ///< Hung across the mouth; not drawn once the Wardens have come out.
+    std::vector<nu::DrawItem> chains;   ///< Hung high across the mouth; not drawn once the Wardens have come out.
+    std::vector<nu::DrawItem> lowChains; ///< Below those: the first Brute to come out tears them down.
 };
 
 /// Procedural Arena I — The Grey Threshold: the ground's edge and the land around it, wall + gate, path, shore.

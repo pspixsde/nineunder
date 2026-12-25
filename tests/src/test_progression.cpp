@@ -74,10 +74,12 @@ TEST_CASE("progression: Arena I pace with the shipped tuning.json and map") {
 
     nine::RunState run = nine::newRunState(t.player.maxHp);
     std::vector<int> levelAfterPlace; // cleared one after the other
+    int extra = 0;                    // Imps in husks that no wave needs
     for (size_t i = 0; i < map.places.size(); ++i) {
         int xp = 0;
         for (const nine::MapObject& obj : map.objects) {
             if (nine::placeAt(map, obj.position) == static_cast<int>(i)) {
+                extra += obj.kind == nine::MapObjectKind::Husk && obj.variant == nine::kHuskFull ? 1 : 0;
                 xp += obj.kind == nine::MapObjectKind::Imp         ? impXp
                       : obj.kind == nine::MapObjectKind::Hellhound ? houndXp
                       : obj.kind == nine::MapObjectKind::Brute     ? bruteXp
@@ -86,6 +88,7 @@ TEST_CASE("progression: Arena I pace with the shipped tuning.json and map") {
         }
         for (const nine::WaveSpec& wave : map.places[i].waves) {
             xp += wave.imps * impXp + wave.hellhounds * houndXp + wave.brutes * bruteXp;
+            extra -= wave.imps;
         }
         (void)nine::addXp(run, xp, t.economy);
         levelAfterPlace.push_back(run.level);
@@ -95,11 +98,16 @@ TEST_CASE("progression: Arena I pace with the shipped tuning.json and map") {
     CHECK(levelAfterPlace == expected);
     CHECK(run.nox == 16);
     CHECK(run.pureNox == 3);
-    CHECK(run.xp == 30);
+    CHECK(run.xp == 45);
+    // Breaking every husk on the way is worth a level, not a build.
+    nine::RunState curious = run;
+    CHECK(extra == 16);
+    (void)nine::addXp(curious, extra * impXp, t.economy);
+    CHECK(curious.level == run.level + 1);
     const int wardenXp = t.enemies[static_cast<size_t>(nine::EnemyType::Warden)].xp;
     (void)nine::addXp(run, 2 * wardenXp, t.economy);
     CHECK(run.level == 12); // the boss pays a major power
-    CHECK(run.xp == 20);
+    CHECK(run.xp == 35);
     CHECK(run.nox == 22);
     CHECK(run.pureNox == 4);
 }

@@ -19,7 +19,7 @@ struct BreakLook {
     case MapObjectKind::Urn:
         return {0.25f, 0.14f, 0.32f};
     case MapObjectKind::Husk:
-        return {0.17f, 0.24f, 0.45f};
+        return {0.17f, 0.28f, 0.52f};
     case MapObjectKind::Tally:
         return {0.20f, 0.12f, 0.5f};
     case MapObjectKind::Brazier:

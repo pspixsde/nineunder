@@ -32,6 +32,11 @@ int WaveQueue::nextGroup(int alive, const EncounterTuning& tuning) const {
     return std::min(capacity - alive, remaining());
 }
 
+const char* waveTitle(const WaveSpec& wave) {
+    return wave.brutes > 1 ? "SCAVENGER BRUTES" : wave.brutes == 1 ? "SCAVENGER BRUTE"
+           : wave.hellhounds > wave.imps ? "HELLHOUND PACK" : "THE HUSKS CRACK";
+}
+
 AxeTiming axeTiming(AxeBlow blow) {
     switch (blow) {
     case AxeBlow::Sweep: return {0.45f, 0.083f, 0.167f, 1.05f, 3.2f, 0.0f, 0.12f};

@@ -67,18 +67,19 @@ enum class ProjectileOwner {
 
 enum class EncounterPhase {
     Fighting,    ///< Check for reinforcements or a completed wave.
-    InkStirring, ///< Between waves: the next wave is telegraphed in the ink pools
+    Stirring,    ///< Between waves: the next one is on its way out of husks, crevices and the den.
     Den,         ///< Wait for the player to finish an action.
     Wardens,     ///< Both twins must die before the gate can move.
     Cleared      ///< The gate sinks and the path opens
 };
 
-/// One enemy about to climb out of an ink pool.
-struct InkRise {
-    nu::Vec3 position{};
-    float delay = 0.0f; ///< Until the enemy emerges
-    float total = 0.0f; ///< Full telegraph length (drives the VFX)
+/// One enemy of a wave that is about to come out.
+struct Arrival {
     EnemyType type = EnemyType::Imp;
+    int from = -1;       ///< The husk or the crevice it is in (index into the map's objects); -1: the den.
+    float delay = 0.0f;  ///< Until it comes.
+    float total = 0.0f;  ///< The whole warning.
+    float rattle = 0.0f; ///< Until its husk shakes again.
 };
 
 /// How far he has got in one of the map's places (MapPlace).
@@ -102,7 +103,10 @@ struct EncounterState {
     EncounterPhase phase = EncounterPhase::Fighting;
     float phaseTimer = 0.0f;
     WaveQueue wave;
-    std::vector<InkRise> rising;
+    std::vector<Arrival> arriving;
+    std::vector<size_t> hatched; ///< Husks gone to pieces since the last tick with an Imp in them.
+    float denTorn = -1.0f;       ///< Seconds since a Brute came through the den's lower chains; < 0: they hang.
+    float twitch = 0.0f;         ///< Until one of the full husks near him stirs.
     bool gateMoving = false; ///< Cleared, and the gate has been set going (by its scene).
     float gateOpen = 0.0f; ///< 0 closed .. 1 fully sunk
     float valeLeft = 1.0f; ///< Sun-Glint Vale behind the wall: it dissolves as he walks into it (1 .. 0).
@@ -556,9 +560,17 @@ private:
     [[nodiscard]] const char* journeyGoal() const;
     void drawJourney(nu::RenderScene& scene);
     void updateEncounter(float dt);
-    void scheduleInkRises(int count);
+    /// Somebody is in this husk, and still would come out.
+    [[nodiscard]] bool huskHolds(size_t object) const;
+    /// Where an enemy of this place can come from: the full husks or the crevices, the nearest to him first.
+    [[nodiscard]] std::vector<size_t> entrances(MapObjectKind kind, int place);
+    void scheduleArrivals(int count);
+    void updateArrivals(float dt);
+    void updateHusks(float dt);
+    void updateDenChains(float dt);
+    void rattleHusk(size_t object, float strength);
+    Enemy& spawnHunter(EnemyType type, const nu::Vec3& position, float yaw, int place);
     void bringOutWardens();
-    void spawnRisenEnemy(EnemyType type, const nu::Vec3& position);
     void setGateClosed(bool closed);
     /// How far the gate is down in this frame, between two ticks.
     [[nodiscard]] float gateShown() const;

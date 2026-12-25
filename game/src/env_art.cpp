@@ -43,7 +43,7 @@ constexpr std::array<EnvSurface, kEnvMatCount> kSurfaces{{
 
 constexpr const char* kKitFiles[] = {"arena_columns", "arena_arches", "arena_ruins", "arena_iron", "arena_urns",
                                        "arena_husk",    "arena_tally",  "arena_wall",
-                                       "arena_windows", "arena_piers", "arena_gate", "arena_den",
+                                       "arena_windows", "arena_piers", "arena_gate", "arena_den", "arena_crevice",
                                        "arena_ramparts", "arena_statues", "arena_scales", "arena_bridges", "arena_pylon", "arena_tolls",
                                        "arena_coffins", "arena_cart", "arena_lantern", "arena_ferry", "arena_ribs"};
 constexpr const char* kMaps[] = {"albedo", "normal", "orm"};

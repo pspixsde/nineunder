@@ -37,7 +37,7 @@ PropPose GameApp::propPose(size_t index) const {
     }
     const Breakable& b = breakables_[index];
     pose.stage = propStage(b, hitsToBreak(obj.kind, tuning_.breakables));
-    if (b.touched() && !b.broken) {
+    if ((b.touched() || b.moving()) && !b.broken) {
         const LeanPose lean = leanPose(obj.kind, b.lean - b.leanVelocity * renderBack_, propScale(obj), b.hangs);
         pose.at = glm::translate(nu::Mat4{1.0f}, obj.position + lean.shift) * glm::mat4_cast(lean.turn) *
                   glm::translate(nu::Mat4{1.0f}, -obj.position) * pose.at;
@@ -258,6 +258,9 @@ void GameApp::breakProp(size_t index, const nu::Mat4& at, const nu::Vec3& dir, c
         sounds_.playAt(Sfx::InkSplat, obj.position, 0.8f);
         break;
     case MapObjectKind::Husk:
+        if (obj.variant == kHuskFull && (encounter_.phase == EncounterPhase::Fighting || encounter_.phase == EncounterPhase::Stirring)) {
+            encounter_.hatched.push_back(index); // what was in it comes out at the next safe moment (updateHusks)
+        }
         droplets(10, true);
         sounds_.playAt(Sfx::BreakBone, middle);
         sounds_.playAt(Sfx::InkSplat, obj.position, 0.5f);
@@ -294,7 +297,7 @@ void GameApp::breakProp(size_t index, const nu::Mat4& at, const nu::Vec3& dir, c
 
 void GameApp::updateBreakables(float dt) {
     for (size_t i = 0; i < breakables_.size(); ++i) {
-        if (breakables_[i].touched()) {
+        if (breakables_[i].touched() || breakables_[i].moving()) {
             updateBreakable(breakables_[i], dt);
         }
     }

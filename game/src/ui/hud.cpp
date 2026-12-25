@@ -910,8 +910,8 @@ void Hud::drawObjective(ImDrawList* dl, const HudModel& m, float s) {
     } else if (m.wardens) {
         std::snprintf(label, sizeof(label), "%s", m.enraged ? "UNBOUND WARDEN  /  ENRAGED" : "THE UNBOUND WARDENS");
         color = m.enraged ? col::kBloodBright : col::kGold;
-    } else if (m.inkStirring) {
-        std::snprintf(label, sizeof(label), "THE INK STIRS");
+    } else if (m.stirring) {
+        std::snprintf(label, sizeof(label), "SOMETHING STIRS");
         color = kSoulText;
     } else if (m.place != nullptr) {
         std::snprintf(label, sizeof(label), "%s", m.enemiesAlive > 0 && *m.place != '\0' ? m.place : m.goal);
@@ -944,7 +944,7 @@ void Hud::drawObjective(ImDrawList* dl, const HudModel& m, float s) {
     }
 
     // One ember for each enemy; it goes out when they fall.
-    if (m.arenaCleared || m.inkStirring || waveTotal_ <= 0 || (m.place != nullptr && m.enemiesAlive <= 0)) {
+    if (m.arenaCleared || m.stirring || waveTotal_ <= 0 || (m.place != nullptr && m.enemiesAlive <= 0)) {
         return;
     }
     const float py = y + ts.y + 20.0f * s;

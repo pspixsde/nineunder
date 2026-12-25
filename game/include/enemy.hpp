@@ -64,8 +64,9 @@ struct EnemyArchetype {
     float windupDuration = 0.45f;
     float windupFlashDuration = 0.45f;
     float firstAttackDelay = 0.6f; ///< Placed in the map.
-    float risenAttackDelay = 1.2f; ///< Risen from the ink.
-    float riseDuration = 0.7f;     ///< Climbing out of an ink pool (untouchable).
+    float risenAttackDelay = 1.2f; ///< Come with a wave.
+    float riseDuration = 0.7f;     ///< Imp: unfolding out of a husk (untouchable).
+    float roamRadius = 6.0f;       ///< How far from home it wanders.
 
     float attackDamage = 46.0f; ///< Spit: 7.4 % of his HP, 14 to kill him.
     int xp = 10;                ///< Given on death: 2.5 per fireball it takes (BALANCE.md -> Progression).
@@ -148,8 +149,7 @@ using EnemyArchetypes = std::array<EnemyArchetype, static_cast<size_t>(EnemyType
     h.windupDuration = 0.55f;
     h.windupFlashDuration = 0.55f;
     h.firstAttackDelay = 0.8f;
-    h.risenAttackDelay = 1.0f;
-    h.riseDuration = 0.7f;
+    h.risenAttackDelay = 0.4f;
     h.attackDamage = 84.0f;
     h.xp = 15; // 6 fireballs
     h.turnRate = 280.0f;
@@ -175,8 +175,8 @@ using EnemyArchetypes = std::array<EnemyArchetype, static_cast<size_t>(EnemyType
     b.windupDuration = 0.95f;
     b.windupFlashDuration = 0.95f;
     b.firstAttackDelay = 0.8f;
-    b.risenAttackDelay = 1.0f;
-    b.riseDuration = 1.2f;
+    b.risenAttackDelay = 0.4f;
+    b.roamRadius = 13.0f;
     b.attackDamage = 140.0f;
     b.xp = 30; // 12 fireballs
     b.lungeDistance = 1.2f;
@@ -285,7 +285,8 @@ struct Enemy {
     float scorchDpsAccum = 0.0f;
     float burnDpsAccum = 0.0f;
     EnemyAiState ai = EnemyAiState::Roam;
-    float riseTimer = 0.0f; ///< > 0 while climbing out of an ink pool (inactive, untouchable)
+    float riseTimer = 0.0f; ///< > 0 while it is still coming out of a husk, a crevice or the den (inactive, untouchable).
+    nu::Vec3 wayOut{0.0f};  ///< Its velocity meanwhile; zero: it unfolds where it is.
     float finisherTime = -1.0f; ///< >= 0: into the `finished` clip, in Scoriath's grip and after (finisher.hpp).
     std::vector<float> burnStacks{};
 

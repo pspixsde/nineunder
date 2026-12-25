@@ -18,7 +18,7 @@
 namespace nine {
 
 /// One-off moves the player model acts out on top of locomotion.
-enum class PlayerAction : std::uint8_t { Cast, LavaWave, Dash, Barrier, Ult, Reload, Hit, Knockdown, Death, Wake, Finisher };
+enum class PlayerAction : std::uint8_t { Cast, LavaWave, Dash, Barrier, Ult, Reload, Hit, Knockdown, Bound, Death, Wake, Finisher };
 
 /// The beats of the death clip in seconds (clips.py: death): his steps back, his knees on the ground,
 /// his chest on it. He comes to lie kDeathBack metres behind where he stood.

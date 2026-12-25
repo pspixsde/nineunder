@@ -1,7 +1,8 @@
 #pragma once
 
 // What Scoriath's fire does outside his body (presentation only): his shots and the wake they drag, the
-// burst where they land, the ground his slide tears open, and the eruption of the ultimate.
+// burst where they land, the ground his slide tears open, and the eruption of the ultimate. And what a
+// Warden's iron does, which is no fire at all: the air it cuts and the stone it breaks (steel_fx.cpp).
 // Fire on his body: body_fire.hpp. What burns and hurts: ScorchZone and Projectile in game_app.hpp.
 
 #include "arena_fx.hpp"
@@ -28,9 +29,13 @@ public:
     int launch(const nu::Vec3& at, const nu::Vec3& direction, const nu::Vec3& carried, float power);
     /// The shot has come to `at`.
     void extendWake(int id, const nu::Vec3& at);
-    /// A clean arc of fire, as wide as a blade, that is gone after `seconds`. `age`: how long ago it passed `at`.
-    int beginStreak(const nu::Vec3& at, float width, float seconds);
-    void extendStreak(int id, const nu::Vec3& at, float age);
+    /// A blade too fast to see: the air it cut hangs there for `seconds`, bright where its edge went. `heel` and `toe`:
+    /// the ends of the edge. `age`: how long ago it was there. `floor`: the ground it drags dust off. (steel_fx.cpp)
+    int beginSlash(const nu::Vec3& heel, const nu::Vec3& toe, float seconds, float strength = 1.0f);
+    void extendSlash(int id, const nu::Vec3& heel, const nu::Vec3& toe, float age, float floor);
+    /// Iron strikes stone at `at`: chips, dust rolling out and a few pale sparks along `out`; from `power` 1 up the
+    /// paving breaks and its slabs stand up along `along`. (steel_fx.cpp)
+    void smash(const nu::Vec3& at, const nu::Vec3& out, const nu::Vec3& along, float power, float floor);
     /// What a Warden's flame leaves behind over one tick: puffs, because the wake's straight stretches would gape in its bends.
     void shedFire(const nu::Vec3& at, const nu::Vec3& velocity, float dt);
     /// The shot itself: a tumbling clot of molten rock with fire torn back off it.
@@ -97,6 +102,7 @@ private:
         float lifetime = 0.5f;
         float size = 0.008f;
         float floor = -1.0e6f;
+        bool pale = false; ///< Struck off iron: white, and gone before it reddens.
     };
     /// A piece of rock, white-hot to black: thrown, or (`rooted`) a slab heaved up beside the slide's track.
     struct Chunk {
@@ -115,6 +121,7 @@ private:
         int mesh = 0;
         bool rooted = false;
         bool splinter = false; ///< A flat, sharp piece of the barrier instead of a stone.
+        bool stone = false;    ///< Grey paving, never molten.
     };
     struct Smoke {
         nu::Vec3 position{0.0f};
@@ -124,6 +131,7 @@ private:
         float size = 0.6f;
         float density = 0.5f;
         float seed = 0.0f;
+        nu::Vec3 color{0.16f, 0.14f, 0.13f};
     };
     struct Wake {
         struct Point {
@@ -135,8 +143,20 @@ private:
         int id = 0;
         float width = 0.3f;
         float lifetime = 0.4f;
-        bool streak = false;       ///< Bends hard (beginStreak): its stretches overlap, and fade where they come at the lens.
         std::vector<Point> points; ///< Oldest first.
+    };
+    /// Where a blade went. Drawn as one ribbon whose rows are evenly spaced in time.
+    struct Slash {
+        struct Edge {
+            nu::Vec3 heel{0.0f};
+            nu::Vec3 toe{0.0f};
+            float age = 0.0f;
+        };
+        int id = 0;
+        float lifetime = 0.2f;
+        float seed = 0.0f;
+        float strength = 1.0f; ///< 0..1: how much of it is seen.
+        std::vector<Edge> edges; ///< Oldest first.
     };
     struct Track {
         struct Point {
@@ -183,6 +203,8 @@ private:
     };
 
     void createShell(nu::MeshFactory& factory);
+    void createRibbon(nu::MeshFactory& factory);
+    void appendSlashes(const SpriteView& view, float back, std::vector<nu::DrawItem>& out) const;
     /// The point of the barrier in that direction from its middle.
     [[nodiscard]] nu::Vec3 onBarrier(const nu::Vec3& direction) const;
     void addFlame(const Flame& flame);
@@ -203,12 +225,17 @@ private:
     std::array<nu::GpuMesh, 4> splinters_{};
     nu::GpuMesh sheath_{};
     std::array<nu::GpuMesh, 2> shells_{}; ///< The barrier's far side, seen from inside, and its near side.
+    static constexpr int kRibbonRows = 64;
+    static constexpr size_t kMaxSlashes = 6;
+    nu::GpuMesh ribbon_{};
+    mutable std::array<std::array<nu::Mat4, kRibbonRows>, kMaxSlashes> ribbonRows_{}; ///< Alive until the frame is drawn.
     Barrier barrier_;
     std::vector<Flame> flames_;
     std::vector<Spark> sparks_;
     std::vector<Chunk> chunks_;
     std::vector<Smoke> smoke_;
     std::vector<Wake> wakes_;
+    std::vector<Slash> slashes_;
     std::vector<Track> tracks_;
     std::vector<Pit> pits_;
     std::vector<Jet> jets_;

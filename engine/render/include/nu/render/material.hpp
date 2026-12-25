@@ -60,6 +60,10 @@ inline constexpr float kMapLick = 262144.0f;
 inline constexpr float kMapVeiled = 524288.0f;
 /// The illusion itself (shaders/vale.slang): metallic = 0 the ground, 1 grass blades. BlendMode::Masked.
 inline constexpr float kMapVale = 1048576.0f;
+/// The air a fast blade has just cut: a ribbon from its heel (u = 0) to its toe (1), v = 0 where it came from .. 1 where
+/// it is now. Pale streaks along its way and a bright line where the toe went; it closes from the heel out as it ages.
+/// metallic / roughness = its age 0..1 at v = 0 / 1, rim = (seed, metres along it, brightness, 0). BlendMode::Alpha.
+inline constexpr float kMapSlash = 2097152.0f;
 /// Sprite flags: MaterialGpu::emissive.w seeds the noise so no two sprites match.
 
 struct MaterialGpu {

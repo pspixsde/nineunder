@@ -2,6 +2,7 @@
 
 #include "finisher.hpp"
 #include "encounter.hpp"
+#include "snare.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -54,6 +55,9 @@ EnemyClipPhase enemyClipPhase(const Enemy& e, const EnemyArchetype& a, float spe
         if (e.ai == EnemyAiState::Recover) {
             return {kick ? "kick_recover" : chop ? "chop_recover" : sweep ? "sweep_recover" : "backhand_recover",
                     phase(e.recoverTimer, recoverSeconds(e, a))};
+        }
+        if (w.snareTime >= 0.0f) {
+            return {"snare", std::min(w.snareTime / kSnareSeconds, 1.0f)};
         }
         switch (w.lantern) {
         case LanternMove::Raise: return {"guard_raise", std::min(w.lanternTime / kGuardRaise, 1.0f)};

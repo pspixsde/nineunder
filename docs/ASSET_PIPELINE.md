@@ -26,7 +26,7 @@ Use Python with NumPy and Pillow, and point `NU_BLENDER` at Blender 4.2.
 
 ```powershell
 python assets/source/env/textures.py
-& $env:NU_BLENDER -b --factory-startup --python-exit-code 1 -P assets/source/env/kit.py -- columns arches ruins iron urns husk tally wall windows piers gate den ramparts statues scales bridges pylon tolls coffins cart lantern ferry ribs
+& $env:NU_BLENDER -b --factory-startup --python-exit-code 1 -P assets/source/env/kit.py -- columns arches ruins iron urns husk tally wall windows piers gate den ramparts statues scales bridges pylon tolls coffins cart lantern ferry ribs snare
 ```
 
 Pass only the groups you changed after `--`. The scripts write `assets/textures/env/` and

@@ -149,6 +149,8 @@ Full packs (with `License.txt`) are in `assets/source/audio/kenney/<pack>/`:
   or generation; the recipe is in the script's header. Loudest 50 ms: grab −15 dB, blow −11,
   slam −12, heal −18. In ffmpeg, write `bandpass=…:t=h:w=…`: without `t=h` the width is a Q
   factor and the filter whistles.
+- **Chain snare** — `assets/source/audio/snare_mix.py`: `snare_draw`, `snare_whirl`, `snare_catch`, `snare_strain`, `snare_break`, `snare_fall`;
+  no new recordings or generation; the recipe is in the script's header.
 - **Ink and landings** — `assets/source/audio/ink_sounds_mix.py`: `ink_quench`, `ink_pull`, `land_heavy`; no new recordings
   or generation; the recipe is in the script.
 - **Heavy footsteps (v0.13.0)** — `assets/source/audio/footstep_heavy_mix.py`, six variants,

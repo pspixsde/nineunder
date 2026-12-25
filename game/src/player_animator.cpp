@@ -324,6 +324,15 @@ void PlayerAnimator::trigger(PlayerAction action, const nu::Vec3& direction, flo
             full_.age = 0.6f * kLayerFadeIn;
         }
         break;
+    case PlayerAction::Bound: // the chains slam his arms to his body
+        upper_.active = false;
+        runTime_ = 0.0f;
+        stopTime_ = turnTime_ = -1.0f;
+        if (const nu::AnimationClip* c = clip("snared")) {
+            startLayer(full_, action, c, 1.0f, 0.0f, false, 1.0f);
+            full_.age = 0.45f * kLayerFadeIn;
+        }
+        break;
     case PlayerAction::Dash:
         // One lunge clip, timed to the sprint (plus a short recovery): he faces the dash while
         // it lasts (PlayerAnimInput::dashing), then turns back to the aim.

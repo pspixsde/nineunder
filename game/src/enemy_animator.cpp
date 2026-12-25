@@ -2,6 +2,7 @@
 
 #include "clip_file.hpp"
 #include "encounter.hpp"
+#include "snare.hpp"
 #include "finisher.hpp"
 #include "game_math.hpp"
 
@@ -31,7 +32,7 @@ float blendSeconds(std::string_view from, std::string_view to) {
     if (to == "roar") {
         return 0.28f;
     }
-    if (to == "guard_raise" || to == "chop_windup" || to == "sweep_windup") {
+    if (to == "guard_raise" || to == "chop_windup" || to == "sweep_windup" || to == "snare") {
         return 0.18f; // the axe comes round from behind him
     }
     if (to == "chop" || to == "sweep" || to == "backhand" || to.ends_with("_recover")) {
@@ -82,6 +83,12 @@ void bendInto(nu::Pose& pose, const EnemyPoseState& s, const Enemy& e, std::span
     const float bend = s.playing == "turn" ? 0.0f : std::clamp(s.swing * 0.13f, -0.55f, 0.55f);
     yaw(spine, bend);
     yaw(neck, std::clamp(e.lookYaw * 0.8f - bend * 0.6f, -kLookMax, kLookMax));
+}
+
+/// The two ends of the great crescent's edge, from the joint in his grip: heel and toe.
+std::array<nu::Vec4, 2> axeCorners(bool mirrored) {
+    const float side = mirrored ? -1.0f : 1.0f;
+    return {nu::Vec4{0.46f * side, 0.84f, 0.92f, 1.0f}, nu::Vec4{0.44f * side, 0.80f, 2.22f, 1.0f}};
 }
 
 void tint(std::span<nu::DrawItem> draws, const Enemy& e, const Tuning& tuning, float time) {
@@ -177,7 +184,7 @@ void EnemyAnimator::load(nu::Renderer& renderer, const EnemyArchetypes& types) {
             continue;
         }
         const auto& skeleton = c.model->skeleton();
-        if (arch.dropHeight > 0.0f) {
+        if (arch.dropHeight > 0.0f || arch.attack == EnemyAttack::WardenAxe) {
             c.moves = loadClipFile(path, "moves", skeleton);
         }
         c.markerScale = enemyModelScale(arch);
@@ -211,6 +218,7 @@ void EnemyAnimator::load(nu::Renderer& renderer, const EnemyArchetypes& types) {
         if (i == static_cast<size_t>(EnemyType::Warden)) {
             wardenLantern_ = skeleton.find("lantern");
             wardenAxe_ = skeleton.find("axe");
+            wardenHand_ = skeleton.find("hand_r"); // of the twin, the joint in that place is his hand_l
             for (const char* n : {"head", "chest", "spine", "pelvis", "pauldron_l", "pauldron_r", "forearm_l", "forearm_r", "thigh_l", "thigh_r", "shin_l", "shin_r"}) {
                 if (const int joint = skeleton.find(n); joint >= 0) {
                     wardenBody_.push_back(joint);
@@ -356,7 +364,7 @@ void EnemyAnimator::update(float dt, std::span<const Enemy> enemies, const Tunin
             }
         }
         const bool committed = e.type == EnemyType::Warden &&
-                               (e.ai != EnemyAiState::Chase || e.warden.roarLeft > 0.0f || e.warden.lantern != LanternMove::Down);
+                               (e.ai != EnemyAiState::Chase || e.warden.roarLeft > 0.0f || e.warden.lantern != LanternMove::Down || e.warden.snareTime >= 0.0f);
         if (e.type == EnemyType::Warden && e.alive && !committed && !e.windingUp && e.staggerTimer <= 0.0f) {
             bendInto(state.pose, state, e, {}, c.neck); // working his way round him, he does not take his eyes off him
         }
@@ -391,7 +399,37 @@ void EnemyAnimator::update(float dt, std::span<const Enemy> enemies, const Tunin
             nu::blendPoses(state.pose, state.carry, glm::smoothstep(0.0f, 1.0f, state.carryLeft / state.carryTime), state.pose);
         }
         nu::computeSkinPalette(skeleton, state.pose, state.globals, state.palette);
+        if (e.type == EnemyType::Warden) {
+            leaveAxe(state, e, skeleton, dt);
+        }
     }
+}
+
+void EnemyAnimator::leaveAxe(EnemyPoseState& state, const Enemy& e, const nu::Skeleton& skeleton, float dt) const {
+    constexpr float kHome = 0.22f; // seconds; if he is struck off it, it is back in his hand after so long
+    const auto axe = static_cast<size_t>(wardenAxe_);
+    if (wardenAxe_ < 0 || axe >= state.globals.size()) {
+        return;
+    }
+    const nu::Mat4 held = state.root * state.globals[axe];
+    if (e.alive && e.warden.snareTime >= kSnarePlant && e.warden.snareTime < kSnareTake) {
+        if (state.axeAway < 1.0f) {
+            state.axeAway = 1.0f;
+            state.axeStands = held;
+        }
+    } else {
+        state.axeAway = std::max(0.0f, state.axeAway - dt / kHome);
+    }
+    if (state.axeAway <= 0.0f) {
+        return;
+    }
+    const float k = glm::smoothstep(0.0f, 1.0f, state.axeAway);
+    const float scale = glm::length(nu::Vec3{held[0]});
+    const auto turn = [scale](const nu::Mat4& m) { return glm::normalize(glm::quat_cast(nu::Mat3{m} / scale)); };
+    const nu::Mat4 at = glm::translate(nu::Mat4{1.0f}, glm::mix(nu::Vec3{held[3]}, nu::Vec3{state.axeStands[3]}, k)) *
+                        glm::mat4_cast(glm::slerp(turn(held), turn(state.axeStands), k)) * glm::scale(nu::Mat4{1.0f}, nu::Vec3{scale});
+    state.globals[axe] = glm::inverse(state.root) * at;
+    state.palette[axe] = state.globals[axe] * skeleton.joints[axe].inverseBind;
 }
 
 void EnemyAnimator::pinVictim(size_t index, const nu::Vec3& grip, const nu::Vec3& weight) {
@@ -432,19 +470,50 @@ std::optional<nu::Mat4> EnemyAnimator::lanternFrame(size_t index) const {
     return state.renderRoot * state.renderPalette[joint] * glm::inverse(c.model->skeleton().joints[joint].inverseBind);
 }
 
-std::optional<nu::Vec3> EnemyAnimator::axeHead(const Enemy& warden, std::string_view clip, float seconds, const nu::Vec3& feet,
+std::optional<std::array<nu::Vec3, 2>> EnemyAnimator::axeEdge(const Enemy& warden, std::string_view clip, float seconds, const nu::Vec3& feet,
                                                const EnemyArchetype& arch) const {
     const Creature& c = creatures_[warden.warden.mirrored ? kTwin : static_cast<size_t>(EnemyType::Warden)];
     const nu::AnimationClip* swing = c.model ? c.clip(clip) : nullptr;
     if (!swing || wardenAxe_ < 0) {
         return std::nullopt;
     }
-    const nu::Vec4 head{warden.warden.mirrored ? -0.384f : 0.384f, 0.70f, 1.38f, 1.0f}; // from the joint in his grip
+    const auto [heel, toe] = axeCorners(warden.warden.mirrored);
     nu::Pose pose;
     std::vector<nu::Mat4> globals, palette;
     nu::sampleClip(c.model->skeleton(), *swing, seconds, false, pose);
     nu::computeSkinPalette(c.model->skeleton(), pose, globals, palette);
-    return nu::Vec3{placement(feet, warden.yaw, warden.type, enemyModelScale(arch)) * globals[static_cast<size_t>(wardenAxe_)] * head};
+    const nu::Mat4 axe = placement(feet, warden.yaw, warden.type, enemyModelScale(arch)) * globals[static_cast<size_t>(wardenAxe_)];
+    return std::array{nu::Vec3{axe * heel}, nu::Vec3{axe * toe}};
+}
+
+std::optional<nu::Vec3> EnemyAnimator::throwingHand(size_t index, bool drawn) const {
+    const auto hand = static_cast<size_t>(wardenHand_);
+    if (wardenHand_ < 0 || index >= poses_.size()) {
+        return std::nullopt;
+    }
+    const EnemyPoseState& state = poses_[index];
+    const auto& palette = drawn ? state.renderPalette : state.palette;
+    if (hand >= palette.size()) {
+        return std::nullopt;
+    }
+    // The middle of the fist: where the axe sits in it. The palette takes bind-pose points.
+    const Creature& c = creatures_[state.mirrored ? kTwin : static_cast<size_t>(EnemyType::Warden)];
+    const nu::Vec4 grip = glm::inverse(c.model->skeleton().joints[static_cast<size_t>(wardenAxe_)].inverseBind)[3];
+    return nu::Vec3{(drawn ? state.renderRoot : state.root) * palette[hand] * grip};
+}
+
+std::optional<nu::Vec3> EnemyAnimator::axeBite(size_t index) const {
+    if (wardenAxe_ < 0 || index >= poses_.size() || static_cast<size_t>(wardenAxe_) >= poses_[index].globals.size()) {
+        return std::nullopt;
+    }
+    const EnemyPoseState& state = poses_[index];
+    const nu::Mat4 axe = state.root * state.globals[static_cast<size_t>(wardenAxe_)];
+    nu::Vec3 low{0.0f, 1.0e9f, 0.0f};
+    for (const nu::Vec4& edge : axeCorners(state.mirrored)) {
+        const nu::Vec3 at{axe * edge};
+        low = at.y < low.y ? at : low;
+    }
+    return low;
 }
 
 std::vector<nu::Vec3> EnemyAnimator::embers(size_t index) const {

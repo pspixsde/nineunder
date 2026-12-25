@@ -41,6 +41,8 @@ struct EnemyPoseState {
     nu::Pose carry;          ///< The pose that the last cut left behind...
     float carryLeft = 0.0f;  ///< ...how long it still shows through, seconds...
     float carryTime = 1.0f;  ///< ...of how many.
+    float axeAway = 0.0f;    ///< Warden, throwing: 1 while his axe is stuck in the stone, then down to 0 as it comes back to his hand...
+    nu::Mat4 axeStands{1.0f}; ///< ...from there (world).
 };
 
 class EnemyAnimator {
@@ -65,8 +67,11 @@ public:
     /// The lantern as it is drawn this frame: the ring is at its origin, the cage hangs down its -y.
     [[nodiscard]] std::optional<nu::Mat4> lanternFrame(size_t index) const;
     /// The head of a Warden's axe (world), `seconds` into one of his clips, with him at `feet`.
-    [[nodiscard]] std::optional<nu::Vec3> axeHead(const Enemy& warden, std::string_view clip, float seconds, const nu::Vec3& feet,
+    [[nodiscard]] std::optional<std::array<nu::Vec3, 2>> axeEdge(const Enemy& warden, std::string_view clip, float seconds, const nu::Vec3& feet,
                                                   const EnemyArchetype& arch) const;
+    /// The fist a Warden throws with (world), as updated or as `drawn`, and the lowest point of his axe's edge.
+    [[nodiscard]] std::optional<nu::Vec3> throwingHand(size_t index, bool drawn) const;
+    [[nodiscard]] std::optional<nu::Vec3> axeBite(size_t index) const;
     /// Points all over a Warden, for the fire on him.
     [[nodiscard]] std::vector<nu::Vec3> embers(size_t index) const;
     [[nodiscard]] nu::Vec3 spitOrigin(const nu::Vec3& feet, float yaw) const;
@@ -76,6 +81,8 @@ public:
                       float yaw, bool selected, bool mirrored = false) const;
 
 private:
+    /// While he throws the snare his axe stays where he drove it in, whatever his hand does.
+    void leaveAxe(EnemyPoseState& state, const Enemy& e, const nu::Skeleton& skeleton, float dt) const;
     struct Creature {
         std::optional<nu::ModelAsset> model;
         std::vector<nu::AnimationClip> moves; ///< From its `_moves` file (clip_file.hpp).
@@ -98,6 +105,7 @@ private:
     int impJaw_ = -1;
     int wardenLantern_ = -1;       ///< The twins' joints are in the same order.
     int wardenAxe_ = -1;
+    int wardenHand_ = -1;          ///< The one that holds it.
     std::vector<int> wardenBody_;
     float time_ = 0.0f;
 };

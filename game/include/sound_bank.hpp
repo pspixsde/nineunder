@@ -48,6 +48,12 @@ enum class Sfx : std::uint8_t {
     BruteSwing,  ///< ...comes down
     BruteSlam,   ///< ...and lands
     BruteDeath,
+    SnareDraw,   ///< a Warden pulls the chain snare off his hip
+    SnareWhirl,  ///< ...once for every turn over his head
+    SnareCatch,  ///< it wraps round Scoriath
+    SnareStrain, ///< he throws himself against it
+    SnareBreak,  ///< ...and bursts it
+    SnareFall,   ///< it misses him and hits stone, or breaks on his barrier
     InkRise,
     WaveStir,
     GateOpen,

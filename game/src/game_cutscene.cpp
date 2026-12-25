@@ -32,6 +32,7 @@ void GameApp::startCutscene(CutsceneKind kind) {
     gameplayActive_ = false;
     cutscene_ = Cutscene{};
     cutscene_.kind = kind;
+    dropBonds();
     if (kind == CutsceneKind::Vale) {
         // Whatever he was doing is over: he walks.
         if (dashActive()) {

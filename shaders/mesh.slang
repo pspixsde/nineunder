@@ -68,7 +68,7 @@ struct DrawData {
     float roughness;
     float mapFlags;         // see MaterialGpu (material.hpp): bit 0 base colour map, bit 1 normal map,
                             // bit 2 water, bit 3 environment surface, bits 4-8 sprites, sky, ink fall,
-                            // bit 9 molten rock, bit 16 sludge
+                            // bit 9 molten rock, bit 16 sludge, bit 21 a blade's slash
     float emissiveMapScale; // multiplier on the emissive texture
     float4 emissive; // rgb HDR (values > 1 bloom); w = joint-palette offset on skinned draws
     float4 rim;      // rgb tint, w = strength
@@ -1113,6 +1113,25 @@ float2 trailShape(float2 uv, float t)
     return float2(cover, saturate(burn * 0.55 + sheet * 0.55 - age * 0.55));
 }
 
+// The air a fast blade has just cut (kMapSlash): coverage, and how much of it is the bright line of the edge.
+float2 slashShape(float2 uv)
+{
+    float seed = gDraw.rim.x;
+    float s = uv.y * gDraw.rim.y;
+    float u = uv.x;
+    float age = saturate(lerp(gDraw.metallic, gDraw.roughness, uv.y));
+    float lines = vnoise(float3(u * 38.0 + seed, s * 0.40, seed)) * 0.55 + vnoise(float3(u * 13.0 - seed, s * 0.22, seed + 4.0)) * 0.60;
+    lines = smoothstep(0.42, 0.88, lines);
+    float shut = lerp(-0.35, 1.0, age); // the air closes behind it, from the haft out
+    float left = 1.0 - age;
+    float air = smoothstep(shut, shut + 0.55, u) * (0.22 + 0.78 * lines) * left;
+    float at = (0.955 - u) / lerp(0.020, 0.008, age);
+    float edge = exp(-at * at) * left * lerp(0.55, 1.0, vnoise(float3(s * 1.3, seed * 3.0, u * 9.0)));
+    float glow = exp(-saturate(0.955 - u) * 13.0) * left * 0.45;
+    float ends = smoothstep(0.0, 0.10, u) * smoothstep(1.0, 0.975, u) * smoothstep(0.0, 0.10, uv.y) * smoothstep(1.0, 0.985, uv.y);
+    return float2(saturate(air * 0.95 + glow + edge) * ends, saturate(edge + glow * 0.8));
+}
+
 float mistShape(float2 uv, float seed, float t)
 {
     float2 c = (uv - 0.5) * 2.0;
@@ -1311,6 +1330,16 @@ float4 shadePixel(VsOut i)
             discard;
         }
         return float4(fireColor(f.y) * emissive * (1.0 - fogFactor(i.worldPos)), a);
+    }
+    if ((mapFlags & 2097152u) != 0u) {
+        float2 f = slashShape(i.uv);
+        float a = f.x * gDraw.baseColor.a * smoothstep(0.7, 2.2, length(uFrame.cameraPos.xyz - i.worldPos));
+        if (kBlendMode != 0 && a < 0.003) {
+            discard;
+        }
+        float3 air = lerp(uFrame.fogColor.rgb * 1.7 + 0.16, gDraw.baseColor.rgb * gDraw.rim.z, f.y);
+        float fog = fogFactor(i.worldPos);
+        return float4(lerp(air, mistColor(i.worldPos, fog), fog), a);
     }
     if ((mapFlags & 64u) != 0u) {
         // Fades out as the camera nears it, so no card ever slices across the view.

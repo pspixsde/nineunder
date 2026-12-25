@@ -75,6 +75,8 @@ void GameApp::tickWarden(Enemy& enemy, float dt) {
     const int most = std::max(1, arch.lanternCharges);
     w.kickCooldown = std::max(0.0f, w.kickCooldown - dt);
     w.lanternCooldown = std::max(0.0f, w.lanternCooldown - dt);
+    w.snareCooldown = std::max(0.0f, w.snareCooldown - dt);
+    w.apart = flatDistance(enemy.position, character().position()) >= arch.snareNear ? w.apart + dt : 0.0f;
     w.glow += (static_cast<float>(w.charge) / static_cast<float>(most) - w.glow) * std::min(1.0f, 5.0f * dt);
     if (!w.enraged || w.roarLeft > kWardenRoar - kRoarBurst) {
         return;
@@ -218,7 +220,7 @@ void GameApp::startSwing(Enemy& enemy) {
     enemy.lungeHit = false;
     enemy.ai = EnemyAiState::Lunge;
     enemy.lungeTimer = axeTiming(enemy.warden.blow).swing;
-    enemy.warden.streak = 0;
+    enemy.warden.slash = 0;
     sounds_.playAt(arch.attackSfx, enemy.position + nu::Vec3{0.0f, arch.halfHeight, 0.0f});
 }
 
@@ -258,8 +260,9 @@ void GameApp::updateAxe(Enemy& enemy, float dt) {
             motes_.puffAsh(stood + kUp * 0.1f, tuning_.feel.footfallAsh);
         }
     }
-    if (w.blow != AxeBlow::Kick && now <= timing.until + 0.05f) {
-        streakAxe(enemy, stood, std::max(before, 0.0f), now);
+    const float quick = std::max(0.0f, timing.contact - 0.1f); // the backhand is hauled back first: that cuts nothing
+    if (w.blow != AxeBlow::Kick && now > quick && now <= timing.until + 0.05f) {
+        trailAxe(enemy, stood, std::max(before, quick), now);
     }
 
     const bool lands = before < timing.contact && now >= timing.contact;
@@ -272,8 +275,7 @@ void GameApp::updateAxe(Enemy& enemy, float dt) {
             motes_.puffAsh(glm::mix(enemy.position, tip, along) + kUp * 0.08f, tuning_.feel.footfallAsh * 3);
         }
         const nu::Vec3 split = tip - enemy.lungeDir * 0.3f;
-        abilityFx_.burst(split, kUp, 1.7f, false, tip.y); // the paving breaks where the blade goes in
-        abilityFx_.scorch(split, 0.75f, 1.1f);
+        abilityFx_.smash(split, kUp, enemy.lungeDir, 1.7f, tip.y); // the paving breaks where the blade goes in
     }
     if (w.blow == AxeBlow::Kick) {
         if (lands && player_.caughtBy == static_cast<int>(&enemy - enemies_.data())) {
@@ -319,19 +321,19 @@ void GameApp::updateAxe(Enemy& enemy, float dt) {
     }
 }
 
-void GameApp::streakAxe(Enemy& enemy, const nu::Vec3& from, float before, float now) {
+void GameApp::trailAxe(Enemy& enemy, const nu::Vec3& from, float before, float now) {
     // The blade crosses metres in a tick: the arc is drawn from the clip, finer than the ticks.
     constexpr int kFine = 6;
     for (int i = 1; i <= kFine; ++i) {
         const float k = static_cast<float>(i) / kFine;
-        const auto at = enemyAnim_.axeHead(enemy, name(enemy.warden.blow), glm::mix(before, now, k), glm::mix(from, enemy.position, k), archetype(enemy));
-        if (!at) {
+        const auto edge = enemyAnim_.axeEdge(enemy, name(enemy.warden.blow), glm::mix(before, now, k), glm::mix(from, enemy.position, k), archetype(enemy));
+        if (!edge) {
             return;
         }
-        if (enemy.warden.streak == 0) {
-            enemy.warden.streak = abilityFx_.beginStreak(*at, enemy.warden.enraged ? 1.15f : 0.85f, 0.20f);
+        if (enemy.warden.slash == 0) {
+            enemy.warden.slash = abilityFx_.beginSlash((*edge)[0], (*edge)[1], enemy.warden.enraged ? 0.30f : 0.24f);
         } else {
-            abilityFx_.extendStreak(enemy.warden.streak, *at, (1.0f - k) * (now - before));
+            abilityFx_.extendSlash(enemy.warden.slash, (*edge)[0], (*edge)[1], (1.0f - k) * (now - before), enemy.position.y);
         }
     }
 }
@@ -350,7 +352,7 @@ void GameApp::landKick(Enemy& enemy) {
     sounds_.playAt(Sfx::FinisherBlow, player);
     sounds_.playAt(Sfx::SlashHit, player);
     cameraFeel_.shake(tuning_.feel.shakeSlam);
-    abilityFx_.burst(boot, -away, 0.8f, true, enemy.position.y);
+    abilityFx_.smash(boot, away, away, 0.7f, enemy.position.y);
     motes_.puffAsh(boot, tuning_.feel.footfallAsh * 2);
     hitstopTimer_ = std::max(hitstopTimer_, tuning_.feel.hitstopFinisher); // the leg stands there; he is already flying
     if (aiDebug_) {
@@ -398,6 +400,10 @@ void GameApp::updateWardenAi(Enemy& enemy, float dt) {
     Enemy* brother = brotherOf(enemy);
     enemy.ai = EnemyAiState::Chase;
 
+    if (w.snareTime >= 0.0f) { // his axe stands in the ground: he goes through with it
+        updateSnareThrow(enemy, dt);
+        return;
+    }
     if (tryKick(enemy)) {
         return;
     }
@@ -405,10 +411,16 @@ void GameApp::updateWardenAi(Enemy& enemy, float dt) {
         updateLantern(enemy, dt);
         return;
     }
+    if (maySnare(enemy, brother)) {
+        startSnare(enemy);
+        return;
+    }
 
     // The lantern: to eat his shots from afar, now and then closer in; and once there is fire in it, to spill it.
     const bool spill = w.charge >= kFewestFlames;
-    const bool wants = spill ? dist > kGuardClose
+    const float held = snaredFor(player_.bonds, snareInAir());
+    const float looseIn = brother ? snareLooseIn(brother->warden) : -1.0f;
+    const bool wants = spill && (held > 0.0f || looseIn >= 0.0f) ? false : spill ? dist > kGuardClose
                              : dist > arch.guardRange || (dist > kGuardClose + 1.0f && std::uniform_real_distribution<float>(0.0f, 1.0f)(rng_) < arch.guardChance * dt);
     if (wants && dist < arch.guardFar && w.lanternCooldown <= 0.0f && glm::dot(heading(enemy.yaw), toPlayer) > kFacing &&
         !(brother && (brother->warden.lantern != LanternMove::Down || brother->warden.roarLeft > 0.0f)) &&
@@ -491,7 +503,7 @@ void GameApp::updateWardenAi(Enemy& enemy, float dt) {
         }
         blow = AxeBlow::Sweep;
     }
-    if (blocked || (brother && !mayStrike(enemy, blow, *brother, arch))) {
+    if (blocked || (brother && !mayStrike(enemy, blow, *brother, arch)) || !mayStrikeSnared(secondsToLand(enemy, blow, arch), held, looseIn)) {
         return;
     }
     w.hesitated = 0.0f;
@@ -530,7 +542,7 @@ void GameApp::updateLantern(Enemy& enemy, float dt) {
         if (dist <= kGuardClose || !followPath(enemy, arch.guardSpeed * enemyMoveMultiplier(enemy), dt)) {
             stride(enemy, toPlayer, 0.0f, dt);
         }
-        if (w.lanternTime > 0.6f && (dist < kGuardClose || w.charge >= arch.lanternCharges || w.lanternTime >= arch.guardSeconds)) {
+        if (w.lanternTime > 0.6f && (dist < kGuardClose || w.charge >= arch.lanternCharges || (brotherOf(enemy) == nullptr && wantsToThrow(enemy)) || w.lanternTime >= arch.guardSeconds)) {
             next(LanternMove::Lower);
         }
         break;
@@ -685,6 +697,7 @@ void GameApp::breakOff() {
 void GameApp::knockPlayerDown(const nu::Vec3& dir, float metres) {
     breakOff();
     player_.caughtBy = -1;
+    player_.bonds = {};
     player_.knock = {.dir = dir, .metres = metres, .time = 0.0f, .from = character().position()};
     playerAnim_.trigger(PlayerAction::Knockdown, dir);
 }

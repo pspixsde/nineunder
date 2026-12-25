@@ -95,8 +95,9 @@ slam) stand in both `clips.py` and `game/include/finisher.hpp`; a test fails if 
 change to `finisher()` run `chr_imp/finished.py` as well. The Hellhound's pair is `finisher_hound` in `moves.py` and its own
 `finished`: run `export.py moves`, then `chr_hellhound/flayed/moves.py`.
 
-**Clips beside the model:** `chr_scoriath_moves.glb` holds `wade`, `fall`, `land`, `knockdown` and `finisher_hound` (`moves.py`, written by
-`export.py moves`), so a new clip does not touch the big file. `knockdown` (thrown on his back, up again) keeps the beats of `knockdown.hpp`. Enemies do the same with `sidecar.py`; see *Enemy playback and export*.
+**Clips beside the model:** `chr_scoriath_moves.glb` holds `wade`, `fall`, `land`, `knockdown`, `snared` and `finisher_hound` (`moves.py`, written by
+`export.py moves`), so a new clip does not touch the big file. `knockdown` (thrown on his back, up again) keeps the beats of `knockdown.hpp`, `snared` (bound by the Wardens' chains) those of `snare.hpp`. Where the chains lie on him is in `chr_scoriath_bonds.json`: `bonds.py` winds them round
+his body as `snared` holds it, so run it again when that clip or his mesh changes. Enemies do the same with `sidecar.py`; see *Enemy playback and export*.
 
 **Surface:** `kMapMolten` in `shaders/mesh.slang`. Vertex colour r = nearness to a plate's edge, g = rock /
 cloth / core, b = depth down a crack. Fire, embers and drops: `game/src/body_fire.cpp`. Flames (`kMapLick`)
@@ -278,6 +279,7 @@ and writes them back as joint rotations, so the game plays them like any other j
 | `guard_raise`, `guard`, `guard_walk`, `guard_lower` | The lantern held out before him, axe drawn back; he walks behind it at 1.05 m/s |
 | `release` | Swings the lantern up; the first flame leaves at 0.62 s |
 | `roar` | For when the other twin dies: he looks at him, holds the lantern out and drinks from 0.85 s; bursts and roars at 2.20 s |
+| `snare` | In `chr_warden_moves.glb` and `chr_warden_twin_moves.glb` (`moves.py`). Axe into the stone at 0.34 s, chains off his hip at 0.52 s, over his head until he throws at 1.52 s, axe back in hand at 2.06 s (`snare.hpp`). Meanwhile `EnemyAnimator::leaveAxe` holds the axe where it stands |
 | `doze`, `wake` | On duty, asleep on his feet; then he lifts the lantern to see who is there |
 | `hit`, `stagger` | Hardly noticed; two steps back with the arms thrown out |
 | `death` | Knees at 0.95 s, falls on his face at 1.95 s; the lantern rolls onto its side |
@@ -288,7 +290,8 @@ same moments, and `test_enemy_anim.cpp` checks that the axe is there at that tim
 Wind-up, blow and recovery start on the exact pose the last one ended on, hanging parts included. The moments above are
 under `events` in `clips.json`.
 
-**In the game** (`game_wardens.cpp`): the axe head draws an arc of fire while a blow is quick (`streakAxe`). The lantern's glass, embers,
+**In the game** (`game_wardens.cpp`): while a blow is quick the axe leaves the air it cut behind it, heel to toe of the blade (`trailAxe`), and
+where iron meets stone there are chips and dust, never fire (`steel_fx.cpp`). The lantern's glass, embers,
 flames and light all follow how full it is (`drawWardenLights`); empty, it has none.
 
 ### Enemy playback and export

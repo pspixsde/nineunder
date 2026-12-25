@@ -789,6 +789,7 @@ void GameApp::onRender(float alpha) {
                        1.0f, 0.8f, t, 7.0f * (p.position.x + p.position.z), scene.draws, p.clearAim);
         }
 
+        drawSnares(scene);
         drawLavaWaves(scene);
         sludge_.appendDraws(renderBack_, scene.draws);
         inkFx_.appendDraws(sprites, renderBack_, scene.draws);

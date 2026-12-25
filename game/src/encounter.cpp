@@ -1,4 +1,5 @@
 #include "encounter.hpp"
+#include "snare.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -77,6 +78,14 @@ bool axeInReach(const Enemy& enemy, const EnemyArchetype& arch, nu::Vec3 target)
     return glm::length(to - enemy.lungeDir * std::min(ahead, arch.slamReach)) <= arch.slamRadius;
 }
 
+float secondsToLand(const Enemy& enemy, AxeBlow blow, const EnemyArchetype& arch) {
+    Enemy mine;
+    mine.type = enemy.type;
+    mine.warden.blow = blow;
+    mine.warden.enraged = enemy.warden.enraged;
+    return windupSeconds(mine, arch) + axeTiming(blow).contact;
+}
+
 float secondsToContact(const Enemy& enemy) {
     const AxeTiming timing = axeTiming(enemy.warden.blow);
     if (enemy.windingUp) {
@@ -91,11 +100,7 @@ float secondsToContact(const Enemy& enemy) {
 
 bool mayStrike(const Enemy& enemy, AxeBlow blow, const Enemy& brother, const EnemyArchetype& arch) {
     const float his = secondsToContact(brother);
-    Enemy mine;
-    mine.type = enemy.type;
-    mine.warden.blow = blow;
-    mine.warden.enraged = enemy.warden.enraged;
-    return his < 0.0f || std::abs(windupSeconds(mine, arch) + axeTiming(blow).contact - his) >= arch.strikeGap;
+    return his < 0.0f || std::abs(secondsToLand(enemy, blow, arch) - his) >= arch.strikeGap;
 }
 
 nu::Vec3 flankSpot(nu::Vec3 self, nu::Vec3 brother, nu::Vec3 target, float ring) {
@@ -124,6 +129,7 @@ void dropLantern(WardenState& warden) {
 
 void enrageSurvivor(Enemy& e) {
     dropLantern(e.warden);
+    dropSnare(e.warden);
     e.warden.kickCooldown = e.warden.lanternCooldown = 0.0f;
     e.warden.pressing = true;
     e.warden.enraged = true;

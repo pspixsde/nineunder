@@ -101,6 +101,7 @@ void GameApp::killEnemy(Enemy& enemy) {
 
     if (enemy.type == EnemyType::Warden) {
         dropLantern(enemy.warden);
+        loseSnare(enemy);
         if (wardensDefeated(enemies_)) { // what is still in the air goes out with them
             for (Projectile& shot : projectiles_) {
                 shot.lifetime = shot.flame ? 0.0f : shot.lifetime;
@@ -108,6 +109,7 @@ void GameApp::killEnemy(Enemy& enemy) {
         }
         for (Enemy& other : enemies_) {
             if (other.alive && other.type == EnemyType::Warden) {
+                loseSnare(other);
                 enrageSurvivor(other);
                 NU_GAME_INFO("The surviving Warden is enraged");
             }

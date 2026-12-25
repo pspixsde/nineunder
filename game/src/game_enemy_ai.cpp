@@ -43,7 +43,6 @@ constexpr float kFlankRange = 6.0f;        ///< Farther than this, it runs at a 
 constexpr float kFlankOffset = 3.0f;
 constexpr float kLungeLockFraction = 0.3f; ///< The wind-up's last 30 %: the direction is locked.
 constexpr float kLungeMaxRise = 1.0f;      ///< Lunges only at him on about its own level.
-constexpr float kSlamWait = 0.4f;          ///< The Brute comes this much closer only with the blow itself (slamStand).
 constexpr float kCoffinLength = 1.7f;      ///< What he swings, for the dust it beats up (chr_brute/coffin.py).
 constexpr float kCoffinHalfWidth = 0.32f;
 constexpr float kLungeSpring = 1.24f;      ///< The leap starts this much faster than it is on average...
@@ -521,7 +520,7 @@ void GameApp::updateMeleeAi(Enemy& enemy, float dt) {
     }
     steerTo(enemy, goal);
     const bool stuck = !enemy.pathReached && enemy.pathIndex >= enemy.path.size();
-    const float standOff = arch.attack == EnemyAttack::MeleeLunge ? 1.2f : arch.slamStand + kSlamWait;
+    const float standOff = arch.attack == EnemyAttack::MeleeLunge ? 1.2f : arch.slamStand;
     if (dist > standOff && !stuck && followPath(enemy, arch.chaseSpeed * enemyMoveMultiplier(enemy), dt)) {
         // on its way
     } else if (arch.turnRate > 0.0f) {

@@ -236,7 +236,7 @@ up after.
 | `rise` | The coffin comes out of the ink first, then he does |
 
 **In the game:** he moves with the Hellhound's weight (`GameApp::stride`). The blow is `GameApp::slamDown`: it hits a strip in front
-of him as long as the coffin (`slamReach`, `slamRadius`). He starts it from `slamStand` plus a little and never steps closer than `slamStand`.
+of him as long as the coffin (`slamReach`, `slamRadius`). He walks up to `slamStand`, strikes from there every time (`attackRange` is barely more) and steps after him only if he backs away.
 While the coffin leads, a hit shakes only his head and left arms (`slamMask`). The dust and stones are `ImpactFx`. `test_enemy_anim.cpp` checks that the clip lands it there.
 
 ### Unbound Warden (`chr_warden`, `chr_warden_twin`) — the gaoler and his mirror image

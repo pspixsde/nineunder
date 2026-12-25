@@ -233,7 +233,7 @@ at 70 % of the wind-up, so a late sidestep or a dash clears it; Q breaks the win
 | Aggro radius (m) | `enemies.brute.aggroRadius` | 22 | | |
 | Roam speed | `enemies.brute.roamSpeed` | 1.3 | | His `walk` clip is made for this speed |
 | Chase speed | `enemies.brute.chaseSpeed` | 3.6 | | Half of Scoriath's run; his `stride` clip is made for this speed |
-| Wind-up range (m) | `enemies.brute.attackRange` | 3.2 | | Step (0.9, down to `slamStand`) + reach (3.1) cover it with 0.8 m to spare |
+| Wind-up range (m) | `enemies.brute.attackRange` | 2.5 | | Barely more than `slamStand`, so the first blow comes from where all the others do. Step (1.2) + reach (3.1) leave 1.8 m for whoever backs away |
 | Attack interval (s) | `enemies.brute.attackInterval` | 1 | | From the end of the recovery to the next wind-up; a slam cycle is ~3.6 s |
 | Windup duration (s) | `enemies.brute.windupDuration` | 1.2 | | He changes his grip (0.45 s), then lifts; Q cancels it. As long as his `slam_windup` clip |
 | Windup flash (s) | `enemies.brute.windupFlashDuration` | 1.2 | | |
@@ -247,7 +247,7 @@ at 70 % of the wind-up, so a late sidestep or a dash clears it; Q breaks the win
 | Slam recovery (s) | `enemies.brute.lungeRecover` | 1.2 | | Bent over the coffin: Q + a clip |
 | Slam reach (m) | `enemies.brute.slamReach` | 3.1 | | Where the coffin's far end lies, measured from him |
 | Slam radius (m) | `enemies.brute.slamRadius` | 0.9 | | Half the width of the strip it hits |
-| Slam stand (m) | `enemies.brute.slamStand` | 2.3 | | How far from Scoriath he strikes: the middle of the coffin lands on him. Between blows he waits 0.4 m farther off |
+| Slam stand (m) | `enemies.brute.slamStand` | 2.3 | | How far from Scoriath he strikes: the middle of the coffin lands on him. Between blows he stays there |
 | Knockback share | `enemies.brute.knockback` | 0.4 | | How far Q moves him: 1 = like an Imp |
 | Turn rate (°/s) | `enemies.brute.turnRate` | 150 | | He comes round slowly: circle him |
 | Body radius (m) | `enemies.brute.bodyRadius` | 0.96 | | Hit volume |

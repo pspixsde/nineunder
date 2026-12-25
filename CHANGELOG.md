@@ -88,6 +88,10 @@ changes by theme. They have no separate builds or release dates.
 
 ### Changed
 
+- **The Scavenger Brute smashes.** He drags the coffin palm down. To strike he turns his forearm over, takes the bar from below, leans aside and
+  slowly heaves it to his shoulder; then it comes down in one very fast blow, in the middle in front of him. Dust, grit and stones fly where it lands.
+- **The Brute keeps his distance.** He strikes from where the coffin reaches and no longer creeps closer after each blow.
+- The Brute's hands are gnarled and uneven, with skinned knuckles and fingers that broke and healed badly. His coffin and stitches are rougher too.
 - **Scoriath's death.** The blow drives him back, his knees give, he looks up once more and goes over on his face, at his full weight.
   His fire ebbs with him down to a last coal, the camera comes round to where he lies, and his
   enemies finish their blow, lose interest and walk home.

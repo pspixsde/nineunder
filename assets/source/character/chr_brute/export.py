@@ -75,7 +75,8 @@ def main():
             channels.append({"sampler": len(samplers) - 1, "target": {"node": node, "path": path}})
         for i in range(1, J):
             track(i, "rotation", q[:, i], "VEC4")
-        track(rig.INDEX["pelvis"], "translation", t[:, rig.INDEX["pelvis"]], "VEC3")
+        for joint in ("pelvis", "coffin"):                   # the coffin: he lets go of it
+            track(rig.INDEX[joint], "translation", t[:, rig.INDEX[joint]], "VEC3")
         anims.append({"name": name, "samplers": samplers, "channels": channels})
         meta[name] = round((n - 1) / clips.FPS, 3)
 

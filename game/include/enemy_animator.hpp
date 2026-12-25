@@ -87,6 +87,7 @@ private:
         std::optional<nu::ModelAsset> model;
         std::vector<nu::AnimationClip> moves; ///< From its `_moves` file (clip_file.hpp).
         std::vector<float> hitMask;
+        std::vector<float> slamMask; ///< Brute, while the coffin leads: a hit shakes only his head and the arm that is free.
         std::vector<int> spine, neck; ///< Hellhound, Brute: what it bends into a turn, what it looks with.
         std::vector<nu::Mat4> idle;
         float markerScale = 1.0f;

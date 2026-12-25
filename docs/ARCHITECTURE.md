@@ -136,6 +136,7 @@ runs repeatable, for picture comparisons. Time the `release` preset: `dev` spend
 | `game_combat.cpp` | Damage, hit feel, projectiles (swept against the world and bodies), impacts, scorch / burn ticks, VFX, damage numbers, crosshair aim |
 | `camera_feel.cpp` | What blows do to the picture and never to the aim: shake, dips, the widening view, how much a hit weighs in rapid fire; the camera over stairs and past walls (no GPU code, tested). `--camlog file.csv` with `--autoaim 1 --autofire 40` records a fight frame by frame (`--autoaim 2` also aims at body height) |
 | `ink_fx.cpp`, `skin_mesh.hpp` | `InkFx`: what the ink does when something goes into it. The plunge of a shot (crown, rope, glow under a crust, steam), the wash and cords round his legs. Looks only, no damage. The skinned surface it draws them with |
+| `impact_fx.cpp` | `ImpactFx`: what the Brute's coffin throws up where it lands: dust, grit and stones that bounce. Looks only, no damage |
 | `player_footing.cpp` | How deep the ink has him, whether he is falling and how hard he lands (no GPU code, tested) |
 | `navigation.cpp` | The walkable grid and the way through it, ledges to jump down from included (`navDrop`, `leapArc`; no GPU code, tested). `--probe 1` checks and times every way |
 | `clip_file.cpp` | Loads `<model>_<name>.glb`: clips that lie beside a model. They win over the model's own |

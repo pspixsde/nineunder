@@ -198,6 +198,8 @@ void EnemyAnimator::load(nu::Renderer& renderer, const EnemyArchetypes& types) {
             const bool claw = n.starts_with("thumb_") || n.starts_with("index_") ||
                               n.starts_with("middle_") || n.starts_with("ring_");
             c.hitMask.push_back(upper || (arch.attack == EnemyAttack::RangedSpit && (claw || n == "drool")) ? 1.0f : 0.0f);
+            const bool held = n.starts_with("spine") || n.ends_with("_r");
+            c.slamMask.push_back(held ? 0.0f : c.hitMask.back());
             if (arch.turnRate > 0.0f) {
                 const int index = static_cast<int>(c.hitMask.size()) - 1;
                 if (n.starts_with("spine_") || n == "chest") {
@@ -371,7 +373,8 @@ void EnemyAnimator::update(float dt, std::span<const Enemy> enemies, const Tunin
             if (const auto* hit = c.model->findAnimation("hit")) {
                 const float t = std::clamp(1.0f - e.hitFlashTimer / std::max(feel.hitFlash, 0.001f), 0.0f, 1.0f);
                 nu::sampleClip(skeleton, *hit, hit->duration * t, false, state.layer);
-                nu::blendPoses(state.pose, state.layer, 0.8f * (1.0f - t), state.pose, c.hitMask);
+                const bool slamming = brute && (state.playing == "slam" || state.playing == "recover");
+                nu::blendPoses(state.pose, state.layer, 0.8f * (1.0f - t), state.pose, slamming ? c.slamMask : c.hitMask);
             }
         }
         // Aim the chosen gait along the actual displacement (up to 45 degrees

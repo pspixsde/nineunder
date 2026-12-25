@@ -9,8 +9,8 @@ import numpy as np
 import shapes as S
 
 WOOD, IRON, ROPE, BONE, DARK = "wood", "iron", "rope", "bone", "dark"
-NECK = .135                     # from the bar to the box
-LONG = 1.72
+NECK = .165                     # from the bar to the box: a hand goes round the bar
+LONG = 1.69
 HEAD, SHOULDER, FOOT, AT = .23, .335, .19, .44      # half widths, and how far down the shoulders are
 DEEP = .205                     # half its depth
 OUTLINE = np.array([(-HEAD, -NECK), (HEAD, -NECK), (SHOULDER, -NECK - AT), (FOOT, -NECK - LONG), (-FOOT, -NECK - LONG), (-SHOULDER, -NECK - AT)])
@@ -42,7 +42,7 @@ def face(sign, rng):
                 q = S.clip(q, jag, -1, -low + jag * (a + b) / 2)
             if top is not None:
                 q = S.clip(q, jag, 1, top + jag * (a + b) / 2)
-            lift, tip = rng.uniform(0, .008), rng.normal(0, .010)
+            lift, tip = rng.uniform(0, .013), np.clip(rng.normal(0, .014), -.022, .022)
             M = np.stack([[1, 0, tip], [0, 1, rng.normal(0, .003)], [0, 0, sign]]).astype(float)
             out.append(S.slab(q, DEEP - .010, DEEP + .020 + lift, .0045, M, (0, 0, -sign * 0)))
     return out
@@ -58,7 +58,7 @@ def sides(rng):
         n = n if n @ ((p + q) / 2 - [0, -NECK - LONG / 2]) > 0 else -n
         edges = np.linspace(-DEEP, DEEP, 4) + np.r_[0, rng.uniform(-.015, .015, 2), 0]
         for a, b in zip(edges[:-1], edges[1:]):
-            over = rng.uniform(-.004, .014, 2)
+            over = rng.uniform(-.008, .022, 2)
             box = np.array([(a + .002, -over[0]), (b - .002, -over[0]), (b - .002, L + over[1]), (a + .002, L + over[1])])
             M = np.array([[0, 0, 1], [d[0], d[1], 0], [n[0], n[1], 0]])
             out.append(S.slab(box, -.012, .016 + rng.uniform(0, .007), .004, M, (*p, 0)))
@@ -104,6 +104,14 @@ def bar():
     return [S.tube(p, np.where(np.abs(p[:, 0]) < .10, .0205, .0235), 10, up=(0, 0, 1))]
 
 
+def grip(rng):
+    """Cord wound round the bar where his fist goes, so that iron does not skin it."""
+    a = np.arange(0, 12.5 * 2 * np.pi, 2 * np.pi / 8)
+    x = np.linspace(-.080, .078, len(a)) + rng.normal(0, .0012, len(a))
+    r = .0225 + rng.uniform(0, .0012, len(a))
+    return [S.tube(np.stack([x, .003 + r * np.cos(a), r * np.sin(a)], 1), .0052, 5)]
+
+
 def rope(y, turns, slope, rng, seed_z=1):
     """Rope wound round the box, sagging off its corners."""
     a = np.linspace(0, turns * 2 * np.pi, int(56 * turns) + 1)
@@ -123,8 +131,11 @@ def build(seed=5):
     add(DARK, [S.slab(inner, -DEEP + .012, DEEP - .012, .003)])
     add(WOOD, face(1, rng) + face(-1, rng) + sides(rng))
     for y, tall in ((-NECK - .33, .062), (-NECK - .93, .058), (-NECK - 1.52, .055)):
-        add(IRON, strap(y, tall, rng))
+        lean = np.radians(rng.uniform(-2.2, 2.2))                  # none of them sits straight
+        M = np.array([[np.cos(lean), np.sin(lean), 0], [-np.sin(lean), np.cos(lean), 0], [0, 0, 1]])
+        add(IRON, [((v - [0, y, 0]) @ M + [0, y, 0], *rest) for v, *rest in strap(y, tall, rng)])
     add(IRON, corners() + bar())
+    add(ROPE, grip(rng))
     ends = np.array([[.29, -.80, DEEP + .05], [.27, -.90, DEEP + .060], [.255, -1.0, DEEP + .055], [.262, -1.10, DEEP + .062], [.25, -1.19, DEEP + .05]])
     add(ROPE, [rope(-.74, 2.0, .030, rng), rope(-1.24, 1.0, -.045, rng), S.tube(ends, np.array([.011, .012, .0115, .012, .016]), 7)])
     # an arm that got as far as the hole

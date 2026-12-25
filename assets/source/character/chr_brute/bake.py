@@ -315,6 +315,8 @@ def main():
         which[k[new]], fold[k[new]] = a_[new], f_[new]
     k = np.flatnonzero((y < .02) & (np.abs(x) > .1))
     beds[k], raw[k] = in_two(hands.beds, p[k].astype(float))
+    worn = np.zeros(len(p), "f4")
+    worn[k] = in_two(lambda t: (hands.worn(t),) * 2, p[k].astype(float))[0]
     skinny = (which >= 0).astype("f4")
     c = mix(c, C(.150, .062, .050) * (.6 + .7 * n2)[:, None], skinny * step(.45, .70, noise(p, 60, 45)) * .35)           # chapped
     c *= (1 - .55 * step(.0003, .0011, np.abs(fold)))[:, None]                                                          # dirt in the creases
@@ -327,11 +329,14 @@ def main():
     dirt = np.maximum(step(-.36, -.48, y), step(-.05, -.17, y) * step(.17, .2, np.abs(x)) * .8) * (.55 + .6 * n1)
     dirt = np.maximum(dirt, skinny * step(.35, .75, n1) * .55)
     c = mix(c, C(.060, .022, .020), beds * .55)
+    c = mix(c, C(.165, .045, .034) * (.5 + n2)[:, None], np.clip(worn * 1.3 + .9 * (n1 - .5) * (worn > 0), 0, 1) * .60)          # skinned knuckles,
+    scab = step(.30, .55, worn * (.35 + 1.1 * n2)) * step(.42, .58, noise(p, 210, 48))
+    c = mix(c, C(.040, .010, .008), scab * .85)                                                                         # half of them scabbed over
     c = mix(c, C(.085, .010, .010) * (.5 + n2)[:, None], raw)
     c = mix(c, C(.046, .032, .022), np.clip(dirt * .72 + .35 * step(.62, .8, noise(p, 24, 44)), 0, .85))
     c *= (.40 + .60 * step(.0, .80, ao[q]))[:, None]
     rgb[q], rough[q] = c, .64 + .20 * (n2 - .5) + .12 * dirt - .20 * sore - .30 * raw
-    height[q] = .0009 * (n2 - .5) + .0006 * (n3 - .5) + .0011 * v - .0035 * step(.0032, .0008, dist) + .0022 * step(.012, .004, dist) * step(.001, .004, dist) - .0016 * slash
+    height[q] = .0009 * (n2 - .5) + .0006 * (n3 - .5) + .0011 * v - .0035 * step(.0032, .0008, dist) + .0022 * step(.012, .004, dist) * step(.001, .004, dist) - .0016 * slash + .0012 * scab
     glow[q] = c * C(.10, .045, .035)
 
     q = np.flatnonzero(is_["nail"])

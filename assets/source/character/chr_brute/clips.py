@@ -2,7 +2,8 @@
 
 He is dead weight with a will: the hips start everything, the trunk rolls after them, head, jaw and the arm that is
 not his come last (LAG). The coffin never leaves his right fist; its far end ploughs along behind him unless he
-swings it. The three clips of the slam run on from pose to pose: SWUNG ends the wind-up, STRUCK ends the blow.
+swings it. He drags it with the palm down, from above; to lift it he turns to his right and takes it from below. The
+three clips of the slam run on from pose to pose: SWUNG ends the wind-up, STRUCK ends the blow.
 """
 import hashlib
 from pathlib import Path
@@ -21,7 +22,7 @@ THIRD = 2.4                      # everything on the third arm comes this much l
 
 
 def _lag(c):
-    if c in ("fc_r", "fs_r", "tc_r"):
+    if c in ("fc_r", "fs_r", "tc_r", "gr_r", "we_r", "gx_r", "gy_r", "gz_r"):
         return 0.0
     base, s = (c[:-2], c[-2:]) if c[-2:] in ("_l", "_r", "_t") else (c, "")
     if s == "_t" and base in ("hx", "hh", "hz", "ex", "ey", "ez"):
@@ -33,8 +34,8 @@ def left(**k):
     return {f"{a}_l": v for a, v in k.items()}
 
 
-def right(**k):
-    return {f"{a}_r": v for a, v in k.items()}
+def right(also=None, **k):
+    return {f"{a}_r": v for a, v in ((also or {}) | k).items()}
 
 
 def third(**k):
@@ -45,7 +46,7 @@ def both(**k):
     return {**left(**k), **right(**k)}
 
 
-WHOLE = ("cd", "cs", "cp", "over", "carry", "hw")      # said outright, not as an offset
+WHOLE = ("cd", "cs", "cp", "over", "carry", "hw", "bw", "bx", "by", "bz")      # said outright, not as an offset
 
 
 def poses(dur, keys, lag=1.0, home=True):
@@ -169,7 +170,7 @@ def walk():
         (P(.98), dict(px=-.01, py=-.042, pyaw=-6, ppitch=4, proll=0, sp=4, sy=7, sr=-1, hp=3, hy=0, hr=0, jw=1)),
         (P(.06), left(hx=.02, hh=.02, hz=-.34, fc=10, wd=-6, cf=-8)), (P(.32), left(hx=.05, hh=-.03, hz=-.12, fc=4, wd=0, cf=-2)),
         (P(.58), left(hx=-.02, hh=.05, hz=.12, fc=-4, wd=12, cf=8)), (P(.82), left(hx=.05, hh=-.02, hz=-.10, fc=8, wd=4, cf=0)),
-        (P(.08), right(hx=.02, hh=.02, hz=-.16, cf=-6)), (P(.40), right(hx=.02, hh=-.02, hz=-.26, cf=-12)), (P(.70), right(hx=.03, hh=.03, hz=-.22, cf=-9)),
+        (P(.08), right(hx=.03, hh=.02, hz=.02, cf=-6, we=4)), (P(.40), right(hx=.03, hh=-.02, hz=-.07, cf=-12, we=-3)), (P(.70), right(hx=.04, hh=.03, hz=-.04, cf=-9, we=0)),
         (P(.10), third(hh=-.10, hz=-.10, hx=.02, wd=10)), (P(.60), third(hh=-.02, hz=.10, hx=.05, wd=-6)),
     ])
     ch["carry"] = np.full(n, .35)
@@ -197,7 +198,7 @@ def stride():
         (P(.93), dict(px=-.02, py=-.035, pz=.02, pyaw=-7, ppitch=9, proll=1, sp=4, sy=8, sr=-1, hp=-3, hy=0, hr=0, jw=6)),
         (P(.05), left(hx=.06, hh=.12, hz=-.56, fc=26, wd=-10, cf=-16, cu=6)), (P(.30), left(hx=.10, hh=.02, hz=-.18, fc=10, wd=0, cf=-4, cu=2)),
         (P(.56), left(hx=-.04, hh=.24, hz=.30, fc=-8, wd=16, cf=12, cu=8)), (P(.80), left(hx=.08, hh=.04, hz=-.12, fc=14, wd=4, cf=0, cu=2)),
-        (P(.08), right(hx=.05, hh=.06, hz=-.30, cf=-12)), (P(.45), right(hx=.06, hh=.12, hz=-.44, cf=-18)), (P(.72), right(hx=.06, hh=.05, hz=-.38, cf=-15)),
+        (P(.08), right(hx=.06, hh=.08, hz=-.04, cf=-12, we=5)), (P(.45), right(hx=.07, hh=.10, hz=-.14, cf=-18, we=-4)), (P(.72), right(hx=.07, hh=.08, hz=-.10, cf=-15, we=1)),
         (P(.10), third(hh=.02, hz=-.16, hx=.06, wd=16, wf=8)), (P(.60), third(hh=.16, hz=.10, hx=.10, wd=-10, wf=-8)),
     ])
     ch["carry"] = np.full(n, .30)
@@ -220,7 +221,7 @@ def turn():
     ch, n = loop(d, [
         (P(.05), dict(px=.03, py=-.035, pyaw=4, proll=-3, sy=9, sr=3, sp=3, hp=2, hy=14, hr=-3)), (P(.30), dict(px=.055, py=-.015, pyaw=0, proll=-4, sy=12, sr=5, sp=2, hp=0, hy=16, hr=-2)),
         (P(.55), dict(px=-.03, py=-.040, pyaw=-3, proll=3, sy=8, sr=-3, sp=4, hp=2, hy=13, hr=-5)), (P(.80), dict(px=-.055, py=-.015, pyaw=2, proll=4, sy=10, sr=-5, sp=2, hp=0, hy=15, hr=-4)),
-        (P(.10), left(hx=.10, hh=.05, hz=-.10)), (P(.60), left(hx=.06, hh=.02, hz=.02)), (P(.15), right(hx=.05, hh=.02, hz=-.10)), (P(.65), right(hx=.07, hh=.03, hz=-.14)),
+        (P(.10), left(hx=.10, hh=.05, hz=-.10)), (P(.60), left(hx=.06, hh=.02, hz=.02)), (P(.15), right(hx=.05, hh=.02, hz=.0)), (P(.65), right(hx=.07, hh=.03, hz=-.04)),
         (P(.2), third(hh=.05, hz=.05)), (P(.7), third(hh=-.05, hz=.0)),
     ])
     t = np.arange(n) / FPS
@@ -242,57 +243,94 @@ def turn():
 
 # ---- the slam ------------------------------------------------------------------------------------
 
-# The coffin stands over his head: where slam_windup ends and slam begins, to the frame.
-SWUNG = dict(px=-.03, py=.055, pz=-.13, pyaw=-10, ppitch=-15, proll=2, sp=-36, sy=-16, sr=4, hp=-6, hy=18, hr=-4, hw=.75, jw=22, carry=.4, cd=0, cp=168, cs=-1, over=1, cy=-4,
-             **right(hx=-.06, hh=1.46, hz=.14, ex=.3, ey=0, ez=.8, cu=24, cf=-6, fz=-.26, fh=.0, fp=0, fy=8),
-             **left(hx=.10, hh=.88, hz=.24, ex=.2, ey=-.3, cu=14, cf=-4, wf=-14, wd=16, fc=-8, fs=8, fz=.10, fh=.18, fp=16, tb=0),
-             **third(hx=.16, hh=.30, hz=.02, wd=-10, fc=-8, fs=8))
-# And where it comes down: his whole weight on it, face to the ground.
-STRUCK = dict(px=.0, py=-.30, pz=.20, pyaw=6, ppitch=27, proll=-2, sp=27, sy=10, sr=-2, hp=16, hy=-6, hr=4, hw=.35, jw=14, carry=.4, cd=1, cp=276, cs=-1, over=1, cy=0,
-              **right(hx=-.10, hh=.12, hz=.58, ex=.3, ey=0, ez=.4, cu=-4, cf=26, fz=-.46, fh=.125, fp=36, tb=34, fy=14),
+# Where the bar is while he stands, in the world: the slam is keyed there, so that the coffin does not slide when he turns.
+HOME = solve({}, 1)[3][0, rig.INDEX["coffin"]]
+
+
+def bar(x, y, z):
+    return dict(bw=1, bx=x, by=y, bz=z)
+
+
+def off_home(x, y, z):
+    return bar(*(HOME + [x, y, z]))
+
+
+BELOW = dict(gr=180, fc=0, tc=0, gx=0, gy=0, gz=0)        # his fist, palm up, shut
+ABOVE = dict(gr=0, fc=0, tc=0, gx=0, gy=0, gz=0)
+
+
+def elbow(yaw, x, y, z):
+    """The right elbow points that way in the world, while his chest is turned by yaw. While he turns it stays behind his
+    back and then drops under the arm: that is what lets the palm come up."""
+    a = np.radians(yaw)
+    return dict(ex=-(x * np.cos(a) - z * np.sin(a)) - BASE["ex_r"], ey=y - BASE["ey_r"], ez=x * np.sin(a) + z * np.cos(a) - BASE["ez_r"])
+
+
+# The coffin is off the ground, out behind his right shoulder: where slam_windup ends and slam begins, to the frame.
+# He is still lifting: nothing hangs in the air.
+SWUNG = dict(px=-.07, py=.02, pz=-.13, pyaw=-31, ppitch=-9, proll=-3, sp=-24, sy=-38, sr=-7, hp=-2, hy=56, hr=-5, hw=.8, jw=20, carry=.4, cd=0, cp=88, cs=1, over=0, cy=44,
+             **bar(-.94, 1.80, -.88),
+             **right(BELOW | elbow(-69, .15, -1, .15), we=-50, cu=20, cf=-12, fz=-.30, fx=.06, fh=0, fp=0, fy=26, tb=0),
+             **left(hx=.14, hh=.70, hz=.30, ex=.2, ey=-.3, cu=12, cf=4, wf=-14, wd=16, fc=-8, fs=8, fz=.12, fh=.10, fp=10, tb=0),
+             **third(hx=.14, hh=.26, hz=.06, wd=-10, fc=-8, fs=8))
+# And where it comes down: right before him, his whole weight on it, face to the ground.
+STRUCK = dict(px=.0, py=-.30, pz=.20, pyaw=10, ppitch=27, proll=-2, sp=27, sy=17, sr=-2, hp=16, hy=-6, hr=4, hw=.35, jw=14, carry=.4, cd=1, cp=276, cs=-1, over=1, cy=0,
+              **bar(-.10, .33, 1.32),
+              **right(BELOW | elbow(27, -.7, -.7, -.3), we=-20, cu=-4, cf=26, fz=-.46, fx=.02, fh=.125, fp=36, tb=34, fy=14),
               **left(hx=.10, hh=.02, hz=.10, ex=.3, ey=.1, cu=4, cf=10, wf=-6, wd=24, fc=2, fs=8, fz=.44, fh=0, fp=0, tb=0),
               **third(hx=.02, hh=-.18, hz=.12, wd=20, fc=6, fs=4))
 
 
 def slam_windup():
-    """He digs in, wrenches the coffin off the ground behind him, and gets it up over his head. There it hangs."""
-    d = .95
+    """He turns to his right, lets go of the bar, and his forearm turns over, clockwise: he has it again from below before
+    it is down. Then he heaves, slowly, and the coffin comes off the ground."""
+    d = 1.20
     ch, n = poses(d, [
-        (.20, dict(px=-.05, py=-.140, pz=.03, pyaw=-16, ppitch=9, proll=3, sp=13, sy=-14, sr=-6, hp=4, hy=26, hr=-6, jw=-6, carry=.4, cd=1, cp=72, cy=-4,
-                   **right(hx=-.02, hh=.05, hz=-.40, cf=-16, cu=0, ex=.3, ey=0, ez=.5, fz=-.20, fh=0, fp=0), **left(hx=.06, hh=.16, hz=.20, cf=8, fz=.16, fh=0, fp=0), **third(hx=.04, hh=.10, hz=.12))),
-        (.34, dict(py=-.110, pz=.02, ppitch=6, sp=6, sy=-20, hp=0, jw=6, cd=.8, cp=92, **right(hh=.24, hz=-.48, hx=-.02, cu=6))),
-        (.54, dict(px=-.05, py=.010, pz=-.06, pyaw=-15, ppitch=-6, sp=-18, sy=-22, sr=2, hp=-4, hy=26, hr=-6, jw=18, cd=0, cp=134, cs=1, over=0,
-                   **right(hx=-.10, hh=1.02, hz=-.62, cu=20, cf=-14, ez=.8, fz=-.26), **left(hx=.10, hh=.56, hz=.30, cu=10, fz=.13, fh=.02), **third(hx=.14, hh=.24, hz=.06))),
-        (.70, dict(py=.045, pz=-.115, ppitch=-13, sp=-32, sy=-18, hp=-6, cd=0, cp=160, cs=-1, over=1, **right(hx=-.08, hh=1.46, hz=-.14, cu=24), **left(hh=.80, fz=.10, fh=.12, fp=18))),
-        (.86, dict({k: v for k, v in SWUNG.items() if k not in ("jw", "sp", "cp")}, sp=-39, cp=171, jw=20)),
+        (0, dict(carry=.4, cy=0, cp=60, cd=1, cs=1, over=0, hw=.9, **off_home(0, 0, 0), **right(ABOVE, ex=0, ey=0, ez=0, we=0))),
+        (.13, dict(px=-.02, py=-.03, pyaw=-9, sp=3, sy=-9, hy=18, hr=-3, jw=-4, **off_home(0, .01, 0), **right(ABOVE | elbow(-18, .2, .2, -.8), we=0, fz=-.06, fh=.05, fy=6), **left(hx=.03, hh=.06, hz=.08))),
+        (.22, dict(px=-.04, py=-.03, pyaw=-17, ppitch=2, sp=5, sy=-21, sr=3, hy=36, hr=-6, **off_home(0, -.01, 0), cy=3, **right(elbow(-38, .6, .2, -.6), fc=-62, tc=-95, gr=12, gx=-.03, gy=.05, gz=.03, we=-14, fz=-.20, fx=.04, fh=.02, fy=16))),
+        (.31, dict(px=-.06, py=-.05, pyaw=-23, ppitch=3, sp=5, sy=-31, sr=5, hy=43, jw=6, **off_home(-.01, -.07, 0), cy=6, **right(elbow(-54, 1, .1, -.1), fc=-78, tc=-100, gr=92, gx=-.07, gy=.04, gz=.10, we=-36, fz=-.28, fx=.06, fh=0, fy=24))),
+        (.40, dict(px=-.07, py=-.12, pyaw=-26, ppitch=6, sp=8, sy=-35, sr=7, hy=42, hp=-4, jw=10, **off_home(-.05, -.16, 0), cy=9, **right(elbow(-61, .9, -.2, .5), fc=-62, tc=-80, gr=172, gx=-.02, gy=-.06, gz=.07, we=-60))),
+        (.48, dict(px=-.08, py=-.20, pyaw=-27, ppitch=8, sp=10, sy=-36, sr=8, hy=42, jw=-6, **off_home(-.07, -.22, -.02), cy=12, cd=1, cp=62, **right(BELOW | elbow(-63, .7, -.3, .8), we=-64, cu=-6, cf=-8), **left(hx=.08, hh=.14, hz=.16, cu=2, fz=.06, fh=0, fp=0), **third(hx=.05, hh=.10, hz=.12))),
+        (.60, dict(px=-.08, py=-.19, pyaw=-28, ppitch=6, sp=8, sy=-37, sr=6, hy=46, hp=2, jw=2, **off_home(-.10, -.13, -.08), cy=17, cd=1, cp=64, **right(elbow(-65, .6, -.4, .8), we=-62, cu=2))),
+        (.84, dict(px=-.10, py=-.12, pz=-.08, pyaw=-30, ppitch=-1, proll=-3, sp=-6, sy=-39, sr=-2, hy=55, hp=0, jw=12, **bar(-.90, 1.28, -.52), cy=28, cd=.35, cp=72, **right(elbow(-69, .4, -.8, .6), we=-56, cu=10, cf=-10), **left(hx=.12, hh=.42, hz=.26, cu=8, fz=.10, fh=.0, fp=0), **third(hx=.10, hh=.20, hz=.10))),
+        (1.04, dict(px=-.09, py=-.03, pz=-.12, pyaw=-31, ppitch=-7, sp=-18, sy=-40, sr=-6, hy=56, jw=17, **bar(-.94, 1.58, -.74), cy=38, cd=0, cp=78, **right(elbow(-71, .25, -1, .35), we=-52, cu=16), **left(hh=.60, fh=.03, fp=8))),
         (d, SWUNG)], lag=.4, home=False)
     return twitch(ch, n, .8)
 
 
 def slam():
-    """It goes over the top slowly and comes down very fast."""
-    d = .30
+    """And then it is there. The hips go first, the chest is torn round after them, and the coffin comes over his
+    shoulder faster and faster until the ground stops it."""
+    d = .20
     ch, n = poses(d, [
         (0, SWUNG),
-        (.09, dict(py=.050, pz=-.05, ppitch=-8, sp=-26, sy=-12, cd=0, cp=182, **right(hh=1.42, hz=.34, fz=-.33, fp=12, tb=12, fh=.03), **left(hh=.70, fz=.28, fh=.16, fp=4))),
-        (.20, dict(py=-.10, pz=.12, ppitch=12, sp=6, sy=2, cd=0, cp=236, hp=6, **right(hx=-.06, hh=.86, hz=.80, fz=-.42, fp=28, tb=26, fh=.07), **left(hh=.30, hz=.30, fz=.44, fh=.02, fp=-6))),
+        (.055, dict(px=-.05, py=.05, pz=-.08, pyaw=-17, ppitch=-7, sp=-24, sy=-34, sr=-6, hy=42, **bar(-.96, 2.20, -.66), cd=0, cp=112, cy=38, **right(elbow(-51, -.35, -.9, .3), fz=-.32, fp=8, tb=8, fh=.02, fy=20, we=-36), **left(hh=.62, fz=.24, fh=.17, fp=0))),
+        (.105, dict(px=-.02, py=.05, pz=.02, pyaw=-4, ppitch=0, sp=-16, sy=-14, sr=-2, hy=18, **bar(-.76, 2.50, .06), cd=0, cp=158, cy=18, **right(elbow(-18, -1, -.3, .4), fz=-.37, fp=18, tb=16, fh=.045, we=-24), **left(hh=.40, hz=.26, fz=.38, fh=.12, fp=-6))),
+        (.155, dict(py=-.09, pz=.13, pyaw=3, ppitch=14, sp=8, sy=2, sr=0, hy=2, hp=6, **bar(-.46, 1.78, 1.00), cd=0, cp=214, cy=5, **right(elbow(8, -1, -.3, .2), fz=-.42, fp=28, tb=26, fh=.08, we=-16), **left(hh=.16, hz=.16, fz=.44, fh=.0, fp=0))),
         (d, STRUCK)], lag=0, home=False)
     return ch, n
 
 
 def recover():
-    """The coffin has bitten into the ground. He hangs on it, hauls it upright, and lets it drop behind him again."""
+    """The coffin has bitten into the ground. He hangs on it, hauls it upright, lets it swing back past his right side,
+    and takes it from above again while it settles behind him."""
     d = 1.20
     ch, n = poses(d, [
         (0, STRUCK),
-        (.06, dict(STRUCK, py=-.335, sp=30, hp=20, jw=20)),
-        (.34, dict(STRUCK, py=-.275, sp=24, hp=6, hr=-6, jw=8, pz=.16)),
-        (.52, dict(py=-.140, pz=.02, pyaw=0, ppitch=12, sp=12, sy=0, hp=2, hy=0, jw=16, cd=.4, cp=298, cs=-1, **right(hx=.04, hh=.52, hz=.52, ex=.3, ez=.8, cu=8, cf=8, fz=-.34, fh=.080, fp=20, tb=18), **left(hx=.10, hh=.10, hz=.02, fz=.30))),
-        (.70, dict(py=.0, pz=-.05, pyaw=-6, ppitch=0, sp=-10, sy=-8, hp=-2, hy=8, jw=6, cd=0, cp=345, cs=-1, cy=4, **right(hx=.12, hh=1.42, hz=.30, cu=22, cf=0, ez=.8, fz=-.12, fh=.06, fp=8, tb=4), **left(hh=.06, hz=-.02, fz=.18))),
-        (.74, dict(cs=-1, **right(hh=1.43, hz=.12))), (.78, dict(cs=1, **right(hh=1.38, hz=-.12))),
-        (.89, dict(sp=-4, cd=0, cp=396, cy=8, **right(hx=.12, hh=.98, hz=-.50, cu=14, ez=.8))),
-        (1.02, dict(py=-.03, pz=0, ppitch=2, sp=4, sy=-6, hp=2, hy=6, cd=1, cp=425, cs=1, **right(hx=.06, hh=.36, hz=-.38, cu=5, ez=.6, fz=0, fh=0, fp=0, tb=0), **left(hx=.03, hh=.02, fz=.06, fh=.03))),
-        (d, {k: (BASE[k] if k in WHOLE else 0) for k in STRUCK} | {"over": 1, "cp": 425})], lag=.3, home=False)
+        (.05, dict(STRUCK, py=-.345, sp=32, hp=22, jw=22, cd=.80, cp=262, **bar(-.10, .36, 1.31))),
+        (.12, dict(STRUCK, py=-.325, sp=30, hp=18, cd=1)),
+        (.32, dict(STRUCK, py=-.285, sp=25, hp=6, hr=-6, jw=8, pz=.16)),
+        (.50, dict(py=-.150, pz=.02, pyaw=-4, ppitch=12, sp=12, sy=-6, sr=0, hp=2, hy=8, jw=16, cd=0, cp=304, cs=-1, cy=0, **bar(-.50, 1.26, .92), **right(elbow(-10, -1, 0, -.3), we=-30, cu=8, cf=8, fz=-.36, fh=.080, fp=20, tb=18, fy=16), **left(hx=.10, hh=.10, hz=.02, fz=.30))),
+        (.66, dict(px=.02, py=.0, pz=-.06, pyaw=-16, ppitch=0, sp=-8, sy=-22, sr=-6, hp=-2, hy=34, jw=6, cd=0, cp=345, cs=-1, cy=6, **bar(-1.02, 1.98, .22), **right(elbow(-38, -1, .1, 0), we=-40, cu=20, cf=0, fz=-.22, fh=.05, fp=8, tb=4, fy=20), **left(hh=.16, hz=.02, fz=.16))),
+        (.72, dict(cs=-1)), (.76, dict(cs=1)),
+        (.80, dict(px=.0, py=-.05, pz=-.05, pyaw=-22, sp=2, sy=-30, sr=-2, hy=46, cd=0, cp=392, cy=10, **bar(-1.03, 1.73, -.26), **right(elbow(-52, -1, 0, .3), we=-52, cu=10, fz=-.20, fh=0, fp=0, tb=0), **left(hh=.12, fz=.10))),
+        (.91, dict(px=-.04, py=-.17, pz=-.02, pyaw=-20, ppitch=6, sp=9, sy=-27, sr=4, hp=0, hy=42, cd=1, cp=420, cs=1, cy=7, **off_home(-.05, -.10, -.03), **right(BELOW | elbow(-47, -1, .1, .1), we=-60, cu=-2, cf=-6, fz=-.19), **left(hx=.05, hh=.06, fz=.05, fh=.0))),
+        (.97, dict(**off_home(-.02, -.14, 0), **right(elbow(-40, -1, .1, -.1), fc=-62, tc=-85, gr=195, gy=-.04, gz=.08, we=-45))),
+        (1.04, dict(py=-.12, pyaw=-13, sy=-17, hy=27, **off_home(-.01, -.12, 0), **right(elbow(-30, -.8, .1, -.5), fc=-75, tc=-100, gr=280, gx=-.03, gy=.06, gz=.11, we=-28, fz=-.14, fh=.04, fy=8))),
+        (1.11, dict(py=-.07, pyaw=-7, sy=-9, hy=14, **off_home(0, -.07, 0), **right(elbow(-16, -.5, .1, -.8), fc=-40, tc=-60, gr=352, gx=0, gy=.03, gz=.02, we=-6, fz=-.04, fh=.02, fy=2))),
+        (1.15, dict(py=-.04, **off_home(0, -.04, 0), **right(ABOVE, gr=360, we=0, fz=0, fh=0))),
+        (d, {k: (BASE[k] if k in WHOLE else 0) for k in STRUCK} | {"over": 1, "cp": 420, "gr_r": 360} | off_home(0, 0, 0))], lag=.3, home=False)
     return twitch(ch, n, .6)
 
 
@@ -323,12 +361,12 @@ def rise():
     d = 1.20
     up = dict(cd=0)
     ch, n = poses(d, [
-        (0, dict(up, cp=177, py=-.24, pz=0, ppitch=10, sp=14, sy=-6, hp=20, jw=-8, carry=.4, **right(hx=-.06, hh=.34, hz=.56, ex=.3, ez=.8, cu=6), **left(hx=.10, hh=1.20, hz=.12, cu=20, wf=-10, wd=16, fc=-8, fs=8), **third(hx=.10, hh=.70, hz=.10, fc=-8, fs=8))),
-        (.34, dict(up, cp=182, py=-.18, ppitch=4, sp=4, sy=-10, hp=-4, jw=16, **right(hx=-.06, hh=.96, hz=.56, ez=.8, cu=18), **left(hx=.14, hh=1.04, hz=.34, wf=2, wd=30, fc=6), **third(hx=.14, hh=.60, hz=.14))),
-        (.60, dict(up, cp=150, py=-.16, pz=.02, ppitch=12, sp=14, sy=-12, hp=-6, jw=20, **right(hx=-.08, hh=1.40, hz=.02, ez=.8, cu=20), **left(hx=.10, hh=.20, hz=.24, cu=8, wf=-10, wd=40, fc=-8, fs=8), **third(hx=.06, hh=.20, hz=.16))),
-        (.71, dict(cp=126, **right(hx=-.10, hh=1.08, hz=-.50, ez=.8, cu=16))),
-        (.83, dict(cd=.3, cp=94, py=-.20, pz=.02, ppitch=14, sp=16, sy=-8, hp=0, jw=8, **right(hx=-.02, hh=.62, hz=-.42, ez=.7, cu=8), **left(hx=.08, hh=.06, hz=.14))),
-        (.96, dict(cd=1, cp=70, py=-.06, ppitch=2, sp=0, sy=-3, hp=-8, jw=24, **right(hx=.02, hh=.12, hz=-.16, cu=2, ez=.2), **left(hx=.10, hh=.10, hz=.02)))], lag=.4)
+        (0, dict(up, cp=177, py=-.24, pz=0, ppitch=10, sp=14, sy=-6, hp=20, jw=-8, carry=.4, **right(hx=-.04, hh=.21, hz=.9, ex=.3, ez=.6, cu=6), **left(hx=.10, hh=1.20, hz=.12, cu=20, wf=-10, wd=16, fc=-8, fs=8), **third(hx=.10, hh=.70, hz=.10, fc=-8, fs=8))),
+        (.34, dict(up, cp=182, py=-.18, ppitch=4, sp=4, sy=-10, hp=-4, jw=16, **right(hx=-.04, hh=.83, hz=.9, ez=.6, cu=18), **left(hx=.14, hh=1.04, hz=.34, wf=2, wd=30, fc=6), **third(hx=.14, hh=.60, hz=.14))),
+        (.60, dict(up, cp=150, py=-.16, pz=.02, ppitch=12, sp=14, sy=-12, hp=-6, jw=20, **right(hx=-.06, hh=1.27, hz=.36, ez=.6, cu=20), **left(hx=.10, hh=.20, hz=.24, cu=8, wf=-10, wd=40, fc=-8, fs=8), **third(hx=.06, hh=.20, hz=.16))),
+        (.71, dict(cp=126, **right(hx=-.08, hh=.95, hz=-.16, ez=.6, cu=16))),
+        (.83, dict(cd=.3, cp=94, py=-.20, pz=.02, ppitch=14, sp=16, sy=-8, hp=0, jw=8, **right(hx=0, hh=.49, hz=-.08, ez=.5, cu=8), **left(hx=.08, hh=.06, hz=.14))),
+        (.96, dict(cd=1, cp=70, py=-.06, ppitch=2, sp=0, sy=-3, hp=-8, jw=24, **right(hx=.04, hh=-.01, hz=.18, cu=2, ez=0), **left(hx=.10, hh=.10, hz=.02)))], lag=.4)
     return twitch(ch, n, .8)
 
 
@@ -339,17 +377,17 @@ def death():
     flat = lambda s, z, x: {f"fz_{s}": z, f"fh_{s}": -.03, f"fp_{s}": 88, f"tb_{s}": 0, f"fx_{s}": x, f"fy_{s}": 24, f"kx_{s}": 2.4}  # noqa: E731
     ch, n = poses(d, [
         (.09, dict(py=-.02, pz=-.10, pyaw=8, ppitch=-9, sp=-24, sy=14, sr=5, hp=-28, hy=-10, hr=10, hw=.3, jw=26,
-                   **left(hx=.20, hh=.50, hz=.10, cu=16, wf=-14, fc=-8, fs=8), **right(hx=.08, hh=.10, hz=.0, cu=8), **third(hx=.16, hh=.40, hz=.08, fc=-10, fs=8))),
+                   **left(hx=.20, hh=.50, hz=.10, cu=16, wf=-14, fc=-8, fs=8), **right(hx=.1, hh=-.03, hz=.34, cu=8), **third(hx=.16, hh=.40, hz=.08, fc=-10, fs=8))),
         (.34, dict(py=-.22, pz=-.12, pyaw=10, ppitch=2, proll=4, sp=6, sy=8, sr=8, hp=6, hy=-6, hr=14, hw=.4, jw=16, **left(fz=.0, fh=0, fp=0, tb=0), **right(fz=-.16, fh=.05, fp=22, tb=18))),
-        (.72, dict(cy=16, py=-.590, pz=.02, pyaw=7, ppitch=0, proll=-2, sp=14, sy=2, sr=-4, hp=26, hy=4, hr=-10, hw=.4, jw=2, **left(hx=.02, hh=.16, hz=.02, cu=2, wf=10, fc=14), **right(hx=.18, hh=.32, hz=.06, cu=8), **third(hx=-.04, hh=.0, hz=.04, fc=16), **knee("l", -.44), **knee("r", -.54))),
+        (.72, dict(cy=16, py=-.590, pz=.02, pyaw=7, ppitch=0, proll=-2, sp=14, sy=2, sr=-4, hp=26, hy=4, hr=-10, hw=.4, jw=2, **left(hx=.02, hh=.16, hz=.02, cu=2, wf=10, fc=14), **right(hx=.2, hh=.19, hz=.4, cu=8), **third(hx=-.04, hh=.0, hz=.04, fc=16), **knee("l", -.44), **knee("r", -.54))),
         (.86, dict(py=-.610, ppitch=4, sp=22, hp=32, hr=-12, jw=10)),
-        (1.12, dict(py=-.590, pz=.03, pyaw=4, ppitch=3, proll=2, sp=6, sr=5, hp=-6, hy=2, hr=12, hw=.4, jw=24, **knee("l", -.44), **knee("r", -.54), **left(hx=.10, hh=.06, hz=.04), **right(hx=.20, hh=.36, hz=.04))),
-        (1.44, dict(cy=20, py=-.78, pz=.32, pyaw=3, ppitch=46, proll=5, sp=2, sy=-6, sr=4, hp=8, hy=18, hr=6, hw=0, jw=14, **left(hx=.20, hh=.18, hz=.42, cu=6, cf=10, wd=26, fc=-6, fs=6), **right(hx=.26, hh=.50, hz=.00, cu=8), **third(hx=.12, hh=-.10, hz=.16), **knee("l", -.46), **knee("r", -.56))),
-        (1.60, dict(py=-.900, pz=.42, pyaw=4, ppitch=70, proll=4, sp=-16, sy=-4, sr=3, hp=-8, hy=36, hr=8, hw=0, jw=20, **left(hx=.28, hh=.62, hz=.36, cu=10, cf=4, ey=.6, ez=0, wd=50), **right(hx=.24, hh=.98, hz=-.10, cu=10, cf=-6, ey=.6), **third(hx=.24, hh=.18, hz=.10, ey=.6), **flat("l", -.62, .16), **flat("r", -.70, -.06))),
+        (1.12, dict(py=-.590, pz=.03, pyaw=4, ppitch=3, proll=2, sp=6, sr=5, hp=-6, hy=2, hr=12, hw=.4, jw=24, **knee("l", -.44), **knee("r", -.54), **left(hx=.10, hh=.06, hz=.04), **right(hx=.22, hh=.23, hz=.38))),
+        (1.44, dict(cy=20, py=-.78, pz=.32, pyaw=3, ppitch=46, proll=5, sp=2, sy=-6, sr=4, hp=8, hy=18, hr=6, hw=0, jw=14, **left(hx=.20, hh=.18, hz=.42, cu=6, cf=10, wd=26, fc=-6, fs=6), **right(hx=.28, hh=.37, hz=.34, cu=8), **third(hx=.12, hh=-.10, hz=.16), **knee("l", -.46), **knee("r", -.56))),
+        (1.60, dict(py=-.900, pz=.42, pyaw=4, ppitch=70, proll=4, sp=-16, sy=-4, sr=3, hp=-8, hy=36, hr=8, hw=0, jw=20, **left(hx=.28, hh=.62, hz=.36, cu=10, cf=4, ey=.6, ez=0, wd=50), **right(hx=.26, hh=.85, hz=.24, cu=10, cf=-6, ey=.6), **third(hx=.24, hh=.18, hz=.10, ey=.6), **flat("l", -.62, .16), **flat("r", -.70, -.06))),
         (1.72, dict(py=-.870, sp=-21, hp=-14, jw=9)),
         (1.86, dict(py=-.905, pz=.43, pyaw=5, ppitch=72, proll=4, sp=-15, hp=-2, hy=42, hr=10, hw=0, jw=14)),
         (d, dict(cy=22, py=-.907, pz=.43, pyaw=5, ppitch=72, proll=4, sp=-14, sy=-4, sr=3, hp=0, hy=44, hr=11, hw=0, jw=10,
-                 **left(hx=.28, hh=.62, hz=.36, cu=10, cf=4, ey=.6, ez=0, wf=0, wd=54, fc=14, fs=2), **right(hx=.24, hh=.98, hz=-.10, cu=10, cf=-6, ey=.6), **third(hx=.24, hh=.18, hz=.10, ey=.6, fc=10, fs=2), **flat("l", -.62, .16), **flat("r", -.70, -.06))),
+                 **left(hx=.28, hh=.62, hz=.36, cu=10, cf=4, ey=.6, ez=0, wf=0, wd=54, fc=14, fs=2), **right(hx=.26, hh=.85, hz=.24, cu=10, cf=-6, ey=.6), **third(hx=.24, hh=.18, hz=.10, ey=.6, fc=10, fs=2), **flat("l", -.62, .16), **flat("r", -.70, -.06))),
     ], lag=.5, home=False)
     ch, n = floor(ch, n)
     # Roll onto the chest past the knees. Let the coffin settle beside him and

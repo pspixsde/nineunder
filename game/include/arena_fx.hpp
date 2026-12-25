@@ -92,8 +92,8 @@ void appendValeLight(const SpriteView& view, const ArenaGreybox& arena, const nu
 /// A brazier's fire, standing on its coals at `base`.
 void appendFlames(const SpriteView& view, const nu::Vec3& base, float scale, float flicker, int seed, std::vector<nu::DrawItem>& out);
 
-/// Ink welling up out of the ground (`t` 0..1) where an enemy is about to climb out.
-void appendInkRise(const SpriteView& view, const nu::Vec3& at, float t, float time, std::vector<nu::DrawItem>& out);
+/// Two eyes (`t` 0..1) in the dark of a crevice, looking out along `facing`.
+void appendCreviceEyes(const SpriteView& view, const nu::Vec3& at, const nu::Vec3& facing, float t, float time, std::vector<nu::DrawItem>& out);
 
 /// The way on: sigils burning in the paving and motes drifting up toward the fall.
 void appendExitMarker(const SpriteView& view, const EnvArt& art, const nu::Vec3& at, float time, float strength,

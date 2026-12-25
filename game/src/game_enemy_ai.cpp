@@ -346,8 +346,13 @@ void GameApp::updateEnemyAiOne(Enemy& enemy, float dt) {
         enemy.windupFlashTimer = std::max(0.0f, enemy.windupFlashTimer - dt);
     }
     if (enemy.riseTimer > 0.0f) {
+        enemy.position += enemy.wayOut * std::min(dt, enemy.riseTimer); // through rock, on no path
         enemy.riseTimer = std::max(0.0f, enemy.riseTimer - dt);
-        return; // still climbing out of the ink
+        if (enemy.riseTimer <= 0.0f && enemy.wayOut != nu::Vec3{0.0f}) {
+            enemy.wayOut = nu::Vec3{0.0f};
+            keepEnemyOnGround(enemy);
+        }
+        return; // not all the way out yet
     }
     if (enemy.type == EnemyType::Warden) {
         tickWarden(enemy, dt);
@@ -464,12 +469,16 @@ void GameApp::updateEnemyAiOne(Enemy& enemy, float dt) {
     }
     if (enemy.ai == EnemyAiState::Roam) {
         enemy.roamRetargetTimer -= dt;
-        if (enemy.roamRetargetTimer <= 0.0f || flatDistance(enemy.position, enemy.roamTarget) < 0.4f) {
+        if (enemy.roamRetargetTimer <= 0.0f) {
             pickEnemyRoamTarget(enemy);
         }
-        const nu::Vec3 dir = flatDir(enemy.position, enemy.roamTarget);
+        const bool there = flatDistance(enemy.position, enemy.roamTarget) < 0.4f; // it looks around a while
+        const nu::Vec3 dir = there ? nu::Vec3{0.0f} : flatDir(enemy.position, enemy.roamTarget);
         if (weight) {
-            stride(enemy, dir, arch.roamSpeed * moveMul, dt, 0.6f);
+            stride(enemy, dir, there ? 0.0f : arch.roamSpeed * moveMul, dt, 0.6f);
+            return;
+        }
+        if (there) {
             return;
         }
         moveEnemy(enemy, dir * (arch.roamSpeed * moveMul * dt));

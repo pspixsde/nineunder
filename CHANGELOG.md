@@ -11,6 +11,13 @@ changes by theme. They have no separate builds or release dates.
 
 ### Added
 
+- **Nothing rises from the ink any more.** The ink weakens every creature, so no enemy comes out of it now:
+  - **Imps break out of husks.** There are more husks, a little bigger, and some are not empty. From the front you can't tell which. When a wave comes, they crack,
+    shake and burst. Break a full one early and its Imp comes out at once. Break them all, if you like a crowd: up to 16 more Imps on the way.
+  - **Hellhounds come out of crevices**, dark splits in the crags and under fallen slabs. Two eyes light up inside before they run.
+  - **Scavenger Brutes are there from the start** and walk their rounds, one each in the Weighing Court, the Collectors' Yard and on the Pilgrims' Stair. In the
+    last court they come out of the Wardens' den, and the first tears its lower chains down.
+- The first fight on the Tally Road comes in two halves: two Imps, then two out of husks.
 - **The ink takes hold.** It is thicker than water: in a pool it has his legs at once, and the longer he stays, the deeper it draws him.
   He wades, hauling each foot out with cords of ink hanging from it. A dash tears him loose.
 - **Molten rock dies in ink.** Fireballs that land in a pool, the river or the ink fall throw up a slow, heavy crown, glow on
@@ -27,7 +34,7 @@ changes by theme. They have no separate builds or release dates.
   drowned colonnade, a court with a great pair of scales, two wings, a stair and the old court before the wall. Each has its own
   name, look, enemies and dangers. Only the enemies of the place he is in hunt him, and they give up if he gets away.
 - **The toll chains.** The bridge to the gate is up. Two chains hold it, one anchored at the end of each wing. Take the wings in
-  either order, strike the glowing anchors until they burst, and be ready for what rises then. When the second goes, the bridge falls.
+  either order, strike the glowing anchors until they burst, and be ready for what comes then. When the second goes, the bridge falls.
 - The line at the top of the screen says what to do next, and names the place he is fighting in.
 - **The cage by the Wardens' den breaks too.** It swings from its gibbet when hit, then its chain gives and it comes down.
 - Coffins break. New ruins to find: statues, ramparts, a rib cage to walk through, a sunken ferry, carts and lamps.
@@ -37,7 +44,7 @@ changes by theme. They have no separate builds or release dates.
 - **The Scavenger Brute**, the third enemy of Arena I. A three-armed giant in a sack hood
   drags a coffin by its handle. He is slow and takes 12 fireballs. He swings the coffin over his head and brings it down
   for 140 damage; sidestep or dash late in the swing, or break it with Q, and hit him while he hauls it back.
-- **Three kinds of enemy in Arena I.** Hounds and six Brutes join the hunt in stages. Reinforcements rise from the ink when two enemies remain.
+- **Three kinds of enemy in Arena I.** Hounds and six Brutes join the hunt in stages. Reinforcements come when two enemies remain.
 - The map editor places Brutes and the new ruins, and sets the waves of the place you look at.
 - **The Wardens' den.** A ruined guard post in a black bluff on the east side of Arena I, chained shut and too dark to see
   into. Nobody can enter it.

@@ -83,7 +83,7 @@ void writeWaves(std::ostream& out, const std::vector<WaveSpec>& waves) {
 
 constexpr const char* kGroundNames[] = {"room", "path", "bridge", "side"};
 
-/// Enemies a map's arena does not have are left out, placed or rising.
+/// Enemies a map's arena does not have are left out, placed or in a wave.
 void applyRoster(std::vector<WaveSpec>& waves, int arena) {
     for (WaveSpec& wave : waves) {
         if (arena > 7) {
@@ -115,6 +115,11 @@ ArenaMap makeDefaultArenaMap() {
         {MapObjectKind::Ruin, {-3.0f, 0.5f, -16.0f}, 16.0f, 1.0f},
         {MapObjectKind::Ruin, {16.0f, 0.5f, 8.0f}, 16.0f, 1.0f},
     };
+    for (int k = 0; k < 7; ++k) { // enough for its waves
+        MapObject husk{MapObjectKind::Husk, {-9.0f + 3.0f * static_cast<float>(k), 0.0f, -6.0f}};
+        husk.variant = kHuskFull;
+        map.objects.push_back(husk);
+    }
     scaleArenaMap(map, kArenaScaleV2); // authored in v1 units
     return map;
 }
@@ -177,6 +182,8 @@ const char* mapObjectKindName(MapObjectKind kind) {
         return "bridge";
     case MapObjectKind::Anchor:
         return "anchor";
+    case MapObjectKind::Crevice:
+        return "crevice";
     case MapObjectKind::Count:
         break;
     }

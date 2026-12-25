@@ -54,8 +54,8 @@ enum class Sfx : std::uint8_t {
     SnareStrain, ///< he throws himself against it
     SnareBreak,  ///< ...and bursts it
     SnareFall,   ///< it misses him and hits stone, or breaks on his barrier
-    InkRise,
-    WaveStir,
+    HuskHatch, ///< an Imp comes out of its husk
+    WaveStir,  ///< the next wave stirs
     GateOpen,
     ImpactStone, ///< a shot hits stone (columns, walls, terrain, ground)
     ImpactWood,  ///< a shot hits wood (the gate)

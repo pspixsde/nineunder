@@ -25,7 +25,7 @@ enum class MapObjectKind {
     Stairs,  ///< Broken flight of steps, like a ramp.
     Basin,   ///< Sunken court cut into the ground; `size.y` = depth.
     Hellhound, ///< A placed Hellhound (PLAYTEST #7); Imps are `Imp` above.
-    Husk,      ///< Set dressing: the shell a soul left when it became an Imp (LORE.md).
+    Husk,      ///< The shell a soul left when it became an Imp (LORE.md), or one that still holds it (kHuskFull). Breaks.
     Tally,     ///< Set dressing: a Warden's tally slab (LORE.md).
     Brute,     ///< A placed Scavenger Brute.
     // Structures of the way through Arena I (docs/LEVELS.md).
@@ -40,6 +40,7 @@ enum class MapObjectKind {
     Pylon,   ///< Tower beside the drawbridge, with the sheave its chain runs over.
     Bridge,  ///< 0 the drawbridge (its foot; falls toward local +Z), 1 a stone bridge (its middle).
     Anchor,  ///< Holds one of the drawbridge's chains. Breaks.
+    Crevice, ///< A split in the rock that Hellhounds come out of, toward local +Z.
     Count
 };
 
@@ -81,12 +82,15 @@ struct GroundShape {
 /// Map file version. v2: Arena I footprint scaled x1.3 around Scoriath's 2.3 m body
 /// (docs/LEVELS.md); v1 files are migrated on load and saved back as v2. v3: terrain pieces
 /// (`size`) and heights: every object's `pos` y is the surface it stands on. v4: waves name
-/// how many of each enemy rise (`{"imp": 2, "hellhound": 2, "brute": 1}`); a plain number is Imps only.
+/// how many of each enemy come (`{"imp": 2, "hellhound": 2, "brute": 1}`); a plain number is Imps only.
 /// v5: `ground` (what he walks on) and `places` (the stops along the way, each with its own waves).
 inline constexpr int kArenaMapVersion = 5;
 inline constexpr float kArenaScaleV2 = 1.3f;
 
-/// Enemies rising from the ink pools in one wave.
+/// Variant of a Husk with an Imp still in it: it comes out with a wave, or when the husk is broken.
+inline constexpr int kHuskFull = 1;
+
+/// One wave: Imps out of the place's full husks, Hellhounds out of its crevices, Brutes out of the Wardens' den.
 struct WaveSpec {
     int imps = 0;
     int hellhounds = 0;
@@ -97,7 +101,7 @@ struct WaveSpec {
 };
 
 /// One stop on the way through a level. The enemies standing in it belong to it: they hunt together,
-/// and once they are dead its waves rise from the ink pools inside it.
+/// and once they are dead its waves come out of the husks and crevices inside it.
 struct MapPlace {
     std::string id;
     std::string name; ///< Title shown when he first comes here (LORE.md names the places).
@@ -119,7 +123,7 @@ struct ArenaMap {
     std::vector<MapObject> objects{};
     std::vector<GroundShape> ground; ///< Empty: Arena I's court alone (level_ground.hpp).
     std::vector<MapPlace> places;    ///< In the order he comes to them; a map without any is one place.
-    /// Of a map without places: enemies rising in each wave after the placed ones are dead.
+    /// Of a map without places: enemies that come in each wave after the placed ones are dead.
     std::vector<WaveSpec> waves{{3, 0}, {4, 0}};
 };
 

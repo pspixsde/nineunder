@@ -119,7 +119,7 @@ struct HudModel {
     const char* place = nullptr; ///< Where he is, in a level of places ("" between them); then `goal` says what to do.
     const char* goal = nullptr;
     const char* testEnemy = nullptr;
-    bool inkStirring = false;  // between waves, next one telegraphed
+    bool stirring = false;     // between waves, next one telegraphed
     bool wardens = false;
     bool enraged = false;
     float wardenHp[2]{};

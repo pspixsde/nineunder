@@ -1,5 +1,5 @@
 // The way through a level: its places and who belongs to them, the toll chains and the drawbridge they hold up
-// (docs/LEVELS.md). The waves themselves rise in game_encounter.cpp.
+// (docs/LEVELS.md). Where the waves themselves come from: game_encounter.cpp.
 #include "game_app.hpp"
 
 #include "arena_dressing.hpp"
@@ -176,23 +176,26 @@ void GameApp::alarmPack(const Enemy& fallen) {
     }
 }
 
-/// Starts the next wave of a place. Whoever he left behind elsewhere stays there; what had not risen yet never does.
+/// Starts the next wave of a place. Whoever he left behind elsewhere stays there; what had not come out yet never does.
 void GameApp::startPlaceWave(int place) {
     EncounterState& e = encounter_;
     const MapPlace& p = arenaMap_.places[static_cast<size_t>(place)];
     PlaceState& state = e.places[static_cast<size_t>(place)];
-    const WaveSpec& wave = p.waves[static_cast<size_t>(state.wave)];
+    WaveSpec wave = p.waves[static_cast<size_t>(state.wave)];
+    wave.imps = std::min(wave.imps, static_cast<int>(entrances(MapObjectKind::Husk, place).size())); // the rest he has met already
     ++state.wave;
     ++run_.wave;
     e.place = place;
     e.wave.start(wave);
-    e.rising.clear();
-    e.phase = EncounterPhase::InkStirring;
+    e.arriving.clear();
+    e.phase = EncounterPhase::Stirring;
     e.phaseTimer = tuning_.encounter.waveBreather;
     const bool final = p.last && state.wave == static_cast<int>(p.waves.size());
     char sub[64];
     std::snprintf(sub, sizeof(sub), "%d %s", wave.total(), wave.total() == 1 ? "enemy" : "enemies");
-    showBanner(final ? "THE LAST OF THEM" : wave.brutes > 0 ? "SCAVENGER BRUTE" : "THE INK STIRS", sub, 2.4f);
+    if (wave.total() > 0) {
+        showBanner(final ? "THE LAST OF THEM" : waveTitle(wave), sub, 2.4f);
+    }
     NU_GAME_INFO("{}: wave {} of {} ({} imps, {} hellhounds, {} brutes)", p.id, state.wave, p.waves.size(), wave.imps, wave.hellhounds, wave.brutes);
 }
 

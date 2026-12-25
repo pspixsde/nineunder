@@ -64,8 +64,8 @@ Standing still in the open against four Imps that all hit (one spit each per ~1.
 him in about 6 s; a lone hound that lands every bite, in about 23 s. Moving, cover, the
 barrier and Q are what close that gap.
 
-**Arena I** is a way through eight places. Four Imps meet him first. Enemies stand in most
-places; some rise from the pools there as he clears it or breaks a toll chain. See
+**Arena I** is a way through eight places. Two Imps meet him first, then two more hatch. Enemies stand in most
+places; more come as he clears one or breaks a toll chain: Imps out of husks, Hellhounds out of crevices. See
 [Progression](#progression-v0120-playtest-18) for the roster and [Encounter](#encounter)
 for the pace. The last wave at the gate has 2,050 HP, enough to reward saving the ultimate for it.
 
@@ -176,8 +176,9 @@ from cover, not alone.
 | Windup flash (s) | `enemies.imp.windupFlashDuration` | 0.45 | | |
 | Jumps down (m) | `enemies.imp.dropHeight` | 6 | | Highest ledge it jumps down from while it hunts him; ramps stay the way up |
 | First attack delay (s) | `enemies.imp.firstAttackDelay` | 0.6 | | Placed in the map |
-| Risen attack delay (s) | `enemies.imp.risenAttackDelay` | 1.2 | | Risen from the ink |
-| Rise duration (s) | `enemies.imp.riseDuration` | 0.7 | | Untouchable while climbing out |
+| Wave attack delay (s) | `enemies.imp.risenAttackDelay` | 1.2 | | Out of a husk |
+| Roam radius (m) | `enemies.imp.roamRadius` | 6 | | How far from home it wanders |
+| Hatch duration (s) | `enemies.imp.riseDuration` | 0.7 | | Untouchable while it unfolds out of the husk |
 | Spit damage | `enemies.imp.attackDamage` | 46 | | Rule 3: 7.4 % of his HP, 14 to kill him |
 | Spit speed | `enemies.imp.projectileSpeed` | 32 | | 0.26 s from its desired range, 0.38 s from its farthest: a sidestep on the flash still clears it |
 | Spit gravity | `enemies.imp.projectileGravity` | 16 | | |
@@ -206,8 +207,8 @@ outright. The 0.7 s landing is the moment to hit back.
 | Windup flash (s) | `enemies.hellhound.windupFlashDuration` | 0.55 | | |
 | Jumps down (m) | `enemies.hellhound.dropHeight` | 6 | | At a run it goes straight off the edge |
 | First attack delay (s) | `enemies.hellhound.firstAttackDelay` | 0.8 | | Placed in the map |
-| Risen attack delay (s) | `enemies.hellhound.risenAttackDelay` | 1 | | Risen from the ink |
-| Rise duration (s) | `enemies.hellhound.riseDuration` | 0.7 | | Untouchable while climbing out |
+| Wave attack delay (s) | `enemies.hellhound.risenAttackDelay` | 0.4 | | Once it is out of its crevice; it cannot be hurt before |
+| Roam radius (m) | `enemies.hellhound.roamRadius` | 6 | | |
 | Bite damage | `enemies.hellhound.attackDamage` | 84 | | Rule 3: 13.5 % of his HP, 8 to kill him; once per lunge |
 | Lunge distance (m) | `enemies.hellhound.lungeDistance` | 5 | | A dash (~9.5 m) clears it |
 | Lunge duration (s) | `enemies.hellhound.lungeDuration` | 0.28 | | |
@@ -238,8 +239,8 @@ at 70 % of the wind-up, so a late sidestep or a dash clears it; Q breaks the win
 | Windup flash (s) | `enemies.brute.windupFlashDuration` | 0.95 | | |
 | Jumps down (m) | `enemies.brute.dropHeight` | 6 | | He gathers on the edge first and needs 0.85 s after the landing |
 | First attack delay (s) | `enemies.brute.firstAttackDelay` | 0.8 | | Placed in the map |
-| Risen attack delay (s) | `enemies.brute.risenAttackDelay` | 1 | | Risen from the ink |
-| Rise duration (s) | `enemies.brute.riseDuration` | 1.2 | | Untouchable while climbing out; the coffin comes first |
+| Wave attack delay (s) | `enemies.brute.risenAttackDelay` | 0.4 | | Once he is out of the den |
+| Roam radius (m) | `enemies.brute.roamRadius` | 13 | | He walks his whole place, never out of it |
 | Slam damage | `enemies.brute.attackDamage` | 140 | | Rule 3: 22.6 % of his HP, 5 to kill him |
 | Slam step (m) | `enemies.brute.lungeDistance` | 1.2 | | He steps into the blow |
 | Slam duration (s) | `enemies.brute.lungeDuration` | 0.3 | | The coffin lands at the end of it |
@@ -337,9 +338,9 @@ Swings follow the [authored clips](docs/CHARACTERS.md#unbound-warden-chr_warden-
 | Stat | Key | Current | Suggested | Notes |
 |------|-----|---------|-----------|-------|
 | Breather after a wave (s) | `encounter.waveBreather` | 2.2 | | |
-| Rise telegraph (s) | `encounter.riseTelegraph` | 1.9 | | Ink bubbles before the first rise |
+| Rise telegraph (s) | `encounter.riseTelegraph` | 1.9 | | Husks crack and shake, eyes burn in the crevices |
 | Rise stagger (s) | `encounter.riseStagger` | 0.8 | | Between enemies in each group |
-| Wave capacity | `encounter.waveCapacity` | 5 | | Includes enemies still rising |
+| Wave capacity | `encounter.waveCapacity` | 5 | | Includes enemies still on their way out |
 | Reinforce at | `encounter.reinforceAt` | 2 | | Survivors left when the next group is called |
 | Gate opening (s) | `encounter.gateOpenSeconds` | 3 | | |
 
@@ -401,7 +402,7 @@ shipped map.
 it is: Imp (4 fireballs) **10**, Hellhound (6) **15**. Scavenger Brute (12) **30**. An Unbound
 Warden (48) would be 120; the boss pays **190**, so that beating both gives level 12 and its Pure Nox.
 
-**2. Arena I** gives 630 XP before the boss, as its seven waves did. The first two fights each
+**2. Arena I** gives 645 XP before the boss. The first two fights each
 pay a level, so the first major can be ready for the Brute in the Weighing Court. The two wings can be
 taken in either order. That gives a budget of 16 Nox and 3 Pure Nox before the den opens; both Wardens bring it to 22 and 4. Whoever he
 runs past stays behind, and so does the XP.
@@ -412,9 +413,16 @@ runs past stays behind, and so does the XP.
 | The Drowned Colonnade | 5 | 3 | 0 | 95 | 135 | 3 |
 | The Weighing Court | 2 | 1 | 1 | 65 | 200 | 4 |
 | The Long Wait (west wing) | 5 | 3 | 0 | 95 | 295 | 5 |
-| The Collectors' Yard (east wing) | 1 | 2 | 2 | 100 | 395 | 7 |
-| The Pilgrims' Stair | 2 | 2 | 0 | 50 | 445 | 7 |
-| The Threshold | 5 | 3 | 3 | 185 | 630 | 9 |
+| The Collectors' Yard (east wing) | 1 | 4 | 1 | 100 | 395 | 7 |
+| The Pilgrims' Stair | 2 | 1 | 1 | 65 | 460 | 7 |
+| The Threshold | 5 | 3 | 3 | 185 | 645 | 9 |
+
+- **Six Brutes, never two new things at once.** One each walks the Weighing Court, the Yard and the Stair from the start, so he sees them before
+  he fights them. Only the Threshold sends them in waves, one and then two, out of the den.
+- **Full husks.** 28 of the husks hold an Imp; the waves use 12. A wave takes the full ones nearest to him that he isn't standing beside. An Imp he
+  breaks out early is one more to fight as long as enough full husks are left for the wave; after that the wave is one smaller each. So at most 16 come on top.
+- **The reward for all 16** is 160 XP: one level, 2 Nox and up to 16 finishers. It buys one more minor or two, not a build. Husks close to
+  the next enemies make it a risk.
 
 **3. XP to the next level = 40 + 10 × (level − 1).** Every level pays 2 Nox. The curve is the one from v0.12: the pace of
 levels was right, but a level bought two of the 20 minors, so by the den he owned nearly all of them.

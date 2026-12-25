@@ -107,6 +107,7 @@ void buildDen(ArenaGreybox& arena, nu::MeshFactory& meshes, nu::PhysicsWorld& ph
     const nu::Mat4 place = trs(den.mouth, den.yaw, nu::Vec3{kDenScale});
     art.append("den", place, arena.draws);
     art.append("den_chains", place, den.chains);
+    art.append("den_chains_low", place, den.lowChains);
     art.addShotBodies("den", den.mouth, turn, kDenScale, physics);
 
     // Nobody gets in: one solid block fills the mouth from jamb to jamb and stands higher than anyone can
@@ -228,7 +229,7 @@ ArenaGreybox buildArenaOneGreybox(nu::MeshFactory& meshes, nu::PhysicsWorld& phy
         art.upload(meshes, land, pool, arena.land);
 
         SceneBuilder rocks(kArenaScaleV2);
-        buildEdgeRocks(rocks, art, island, landing);
+        buildEdgeRocks(rocks, art, island, landing, map.objects);
         buildShore(rocks, art, island, landing);
         SceneBuilder ruins(kArenaScaleV2);
         buildDistantRuins(ruins, art, island);

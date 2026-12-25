@@ -347,14 +347,29 @@ TEST_CASE("shipped Arena I: it starts gently and builds toward the Threshold") {
         CHECK((obj.kind == nine::MapObjectKind::Imp || place > placeNamed(map, "road")));
         brutes += obj.kind == nine::MapObjectKind::Brute ? 1 : 0;
     }
+    for (const nine::MapObject& obj : map.objects) {
+        if ((obj.kind == nine::MapObjectKind::Husk && obj.variant == nine::kHuskFull) || obj.kind == nine::MapObjectKind::Crevice) {
+            INFO("at ", obj.position.x, ", ", obj.position.z);
+            CHECK(nine::placeAt(map, obj.position) >= 0);
+        }
+    }
     const nine::EncounterTuning tuning;
     for (size_t i = 0; i < map.places.size(); ++i) {
-        const auto pools = std::count_if(map.objects.begin(), map.objects.end(), [&](const nine::MapObject& o) {
-            return o.kind == nine::MapObjectKind::InkPool && nine::placeAt(map, o.position) == static_cast<int>(i);
-        });
+        const auto count = [&](nine::MapObjectKind kind, int variant) {
+            return std::count_if(map.objects.begin(), map.objects.end(), [&](const nine::MapObject& o) {
+                return o.kind == kind && (variant < 0 || o.variant == variant) && nine::placeAt(map, o.position) == static_cast<int>(i);
+            });
+        };
+        int inHusks = 0;
         for (const nine::WaveSpec& wave : map.places[i].waves) {
-            INFO(map.places[i].id);
-            CHECK(pools >= 2); // it has somewhere to rise from
+            inHusks += wave.imps;
+            CHECK((wave.hellhounds == 0 || count(nine::MapObjectKind::Crevice, -1) > 0));
+            CHECK((wave.brutes == 0 || map.places[i].last)); // elsewhere they are out and about from the start
+        }
+        INFO(map.places[i].id);
+        CHECK(count(nine::MapObjectKind::Husk, nine::kHuskFull) >= inHusks);
+        CHECK((inHusks == 0 || count(nine::MapObjectKind::Husk, 0) > 0)); // never sure which
+        for (const nine::WaveSpec& wave : map.places[i].waves) {
             brutes += wave.brutes;
             nine::WaveQueue queue;
             queue.start(wave);
@@ -389,6 +404,12 @@ TEST_CASE("shipped Arena I: both toll chains can be reached, the gate only over 
             CHECK(down.leadsTo(obj.position, 1.0f));
         } else if (obj.kind == nine::MapObjectKind::InkPool) {
             CHECK(down.leadsTo(obj.position, obj.radius + 1.5f));
+        } else if (obj.kind == nine::MapObjectKind::Husk && obj.variant == nine::kHuskFull) {
+            CHECK(down.leadsTo(obj.position, 1.5f));
+        } else if (obj.kind == nine::MapObjectKind::Crevice) {
+            const float yaw = glm::radians(obj.yaw);
+            const nu::Vec3 out{std::sin(yaw), 0.0f, std::cos(yaw)};
+            CHECK(down.leadsTo(obj.position + out * (obj.scale * nine::kCreviceOut), 0.4f));
         }
     }
     CHECK(anchors == 2);

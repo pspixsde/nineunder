@@ -299,10 +299,9 @@ void EnemyAnimator::update(float dt, std::span<const Enemy> enemies, const Tunin
         const bool retreat = glm::dot(delta, ahead) < 0.0f;
         const float sideSpeed = dt > 0.0f ? glm::dot(delta, nu::Vec2{ahead.y, -ahead.x}) / dt : 0.0f;
         state.lastPosition = e.position;
-        const float rise = e.type == EnemyType::Warden ? 0.0f : std::clamp(e.riseTimer / std::max(arch.riseDuration, 0.001f), 0.0f, 1.0f);
         nu::Vec3 feet = e.position;
         const float scale = enemyModelScale(arch);
-        feet.y -= scale * ((hound ? 1.3f : brute ? 2.9f : 1.9f) * std::pow(rise, 1.5f) + state.sink * (brute ? 1.4f : 0.95f));
+        feet.y -= scale * state.sink * (brute ? 1.4f : 0.95f);
         if (finishing != state.finishing) {
             state.finishing = finishing;
             state.pin = nu::Vec3{0.0f};

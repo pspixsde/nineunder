@@ -266,13 +266,13 @@ ui::HudModel GameApp::buildHudModel() {
     m.waveCount = waveCount();
     m.testEnemy = testEnemy_ ? archetype(*testEnemy_).name : nullptr;
     const int here = arenaMap_.places.empty() ? -1 : placeHere();
-    if (!arenaMap_.places.empty()) { // where he is counts, not how often the ink has stirred
+    if (!arenaMap_.places.empty()) { // where he is counts, not how many waves have come
         m.wave = 1 + 10 * (here + 1) + (here >= 0 ? encounter_.places[static_cast<size_t>(here)].wave : 0);
         m.place = here >= 0 ? encounter_.places[static_cast<size_t>(here)].title.c_str() : "";
         m.goal = journeyGoal();
     }
-    m.enemiesAlive = here == encounter_.place ? encounter_.wave.remaining() + static_cast<int>(encounter_.rising.size()) : 0;
-    m.inkStirring = encounter_.phase == EncounterPhase::InkStirring && encounter_.wave.sent == 0;
+    m.enemiesAlive = here == encounter_.place ? encounter_.wave.remaining() + static_cast<int>(encounter_.arriving.size()) : 0;
+    m.stirring = encounter_.phase == EncounterPhase::Stirring && encounter_.wave.sent == 0;
     m.wardens = encounter_.phase == EncounterPhase::Wardens;
     m.arenaCleared = exitOpen();
     if (encounter_.bannerTimer > 0.0f && encounter_.banner != nullptr) {
@@ -294,7 +294,7 @@ ui::HudModel GameApp::buildHudModel() {
             m.enraged = imp.warden.enraged;
         }
         if (imp.riseTimer > 0.0f || imp.held()) {
-            continue; // no bar until it is out of the ink, or once he has it by the throat
+            continue; // no bar until it is all the way out, or once he has it by the throat
         }
         nu::Vec2 screen{};
         if (!projectWorldToScreen(viewCamera_, imp.position + enemyAnim_.renderOffset(i) + nu::Vec3{0.0f, 2.0f * archetype(imp).halfHeight + 0.25f, 0.0f},

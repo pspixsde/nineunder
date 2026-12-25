@@ -57,6 +57,10 @@ void appendPropDraws(const MapObject& obj, const PropPose& pose, const SceneryMo
 /// The kit pieces a prop is drawn from; shots hit the same pieces. (A brazier's coals are extra.)
 [[nodiscard]] std::vector<std::string> propPieces(const MapObject& obj, PropStage stage = PropStage::Whole);
 
+/// A Hellhound starts this far inside a Crevice, along local -Z, and is out of it this far along +Z (m, before scale).
+inline constexpr float kCreviceDepth = 3.0f;
+inline constexpr float kCreviceOut = 2.2f;
+
 /// Plain shapes that stop bodies and the camera (none for bones). Shots use them only where the
 /// prop has no kit piece.
 void appendPropColliders(const MapObject& obj, std::vector<PropCollider>& out);

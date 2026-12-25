@@ -300,6 +300,7 @@ void GameApp::drawMapEditorUi() {
         {"Tally slab", MapObjectKind::Tally}, {"Brute", MapObjectKind::Brute},     {"Rampart", MapObjectKind::Rampart},
         {"Statue", MapObjectKind::Statue},   {"Coffin", MapObjectKind::Coffin},    {"Cart", MapObjectKind::Cart},
         {"Lantern", MapObjectKind::Lantern}, {"Ribs", MapObjectKind::Ribs},        {"Scales", MapObjectKind::Scales},
+        {"Crevice", MapObjectKind::Crevice},
     };
     ImGui::TextDisabled("Add at the centre of the view");
     const float cellW = (ImGui::GetContentRegionAvail().x - ImGui::GetStyle().ItemSpacing.x * 2.0f) / 3.0f;

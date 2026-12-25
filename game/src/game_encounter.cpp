@@ -1,7 +1,10 @@
-// Arena encounter loop: waves of enemies rising from the ink, the gate, and keeping bodies on the island.
+// Arena encounter loop: the waves and where they come out of (husks, crevices, the den), the gate, and keeping bodies on the island.
 #include "game_app.hpp"
 
 #include "game_constants.hpp"
+#include "game_math.hpp"
+#include "props.hpp"
+#include "procgen.hpp"
 #include "nu/core/log.hpp"
 
 #include <imgui.h>
@@ -15,6 +18,17 @@ namespace {
 
 constexpr float kGroundStep = 0.25f;     ///< groundReach sample spacing (m).
 constexpr float kGroundMaxClimb = 0.5f; ///< groundReach climbs steps and ramps, not terrace walls.
+
+constexpr float kElbowRoom = 5.0f;     ///< Nothing comes out closer to him than this if it has a choice.
+constexpr float kFileGap = 1.1f;       ///< Seconds between two that leave by the same way.
+constexpr float kDenInside = -5.0f;    ///< A Brute's way out of the den, along its facing (m): out of the dark ...
+constexpr float kDenOutside = 4.5f;    ///< ... into the yard.
+constexpr float kGrowlAhead = 1.0f;    ///< A Hellhound is heard this long before it is seen.
+constexpr float kTwitchNear = 9.0f;    ///< Husks stir with him this near.
+
+[[nodiscard]] nu::Vec3 heading(float yaw) {
+    return {std::sin(yaw), 0.0f, std::cos(yaw)};
+}
 
 } // namespace
 
@@ -85,6 +99,8 @@ void GameApp::updateEncounter(float dt) {
         e.phaseTimer = tuning_.encounter.waveBreather;
         showBanner("THE DEN OPENS", "East of the courtyard", e.phaseTimer);
     };
+    updateHusks(dt);
+    updateDenChains(dt);
     updateTolls(dt);
     if (bridgeWaits() && readyForScene()) {
         startCutscene(CutsceneKind::Bridge);
@@ -96,8 +112,8 @@ void GameApp::updateEncounter(float dt) {
         const int alive = aliveIn(e.place);
         if (e.wave.remaining() > 0) {
             if (const int count = e.wave.nextGroup(alive, tuning_.encounter); count > 0) {
-                scheduleInkRises(count);
-                e.phase = EncounterPhase::InkStirring;
+                scheduleArrivals(count);
+                e.phase = EncounterPhase::Stirring;
             }
             break;
         }
@@ -112,18 +128,16 @@ void GameApp::updateEncounter(float dt) {
         }
         if (run_.wave + 1 < waveCount()) {
             ++run_.wave;
-            e.phase = EncounterPhase::InkStirring;
+            e.phase = EncounterPhase::Stirring;
             e.phaseTimer = tuning_.encounter.waveBreather;
-            e.rising.clear();
+            e.arriving.clear();
             char sub[80];
-            const WaveSpec& wave = arenaMap_.waves[static_cast<size_t>(run_.wave - 1)];
+            WaveSpec wave = arenaMap_.waves[static_cast<size_t>(run_.wave - 1)];
+            wave.imps = std::min(wave.imps, static_cast<int>(entrances(MapObjectKind::Husk, -1).size()));
             e.wave.start(wave);
             std::snprintf(sub, sizeof(sub), "Wave %d of %d  \xC2\xB7  %d %s", run_.wave + 1, waveCount(),
                           wave.total(), wave.total() == 1 ? "enemy" : "enemies");
-            const char* title = run_.wave + 1 == waveCount() ? "FINAL WAVE"
-                              : wave.brutes > 1 ? "SCAVENGER BRUTES" : wave.brutes == 1 ? "SCAVENGER BRUTE"
-                              : wave.hellhounds > wave.imps ? "HELLHOUND PACK" : "THE INK STIRS";
-            showBanner(title, sub, 2.8f);
+            showBanner(run_.wave + 1 == waveCount() ? "FINAL WAVE" : waveTitle(wave), sub, 2.8f);
         } else if (arenaMap_.arena == 1) {
             openDen();
         } else {
@@ -132,26 +146,19 @@ void GameApp::updateEncounter(float dt) {
         }
         break;
     }
-    case EncounterPhase::InkStirring: {
-        if (e.rising.empty()) {
+    case EncounterPhase::Stirring:
+        if (e.wave.sent == 0 && e.wave.remaining() > 0) {
             e.phaseTimer -= dt;
-            if (e.phaseTimer <= 0.0f) {
-                scheduleInkRises(e.wave.nextGroup(0, tuning_.encounter));
+            if (e.phaseTimer > 0.0f) {
+                break;
             }
-            break;
+            scheduleArrivals(e.wave.nextGroup(0, tuning_.encounter));
         }
-        for (InkRise& rise : e.rising) {
-            rise.delay -= dt;
-            if (rise.delay <= 0.0f) {
-                spawnRisenEnemy(rise.type, rise.position);
-            }
-        }
-        std::erase_if(e.rising, [](const InkRise& rise) { return rise.delay <= 0.0f; });
-        if (e.rising.empty()) {
+        updateArrivals(dt);
+        if (e.arriving.empty()) {
             e.phase = EncounterPhase::Fighting;
         }
         break;
-    }
     case EncounterPhase::Den:
         if (readyForScene()) {
             bringOutWardens();
@@ -208,67 +215,179 @@ void GameApp::bringOutWardens() {
     startCutscene(CutsceneKind::Wardens);
 }
 
-void GameApp::scheduleInkRises(int count) {
-    EncounterState& e = encounter_;
-    std::vector<const MapObject*> pools;
-    for (const MapObject& obj : arenaMap_.objects) {
-        if (obj.kind == MapObjectKind::InkPool && (e.place < 0 || placeAt(arenaMap_, obj.position) == e.place)) {
-            pools.push_back(&obj);
-        }
-    }
-    // Give the nearest pool to the slowest attacker. The hounds can cover the
-    // longer approaches. Re-evaluate each time reinforcements arrive.
-    const nu::Vec3 player = character().position();
-    std::sort(pools.begin(), pools.end(), [&](const MapObject* a, const MapObject* b) {
-        return glm::distance(a->position, player) < glm::distance(b->position, player);
-    });
-    std::vector<int> bySpeed;
-    for (int i = 0; i < count; ++i) {
-        bySpeed.push_back(i);
-    }
-    const auto speed = [&](int i) { return archetype(e.wave.order[static_cast<size_t>(e.wave.sent + i)]).chaseSpeed; };
-    std::stable_sort(bySpeed.begin(), bySpeed.end(), [&](int a, int b) { return speed(a) < speed(b); });
-    std::uniform_real_distribution<float> unit(-1.0f, 1.0f);
-    for (int i = 0; i < count; ++i) {
-        nu::Vec3 at{};
-        float searchRadius = kNavAgentRadius;
-        if (!pools.empty()) {
-            const auto rank = std::find(bySpeed.begin(), bySpeed.end(), i) - bySpeed.begin();
-            const MapObject& pool = *pools[static_cast<size_t>(rank) % pools.size()];
-            searchRadius = pool.radius;
-            at = pool.position + nu::Vec3{unit(rng_), 0.0f, unit(rng_)} * (pool.radius * 0.5f);
-        } else {
-            // No pools authored: rise in the courtyard instead.
-            at = arena_.island.clampInside({unit(rng_) * 10.0f, 0.0f, -3.0f + unit(rng_) * 8.0f}, 1.5f);
-        }
-        if (const auto cell = nearestWalkable(nav_, {at.x, at.z}, searchRadius)) {
-            at.x = cell->x;
-            at.z = cell->y;
-        }
-        at.y = terrain_.surfaceHeight(at);
-        const float delay = tuning_.encounter.riseTelegraph + static_cast<float>(i) * tuning_.encounter.riseStagger;
-        e.rising.push_back({at, delay, delay, e.wave.order[static_cast<size_t>(e.wave.sent++)]});
-    }
-    sounds_.play(Sfx::WaveStir);
+bool GameApp::huskHolds(size_t object) const {
+    const MapObject& obj = arenaMap_.objects[object];
+    return obj.kind == MapObjectKind::Husk && obj.variant == kHuskFull && object < breakables_.size() && !breakables_[object].broken;
 }
 
-void GameApp::spawnRisenEnemy(EnemyType type, const nu::Vec3& position) {
+std::vector<size_t> GameApp::entrances(MapObjectKind kind, int place) {
+    std::vector<size_t> found;
+    for (size_t i = 0; i < arenaMap_.objects.size(); ++i) {
+        const MapObject& obj = arenaMap_.objects[i];
+        if (obj.kind == kind && (kind != MapObjectKind::Husk || huskHolds(i)) && (place < 0 || placeAt(arenaMap_, obj.position) == place)) {
+            found.push_back(i);
+        }
+    }
+    const nu::Vec3 player = character().position();
+    const auto farness = [&](size_t i) { // what he stands right next to comes last
+        const float d = glm::distance(arenaMap_.objects[i].position, player);
+        return d < kElbowRoom ? d + 1000.0f : d;
+    };
+    std::sort(found.begin(), found.end(), [&](size_t a, size_t b) { return farness(a) < farness(b); });
+    return found;
+}
+
+void GameApp::scheduleArrivals(int count) {
+    EncounterState& e = encounter_;
+    const std::vector<size_t> husks = entrances(MapObjectKind::Husk, e.place);
+    const std::vector<size_t> crevices = entrances(MapObjectKind::Crevice, e.place);
+    size_t imps = 0;
+    size_t hounds = 0;
+    for (int i = 0; i < count; ++i) {
+        Arrival a;
+        a.type = e.wave.order[static_cast<size_t>(e.wave.sent++)];
+        a.delay = tuning_.encounter.riseTelegraph + static_cast<float>(e.arriving.size()) * tuning_.encounter.riseStagger;
+        if (a.type == EnemyType::Imp) {
+            if (imps >= husks.size()) {
+                continue; // he has broken it out of its husk already
+            }
+            a.from = static_cast<int>(husks[imps++]);
+        } else if (a.type == EnemyType::Hellhound && !crevices.empty()) {
+            a.from = static_cast<int>(crevices[hounds++ % crevices.size()]);
+        } else {
+            a.delay = tuning_.encounter.riseTelegraph; // the long way round to him: at once
+        }
+        for (const Arrival& other : e.arriving) { // one after the other through the same hole
+            if (other.from == a.from) {
+                a.delay = std::max(a.delay, other.delay + kFileGap);
+            }
+        }
+        a.total = a.delay;
+        e.arriving.push_back(a);
+    }
+    if (!e.arriving.empty()) {
+        sounds_.play(Sfx::WaveStir);
+    }
+}
+
+void GameApp::updateArrivals(float dt) {
+    std::vector<Arrival>& arriving = encounter_.arriving;
+    for (Arrival& a : arriving) {
+        const float before = a.delay;
+        a.delay -= dt;
+        const bool now = a.delay <= 0.0f;
+        if (a.type == EnemyType::Imp) {
+            const size_t husk = static_cast<size_t>(a.from);
+            if (now) {
+                strikeProp(husk, 99, {0.0f, 1.0f, 0.0f}); // from inside: its pieces fly off all round
+                continue;
+            }
+            Breakable& b = breakables_[husk];
+            if (const int needed = hitsToBreak(MapObjectKind::Husk, tuning_.breakables); b.hits * 2 < needed) {
+                b.hits = (needed + 1) / 2; // it cracks
+                addPropBodies(husk);
+            }
+            a.rattle -= dt;
+            if (a.rattle <= 0.0f) {
+                const float close = 1.0f - std::clamp(a.delay / std::max(a.total, 0.01f), 0.0f, 1.0f);
+                rattleHusk(husk, 0.5f + 1.1f * close);
+                a.rattle = glm::mix(0.55f, 0.16f, close);
+            }
+            continue;
+        }
+        const EnemyArchetype& arch = archetype(a.type);
+        nu::Vec3 from = arena_.den.mouth + arena_.den.facing * kDenInside;
+        nu::Vec3 to = arena_.den.mouth + arena_.den.facing * kDenOutside;
+        if (a.from >= 0) {
+            const MapObject& crevice = arenaMap_.objects[static_cast<size_t>(a.from)];
+            const nu::Vec3 out = heading(glm::radians(crevice.yaw)) * crevice.scale;
+            from = crevice.position - out * kCreviceDepth;
+            to = crevice.position + out * kCreviceOut;
+            if (before > kGrowlAhead && a.delay <= kGrowlAhead) {
+                sounds_.playAt(Sfx::HellhoundGrowl, from + nu::Vec3{0.0f, 0.7f, 0.0f});
+                motes_.puffAsh(crevice.position + nu::Vec3{0.0f, 0.9f, 0.0f}, 6); // grit runs down
+            }
+        }
+        if (now) {
+            const nu::Vec3 way = to - from;
+            Enemy& enemy = spawnHunter(a.type, from, std::atan2(way.x, way.z), encounter_.place);
+            enemy.riseTimer = glm::length(way) / arch.chaseSpeed;
+            enemy.wayOut = way / enemy.riseTimer;
+            enemy.spawnPosition = to;
+            enemy.pace = arch.chaseSpeed;
+            motes_.puffAsh(glm::mix(from, to, 0.6f) + nu::Vec3{0.0f, 0.1f, 0.0f}, 8);
+        }
+    }
+    std::erase_if(arriving, [](const Arrival& a) { return a.delay <= 0.0f; });
+}
+
+/// The first Brute out of the den goes through its lower chains.
+void GameApp::updateDenChains(float dt) {
+    float& torn = encounter_.denTorn;
+    if (torn >= 0.0f) {
+        torn += dt;
+        return;
+    }
+    for (const Enemy& enemy : enemies_) {
+        if (enemy.alive && enemy.type == EnemyType::Brute && enemy.riseTimer > 0.0f && flatDistance(enemy.position, arena_.den.mouth) < 1.0f) {
+            torn = 0.0f;
+            sounds_.playAt(Sfx::BreakIron, enemy.position + nu::Vec3{0.0f, 1.5f, 0.0f});
+            cameraFeel_.shake(tuning_.feel.shakeSlam * std::clamp(1.2f - flatDistance(enemy.position, character().position()) / 40.0f, 0.0f, 0.6f));
+            return;
+        }
+    }
+}
+
+/// Imps out of the husks that broke, by his hand or by theirs; and those still in one stir a little, for whoever looks closely.
+void GameApp::updateHusks(float dt) {
+    EncounterState& e = encounter_;
+    for (const size_t husk : e.hatched) {
+        std::erase_if(e.arriving, [&](const Arrival& a) { return a.from == static_cast<int>(husk); });
+        const MapObject& obj = arenaMap_.objects[husk];
+        const nu::Vec3 to = flatDir(obj.position, character().position());
+        Enemy& imp = spawnHunter(EnemyType::Imp, obj.position, std::atan2(to.x, to.z), placeAt(arenaMap_, obj.position));
+        imp.riseTimer = archetype(imp).riseDuration;
+        sounds_.playAt(Sfx::HuskHatch, obj.position + nu::Vec3{0.0f, 0.6f, 0.0f});
+        NU_GAME_INFO("An Imp comes out of husk {}", husk);
+    }
+    e.hatched.clear();
+
+    e.twitch -= dt;
+    if (e.twitch <= 0.0f && (e.phase == EncounterPhase::Fighting || e.phase == EncounterPhase::Stirring)) {
+        std::vector<size_t> close = entrances(MapObjectKind::Husk, -1);
+        std::erase_if(close, [&](size_t i) { return glm::distance(arenaMap_.objects[i].position, character().position()) > kTwitchNear; });
+        if (!close.empty()) {
+            rattleHusk(close[std::uniform_int_distribution<size_t>(0, close.size() - 1)(rng_)], 0.16f);
+        }
+        e.twitch = std::uniform_real_distribution<float>(3.5f, 8.0f)(rng_);
+    }
+}
+
+void GameApp::rattleHusk(size_t object, float strength) {
+    const nu::Vec3 at = arenaMap_.objects[object].position;
+    const nu::Vec3 way = heading(std::uniform_real_distribution<float>(-3.14f, 3.14f)(rng_));
+    breakables_[object].leanVelocity += nu::Vec2{way.x, way.z} * strength;
+    motes_.puffAsh(at + nu::Vec3{0.0f, 0.1f, 0.0f}, strength > 0.4f ? 4 : 1);
+    sounds_.playAt(Sfx::ImpactBone, at + nu::Vec3{0.0f, 0.5f, 0.0f}, std::min(1.0f, 0.1f + 0.5f * strength));
+}
+
+Enemy& GameApp::spawnHunter(EnemyType type, const nu::Vec3& position, float yaw, int place) {
     const EnemyArchetype& arch = archetype(type);
     Enemy enemy{};
     enemy.type = type;
     enemy.spawnPosition = position;
     enemy.position = position;
     enemy.roamTarget = position;
+    enemy.yaw = yaw;
     enemy.maxHp = arch.maxHp;
     enemy.hp = enemy.maxHp;
     enemy.aggroRadius = 40.0f;
-    enemy.place = encounter_.place;
-    enemy.aggroed = true; // they come out of the ink already hunting
+    enemy.place = place;
+    enemy.aggroed = true;
     enemy.ai = EnemyAiState::Chase;
     enemy.attackCooldown = arch.risenAttackDelay;
-    enemy.riseTimer = arch.riseDuration;
     enemies_.push_back(enemy);
-    sounds_.playAt(Sfx::InkRise, position + nu::Vec3{0.0f, 0.5f, 0.0f});
+    return enemies_.back();
 }
 
 void GameApp::moveEnemy(Enemy& enemy, const nu::Vec3& delta) {
@@ -362,7 +481,7 @@ void GameApp::devClearArena() {
         imp.hp = 0.0f;
     }
     encounter_.wave = {};
-    encounter_.rising.clear();
+    encounter_.arriving.clear();
     finishPlaces(static_cast<int>(arenaMap_.places.size()));
     if (!arenaMap_.places.empty()) { // he is where it matters: the near end of the last place
         const MapPlace& last = arenaMap_.places.back();
@@ -382,31 +501,21 @@ void GameApp::devOpenGate(bool open) {
 }
 
 void GameApp::drawEncounterFx(nu::RenderScene& scene) {
-    // Ink bubbling up where an enemy is about to climb out.
+    // Eyes in the crevices the next Hellhounds are about to come out of.
     const float time = static_cast<float>(ImGui::GetTime());
     const SpriteView view(camera(), envArt_.sprite());
-    for (const InkRise& rise : encounter_.rising) {
-        if (rise.delay <= 0.0f) {
-            continue;
+    std::vector<int> seen;
+    for (const Arrival& a : encounter_.arriving) {
+        if (a.type != EnemyType::Hellhound || a.from < 0 || std::find(seen.begin(), seen.end(), a.from) != seen.end()) {
+            continue; // the one behind the first is not seen yet
         }
-        const float t = 1.0f - std::clamp(rise.delay / std::max(rise.total, 0.01f), 0.0f, 1.0f);
-        const float pulse = 0.6f + 0.4f * std::sin(time * 14.0f + rise.position.x);
-
-        nu::DrawItem churn; // a pool of it, spreading
-        churn.mesh = &cylinderMesh_;
-        const float width = (0.6f + 1.9f * t) * (rise.type == EnemyType::Brute ? 1.5f : 1.0f);
-        churn.transform = glm::translate(nu::Mat4{1.0f}, rise.position + nu::Vec3{0.0f, 0.03f, 0.0f}) *
-                          glm::scale(nu::Mat4{1.0f}, nu::Vec3{width, 0.03f, width * 0.92f});
-        churn.material.baseColor = {0.006f, 0.006f, 0.009f, 1.0f};
-        churn.material.roughness = 0.06f;
-        churn.material.metallic = 0.6f;
-        churn.material.mapFlags = nu::kMapWater;
-        churn.castShadow = false;
-        scene.draws.push_back(churn);
-        appendInkRise(view, rise.position, t, time + rise.position.x, scene.draws);
-
-        scene.pointLights.push_back({rise.position + nu::Vec3{0.0f, 1.0f, 0.0f}, 5.0f, {0.6f, 0.7f, 0.85f},
-                                     1.2f * t * pulse});
+        seen.push_back(a.from);
+        const MapObject& crevice = arenaMap_.objects[static_cast<size_t>(a.from)];
+        const nu::Vec3 facing = heading(glm::radians(crevice.yaw));
+        const float t = 1.0f - std::clamp(a.delay / std::max(a.total, 0.01f), 0.0f, 1.0f);
+        const nu::Vec3 at = crevice.position + facing * (crevice.scale * glm::mix(-1.5f, -0.7f, t)) + nu::Vec3{0.0f, 0.62f * crevice.scale, 0.0f};
+        appendCreviceEyes(view, at, facing, t, time + crevice.position.x, scene.draws);
+        scene.pointLights.push_back({at + facing * 0.5f, 3.0f, {1.0f, 0.32f, 0.08f}, 0.9f * t});
     }
 }
 

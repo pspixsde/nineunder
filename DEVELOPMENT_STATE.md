@@ -76,7 +76,7 @@ playtested the combined Arena I content before the editor patch. [Focused checks
   with an art kit (`env_art.cpp`, `props.cpp`; `models/env/arena_*.glb`; override a prop with
   `models/env/<kind>.glb`), sky / mist / flames / ink (`arena_fx.cpp`), ash / ember
   motes (`ambient_fx.cpp`) and an encounter loop (`game_journey.cpp`, `game_encounter.cpp`): enemies belong to a place and hunt
-  only there; its waves rise from its own pools. The gate sinks after both Wardens fall. Skippable scenes show
+  only there; its waves come out of its own husks and crevices, in the last place also out of the den. The gate sinks after both Wardens fall. Skippable scenes show
   the Wardens emerging, the gate opening and the walk into Sun-Glint Vale (see `docs/LEVELS.md`).
 - Audio: `nu::AudioEngine` has cached one-shots, spatial
   sound, looping handles with fades, Sfx / Ambience / Music / UI buses and OGG Vorbis;

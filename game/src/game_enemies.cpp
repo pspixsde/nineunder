@@ -70,18 +70,21 @@ void GameApp::syncEnemiesFromMap() {
 }
 
 void GameApp::pickEnemyRoamTarget(Enemy& enemy) {
-    // A walkable spot near home on the same level (a few tries; else stay put for a while).
-    std::uniform_real_distribution<float> dist(-6.0f, 6.0f);
+    // A walkable spot near home on the same level and straight ahead of it (a few tries; else stay put for a while).
+    const float radius = archetype(enemy).roamRadius;
+    std::uniform_real_distribution<float> dist(-radius, radius);
     enemy.roamTarget = enemy.position;
     for (int attempt = 0; attempt < 8; ++attempt) {
         const nu::Vec3 p = arena_.island.clampInside(enemy.spawnPosition + nu::Vec3{dist(rng_), 0.0f, dist(rng_)}, 1.0f);
-        if ((!nav_.valid() || nav_.isWalkable({p.x, p.z})) &&
+        if ((!nav_.valid() || (nav_.isWalkable({p.x, p.z}) && walkableLine(nav_, {enemy.position.x, enemy.position.z}, {p.x, p.z}))) &&
+            nearPlace(enemy.place, p, 0.0f) &&
             std::abs(terrain_.surfaceHeight(p) - terrain_.surfaceHeight(enemy.spawnPosition)) < 0.5f) {
             enemy.roamTarget = p;
             break;
         }
     }
-    enemy.roamRetargetTimer = std::uniform_real_distribution<float>(2.5f, 4.5f)(rng_);
+    enemy.roamRetargetTimer = flatDistance(enemy.position, enemy.roamTarget) / archetype(enemy).roamSpeed +
+                              std::uniform_real_distribution<float>(1.0f, 3.5f)(rng_);
 }
 
 void GameApp::killEnemy(Enemy& enemy) {

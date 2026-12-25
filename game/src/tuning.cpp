@@ -218,7 +218,10 @@ std::vector<TuningField> tuningFields(Tuning& t) {
             add(k + "windupFlashDuration", e.windupFlashDuration);
             add(k + "dropHeight", e.dropHeight);
             add(k + "risenAttackDelay", e.risenAttackDelay);
-            add(k + "riseDuration", e.riseDuration);
+            add(k + "roamRadius", e.roamRadius);
+            if (e.attack == EnemyAttack::RangedSpit) {
+                add(k + "riseDuration", e.riseDuration);
+            }
         }
         add(k + "attackDamage", e.attackDamage);
         addInt(k + "xp", e.xp);

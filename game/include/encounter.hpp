@@ -6,16 +6,18 @@
 
 namespace nine {
 
-/// The placed enemies are wave one. Each later wave has a queue of groups from the ink.
+/// The placed enemies are wave one. Each later wave comes in groups.
 struct WaveQueue {
     std::vector<EnemyType> order;
     int sent = 0;
 
     void start(WaveSpec wave);
     [[nodiscard]] int remaining() const { return static_cast<int>(order.size()) - sent; }
-    /// Called only when no group is still rising.
+    /// Called only when no group is still on its way out.
     [[nodiscard]] int nextGroup(int alive, const EncounterTuning& tuning) const;
 };
+
+[[nodiscard]] const char* waveTitle(const WaveSpec& wave);
 
 // Durations and contact cues in chr_warden/clips.json, in seconds.
 inline constexpr float kWardenRoar = 3.75f;

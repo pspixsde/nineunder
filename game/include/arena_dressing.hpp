@@ -12,6 +12,7 @@
 namespace nine {
 
 struct IslandShape;
+struct MapObject;
 
 /// Water level of Inkin and the ink inlets (world y, before the arena scale).
 inline constexpr float kInkWaterLevel = -0.35f;
@@ -26,7 +27,7 @@ inline constexpr float kInkWaterLevel = -0.35f;
 void buildOutskirts(SceneBuilder& out, const IslandShape& island);
 
 /// Boulders and split rock along the ground's edge and out over the near outskirts. `landing`: the spawn.
-void buildEdgeRocks(SceneBuilder& out, const EnvArt& art, const IslandShape& island, nu::Vec2 landing);
+void buildEdgeRocks(SceneBuilder& out, const EnvArt& art, const IslandShape& island, nu::Vec2 landing, std::span<const MapObject> objects);
 
 /// The flat slab the spawn stands on (v1 units): half size in x / z and top height. The slab
 /// has a collider of this size, so the capsule rests on its top.

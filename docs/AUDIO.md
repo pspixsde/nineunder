@@ -65,8 +65,8 @@ Fallback = what plays if the event's own files are removed (a pitch-shifted othe
 | `brute_swing` | Brute brings it down | at Brute | `slash_swing` ×0.6 | Placeholder only |
 | `brute_slam` | the coffin lands | where it lands | `finisher_slam` ×0.75 | Placeholder only |
 | `brute_death` | Brute dies | at Brute | `hellhound_death` ×0.62 | Placeholder only |
-| `ink_rise` | Imp climbs out of the ink | at pool | `imp_windup` ×0.77 | ElevenLabs |
-| `wave_stir` | next wave starts bubbling | global | `imp_windup` ×0.55 | ElevenLabs |
+| `husk_hatch` (3) | an Imp comes out of its husk, with `break_bone` | at husk | `imp_windup` ×0.77 | Own mix (synth + CC0 Kenney + `imp_windup`) |
+| `wave_stir` (3) | the next wave stirs: rock groans, husks creak | global | `imp_windup` ×0.55 | Own mix (synth + CC0 Kenney) |
 | `gate_open` | arena cleared | global | `fireball_hit` ×0.45 | ElevenLabs |
 | `impact_stone` (3 variants) | a fireball or spit hits stone: ground, terraces, walls, columns, ruins | at impact | `fireball_hit` ×0.7 | CC0 (Kenney), layered |
 | `impact_wood` (3) | a shot hits the gate | at impact | `impact_stone` ×0.85 | CC0 (Kenney), layered |
@@ -129,6 +129,9 @@ Full packs (with `License.txt`) are in `assets/source/audio/kenney/<pack>/`:
   `impactMetal_heavy` ×0.85 + `impactMetal_medium`; `impact_bone` = `impactWood_light` ×1.4 +
   `impactPlate_light` ×1.2; `ink_splat` = `impactSoft_heavy` ×0.7 + `impactSoft_medium` ×0.85.
   Levels: loudest 50 ms at −16 to −18 dB. Spit plays `ink_splat` plus the surface sound at 45 %.
+- **Waves on their way** — `assets/source/audio/hatch_mix.py`, three variants each: `wave_stir` = low filtered noise + `impactMining` ×0.4 +
+  `impactWood_light` ×0.5–0.8 creaking faster and faster; `husk_hatch` = tearing noise + `impactSoft_medium` ×0.7 + `imp_windup` ×0.8–0.9.
+  Levels: loudest 50 ms at −19 / −17 dB.
 - **Hellhound (v0.10.0)** — `assets/source/audio/hellhound_sounds_mix.py`, three variants each,
   no new recordings or generation. `hellhound_growl` = a synthesised growl (noise through
   two throat formants at 230 / 640 Hz, pulsed at 26–31 Hz like vocal fry, swelling over the
@@ -182,8 +185,8 @@ there to get another take. MP3 → OGG (Vorbis q5), leading silence trimmed on o
 | `player_hurt` | 0.6 s | Gruff man's short pained grunt through clenched teeth |
 | `player_death` | 2.5 s | Man's long dying groan, slowly fading to silence |
 | `imp_spit` | 0.6 s | Small creature hawking and spitting a wet glob of acid |
-| `ink_rise` | 2.0 s | Thick black tar bubbling up as a small creature claws out with a gurgling hiss |
-| `wave_stir` | 2.5 s | Tar pit swelling and bubbling with a low ominous rumble |
+| `ink_rise` (retired) | 2.0 s | Thick black tar bubbling up as a small creature claws out with a gurgling hiss |
+| `wave_stir` (retired, own mix now) | 2.5 s | Tar pit swelling and bubbling with a low ominous rumble |
 | `gate_open` | 4.0 s | Massive stone gate grinding and sinking into the ground, heavy rumble and rattling chains |
 | `skill_unlock` | 1.5 s | Coal flaring to life with a whoosh and a low resonant bell toll |
 | `amb_arena` (loop) | 30 s | Desolate wasteland ambience, low howling wind, faint distant moans, dripping, deep drone |

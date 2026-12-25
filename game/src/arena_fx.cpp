@@ -346,29 +346,14 @@ void appendFlames(const SpriteView& view, const nu::Vec3& base, float scale, flo
     appendGlow(view, base + nu::Vec3{0.0f, 0.5f * scale, 0.0f}, 4.2f * scale, nu::Vec3{0.20f, 0.075f, 0.018f} * flicker, out);
 }
 
-void appendInkRise(const SpriteView& view, const nu::Vec3& at, float t, float time, std::vector<nu::DrawItem>& out) {
-    const float grow = t * t * (3.0f - 2.0f * t);
-    for (int k = 0; k < 16; ++k) { // gouts of ink climbing and curling back
-        const float phase = std::fmod(time * range(k, 541, 0.7f, 1.2f) + hash01(k, 542), 1.0f);
-        const float a = static_cast<float>(k) * 2.4f + time * 1.6f;
-        const float r = (0.25f + 0.55f * phase) * (0.4f + 0.6f * grow);
-        const float y = (0.1f + 2.3f * phase) * grow;
-        const float size = range(k, 543, 0.7f, 1.25f) * (0.45f + 0.75f * grow) * (1.0f - 0.45f * phase);
-        nu::DrawItem d = view.facing(at + nu::Vec3{std::cos(a) * r, y, std::sin(a) * r}, size, size * 1.35f);
-        d.material.baseColor = {0.004f, 0.004f, 0.007f, std::min(1.0f, 1.6f * grow) * (1.0f - phase * phase)};
-        d.material.mapFlags = nu::kMapSoftSprite;
-        d.material.roughness = 1.0f;
-        d.blend = nu::BlendMode::Alpha;
-        out.push_back(d);
+void appendCreviceEyes(const SpriteView& view, const nu::Vec3& at, const nu::Vec3& facing, float t, float time, std::vector<nu::DrawItem>& out) {
+    const nu::Vec3 across = glm::normalize(glm::cross(nu::Vec3{0.0f, 1.0f, 0.0f}, facing));
+    const float open = glm::smoothstep(0.0f, 0.35f, t) * (std::fmod(time, 1.7f) < 0.09f ? 0.1f : 1.0f); // it blinks
+    const nu::Vec3 head = at + nu::Vec3{0.0f, 0.04f * std::sin(time * 2.6f), 0.0f} + across * (0.10f * std::sin(time * 1.3f));
+    for (const float side : {-0.085f, 0.085f}) {
+        appendGlow(view, head + across * side, 0.10f, nu::Vec3{9.0f, 2.2f, 0.35f} * open, out);
+        appendGlow(view, head + across * side, 0.34f, nu::Vec3{0.9f, 0.16f, 0.02f} * open, out);
     }
-    for (int k = 0; k < 10; ++k) { // cold sparks caught in it
-        const float phase = std::fmod(time * range(k, 551, 0.8f, 1.5f) + hash01(k, 552), 1.0f);
-        const float a = static_cast<float>(k) * 1.9f - time * 2.2f;
-        const float r = 0.65f * grow * (1.0f - 0.4f * phase);
-        const float glow = grow * std::sin(phase * 3.14159f);
-        appendGlow(view, at + nu::Vec3{std::cos(a) * r, 0.1f + 2.6f * phase * grow, std::sin(a) * r}, 0.16f, nu::Vec3{0.9f, 0.7f, 2.4f} * glow, out);
-    }
-    appendGlow(view, at + nu::Vec3{0.0f, 0.4f, 0.0f}, 3.0f, nu::Vec3{0.05f, 0.03f, 0.13f} * grow, out);
 }
 
 void appendExitMarker(const SpriteView& view, const EnvArt& art, const nu::Vec3& at, float time, float strength,

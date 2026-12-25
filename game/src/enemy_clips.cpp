@@ -77,8 +77,8 @@ EnemyClipPhase enemyClipPhase(const Enemy& e, const EnemyArchetype& a, float spe
         const bool walk = speed < 2.5f;
         return {walk ? "walk" : "run", 0.0f, speed / (enemyModelScale(a) * (walk ? 1.25f : 4.8f)), true};
     }
-    if (e.riseTimer > 0.0f) {
-        return {"rise", phase(e.riseTimer, a.riseDuration)};
+    if (e.riseTimer > 0.0f && e.type == EnemyType::Imp) {
+        return {"hatch", phase(e.riseTimer, a.riseDuration)};
     }
     if (e.leap.active()) {
         return {"leap", std::min(e.leap.time / kLeapSeconds, 1.0f)};

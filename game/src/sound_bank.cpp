@@ -68,7 +68,7 @@ constexpr std::array<SfxDef, static_cast<size_t>(Sfx::Count)> kSfxDefs{{
     {"snare_strain", 0.80f, 0.94f, 1.06f, kSfx, 5.0f, 45.0f, "impact_iron", 0.8f},
     {"snare_break", 1.00f, 0.97f, 1.03f, kSfx, 5.0f, 45.0f, "break_iron", 1.0f},
     {"snare_fall", 0.90f, 0.94f, 1.06f, kSfx, 6.0f, 50.0f, "break_iron", 1.1f},
-    {"ink_rise", 0.90f, 0.95f, 1.05f, kSfx, 5.0f, 45.0f, "imp_windup", 0.77f},
+    {"husk_hatch", 0.90f, 0.95f, 1.05f, kSfx, 5.0f, 45.0f, "imp_windup", 0.77f},
     {"wave_stir", 1.00f, 1.00f, 1.00f, kSfx, 4.0f, 40.0f, "imp_windup", 0.55f},
     {"gate_open", 1.00f, 1.00f, 1.00f, kSfx, 4.0f, 40.0f, "fireball_hit", 0.45f},
     {"impact_stone", 0.80f, 0.92f, 1.08f, kSfx, 4.0f, 40.0f, "fireball_hit", 0.7f},

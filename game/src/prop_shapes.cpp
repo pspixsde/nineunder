@@ -72,7 +72,7 @@ std::vector<std::string> propPieces(const MapObject& obj, PropStage stage) {
     case MapObjectKind::Urn:
         return {variant("urn", 2) + state};
     case MapObjectKind::Husk:
-        return {"husk" + state};
+        return {variant("husk", 2) + state};
     case MapObjectKind::Tally:
         return {"tally" + state};
     case MapObjectKind::Coffin:
@@ -97,6 +97,8 @@ std::vector<std::string> propPieces(const MapObject& obj, PropStage stage) {
         return {"pylon"};
     case MapObjectKind::Bridge: // the drawbridge moves: game_journey.cpp
         return obj.variant == 0 ? std::vector<std::string>{} : std::vector<std::string>{"bridge_1"};
+    case MapObjectKind::Crevice:
+        return {variant("crevice", 2)};
     default: // Imps, ink pools and terrain are not props
         return {};
     }
@@ -191,7 +193,7 @@ void appendPropColliders(const MapObject& obj, std::vector<PropCollider>& out) {
         }
         break;
     case MapObjectKind::Husk:
-        round({0.0f, 0.38f, 0.0f}, 0.34f, 0.38f);
+        round({0.0f, 0.45f, 0.0f}, 0.40f, 0.45f);
         break;
     case MapObjectKind::Tally:
         add({0.0f, 0.62f, 0.0f}, {0.46f, 0.62f, 0.13f});
@@ -271,6 +273,11 @@ void appendPropColliders(const MapObject& obj, std::vector<PropCollider>& out) {
         break;
     case MapObjectKind::Anchor:
         round({0.0f, 0.95f, 0.0f}, 1.05f, 0.95f);
+        break;
+    case MapObjectKind::Crevice: // nobody follows them in
+        add({-1.45f, 1.1f, -1.45f}, {0.95f, 1.1f, 1.35f});
+        add({1.45f, 1.1f, -1.45f}, {0.95f, 1.1f, 1.35f});
+        add({0.0f, 1.1f, -1.75f}, {0.6f, 1.1f, 1.05f});
         break;
     default: // bones (you walk over them), Imps, ink pools, terrain
         break;

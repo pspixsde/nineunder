@@ -565,13 +565,15 @@ void GameApp::probeGround() {
     }
     NU_GAME_INFO("probe: {} ways into the den", open);
 
-    // Ways: from every pool, and from all over a place, to all over it (no enemy hunts from place to place).
+    // Ways: from every husk and crevice, and from all over a place, to all over it (no enemy hunts from place to place).
     std::vector<nu::Vec2> ends;
-    size_t pools = 0;
+    size_t ways = 0;
     for (const MapObject& obj : arenaMap_.objects) {
-        if (obj.kind == MapObjectKind::InkPool) {
-            ends.emplace_back(obj.position.x, obj.position.z);
-            ++pools;
+        if ((obj.kind == MapObjectKind::Husk && obj.variant == kHuskFull) || obj.kind == MapObjectKind::Crevice) {
+            const float out = obj.kind == MapObjectKind::Crevice ? kCreviceOut * obj.scale : 0.0f;
+            const float yaw = glm::radians(obj.yaw);
+            ends.emplace_back(obj.position.x + std::sin(yaw) * out, obj.position.z + std::cos(yaw) * out);
+            ++ways;
         }
     }
     for (float z = lo.y; z <= hi.y; z += 13.0f) {
@@ -604,7 +606,7 @@ void GameApp::probeGround() {
             }
         }
     }
-    NU_GAME_INFO("probe: {} of {} ways not found ({} pools), slowest search {:.2f} ms; {} jump down a ledge, slowest {:.2f} ms", lost, asked, pools, worst, drops, worstDrop);
+    NU_GAME_INFO("probe: {} of {} ways not found ({} husks and crevices), slowest search {:.2f} ms; {} jump down a ledge, slowest {:.2f} ms", lost, asked, ways, worst, drops, worstDrop);
 }
 
 void GameApp::writeShotView(const std::filesystem::path& path) {

@@ -149,7 +149,7 @@ runs repeatable, for picture comparisons. Time the `release` preset: `dev` spend
 | `game_snare.cpp`, `game_snare_fx.cpp` | The Wardens' chain snare: when they throw, its flight and what it hits, Scoriath bound and breaking out; then how it looks, every link drawn on its own (kit group `snare`). Beats, aim and the rules between the twins are in `snare.hpp` (no GPU code, tested). Dev: `snare@t` and `bind@t` in `--autoability` |
 | `game_journey.cpp` | The way through a level: its places, who belongs to them, when their waves start; the toll chains and the drawbridge (`--place N` starts with the places before N cleared) |
 | `level_ground.cpp` | The ground a level is made of (`GroundShape` in the map): one grid of heights and distances to its edge, bars that shut a bridge (no GPU code, tested) |
-| `game_encounter.cpp` | Waves rising from the ink, the Wardens and gate, keeping bodies on the island and on walkable ground (`moveEnemy`), how far the lava wave rolls (`groundReach`) |
+| `game_encounter.cpp` | Waves coming out of husks, crevices and the den, the Wardens and gate, keeping bodies on the island and on walkable ground (`moveEnemy`), how far the lava wave rolls (`groundReach`) |
 | `game_cutscene.cpp`, `cutscene.cpp` | The bridge, den, gate and Vale cutscenes (`AppScreen::Cutscene`): start, skip, end, his walk, titles; camera, cuts and how the vale goes over time (no GPU code, tested) |
 | `game_skills.cpp` | Skill tree: the constellation view (pan, zoom, tooltips), buying a node, `refreshSkills` (effective tuning) |
 | `game_menus.cpp` | Menus, Settings (incl. rebinding capture), HUD model, menu camera |
@@ -160,7 +160,7 @@ runs repeatable, for picture comparisons. Time the `release` preset: `dev` spend
 | `vale.cpp` | Sun-Glint Vale: its ground and grass (`docs/LEVELS.md` → *Sun-Glint Vale*) |
 | `arena_terrain.cpp` | The ground grid mesh (render + physics) and terrain piece meshes |
 | `env_art.cpp`, `mesh_builder.cpp` | The environment surfaces (`EnvMat`), the art kit and its merging into scene meshes; bevelled, chipped blocks and slabs |
-| `arena_fx.cpp`, `ambient_fx.cpp` | Sky, mist, flames, window light, ink rise, exit sigils; ash and sparks |
+| `arena_fx.cpp`, `ambient_fx.cpp` | Sky, mist, flames, window light, eyes in the crevices, exit sigils; ash and sparks |
 | `game_render.cpp` | Frame render and scene draws |
 | `game_player.cpp`, `game_audio.cpp` | Scoriath's model / glow; sound wiring |
 

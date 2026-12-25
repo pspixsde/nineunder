@@ -12,7 +12,7 @@ namespace {
 constexpr size_t kMaxFlames = 640;
 constexpr size_t kMaxSparks = 1100;
 constexpr size_t kMaxChunks = 260;
-constexpr size_t kMaxSmoke = 60;
+constexpr size_t kMaxSmoke = 110;
 constexpr size_t kMaxTracks = 4;
 constexpr size_t kMaxPits = 24;
 constexpr float kPourSeconds = 0.75f; // the jets of the eruption
@@ -152,6 +152,7 @@ void AbilityFx::create(nu::MeshFactory& factory) {
     buildSheath(v, indices);
     sheath_ = factory.create(v, indices);
     createShell(factory);
+    createRibbon(factory);
 }
 
 void AbilityFx::destroy(nu::MeshFactory& factory) {
@@ -159,6 +160,7 @@ void AbilityFx::destroy(nu::MeshFactory& factory) {
         factory.destroy(rock);
     }
     factory.destroy(sheath_);
+    factory.destroy(ribbon_);
     for (nu::GpuMesh& shell : shells_) {
         factory.destroy(shell);
     }
@@ -174,6 +176,7 @@ void AbilityFx::reset() {
     chunks_.clear();
     smoke_.clear();
     wakes_.clear();
+    slashes_.clear();
     tracks_.clear();
     pits_.clear();
     pouring_ = 0.0f;
@@ -258,6 +261,12 @@ void AbilityFx::update(float dt) {
         std::erase_if(w.points, [&](const Wake::Point& p) { return p.age >= w.lifetime; });
     }
     std::erase_if(wakes_, [](const Wake& w) { return w.points.empty(); });
+    for (Slash& slash : slashes_) {
+        for (Slash::Edge& edge : slash.edges) {
+            edge.age += dt;
+        }
+    }
+    std::erase_if(slashes_, [](const Slash& s) { return s.edges.back().age >= s.lifetime; });
     burnTrack(dt);
     for (Pit& p : pits_) {
         p.age += dt;
@@ -327,37 +336,6 @@ void AbilityFx::extendWake(int id, const nu::Vec3& at) {
         s.size = 0.005f + 0.007f * unit();
         addSpark(s);
     }
-}
-
-int AbilityFx::beginStreak(const nu::Vec3& at, float width, float seconds) {
-    Wake wake;
-    wake.id = nextWake_++;
-    wake.width = width;
-    wake.lifetime = seconds;
-    wake.streak = true;
-    wake.points.push_back({at, nu::Vec3{0.0f}, 0.0f, 0.0f});
-    wakes_.push_back(wake);
-    return wake.id;
-}
-
-void AbilityFx::extendStreak(int id, const nu::Vec3& at, float age) {
-    const auto wake = std::find_if(wakes_.begin(), wakes_.end(), [id](const Wake& w) { return w.id == id; });
-    if (wake == wakes_.end() || wake->points.empty()) {
-        return;
-    }
-    const Wake::Point last = wake->points.back();
-    const nu::Vec3 step = at - last.position;
-    const float length = glm::length(step);
-    if (length < 0.15f) { // the blade has all but stopped: a stub would stand across the arc
-        return;
-    }
-    wake->points.push_back({at, nu::Vec3{0.0f}, age, last.along + length});
-    Spark s; // flung off the edge
-    s.position = glm::mix(last.position, at, unit());
-    s.velocity = step / length * (6.0f + 12.0f * unit()) + anywhere() * 1.6f;
-    s.lifetime = 0.18f + 0.35f * unit() * unit();
-    s.size = 0.006f + 0.008f * unit();
-    addSpark(s);
 }
 
 void AbilityFx::shedFire(const nu::Vec3& at, const nu::Vec3& velocity, float dt) {
@@ -876,6 +854,12 @@ void AbilityFx::appendDraws(const SpriteView& view, float back, std::vector<nu::
             continue; // a stone in the lens would fill the screen
         }
         out.push_back(rockDraw((c.splinter ? splinters_ : rocks_)[static_cast<size_t>(c.mesh)], m, heat));
+        if (c.stone) {
+            nu::MaterialGpu& stone = out.back().material;
+            stone.mapFlags = 0.0f;
+            stone.emissive = nu::Vec4{0.0f};
+            stone.baseColor = nu::Vec4{nu::Vec3{0.24f, 0.235f, 0.22f} * (0.75f + 0.18f * static_cast<float>(c.mesh)), 1.0f};
+        }
     }
     for (const Wake& w : wakes_) {
         for (size_t i = 0; i + 1 < w.points.size(); ++i) {
@@ -889,36 +873,23 @@ void AbilityFx::appendDraws(const SpriteView& view, float back, std::vector<nu::
             if (length < 1.0e-3f) {
                 continue;
             }
-            float over = 0.0f;
-            float side = 1.0f;
-            if (w.streak) {
-                const nu::Vec3 dir = (b - a) / length;
-                const nu::Vec3 mid = (a + b) * 0.5f;
-                side = glm::smoothstep(0.20f, 0.70f, glm::length(glm::cross(dir, glm::normalize(view.eye() - mid))));
-                if (i > 0) {
-                    over = std::min(0.5f * length, 0.5f * w.width * glm::length(glm::cross(dir, glm::normalize(old.position - w.points[i - 1].position))));
-                }
-            }
             const auto ageOf = [&](const Wake::Point& p) { return std::clamp((p.age - back) / w.lifetime, 0.0f, 1.0f); };
-            const auto widthOf = [&](const Wake::Point& p) {
-                // A streak runs out to a point at either end.
-                const float end = w.streak ? std::min(p.along / 1.4f, (w.points.back().along - p.along) / 0.7f) : 1.0f;
-                return (0.55f + 0.95f * std::sqrt(ageOf(p))) * std::clamp(end, 0.03f, 1.0f);
-            };
+            const auto widthOf = [&](const Wake::Point& p) { return 0.55f + 0.95f * std::sqrt(ageOf(p)); };
             const float wide = std::max(widthOf(old), widthOf(young));
-            nu::DrawItem d = view.along((a + b) * 0.5f, b - a, w.width * wide, length + 2.0f * over);
+            nu::DrawItem d = view.along((a + b) * 0.5f, b - a, w.width * wide, length);
             // Thinner where he aims, but it never vanishes: this is what shows where the shot went.
             const float clear = glm::mix(0.40f, 1.0f, view.aimClearance(a, b));
-            d.material.baseColor = {0.0f, 0.0f, 0.0f, 0.9f * clear * side};
+            d.material.baseColor = {0.0f, 0.0f, 0.0f, 0.9f * clear};
             d.material.emissive = {1.0f, 1.0f, 1.0f, 3.1f * static_cast<float>(w.id % 41)};
             d.material.metallic = ageOf(young);
             d.material.roughness = ageOf(old);
-            d.material.rim = {young.along + over, old.along - over, widthOf(young) / wide, widthOf(old) / wide};
+            d.material.rim = {young.along, old.along, widthOf(young) / wide, widthOf(old) / wide};
             d.material.mapFlags = nu::kMapFireTrail;
             d.blend = nu::BlendMode::Alpha;
             out.push_back(d);
         }
     }
+    appendSlashes(view, back, out);
     for (const Flame& f : flames_) {
         const float t = std::clamp((f.age - back) / f.lifetime, 0.0f, 1.0f);
         const float size = f.size * (0.60f + 0.85f * std::sqrt(t));
@@ -931,6 +902,10 @@ void AbilityFx::appendDraws(const SpriteView& view, float back, std::vector<nu::
     }
     for (const Spark& s : sparks_) {
         const float life = s.age / s.lifetime;
+        if (s.pale) {
+            appendSpark(view, s.position - s.velocity * back, s.velocity * 0.016f, s.size, nu::Vec3{3.4f, 3.7f, 4.2f} * ((1.0f - life) * (1.0f - life)), out);
+            continue;
+        }
         appendSpark(view, s.position - s.velocity * back, s.velocity * 0.020f, s.size,
                     sparkColor(1.0f - 0.80f * life) * std::min(1.0f, (1.0f - life) * 4.0f), out);
     }
@@ -938,7 +913,7 @@ void AbilityFx::appendDraws(const SpriteView& view, float back, std::vector<nu::
         const float t = std::clamp((s.age - back) / s.lifetime, 0.0f, 1.0f);
         const float size = s.size * (0.6f + 1.1f * std::sqrt(t));
         nu::DrawItem d = view.facing(s.position - s.velocity * back, size, size);
-        d.material.baseColor = {0.16f, 0.14f, 0.13f, s.density * std::min(1.0f, t * 6.0f) * (1.0f - t)};
+        d.material.baseColor = {s.color, s.density * std::min(1.0f, t * 6.0f) * (1.0f - t)};
         d.material.emissive = {0.0f, 0.0f, 0.0f, s.seed};
         d.material.mapFlags = nu::kMapMist;
         d.blend = nu::BlendMode::Alpha;

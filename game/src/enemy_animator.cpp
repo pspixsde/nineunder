@@ -432,19 +432,22 @@ std::optional<nu::Mat4> EnemyAnimator::lanternFrame(size_t index) const {
     return state.renderRoot * state.renderPalette[joint] * glm::inverse(c.model->skeleton().joints[joint].inverseBind);
 }
 
-std::optional<nu::Vec3> EnemyAnimator::axeHead(const Enemy& warden, std::string_view clip, float seconds, const nu::Vec3& feet,
+std::optional<std::array<nu::Vec3, 2>> EnemyAnimator::axeEdge(const Enemy& warden, std::string_view clip, float seconds, const nu::Vec3& feet,
                                                const EnemyArchetype& arch) const {
     const Creature& c = creatures_[warden.warden.mirrored ? kTwin : static_cast<size_t>(EnemyType::Warden)];
     const nu::AnimationClip* swing = c.model ? c.clip(clip) : nullptr;
     if (!swing || wardenAxe_ < 0) {
         return std::nullopt;
     }
-    const nu::Vec4 head{warden.warden.mirrored ? -0.384f : 0.384f, 0.70f, 1.38f, 1.0f}; // from the joint in his grip
+    const float side = warden.warden.mirrored ? -1.0f : 1.0f; // both from the joint in his grip
+    const nu::Vec4 heel{0.46f * side, 0.84f, 0.92f, 1.0f};
+    const nu::Vec4 toe{0.44f * side, 0.80f, 2.22f, 1.0f};
     nu::Pose pose;
     std::vector<nu::Mat4> globals, palette;
     nu::sampleClip(c.model->skeleton(), *swing, seconds, false, pose);
     nu::computeSkinPalette(c.model->skeleton(), pose, globals, palette);
-    return nu::Vec3{placement(feet, warden.yaw, warden.type, enemyModelScale(arch)) * globals[static_cast<size_t>(wardenAxe_)] * head};
+    const nu::Mat4 axe = placement(feet, warden.yaw, warden.type, enemyModelScale(arch)) * globals[static_cast<size_t>(wardenAxe_)];
+    return std::array{nu::Vec3{axe * heel}, nu::Vec3{axe * toe}};
 }
 
 std::vector<nu::Vec3> EnemyAnimator::embers(size_t index) const {

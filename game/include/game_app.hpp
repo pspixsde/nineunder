@@ -425,7 +425,7 @@ private:
     /// The way nearest to `away` on which there is room to be thrown `metres`; failing that, the one with the most.
     [[nodiscard]] nu::Vec3 openWay(const nu::Vec3& away, float metres);
     /// The fire his blade drags through the air, from `before` to `now` seconds into the swing; `from`: where he stood.
-    void streakAxe(Enemy& enemy, const nu::Vec3& from, float before, float now);
+    void trailAxe(Enemy& enemy, const nu::Vec3& from, float before, float now);
     void updateKnockdown(float dt);
     /// The end of a MeleeSlam: one blow along its lungeDir.
     void slamDown(Enemy& enemy);

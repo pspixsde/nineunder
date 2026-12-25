@@ -218,7 +218,7 @@ void GameApp::startSwing(Enemy& enemy) {
     enemy.lungeHit = false;
     enemy.ai = EnemyAiState::Lunge;
     enemy.lungeTimer = axeTiming(enemy.warden.blow).swing;
-    enemy.warden.streak = 0;
+    enemy.warden.slash = 0;
     sounds_.playAt(arch.attackSfx, enemy.position + nu::Vec3{0.0f, arch.halfHeight, 0.0f});
 }
 
@@ -259,7 +259,7 @@ void GameApp::updateAxe(Enemy& enemy, float dt) {
         }
     }
     if (w.blow != AxeBlow::Kick && now <= timing.until + 0.05f) {
-        streakAxe(enemy, stood, std::max(before, 0.0f), now);
+        trailAxe(enemy, stood, std::max(before, 0.0f), now);
     }
 
     const bool lands = before < timing.contact && now >= timing.contact;
@@ -272,8 +272,7 @@ void GameApp::updateAxe(Enemy& enemy, float dt) {
             motes_.puffAsh(glm::mix(enemy.position, tip, along) + kUp * 0.08f, tuning_.feel.footfallAsh * 3);
         }
         const nu::Vec3 split = tip - enemy.lungeDir * 0.3f;
-        abilityFx_.burst(split, kUp, 1.7f, false, tip.y); // the paving breaks where the blade goes in
-        abilityFx_.scorch(split, 0.75f, 1.1f);
+        abilityFx_.smash(split, kUp, enemy.lungeDir, 1.7f, tip.y); // the paving breaks where the blade goes in
     }
     if (w.blow == AxeBlow::Kick) {
         if (lands && player_.caughtBy == static_cast<int>(&enemy - enemies_.data())) {
@@ -319,19 +318,19 @@ void GameApp::updateAxe(Enemy& enemy, float dt) {
     }
 }
 
-void GameApp::streakAxe(Enemy& enemy, const nu::Vec3& from, float before, float now) {
+void GameApp::trailAxe(Enemy& enemy, const nu::Vec3& from, float before, float now) {
     // The blade crosses metres in a tick: the arc is drawn from the clip, finer than the ticks.
     constexpr int kFine = 6;
     for (int i = 1; i <= kFine; ++i) {
         const float k = static_cast<float>(i) / kFine;
-        const auto at = enemyAnim_.axeHead(enemy, name(enemy.warden.blow), glm::mix(before, now, k), glm::mix(from, enemy.position, k), archetype(enemy));
-        if (!at) {
+        const auto edge = enemyAnim_.axeEdge(enemy, name(enemy.warden.blow), glm::mix(before, now, k), glm::mix(from, enemy.position, k), archetype(enemy));
+        if (!edge) {
             return;
         }
-        if (enemy.warden.streak == 0) {
-            enemy.warden.streak = abilityFx_.beginStreak(*at, enemy.warden.enraged ? 1.15f : 0.85f, 0.20f);
+        if (enemy.warden.slash == 0) {
+            enemy.warden.slash = abilityFx_.beginSlash((*edge)[0], (*edge)[1], enemy.warden.enraged ? 0.30f : 0.24f);
         } else {
-            abilityFx_.extendStreak(enemy.warden.streak, *at, (1.0f - k) * (now - before));
+            abilityFx_.extendSlash(enemy.warden.slash, (*edge)[0], (*edge)[1], (1.0f - k) * (now - before), enemy.position.y);
         }
     }
 }
@@ -350,7 +349,7 @@ void GameApp::landKick(Enemy& enemy) {
     sounds_.playAt(Sfx::FinisherBlow, player);
     sounds_.playAt(Sfx::SlashHit, player);
     cameraFeel_.shake(tuning_.feel.shakeSlam);
-    abilityFx_.burst(boot, -away, 0.8f, true, enemy.position.y);
+    abilityFx_.smash(boot, away, away, 0.7f, enemy.position.y);
     motes_.puffAsh(boot, tuning_.feel.footfallAsh * 2);
     hitstopTimer_ = std::max(hitstopTimer_, tuning_.feel.hitstopFinisher); // the leg stands there; he is already flying
     if (aiDebug_) {

@@ -65,7 +65,7 @@ public:
     /// The lantern as it is drawn this frame: the ring is at its origin, the cage hangs down its -y.
     [[nodiscard]] std::optional<nu::Mat4> lanternFrame(size_t index) const;
     /// The head of a Warden's axe (world), `seconds` into one of his clips, with him at `feet`.
-    [[nodiscard]] std::optional<nu::Vec3> axeHead(const Enemy& warden, std::string_view clip, float seconds, const nu::Vec3& feet,
+    [[nodiscard]] std::optional<std::array<nu::Vec3, 2>> axeEdge(const Enemy& warden, std::string_view clip, float seconds, const nu::Vec3& feet,
                                                   const EnemyArchetype& arch) const;
     /// Points all over a Warden, for the fire on him.
     [[nodiscard]] std::vector<nu::Vec3> embers(size_t index) const;

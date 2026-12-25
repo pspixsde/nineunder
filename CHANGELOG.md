@@ -45,8 +45,9 @@ changes by theme. They have no separate builds or release dates.
   Defeat both to open the gate.
 - **The Wardens fight as a pair.** One presses while the other works round behind; after each blow they change places.
   He charges, bowed over his axe, nearly as fast as Scoriath runs. Both wind-ups are as long as before, but the blows
-  themselves land in about a tenth of a second and leave an arc of fire. With the **sweep** he shoots forward and reaches you from
-  over 7 m away. The **chop** is the hardest hit in the arena and bursts where it strikes the stone.
+  themselves land in about a tenth of a second: all you see of the blade is the pale smear of the air it cut. With the **sweep** he
+  shoots forward and reaches you from over 7 m away. The **chop** is the hardest hit in the arena and breaks up the paving where it lands.
+  Nothing about his axe or his boot burns: that was never his.
 - **The Wardens' kick cannot be dodged.** Come too close, on any side, and the boot takes Scoriath off his feet: he flies, lands on his
   back, slides, lies there and scrambles up. The barrier takes the damage, not the throw. Nothing can hurt him until he stands again.
 - **The lantern shows what is in it.** Empty, it is dark, smoked glass. Every flame it swallows makes it burn brighter: embers, then

@@ -51,6 +51,7 @@ add_executable(NineUnder
     src/props.cpp
     src/ambient_fx.cpp
     src/barrier_fx.cpp
+    src/steel_fx.cpp
     src/body_fire.cpp
     src/sludge_fx.cpp
     src/ink_fx.cpp

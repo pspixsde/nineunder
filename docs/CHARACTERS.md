@@ -288,7 +288,8 @@ same moments, and `test_enemy_anim.cpp` checks that the axe is there at that tim
 Wind-up, blow and recovery start on the exact pose the last one ended on, hanging parts included. The moments above are
 under `events` in `clips.json`.
 
-**In the game** (`game_wardens.cpp`): the axe head draws an arc of fire while a blow is quick (`streakAxe`). The lantern's glass, embers,
+**In the game** (`game_wardens.cpp`): while a blow is quick the axe leaves the air it cut behind it, heel to toe of the blade (`trailAxe`), and
+where iron meets stone there are chips and dust, never fire (`steel_fx.cpp`). The lantern's glass, embers,
 flames and light all follow how full it is (`drawWardenLights`); empty, it has none.
 
 ### Enemy playback and export

@@ -474,6 +474,8 @@ private:
     [[nodiscard]] std::optional<nu::Vec3> snareRing(size_t index, bool drawn) const;
     /// The air its balls cut from `before` to `now` into the throw.
     void trailWhirl(Enemy& enemy, float before, float now);
+    /// Struck down or off his feet while it is in his hand: it flies on a little and falls to pieces.
+    void loseSnare(Enemy& enemy);
     /// Every link on Scoriath.
     struct BoundChain {
         std::vector<nu::Mat4> links;

@@ -293,7 +293,7 @@ bool GameApp::staggerEnemy(Enemy& enemy, float seconds) {
         dropLantern(enemy.warden);
         enemy.warden.lanternCooldown = std::max(enemy.warden.lanternCooldown, 0.4f * archetype(enemy).guardInterval);
     }
-    dropSnare(enemy.warden);
+    loseSnare(enemy);
     if (archetype(enemy).attack != EnemyAttack::RangedSpit) {
         enemy.ai = EnemyAiState::Recover; // knocked off its feet: stands still, then chases again
         enemy.recoverTimer = enemy.type == EnemyType::Warden ? seconds : std::max(enemy.recoverTimer, seconds);

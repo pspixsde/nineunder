@@ -215,6 +215,28 @@ void GameApp::trailWhirl(Enemy& enemy, float before, float now) {
     }
 }
 
+void GameApp::loseSnare(Enemy& enemy) {
+    const float time = enemy.warden.snareTime;
+    const auto hand = enemyAnim_.throwingHand(static_cast<size_t>(&enemy - enemies_.data()), false);
+    if (hand && time >= kSnareDraw && time < kSnareLoose) {
+        const Whirl w = whirlAt(*hand, enemy.yaw, enemy.warden.mirrored, time);
+        const Shape shape = whirlShape(w);
+        std::uniform_real_distribution<float> unit(-1.0f, 1.0f);
+        const auto thrown = [&](const nu::Mat4& at) { // on along the circle, faster the farther out
+            const nu::Vec3 out = nu::Vec3{at[3]} - *hand;
+            return glm::cross(kUp, out) * (w.way * (1.0f + 2.6f * w.speed)) + nu::Vec3{unit(rng_), 0.6f + 0.6f * unit(rng_), unit(rng_)};
+        };
+        for (const nu::Mat4& link : shape.links) {
+            flingLink(link, false, thrown(link), 0.0f);
+        }
+        for (const nu::Mat4& ball : shape.balls) {
+            flingLink(ball, true, thrown(ball), 0.0f);
+        }
+        sounds_.playAt(Sfx::SnareFall, *hand);
+    }
+    dropSnare(enemy.warden);
+}
+
 GameApp::BoundChain GameApp::boundChain(bool drawn) const {
     BoundChain chain;
     const float time = player_.bonds.time - (drawn ? renderBack_ : 0.0f);

@@ -260,8 +260,9 @@ void GameApp::updateAxe(Enemy& enemy, float dt) {
             motes_.puffAsh(stood + kUp * 0.1f, tuning_.feel.footfallAsh);
         }
     }
-    if (w.blow != AxeBlow::Kick && now <= timing.until + 0.05f) {
-        trailAxe(enemy, stood, std::max(before, 0.0f), now);
+    const float quick = std::max(0.0f, timing.contact - 0.1f); // the backhand is hauled back first: that cuts nothing
+    if (w.blow != AxeBlow::Kick && now > quick && now <= timing.until + 0.05f) {
+        trailAxe(enemy, stood, std::max(before, quick), now);
     }
 
     const bool lands = before < timing.contact && now >= timing.contact;

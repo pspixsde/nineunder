@@ -6,6 +6,12 @@ project(NineUnder
     LANGUAGES CXX C
 )
 
+# Embed debug info in objects to avoid the shared MSVC compiler PDB server (C1902).
+# The linker still produces the executable's PDB.
+if(MSVC AND NOT DEFINED CMAKE_MSVC_DEBUG_INFORMATION_FORMAT)
+    set(CMAKE_MSVC_DEBUG_INFORMATION_FORMAT "$<$<CONFIG:Debug,RelWithDebInfo>:Embedded>")
+endif()
+
 # ---------------------------------------------------------------------------
 # Options
 # ---------------------------------------------------------------------------

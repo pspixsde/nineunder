@@ -44,6 +44,8 @@ struct AxeTiming {
 [[nodiscard]] float windupSeconds(const Enemy& enemy, const EnemyArchetype& arch);
 [[nodiscard]] float recoverSeconds(const Enemy& enemy, const EnemyArchetype& arch);
 [[nodiscard]] bool axeInReach(const Enemy& enemy, const EnemyArchetype& arch, nu::Vec3 target);
+/// Seconds from now until `blow` would land, if he started it.
+[[nodiscard]] float secondsToLand(const Enemy& enemy, AxeBlow blow, const EnemyArchetype& arch);
 /// Seconds until his blow lands; negative with none under way.
 [[nodiscard]] float secondsToContact(const Enemy& enemy);
 /// Two blows never land at once: may he start `blow` while his brother does what he does?

@@ -67,6 +67,9 @@ public:
     /// The head of a Warden's axe (world), `seconds` into one of his clips, with him at `feet`.
     [[nodiscard]] std::optional<std::array<nu::Vec3, 2>> axeEdge(const Enemy& warden, std::string_view clip, float seconds, const nu::Vec3& feet,
                                                   const EnemyArchetype& arch) const;
+    /// The fist a Warden throws with (world), as updated or as `drawn`, and the lowest point of his axe's edge.
+    [[nodiscard]] std::optional<nu::Vec3> throwingHand(size_t index, bool drawn) const;
+    [[nodiscard]] std::optional<nu::Vec3> axeBite(size_t index) const;
     /// Points all over a Warden, for the fire on him.
     [[nodiscard]] std::vector<nu::Vec3> embers(size_t index) const;
     [[nodiscard]] nu::Vec3 spitOrigin(const nu::Vec3& feet, float yaw) const;
@@ -98,6 +101,7 @@ private:
     int impJaw_ = -1;
     int wardenLantern_ = -1;       ///< The twins' joints are in the same order.
     int wardenAxe_ = -1;
+    int wardenHand_ = -1;          ///< The one that holds it.
     std::vector<int> wardenBody_;
     float time_ = 0.0f;
 };

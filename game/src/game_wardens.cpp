@@ -75,6 +75,8 @@ void GameApp::tickWarden(Enemy& enemy, float dt) {
     const int most = std::max(1, arch.lanternCharges);
     w.kickCooldown = std::max(0.0f, w.kickCooldown - dt);
     w.lanternCooldown = std::max(0.0f, w.lanternCooldown - dt);
+    w.snareCooldown = std::max(0.0f, w.snareCooldown - dt);
+    w.apart = flatDistance(enemy.position, character().position()) >= arch.snareNear ? w.apart + dt : 0.0f;
     w.glow += (static_cast<float>(w.charge) / static_cast<float>(most) - w.glow) * std::min(1.0f, 5.0f * dt);
     if (!w.enraged || w.roarLeft > kWardenRoar - kRoarBurst) {
         return;
@@ -397,6 +399,10 @@ void GameApp::updateWardenAi(Enemy& enemy, float dt) {
     Enemy* brother = brotherOf(enemy);
     enemy.ai = EnemyAiState::Chase;
 
+    if (w.snareTime >= 0.0f) { // his axe stands in the ground: he goes through with it
+        updateSnareThrow(enemy, dt);
+        return;
+    }
     if (tryKick(enemy)) {
         return;
     }
@@ -404,10 +410,16 @@ void GameApp::updateWardenAi(Enemy& enemy, float dt) {
         updateLantern(enemy, dt);
         return;
     }
+    if (maySnare(enemy, brother)) {
+        startSnare(enemy);
+        return;
+    }
 
     // The lantern: to eat his shots from afar, now and then closer in; and once there is fire in it, to spill it.
     const bool spill = w.charge >= kFewestFlames;
-    const bool wants = spill ? dist > kGuardClose
+    const float held = snaredFor(player_.bonds, snareInAir());
+    const float looseIn = brother ? snareLooseIn(brother->warden) : -1.0f;
+    const bool wants = spill && (held > 0.0f || looseIn >= 0.0f) ? false : spill ? dist > kGuardClose
                              : dist > arch.guardRange || (dist > kGuardClose + 1.0f && std::uniform_real_distribution<float>(0.0f, 1.0f)(rng_) < arch.guardChance * dt);
     if (wants && dist < arch.guardFar && w.lanternCooldown <= 0.0f && glm::dot(heading(enemy.yaw), toPlayer) > kFacing &&
         !(brother && (brother->warden.lantern != LanternMove::Down || brother->warden.roarLeft > 0.0f)) &&
@@ -490,7 +502,7 @@ void GameApp::updateWardenAi(Enemy& enemy, float dt) {
         }
         blow = AxeBlow::Sweep;
     }
-    if (blocked || (brother && !mayStrike(enemy, blow, *brother, arch))) {
+    if (blocked || (brother && !mayStrike(enemy, blow, *brother, arch)) || !mayStrikeSnared(secondsToLand(enemy, blow, arch), held, looseIn)) {
         return;
     }
     w.hesitated = 0.0f;
@@ -529,7 +541,7 @@ void GameApp::updateLantern(Enemy& enemy, float dt) {
         if (dist <= kGuardClose || !followPath(enemy, arch.guardSpeed * enemyMoveMultiplier(enemy), dt)) {
             stride(enemy, toPlayer, 0.0f, dt);
         }
-        if (w.lanternTime > 0.6f && (dist < kGuardClose || w.charge >= arch.lanternCharges || w.lanternTime >= arch.guardSeconds)) {
+        if (w.lanternTime > 0.6f && (dist < kGuardClose || w.charge >= arch.lanternCharges || (brotherOf(enemy) == nullptr && wantsToThrow(enemy)) || w.lanternTime >= arch.guardSeconds)) {
             next(LanternMove::Lower);
         }
         break;
@@ -684,6 +696,7 @@ void GameApp::breakOff() {
 void GameApp::knockPlayerDown(const nu::Vec3& dir, float metres) {
     breakOff();
     player_.caughtBy = -1;
+    player_.bonds = {};
     player_.knock = {.dir = dir, .metres = metres, .time = 0.0f, .from = character().position()};
     playerAnim_.trigger(PlayerAction::Knockdown, dir);
 }

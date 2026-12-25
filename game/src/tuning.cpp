@@ -188,6 +188,12 @@ std::vector<TuningField> tuningFields(Tuning& t) {
             add(k + "kickInterval", e.kickInterval);
             add(k + "ringRadius", e.ringRadius);
             add(k + "strikeGap", e.strikeGap);
+            add(k + "snareNear", e.snareNear);
+            add(k + "snareFar", e.snareFar);
+            add(k + "snareSpeed", e.snareSpeed);
+            add(k + "snareRadius", e.snareRadius);
+            add(k + "snareDamage", e.snareDamage);
+            add(k + "snareInterval", e.snareInterval);
             add(k + "guardRange", e.guardRange);
             add(k + "guardFar", e.guardFar);
             add(k + "guardChance", e.guardChance);

@@ -264,6 +264,11 @@ of him; after every blow they change places, and their blows never land within `
 - **Kick:** no wind-up and no way out for whoever comes within `kickRange`, on any side. Little damage, but it throws him
   `kickShove` metres onto his back; he is on his feet again after 1.7 s. The barrier takes the damage, not the throw. While he is down,
   and for 0.35 s after, nothing hurts him. In his own wind-up or recovery the Warden does not kick: that is the time to be close.
+- **Chain snare:** if he keeps more than `snareNear` metres away for 0.8 s, one of them drives his axe into the ground, whirls three
+  chains over his head for a second and throws them where Scoriath will be. They do not follow him: stopping, turning or a dash
+  after the throw gets clear, running straight on does not. Caught, he stands bound for 1.3 s and bursts them. Nothing else can
+  hurt him in that time, nor for 0.4 s after; the barrier breaks the chains. It takes the Warden 2.45 s, without his axe: a stagger
+  ends it, and he does not kick meanwhile.
 - **Lantern:** empty at the start. Raised, it draws in shots from the front, one flame for each (two for
   Pyroclasm's). With two or more in it he raises it again and they come back from all round him.
   Q or a stagger makes him drop it; from behind or the side it catches nothing.
@@ -300,6 +305,12 @@ Swings follow the [authored clips](docs/CHARACTERS.md#unbound-warden-chr_warden-
 | Kick damage | `enemies.warden.kickDamage` | 30 | | |
 | Kick throw (m) | `enemies.warden.kickShove` | 7.5 | | |
 | Between kicks (s) | `enemies.warden.kickInterval` | 4 | | The other twin waits 40 % of it too |
+| Snare from (m) | `enemies.warden.snareNear` | 10 | | Closer in he does not throw it... |
+| Snare up to (m) | `enemies.warden.snareFar` | 24 | | ...nor from farther off |
+| Snare speed (m/s) | `enemies.warden.snareSpeed` | 21 | | 0.5 s from 10 m, 1 s from 21 m |
+| Snare catches within (m) | `enemies.warden.snareRadius` | 0.6 | | Of his body; its chains look wider than that |
+| Snare damage | `enemies.warden.snareDamage` | 25 | | 4 % of his HP: what costs him is the 1.6 s |
+| Between snares (s) | `enemies.warden.snareInterval` | 9 | | The other twin waits half of it |
 | Lantern from (m) | `enemies.warden.guardRange` | 9 | | Farther off than this he raises it to drink... |
 | Lantern up to (m) | `enemies.warden.guardFar` | 14 | | ...but from beyond this he runs at him first |
 | Lantern closer in (chance/s) | `enemies.warden.guardChance` | 0.08 | | |

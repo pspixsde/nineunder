@@ -63,6 +63,7 @@ void GameApp::onInit() {
     buildArenaOne();
     loadEnvModels();
     playerAnim_.load(renderer(), nu::Paths::resolveData("models/character/chr_scoriath.glb"));
+    loadBonds();
     enemyAnim_.load(renderer(), tuning_.enemies);
     setupHotReload();
     motes_.init({-46.0f, -4.0f, -46.0f}, {46.0f, 11.0f, 46.0f}, 460);
@@ -1018,6 +1019,8 @@ void GameApp::resetEncounter() {
     skillSeen_ = {};
     moveOverride_.reset();
     projectiles_.clear();
+    snares_.clear();
+    chainBits_.clear();
     scorchZones_.clear();
     abilityFx_.reset();
     sludge_.reset();
@@ -1069,6 +1072,7 @@ void GameApp::killPlayer() {
     player_.braceTimer = 0.0f;
     player_.knock = {};
     player_.caughtBy = -1;
+    dropBonds();
     moveOverride_.reset(); // struck dead while he slides
     player_.ultTimer = player_.ultWindup = player_.ultHold = 0.0f; // the fury goes out with him
     player_.barrierTimer = player_.barrierHp = 0.0f;
@@ -1314,6 +1318,7 @@ void GameApp::onFixedUpdate(float dt) {
     updateDash(dt);
     driveFinisher();
     updateKnockdown(dt);
+    updateBonds(dt);
     updatePlayerMoveSpeed();
 
     if (hitstopTimer_ > 0.0f) {
@@ -1334,6 +1339,7 @@ void GameApp::onFixedUpdate(float dt) {
     updateEnemyAi(dt);
     updateEncounter(dt);
     updateProjectiles(dt);
+    updateSnares(dt);
     updateLavaWaves(dt);
     updateZonesAndBurns(dt);
     updateVfx(dt);

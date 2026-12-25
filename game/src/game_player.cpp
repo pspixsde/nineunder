@@ -54,6 +54,9 @@ PlayerAnimInput GameApp::playerAnimInput() {
         in.aimForward = -player_.knock.dir; // whoever struck him sees his face
         layOnGround(in, kKnockBack);
     }
+    if (player_.bonds.active()) {
+        in.aimForward = player_.bonds.front;
+    }
     in.dashing = dashActive() || player_.finisher.active();
     in.dashDir = dashActive() ? player_.dashDir : player_.finisher.dir;
     if (screen_ == AppScreen::Death) {

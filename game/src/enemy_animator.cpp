@@ -2,6 +2,7 @@
 
 #include "clip_file.hpp"
 #include "encounter.hpp"
+#include "snare.hpp"
 #include "finisher.hpp"
 #include "game_math.hpp"
 
@@ -82,6 +83,12 @@ void bendInto(nu::Pose& pose, const EnemyPoseState& s, const Enemy& e, std::span
     const float bend = s.playing == "turn" ? 0.0f : std::clamp(s.swing * 0.13f, -0.55f, 0.55f);
     yaw(spine, bend);
     yaw(neck, std::clamp(e.lookYaw * 0.8f - bend * 0.6f, -kLookMax, kLookMax));
+}
+
+/// The two ends of the great crescent's edge, from the joint in his grip: heel and toe.
+std::array<nu::Vec4, 2> axeCorners(bool mirrored) {
+    const float side = mirrored ? -1.0f : 1.0f;
+    return {nu::Vec4{0.46f * side, 0.84f, 0.92f, 1.0f}, nu::Vec4{0.44f * side, 0.80f, 2.22f, 1.0f}};
 }
 
 void tint(std::span<nu::DrawItem> draws, const Enemy& e, const Tuning& tuning, float time) {
@@ -211,6 +218,7 @@ void EnemyAnimator::load(nu::Renderer& renderer, const EnemyArchetypes& types) {
         if (i == static_cast<size_t>(EnemyType::Warden)) {
             wardenLantern_ = skeleton.find("lantern");
             wardenAxe_ = skeleton.find("axe");
+            wardenHand_ = skeleton.find("hand_r"); // of the twin, the joint in that place is his hand_l
             for (const char* n : {"head", "chest", "spine", "pelvis", "pauldron_l", "pauldron_r", "forearm_l", "forearm_r", "thigh_l", "thigh_r", "shin_l", "shin_r"}) {
                 if (const int joint = skeleton.find(n); joint >= 0) {
                     wardenBody_.push_back(joint);
@@ -356,7 +364,7 @@ void EnemyAnimator::update(float dt, std::span<const Enemy> enemies, const Tunin
             }
         }
         const bool committed = e.type == EnemyType::Warden &&
-                               (e.ai != EnemyAiState::Chase || e.warden.roarLeft > 0.0f || e.warden.lantern != LanternMove::Down);
+                               (e.ai != EnemyAiState::Chase || e.warden.roarLeft > 0.0f || e.warden.lantern != LanternMove::Down || e.warden.snareTime >= 0.0f);
         if (e.type == EnemyType::Warden && e.alive && !committed && !e.windingUp && e.staggerTimer <= 0.0f) {
             bendInto(state.pose, state, e, {}, c.neck); // working his way round him, he does not take his eyes off him
         }
@@ -439,15 +447,43 @@ std::optional<std::array<nu::Vec3, 2>> EnemyAnimator::axeEdge(const Enemy& warde
     if (!swing || wardenAxe_ < 0) {
         return std::nullopt;
     }
-    const float side = warden.warden.mirrored ? -1.0f : 1.0f; // both from the joint in his grip
-    const nu::Vec4 heel{0.46f * side, 0.84f, 0.92f, 1.0f};
-    const nu::Vec4 toe{0.44f * side, 0.80f, 2.22f, 1.0f};
+    const auto [heel, toe] = axeCorners(warden.warden.mirrored);
     nu::Pose pose;
     std::vector<nu::Mat4> globals, palette;
     nu::sampleClip(c.model->skeleton(), *swing, seconds, false, pose);
     nu::computeSkinPalette(c.model->skeleton(), pose, globals, palette);
     const nu::Mat4 axe = placement(feet, warden.yaw, warden.type, enemyModelScale(arch)) * globals[static_cast<size_t>(wardenAxe_)];
     return std::array{nu::Vec3{axe * heel}, nu::Vec3{axe * toe}};
+}
+
+std::optional<nu::Vec3> EnemyAnimator::throwingHand(size_t index, bool drawn) const {
+    const auto hand = static_cast<size_t>(wardenHand_);
+    if (wardenHand_ < 0 || index >= poses_.size()) {
+        return std::nullopt;
+    }
+    const EnemyPoseState& state = poses_[index];
+    const auto& palette = drawn ? state.renderPalette : state.palette;
+    if (hand >= palette.size()) {
+        return std::nullopt;
+    }
+    // The middle of the fist: where the axe sits in it. The palette takes bind-pose points.
+    const Creature& c = creatures_[state.mirrored ? kTwin : static_cast<size_t>(EnemyType::Warden)];
+    const nu::Vec4 grip = glm::inverse(c.model->skeleton().joints[static_cast<size_t>(wardenAxe_)].inverseBind)[3];
+    return nu::Vec3{(drawn ? state.renderRoot : state.root) * palette[hand] * grip};
+}
+
+std::optional<nu::Vec3> EnemyAnimator::axeBite(size_t index) const {
+    if (wardenAxe_ < 0 || index >= poses_.size() || static_cast<size_t>(wardenAxe_) >= poses_[index].globals.size()) {
+        return std::nullopt;
+    }
+    const EnemyPoseState& state = poses_[index];
+    const nu::Mat4 axe = state.root * state.globals[static_cast<size_t>(wardenAxe_)];
+    nu::Vec3 low{0.0f, 1.0e9f, 0.0f};
+    for (const nu::Vec4& edge : axeCorners(state.mirrored)) {
+        const nu::Vec3 at{axe * edge};
+        low = at.y < low.y ? at : low;
+    }
+    return low;
 }
 
 std::vector<nu::Vec3> EnemyAnimator::embers(size_t index) const {

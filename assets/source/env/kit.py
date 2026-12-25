@@ -3,6 +3,7 @@
     python assets/source/env/textures.py            # first: the wall is displaced by its texture
     blender -b --factory-startup -P assets/source/env/kit.py -- columns arches ruins iron urns husk tally wall windows piers gate den
         ramparts statues scales bridges pylon tolls coffins cart lantern ferry ribs     # kit_journey.py
+        snare                                                                           # kit_snare.py
 
 Sizes follow the scale contract in docs/LEVELS.md and the colliders in game/src/prop_shapes.cpp.
 """
@@ -16,6 +17,7 @@ from kit_lib import *
 from kit_breakables import IRON, husk, iron, skull, tally, urns
 from kit_den import den
 import kit_journey
+import kit_snare
 
 PI = math.pi
 STONE = (1.0, .99, .96)
@@ -895,7 +897,8 @@ def gate():
 
 GROUPS = dict(columns=columns, arches=arches, ruins=ruins, iron=iron, urns=urns, husk=husk, tally=tally, wall=wall, windows=windows, piers=piers, gate=gate, den=den,
               ramparts=kit_journey.ramparts, statues=kit_journey.statues, scales=kit_journey.scales, bridges=kit_journey.bridges, pylon=kit_journey.pylon,
-              tolls=kit_journey.tolls, coffins=kit_journey.coffins, cart=kit_journey.cart, lantern=kit_journey.lantern, ferry=kit_journey.ferry, ribs=kit_journey.ribs)
+              tolls=kit_journey.tolls, coffins=kit_journey.coffins, cart=kit_journey.cart, lantern=kit_journey.lantern, ferry=kit_journey.ferry, ribs=kit_journey.ribs,
+              snare=kit_snare.snare)
 
 if __name__ == '__main__':
     for name in sys.argv[sys.argv.index('--') + 1:] or GROUPS:

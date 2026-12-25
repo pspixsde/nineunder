@@ -101,6 +101,7 @@ void GameApp::killEnemy(Enemy& enemy) {
 
     if (enemy.type == EnemyType::Warden) {
         dropLantern(enemy.warden);
+        dropSnare(enemy.warden);
         if (wardensDefeated(enemies_)) { // what is still in the air goes out with them
             for (Projectile& shot : projectiles_) {
                 shot.lifetime = shot.flame ? 0.0f : shot.lifetime;

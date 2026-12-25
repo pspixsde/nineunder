@@ -293,6 +293,7 @@ bool GameApp::staggerEnemy(Enemy& enemy, float seconds) {
         dropLantern(enemy.warden);
         enemy.warden.lanternCooldown = std::max(enemy.warden.lanternCooldown, 0.4f * archetype(enemy).guardInterval);
     }
+    dropSnare(enemy.warden);
     if (archetype(enemy).attack != EnemyAttack::RangedSpit) {
         enemy.ai = EnemyAiState::Recover; // knocked off its feet: stands still, then chases again
         enemy.recoverTimer = enemy.type == EnemyType::Warden ? seconds : std::max(enemy.recoverTimer, seconds);
@@ -665,6 +666,17 @@ void GameApp::runDevAbilityPlan(float dt) {
         } else if (it->ability.starts_with("charge")) { // charge5: so many flames in the Wardens' lanterns
             for (Enemy& enemy : enemies_) {
                 enemy.warden.charge = std::atoi(it->ability.c_str() + 6);
+            }
+        } else if (it->ability == "bind") { // the Wardens' chains close on him now
+            if (canBeThrown()) {
+                bindPlayer(playerFlatForward() * -1.0f);
+            }
+        } else if (it->ability == "snare") { // the first Warden who is free to throws it now, from wherever he stands
+            const auto found = std::find_if(enemies_.begin(), enemies_.end(), [](const Enemy& e) {
+                return e.type == EnemyType::Warden && e.alive && e.ai == EnemyAiState::Chase && !e.windingUp && e.warden.snareTime < 0.0f && e.warden.roarLeft <= 0.0f;
+            });
+            if (found != enemies_.end()) {
+                startSnare(*found);
             }
         } else if (it->ability.starts_with("beside")) { // beside180: stands 2.6 m from the first Warden, so many degrees off his front
             const auto found = std::find_if(enemies_.begin(), enemies_.end(), [](const Enemy& e) { return e.type == EnemyType::Warden && e.alive; });

@@ -97,6 +97,13 @@ struct EnemyArchetype {
     float kickInterval = 4.0f;
     float ringRadius = 5.4f;  ///< Where the one that is not pressing him circles.
     float strikeGap = 0.45f;  ///< Seconds between the blows of the two.
+    // The chain snare (snare.hpp).
+    float snareNear = 10.0f;  ///< Closer than this he does not throw it...
+    float snareFar = 24.0f;   ///< ...nor farther.
+    float snareSpeed = 21.0f;
+    float snareRadius = 0.6f; ///< It catches whoever is this close to its middle.
+    float snareDamage = 25.0f;
+    float snareInterval = 9.0f; ///< Between two of his; his brother waits half of it.
     // His lantern.
     float guardRange = 9.0f;  ///< Farther off than this he raises it...
     float guardFar = 14.0f;   ///< ...but from beyond this he comes at a run first.
@@ -235,6 +242,9 @@ struct WardenState {
     int slash = 0;                ///< AbilityFx id of the air this swing cuts; 0: none yet.
     float blocked = 0.0f;         ///< Seconds stone has stood between him and his mark.
     float hesitated = 0.0f;       ///< Seconds he has wanted to chop what stays out of its reach.
+    float snareTime = -1.0f;      ///< Seconds into the throw of the chain snare; < 0: none.
+    float snareCooldown = 4.0f;
+    float apart = 0.0f;           ///< Seconds Scoriath has kept out of reach.
     bool pressing = false;        ///< At his throat; the other twin works round behind him.
     LanternMove lantern = LanternMove::Down;
     float lanternTime = 0.0f;     ///< Seconds into it.

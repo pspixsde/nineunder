@@ -17,6 +17,7 @@
 #include "player_footing.hpp"
 #include "kit_math.hpp"
 #include "knockdown.hpp"
+#include "snare.hpp"
 #include "navigation.hpp"
 #include "player_animator.hpp"
 #include "enemy_animator.hpp"
@@ -165,6 +166,27 @@ struct Projectile {
     float age = 0.0f;       ///< Seconds since it left the lantern, or since it turned on him.
 };
 
+/// A Warden's chain snare in the air (game_snare.cpp).
+struct Snare {
+    nu::Vec3 position{0.0f}; ///< Its ring.
+    nu::Vec3 velocity{0.0f};
+    nu::Vec3 offset{0.0f};   ///< Drawn this far off at first: it comes out of a whirl, not out of his hand.
+    float age = 0.0f;
+    float yaw = 0.0f;        ///< Of whoever threw it.
+    float spin = 1.0f;       ///< Which way round: his twin whirls it the other way.
+    bool missed = false;
+    bool gone = false;
+};
+
+/// A loose link of it, or a ball, on its way to the ground.
+struct ChainBit {
+    Shard body{};
+    nu::Vec3 wasAt{0.0f}; ///< One tick ago.
+    nu::Quat wasTurned{1.0f, 0.0f, 0.0f, 0.0f};
+    bool ball = false;
+    float heat = 0.0f; ///< 0..1 when it broke.
+};
+
 struct ScorchZone {
     nu::Vec3 position{};
     float radius = 1.1f;
@@ -298,6 +320,7 @@ struct PlayerCombat {
 
     int caughtBy = -1;       ///< enemies_ index of the Warden whose boot is on its way: there is no getting out of it.
     Knockdown knock;         ///< Off his feet: until he is up again he can do nothing, and nothing hurts him.
+    Bonds bonds;             ///< The Wardens' chains are on him: he can do nothing, and nothing hurts him.
     float spared = 0.0f;     ///< Seconds after it that nothing hurts him yet.
 
     Finisher finisher;       ///< The one in progress.
@@ -418,7 +441,7 @@ private:
     /// Throws him `metres` along the flat `dir`; for `seconds` he can do nothing. Not through his barrier.
     /// Nothing holds him that a boot cannot break: not the eruption, not a finisher, not a fall he is still in.
     [[nodiscard]] bool canBeThrown() const;
-    [[nodiscard]] bool helpless() const { return player_.caughtBy >= 0 || player_.knock.active(); }
+    [[nodiscard]] bool helpless() const { return player_.caughtBy >= 0 || player_.knock.active() || player_.bonds.active(); }
     void breakOff();
     void knockPlayerDown(const nu::Vec3& dir, float metres);
     void landKick(Enemy& enemy);
@@ -427,6 +450,31 @@ private:
     /// The fire his blade drags through the air, from `before` to `now` seconds into the swing; `from`: where he stood.
     void trailAxe(Enemy& enemy, const nu::Vec3& from, float before, float now);
     void updateKnockdown(float dt);
+    // The chain snare (game_snare.cpp)
+    [[nodiscard]] bool snareInAir() const;
+    [[nodiscard]] bool maySnare(const Enemy& enemy, const Enemy* brother);
+    /// Alone, behind his lantern, with Scoriath far away: he lowers it for the snare.
+    [[nodiscard]] bool wantsToThrow(const Enemy& enemy) const;
+    void startSnare(Enemy& enemy);
+    void updateSnareThrow(Enemy& enemy, float dt);
+    void looseSnare(Enemy& enemy);
+    void updateSnares(float dt);
+    void strikeWithSnare(Snare& snare, const nu::Vec3& at, const nu::Vec3& dir);
+    /// `dir`: the way it flew.
+    void bindPlayer(const nu::Vec3& dir);
+    void updateBonds(float dt);
+    void burstBonds();
+    /// The chains are off him and out of the air, without a sound.
+    void dropBonds();
+    void flingLink(const nu::Mat4& at, bool ball, const nu::Vec3& velocity, float heat);
+    void shatterSnare(const nu::Vec3& at, const nu::Vec3& velocity, float heat);
+    // ...and how it looks (game_snare_fx.cpp).
+    void loadBonds();
+    /// The ring of the snare a Warden whirls (world), as updated or as `drawn`.
+    [[nodiscard]] std::optional<nu::Vec3> snareRing(size_t index, bool drawn) const;
+    /// Every link on Scoriath.
+    [[nodiscard]] std::vector<nu::Mat4> boundLinks(bool drawn) const;
+    void drawSnares(nu::RenderScene& scene);
     /// The end of a MeleeSlam: one blow along its lungeDir.
     void slamDown(Enemy& enemy);
     void drawEnemy(nu::RenderScene& scene, size_t index);
@@ -835,6 +883,9 @@ private:
     std::ofstream camLog_; ///< Dev: `--camlog`.
     int devAutoAim_ = 0; ///< Dev: `--autoaim`.
     nu::Camera viewCamera_;      ///< What the last frame was drawn from: the HUD projects with it.
+    std::vector<Snare> snares_;
+    std::vector<ChainBit> chainBits_;
+    std::vector<std::vector<SkinPoint>> bondStrands_; ///< Where each chain lies on him (chr_scoriath_bonds.json).
     std::vector<Projectile> projectiles_;
     std::vector<Projectile> pendingProjectiles_; ///< Spawned during updateProjectiles; added after it.
     std::vector<ScorchZone> scorchZones_;

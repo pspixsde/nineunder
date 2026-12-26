@@ -793,6 +793,8 @@ private:
     GameSettings settings_{};
     bool skillTreeOpen_ = false;
     std::optional<EnemyType> testEnemy_;
+    bool testBoth_ = false; ///< Both Wardens at once: the round after the single one.
+    void nextTestEnemy();
     ArenaMap arenaMap_{};
     int editorSelection_ = -3; // -2 spawn, -1 nextLevel, >=0 object, -3 none
     bool editorDragging_ = false;
@@ -950,6 +952,7 @@ private:
         std::string ability; ///< q, dash, dashleft, dashright, barrier, ult
         float at = 0.0f;     ///< Seconds of play.
     };
+    [[nodiscard]] const Enemy* nearestEnemy(const nu::Vec3& to) const;
     std::vector<DevAbilityUse> devAbilityPlan_; ///< `--autoability` (dev): scripted ability checks.
     float devPlayTime_ = 0.0f;
     float devSteer_ = 0.0f; ///< -1 / +1: the scripted dash steers as if A / D were held.
@@ -959,6 +962,8 @@ private:
     std::vector<float> devOrbit_; ///< `--orbit`: yaw offset, pitch, distance, height.
     float devVale_ = -1.0f; ///< `--vale`: how much of the vale is left, whatever the game says.
     float devWalkTimer_ = 0.0f; ///< `walk` / `walkturn` items: seconds of scripted walking left.
+    float devHug_ = 0.0f;       ///< `hug` / `orbit` items: the scripted walk leans into the nearest enemy, or circles it (radians off).
+    bool devHugging_ = false;
     float devWalkTurn_ = 0.0f;  ///< Radians per second the scripted walk curves (walkturn).
     nu::Vec3 devWalkDir_{0.0f};
     bool devWalkLog_ = false; ///< `exitwalk`: log the position twice a second.

@@ -9,6 +9,11 @@ more (0.21.0–0.24.0). Their entries group changes by theme. They have no separ
 
 ## [Unreleased]
 
+### Added
+
+- **Both Wardens on the testing ground.** F6 brings them out together after the single one (`--test-enemy wardens`), with their health
+  bars at the top. Killing one enrages the other, as at the gate.
+
 ### Changed
 
 - **Scoriath keeps his feet on the ground.** He no longer climbs urns, coffins, ruins or any other prop he walks into: he slides

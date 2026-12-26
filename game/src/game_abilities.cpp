@@ -549,6 +549,16 @@ void GameApp::triggerBarrierNova() {
     sounds_.play(Sfx::BarrierNova);
 }
 
+const Enemy* GameApp::nearestEnemy(const nu::Vec3& to) const {
+    const Enemy* nearest = nullptr;
+    for (const Enemy& e : enemies_) {
+        if (e.alive && e.riseTimer <= 0.0f && (nearest == nullptr || flatDistance(e.position, to) < flatDistance(nearest->position, to))) {
+            nearest = &e;
+        }
+    }
+    return nearest;
+}
+
 void GameApp::runDevAbilityPlan(float dt) {
     if (devAbilityPlan_.empty() && devWalkTimer_ <= 0.0f) {
         return;
@@ -569,6 +579,14 @@ void GameApp::runDevAbilityPlan(float dt) {
         const float c = std::cos(devWalkTurn_ * dt);
         const float s = std::sin(devWalkTurn_ * dt);
         devWalkDir_ = nu::Vec3{devWalkDir_.x * c - devWalkDir_.z * s, 0.0f, devWalkDir_.x * s + devWalkDir_.z * c};
+        if (const Enemy* enemy = devHugging_ ? nearestEnemy(character().position()) : nullptr) {
+            const nu::Vec3 to = flatDir(character().position(), enemy->position);
+            devWalkDir_ = to * std::cos(devHug_) + nu::Vec3{-to.z, 0.0f, to.x} * std::sin(devHug_);
+            if (devWalkLog_) {
+                NU_GAME_INFO("contact: {:.2f} m from {}, player HP {:.0f}", flatDistance(character().position(), enemy->position),
+                             archetype(*enemy).name, run_.hp);
+            }
+        }
         moveOverride_ = devWalkDir_;
         if (devWalkTimer_ <= 0.0f) {
             moveOverride_.reset();
@@ -698,8 +716,22 @@ void GameApp::runDevAbilityPlan(float dt) {
                     spawnHunter(static_cast<EnemyType>(i), {at.x, terrain_.surfaceHeight(at), at.y}, 0.0f, encounter_.place).grudge = 60.0f;
                 }
             }
+        } else if (it->ability.starts_with("hug") || it->ability.starts_with("orbit")) {
+            const bool hug = it->ability[0] == 'h';
+            devHugging_ = true;
+            devHug_ = hug ? 0.0f : 1.1f;
+            devWalkTimer_ = std::strtof(it->ability.c_str() + (hug ? 3 : 5), nullptr);
+            devWalkLog_ = aiDebug_;
+            devWalkTurn_ = 0.0f;
+            devWalkDir_ = playerFlatForward();
+        } else if (it->ability == "next") { // F6
+            it = devAbilityPlan_.erase(it);
+            nextTestEnemy();
+            startPlay();
+            return;
         } else if (it->ability.starts_with("walk")) { // walk, walkturn, walkback, walkside
             devWalkTimer_ = 1.6f;
+            devHugging_ = false;
             devWalkLog_ = false;
             devWalkTurn_ = it->ability == "walkturn" ? 1.6f : 0.0f; // ~90 deg a second
             devWalkDir_ = playerFlatForward();
@@ -712,6 +744,7 @@ void GameApp::runDevAbilityPlan(float dt) {
             // Face down the causeway even if the last shot was looking at the den.
             camera().yaw = -90.0f;
             devWalkTimer_ = 14.0f;
+            devHugging_ = false;
             devWalkLog_ = true;
             devWalkTurn_ = 0.0f;
             devWalkDir_ = {0.0f, 0.0f, -1.0f};
@@ -807,13 +840,7 @@ void GameApp::updateCombat(float dt) {
     }
     devAutoFire_ = std::max(0.0f, devAutoFire_ - dt);
     if (devAutoAim_ > 0) { // `--autoaim 1`: turns to the nearest enemy; the height of his aim stays his own (2: that too)
-        const Enemy* nearest = nullptr;
-        for (const Enemy& e : enemies_) {
-            if (e.alive && e.riseTimer <= 0.0f &&
-                (nearest == nullptr || flatDistance(e.position, camera().position()) < flatDistance(nearest->position, camera().position()))) {
-                nearest = &e;
-            }
-        }
+        const Enemy* nearest = nearestEnemy(camera().position());
         if (devAutoAim_ > 2) {
             for (const Enemy& e : enemies_) {
                 nearest = e.alive && e.warden.lantern == LanternMove::Guard ? &e : nearest;

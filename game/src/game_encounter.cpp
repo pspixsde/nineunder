@@ -62,7 +62,7 @@ void GameApp::showBanner(const char* title, const char* sub, float seconds) {
 void GameApp::resetEncounterState() {
     encounter_ = EncounterState{};
     if (testEnemy_) {
-        NU_GAME_INFO("Testing ground: {}", archetype(*testEnemy_).name);
+        NU_GAME_INFO("Testing ground: {}{}", testBoth_ ? "both " : "", archetype(*testEnemy_).name);
         return;
     }
     setGateClosed(true);

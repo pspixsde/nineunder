@@ -58,6 +58,12 @@ void GameApp::syncEnemiesFromMap() {
         pickEnemyRoamTarget(enemy);
         enemies_.push_back(enemy);
     };
+    if (testBoth_) {
+        spawn(EnemyType::Warden, {-4.0f, 0.0f, -5.0f}, 0.0f);
+        spawn(EnemyType::Warden, {4.0f, 0.0f, -5.0f}, 0.0f);
+        enemies_.back().warden.mirrored = enemies_.back().warden.sweepNext = true; // as they come out of the den
+        return;
+    }
     if (testEnemy_) {
         spawn(*testEnemy_, {0.0f, 0.0f, -5.0f}, 0.0f);
         return;

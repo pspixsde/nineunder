@@ -342,6 +342,10 @@ void GameApp::updateEnemyAiOne(Enemy& enemy, float dt) {
     if (enemy.held()) {
         return;
     }
+    if (enemy.halted > 0.0f) {
+        enemy.hitFlashTimer = std::max(0.0f, enemy.hitFlashTimer - dt);
+        return;
+    }
     enemy.staggerTimer = std::max(0.0f, enemy.staggerTimer - dt);
     enemy.spitTimer = std::max(0.0f, enemy.spitTimer - dt);
 
@@ -376,7 +380,7 @@ void GameApp::updateEnemyAiOne(Enemy& enemy, float dt) {
     }
 
     const EnemyArchetype& arch = archetype(enemy);
-    const nu::Vec3 playerPos = character().position();
+    const nu::Vec3 playerPos = quarry(enemy);
     const float dist = flatDistance(enemy.position, playerPos);
     const float moveMul = enemyMoveMultiplier(enemy);
 
@@ -520,7 +524,7 @@ void GameApp::updateEnemyAiOne(Enemy& enemy, float dt) {
 
 void GameApp::updateMeleeAi(Enemy& enemy, float dt) {
     const EnemyArchetype& arch = archetype(enemy);
-    const nu::Vec3 playerPos = character().position();
+    const nu::Vec3 playerPos = quarry(enemy);
     const float playerFeet = playerPos.y - kPlayerFootOffset;
     const float dist = flatDistance(enemy.position, playerPos);
     const nu::Vec3 toPlayer = flatDir(enemy.position, playerPos);
@@ -579,7 +583,7 @@ void GameApp::updateLunge(Enemy& enemy, float dt) {
     float step = arch.lungeDistance * (covered() - from);
     if (arch.attack == EnemyAttack::MeleeSlam) {
         // He steps up to him only so far that the coffin's middle comes down on him, however often he strikes.
-        const nu::Vec3 to = character().position() - enemy.position;
+        const nu::Vec3 to = quarry(enemy) - enemy.position;
         const float ahead = to.x * enemy.lungeDir.x + to.z * enemy.lungeDir.z;
         const float aside = std::abs(to.x * enemy.lungeDir.z - to.z * enemy.lungeDir.x);
         if (leansOn(enemy)) {
@@ -601,12 +605,16 @@ void GameApp::updateLunge(Enemy& enemy, float dt) {
     }
 
     if (!enemy.lungeHit) {
-        const nu::Vec3 playerPos = character().position();
+        const nu::Vec3 playerPos = quarry(enemy);
         const nu::Vec3 head = enemy.position + enemy.lungeDir * (arch.bodyRadius + 0.35f);
         const float playerFeet = playerPos.y - kPlayerFootOffset;
         if (flatDistance(head, playerPos) <= arch.biteRadius + kPlayerCapsuleRadius * 0.5f &&
             std::abs(playerFeet - enemy.position.y) < kLungeMaxRise + 0.2f) {
             enemy.lungeHit = true;
+            if (fooled(enemy)) {
+                strikeDecoy(head);
+                return;
+            }
             if (barrierActive()) {
                 abilityFx_.strikeBarrier(enemy.position + nu::Vec3{0.0f, arch.halfHeight, 0.0f});
             }
@@ -631,7 +639,7 @@ void GameApp::updateLunge(Enemy& enemy, float dt) {
 
 void GameApp::slamDown(Enemy& enemy) {
     const EnemyArchetype& arch = archetype(enemy);
-    const nu::Vec3 playerPos = character().position();
+    const nu::Vec3 playerPos = quarry(enemy);
     const float dist = flatDistance(enemy.position, playerPos);
     nu::Vec3 tip = enemy.position + enemy.lungeDir * arch.slamReach;
     tip.y = terrain_.surfaceHeight(tip);
@@ -654,10 +662,12 @@ void GameApp::slamDown(Enemy& enemy) {
     const float along = std::clamp(glm::dot(to, enemy.lungeDir), 0.0f, arch.slamReach);
     const float off = glm::length(to - enemy.lungeDir * along);
     const float playerFeet = playerPos.y - kPlayerFootOffset;
-    const bool against = leansOn(enemy) && glm::dot(to, enemy.lungeDir) >= kSwingSide * dist;
+    const bool against = !fooled(enemy) && leansOn(enemy) && glm::dot(to, enemy.lungeDir) >= kSwingSide * dist;
     enemy.lungeHit = (off <= arch.slamRadius + kPlayerCapsuleRadius * 0.5f || against) &&
                      std::abs(playerFeet - enemy.position.y) < kLungeMaxRise + 0.2f;
-    if (enemy.lungeHit) {
+    if (enemy.lungeHit && fooled(enemy)) {
+        strikeDecoy(playerPos);
+    } else if (enemy.lungeHit) {
         const nu::Vec3 at = enemy.position + enemy.lungeDir * along + nu::Vec3{0.0f, 1.0f, 0.0f};
         if (barrierActive()) {
             abilityFx_.strikeBarrier(at);
@@ -684,7 +694,7 @@ bool GameApp::spitArcClear(const Enemy& enemy, const nu::Vec3& feet) {
     if (stoneBeforeMouth(feet, start)) {
         return false;
     }
-    const nu::Vec3 target = character().position() + nu::Vec3{0.0f, 0.3f, 0.0f}; // his chest, as spawnEnemySpit
+    const nu::Vec3 target = quarry(enemy) + nu::Vec3{0.0f, 0.3f, 0.0f}; // his chest, as spawnEnemySpit
     const ShotArc arc = launchArc(start, target, arch.projectileSpeed, arch.projectileGravity);
     return !arcBlocked(arc, kArcSegments, 0.97f, [this](const nu::Vec3& a, const nu::Vec3& b) {
         const nu::Vec3 d = b - a;
@@ -695,7 +705,7 @@ bool GameApp::spitArcClear(const Enemy& enemy, const nu::Vec3& feet) {
 
 bool GameApp::pickVantage(Enemy& enemy) {
     const EnemyArchetype& arch = archetype(enemy);
-    const nu::Vec3 player = character().position();
+    const nu::Vec3 player = quarry(enemy);
     const float playerFeet = player.y - kPlayerFootOffset;
     const float rings[] = {arch.desiredRange * 0.75f, arch.desiredRange,
                            std::min(arch.desiredRange * 1.3f, arch.attackRange * 0.9f)};
@@ -780,7 +790,7 @@ bool GameApp::pickVantage(Enemy& enemy) {
 
 void GameApp::updateRangedAi(Enemy& enemy, float dt) {
     const EnemyArchetype& arch = archetype(enemy);
-    const nu::Vec3 playerPos = character().position();
+    const nu::Vec3 playerPos = quarry(enemy);
     const float dist = flatDistance(enemy.position, playerPos);
     const float moveMul = enemyMoveMultiplier(enemy);
     const nu::Vec3 toPlayer = flatDir(enemy.position, playerPos);

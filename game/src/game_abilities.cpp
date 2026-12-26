@@ -14,6 +14,7 @@
 #include "nu/core/log.hpp"
 #include "nu/core/paths.hpp"
 
+#include <SDL3/SDL.h>
 #include <imgui.h>
 #include <imgui_impl_vulkan.h>
 #include <imgui_internal.h> // ImGui::GetHoveredID (menu hover sound)
@@ -47,11 +48,11 @@ bool GameApp::ultCasting() const {
 }
 
 float GameApp::currentFireInterval() const {
-    return ultActive() ? tuning_.abilities.ultimate.fireInterval : tuning_.player.fireball.interval;
+    return (ultActive() ? tuning_.abilities.ultimate.fireInterval : tuning_.player.fireball.interval) / huntPace();
 }
 
 float GameApp::currentReloadDuration() const {
-    return ultActive() ? tuning_.abilities.ultimate.reloadDuration : tuning_.player.reloadDuration;
+    return (ultActive() ? tuning_.abilities.ultimate.reloadDuration : tuning_.player.reloadDuration) / huntPace();
 }
 
 float GameApp::currentFireDamage() const {
@@ -71,8 +72,10 @@ void GameApp::updatePlayerMoveSpeed() {
         character().setMoveSpeedMultiplier(dashSpeedNow() / kPlayerRunSpeed); // ink does not slow a dash
         return;
     }
-    float mul = 1.0f;
-    mul *= footing_.speed(tuning_.player) * playerAnim_.wadeSurge();
+    float mul = huntPace();
+    if (vestigeRank(Vestige::SinnersThirst) == 0 || footing_.inInk() <= 0.0f) { // the ink does not hold who drinks it
+        mul *= footing_.speed(tuning_.player) * playerAnim_.wadeSurge();
+    }
     if (player_.dashSpeedTimer > 0.0f) {
         mul *= tuning_.abilities.dash.speedBuffMul;
     }
@@ -760,6 +763,38 @@ void GameApp::runDevAbilityPlan(float dt) {
             } else if (it->ability == "walkside") {
                 devWalkDir_ = nu::Vec3{-devWalkDir_.z, 0.0f, devWalkDir_.x};
             }
+        } else if (it->ability == "vestige1" || it->ability == "vestige2") {
+            useVestige(it->ability == "vestige1" ? 0 : 1);
+        } else if (it->ability == "take" || it->ability == "burn") { // F, tapped or held
+            if (VestigeDrop* closest = vestigeNear(); closest != nullptr && it->ability == "burn") {
+                closest->taken = true;
+                burnVestige(closest->stone, closest->ground);
+            } else {
+                takeNearVestige();
+            }
+        } else if (it->ability == "vestiges" || it->ability == "weigh") { // their screen, or the great scales'
+            openVestigeScreen(it->ability == "weigh" ? VestigeScreen::Weigh : VestigeScreen::Look);
+        } else if (it->ability.starts_with("stone")) { // stonetoll_link:2 falls in front of him
+            const size_t colon = std::min(it->ability.find(':'), it->ability.size());
+            const nu::Vec3 at = character().position() + playerFlatForward() * 1.4f;
+            dropVestige({it->ability.substr(5, colon - 5), colon < it->ability.size() ? std::atoi(it->ability.c_str() + colon + 1) : 1, 0.0f}, at, groundUnder(at));
+        } else if (it->ability.starts_with("click")) { // click0.5:0.3: on a menu, at that share of the window
+            char* next = nullptr;
+            const float x = std::strtof(it->ability.c_str() + 5, &next);
+            const ImVec2 size = ImGui::GetMainViewport()->Size;
+            ImGuiIO& io = ImGui::GetIO();
+            io.AddMousePosEvent(x * size.x, std::strtof(next + 1, nullptr) * size.y);
+            io.AddMouseButtonEvent(0, true);
+            io.AddMouseButtonEvent(0, false);
+        } else if (it->ability.starts_with("down") || it->ability.starts_with("up")) { // downF, upF: a key as the player presses it
+            const bool down = it->ability[0] == 'd';
+            SDL_Event event{};
+            event.type = down ? SDL_EVENT_KEY_DOWN : SDL_EVENT_KEY_UP;
+            event.key.scancode = SDL_GetScancodeFromName(it->ability.c_str() + (down ? 4 : 2));
+            event.key.down = down;
+            SDL_PushEvent(&event);
+        } else if (it->ability.starts_with("nox")) { // nox6
+            run_.nox += std::atoi(it->ability.c_str() + 3);
         } else if (it->ability == "exitwalk") {
             // Face down the causeway even if the last shot was looking at the den.
             camera().yaw = -90.0f;

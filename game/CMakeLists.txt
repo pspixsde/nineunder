@@ -20,6 +20,7 @@ add_library(NineUnderLogic STATIC
     src/skill_tree.cpp
     src/terrain.cpp
     src/tuning.cpp
+    src/vestiges.cpp
 )
 target_include_directories(NineUnderLogic PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 target_link_libraries(NineUnderLogic PUBLIC nu::engine nlohmann_json::nlohmann_json)
@@ -47,6 +48,9 @@ add_executable(NineUnder
     src/game_menus.cpp
     src/game_render.cpp
     src/game_skills.cpp
+    src/game_vestiges.cpp
+    src/game_vestige_fx.cpp
+    src/game_vestige_screen.cpp
     src/arena_dressing.cpp
     src/arena_fx.cpp
     src/arena_greybox.cpp
@@ -77,6 +81,7 @@ add_executable(NineUnder
     src/ui/theme.cpp
     src/ui/hud.cpp
     src/ui/menus.cpp
+    src/ui/vestige_art.cpp
 )
 
 target_include_directories(NineUnder PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)

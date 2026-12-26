@@ -296,6 +296,10 @@ void EnemyAnimator::update(float dt, std::span<const Enemy> enemies, const Tunin
         }
         auto& state = poses_[i];
         state.mirrored = e.warden.mirrored;
+        if (e.alive && e.halted > 0.0f && !state.palette.empty()) {
+            state.lastPosition = e.position;
+            continue; // the Stopped Count: just as it stood
+        }
         const auto& feel = tuning.feel;
         const bool finishing = e.finisherTime >= 0.0f;
         const float fall = finishing ? finisherMove(e.type).seconds - finisherMove(e.type).blow : c.fall;

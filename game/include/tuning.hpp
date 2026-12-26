@@ -7,7 +7,9 @@
 // (scripts/sync_balance.ps1).
 
 #include "enemy.hpp"
+#include "run_state.hpp"
 
+#include <array>
 #include <filesystem>
 #include <string>
 #include <string_view>
@@ -135,6 +137,110 @@ struct SkillTuning {
     ReturningFireTuning returningFire{};
 };
 
+/// A number for each rank of a vestige: tuning.json `<key>.faded`, `.restless`, `.unbroken`.
+struct Ranked {
+    std::array<float, kVestigeRanks> at{};
+
+    /// 0 for rank 0: he does not carry it.
+    [[nodiscard]] float operator()(int rank) const { return rank < 1 ? 0.0f : at[static_cast<size_t>(rank < kVestigeRanks ? rank - 1 : kVestigeRanks - 1)]; }
+};
+
+// Vestiges (vestiges.hpp). Damage is in fireballs (D), as for the major skills.
+struct StoppedCountTuning { ///< Everyone but him stands still.
+    float cooldown = 32.0f;
+    Ranked seconds{{2.4f, 3.0f, 3.8f}};
+    Ranked interest{{0.1f, 0.2f, 0.4f}}; ///< On top of the damage they took meanwhile.
+    float wardenShare = 0.5f;            ///< So much of the time holds a Warden.
+};
+struct UndertowTuning { ///< A whirl of ink that drags them together.
+    float cooldown = 18.0f;
+    float range = 14.0f;    ///< Metres he can throw it.
+    float seconds = 1.5f;   ///< Until it shuts.
+    float pull = 7.5f;      ///< m/s on an Imp; heavier ones less (enemies.<id>.knockback).
+    float burst = 3.2f;     ///< Metres round its middle that it hurts as it shuts.
+    Ranked radius{{6.0f, 7.0f, 8.5f}};
+    Ranked damageMul{{1.2f, 1.8f, 2.6f}};
+};
+struct EmptyHuskTuning { ///< He leaves a husk behind.
+    float cooldown = 24.0f;
+    float notice = 24.0f;   ///< Metres from which they fall for it.
+    float blastRadius = 4.0f;
+    Ranked seconds{{4.0f, 5.0f, 6.0f}};
+    Ranked damageMul{{1.2f, 1.8f, 2.6f}}; ///< When it goes to pieces.
+};
+struct SunkPanTuning { ///< What he has just lost, weighed back.
+    float cooldown = 20.0f;
+    float window = 5.0f;    ///< Seconds back that count.
+    float radius = 7.0f;
+    Ranked healShare{{0.35f, 0.45f, 0.6f}};
+    Ranked damageShare{{0.6f, 0.9f, 1.3f}};
+};
+struct TollLinkTuning {
+    float reach = 7.0f;
+    Ranked share{{0.25f, 0.35f, 0.5f}}; ///< Of a shot, to the nearest other enemy.
+};
+struct EndlessHuntTuning {
+    int stacks = 5;
+    float seconds = 5.0f;   ///< Since the last kill, until all of it is gone.
+    Ranked speed{{0.04f, 0.055f, 0.075f}}; ///< Per stack: his legs, his fire and his reload.
+};
+struct HeldBreathTuning {
+    float radius = 3.2f;
+    Ranked damageMul{{0.8f, 1.2f, 1.8f}};
+};
+struct FifthStrokeTuning {
+    int strokes = 5;
+    Ranked damageMul{{1.8f, 2.4f, 3.2f}};
+};
+struct RiversCrustTuning {
+    Ranked seconds{{10.0f, 8.0f, 6.0f}}; ///< Unhurt, until it has grown.
+    Ranked share{{0.5f, 0.65f, 0.8f}};   ///< Of a blow that it takes.
+};
+struct UnfinishedSentenceTuning {
+    float spared = 1.2f;    ///< Seconds after it that nothing hurts him.
+    float radius = 5.0f;    ///< Whoever stands this near is thrown back.
+    Ranked hp{{0.2f, 0.3f, 0.45f}}; ///< Of his max HP, that he is left with.
+};
+struct SinnersThirstTuning {
+    float seconds = 5.0f;   ///< After he has left the ink.
+    Ranked damage{{0.15f, 0.25f, 0.4f}};
+};
+struct CollectorsGripTuning {
+    Ranked refund{{0.4f, 0.7f, 1.1f}}; ///< Seconds off every cooldown, for each thing he breaks.
+};
+
+struct VestigeTuning {
+    int passiveSlots = 4;    ///< 1 .. kMaxPassiveVestiges.
+    int fuseRestless = 2;    ///< Nox, to raise one to that rank.
+    int fuseUnbroken = 4;
+    int burnFaded = 1;       ///< Nox he gets for one he burns.
+    int burnRestless = 2;
+    int burnUnbroken = 4;
+    float burnSeconds = 0.7f; ///< He holds the key so long.
+    float reach = 2.3f;      ///< Metres from which he can take one.
+    int weighings = 3;       ///< At the great scales, once every chain is broken; one less for each that holds.
+    float chanceRestless = 0.18f;
+    float chanceUnbroken = 0.03f;
+    float twinWeight = 3.0f; ///< How much likelier one he already carries comes up.
+    float bruteChance = 1.0f; ///< That one falls out when he dies.
+    float bruteLuck = 0.12f;
+    float coffinChance = 0.16f;
+    float houndChance = 0.05f;
+    float impChance = 0.02f;
+    StoppedCountTuning stoppedCount{};
+    UndertowTuning undertow{};
+    EmptyHuskTuning emptyHusk{};
+    SunkPanTuning sunkPan{};
+    TollLinkTuning tollLink{};
+    EndlessHuntTuning endlessHunt{};
+    HeldBreathTuning heldBreath{};
+    FifthStrokeTuning fifthStroke{};
+    RiversCrustTuning riversCrust{};
+    UnfinishedSentenceTuning unfinishedSentence{};
+    SinnersThirstTuning sinnersThirst{};
+    CollectorsGripTuning collectorsGrip{};
+};
+
 /// Killing a badly hurt Imp or Hellhound by hand (finisher.hpp): the only way to get HP back in a fight.
 struct FinisherTuning {
     float healthFraction = 0.3f; ///< At or below this share of its HP it can be finished (an Imp: 3 fireballs in).
@@ -213,6 +319,7 @@ struct Tuning {
     PlayerTuning player{};
     AbilityTuning abilities{};
     SkillTuning skills{};
+    VestigeTuning vestiges{};
     FinisherTuning finisher{};
     EnemyArchetypes enemies = defaultEnemyArchetypes();
     BodyTuning bodies{};

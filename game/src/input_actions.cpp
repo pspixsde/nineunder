@@ -26,6 +26,10 @@ constexpr std::array<ActionInfo, kActionCount> kActions{{
     {"Ultimate", "bind_ultimate", InputBinding::key(Key::Space)},
     {"Finisher", "bind_finisher", InputBinding::mouse(MouseButton::Right)},
     {"Skill tree", "bind_skill_tree", InputBinding::key(Key::Tab)},
+    {"Take / use", "bind_interact", InputBinding::key(Key::F)},
+    {"Vestige 1", "bind_vestige_1", InputBinding::key(Key::Num1)},
+    {"Vestige 2", "bind_vestige_2", InputBinding::key(Key::Num2)},
+    {"Vestiges", "bind_vestiges", InputBinding::key(Key::V)},
 }};
 
 } // namespace

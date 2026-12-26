@@ -329,7 +329,7 @@ void GameApp::drawSnares(nu::RenderScene& scene) {
     };
     for (size_t i = 0; i < enemies_.size(); ++i) {
         const Enemy& e = enemies_[i];
-        const float time = e.warden.snareTime - renderBack_;
+        const float time = e.warden.snareTime - (e.halted > 0.0f ? 0.0f : renderBack_);
         if (e.type != EnemyType::Warden || !e.alive || time < kSnareDraw - 0.16f || e.warden.snareTime >= kSnareLoose) {
             continue;
         }
@@ -338,10 +338,11 @@ void GameApp::drawSnares(nu::RenderScene& scene) {
         }
     }
     for (const Snare& s : snares_) {
-        const float age = std::max(0.0f, s.age - renderBack_);
+        const float back = vestigePlay_.halt > 0.0f ? 0.0f : renderBack_;
+        const float age = std::max(0.0f, s.age - back);
         const float late = 1.0f - glm::smoothstep(0.0f, 0.14f, age);
         if (!s.gone) {
-            drawShape(flightShape(s.position - s.velocity * renderBack_ + s.offset * late, s.velocity, age, s.yaw, s.spin));
+            drawShape(flightShape(s.position - s.velocity * back + s.offset * late, s.velocity, age, s.yaw, s.spin));
         }
     }
     if (player_.bonds.tight()) {

@@ -10,6 +10,7 @@
 #include "den_chains.hpp"
 #include "arena_greybox.hpp"
 #include "vale.hpp"
+#include "vestige_play.hpp"
 #include "arena_terrain.hpp"
 #include "enemy.hpp"
 #include "encounter.hpp"
@@ -755,6 +756,54 @@ private:
     /// It never stops running out of an Imp's mouth, and pours while it heaves.
     void droolSludge(float dt);
     void spawnDamageNumber(const nu::Vec3& worldPos, float amount);
+    // Vestiges: the rules in vestiges.hpp, what they do in game_vestiges.cpp
+    [[nodiscard]] std::filesystem::path vestigePath() const;
+    void loadVestigeFile(bool reload);
+    /// None on the ground but those of the level, nothing under way (a new run).
+    void resetVestiges();
+    /// `--items id:rank,...`, `--itemseed n`.
+    void devVestiges();
+    void updateVestiges(float dt);
+    void updateVestigeDrops(float dt);
+    /// F, 1 and 2.
+    void useVestigeKeys(float dt);
+    void useVestige(int slot);
+    void takeNearVestige();
+    void burnVestige(const HeldVestige& stone, const nu::Vec3& at);
+    void dropVestige(HeldVestige stone, const nu::Vec3& from, const nu::Vec3& toward);
+    /// By chance: out of whatever he killed or broke.
+    void vestigeFrom(float chance, float luck, const nu::Vec3& at);
+    void vestigeOnKill(const Enemy& enemy);
+    void vestigeOnBreak(MapObjectKind kind, const nu::Vec3& at, bool his);
+    /// A shot of his hits `target`: what it does after the Fifth Stroke.
+    [[nodiscard]] float strokeDamage(float damage, bool& fifth);
+    void linkShot(const Enemy& target, float damage, const nu::Vec3& at);
+    /// What a blow leaves of itself, after the River's Crust.
+    [[nodiscard]] float crustDamage(float amount);
+    /// It would kill him: true if the Unfinished Sentence keeps him.
+    [[nodiscard]] bool sentenceSpares();
+    [[nodiscard]] int vestigeRank(Vestige v) const { return rankOf(run_.vestiges, v); }
+    [[nodiscard]] float huntPace() const; ///< 1 or more: the Endless Hunt.
+    [[nodiscard]] float thirstPower() const; ///< 1 or more: the Sinner's Thirst.
+    [[nodiscard]] float sunkLoss() const; ///< HP he has lost within the Sunk Pan's window.
+    /// Whom this enemy goes for (a capsule's middle): him, or the husk he left behind.
+    [[nodiscard]] nu::Vec3 quarry(const Enemy& enemy);
+    [[nodiscard]] bool fooled(const Enemy& enemy);
+    void strikeDecoy(const nu::Vec3& from);
+    void endDecoy();
+    void vestigeBlast(const nu::Vec3& center, float radius, float damage, int spared);
+    void flashVestige(Vestige v);
+    void noteVestige(std::string text);
+    [[nodiscard]] int weighingsLeft() const;
+    [[nodiscard]] const MapObject* greatScales() const;
+    [[nodiscard]] VestigeDrop* vestigeNear();
+    [[nodiscard]] bool vestigeScreenOpen() const { return vestigePlay_.screen != VestigeScreen::Closed; }
+    void openVestigeScreen(VestigeScreen screen);
+    void closeVestigeScreen();
+    void drawVestiges(nu::RenderScene& scene, const SpriteView& sprites);
+    void drawVestigeHud();
+    void drawVestigePrompt(ImDrawList* dl, float s);
+    void drawVestigeScreen();
     // Finisher (game_finisher.cpp)
     /// enemies_ index of the Imp the button would finish now, -1: none.
     [[nodiscard]] int finisherTarget();
@@ -917,6 +966,9 @@ private:
     SkillTree skillTree_{};
     SkillFlags skillFlags_{};
     SkillCallSeen skillSeen_{}; ///< As he left the tree.
+    VestigeBook vestigeBook_{};
+    VestigePlay vestigePlay_{};
+    std::mt19937 vestigeRng_{std::random_device{}()}; ///< Its own, so that a seed (`--itemseed`) gives the same finds however he fights.
     // Skill tree view (PLAYTEST #17): pan in pixels from the centre, zoom 0.6..1.8.
     nu::Vec2 skillPan_{0.0f, 0.0f};
     float skillZoom_ = 1.0f;

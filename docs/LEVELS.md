@@ -107,6 +107,11 @@ edge, ways into the den, and places enemies can't walk between. Then it walks hi
 | `enemies can't get out around`, `props push enemies off their way` | A pit or a jam for enemies |
 | `he can stand where no enemy follows` | A nook too narrow for enemies' paths. They come as near as they can. Up to about ten cells (0.5 m each) is fine |
 
+### Vestige bowls and the great scales
+
+Five stone bowls always hold a vestige. They are not map objects: their places are `sites` in `assets/data/vestiges.json`, set down on the nearest walkable ground, so
+moving props or terrain there needs a look at them. The `Scales` object in the Weighing Court is where vestiges are traded.
+
 ### The Wardens' den
 
 The bosses' hiding place, a guard post cut into a bluff on the east edge (`buildDen` in `arena_greybox.cpp`, kit group `den`,

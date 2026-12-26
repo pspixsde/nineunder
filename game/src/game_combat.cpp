@@ -69,6 +69,12 @@ void GameApp::damageEnemy(Enemy& imp, float amount, const nu::Vec3& hitPos, bool
     if (!imp.alive || imp.riseTimer > 0.0f || imp.held()) {
         return;
     }
+    if (imp.halted > 0.0f) { // outside of time: it lands when the count goes on
+        imp.owed += amount;
+        imp.hitFlashTimer = tuning_.feel.hitFlash;
+        return;
+    }
+    amount *= thirstPower();
     imp.hp = std::max(0.0f, imp.hp - amount);
     imp.hitFlashTimer = tuning_.feel.hitFlash;
     if (aiDebug_) {
@@ -139,6 +145,8 @@ void GameApp::damagePlayer(float amount, const nu::Vec3& hitPos) {
     if (!isSimulating() || ultCasting() || player_.knock.active() || player_.spared > 0.0f) {
         return;
     }
+    amount = crustDamage(amount);
+    vestigePlay_.losses.push_back({std::min(amount, run_.hp), 0.0f});
     run_.hp = std::max(0.0f, run_.hp - amount);
     player_.damageFlash = std::max(player_.damageFlash, 0.45f);
     spawnDamageNumber(hitPos + nu::Vec3{0.0f, 0.5f, 0.0f}, amount);
@@ -150,7 +158,7 @@ void GameApp::damagePlayer(float amount, const nu::Vec3& hitPos) {
         playerAnim_.trigger(PlayerAction::Hit);
     }
 
-    if (run_.hp <= 0.0f) {
+    if (run_.hp <= 0.0f && !sentenceSpares()) {
         killPlayer();
     }
 }
@@ -251,6 +259,9 @@ void GameApp::updateProjectiles(float dt) {
     for (Projectile& proj : projectiles_) {
         if (proj.lifetime <= 0.0f) {
             continue;
+        }
+        if (proj.owner == ProjectileOwner::Enemy && vestigePlay_.halt > 0.0f) {
+            continue; // it hangs in the air
         }
 
         if (proj.swallowed >= 0.0f) {
@@ -361,8 +372,11 @@ void GameApp::updateProjectiles(float dt) {
                 const nu::Vec3 hitAt = from + dir * targetT;
                 abilityFx_.extendWake(proj.wake, hitAt);
                 abilityFx_.burst(hitAt, -dir, shotPower(proj), true, terrain_.surfaceHeight(hitAt));
-                takeShot(*target, proj.damage, hitAt, dir, proj.appliesBurn);
-                triggerHitFeel(proj.heavyFeel);
+                bool fifth = false;
+                const float damage = strokeDamage(proj.damage, fifth);
+                linkShot(*target, damage, hitAt);
+                takeShot(*target, damage, hitAt, dir, proj.appliesBurn);
+                triggerHitFeel(proj.heavyFeel || fifth);
                 // Hit confirm: non-positional so it never fades out with camera distance.
                 sounds_.play(Sfx::FireballHit);
                 if (proj.heavy) {
@@ -372,6 +386,16 @@ void GameApp::updateProjectiles(float dt) {
                 continue;
             }
         } else {
+            if (vestigePlay_.decoy && !proj.flame) { // the husk he left behind
+                const auto t = rayHitsCapsule(from, dir, vestigePlay_.decoy->feet - nu::Vec3{0.0f, proj.radius, 0.0f}, kDecoyRadius + proj.radius, kDecoyHalfHeight + proj.radius);
+                if (t && *t <= std::min(worldT, len)) {
+                    const nu::Vec3 at = from + dir * *t;
+                    sludge_.splash(at, -dir, false);
+                    strikeDecoy(at);
+                    proj.lifetime = 0.0f;
+                    continue;
+                }
+            }
             const nu::Vec3 feet = character().position() - nu::Vec3{0.0f, kPlayerFootOffset + proj.radius, 0.0f};
             const auto t = rayHitsCapsule(from, dir, feet, kPlayerCapsuleRadius * 0.9f + proj.radius,
                                           kPlayerFootOffset + proj.radius);

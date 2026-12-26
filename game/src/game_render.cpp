@@ -759,7 +759,8 @@ void GameApp::onRender(float alpha) {
 
         for (const Projectile& proj : projectiles_) {
             const bool ours = proj.owner == ProjectileOwner::Player;
-            const nu::Vec3 at = proj.position + proj.muzzle - proj.velocity * renderBack_;
+            const bool hangs = !ours && vestigePlay_.halt > 0.0f;
+            const nu::Vec3 at = proj.position + proj.muzzle - proj.velocity * (hangs ? 0.0f : renderBack_);
             const nu::Vec3 dir = proj.velocity / std::max(glm::length(proj.velocity), 1.0e-3f);
             if (proj.onBarrier && abilityFx_.insideBarrier(at)) {
                 continue;
@@ -802,6 +803,9 @@ void GameApp::onRender(float alpha) {
         abilityFx_.appendBurns(scene.burns);
         abilityFx_.appendLights(scene.pointLights);
         drawFinisherFx(scene);
+        if (!menu) {
+            drawVestiges(scene, sprites);
+        }
     }
 
     motes_.appendDraws(sprites, scene.draws);

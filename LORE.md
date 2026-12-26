@@ -278,10 +278,53 @@ He does not command them, and they share no hive mind. He **builds them and sets
 
 ## Items and artifacts
 
-Gear and consumables in play tie into **rarity**, **curses**, and **“pure”** vs **dark** rumor. Below are the items currently in the game — add a short lore line under each name when you are ready.
+Gear and consumables in play tie into **rarity**, **curses**, and **“pure”** vs **dark** rumor. Below are the items currently in the game.
+
+### Vestiges
+
+*(Proposals, edit freely. The lines the game shows are in `assets/data/vestiges.json`.)*
+
+**What they are** — When a being dies before its time, its energy does not go away (see *Death and Nox*). Scoriath collects some of it. Where **nobody**
+comes to collect, it stays, settles and hardens over the years into a dark stone: a **vestige**. It is no longer anyone, but one thing is left
+in it, a habit or a wish the being never finished, and that scratches itself into the stone as a sign. It is the same energy as Nox, which is why
+Nox can feed a vestige, and why a vestige burns down to a little Nox.
+
+**How he carries them** — Scoriath is molten rock under a crust. He does not wear a vestige, he **presses it into his crust and lets it melt in**. Two vestiges
+of the same sort want the same thing, and in enough heat they become one. If he takes one out again, it hardens as it cools.
+
+**How much is left of it** —
+
+- **Faded** (ash grey). Hardly more than a habit.
+- **Restless** (cold blue). It still wants something.
+- **Unbroken** (crimson). It never accepted that it ended.
+
+**Where they lie** — Nobody buys or sells anything in the Pit. Vestiges are found.
+
+- **Stone bowls.** The Wardens were meant to gather what the uncollected dead left behind, and set out bowls of ink to keep it in, because
+  ink lets nothing go. They stopped emptying them long ago.
+- **The Scavenger Brutes** pick them up like everything else and do not know what they have.
+- **Coffins** sometimes hold one, and a Hellhound may have swallowed one with whatever it ate.
+- **The great scales** still weigh. Whoever lays a vestige in the high pan finds another of the same worth in the low one. The toll chains hang on the same
+  works; each one that breaks frees the pans once more.
+
+**The ones he can find in the Grey Threshold** —
+
+| Vestige | What was left |
+|---------|---------------|
+| The Stopped Count | A Warden's scribe, or whoever held the chisel. He stopped at four strokes, and as long as he did not set the fifth, nobody had to move on. |
+| The Undertow | One of those who went down in Inkin and did not come up. It still pulls at others. |
+| The Empty Husk | Somebody from the Long Wait who sat so long that only the sitting was left. |
+| The Sunk Pan | One who was weighed and found it unjust. It gives back exactly what it was given. |
+| The Toll Link | From those who crossed the bridge chained to each other. |
+| The Endless Hunt | A Hellhound that ran after something until it forgot what. |
+| The Held Breath | Somebody who held it under the ink, and never got to let it go. |
+| The Fifth Stroke | The stroke missing from every tally slab. |
+| The River's Crust | Something else once drifted in Inkin long enough to grow a crust. Who or what is open. |
+| The Unfinished Sentence | Years of a punishment nobody served. They count for whoever carries them. |
+| The Sinner's Thirst | One who feared the river so much that he drank from it. |
+| The Collector's Grip | A Brute that wanted to keep something, and broke everything it held. |
 
 ---
-
 
 
 ## Locations

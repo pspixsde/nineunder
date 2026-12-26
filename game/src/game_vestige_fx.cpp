@@ -87,8 +87,7 @@ void GameApp::drawVestiges(nu::RenderScene& scene, const SpriteView& sprites) {
             ink.mesh = &cylinderMesh_;
             ink.transform = glm::translate(nu::Mat4{1.0f}, d.ground + nu::Vec3{0.0f, 0.08f, 0.0f}) * glm::scale(nu::Mat4{1.0f}, nu::Vec3{2.0f * kBowl + 0.1f, 0.1f, 2.0f * kBowl + 0.1f});
             ink.material.baseColor = {0.006f, 0.007f, 0.009f, 1.0f};
-            ink.material.roughness = 0.06f;
-            ink.material.metallic = 0.6f;
+            ink.material.roughness = 0.12f;
             ink.material.mapFlags = nu::kMapWater;
             ink.castShadow = false;
             scene.draws.push_back(ink);
@@ -105,17 +104,19 @@ void GameApp::drawVestiges(nu::RenderScene& scene, const SpriteView& sprites) {
 
         nu::DrawItem rock;
         rock.mesh = &basaltMesh_;
-        rock.transform = procgen::trs(at, scene.time * 0.5f + d.seed, {0.40f, 0.52f, 0.30f}) * glm::rotate(nu::Mat4{1.0f}, 0.35f, nu::Vec3{1.0f, 0.0f, 0.4f});
+        rock.transform = procgen::trs(at, scene.time * 0.5f + d.seed, {0.52f, 0.66f, 0.38f}) * glm::rotate(nu::Mat4{1.0f}, 0.35f, nu::Vec3{1.0f, 0.0f, 0.4f});
         rock.material.baseColor = {0.035f, 0.033f, 0.036f, 1.0f};
         rock.material.roughness = 0.45f;
         rock.material.emissive = {color * (0.05f * beat), 1.0f};
         scene.draws.push_back(rock);
 
         const float strength = d.stone.rank >= 3 ? 1.35f : d.stone.rank == 2 ? 1.1f : 0.8f;
-        const nu::Vec3 front = at + glm::normalize(eye - at) * 0.36f;
-        appendRune(sprites, vestigeBook_[*kind], front, right, 0.23f, color * (2.6f * strength * beat), scene.draws);
-        appendGlow(sprites, at, 1.7f, color * (0.16f * strength * beat), scene.draws);
-        appendPool(sprites, d.ground + nu::Vec3{0.0f, 0.2f, 0.0f}, 2.4f, color * (0.22f * strength * beat), scene.draws);
+        const nu::Vec3 front = at + glm::normalize(eye - at) * 0.42f;
+        appendRune(sprites, vestigeBook_[*kind], front, right, 0.23f, color * (1.9f * strength * beat), scene.draws);
+        appendGlow(sprites, at, 1.5f, color * (0.07f * strength * beat), scene.draws);
+        if (!d.bowl) { // the ink in a bowl stays black
+            appendPool(sprites, d.ground + nu::Vec3{0.0f, 0.2f, 0.0f}, 2.4f, color * (0.22f * strength * beat), scene.draws);
+        }
         for (int i = 0; i < 3 + 2 * d.stone.rank; ++i) { // what is left of somebody, still going round
             const float a = scene.time * (0.7f + 0.13f * static_cast<float>(i)) + 2.4f * static_cast<float>(i) + d.seed;
             const float r = 0.42f + 0.10f * std::sin(a * 1.7f);
@@ -125,7 +126,7 @@ void GameApp::drawVestiges(nu::RenderScene& scene, const SpriteView& sprites) {
         if (d.stone.rank >= 3) { // seen from far off
             appendStreak(sprites, d.ground + nu::Vec3{0.0f, 3.2f, 0.0f}, {0.0f, 2.8f, 0.0f}, 0.30f, color * (0.30f * beat), scene.draws);
         }
-        lights.push_back({at, 5.0f, color, 2.2f * strength * beat});
+        lights.push_back({at, 5.0f, color, 0.9f * strength * beat});
     }
     std::sort(lights.begin(), lights.end(), [&](const nu::PointLight& a, const nu::PointLight& b) {
         return glm::length(a.position - eye) < glm::length(b.position - eye);
@@ -135,7 +136,7 @@ void GameApp::drawVestiges(nu::RenderScene& scene, const SpriteView& sprites) {
 
     if (v.halt > 0.0f) { // the colour goes out of the world while it stands still
         const float k = std::min({1.0f, v.halt / 0.25f, (v.haltTotal - v.halt) / 0.12f + 0.2f});
-        scene.post.saturation *= glm::mix(1.0f, 0.18f, k);
+        scene.post.saturation *= glm::mix(1.0f, 0.42f, k);
         scene.post.gain = scene.post.gain * glm::mix(nu::Vec3{1.0f}, nu::Vec3{0.86f, 0.96f, 1.14f}, k);
         scene.post.vignette += 0.25f * k;
     }
@@ -155,11 +156,11 @@ void GameApp::drawVestiges(nu::RenderScene& scene, const SpriteView& sprites) {
         ink.material.mapFlags = nu::kMapWater;
         ink.castShadow = false;
         scene.draws.push_back(ink);
-        for (int i = 0; i < 84; ++i) { // drawn in along a spiral, faster the closer it gets
+        for (int i = 0; i < 130; ++i) { // drawn in along a spiral, faster the closer it gets
             const float seed = 0.6180340f * static_cast<float>(i);
             const float phase = seed + age * 0.95f - std::floor(seed + age * 0.95f);
             const float r = radius * (1.0f - phase * phase) + 0.2f;
-            const float a = 2.3999632f * static_cast<float>(i) + 5.0f * phase * phase + 2.0f * age;
+            const float a = kTau * static_cast<float>(i % 5) / 5.0f + 4.2f * phase + 0.35f * std::sin(7.0f * seed) + 2.2f * age; // five arms
             const nu::Vec3 at = w.at + nu::Vec3{std::cos(a) * r, 0.16f + 0.35f * std::sin(phase * 3.14159265f), std::sin(a) * r};
             const nu::Vec3 along = glm::normalize(nu::Vec3{-std::sin(a), 0.0f, std::cos(a)} - nu::Vec3{std::cos(a), 0.0f, std::sin(a)} * 0.6f);
             const float shown = std::min(1.0f, 5.0f * phase) * open;
@@ -171,7 +172,7 @@ void GameApp::drawVestiges(nu::RenderScene& scene, const SpriteView& sprites) {
                 drop.material.roughness = 0.08f;
                 scene.draws.push_back(drop);
             } else {
-                appendStreak(sprites, at, along * (0.25f + 0.4f * phase), 0.07f, nu::Vec3{0.30f, 0.46f, 0.72f} * shown, scene.draws);
+                appendStreak(sprites, at, along * (0.25f + 0.4f * phase), 0.07f, nu::Vec3{0.42f, 0.64f, 1.0f} * shown, scene.draws);
             }
         }
         scene.pointLights.push_back({w.at + nu::Vec3{0.0f, 1.2f, 0.0f}, 9.0f, {0.4f, 0.6f, 1.0f}, 4.0f * open});
@@ -188,7 +189,7 @@ void GameApp::drawVestiges(nu::RenderScene& scene, const SpriteView& sprites) {
         husk.position = d.feet;
         husk.yaw = glm::degrees(d.yaw);
         PropPose pose;
-        pose.at = procgen::trs(d.feet, d.yaw, nu::Vec3{1.15f * grown}) * glm::rotate(nu::Mat4{1.0f}, shake, nu::Vec3{0.0f, 0.0f, 1.0f});
+        pose.at = procgen::trs(d.feet, d.yaw, nu::Vec3{1.6f * grown}) * glm::rotate(nu::Mat4{1.0f}, shake, nu::Vec3{0.0f, 0.0f, 1.0f});
         pose.moving = true;
         appendPropDraws(husk, pose, sceneryModels(), scene.time, false, scene.draws, scene.pointLights);
         const nu::Vec3 chest = d.feet + nu::Vec3{0.0f, 0.75f, 0.0f};

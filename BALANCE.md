@@ -609,7 +609,7 @@ the Nox he can still swap the better one in.
 | Stopped Count: lasts (s), Faded | `vestiges.stoppedCount.seconds.faded` | 2.4 | | 4 shots, 6, a whole clip |
 | Stopped Count: lasts (s), Restless | `vestiges.stoppedCount.seconds.restless` | 3 | |  |
 | Stopped Count: lasts (s), Unbroken | `vestiges.stoppedCount.seconds.unbroken` | 3.8 | |  |
-| Stopped Count: interest, Faded | `vestiges.stoppedCount.interest.faded` | 0 | | On top of all he did meanwhile |
+| Stopped Count: interest, Faded | `vestiges.stoppedCount.interest.faded` | 0.1 | | On top of all he did meanwhile |
 | Stopped Count: interest, Restless | `vestiges.stoppedCount.interest.restless` | 0.2 | |  |
 | Stopped Count: interest, Unbroken | `vestiges.stoppedCount.interest.unbroken` | 0.4 | |  |
 | Stopped Count: share on a Warden | `vestiges.stoppedCount.wardenShare` | 0.5 | | Of the time |

@@ -182,8 +182,8 @@ void GameApp::drawVestigeHud() {
             }
             if (shown > 0.0f) {
                 const ImVec2 p[2] = {a, {a.x + (b.x - a.x) * shown, a.y + (b.y - a.y) * shown}};
-                ui::roughPolyline(dl, p, 2, false, 540 + i, 1.2f * s, 9.0f * s, IM_COL32(10, 12, 16, 170), 7.0f * s);
-                ui::roughPolyline(dl, p, 2, false, 540 + i, 1.2f * s, 9.0f * s, IM_COL32(214, 230, 248, 255), 3.4f * s);
+                ui::roughPolyline(dl, p, 2, false, 540 + i, 0.5f * s, 16.0f * s, IM_COL32(10, 12, 16, 170), 7.0f * s);
+                ui::roughPolyline(dl, p, 2, false, 540 + i, 0.5f * s, 16.0f * s, IM_COL32(214, 230, 248, 255), 3.4f * s);
             }
         }
     }
@@ -345,7 +345,9 @@ void GameApp::drawVestigeScreen() {
     hud_.image(dl, ui::Art::Nox, {max.x - 118.0f * s, min.y + 44.0f * s}, {13.0f * s, 13.0f * s});
     ui::text(dl, ui::fonts().bold, 18.0f * s, {max.x - 98.0f * s, min.y + 34.0f * s}, ui::col::kBone, wallet);
 
-    // The slots: two on keys, the rest under them.
+    // On the left the slots, two on keys and the rest under them; on the right the one he looks at.
+    const float slotsX = cx - 235.0f * s;
+    const float cardX = cx + 25.0f * s;
     std::optional<VestigeSlot> hovered;
     std::optional<VestigeSlot> clicked;
     const auto slotAt = [&](VestigeSlot slot, ImVec2 c, float radius) {
@@ -372,7 +374,7 @@ void GameApp::drawVestigeScreen() {
         }
         const bool chosen = v.picked == slot;
         const float back = v.weighedAge < 0.8f && chosen ? 1.0f - v.weighedAge / 0.8f : 0.0f; // fresh out of the pan
-        ui::vestigeStone(dl, vestigeBook_[*kind].rune, c, radius * (over && open ? 1.06f : 1.0f), held.rank, open ? (over || chosen ? 1.15f + 0.1f * pulse(time, 4.0f) : 0.85f) + back : 0.25f, seed);
+        ui::vestigeStone(dl, vestigeBook_[*kind].rune, c, radius * (over && open ? 1.06f : 1.0f), held.rank, open ? (over || chosen ? 1.15f + 0.1f * pulse(time, 4.0f) : 0.85f) + back : v.screen == VestigeScreen::Weigh ? 0.6f : 0.25f, seed);
         if (chosen) {
             dl->AddCircle(c, radius * 1.22f, ui::withAlpha(ui::col::kGold, 0.9f), 48, 2.0f * s);
         }
@@ -382,19 +384,19 @@ void GameApp::drawVestigeScreen() {
         ui::rankPips(dl, {c.x, c.y + radius + 11.0f * s}, 4.0f * s, held.rank);
         ui::textCentered(dl, ui::fonts().heading, 13.0f * s, c.x, c.y + radius + 21.0f * s, open ? ui::col::kBone : ui::col::kAsh, vestigeBook_[*kind].name.c_str());
     };
-    const float topRow = min.y + 208.0f * s;
+    const float topRow = min.y + 214.0f * s;
     for (int i = 0; i < kActiveVestiges; ++i) {
-        const ImVec2 c{cx + (static_cast<float>(i) - 0.5f) * 230.0f * s, topRow};
+        const ImVec2 c{slotsX + (static_cast<float>(i) - 0.5f) * 220.0f * s, topRow};
         slotAt({true, i}, c, 44.0f * s);
         ui::keyCap(dl, {c.x - 62.0f * s, c.y}, actionKeyLabels_[static_cast<size_t>(i == 0 ? Action::Vestige1 : Action::Vestige2)].c_str(), 15.0f * s, s,
                    ui::col::kBronze, ui::col::kBone);
     }
     const int passives = passiveSlots(tuning_);
     for (int i = 0; i < passives; ++i) {
-        slotAt({false, i}, {cx + (static_cast<float>(i) - 0.5f * static_cast<float>(passives - 1)) * 210.0f * s, topRow + 142.0f * s}, 34.0f * s);
+        slotAt({false, i}, {slotsX + (static_cast<float>(i % 2) - 0.5f) * 220.0f * s, topRow + (138.0f + 126.0f * static_cast<float>(i / 2)) * s}, 34.0f * s);
     }
 
-    // The one he looks at; beside it the one at his feet.
+    // The one he looks at; over it the one at his feet.
     if (clicked && v.screen != VestigeScreen::Choose) {
         v.picked = clicked;
     }
@@ -402,32 +404,33 @@ void GameApp::drawVestigeScreen() {
         v.picked.reset();
     }
     const std::optional<VestigeSlot> shown = hovered ? hovered : v.picked;
-    const float cardY = topRow + 232.0f * s;
+    const float cardY = min.y + 150.0f * s;
     const float cardW = 390.0f * s;
     const bool two = foundKind.has_value();
-    if (two) {
-        ui::textCentered(dl, ui::fonts().heading, 12.0f * s, cx - 0.5f * cardW - 14.0f * s, cardY - 18.0f * s, ui::col::kGold, "AT HIS FEET");
-        stoneCard(dl, {cx - cardW - 14.0f * s, cardY}, cardW, s, vestigeBook_, tuning_, *foundKind, found->stone.rank, 6.0f * s);
-    }
     float under = cardY;
+    if (two) {
+        ui::text(dl, ui::fonts().heading, 12.0f * s, {cardX, under - 18.0f * s}, ui::col::kGold, "AT HIS FEET");
+        under += stoneCard(dl, {cardX, under}, cardW, s, vestigeBook_, tuning_, *foundKind, found->stone.rank, 6.0f * s) + 26.0f * s;
+    }
     if (shown) {
         const HeldVestige& held = heldIn(run_.vestiges, *shown);
         const Vestige kind = *vestigeFromId(held.id);
-        const ImVec2 at{two ? cx + 14.0f * s : cx - 0.5f * cardW, cardY};
         if (two) {
-            ui::textCentered(dl, ui::fonts().heading, 12.0f * s, cx + 0.5f * cardW + 14.0f * s, cardY - 18.0f * s, ui::col::kGold, "ON HIM");
+            ui::text(dl, ui::fonts().heading, 12.0f * s, {cardX, under - 18.0f * s}, ui::col::kGold, "ON HIM");
         }
-        under += stoneCard(dl, at, cardW, s, vestigeBook_, tuning_, kind, held.rank, 6.0f * s);
+        under += stoneCard(dl, {cardX, under}, cardW, s, vestigeBook_, tuning_, kind, held.rank, 6.0f * s);
     } else if (!two) {
         const bool any = std::any_of(run_.vestiges.active.begin(), run_.vestiges.active.end(), [](const HeldVestige& h) { return !h.empty(); }) ||
                          std::any_of(run_.vestiges.passive.begin(), run_.vestiges.passive.end(), [](const HeldVestige& h) { return !h.empty(); });
-        ui::textCentered(dl, ui::fonts().serif, 18.0f * s, cx, cardY + 14.0f * s, ui::col::kBoneDim,
-                         any ? "Point at a stone to read it, click it to choose it." : "He carries none yet. They lie in stone bowls, and in what the Brutes have collected.");
+        dl->AddText(ui::fonts().serif, 18.0f * s, {cardX, cardY + 24.0f * s}, ui::col::kBoneDim,
+                    any ? "Point at a stone to read it, click it to choose it." : "He carries none yet. They lie in stone bowls, and in what the Brutes have collected.",
+                    nullptr, cardW);
     }
 
     // What he can do with it.
-    const auto button = [&](const char* label, float x, float width) {
-        ImGui::SetCursorScreenPos({x - 0.5f * width, under + 16.0f * s});
+    const auto button = [&](const char* label, int row) {
+        const float width = 300.0f * s;
+        ImGui::SetCursorScreenPos({cardX + 0.5f * (cardW - width), under + (16.0f + 40.0f * static_cast<float>(row)) * s});
         return ui::menuButton(label, 19.0f * s, width, s, false);
     };
     if (v.screen == VestigeScreen::Choose && clicked) {
@@ -448,18 +451,16 @@ void GameApp::drawVestigeScreen() {
         HeldVestige& held = heldIn(run_.vestiges, *v.picked);
         const std::string burn = "BURN FOR " + std::to_string(burnWorth(held.rank, tuning_)) + " NOX";
         const bool active = v.picked->active;
-        const float step = 230.0f * s;
-        const float first = cx - (active ? step : 0.5f * step);
-        if (button("LAY IT DOWN", first, 210.0f * s)) {
+        if (button("LAY IT DOWN", 0)) {
             dropVestige(std::exchange(held, {}), character().position(), playerFeet() + playerFlatForward() * 1.2f);
-        } else if (button(burn.c_str(), first + step, 220.0f * s)) {
+        } else if (button(burn.c_str(), 1)) {
             burnVestige(std::exchange(held, {}), playerFeet());
-        } else if (active && button("SWAP KEYS", first + 2.0f * step, 200.0f * s)) {
+        } else if (active && button("SWAP KEYS", 2)) {
             std::swap(run_.vestiges.active[0], run_.vestiges.active[1]);
             v.picked->index = 1 - v.picked->index;
         }
     } else if (v.picked && v.screen == VestigeScreen::Weigh && left > 0) {
-        if (button("LAY IT IN THE PAN", cx, 300.0f * s)) {
+        if (button("LAY IT IN THE PAN", 0)) {
             HeldVestige& held = heldIn(run_.vestiges, *v.picked);
             if (const auto back = weighVestige(vestigeRng_, held, run_.vestiges)) {
                 NU_GAME_INFO("Great scales: {} for {} (rank {})", held.id, back->id, back->rank);
@@ -475,7 +476,7 @@ void GameApp::drawVestigeScreen() {
     }
     v.weighedAge += ImGui::GetIO().DeltaTime; // the game stands still here
 
-    ImGui::SetCursorScreenPos({max.x - 190.0f * s, max.y - 62.0f * s});
+    ImGui::SetCursorScreenPos({min.x + 24.0f * s, min.y + 28.0f * s});
     if (ui::menuButton("CLOSE", 20.0f * s, 160.0f * s, s, false)) {
         ImGui::End();
         closeVestigeScreen();

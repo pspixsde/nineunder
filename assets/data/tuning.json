@@ -117,7 +117,7 @@
         "unbroken": 3.8
       },
       "interest": {
-        "faded": 0,
+        "faded": 0.1,
         "restless": 0.2,
         "unbroken": 0.4
       },

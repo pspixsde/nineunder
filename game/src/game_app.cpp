@@ -1350,6 +1350,9 @@ void GameApp::onFixedUpdate(float dt) {
             character().update(dt, nu::Vec3{0.0f}, false); // settle onto the shore (no input)
             pollIntroSkip();
         }
+        if (vestigeScreenOpen()) {
+            runDevAbilityPlan(dt); // scripted clicks on it
+        }
         if (screen_ == AppScreen::Intro) {
             updatePlayerAnimation(dt); // the wake-up
         }

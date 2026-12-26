@@ -777,6 +777,14 @@ void GameApp::runDevAbilityPlan(float dt) {
             const size_t colon = std::min(it->ability.find(':'), it->ability.size());
             const nu::Vec3 at = character().position() + playerFlatForward() * 1.4f;
             dropVestige({it->ability.substr(5, colon - 5), colon < it->ability.size() ? std::atoi(it->ability.c_str() + colon + 1) : 1, 0.0f}, at, groundUnder(at));
+        } else if (it->ability.starts_with("click")) { // click0.5:0.3: on a menu, at that share of the window
+            char* next = nullptr;
+            const float x = std::strtof(it->ability.c_str() + 5, &next);
+            const ImVec2 size = ImGui::GetMainViewport()->Size;
+            ImGuiIO& io = ImGui::GetIO();
+            io.AddMousePosEvent(x * size.x, std::strtof(next + 1, nullptr) * size.y);
+            io.AddMouseButtonEvent(0, true);
+            io.AddMouseButtonEvent(0, false);
         } else if (it->ability.starts_with("nox")) { // nox6
             run_.nox += std::atoi(it->ability.c_str() + 3);
         } else if (it->ability == "exitwalk") {

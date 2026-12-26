@@ -149,7 +149,7 @@ struct Ranked {
 struct StoppedCountTuning { ///< Everyone but him stands still.
     float cooldown = 32.0f;
     Ranked seconds{{2.4f, 3.0f, 3.8f}};
-    Ranked interest{{0.0f, 0.2f, 0.4f}}; ///< On top of the damage they took meanwhile.
+    Ranked interest{{0.1f, 0.2f, 0.4f}}; ///< On top of the damage they took meanwhile.
     float wardenShare = 0.5f;            ///< So much of the time holds a Warden.
 };
 struct UndertowTuning { ///< A whirl of ink that drags them together.

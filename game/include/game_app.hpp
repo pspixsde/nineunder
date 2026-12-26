@@ -160,6 +160,7 @@ struct Projectile {
     bool heavyFeel = false; ///< Heavy hitstop / camera kick on a hit (ult shots, heavy shots).
     int source = -1;        ///< Enemy shots: enemies_ index of the shooter (Returning Fire).
     float seed = 0.0f;      ///< Enemy shots: no two ropes of sludge alike.
+    float swallowed = -1.0f; ///< >= 0: seconds since the dark of a den took it; it flies on, dwindling, and hits nothing more.
     bool onBarrier = false; ///< Enemy shots: it broke on the barrier's skin; no longer drawn inside it.
     int drawnBy = -1;       ///< His shots: enemies_ index of the Warden whose lantern has hold of it...
     float drawn = 0.0f;     ///< ...for so many seconds.
@@ -389,6 +390,8 @@ private:
     /// `--probe 1` (dev): casts down over everything walkable and logs holes and steps that do
     /// not match the surface height the game uses.
     void probeGround();
+    /// `--probe 1` too: where he or an enemy gets in and never out again (game_probe.cpp).
+    void probeTraps();
     /// `--shotview`: a picture of what shots hit from the camera (PPM).
     void writeShotView(const std::filesystem::path& path);
     /// Enemies: move by `delta` (x, z) where the nav grid allows, sliding along walls; feet on the surface.

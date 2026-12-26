@@ -62,6 +62,7 @@ add_executable(NineUnder
     src/ability_fx.cpp
     src/game_journey.cpp
     src/game_encounter.cpp
+    src/game_probe.cpp
     src/game_audio.cpp
     src/game_player.cpp
     src/clip_file.cpp

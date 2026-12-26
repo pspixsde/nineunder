@@ -31,7 +31,7 @@
 namespace nu {
 
 // Defined in character_controller.cpp
-void registerPhysicsSystemForCharacter(JPH::PhysicsSystem* system, JPH::TempAllocator* allocator);
+void registerPhysicsSystemForCharacter(JPH::PhysicsSystem* system);
 
 class CollisionMesh {
 public:
@@ -172,7 +172,7 @@ void PhysicsWorld::init() {
     tuned.mPenetrationSlop = 0.004f; // thin bars would sink half their width into the ground
     impl_->physicsSystem.SetPhysicsSettings(tuned);
     impl_->bodyInterface = &impl_->physicsSystem.GetBodyInterface();
-    registerPhysicsSystemForCharacter(&impl_->physicsSystem, impl_->tempAllocator);
+    registerPhysicsSystemForCharacter(&impl_->physicsSystem);
 
     NU_LOG_INFO("Jolt physics initialized ({} job threads)", threads);
 }
@@ -181,7 +181,7 @@ void PhysicsWorld::shutdown() {
     if (!impl_) {
         return;
     }
-    registerPhysicsSystemForCharacter(nullptr, nullptr);
+    registerPhysicsSystemForCharacter(nullptr);
     if (impl_->bodyInterface) {
         for (auto& b : impl_->bodies) {
             if (b.alive) {

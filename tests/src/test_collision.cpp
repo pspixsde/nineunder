@@ -104,6 +104,22 @@ TEST_CASE("collision: the arch is closed at the top and open below") {
     CHECK_FALSE(covered({0.0f, 3.0f, 0.0f}));
 }
 
+TEST_CASE("collision: a long prop pushes a body off its nearest side, no further") {
+    nine::Obstacle beam;
+    beam.center = {2.0f, 1.0f};
+    beam.half = {3.0f, 0.4f};
+    const nu::Vec2 beside = beam.pushOut({2.5f, 1.6f}, 0.5f);
+    CHECK(beside.x == doctest::Approx(2.5f));
+    CHECK(beside.y == doctest::Approx(1.9f));
+    CHECK(beam.pushOut({2.0f, 2.0f}, 0.5f) == nu::Vec2{2.0f, 2.0f}); // a body's width away: untouched
+    CHECK(beam.pushOut({2.0f, 0.9f}, 0.5f).y == doctest::Approx(0.1f)); // from its middle
+    beam.yaw = 1.5707963f; // now it lies along z
+    CHECK(beam.pushOut({2.6f, 3.0f}, 0.5f).x == doctest::Approx(2.9f));
+    beam.round = true;
+    beam.half = {1.0f, 1.0f};
+    CHECK(beam.pushOut({2.0f, 2.2f}, 0.5f).y == doctest::Approx(2.5f));
+}
+
 TEST_CASE("collision: no part of a prop in Arena I hangs over a ledge") {
     nine::ArenaMap map;
     REQUIRE(nine::loadArenaMap(std::filesystem::path{NU_TEST_SOURCE_DIR} / "assets/maps/arena_i.json", map));

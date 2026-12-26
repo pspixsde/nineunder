@@ -146,6 +146,17 @@ None open. Answered 2026-12-14:
 
 ## Session log
 
+### Unreleased — The hole in the Long Wait, and the bridge comes down
+
+Owner request from chat: the hollow behind the Long Wait less smooth and more dangerous, no black box behind the den, toll chains that touch nothing, a proper scene for the
+breaking chains and the falling bridge, and a little XP from breakable props.
+Checked in scripted runs: pictures of the hole from the paths and from above, each chain broken alone and both together, the scene played and skipped,
+`--validate 1`, and `--probe 1` (the chains hang 0.95 m and 2.41 m clear). Not yet checked by hand:
+
+- Does the hole feel deep and dangerous from the path? Is it too dark, or the mist too thick?
+- Do the chains feel heavy? Is the wait before the bridge lets go too long or too short, and does the sound sit on the slip, the fall and the landing?
+- Do you notice the XP from props, and is it still small over a whole run?
+
 ### Unreleased — Frame rate, the first bridge, carts and ferry
 
 Owner request from chat: headroom for more props and items, an invisible wall by the first bridge, a broken statue that hung in the air, and

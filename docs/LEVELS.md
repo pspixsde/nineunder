@@ -72,13 +72,16 @@ done, in either order, before the bridge comes down.
 The map (`"version": 5`) says all of it; code only dresses it.
 
 - **`ground`**: `room`, `path` and `bridge` shapes with a height. `level_ground.cpp` joins them into one floor. `side` is how high the land
-  beside them stands: positive for crags, negative for a shore. Beside a `bridge` it is always a drop. `side` shapes change it locally. The edge along the wall and the
+  beside them stands: positive for crags, negative for a shore. Beside a `bridge` it is always a drop. `side` shapes change it locally. `sink` breaks that land away into a hole: its size is
+  the hole, its height the ink at the bottom. It is out of reach, so keep it off the ground shapes. The edge along the wall and the
   den's mouth is always cut straight: gate, path, vale and cutscenes hang on it. The editor cannot change `ground` or `places`; edit the JSON.
 - **`places`**: a box with a name, a line shown on first entry, and waves. Enemies placed or come out inside belong to it. They notice
   him only there and give up when he is well out of it. Its waves come out of its own husks and crevices once it is quiet, or when its anchor breaks
   (`onAnchor`). The `last` place brings the Wardens. Whoever was left behind on the way stays there.
 - **`anchor`, `pylon`, `bridge`**: each anchor's chain runs over the nearest pylon to the raised leaf (`bridge` variant 0; variant 1 is the stone
-  bridge). All anchors broken: it falls. The nav grid always counts it as down; `IslandShape::bars` keeps everyone off it until then.
+  bridge). All anchors broken: it falls.
+  Land and rocks under a hanging chain stay low by themselves (`IslandShape::headroom`); props don't, so look at the `toll chain` lines of the probe after moving one.
+  The nav grid always counts it as down; `IslandShape::bars` keeps everyone off it until then.
 - **Room for more.** Dead ends, terraces and the side room east of the colonnade are there for loot and secrets.
 
 **Where waves come from** (`game_encounter.cpp`; `nu_tests` checks the shipped map against these rules)
@@ -105,6 +108,7 @@ edge, ways into the den, and places enemies can't walk between. Then it walks hi
 |------|-------|
 | `he can't get out around` | **A trap.** Close the gap or make it 1.5 m wide |
 | `enemies can't get out around`, `props push enemies off their way` | A pit or a jam for enemies |
+| `toll chain … comes within` | Something stands less than 0.5 m under a hanging toll chain |
 | `he can stand where no enemy follows` | A nook too narrow for enemies' paths. They come as near as they can. Up to about ten cells (0.5 m each) is fine |
 
 ### Vestige bowls and the great scales

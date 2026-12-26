@@ -66,7 +66,7 @@ playtested the combined Arena I content before the editor patch. [Focused checks
   arc against the physics world ~5×/s, wind up only with a clear shot, and after 0.5 s
   without one walk to a vantage spot (clear arc, reachable, prefers high ground, avoids
   spots other enemies hold). Hellhounds flank while far, wind up (direction locks at 70 %),
-  lunge 5 m and bite once, then recover. The Brute walks up, keeps his distance, heaves his coffin over his head
+  lunge 5 m and bite once, then recover. The Brute is neutral until he is hurt or a prop breaks near him; then he walks up, behind his coffin if he is shot at from afar, keeps his distance, heaves his coffin over his head
   (same lock) and slams a 3.1 m strip in front of him. `--aidebug 1` shows paths, has-shot markers and
   vantage spots. `--wave N` starts at wave N and `--wardens 0` starts at the boss entrance.
 - Shots sweep against the world each tick (`updateProjectiles`); impacts spawn embers or
@@ -109,7 +109,7 @@ playtested the combined Arena I content before the editor patch. [Focused checks
   with live before → after numbers and what they mean in a fight. A card shows Scoriath's
   passive, the finisher. The SKILLS hint glows when the Nox in hand pays for
   any minor next to him (gold for a major). `--skills id,id`, `--skillview`.
-- Damage alerts enemies. The Imp spits, the Hellhound lunges and the Scavenger Brute slams.
+- Damage alerts enemies, and a broken prop the Brute. The Imp spits, the Hellhound lunges and the Scavenger Brute slams.
   The two [Unbound Wardens](docs/CHARACTERS.md#unbound-warden-chr_warden-chr_warden_twin--the-gaoler-and-his-mirror-image)
   share one archetype and have separate mirrored rigs. One presses while the other circles behind him
   (`game_wardens.cpp`): chops, lunging sweeps, a kick, a chain snare for whoever stays away (`game_snare.cpp`), and a lantern that swallows shots and spills them as homing flames.
@@ -147,8 +147,8 @@ See `README.md`. Short path: VS Developer shell → `cmake --preset dev` →
 - **Scoriath.** The isolated rebuild matches the rig, all clips and skin weights. The UV layout,
   textures and some vertex positions differ. Keep the playtested model until a visual review
   of a replacement. See [the export check](docs/CHARACTERS.md#rebuilding-characters).
-- **Scavenger Brute.** Checked in scripted runs (rise, chase, slam, dodge, barrier, Q, death); the feel of his new smash and its dust, several Brutes at once, and the difficulty of
-  the Weighing Court are not yet checked by hand. His sounds are placeholders, with no footsteps or coffin drag. Open on the model:
+- **Scavenger Brute.** Checked in scripted runs (rise, chase, slam, coffin return, shield, Q, scavenging, provoking, death); the feel of all of it, several Brutes at once, how strong his shield should be, and the difficulty of
+  the Weighing Court and the last waves with neutral Brutes are not yet checked by hand. His sounds are placeholders, with no footsteps or coffin drag. Open on the model:
   finger and toe nails, a small pit in the skin of his upper back, a rough strap patch beside it.
 - **Wardens.** The twins reuse Brute sounds. Kick, lantern, flames, chain snare, pair play and rage are checked in scripted runs only: feel, fairness and the difficulty after buying skills are not yet checked by hand.
 - **Audio.** Review the Imp's Zapsplat wind-up and death sounds alongside the new models.

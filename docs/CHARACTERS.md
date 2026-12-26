@@ -202,7 +202,7 @@ runs out into a slide; the leap itself covers the same distance in the same time
 
 ### Scavenger Brute (`chr_brute`)
 
-2.58 m in bind pose, about 2.8–2.9 m in game at idle, 167,201 triangles, 3072 maps, 88 joints, 11 clips at 60 fps. Three arms: his own right one drags a coffin, a
+2.58 m in bind pose, about 2.8–2.9 m in game at idle, 167,201 triangles, 3072 maps, 88 joints, 16 clips at 60 fps. Three arms: his own right one drags a coffin, a
 lean one and a shorter grafted one hang on his left. Everything is in `assets/source/character/chr_brute/`, run in this
 order with the same Python as Scoriath's; work files go to `build/brute/`:
 
@@ -231,14 +231,23 @@ up after.
 | `turn` | Round on the spot to his left, 100 degrees a second; played backwards to his right |
 | `slam_windup` | 1.2 s. Lets go of the bar, turns his forearm over clockwise and takes it from below, palm up; leans to his right and heaves the coffin off the ground to his shoulder |
 | `slam` | 0.2 s. Steps in and whips it over his head, down in the middle in front of him; it lands on the last key |
-| `recover` | 1.2 s. Bent over it, then hauls it up, drops it behind him and takes the bar from above again |
+| `recover` | 1.2 s. The blow has turned the coffin over, so he already has the bar from above. He keeps it and swings the coffin about his shoulder along the floor, clockwise half round past his right side, back to where `idle` has it |
+| `shield_raise` / `shield_lower` | 0.5 s and 0.45 s, both feet planted: the coffin comes round his right side and up before him, and goes back |
+| `shield` / `shield_walk` | Crouched behind it; coming on at 2.6 m/s |
+| `scavenge` | 6.4 s. Bends down to something 1 m ahead (model units) with both left hands; it breaks at 1.7 s (`BREAKS`); he looks at it with his head on one side, then on the other, and draws back |
 | `hit` / `stagger` | Flinch; knocked back |
 | `death` | Knees give, falls on his face beside the coffin |
 | `rise` | Unused: he walks out of the den with his gait |
 
 **In the game:** he moves with the Hellhound's weight (`GameApp::stride`). The blow is `GameApp::slamDown`: it hits a strip in front
 of him as long as the coffin (`slamReach`, `slamRadius`). He walks up to `slamStand`, strikes from there every time (`attackRange` is barely more) and steps after him only if he backs away.
-While the coffin leads, a hit shakes only his head and left arms (`slamMask`). The dust and stones are `ImpactFx`. `test_enemy_anim.cpp` checks that the clip lands it there.
+Every slam leaves the coffin on its other side. It is alike from both, so `EnemyAnimator` remembers which one is up (`coffinTurned`) and picks the nearer
+at each change of clip. While the coffin leads, a hit shakes only his head and left arms (`slamMask`). The dust and stones are `ImpactFx`. `test_enemy_anim.cpp` checks that the clip lands it there.
+
+He is neutral (`EnemyArchetype::neutral`) until `GameApp::provoke`: any damage, or a prop that Scoriath breaks within `propHearing`. What a Brute or
+a hatching Imp breaks does not count. Until then `updateScavenging` sends him to the nearest thing `worthKeeping` in his place while Scoriath is within 40 m.
+The shield is `takeShot` and `updateShield`; `CoffinShield` in `scavenger.hpp` says what it stops. Numbers: `BALANCE.md`. The kScavenge and kShield times there
+must match the clips.
 
 ### Unbound Warden (`chr_warden`, `chr_warden_twin`) — the gaoler and his mirror image
 
@@ -306,7 +315,7 @@ beside their other scripts (`sidecar.py`: skeleton and clips only). `leap` is ke
 `EnemyAnimator` owns one model per type. Each enemy has its own pose and palette,
 indexed in spawn order. The editor and menu share the first idle frame. Fixed ticks
 sample wind-up, lunge, recover and hatch by the fraction of the AI timer elapsed.
-Most changes of clip blend for 0.07 to 0.13 s (`blendSeconds`), except into `hatch`, from the wind-up into the spit, and through the Brute's slam.
+Most changes of clip blend for 0.07 to 0.13 s (`blendSeconds`), except into `hatch`, from the wind-up into the spit, and through the Brute's slam. He gets 0.24 s out of `scavenge` and from behind his shield.
 Locomotion crossfades between loops and divides horizontal speed by the measured
 ground speed in each `clips.json`. For Brutes and Wardens, `enemyModelScale` scales the rig and
 stride length together from the tuned body half-height. Turning rates stay angular.

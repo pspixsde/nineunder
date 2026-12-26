@@ -22,7 +22,6 @@ constexpr float kNothingLeft = 4.0f;   ///< Seconds until he looks again after f
 constexpr float kStepClose = 0.6f;     ///< Of his walk: the last steps up to it.
 constexpr float kSquare = 0.12f;       ///< Radians off it he may still face when he reaches.
 constexpr float kHearsLevel = 7.0f;    ///< Metres above or below him that he hears something break.
-constexpr float kToCoffin = 0.6f;      ///< A blocked shot bursts this far in front of his body.
 
 [[nodiscard]] float bearing(const nu::Vec3& dir, float yaw) {
     return std::remainder(std::atan2(dir.x, dir.z) - yaw, 6.2831853f);
@@ -169,10 +168,6 @@ void GameApp::takeShot(Enemy& enemy, float damage, const nu::Vec3& at, const nu:
             NU_GAME_INFO("{} takes cover behind his coffin", arch.name);
         }
     }
-}
-
-nu::Vec3 GameApp::shotStop(const Enemy& enemy, const nu::Vec3& at, const nu::Vec3& dir) const {
-    return enemy.shield.stops(enemy.yaw, dir) ? at - dir * kToCoffin : at;
 }
 
 bool GameApp::updateShield(Enemy& enemy, float dt) {

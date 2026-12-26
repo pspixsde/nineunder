@@ -87,7 +87,7 @@ The map (`"version": 5`) says all of it; code only dresses it.
 |-------|--------|------------|
 | Imp | a full husk: it cracks, shakes and bursts | `husk`, variant 1 (0 is empty). A place needs at least as many as its waves have Imps, and some empty ones among them |
 | Hellhound | a crevice: two eyes, a growl a second before, then it runs out | `crevice`, variant 0 (cleft) or 1 (under a slab), opening toward local +Z. At least one where a wave has hounds, two are better |
-| Scavenger Brute | the Wardens' den, last place only | Elsewhere place him: he roams up to 13 m around his spot, inside his place. The first one out tears the den's lower chains down |
+| Scavenger Brute | the Wardens' den, last place only | Elsewhere place him: he roams up to 13 m around his spot, inside his place, and looks for urns, bones, coffins and empty husks there: give him some. He is neutral until provoked, but a wave still waits for him to fall. The first one out tears the den's lower chains down |
 
 - From the front a full husk looks like an empty one. The back gives it away: open or only a seam. Now and then a full one near him twitches.
 - Breaking a full husk lets its Imp out at any time before the Wardens come.

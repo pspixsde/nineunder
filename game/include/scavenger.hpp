@@ -10,6 +10,7 @@
 
 #include <cmath>
 #include <cstdint>
+#include <optional>
 
 namespace nine {
 
@@ -22,6 +23,10 @@ inline constexpr float kShieldRaise = 0.5f;
 inline constexpr float kShieldLower = 0.45f;
 inline constexpr float kShieldCovers = 0.3f; ///< Seconds into the raise from which it is in the way of a shot.
 inline constexpr float kShieldArc = 70.0f;   ///< Degrees to either side of his front that it covers.
+// Its front as he holds it before him, in metres from his feet.
+inline constexpr float kShieldAhead = 1.5f;
+inline constexpr float kShieldHalfWidth = 0.55f;
+inline constexpr float kShieldTop = 2.4f;
 
 struct Scavenging {
     int prop = -1;      ///< The map object he is after.
@@ -47,6 +52,18 @@ struct CoffinShield {
         }
         const float flat = std::sqrt(dir.x * dir.x + dir.z * dir.z);
         return flat > 1.0e-4f && -(dir.x * std::sin(yaw) + dir.z * std::cos(yaw)) / flat >= std::cos(glm::radians(kShieldArc));
+    }
+    /// How far along `dir` a shot from `from` strikes its front, if it does.
+    [[nodiscard]] std::optional<float> struck(const nu::Vec3& feet, float yaw, const nu::Vec3& from, const nu::Vec3& dir) const {
+        const nu::Vec3 ahead{std::sin(yaw), 0.0f, std::cos(yaw)};
+        const float closing = -glm::dot(dir, ahead);
+        if (closing < 1.0e-3f || !stops(yaw, dir)) {
+            return std::nullopt;
+        }
+        const float t = (glm::dot(from - feet, ahead) - kShieldAhead) / closing;
+        const nu::Vec3 at = from + dir * t - feet;
+        const bool on = t >= 0.0f && at.y >= 0.0f && at.y <= kShieldTop && std::abs(at.x * ahead.z - at.z * ahead.x) <= kShieldHalfWidth;
+        return on ? std::optional{t} : std::nullopt;
     }
 };
 

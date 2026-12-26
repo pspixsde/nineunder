@@ -342,9 +342,13 @@ void GameApp::updateProjectiles(float dt) {
                     target = &imp;
                     targetT = *t;
                 }
+                if (const auto t = imp.shield.struck(imp.position, imp.yaw, from, dir); t && *t <= targetT) {
+                    target = &imp;
+                    targetT = *t;
+                }
             }
             if (target != nullptr) {
-                const nu::Vec3 hitAt = shotStop(*target, from + dir * targetT, dir);
+                const nu::Vec3 hitAt = from + dir * targetT;
                 abilityFx_.extendWake(proj.wake, hitAt);
                 abilityFx_.burst(hitAt, -dir, shotPower(proj), true, terrain_.surfaceHeight(hitAt));
                 takeShot(*target, proj.damage, hitAt, dir, proj.appliesBurn);

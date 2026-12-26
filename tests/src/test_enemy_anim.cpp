@@ -158,6 +158,13 @@ TEST_CASE("The Brute's shield: its clips, and what it stops") {
     CHECK(e.shield.stops(0.0f, fromTheFront));
     CHECK(e.shield.stops(0.0f, nu::Vec3{0.8f, -0.4f, -1.0f}));
     CHECK_FALSE(e.shield.stops(0.0f, nu::Vec3{1.0f, 0.0f, 0.0f}));  // from his side
+    // A shot ends on the coffin, not on the body behind it; beside or over it, it flies on.
+    const auto struck = [&](float x, float y) { return e.shield.struck({}, 0.0f, {x, y, 10.0f}, fromTheFront); };
+    REQUIRE(struck(0.0f, 1.0f).has_value());
+    CHECK(*struck(0.0f, 1.0f) == doctest::Approx(10.0f - kShieldAhead));
+    CHECK_FALSE(struck(kShieldHalfWidth + 0.1f, 1.0f).has_value());
+    CHECK_FALSE(struck(0.0f, kShieldTop + 0.1f).has_value());
+    CHECK_FALSE(e.shield.struck({}, 0.0f, {0.0f, 1.0f, 1.0f}, fromTheFront).has_value()); // already behind it
     CHECK_FALSE(e.shield.stops(0.0f, nu::Vec3{0.0f, 0.0f, 1.0f}));  // from behind
     e.staggerTimer = e.staggerDuration = 0.5f;
     CHECK(enemyClipPhase(e, a, 0.0f, false, 2.1f).name == "stagger");

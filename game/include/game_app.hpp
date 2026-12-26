@@ -435,8 +435,6 @@ private:
     bool updateScavenging(Enemy& enemy, float dt);
     /// One of Scoriath's shots hits `enemy`: the coffin may be in the way, or comes up now.
     void takeShot(Enemy& enemy, float damage, const nu::Vec3& at, const nu::Vec3& dir, bool applyBurn);
-    /// Where a shot at `at` on its body ends: there, or on the coffin before it.
-    [[nodiscard]] nu::Vec3 shotStop(const Enemy& enemy, const nu::Vec3& at, const nu::Vec3& dir) const;
     /// True while the coffin is on its way up or down: he stands.
     bool updateShield(Enemy& enemy, float dt);
     // The Unbound Wardens (game_wardens.cpp)

@@ -369,6 +369,19 @@ void GameApp::buildTestingGround() {
     square.rough = 0.0f;
     arena_.island.field = buildGroundField(std::span(&square, 1), false);
     terrain_.build(arenaMap_);
+    // Something for the Scavenger Brute to find, out of the way of a fight.
+    const auto put = [this](MapObjectKind kind, nu::Vec3 at) {
+        MapObject prop;
+        prop.kind = kind;
+        prop.position = at;
+        arenaMap_.objects.push_back(prop);
+    };
+    put(MapObjectKind::Urn, {-9.0f, 0.0f, -9.0f});
+    put(MapObjectKind::Husk, {10.0f, 0.0f, -11.0f});
+    put(MapObjectKind::Bones, {-12.0f, 0.0f, 8.0f});
+    put(MapObjectKind::Coffin, {13.0f, 0.0f, 6.0f});
+    put(MapObjectKind::Urn, {2.0f, 0.0f, -15.0f});
+    rebuildMapCollisions();
     bakeNavGrid();
 
     // Two-metre squares make distances readable. One continuous collider keeps feet off seams.

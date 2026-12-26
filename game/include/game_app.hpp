@@ -380,8 +380,8 @@ private:
     void clearShards();
     /// The prop a shot hit: from the body, or a bone pile under the point. -1: none.
     [[nodiscard]] int propAt(const nu::Vec3& position, uint64_t userData) const;
-    /// `power` hits on a prop from `dir`; does nothing to what does not break.
-    void strikeProp(size_t index, int power, const nu::Vec3& dir);
+    /// `power` hits on a prop from `dir`; does nothing to what does not break. `his`: Scoriath's doing, which angers a Scavenger Brute near it.
+    void strikeProp(size_t index, int power, const nu::Vec3& dir, bool his = true);
     void strikePropsAround(const nu::Vec3& center, float radius, float height, int power);
     void breakProp(size_t index, const nu::Mat4& at, const nu::Vec3& dir, const nu::Vec2& swing);
     void updateBreakables(float dt);
@@ -425,6 +425,20 @@ private:
     /// Melee enemies: run him down (from a flank while far), wind up when close, lunge.
     void updateMeleeAi(Enemy& enemy, float dt);
     void updateLunge(Enemy& enemy, float dt);
+    // The Scavenger Brute (game_scavenger.cpp)
+    /// He has hurt it, or broken something near it: it hunts him now.
+    void provoke(Enemy& enemy);
+    void angerScavengers(const nu::Vec3& at);
+    /// The nearest prop he would like to keep, -1: none.
+    [[nodiscard]] int findKeepsake(const Enemy& enemy) const;
+    /// Walks up to a prop, reaches for it, breaks it. False while he has none in mind.
+    bool updateScavenging(Enemy& enemy, float dt);
+    /// One of Scoriath's shots hits `enemy`: the coffin may be in the way, or comes up now.
+    void takeShot(Enemy& enemy, float damage, const nu::Vec3& at, const nu::Vec3& dir, bool applyBurn);
+    /// Where a shot at `at` on its body ends: there, or on the coffin before it.
+    [[nodiscard]] nu::Vec3 shotStop(const Enemy& enemy, const nu::Vec3& at, const nu::Vec3& dir) const;
+    /// True while the coffin is on its way up or down: he stands.
+    bool updateShield(Enemy& enemy, float dt);
     // The Unbound Wardens (game_wardens.cpp)
     void updateWardenAi(Enemy& enemy, float dt);
     /// What runs on whatever he is doing: cooldowns, the glow of the lantern, the fire on the survivor.

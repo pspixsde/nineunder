@@ -279,7 +279,7 @@ void GameApp::updateArrivals(float dt) {
         if (a.type == EnemyType::Imp) {
             const size_t husk = static_cast<size_t>(a.from);
             if (now) {
-                strikeProp(husk, 99, {0.0f, 1.0f, 0.0f}); // from inside: its pieces fly off all round
+                strikeProp(husk, 99, {0.0f, 1.0f, 0.0f}, false); // from inside: its pieces fly off all round
                 continue;
             }
             Breakable& b = breakables_[husk];
@@ -383,8 +383,8 @@ Enemy& GameApp::spawnHunter(EnemyType type, const nu::Vec3& position, float yaw,
     enemy.hp = enemy.maxHp;
     enemy.aggroRadius = 40.0f;
     enemy.place = place;
-    enemy.aggroed = true;
-    enemy.ai = EnemyAiState::Chase;
+    enemy.aggroed = !arch.neutral;
+    enemy.ai = arch.neutral ? EnemyAiState::Roam : EnemyAiState::Chase;
     enemy.attackCooldown = arch.risenAttackDelay;
     enemies_.push_back(enemy);
     return enemies_.back();

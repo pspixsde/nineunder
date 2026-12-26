@@ -139,6 +139,55 @@ TEST_CASE("The Brute's slam runs wind-up, blow and recovery on the simulation ti
     CHECK(sample().name == "stagger");
 }
 
+TEST_CASE("The Brute's shield: its clips, and what it stops") {
+    Enemy e;
+    e.type = EnemyType::Brute;
+    e.ai = EnemyAiState::Chase;
+    const auto a = defaultEnemyArchetypes()[static_cast<size_t>(EnemyType::Brute)];
+    const nu::Vec3 fromTheFront{0.0f, 0.0f, -1.0f}; // he faces +z
+    CHECK_FALSE(e.shield.stops(0.0f, fromTheFront));
+    e.shield = {ShieldMove::Raise, 0.5f * kShieldCovers, 1.0f};
+    CHECK(enemyClipPhase(e, a, 0.0f, false, 2.1f).name == "shield_raise");
+    CHECK_FALSE(e.shield.stops(0.0f, fromTheFront));
+    e.shield.time = kShieldCovers;
+    CHECK(e.shield.stops(0.0f, fromTheFront));
+    e.shield = {ShieldMove::Up, 0.0f, 1.0f};
+    CHECK(enemyClipPhase(e, a, 0.0f, false, 2.1f).name == "shield");
+    CHECK(enemyClipPhase(e, a, a.shieldSpeed, false, 2.1f).name == "shield_walk");
+    CHECK(enemyClipPhase(e, a, a.shieldSpeed, false, 2.1f).rate == doctest::Approx(1.0f).epsilon(0.05));
+    CHECK(e.shield.stops(0.0f, fromTheFront));
+    CHECK(e.shield.stops(0.0f, nu::Vec3{0.8f, -0.4f, -1.0f}));
+    CHECK_FALSE(e.shield.stops(0.0f, nu::Vec3{1.0f, 0.0f, 0.0f}));  // from his side
+    CHECK_FALSE(e.shield.stops(0.0f, nu::Vec3{0.0f, 0.0f, 1.0f}));  // from behind
+    e.staggerTimer = e.staggerDuration = 0.5f;
+    CHECK(enemyClipPhase(e, a, 0.0f, false, 2.1f).name == "stagger");
+    e.staggerTimer = 0.0f;
+    e.shield = {ShieldMove::Lower, 0.0f, 0.0f};
+    CHECK(enemyClipPhase(e, a, 0.0f, false, 2.1f).name == "shield_lower");
+    CHECK_FALSE(e.shield.stops(0.0f, fromTheFront));
+    CHECK(a.shieldDrop < a.shieldRange); // or he would raise it and lower it on the spot
+    CHECK(a.shieldDrop > a.attackRange);
+}
+
+TEST_CASE("The Brute is neutral and wants what he can pick up, but no husk with an Imp in it") {
+    for (const EnemyArchetype& a : defaultEnemyArchetypes()) {
+        CHECK(a.neutral == (a.attack == EnemyAttack::MeleeSlam));
+    }
+    CHECK(worthKeeping(MapObjectKind::Urn, 1));
+    CHECK(worthKeeping(MapObjectKind::Bones, 0));
+    CHECK(worthKeeping(MapObjectKind::Husk, 0));
+    CHECK_FALSE(worthKeeping(MapObjectKind::Husk, kHuskFull));
+    CHECK_FALSE(worthKeeping(MapObjectKind::Anchor, 0)); // the drawbridge hangs on it
+    CHECK_FALSE(worthKeeping(MapObjectKind::Brazier, 0));
+
+    Enemy e;
+    e.type = EnemyType::Brute;
+    e.scavenging.time = kScavengeSeconds * 0.5f;
+    const auto a = defaultEnemyArchetypes()[static_cast<size_t>(EnemyType::Brute)];
+    CHECK(enemyClipPhase(e, a, 0.0f, false, 2.1f).name == "scavenge");
+    CHECK(enemyClipPhase(e, a, 0.0f, false, 2.1f).phase == doctest::Approx(0.5f));
+}
+
 TEST_CASE("A falling or sinking corpse never holds the wave open") {
     std::array<Enemy, 1> enemies{};
     Enemy& e = enemies[0];
@@ -395,7 +444,7 @@ TEST_CASE("Creature GLBs have a skin and playable clips") {
                 checkClip(n);
             }
         } else if (a.attack == EnemyAttack::MeleeSlam) {
-            for (auto n : {"walk", "stride", "turn", "slam_windup", "slam", "recover", "stagger"}) {
+            for (auto n : {"walk", "stride", "turn", "slam_windup", "slam", "recover", "stagger", "shield_raise", "shield", "shield_walk", "shield_lower", "scavenge"}) {
                 checkClip(n);
             }
             // The coffin lands where slamDown() hits: on the floor, its far end at slamReach.

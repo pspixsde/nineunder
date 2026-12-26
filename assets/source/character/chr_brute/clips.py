@@ -13,7 +13,7 @@ from scipy.interpolate import CubicSpline, PchipInterpolator
 
 import rig
 from build_body import KINDS
-from solver import BASE, solve
+from solver import BASE, floor_angle, solve
 
 HERE = Path(__file__).resolve().parent
 FPS = 60
@@ -273,9 +273,11 @@ SWUNG = dict(px=-.07, py=.02, pz=-.13, pyaw=-31, ppitch=-9, proll=-3, sp=-24, sy
              **right(BELOW | elbow(-69, .15, -1, .15), we=-50, cu=20, cf=-12, fz=-.30, fx=.06, fh=0, fp=0, fy=26, tb=0),
              **left(hx=.14, hh=.70, hz=.30, ex=.2, ey=-.3, cu=12, cf=4, wf=-14, wd=16, fc=-8, fs=8, fz=.12, fh=.10, fp=10, tb=0),
              **third(hx=.14, hh=.26, hz=.06, wd=-10, fc=-8, fs=8))
+STRUCK_BAR = np.array([-.10, .33, 1.32])
+ARM = 1.0                              # from his shoulder to the bar, all but straight
 # And where it comes down: right before him, his whole weight on it, face to the ground.
 STRUCK = dict(px=.0, py=-.30, pz=.20, pyaw=10, ppitch=27, proll=-2, sp=27, sy=17, sr=-2, hp=16, hy=-6, hr=4, hw=.35, jw=14, carry=.4, cd=1, cp=276, cs=-1, over=1, cy=0,
-              **bar(-.10, .33, 1.32),
+              **bar(*STRUCK_BAR),
               **right(BELOW | elbow(27, -.7, -.7, -.3), we=-20, cu=-4, cf=26, fz=-.46, fx=.02, fh=.125, fp=36, tb=34, fy=14),
               **left(hx=.10, hh=.02, hz=.10, ex=.3, ey=.1, cu=4, cf=10, wf=-6, wd=24, fc=2, fs=8, fz=.44, fh=0, fp=0, tb=0),
               **third(hx=.02, hh=-.18, hz=.12, wd=20, fc=6, fs=4))
@@ -312,26 +314,212 @@ def slam():
     return ch, n
 
 
+SWEEP = (.16, 1.12)                    # recover: when the coffin starts round, and when it lies behind him
+
+
 def recover():
-    """The coffin has bitten into the ground. He hangs on it, hauls it upright, lets it swing back past his right side,
-    and takes it from above again while it settles behind him."""
+    """The coffin has bitten into the ground, and there it stays: he keeps his grip on the bar, turns to his right and drags it
+    round in half a circle, from before him past his right side to behind him. His arm and the coffin are the radius, his
+    shoulder is the middle. The blow has turned the box over and nothing turns it back: it ends on its other face, which
+    is half a turn round its own length from where the other clips have it (EnemyAnimator keeps count)."""
     d = 1.20
     ch, n = poses(d, [
         (0, STRUCK),
-        (.05, dict(STRUCK, py=-.345, sp=32, hp=22, jw=22, cd=.80, cp=262, **bar(-.10, .36, 1.31))),
-        (.12, dict(STRUCK, py=-.325, sp=30, hp=18, cd=1)),
-        (.32, dict(STRUCK, py=-.285, sp=25, hp=6, hr=-6, jw=8, pz=.16)),
-        (.50, dict(py=-.150, pz=.02, pyaw=-4, ppitch=12, sp=12, sy=-6, sr=0, hp=2, hy=8, jw=16, cd=0, cp=304, cs=-1, cy=0, **bar(-.50, 1.26, .92), **right(elbow(-10, -1, 0, -.3), we=-30, cu=8, cf=8, fz=-.36, fh=.080, fp=20, tb=18, fy=16), **left(hx=.10, hh=.10, hz=.02, fz=.30))),
-        (.66, dict(px=.02, py=.0, pz=-.06, pyaw=-16, ppitch=0, sp=-8, sy=-22, sr=-6, hp=-2, hy=34, jw=6, cd=0, cp=345, cs=-1, cy=6, **bar(-1.02, 1.98, .22), **right(elbow(-38, -1, .1, 0), we=-40, cu=20, cf=0, fz=-.22, fh=.05, fp=8, tb=4, fy=20), **left(hh=.16, hz=.02, fz=.16))),
-        (.72, dict(cs=-1)), (.76, dict(cs=1)),
-        (.80, dict(px=.0, py=-.05, pz=-.05, pyaw=-22, sp=2, sy=-30, sr=-2, hy=46, cd=0, cp=392, cy=10, **bar(-1.03, 1.73, -.26), **right(elbow(-52, -1, 0, .3), we=-52, cu=10, fz=-.20, fh=0, fp=0, tb=0), **left(hh=.12, fz=.10))),
-        (.91, dict(px=-.04, py=-.17, pz=-.02, pyaw=-20, ppitch=6, sp=9, sy=-27, sr=4, hp=0, hy=42, cd=1, cp=420, cs=1, cy=7, **off_home(-.05, -.10, -.03), **right(BELOW | elbow(-47, -1, .1, .1), we=-60, cu=-2, cf=-6, fz=-.19), **left(hx=.05, hh=.06, fz=.05, fh=.0))),
-        (.97, dict(**off_home(-.02, -.14, 0), **right(elbow(-40, -1, .1, -.1), fc=-62, tc=-85, gr=195, gy=-.04, gz=.08, we=-45))),
-        (1.04, dict(py=-.12, pyaw=-13, sy=-17, hy=27, **off_home(-.01, -.12, 0), **right(elbow(-30, -.8, .1, -.5), fc=-75, tc=-100, gr=280, gx=-.03, gy=.06, gz=.11, we=-28, fz=-.14, fh=.04, fy=8))),
-        (1.11, dict(py=-.07, pyaw=-7, sy=-9, hy=14, **off_home(0, -.07, 0), **right(elbow(-16, -.5, .1, -.8), fc=-40, tc=-60, gr=352, gx=0, gy=.03, gz=.02, we=-6, fz=-.04, fh=.02, fy=2))),
-        (1.15, dict(py=-.04, **off_home(0, -.04, 0), **right(ABOVE, gr=360, we=0, fz=0, fh=0))),
-        (d, {k: (BASE[k] if k in WHOLE else 0) for k in STRUCK} | {"over": 1, "cp": 420, "gr_r": 360} | off_home(0, 0, 0))], lag=.3, home=False)
+        (.05, dict(STRUCK, py=-.335, sp=31, hp=21, jw=20)),
+        (.14, dict(STRUCK, py=-.31, sp=28, hp=12, jw=6)),
+        (.30, dict(px=-.01, py=-.29, pz=.13, pyaw=2, ppitch=22, proll=0, sp=24, sy=-2, sr=4, hp=2, hy=2, hr=-4, hw=.5, jw=10, **right(we=-14, cu=-4, cf=18, fz=-.46, fx=.02, fh=.125, fp=36, tb=34, fy=16), **left(hx=.12, hh=.06, hz=.16, fz=.44, fh=0, fp=0))),
+        (.48, dict(px=-.02, py=-.27, pz=.06, pyaw=-9, ppitch=16, proll=2, sp=18, sy=-20, sr=9, hp=0, hy=14, hr=-6, jw=16, **right(we=-6, cu=-6, cf=4, fz=-.36, fx=.05, fh=.10, fp=26, tb=14, fy=22), **left(hx=.18, hh=.14, hz=.24, wf=-8, fz=.44), **third(hx=.06, hh=.02, hz=.16))),
+        (.62, dict(px=-.03, py=-.25, pz=.00, pyaw=-17, ppitch=12, proll=3, sp=14, sy=-32, sr=11, hp=0, hy=26, hr=-6, jw=18, **right(we=0, cu=-6, cf=-8, fz=-.16, fx=.08, fh=.0, fp=0, tb=0, fy=28), **left(hx=.20, hh=.18, hz=.26, wf=-10, fz=.44, fh=0, fp=0), **third(hx=.09, hh=.08, hz=.16))),
+        (.80, dict(px=-.04, py=-.17, pz=-.03, pyaw=-18, ppitch=8, proll=2, sp=10, sy=-34, sr=8, hp=0, hy=36, hr=-4, jw=12, **right(we=0, cu=-3, cf=-14, fz=-.13, fx=.07, fh=0, fy=26), **left(hx=.16, hh=.14, hz=.20, fz=.36, fh=.05, fp=12, tb=8), **third(hx=.08, hh=.06, hz=.12))),
+        (.96, dict(px=-.03, py=-.09, pz=-.03, pyaw=-12, ppitch=3, proll=0, sp=5, sy=-22, sr=4, hp=0, hy=26, hr=-2, jw=6, **right(we=0, cu=0, cf=-8, fz=-.10, fx=.04, fh=0, fy=16), **left(hx=.10, hh=.08, hz=.10, fz=.12, fh=.055, fp=2, tb=0), **third(hx=.04, hh=.03, hz=.06))),
+        (1.09, dict(px=-.01, py=-.05, pz=-.01, pyaw=-4, ppitch=1, sp=3, sy=-8, sr=1, hy=10, jw=8, **right(we=0, cf=-2, fz=-.03, fx=.01, fh=.022, fy=4), **left(hx=.03, hh=.03, hz=.03, fz=0, fh=0, fp=0))),
+        (d, {k: 0 for k in STRUCK if k not in WHOLE} | dict(hw=BASE["hw"], carry=BASE["carry"], gr_r=180))], lag=.3, home=False)
+    t = np.arange(n) / FPS
+    u = np.clip((t - SWEEP[0]) / (SWEEP[1] - SWEEP[0]), 0, 1)
+    way = u ** 1.6 * (1 - u) + (1 - (1 - u) ** 2.0) * u         # it tears loose slowly, comes with a swing and runs out
+    ch |= {c: np.full(n, float(v)) for c, v in dict(cd=0, cs=-1, over=1, gr_r=180, fc_r=100, tc_r=100, gx_r=0, gy_r=0, gz_r=0, bw=1).items()}
+    ch["cy"] = -180 * way
+    # Where his shoulder goes does not depend on the arm: from there the bar is swung round, at arm's length.
+    S = solve(ch, n)[3][:, rig.INDEX["upperarm_r"]]
+    first, last = STRUCK_BAR - S[0], HOME - S[-1]
+    turn = lambda v: np.degrees(np.arctan2(-v[0], v[2]))  # noqa: E731
+    phi = np.radians(turn(first) + (turn(last) - turn(first)) * way)
+    ch["by"] = np.interp(way, [0, .25, .5, .75, 1], [STRUCK_BAR[1], .40, .56, .80, HOME[1]])
+    ch["by"][1:-1] = np.convolve(np.pad(ch["by"], 4, mode="edge"), np.hanning(11)[1:-1] / np.hanning(11).sum(), "valid")[1:-1]
+    long = np.linalg.norm(S - np.stack([S[:, 0], ch["by"], S[:, 2]], 1), axis=1)
+    far = np.sqrt(np.maximum(ARM ** 2 - long ** 2, .05))
+    r = np.interp(way, [0, .22, .82, 1], [np.hypot(*first[[0, 2]]), .90, .90, np.hypot(*last[[0, 2]])])
+    r[1:-1] = np.convolve(np.pad(np.minimum(r, far), 4, mode="edge"), np.hanning(11)[1:-1] / np.hanning(11).sum(), "valid")[1:-1]
+    ch["bx"], ch["bz"] = S[:, 0] - r * np.sin(phi), S[:, 2] + r * np.cos(phi)
+    # Its far end lies on the ground at whatever height he has the bar; what is left of the lean it landed with runs out.
+    down = solve({c: v if c in WHOLE else v + BASE[c] for c, v in STRUCK.items()}, 1)[2][0, rig.INDEX["coffin"]]
+    lie = 360 - floor_angle(ch["by"])
+    ch["cp"] = lie + (np.degrees(np.arctan2(down[2, 1], down[1, 1])) % 360 - lie[0]) * np.clip(1 - 4 * way, 0, 1) ** 2
+    # His elbow looks down and back all the way, off the arm's line.
+    yaw = ch["pyaw"] + ch["sy"]
+    to = [np.interp(way, [0, .5, 1], k) for k in ((-.7, -.25, -1), (-.7, -.7, 0), (-.3, -.75, -.6))]
+    for c, v in elbow(yaw, *to).items():
+        ch[f"{c}_r"] = v + BASE[f"{c}_r"]
     return twitch(ch, n, .6)
+
+
+# ---- the shield -----------------------------------------------------------------------------------
+
+def hands_to(ch, n, s, keys):
+    """The wrist of a free arm at places in the world: [(t, (x, y, z), how much of it), ...]."""
+    t = np.arange(n) / FPS
+    kt = np.array([k[0] for k in keys], float)
+    curve = lambda v: PchipInterpolator(kt, np.array(v, float), axis=0)(np.clip(t, kt[0], kt[-1]))  # noqa: E731
+    at, share = curve([k[1] for k in keys]), curve([k[2] for k in keys])
+    c = {k: np.broadcast_to(ch.get(k, BASE[k]), (n,)) for k in ("pyaw", "sy", "carry", f"hx_{s}", f"hh_{s}", f"hz_{s}")}
+    v = at - solve(ch, n)[3][:, rig.INDEX[f"upperarm_{s}"]]
+    a = np.radians(c["pyaw"] + c["sy"] * c["carry"])
+    v = np.stack([v[:, 0] * np.cos(a) - v[:, 2] * np.sin(a), v[:, 1], v[:, 0] * np.sin(a) + v[:, 2] * np.cos(a)], 1)
+    for k, to in zip(("hx", "hh", "hz"), v.T):
+        ch[f"{k}_{s}"] = c[f"{k}_{s}"] + (to - c[f"{k}_{s}"]) * share
+    return ch
+
+
+# The coffin stands on end before him, its foot a hand off the ground and a little ahead; he looks over the top of it. He has
+# swung it round his right side with the grip he drags it by, so his palm is still down.
+SHIELD_BAR = np.array([-.13, 1.95, 1.08])
+SHIELDED = dict(px=.02, py=-.17, pz=-.05, pyaw=-7, ppitch=10, proll=0, sp=17, sy=-9, sr=2, hp=0, hy=14, hr=-4, hw=.8, jw=6, carry=.4, cd=0, cs=1, cp=9, over=0, cy=180,
+                **bar(*SHIELD_BAR),
+                **right(ABOVE | elbow(-16, -1, -.55, -.1), we=22, cu=12, cf=12, fz=-.24, fx=.06, fh=0, fp=0, tb=0, fy=18),
+                **left(ex=.4, ey=-.5, ez=-.1, cu=6, cf=14, wf=-6, wd=52, fc=-14, fs=7, fz=.20, fx=.05, fh=0, fp=0, tb=0),
+                **third(ey=-.5, cu=0, wf=-6, wd=46, fc=-14, fs=7))
+BEHIND = {"l": np.array([.20, 1.30, .80]), "t": np.array([.03, .98, .86])}    # his free hands, flat against the back of it
+
+
+def braced(ch, n, share, sway=0.0):
+    t = np.arange(n) / FPS
+    for s, at in BEHIND.items():
+        ks = [(k / 8 * (n - 1) / FPS, at + [0, 0, 0], share(k / 8)) for k in range(9)]
+        ch = hands_to(ch, n, s, ks)
+    return ch
+
+
+def shield_raise():
+    """He is shot at. His shoulder pulls the coffin round from behind him, past his right side, and as it comes it swings
+    up on end; the two free hands slap against the back of it."""
+    d = .50
+    ch, n = poses(d, [
+        (0, dict(carry=.4, cy=0, cp=0, cd=0, cs=1, over=0, hw=.9, **off_home(0, 0, 0), **right(ABOVE, ex=0, ey=0, ez=0, we=0))),
+        (.12, dict(px=.02, py=-.08, pyaw=-15, ppitch=2, sp=2, sy=-24, sr=4, hy=34, hp=-4, jw=12, **right(we=2, cu=2, cf=-10, fz=-.12, fh=.03, fy=12), **left(hx=.08, hh=.10, hz=.12, fz=.10, fh=.04))),
+        (.26, dict(px=.05, py=-.09, pz=-.06, pyaw=-10, ppitch=0, sp=-4, sy=-18, sr=6, hy=28, hp=-4, jw=18, **right(we=6, cu=12, cf=-2, fz=-.24, fh=0, fy=18), **left(hx=.10, hh=.22, hz=.22, wd=40, fc=-10, fs=8, fz=.20, fh=0))),
+        (.40, dict(SHIELDED, py=-.20, sp=20, jw=16)),
+        (d, SHIELDED)], lag=.2, home=False)
+    return shield_way(ch, n, np.arange(n) / FPS / d), n
+
+
+def shield_way(ch, n, u):
+    """The coffin between where he drags it (u 0) and where it shields him (1): half a circle round his right side, rising."""
+    k = np.clip(u / .84, 0, 1)
+    way = k * k * (3 - 2 * k)
+    rise = np.clip((u - .16) / .72, 0, 1)
+    rise = rise * rise * (3 - 2 * rise)
+    ch["cy"] = 180 * way
+    ch["bw"], ch["cd"] = np.ones(n), np.zeros(n)
+    high = HOME[1] + (SHIELD_BAR[1] - HOME[1]) * rise
+    S = solve(ch, n)[3][:, rig.INDEX["upperarm_r"]]              # about his shoulder, as in recover()
+    first, last = (HOME - S[k.argmin()], SHIELD_BAR - S[k.argmax()])
+    turn = lambda v: np.degrees(np.arctan2(-v[0], v[2]))  # noqa: E731
+    phi = np.radians(turn(first) + (turn(last) - turn(first)) * way)
+    r = np.interp(way, [0, .25, .75, 1], [np.hypot(*first[[0, 2]]), .72, .80, np.hypot(*last[[0, 2]])])
+    r[1:-1] = np.convolve(np.pad(r, 3, mode="edge"), np.hanning(9)[1:-1] / np.hanning(9).sum(), "valid")[1:-1]
+    free = np.sin(np.pi * way)[:, None] ** .5                     # at both ends the bar is where the next clip has it
+    ends = HOME + (SHIELD_BAR - HOME) * way[:, None]
+    mid = np.stack([S[:, 0] - r * np.sin(phi), high, S[:, 2] + r * np.cos(phi)], 1)
+    mid[:, [0, 2]] = (ends + (mid - ends) * free)[:, [0, 2]]
+    ch["bx"], ch["by"], ch["bz"] = mid.T
+    settle = 5 * np.sin(np.pi * np.clip((u - .78) / .22, 0, 1))   # the weight swings on a little and comes back
+    ch["cp"] = np.maximum(SHIELDED["cp"] * rise + settle, floor_angle(mid[:, 1]) + 3 * np.sin(np.pi * rise))        # its foot never goes into the ground
+    return braced(ch, n, lambda v: float(np.interp(np.interp(v, [0, 1], [u[0], u[-1]]), [.45, .85], [0, 1])))
+
+
+def shield_lower():
+    """Near enough: he heaves it back out to his right and lets it drop behind him."""
+    d = .45
+    ch, n = poses(d, [
+        (0, SHIELDED),
+        (.12, dict(SHIELDED, py=-.12, sp=8, sy=-16, hy=22, jw=14)),
+        (.27, dict(px=.03, py=-.09, pz=-.04, pyaw=-13, ppitch=2, sp=2, sy=-22, sr=5, hy=32, hw=.9, jw=8, **right(we=4, cu=6, cf=-8, fz=-.14, fh=.03, fy=12), **left(hx=.10, hh=.14, hz=.14, ex=.1, ey=-.1, cu=2, cf=2, wd=20, wf=0, fc=0, fs=2, fz=.12), **third(hx=.05, hh=.06, hz=.08, ey=0, wd=10, wf=0, fc=0, fs=2))),
+        (d, {k: 0 for k in SHIELDED if k not in WHOLE} | dict(hw=BASE["hw"], carry=.4, cs=1, over=0, bw=1))], lag=.2, home=False)
+    return shield_way(ch, n, 1 - np.arange(n) / FPS / d), n
+
+
+def shield():
+    """Behind it: he breathes, and peers out."""
+    d = 2.4
+    ch, n = loop(d, [
+        (0.0, {k: v for k, v in SHIELDED.items() if k not in WHOLE} | dict(py=-.17, sp=17, hy=14, hr=-4)),
+        (.8, dict(py=-.155, sp=14, jw=12)), (1.6, dict(py=-.18, sp=19, jw=2)), (1.0, dict(hy=20, hr=2)), (1.9, dict(hy=6, hr=-9))], lag=0)
+    ch |= {k: np.full(n, float(v)) for k, v in SHIELDED.items() if k in WHOLE}
+    t = 2 * np.pi * np.arange(n) / (n - 1)
+    ch["by"], ch["cp"] = ch["by"] + .012 * np.sin(t), ch["cp"] + .8 * np.sin(t + 1)
+    return twitch(braced(ch, n, lambda v: 1.0), n, .3, d)
+
+
+SHIELD_SPEED, SHIELD_DUR = 2.60, 56 / FPS
+SHIELD_FEET = {"l": (.03, .42, .53), "r": (.53, .41, .46)}
+
+
+def shield_walk():
+    """On he comes behind it, short heavy steps, and the coffin knocks from side to side in front of him."""
+    d = SHIELD_DUR
+    P = lambda p: p * d  # noqa: E731
+    base = {k: v for k, v in SHIELDED.items() if k not in WHOLE and k[:2] not in ("fz", "fx", "fh", "fp", "fy", "tb")}
+    ch, n = loop(d, [
+        (0.0, {k: v for k, v in base.items() if k not in ("px", "py", "pyaw", "ppitch", "proll", "sp", "sy", "sr", "hp", "hr", "jw")}),
+        (P(.06), dict(px=.03, py=-.20, pz=-.03, pyaw=-12, ppitch=12, proll=-1, sp=19, sy=-3, sr=3, hp=0, hr=-2, jw=6)),
+        (P(.27), dict(px=.06, py=-.15, pyaw=-8, ppitch=11, proll=-3, sp=16, sy=-7, sr=5, hp=-3, hr=0, jw=12)),
+        (P(.56), dict(px=-.01, py=-.205, pyaw=-1, ppitch=13, proll=1, sp=20, sy=-15, sr=-1, hp=1, hr=-6, jw=5)),
+        (P(.77), dict(px=-.04, py=-.155, pyaw=-5, ppitch=11, proll=3, sp=16, sy=-11, sr=-3, hp=-3, hr=-7, jw=12))])
+    ch |= {k: np.full(n, float(v)) for k, v in SHIELDED.items() if k in WHOLE}
+    t = 2 * np.pi * np.arange(n) / (n - 1)
+    ch["bx"], ch["by"], ch["bz"] = ch["bx"] + .035 * np.sin(t + .6), ch["by"] + .022 * np.sin(2 * t - 1.2), ch["bz"] + .02 * np.sin(2 * t)
+    ch["cp"], ch["cy"] = ch["cp"] + 3 + 1.5 * np.sin(2 * t - .4), ch["cy"] + 3 * np.sin(t)
+    for s, (p, st, land) in SHIELD_FEET.items():
+        ch.update(track(s, d, SHIELD_SPEED, p, st, land, n, .10, 30, .03, 12))
+    return twitch(braced(ch, n, lambda v: 1.0), n, .3, d)
+
+
+# ---- looking for something to keep ----------------------------------------------------------------
+
+BREAKS = 1.70                          # scavenge: when it goes to pieces in his hands
+FIND = np.array([.10, .52, 1.02])      # where what he has found stands, about the middle of it
+
+
+def scavenge():
+    """He bends down to something with his two free hands, slowly, as if it might run away. He has it - and it is in pieces.
+    He looks at his hands, then at what is left, his head on one side, then on the other. Then he gives it up."""
+    d = 6.4
+    held = lambda y, z: off_home(0, y, z)  # noqa: E731
+    ch, n = poses(d, [
+        (0, dict(carry=.4, cy=0, cd=0, cs=1, over=0, hw=.9, **held(0, 0), **right(ABOVE, ex=0, ey=0, ez=0, we=0))),
+        (.45, dict(py=-.03, ppitch=3, sp=5, sy=-3, hp=12, hy=-4, hr=9, jw=4, **left(hx=.04, hh=.10, hz=.14), **third(hx=.02, hh=.06, hz=.12), **held(0, .02))),
+        (1.05, dict(px=.03, py=-.21, pz=-.02, pyaw=-3, ppitch=15, sp=16, sy=-6, sr=-2, hp=10, hy=4, hr=-5, jw=10, **left(ex=.4, ey=.1, cu=-2, cf=14, wf=-8, wd=26, fc=-12, fs=9, fz=.22, fh=0), **third(ey=.1, wf=-8, wd=22, fc=-12, fs=9), **right(fz=-.10, fy=8), **held(-.16, .16))),
+        (1.45, dict(px=.03, py=-.27, pz=.0, ppitch=19, sp=21, sy=-7, hp=2, hy=2, hr=3, jw=2, **left(cf=20, wf=-2, wd=20, fc=-6, fs=8), **third(wf=-2, wd=16, fc=-6, fs=8), **held(-.22, .20))),
+        (BREAKS - .06, dict(py=-.275, sp=22, hp=0, jw=-4, **left(wf=6, wd=16, fc=16, fs=4), **third(wf=6, wd=14, fc=18, fs=4))),
+        (BREAKS + .04, dict(py=-.285, ppitch=20, sp=24, hp=6, jw=8, **left(wf=14, fc=40, fs=2), **third(wf=14, fc=42, fs=2))),
+        (BREAKS + .26, dict(px=.01, py=-.16, pz=-.05, ppitch=8, sp=4, sy=-2, hp=-16, hy=0, hr=0, jw=24, **left(cu=8, cf=10, wf=-10, wd=26, fc=-10, fs=9), **third(wf=-10, wd=22, fc=-10, fs=9), **held(-.10, .10))),
+        (2.55, dict(py=-.15, pz=-.03, ppitch=9, sp=12, sy=0, hp=14, hy=10, hr=4, jw=6, **left(cu=2, cf=12, wf=8, wd=4, fc=12, fs=5), **third(wf=8, wd=4, fc=12, fs=5))),
+        (3.05, dict(py=-.17, ppitch=11, sp=15, hp=17, hy=20, hr=32, sy=5, sr=6, jw=3)),
+        (3.50, dict(hr=34, hy=21, sy=5, sr=6, jw=6, **left(fc=16), **third(fc=18))),
+        (4.10, dict(py=-.18, px=-.01, ppitch=12, sp=17, sy=-7, sr=-6, hp=19, hy=-20, hr=-32, jw=2, **left(cu=-3, cf=8, wf=2, wd=8, fc=8), **third(wf=2, wd=8, fc=8))),
+        (4.60, dict(hr=-34, hy=-21, sy=-7, sr=-6, hp=19, jw=5)),
+        (5.05, dict(px=0, py=-.20, ppitch=13, sp=22, sy=0, sr=0, hp=22, hy=0, hr=-6, jw=-3, **left(cu=-6, cf=4, wf=0, wd=10, fc=6, fs=2), **third(wf=0, wd=6, fc=6, fs=2), **held(-.12, .10))),
+        (5.45, dict(py=-.09, pz=-.02, ppitch=4, sp=6, hp=16, hy=-8, hr=2, jw=9, **left(cu=3, ex=.1, ey=0, fz=.18, fh=.03), **third(ey=0), **right(fz=-.05), **held(-.05, .04))),
+        (5.80, dict(**left(fz=.04, fh=.03), **right(fz=0, fy=0))),
+        (d, {k: 0 for k in STRUCK if k not in WHOLE} | dict(hw=.9, carry=.4, cd=0, cs=1, cy=0, over=0, **left(ex=0, ey=0), **third(ey=0)) | off_home(0, 0, 0))], lag=.5, home=False)
+    ch["cp"] = floor_angle(ch["by"])                              # it lies behind him while he bends
+    # His hands: either side of it, then through it; up before his face, down over what is left, and away.
+    L, T = FIND + [.20, .06, -.10], FIND + [-.16, .0, -.16]
+    ch = hands_to(ch, n, "l", [(0, L, 0), (.45, L + [.10, .34, -.30], .25), (1.05, L + [.10, .16, -.12], .9), (1.45, L + [.05, .04, 0], 1), (BREAKS - .06, L, 1), (BREAKS + .04, L + [-.13, -.03, .02], 1),
+                                (BREAKS + .26, L + [.16, .52, -.34], 1), (2.35, L + [.02, .56, -.36], 1), (2.75, L + [.03, .52, -.36], 1), (3.45, L + [.08, .32, -.34], 1), (4.55, L + [.10, .20, -.34], 1), (5.05, L + [.12, .12, -.40], .8), (5.80, L + [.14, .12, -.5], 0), (d, L, 0)])
+    ch = hands_to(ch, n, "t", [(0, T, 0), (.50, T + [.02, .30, -.26], .25), (1.12, T + [-.03, .14, -.10], .9), (1.45, T + [-.03, .03, 0], 1), (BREAKS - .06, T, 1), (BREAKS + .04, T + [.10, -.02, .02], 1),
+                                (BREAKS + .28, T + [-.02, .42, -.26], 1), (2.40, T + [.04, .46, -.26], 1), (2.80, T + [.04, .42, -.26], 1), (3.50, T + [.0, .26, -.26], 1), (4.60, T + [.0, .16, -.26], 1), (5.10, T + [.02, .10, -.30], .8), (5.90, T, 0), (d, T, 0)])
+    return twitch(ch, n, .8)
 
 
 # ---- struck, risen, dead -------------------------------------------------------------------------
@@ -439,8 +627,9 @@ def floor(ch, n, sink=.02):
 
 
 CLIPS = {"idle": idle, "walk": walk, "stride": stride, "turn": turn, "slam_windup": slam_windup, "slam": slam, "recover": recover,
+         "shield_raise": shield_raise, "shield": shield, "shield_walk": shield_walk, "shield_lower": shield_lower, "scavenge": scavenge,
          "hit": hit, "stagger": stagger, "rise": rise, "death": death}
-LOOPS = ("idle", "walk", "stride", "turn")
+LOOPS = ("idle", "walk", "stride", "turn", "shield", "shield_walk")
 SLAM = ("slam_windup", "slam", "recover")
 
 

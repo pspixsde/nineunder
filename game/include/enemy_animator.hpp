@@ -36,6 +36,7 @@ struct EnemyPoseState {
     float sink = 0.0f;
     bool finishing = false;  ///< Playing `finished`.
     nu::Vec3 pin{0.0f};      ///< Shift that keeps its throat in his hand.
+    bool coffinTurned = false; ///< Brute: a slam has left his coffin on its other side.
     std::string_view playing; ///< The clip on screen, and whether it loops.
     bool looping = false;
     nu::Pose carry;          ///< The pose that the last cut left behind...
@@ -92,6 +93,7 @@ private:
         std::vector<nu::Mat4> idle;
         float markerScale = 1.0f;
         int anchor = -1; ///< FinisherMove::anchorJoint
+        int coffin = -1; ///< Brute.
         float fall = 0.0f;
 
         [[nodiscard]] const nu::AnimationClip* clip(std::string_view name) const;

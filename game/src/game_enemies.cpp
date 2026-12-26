@@ -99,6 +99,7 @@ void GameApp::killEnemy(Enemy& enemy) {
     enemy.windupTimer = 0.0f;
     enemy.windupFlashTimer = 0.0f;
     enemy.burnStacks.clear();
+    enemy.scavenging.prop = -1;
 
     alarmPack(enemy); // once the first falls, the others hunt him
 

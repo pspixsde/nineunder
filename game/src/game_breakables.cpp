@@ -138,7 +138,7 @@ int GameApp::propAt(const nu::Vec3& position, uint64_t userData) const {
     return -1;
 }
 
-void GameApp::strikeProp(size_t index, int power, const nu::Vec3& dir) {
+void GameApp::strikeProp(size_t index, int power, const nu::Vec3& dir, bool his) {
     if (index >= breakables_.size() || breakables_[index].broken) {
         return;
     }
@@ -152,6 +152,9 @@ void GameApp::strikeProp(size_t index, int power, const nu::Vec3& dir) {
     const nu::Vec2 swing = b.leanVelocity;
     if (strikeBreakable(b, obj.kind, needed, power, dir)) {
         breakProp(index, before, dir, swing);
+        if (his) {
+            angerScavengers(obj.position);
+        }
     } else {
         addPropBodies(index);
         motes_.puffAsh(obj.position + nu::Vec3{0.0f, 0.2f, 0.0f}, 4);

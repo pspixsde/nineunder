@@ -18,6 +18,7 @@ constexpr float kHoundTurn = 1.74533f; // rad/s
 constexpr float kBruteWalk = 1.3f;
 constexpr float kBruteStride = 3.6f;
 constexpr float kBruteTurn = 1.74533f;
+constexpr float kBruteShielded = 2.6f;
 
 float phase(float left, float duration) {
     return std::clamp(1.0f - left / std::max(duration, 0.0001f), 0.0f, 1.0f);
@@ -97,6 +98,17 @@ EnemyClipPhase enemyClipPhase(const Enemy& e, const EnemyArchetype& a, float spe
     }
     if (e.ai == EnemyAiState::Recover) {
         return {"recover", phase(e.recoverTimer, a.lungeRecover)};
+    }
+    if (e.scavenging.time >= 0.0f) {
+        return {"scavenge", std::min(e.scavenging.time / kScavengeSeconds, 1.0f)};
+    }
+    switch (e.shield.move) {
+    case ShieldMove::Raise: return {"shield_raise", std::min(e.shield.time / kShieldRaise, 1.0f)};
+    case ShieldMove::Lower: return {"shield_lower", std::min(e.shield.time / kShieldLower, 1.0f)};
+    case ShieldMove::Up:
+        return speed < 0.3f ? EnemyClipPhase{"shield", 0.0f, 1.0f, true}
+                            : EnemyClipPhase{"shield_walk", 0.0f, speed / (enemyModelScale(a) * kBruteShielded), true};
+    case ShieldMove::Down: break;
     }
     // Keep the release key intact for the lip socket. After it, moving Imps
     // use a gait below the waist and layer the remaining recoil over it.

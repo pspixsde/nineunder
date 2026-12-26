@@ -222,6 +222,10 @@ outright. The 0.7 s landing is the moment to hit back.
 
 ## Scavenger Brute
 
+He is neutral: he wanders about his place looking for urns, bones, coffins and empty husks, and breaks what he tries to pick
+up. He fights only once Scoriath has hurt him or broken a prop within `propHearing`. Shot at from afar he comes on behind his
+coffin and takes a quarter of the damage from the front; Q, or getting behind him, gets round it.
+
 Brute tier: 12 fireballs, a slam takes 22.6 % of his HP. The slowest regular enemy and the hardest hitter among them. He
 drags a coffin, takes it from below, heaves it slowly up behind his right shoulder and brings it down in front of him in
 0.2 s: the wind-up is the warning, the blow itself is too fast to answer. He keeps his distance between blows. The direction locks
@@ -231,7 +235,7 @@ at 70 % of the wind-up, so a late sidestep or a dash clears it; Q breaks the win
 | Stat | Key | Current | Suggested | Notes |
 |------|-----|---------|-----------|-------|
 | Max HP | `enemies.brute.maxHp` | 400 | | Rule 2: 12 D − 8 (two clips; Q + 10) |
-| Aggro radius (m) | `enemies.brute.aggroRadius` | 22 | | |
+| Aggro radius (m) | `enemies.brute.aggroRadius` | 22 | | Unused: he is neutral |
 | Roam speed | `enemies.brute.roamSpeed` | 1.3 | | His `walk` clip is made for this speed |
 | Chase speed | `enemies.brute.chaseSpeed` | 3.6 | | Half of Scoriath's run; his `stride` clip is made for this speed |
 | Wind-up range (m) | `enemies.brute.attackRange` | 2.5 | | Barely more than `slamStand`, so the first blow comes from where all the others do. Step (1.2) + reach (3.1) leave 1.8 m for whoever backs away |
@@ -251,6 +255,12 @@ at 70 % of the wind-up, so a late sidestep or a dash clears it; Q breaks the win
 | Slam stand (m) | `enemies.brute.slamStand` | 2.3 | | How far from Scoriath he strikes: the middle of the coffin lands on him. Between blows he stays there |
 | Knockback share | `enemies.brute.knockback` | 0.4 | | How far Q moves him: 1 = like an Imp |
 | Turn rate (°/s) | `enemies.brute.turnRate` | 150 | | He comes round slowly: circle him |
+| Hears a prop break (m) | `enemies.brute.propHearing` | 15 | | Any prop Scoriath breaks this near makes him hostile |
+| Shield from (m) | `enemies.brute.shieldRange` | 6 | | Hit by a shot from at least this far, he takes cover (0.5 s, standing) |
+| Shield down (m) | `enemies.brute.shieldDrop` | 4.5 | | He lowers it here (0.45 s, standing) and strikes with it |
+| Shield hold (s) | `enemies.brute.shieldSeconds` | 2.5 | | After the last shot that hit him |
+| Shield damage share | `enemies.brute.shieldDamage` | 0.25 | | Of a shot within 70° of his front; it does not set him burning. Q ignores the shield and breaks it |
+| Shield speed | `enemies.brute.shieldSpeed` | 3 | | Slower than his chase (3.6) |
 | Body radius (m) | `enemies.brute.bodyRadius` | 0.96 | | Hit volume |
 | Body half-height (m) | `enemies.brute.halfHeight` | 1.5 | | Hit volume and model scale |
 

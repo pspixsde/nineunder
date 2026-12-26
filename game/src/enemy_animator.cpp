@@ -48,6 +48,9 @@ float blendSeconds(std::string_view from, std::string_view to) {
     if (to == "land") {
         return 0.05f;
     }
+    if (from == "scavenge" || (from.starts_with("shield") && from != "shield_lower" && !to.starts_with("shield"))) {
+        return 0.24f; // he straightens up; the coffin has to come round from before him
+    }
     return to == "stagger" || to == "hit" || to == "death" ? 0.07f : 0.12f; // blows land hard
 }
 
@@ -55,6 +58,7 @@ float blendSeconds(std::string_view from, std::string_view to) {
 constexpr nu::Vec4 kImpRim{0.95f, 0.66f, 0.50f, 0.30f};
 constexpr float kLeanMax = 0.24f; // radians
 constexpr float kLookMax = 0.9f;
+const nu::Quat kTurnedOver{0.0f, 0.0f, 1.0f, 0.0f}; ///< Half a turn about the coffin's length (its y).
 
 /// Leaning, climbing, bending: what the way it moves does to a Hellhound's whole body.
 void carryWeight(EnemyPoseState& s, const Enemy& e, float speed, float rise, float dt) {
@@ -83,6 +87,18 @@ void bendInto(nu::Pose& pose, const EnemyPoseState& s, const Enemy& e, std::span
     const float bend = s.playing == "turn" ? 0.0f : std::clamp(s.swing * 0.13f, -0.55f, 0.55f);
     yaw(spine, bend);
     yaw(neck, std::clamp(e.lookYaw * 0.8f - bend * 0.6f, -kLookMax, kLookMax));
+}
+
+/// Is the coffin nearer to where it lay when the clip has it turned over? It is alike from both sides, and every slam
+/// lays it on the other one: he goes on with it as it is.
+bool coffinTurned(const nu::Mat4& lay, const nu::Skeleton& skeleton, const nu::AnimationClip& clip, float seconds, size_t coffin) {
+    nu::Pose pose;
+    std::vector<nu::Mat4> globals, palette;
+    nu::sampleClip(skeleton, clip, seconds, false, pose);
+    nu::computeSkinPalette(skeleton, pose, globals, palette);
+    const nu::Quat was = glm::normalize(glm::quat_cast(nu::Mat3{lay}));
+    const nu::Quat now = glm::normalize(glm::quat_cast(nu::Mat3{globals[coffin]}));
+    return std::abs(glm::dot(was, now * kTurnedOver)) > std::abs(glm::dot(was, now));
 }
 
 /// The two ends of the great crescent's edge, from the joint in his grip: heel and toe.
@@ -213,6 +229,9 @@ void EnemyAnimator::load(nu::Renderer& renderer, const EnemyArchetypes& types) {
         std::vector<nu::Mat4> globals, palette;
         nu::sampleClip(skeleton, *c.model->findAnimation("idle"), 0.0f, false, pose);
         nu::computeSkinPalette(skeleton, pose, globals, c.idle);
+        if (i == static_cast<size_t>(EnemyType::Brute)) {
+            c.coffin = skeleton.find("coffin");
+        }
         if (!twin && hasFinisher(static_cast<EnemyType>(i))) {
             c.anchor = skeleton.find(finisherMove(static_cast<EnemyType>(i)).anchorJoint);
         }
@@ -323,6 +342,10 @@ void EnemyAnimator::update(float dt, std::span<const Enemy> enemies, const Tunin
         const bool stepping = choice.loop && e.type == EnemyType::Imp && e.spitTimer > 0.0f;
         const bool firstStep = stepping && state.playing == "spit";
         if (choice.name != state.playing) {
+            if (c.coffin >= 0 && !state.globals.empty()) {
+                const float at = !choice.loop ? choice.phase : choice.name == "idle" ? 0.0f : state.stridePhase;
+                state.coffinTurned = coffinTurned(state.globals[static_cast<size_t>(c.coffin)], skeleton, *clip, at * clip->duration, static_cast<size_t>(c.coffin));
+            }
             if (!state.pose.empty() && !(choice.loop && state.looping)) {
                 state.carryTime = state.carryLeft = firstStep ? 0.05f : blendSeconds(state.playing, choice.name);
                 state.carry = state.pose;
@@ -353,7 +376,12 @@ void EnemyAnimator::update(float dt, std::span<const Enemy> enemies, const Tunin
         } else {
             nu::sampleClip(skeleton, *clip, choice.phase * clip->duration, false, state.pose);
         }
-        if (brute && e.alive && state.playing != "slam" && state.playing != "recover") { // then the coffin leads
+        if (state.coffinTurned) {
+            auto& coffin = state.pose[static_cast<size_t>(c.coffin)].rotation;
+            coffin = coffin * kTurnedOver;
+        }
+        const bool coffinLeads = state.playing == "slam" || state.playing == "recover" || state.playing.starts_with("shield");
+        if (brute && e.alive && !coffinLeads && state.playing != "scavenge") {
             bendInto(state.pose, state, e, c.spine, c.neck);
         }
         if (hound && !finishing) {
@@ -373,7 +401,7 @@ void EnemyAnimator::update(float dt, std::span<const Enemy> enemies, const Tunin
             if (const auto* hit = c.model->findAnimation("hit")) {
                 const float t = std::clamp(1.0f - e.hitFlashTimer / std::max(feel.hitFlash, 0.001f), 0.0f, 1.0f);
                 nu::sampleClip(skeleton, *hit, hit->duration * t, false, state.layer);
-                const bool slamming = brute && (state.playing == "slam" || state.playing == "recover");
+                const bool slamming = brute && coffinLeads;
                 nu::blendPoses(state.pose, state.layer, 0.8f * (1.0f - t), state.pose, slamming ? c.slamMask : c.hitMask);
             }
         }

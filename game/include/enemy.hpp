@@ -2,10 +2,12 @@
 
 // General enemy: one `Enemy` struct for every kind, and an `EnemyArchetype` table that says
 // how each kind fights (stats, speeds, ranges, attack, sounds): the Imp spits from range, the
-// Hellhound (PLAYTEST #7) runs you down and lunges, the Scavenger Brute walks up and brings a coffin down.
+// Hellhound (PLAYTEST #7) runs you down and lunges, the Scavenger Brute minds his own business until he is provoked,
+// then walks up and brings a coffin down.
 
 #include "map_data.hpp"
 #include "navigation.hpp"
+#include "scavenger.hpp"
 #include "sound_bank.hpp"
 
 #include "nu/math/math.hpp"
@@ -86,6 +88,14 @@ struct EnemyArchetype {
     float knockback = 1.0f;      ///< Part of a shove that moves it.
     float dropHeight = 6.0f;     ///< Highest ledge it jumps down from while it hunts him; 0: it keeps to the ramps.
     float turnRate = 0.0f;       ///< Degrees per second it can turn; it runs where it faces. 0: turns freely.
+    // The Scavenger Brute (scavenger.hpp).
+    bool neutral = false;        ///< Hunts him only once he has hurt it or broken something near it.
+    float propHearing = 15.0f;   ///< Metres it hears a prop break from.
+    float shieldRange = 6.0f;    ///< Shot at from here on out, he comes on behind his coffin...
+    float shieldDrop = 4.5f;     ///< ...and takes it down this near, to strike with it...
+    float shieldSeconds = 2.5f;  ///< ...or so long after the last shot that hit him.
+    float shieldDamage = 0.25f;  ///< Part of a shot that gets through.
+    float shieldSpeed = 3.0f;    ///< m/s behind it.
 
     // WardenAxe: the chop uses attackRange, attackDamage, windupDuration, slamReach and slamRadius.
     float sweepRange = 7.6f;  ///< He starts a sweep from here: the lunge carries him the rest.
@@ -193,6 +203,7 @@ using EnemyArchetypes = std::array<EnemyArchetype, static_cast<size_t>(EnemyType
     b.slamReach = 3.1f;
     b.knockback = 0.4f;
     b.turnRate = 150.0f;
+    b.neutral = true;
     b.windupSfx = Sfx::BruteWindup;
     b.attackSfx = Sfx::BruteSwing;
     b.deathSfx = Sfx::BruteDeath;
@@ -329,6 +340,9 @@ struct Enemy {
     float lungeTimer = 0.0f;
     float recoverTimer = 0.0f;
     bool lungeHit = false;
+    // The Scavenger Brute.
+    Scavenging scavenging{};
+    CoffinShield shield{};
     // What has a turnRate has weight: it gathers speed, slows into a bend and slides out of a stop.
     float pace = 0.0f;        ///< Metres per second along its facing now.
     float yawRate = 0.0f;     ///< Radians per second it turns now (+ to its left).

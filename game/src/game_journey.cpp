@@ -150,7 +150,7 @@ int GameApp::aliveIn(int place) const {
 }
 
 bool GameApp::noticesHim(const Enemy& enemy, float distance) {
-    return screen_ != AppScreen::Death && distance <= enemy.aggroRadius &&
+    return screen_ != AppScreen::Death && !archetype(enemy).neutral && distance <= enemy.aggroRadius &&
            (enemy.place < 0 || (nearPlace(enemy.place, character().position(), 3.0f) &&
                                 std::abs(character().position().y - enemy.position.y) < 7.0f));
 }
@@ -168,7 +168,7 @@ void GameApp::alarmPack(const Enemy& fallen) {
     for (Enemy& other : enemies_) {
         const bool hears = fallen.place < 0 ? run_.wave == 0
                                             : other.place == fallen.place && flatDistance(other.position, fallen.position) < kPackHears;
-        if (other.alive && !other.aggroed && hears) {
+        if (other.alive && !other.aggroed && hears && !archetype(other).neutral) {
             other.aggroed = true;
             other.returning = false;
             other.ai = EnemyAiState::Chase;

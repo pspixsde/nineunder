@@ -57,6 +57,7 @@ constexpr float kTurnGather = 0.10f;       ///< Seconds to swing the body up to 
 constexpr float kBendSpeed = 0.28f;        ///< Of its speed, left while what it wants lies behind it.
 constexpr float kSideSlip = 0.30f;         ///< Radians it can step off its facing.
 constexpr float kLookReach = 1.0f;         ///< Radians the head turns off the body.
+constexpr float kLookAround = 1.3f;        ///< Radians per second of its swing from side to side while he looks for something.
 
 // Jumping down off a ledge.
 constexpr float kGravityY = -18.0f;        ///< As the player falls (physics_world.cpp).
@@ -228,6 +229,7 @@ void GameApp::beginLeap(Enemy& enemy, nu::Vec2 below) {
     enemy.leap.time = running ? timing.gather : 0.0f;
     enemy.leap.land = 0.0f;
     enemy.windingUp = false;
+    enemy.shield = {};
     ++enemy.pathIndex;
     if (aiDebug_) {
         NU_GAME_INFO("{} jumps down {:.1f} m from ({:.1f}, {:.1f})", archetype(enemy).name,
@@ -391,10 +393,15 @@ void GameApp::updateEnemyAiOne(Enemy& enemy, float dt) {
     const bool weight = arch.turnRate > 0.0f;
     if (weight) {
         const nu::Vec3 to = flatDir(enemy.position, playerPos);
-        const float look = enemy.aggroed && enemy.ai != EnemyAiState::Lunge ? wrapAngle(std::atan2(to.x, to.z) - enemy.yaw) : 0.0f;
+        float look = enemy.aggroed && enemy.ai != EnemyAiState::Lunge ? wrapAngle(std::atan2(to.x, to.z) - enemy.yaw) : 0.0f;
+        if (arch.neutral && !enemy.aggroed) { // his eyes are on what he is after, or all over the place
+            const Scavenging& s = enemy.scavenging;
+            const nu::Vec3 find = s.prop >= 0 ? flatDir(enemy.position, arenaMap_.objects[static_cast<size_t>(s.prop)].position) : nu::Vec3{0.0f};
+            look = s.time >= 0.0f ? 0.0f : s.prop >= 0 ? wrapAngle(std::atan2(find.x, find.z) - enemy.yaw) : kLookReach * std::sin(s.looked * kLookAround);
+        }
         // Not at what is right behind it: the head would whip from one shoulder to the other.
         const float aim = std::clamp(look, -kLookReach, kLookReach) * (1.0f - glm::smoothstep(2.2f, 2.9f, std::abs(look)));
-        enemy.lookYaw += (aim - enemy.lookYaw) * std::min(1.0f, dt * 9.0f);
+        enemy.lookYaw += (aim - enemy.lookYaw) * std::min(1.0f, dt * (enemy.aggroed ? 9.0f : 4.0f));
     }
 
     if (enemy.ai == EnemyAiState::Lunge) {
@@ -458,6 +465,10 @@ void GameApp::updateEnemyAiOne(Enemy& enemy, float dt) {
         return;
     }
 
+    if (updateShield(enemy, dt)) {
+        return;
+    }
+
     if (enemy.ai == EnemyAiState::Roam && enemy.returning) {
         steerTo(enemy, enemy.spawnPosition);
         const bool home = flatDistance(enemy.position, enemy.spawnPosition) < 3.0f;
@@ -469,6 +480,9 @@ void GameApp::updateEnemyAiOne(Enemy& enemy, float dt) {
         return;
     }
     if (enemy.ai == EnemyAiState::Roam) {
+        if (arch.neutral && updateScavenging(enemy, dt)) {
+            return;
+        }
         enemy.roamRetargetTimer -= dt;
         if (enemy.roamRetargetTimer <= 0.0f) {
             pickEnemyRoamTarget(enemy);
@@ -530,7 +544,8 @@ void GameApp::updateMeleeAi(Enemy& enemy, float dt) {
     steerTo(enemy, goal);
     const bool stuck = !enemy.pathReached && enemy.pathIndex >= enemy.path.size();
     const float standOff = arch.attack == EnemyAttack::MeleeLunge ? 1.2f : arch.slamStand;
-    if (dist > standOff && !stuck && followPath(enemy, arch.chaseSpeed * enemyMoveMultiplier(enemy), dt)) {
+    const float speed = enemy.shield.up() ? arch.shieldSpeed : arch.chaseSpeed;
+    if (dist > standOff && !stuck && followPath(enemy, speed * enemyMoveMultiplier(enemy), dt)) {
         // on its way
     } else if (arch.turnRate > 0.0f) {
         stride(enemy, toPlayer, 0.0f, dt); // at his feet, or as close as it can get: watch him
@@ -541,7 +556,7 @@ void GameApp::updateMeleeAi(Enemy& enemy, float dt) {
     // Close, on his level, facing him and nothing in the way: wind up.
     const nu::Vec2 reach = xz(enemy.position + toPlayer * std::max(0.0f, dist - 1.0f));
     if (dist <= arch.attackRange && std::abs(playerFeet - enemy.position.y) < kLungeMaxRise &&
-        enemy.attackCooldown <= 0.0f && glm::dot(heading(enemy.yaw), toPlayer) > kLungeFacing &&
+        enemy.attackCooldown <= 0.0f && !enemy.shield.up() && glm::dot(heading(enemy.yaw), toPlayer) > kLungeFacing &&
         (!nav_.valid() || walkableLine(nav_, xz(enemy.position), reach))) {
         enemy.lungeDir = toPlayer;
         beginEnemyWindup(enemy);

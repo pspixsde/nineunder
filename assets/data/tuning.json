@@ -171,7 +171,13 @@
       "slamRadius": 0.9,
       "slamStand": 2.3,
       "knockback": 0.4,
-      "turnRate": 150
+      "turnRate": 150,
+      "propHearing": 15,
+      "shieldRange": 6,
+      "shieldDrop": 4.5,
+      "shieldSeconds": 2.5,
+      "shieldDamage": 0.25,
+      "shieldSpeed": 3
     },
     "warden": {
       "maxHp": 1632,

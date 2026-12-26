@@ -246,6 +246,12 @@ std::vector<TuningField> tuningFields(Tuning& t) {
             add(k + "slamStand", e.slamStand);
             add(k + "knockback", e.knockback);
             add(k + "turnRate", e.turnRate);
+            add(k + "propHearing", e.propHearing);
+            add(k + "shieldRange", e.shieldRange);
+            add(k + "shieldDrop", e.shieldDrop);
+            add(k + "shieldSeconds", e.shieldSeconds);
+            add(k + "shieldDamage", e.shieldDamage);
+            add(k + "shieldSpeed", e.shieldSpeed);
         }
     }
 

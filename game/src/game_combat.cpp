@@ -81,12 +81,7 @@ void GameApp::damageEnemy(Enemy& imp, float amount, const nu::Vec3& hitPos, bool
     }
 
     // Damage always aggroes, even outside aggro radius.
-    imp.grudge = kGrudgeSeconds;
-    if (!imp.aggroed) {
-        imp.aggroed = true;
-        imp.returning = false;
-        imp.ai = EnemyAiState::Chase;
-    }
+    provoke(imp);
 
     if (imp.hp <= 0.0f) {
         killEnemy(imp);
@@ -174,7 +169,7 @@ void GameApp::pyroclasmBlast(const nu::Vec3& center, const Enemy* skip) {
             std::abs(center.y - mid) > p.blastRadius + arch.halfHeight) {
             continue;
         }
-        damageEnemy(enemy, damage, enemy.position + nu::Vec3{0.0f, 1.0f, 0.0f});
+        takeShot(enemy, damage, enemy.position + nu::Vec3{0.0f, 1.0f, 0.0f}, flatDir(center, enemy.position), false);
         ++hits;
     }
 
@@ -349,10 +344,10 @@ void GameApp::updateProjectiles(float dt) {
                 }
             }
             if (target != nullptr) {
-                const nu::Vec3 hitAt = from + dir * targetT;
+                const nu::Vec3 hitAt = shotStop(*target, from + dir * targetT, dir);
                 abilityFx_.extendWake(proj.wake, hitAt);
                 abilityFx_.burst(hitAt, -dir, shotPower(proj), true, terrain_.surfaceHeight(hitAt));
-                damageEnemy(*target, proj.damage, hitAt, proj.appliesBurn);
+                takeShot(*target, proj.damage, hitAt, dir, proj.appliesBurn);
                 triggerHitFeel(proj.heavyFeel);
                 // Hit confirm: non-positional so it never fades out with camera distance.
                 sounds_.play(Sfx::FireballHit);

@@ -294,6 +294,7 @@ bool GameApp::staggerEnemy(Enemy& enemy, float seconds) {
         enemy.warden.lanternCooldown = std::max(enemy.warden.lanternCooldown, 0.4f * archetype(enemy).guardInterval);
     }
     loseSnare(enemy);
+    enemy.shield = {};
     if (archetype(enemy).attack != EnemyAttack::RangedSpit) {
         enemy.ai = EnemyAiState::Recover; // knocked off its feet: stands still, then chases again
         enemy.recoverTimer = enemy.type == EnemyType::Warden ? seconds : std::max(enemy.recoverTimer, seconds);
@@ -692,7 +693,9 @@ void GameApp::runDevAbilityPlan(float dt) {
                     char* next = nullptr;
                     const float x = std::strtof(it->ability.c_str() + 3 + id.size(), &next);
                     const nu::Vec2 at{x, std::strtof(next + 1, nullptr)};
-                    spawnHunter(static_cast<EnemyType>(i), {at.x, terrain_.surfaceHeight(at), at.y}, 0.0f, encounter_.place).grudge = 60.0f;
+                    spawnHunter(static_cast<EnemyType>(i), {at.x, terrain_.surfaceHeight(at), at.y}, 0.0f, encounter_.place);
+                    provoke(enemies_.back());
+                    enemies_.back().grudge = 60.0f;
                 }
             }
         } else if (it->ability.starts_with("walk")) { // walk, walkturn, walkback, walkside

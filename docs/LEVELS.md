@@ -116,8 +116,8 @@ model in `assets/source/env/kit_den.py`). It stands outside the walkable ground 
 |------|-------|
 | Position, facing, footprint | `kDen*` in `level_ground.hpp`; `inDen()` keeps scenery out of it |
 | Mouth | 8.12 m wide, about 6 m high under the lintel after `kDenScale`, for two Wardens abreast |
-| The way the Wardens take | `emergeSpot` in `den_chains.cpp`; where they stop is also `ArenaGreybox::den.outside` |
-| Chains across the mouth | Two, from the top rings, never lower than 3.1 m so that a Brute (2.8 m) walks under them. `DenChains` (`den_chains.cpp`) works them out link by link; the kit has only the link (`den_link`) |
+| The way the Wardens take | `emergeSpot` in `den_chains.cpp`; the hunt starts from `ArenaGreybox::den.outside` after the fade: there they have changed places, so that their trailing axes point away from each other |
+| Chains across the mouth | Two, from the top rings, their underside 2.95 m up, so that a Brute (2.8 m) walks under them. `DenChains` (`den_chains.cpp`) works them out link by link; the kit has only the link (`den_link`) |
 
 - **Nobody gets in.** One solid block fills the mouth for bodies and the camera. Shots fly on and are swallowed further in.
 - **Nothing shows inside.** The throat is painted black, and six black sheets thicken toward the back, so no fire lights it.

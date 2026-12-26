@@ -22,7 +22,7 @@ struct WardenDen {
     nu::Vec3 mouth{};
     nu::Vec3 facing{};
     float yaw = 0.0f;                   ///< Radians about +Y: a model facing +Z looks out of the mouth.
-    std::array<nu::Vec3, 2> outside{};  ///< Where the two of them stand once they are out, the mirrored one second.
+    std::array<nu::Vec3, 2> outside{};  ///< Where the two of them start the hunt after the scene; the mirrored one is second.
     std::vector<nu::DrawItem> link;     ///< One link of the chains across the mouth (den_chains.hpp), along x.
 
     /// From the den's own space (den_chains.hpp: x across the mouth, z out of it) into the world.

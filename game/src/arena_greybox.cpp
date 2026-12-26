@@ -91,6 +91,10 @@ void scaleArena(ArenaGreybox& arena, float s) {
     return out;
 }
 
+/// Where the twins start the hunt, from the middle of the mouth: out to the side, and forward. In their gait the axes trail
+/// 4.3 m to the side, so behind the black at the end of the scene they change places: away from each other, past the braziers.
+constexpr nu::Vec2 kHuntFrom{2.4f, 6.6f};
+
 /// The Wardens' den: the bluff from the kit, what stops him at its mouth, and the dark inside.
 void buildDen(ArenaGreybox& arena, nu::MeshFactory& meshes, nu::PhysicsWorld& physics, MeshPool& pool, const EnvArt& art) {
     WardenDen& den = arena.den;
@@ -100,7 +104,7 @@ void buildDen(ArenaGreybox& arena, nu::MeshFactory& meshes, nu::PhysicsWorld& ph
     const nu::Quat turn = procgen::yawQuat(den.yaw);
     const auto at = [&](const nu::Vec3& local) { return den.mouth + turn * (local * kDenScale); }; // z: out of the mouth
     for (size_t k = 0; k < 2; ++k) {
-        den.outside[k] = den.mouth + turn * emergeSpot(kEmergeSeconds, twinSide(k == 1));
+        den.outside[k] = den.mouth + turn * nu::Vec3{-twinSide(k == 1) * kHuntFrom.x, 0.0f, kHuntFrom.y};
     }
 
     const nu::Mat4 place = trs(den.mouth, den.yaw, nu::Vec3{kDenScale});

@@ -14,6 +14,7 @@ using namespace nine;
 namespace {
 
 constexpr float kStep = 1.0f / 60.0f;
+constexpr float kLinkBelow = 0.25f; ///< A link reaches this far below its middle: (.33 + .13) of .46 in kit_den.py, at the den's scale.
 constexpr float kBruteWalks = 2.80f; ///< The highest point of a Brute, coffin and all, on his way out.
 
 /// One of the twins, in the den's own space.
@@ -54,7 +55,7 @@ float widest(const DenChains& chains, size_t first, size_t count) {
 TEST_CASE("The den's chains hang still, whole, and clear of a Brute's head") {
     DenChains chains;
     CHECK(chains.still());
-    CHECK(chains.lowest() > kBruteWalks + 0.1f);
+    CHECK(chains.lowest() - kLinkBelow > kBruteWalks + 0.1f);
     CHECK(chains.lowest() < 3.6f); // they do hang
     const auto first = chains.link(12, 0.0f);
     for (int i = 0; i < 120; ++i) {
@@ -123,7 +124,7 @@ TEST_CASE("A skipped scene leaves the chains down and at rest") {
     CHECK(chains.still());
     CHECK(chains.lowest() < 0.12f);
     chains.hang();
-    CHECK(chains.lowest() > kBruteWalks);
+    CHECK(chains.lowest() - kLinkBelow > kBruteWalks + 0.1f);
 }
 
 TEST_CASE("The twins pass each other, the lintel and the piers without touching them") {

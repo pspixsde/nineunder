@@ -369,7 +369,7 @@ void GameApp::drawMapEditorUi() {
         if (isPropKind(obj.kind)) {
             editorNavDirty_ |= ImGui::SliderFloat("Yaw", &obj.yaw, -180.0f, 180.0f, "%.0f deg");
             editorNavDirty_ |= ImGui::SliderFloat("Scale", &obj.scale, 0.5f, 2.0f, "%.2f");
-            editorNavDirty_ |= ImGui::SliderInt("Variant", &obj.variant, 0, 2);
+            editorNavDirty_ |= ImGui::SliderInt("Variant", &obj.variant, 0, obj.kind == MapObjectKind::Pillar ? 4 : 2);
         }
         if (isTerrainKind(obj.kind)) {
             bool changed = false;

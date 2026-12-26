@@ -146,6 +146,15 @@ None open. Answered 2026-12-14:
 
 ## Session log
 
+### Unreleased — Arena I cleanup
+
+Owner request from chat: fix floating and repetitive pieces, deepen the Hellhound dens, put the lanterns out, clear spots where anyone gets stuck.
+Checked in scripted runs: `--probe 1` finds no spot he or an enemy can't leave; shots go out inside both kinds of den. Not yet checked by hand:
+
+- Walk along the crags and behind the terrace of the pool court. Do you or an enemy still catch on anything?
+- Shoot into a den, also with Pyroclasm. Does it feel like a hole? How does the muffled sound fit?
+- Is the arena too dark in places now that the lanterns are out?
+
 ### v0.25.0 — Where enemies come from
 
 Owner request from chat: no enemy rises from the ink. Imps come out of husks, Hellhounds out of crevices, Brutes roam and in the last court leave the den.

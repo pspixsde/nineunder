@@ -45,7 +45,8 @@ constexpr const char* kKitFiles[] = {"arena_columns", "arena_arches", "arena_rui
                                        "arena_husk",    "arena_tally",  "arena_wall",
                                        "arena_windows", "arena_piers", "arena_gate", "arena_den", "arena_crevice",
                                        "arena_ramparts", "arena_statues", "arena_scales", "arena_bridges", "arena_pylon", "arena_tolls",
-                                       "arena_coffins", "arena_cart", "arena_lantern", "arena_ferry", "arena_ribs", "arena_snare"};
+                                       "arena_coffins", "arena_cart", "arena_lantern", "arena_ferry", "arena_ribs", "arena_snare",
+                                       "arena_details"};
 constexpr const char* kMaps[] = {"albedo", "normal", "orm"};
 
 [[nodiscard]] std::optional<EnvMat> matByName(std::string_view name) {
@@ -245,9 +246,9 @@ void EnvArt::load(nu::Renderer& renderer) {
             NU_LOG_ERROR("Arena kit missing: models/env/{}.glb (build it with assets/source/env/kit.py)", kKitFiles[k]);
             continue;
         }
-        const bool scatter = std::string_view{kKitFiles[k]} == "arena_ruins";
         for (size_t i = 0; i < scene->meshes.size(); ++i) { // "<piece>:<surface>"
             nu::GltfMeshData& m = scene->meshes[i];
+            const bool scatter = std::string_view{kKitFiles[k]} == "arena_ruins" || m.name.starts_with("crag_");
             const size_t colon = m.name.find(':');
             const auto mat = colon == std::string::npos ? std::nullopt : matByName(std::string_view{m.name}.substr(colon + 1));
             if (!mat) {

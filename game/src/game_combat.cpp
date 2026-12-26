@@ -258,6 +258,16 @@ void GameApp::updateProjectiles(float dt) {
             continue;
         }
 
+        if (proj.swallowed >= 0.0f) {
+            proj.swallowed += dt;
+            proj.position += proj.velocity * dt;
+            abilityFx_.extendWake(proj.wake, proj.position);
+            if (proj.swallowed >= kSwallowTime) {
+                proj.lifetime = 0.0f;
+            }
+            continue;
+        }
+
         if (proj.flame) {
             steerFlame(proj, dt);
         } else if (proj.owner == ProjectileOwner::Player && drawIntoLantern(proj, dt)) {
@@ -399,6 +409,20 @@ void GameApp::updateProjectiles(float dt) {
         if (worldT <= len) {
             proj.position = from + dir * worldT;
             const bool fire = proj.owner == ProjectileOwner::Player || proj.flame;
+            if (worldSurface == Surface::Dark) { // a den: no burst shows how deep it goes, the shot is only seen getting smaller
+                if (aiDebug_) {
+                    NU_GAME_INFO("The dark swallows a shot at ({:.2f}, {:.2f}, {:.2f})", proj.position.x, proj.position.y, proj.position.z);
+                }
+                sounds_.playAt(fire ? Sfx::ImpactStone : Sfx::InkSplat, proj.position + dir * 6.0f, 0.35f);
+                proj.muzzle = nu::Vec3{0.0f};
+                proj.velocity = dir * kSwallowSpeed;
+                proj.gravity = 0.0f;
+                proj.swallowed = 0.0f;
+                if (!fire) {
+                    proj.lifetime = 0.0f;
+                }
+                continue;
+            }
             spawnImpact(proj.position, worldNormal, worldSurface, fire ? ProjectileOwner::Player : proj.owner);
             if (worldSurface == Surface::Ink) { // it goes in and goes out: no burst
                 if (worldInk) {

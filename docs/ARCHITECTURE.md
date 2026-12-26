@@ -139,6 +139,7 @@ runs repeatable, for picture comparisons. Time the `release` preset: `dev` spend
 | `impact_fx.cpp` | `ImpactFx`: what the Brute's coffin throws up where it lands: dust, grit and stones that bounce. Looks only, no damage |
 | `player_footing.cpp` | How deep the ink has him, whether he is falling and how hard he lands (no GPU code, tested) |
 | `navigation.cpp` | The walkable grid and the way through it, ledges to jump down from included (`navDrop`, `leapArc`; no GPU code, tested). `--probe 1` checks and times every way |
+| `game_probe.cpp` | `--probe 1`, second half: walks him everywhere and finds the spots he or an enemy can't leave (`docs/LEVELS.md`) |
 | `clip_file.cpp` | Loads `<model>_<name>.glb`: clips that lie beside a model. They win over the model's own |
 | `cloth_sim.cpp` | The cloth round Scoriath's hips (in `NineUnderLogic`, tested) |
 | `game_death.cpp` | His death: the fall (steps, thuds, the slope he lies on), his fire going out, the slow camera, when the death screen comes up and skipping it |

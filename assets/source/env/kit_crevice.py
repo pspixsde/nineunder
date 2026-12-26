@@ -9,6 +9,8 @@ import math
 import numpy as np
 from kit_lib import *
 
+PI = math.pi
+
 rnd = np.random.default_rng
 FLOOR = -.5
 
@@ -62,11 +64,16 @@ def paint_for(half, high, seed):
     """Pale ash outside; black from a hand's breadth in, so that nothing shows how deep it goes."""
     def paint(p, n):
         within = (abs(p[:, 0]) < half + .55) & (p[:, 1] < high + .35)
-        light = np.where(within, smooth(-.95, .12, p[:, 2] + (fbm(p, 3, seed) - .5) * .3) ** 1.7, 1.0)
+        # It begins to go dark on the lips already, and the deep of it is black: there is nothing to see in there.
+        deep = p[:, 2] + (fbm(p, 3, seed) - .5) * .34
+        light = np.where(within, smooth(-.62, .22, deep) ** 1.9 * (.62 + .38 * smooth(.1, .8, deep)), 1.0)
         # What crawls in and out has rubbed its char off on the lips.
         lip = within * smooth(.75, .1, abs(p[:, 2])) * smooth(high + .3, .2, p[:, 1])
         soot = smooth(.40, .62, fbm(p * [1, .5, 1], 4, seed + 1)) * lip * .55
-        return (light * (1 - soot))[:, None] * np.ones(3), .3 * soot * (light > .5)
+        # Claws, dragged down both sides of the way in.
+        rake = within * smooth(.62, .30, abs(p[:, 2] - .12)) * smooth(high * .85, high * .5, p[:, 1]) * smooth(half - .35, half - .1, abs(p[:, 0]))
+        claw = rake * smooth(.80, .97, np.sin((p[:, 2] * .9 + p[:, 1] * .35 + fbm(p, 2, seed + 5) * .25) * 62)) * .55
+        return (light * (1 - soot) * (1 - claw))[:, None] * np.ones(3), .3 * soot * (light > .5)
     return paint
 
 
@@ -87,7 +94,25 @@ def night(p, half, high):
     v = np.array([(x, y + .02 * math.sin(x * 5 + z * 7), z) for y, z in way for x in xs])
     n = len(xs)
     f = np.array([t for i in range(len(way) - 1) for k in range(n - 1) for a in [i * n + k] for t in ([a, a + 1, a + n + 1], [a, a + n + 1, a + n])])
-    p.add((v, f), 'rock', (.03, .03, .032), ao=.4)
+    p.add((v, f), 'rock', (0, 0, 0), ao=0)
+
+
+def carcass(p, seed, x, z, yaw):
+    """Half a rib cage, dragged as far as the door."""
+    r = rnd(seed)
+    way = np.array([math.sin(yaw), 0, math.cos(yaw)])
+    side = np.array([way[2], 0, -way[0]])
+    spine = [np.array([x, .07 + .02 * math.sin(k), z]) + way * (k * .11 - .4) for k in range(8)]
+    p.add(tube(spine, [.03, .042, .036, .044, .036, .044, .036, .02], 7), 'bone', (.60, .55, .50), sharp=60)
+    for k in range(1, 7):
+        if r.random() < .15:
+            continue
+        long = .34 * math.sin((k + 1) / 8 * PI) + .08
+        for s in (-1, 1):
+            if s > 0 and k in (2, 5):
+                continue
+            path = [spine[k] + side * s * long * math.sin(t) * .8 + np.array([0, long * (1 - math.cos(t)) * .55, 0]) for t in np.linspace(.1, 2.0, 7)]
+            p.add(tube(path, np.linspace(.016, .009, 7), 6), 'bone', (.60, .55, .50), sharp=60)
 
 
 def cleft():
@@ -101,7 +126,8 @@ def cleft():
     r = rnd(941)
     for k, (x, z, s) in enumerate(((-1.45, .15, .5), (-1.95, .45, .34), (1.5, .2, .46), (2.05, .5, .38), (1.25, .55, .22), (-1.2, .62, .2))):
         p.add(rock(942 + k, (s * 1.3, s * .8, s), 9, 160), 'rock', (.80, .80, .82), loc=(x, s * .2, z), rot=(0, r.uniform(0, 6), 0))
-    scraps(p, 950, ((-1.05, .9), (1.15, 1.0), (-1.5, 1.15)))
+    scraps(p, 950, ((-1.05, .9), (1.15, 1.0), (-1.5, 1.15), (1.7, .95), (-.95, 1.5)))
+    carcass(p, 954, 1.62, 1.25, .7)
     return p
 
 
@@ -116,7 +142,8 @@ def trench():
     r = rnd(991)
     for k, (x, z, s) in enumerate(((-1.75, .35, .46), (-2.3, .55, .36), (1.8, .3, .52), (2.4, .5, .3), (-1.4, .75, .2), (1.45, .8, .24))):
         p.add(rock(992 + k, (s * 1.3, s * .8, s), 9, 160), 'rock', (.80, .80, .82), loc=(x, s * .2, z), rot=(0, r.uniform(0, 6), 0))
-    scraps(p, 951, ((1.2, 1.1), (-1.25, 1.2), (-.95, .95), (1.65, 1.2)))
+    scraps(p, 951, ((1.2, 1.1), (-1.25, 1.2), (-.95, .95), (1.65, 1.2), (.95, 1.55)))
+    carcass(p, 955, -1.75, 1.3, -.5)
     return p
 
 

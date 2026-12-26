@@ -1362,6 +1362,12 @@ float4 shadePixel(VsOut i)
         return float4(lerp(mist, mistColor(i.worldPos, fogFactor(i.worldPos)), fogFactor(i.worldPos)), albedo.a);
     }
     float fog = fogFactor(i.worldPos);
+    // What is painted black is a hole in the rock: the mist stays outside, or it would show as a flat grey wall.
+    // From afar it lies in the mist as everything does.
+    float paint = max(albedo.r, max(albedo.g, albedo.b));
+    if ((mapFlags & 8u) != 0u || ((mapFlags & 52u) == 0u && paint == 0.0)) {
+        fog *= 1.0 - 0.7 * smoothstep(0.10, 0.02, paint) * smoothstep(48.0, 14.0, distance(i.worldPos, uFrame.cameraPos.xyz));
+    }
     if ((mapFlags & 1u) != 0u) {
         albedo *= uBaseColor.Sample(i.uv);
     }

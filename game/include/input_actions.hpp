@@ -24,6 +24,10 @@ enum class Action : uint8_t {
     Ultimate, ///< Space
     Finisher, ///< Right mouse button, on a badly hurt Imp
     SkillTree,
+    Interact,  ///< Take a vestige, use the great scales; held: burn it
+    Vestige1,
+    Vestige2,
+    Vestiges,  ///< The screen that shows what he carries
     Count
 };
 

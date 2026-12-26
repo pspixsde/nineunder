@@ -19,6 +19,7 @@ add_library(NineUnderLogic STATIC
     src/skill_tree.cpp
     src/terrain.cpp
     src/tuning.cpp
+    src/vestiges.cpp
 )
 target_include_directories(NineUnderLogic PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 target_link_libraries(NineUnderLogic PUBLIC nu::engine nlohmann_json::nlohmann_json)

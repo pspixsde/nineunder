@@ -5,6 +5,7 @@ add_library(NineUnderLogic STATIC
     src/camera_feel.cpp
     src/cloth_sim.cpp
     src/cutscene.cpp
+    src/den_chains.cpp
     src/encounter.cpp
     src/enemy_clips.cpp
     src/finisher.cpp

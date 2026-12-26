@@ -1,7 +1,9 @@
 """Clips made after the model, in their own small file beside it (sidecar.py), one for him and one for his mirror image:
 
   python moves.py             chr_warden_moves.glb and chr_warden_twin_moves.glb
-  python moves.py out.jpg 12 0,90 [from:to]     strips of frames, with the axe left where the game leaves it
+  python moves.py out.jpg 12 0,90 [from:to]     strips of frames of the snare, with the axe left where the game leaves it
+
+How he comes out of the den is in emerge.py.
 
 The snare: he drives the axe into the stone, tears the chains off his hip, whirls them over his head and throws. The game
 holds the axe still from SNARE_PLANT to SNARE_TAKE (EnemyAnimator), so his fist has to be in the same place at both:
@@ -14,6 +16,7 @@ from types import SimpleNamespace
 import numpy as np
 
 import clips
+import emerge
 import rig
 import solver
 from clips import STAND, add, clear_floor, on_feet, poses, shake, smooth
@@ -94,7 +97,7 @@ def finish(c):
     return ch, n
 
 
-CLIPS = {"snare": lambda: finish(snare())}
+CLIPS = {"snare": lambda: finish(snare()), "emerge": emerge.finish}
 clips.CLIPS.update(CLIPS)                         # solved() looks there; export.py does not import this file
 
 

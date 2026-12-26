@@ -269,8 +269,9 @@ void GameApp::drawImpacts(nu::RenderScene& scene) {
         drop.transform = glm::translate(nu::Mat4{1.0f}, p.position - p.velocity * renderBack_) *
                          glm::mat4_cast(turn) *
                          glm::scale(nu::Mat4{1.0f}, nu::Vec3{1.0f, 1.0f + 0.3f * speed, 1.0f} * (p.scale * std::min(1.0f, (1.0f - t) * 3.0f)));
-        drop.material.baseColor = {0.010f, 0.009f, 0.014f, 1.0f};
-        drop.material.roughness = 0.08f;
+        drop.material.baseColor = {0.0f, 0.0f, 0.0f, 1.0f}; // nothing in it but ink
+        drop.material.mapFlags = nu::kMapSludge;
+        drop.material.rim = {0.30f, 0.0f, 0.0f, 0.0f};
         scene.draws.push_back(drop);
     }
 
@@ -324,15 +325,8 @@ void GameApp::drawMapObjects(nu::RenderScene& scene, bool editorView) {
                 }
                 scene.draws.push_back(curb);
             }
-            const float glow = 0.8f + 0.2f * std::sin(static_cast<float>(ImGui::GetTime()) * 1.3f +
-                                                       static_cast<float>(i));
-            // Ink: still, near-black, with a cold oily sheen; no light of its own.
-            pool.material.baseColor = {0.006f, 0.007f, 0.009f, 1.0f};
-            pool.material.roughness = 0.06f;
-            pool.material.metallic = 0.6f;
-            pool.material.mapFlags = nu::kMapWater;
-            pool.material.emissive = selected ? nu::Vec4{0.6f, 0.4f, 0.2f, 1.0f}
-                                              : nu::Vec4{0.004f * glow, 0.006f * glow, 0.009f * glow, 1.0f};
+            pool.material.mapFlags = nu::kMapWater; // its look: inkSurface in mesh.slang
+            pool.material.emissive = selected ? nu::Vec4{0.6f, 0.4f, 0.2f, 1.0f} : nu::Vec4{0.0f};
             pool.castShadow = false;
             scene.draws.push_back(pool);
         } else if (isPropKind(obj.kind)) {
@@ -620,24 +614,20 @@ void GameApp::drawEnemy(nu::RenderScene& scene, size_t index) {
 void GameApp::drawWardenDen(nu::RenderScene& scene) const {
     const WardenDen& den = arena_.den;
     const bool editor = screen_ == AppScreen::MapEditor;
-    const bool opening = screen_ == AppScreen::Cutscene && cutscene_.kind == CutsceneKind::Wardens;
-    const bool sealed = encounter_.phase != EncounterPhase::Wardens && encounter_.phase != EncounterPhase::Cleared;
-    const float fall = opening ? std::max(0.0f, cutscene_.time - renderBack_ - kChainsFall) : 0.0f;
-    const float drop = 4.905f * fall * fall;
-    if (editor || sealed || (opening && drop < 6.0f)) {
-        for (nu::DrawItem chain : den.chains) {
-            chain.transform[3].y -= drop;
-            chain.isStatic = drop == 0.0f;
-            scene.draws.push_back(chain);
+    const nu::Mat4 frame = den.frame();
+    for (size_t i = 0; i < denChains_.links(); ++i) {
+        const nu::Mat4 at = glm::scale(frame * denChains_.link(i, renderBack_), nu::Vec3{kDenScale});
+        for (nu::DrawItem part : den.link) {
+            part.transform = at;
+            part.isStatic = denChains_.still();
+            scene.draws.push_back(part);
         }
     }
-    const float torn = std::max(fall, encounter_.denTorn - renderBack_);
-    const float down = 4.905f * torn * torn;
-    if (editor || (sealed && down < 5.0f) || (opening && down < 5.0f)) {
-        for (nu::DrawItem chain : den.lowChains) {
-            chain.transform[3].y -= down;
-            chain.isStatic = down == 0.0f;
-            scene.draws.push_back(chain);
+    if (screen_ == AppScreen::Cutscene && cutscene_.kind == CutsceneKind::Wardens && cutscene_.time - renderBack_ > kSceneFade) {
+        // The two braziers of the yard, thrown further than they reach: whoever stands in the mouth is to be seen.
+        for (const float side : {-1.0f, 1.0f}) {
+            const float flicker = 1.0f + 0.10f * std::sin(scene.time * 9.0f + side) * std::sin(scene.time * 5.3f + 2.0f * side);
+            scene.pointLights.push_back({nu::Vec3{frame * nu::Vec4{side * 5.2f, 2.4f, 5.4f, 1.0f}}, 16.0f, {1.0f, 0.50f, 0.20f}, 11.0f * flicker});
         }
     }
     if (editor) {

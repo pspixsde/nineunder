@@ -2,6 +2,7 @@
 
 #include "map_data.hpp"
 #include "arena_dressing.hpp"
+#include "den_chains.hpp"
 #include "procgen.hpp"
 #include "surface.hpp"
 
@@ -90,6 +91,10 @@ void scaleArena(ArenaGreybox& arena, float s) {
     return out;
 }
 
+/// Where the twins start the hunt, from the middle of the mouth: out to the side, and forward. In their gait the axes trail
+/// 4.3 m to the side, so behind the black at the end of the scene they change places: away from each other, past the braziers.
+constexpr nu::Vec2 kHuntFrom{2.4f, 6.6f};
+
 /// The Wardens' den: the bluff from the kit, what stops him at its mouth, and the dark inside.
 void buildDen(ArenaGreybox& arena, nu::MeshFactory& meshes, nu::PhysicsWorld& physics, MeshPool& pool, const EnvArt& art) {
     WardenDen& den = arena.den;
@@ -99,15 +104,12 @@ void buildDen(ArenaGreybox& arena, nu::MeshFactory& meshes, nu::PhysicsWorld& ph
     const nu::Quat turn = procgen::yawQuat(den.yaw);
     const auto at = [&](const nu::Vec3& local) { return den.mouth + turn * (local * kDenScale); }; // z: out of the mouth
     for (size_t k = 0; k < 2; ++k) {
-        const float side = k == 0 ? -1.0f : 1.0f;
-        den.inside[k] = den.mouth + turn * nu::Vec3{side * 1.8f, 0.0f, -6.0f};
-        den.outside[k] = den.mouth + turn * nu::Vec3{side * 2.6f, 0.0f, 5.0f};
+        den.outside[k] = den.mouth + turn * nu::Vec3{-twinSide(k == 1) * kHuntFrom.x, 0.0f, kHuntFrom.y};
     }
 
     const nu::Mat4 place = trs(den.mouth, den.yaw, nu::Vec3{kDenScale});
     art.append("den", place, arena.draws);
-    art.append("den_chains", place, den.chains);
-    art.append("den_chains_low", place, den.lowChains);
+    art.append("den_link", nu::Mat4{1.0f}, den.link);
     art.addShotBodies("den", den.mouth, turn, kDenScale, physics);
 
     // Nobody gets in: one solid block fills the mouth from jamb to jamb and stands higher than anyone can
@@ -255,7 +257,6 @@ ArenaGreybox buildArenaOneGreybox(nu::MeshFactory& meshes, nu::PhysicsWorld& phy
     // fills a sunken court.
     {
         MeshBuilder inkin;
-        const nu::Vec3 ink{0.006f, 0.007f, 0.009f};
         nu::Vec2 lo;
         nu::Vec2 hi;
         island.bounds(lo, hi);
@@ -279,14 +280,12 @@ ArenaGreybox buildArenaOneGreybox(nu::MeshFactory& meshes, nu::PhysicsWorld& phy
                     continue;
                 }
                 const float y = kInkWaterLevel;
-                inkin.quad({xs[i], y, zs[j + 1]}, {xs[i + 1], y, zs[j + 1]}, {xs[i + 1], y, zs[j]}, {xs[i], y, zs[j]}, ink);
+                inkin.quad({xs[i], y, zs[j + 1]}, {xs[i + 1], y, zs[j + 1]}, {xs[i + 1], y, zs[j]}, {xs[i], y, zs[j]}, nu::Vec3{1.0f});
             }
         }
         nu::DrawItem d;
         d.mesh = pool.add(meshes, inkin);
-        d.material.baseColor = {1.0f, 1.0f, 1.0f, 1.0f};
-        d.material.roughness = 0.05f;
-        d.material.metallic = 0.6f;
+        d.material.baseColor = nu::Vec4{1.0f};
         d.material.mapFlags = nu::kMapWater;
         d.castShadow = false;
         arena.land.push_back(d);
@@ -320,13 +319,13 @@ ArenaGreybox buildArenaOneGreybox(nu::MeshFactory& meshes, nu::PhysicsWorld& phy
             nu::DrawItem d;
             d.mesh = pool.add(meshes, *mesh);
             d.transform = glm::translate(nu::Mat4{1.0f}, at - nu::Vec3{0.0f, 0.0f, back});
-            d.material.baseColor = {1.0f, 1.0f, 1.0f, 0.97f};
+            d.material.baseColor = nu::Vec4{1.0f};
             d.material.mapFlags = nu::kMapInkFall;
             d.blend = nu::BlendMode::Alpha;
             d.castShadow = false;
             arena.beyond.push_back(d);
         }
-        arena.beyondLights.push_back({at + nu::Vec3{0.0f, 2.2f, 2.6f}, 11.0f, {0.50f, 0.60f, 0.78f}, 3.0f}); // what the spray catches
+        arena.beyondLights.push_back({at + nu::Vec3{0.0f, 3.0f, 5.0f}, 14.0f, {0.54f, 0.60f, 0.68f}, 3.0f}); // what the spray catches
     }
 
     scaleArena(arena, kArenaScaleV2);

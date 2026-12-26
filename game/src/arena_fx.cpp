@@ -240,33 +240,33 @@ void appendMist(const SpriteView& view, const ArenaGreybox& arena, const nu::Vec
 
 void appendFallSpray(const SpriteView& view, const ArenaGreybox& arena, float time, std::vector<nu::DrawItem>& out) {
     const float ink = kInkWaterLevel * kArenaScaleV2;
-    const nu::Vec3 foot{0.0f, ink, arena.island.fallZ + 0.9f};
+    const nu::Vec3 foot{0.0f, ink, arena.island.fallZ + 1.6f}; // just before the front sheet
     const auto bow = [](float x) { return 0.027f * x * x; }; // the curtain's sides stand forward
-    for (int k = 0; k < 12; ++k) { // black vapour rolling out from its foot
+    for (int k = 0; k < 16; ++k) { // spray rolling out from its foot
         const float phase = std::fmod(time * range(k, 571, 0.16f, 0.26f) + hash01(k, 572), 1.0f);
-        const float x = -6.6f + 13.2f * (static_cast<float>(k) + 0.5f) / 12.0f + range(k, 573, -0.5f, 0.5f);
-        nu::DrawItem d = view.along(foot + nu::Vec3{x, 0.35f + 1.5f * phase, bow(x) + 0.2f + 1.5f * phase}, {0.0f, 1.0f, 0.0f}, 3.4f + 2.4f * phase, 1.7f + 1.9f * phase);
-        d.material.baseColor = {0.20f, 0.17f, 0.25f, 0.62f * std::sin(phase * 3.14159f)};
+        const float x = -6.6f + 13.2f * (static_cast<float>(k) + 0.5f) / 16.0f + range(k, 573, -0.5f, 0.5f);
+        nu::DrawItem d = view.along(foot + nu::Vec3{x, 0.30f + 1.4f * phase, bow(x) + 0.5f + 1.9f * phase}, {0.0f, 1.0f, 0.0f}, 3.2f + 2.4f * phase, 1.6f + 2.2f * phase);
+        d.material.baseColor = {0.80f, 0.82f, 0.85f, 0.62f * std::sin(phase * 3.14159f)};
         d.material.emissive = {0.0f, 0.0f, 0.0f, static_cast<float>(k) * 2.9f + 11.0f};
         d.material.mapFlags = nu::kMapMist;
         d.blend = nu::BlendMode::Alpha;
         out.push_back(d);
     }
-    for (int k = 0; k < 44; ++k) { // drops thrown up and out: black ink, some catching the light
+    for (int k = 0; k < 90; ++k) { // drops thrown up and out: black ink, some catching the light
         const float life = range(k, 581, 0.55f, 0.95f);
         const float turn = time / life + hash01(k, 582) * 7.0f;
         const int id = k + 97 * (static_cast<int>(turn) % 64); // somewhere else each time
         const float t = (turn - std::floor(turn)) * life;
-        const float up = range(id, 583, 2.2f, 4.4f);
+        const float up = range(id, 583, 1.8f, 5.2f);
         const float x = range(id, 584, -6.4f, 6.4f);
         const nu::Vec3 v{range(id, 585, -0.8f, 0.8f), up - 9.0f * t, range(id, 586, 0.5f, 2.2f)};
         const nu::Vec3 p = foot + nu::Vec3{x + v.x * t, up * t - 4.5f * t * t, bow(x) + v.z * t};
         if (p.y < ink) {
             continue;
         }
-        const float size = range(id, 587, 0.07f, 0.17f);
+        const float size = range(id, 587, 0.03f, 0.10f);
         nu::DrawItem d = view.along(p, v, size, size + 0.05f * glm::length(v));
-        const bool lit = k % 9 == 0;
+        const bool lit = k % 3 != 0;
         d.material.baseColor = lit ? nu::Vec4{0.34f, 0.38f, 0.43f, 0.75f} : nu::Vec4{0.01f, 0.011f, 0.015f, 0.95f};
         d.material.mapFlags = nu::kMapSoftSprite;
         d.material.roughness = 1.0f;

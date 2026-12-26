@@ -22,10 +22,11 @@ struct WardenDen {
     nu::Vec3 mouth{};
     nu::Vec3 facing{};
     float yaw = 0.0f;                   ///< Radians about +Y: a model facing +Z looks out of the mouth.
-    std::array<nu::Vec3, 2> inside{};   ///< Side by side in the dark, out of sight.
-    std::array<nu::Vec3, 2> outside{};  ///< Straight ahead of those, in the yard, on walkable ground.
-    std::vector<nu::DrawItem> chains;   ///< Hung high across the mouth; not drawn once the Wardens have come out.
-    std::vector<nu::DrawItem> lowChains; ///< Below those: the first Brute to come out tears them down.
+    std::array<nu::Vec3, 2> outside{};  ///< Where the two of them start the hunt after the scene; the mirrored one is second.
+    std::vector<nu::DrawItem> link;     ///< One link of the chains across the mouth (den_chains.hpp), along x.
+
+    /// From the den's own space (den_chains.hpp: x across the mouth, z out of it) into the world.
+    [[nodiscard]] nu::Mat4 frame() const { return glm::rotate(glm::translate(nu::Mat4{1.0f}, mouth), yaw, nu::Vec3{0.0f, 1.0f, 0.0f}); }
 };
 
 /// Procedural Arena I — The Grey Threshold: the ground's edge and the land around it, wall + gate, path, shore.

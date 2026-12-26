@@ -1,8 +1,9 @@
 #pragma once
 
 // Ink as a liquid (presentation only): what a shot throws up where it lands in a pool, Inkin or the fall, and what
-// the ink does to whoever wades in it. It is heavier than water and slower: thick crowns, blunt ropes, slow rings.
-// Drawn as kMapSludge meshes. The still surface itself: drawMapObjects and arena_greybox.cpp.
+// the ink does to whoever wades in it. A splash is thin and quick: a film that tears, a slim spout, spray, ripples.
+// Only where it has hold of somebody does it hang on, in cords. Drawn as kMapSludge meshes, in the same ink as the
+// still surface (inkSurface in mesh.slang), which drawMapObjects and arena_greybox.cpp draw.
 
 #include "arena_fx.hpp"
 
@@ -70,7 +71,7 @@ private:
         bool rings = false; ///< It falls back into ink, not onto stone.
         int shape = 0;
     };
-    /// The wall of ink thrown up round where something went in.
+    /// The ink that stands up round a foot going down in it.
     struct Crown {
         nu::Vec3 position{0.0f};
         nu::Vec3 axis{0.0f, 1.0f, 0.0f};
@@ -79,16 +80,27 @@ private:
         float lifetime = 0.6f;
         float radius = 0.4f;
         float height = 0.5f;
-        float sag = 0.0f; ///< m/s: the fall drags it down.
         int shape = 0;
     };
-    /// The hollow closes and throws a blunt rope of ink back up.
-    struct Rope {
+    /// The film of ink a splash throws up: it breaks into threads and is gone (inkFilmBody in mesh.slang).
+    struct Film {
+        nu::Vec3 position{0.0f};
+        nu::Vec3 axis{0.0f, 1.0f, 0.0f};
+        float turn = 0.0f;
+        float age = 0.0f;
+        float lifetime = 0.4f;
+        float radius = 0.35f;
+        float height = 0.45f;
+        float sag = 0.0f; ///< m/s: the fall drags it down.
+        float seed = 0.0f;
+    };
+    /// The hollow closes and spits a slim spout back up.
+    struct Jet {
         nu::Vec3 position{0.0f};
         float age = 0.0f; ///< < 0: not yet.
-        float lifetime = 0.6f;
-        float height = 0.7f;
-        float width = 0.2f;
+        float lifetime = 0.45f;
+        float height = 0.6f;
+        float width = 0.05f;
         bool pinched = false;
     };
     /// A slow swell running outward.
@@ -173,6 +185,8 @@ private:
     void add(const Ring& ring);
     void add(const Steam& steam);
     void add(const Clot& clot);
+    /// A Film along `axis`.
+    void sheet(const nu::Vec3& at, const nu::Vec3& axis, float radius, float height, float seconds, float sag);
     /// A ring that ends at the pool's edge.
     void swell(const nu::Vec3& at, float reach, float height, float seconds, float delay, const InkSheet& sheet);
     [[nodiscard]] float unit() { return std::uniform_real_distribution<float>(0.0f, 1.0f)(rng_); }
@@ -182,7 +196,8 @@ private:
 
     std::array<nu::GpuMesh, 3> gobbets_{};
     std::array<nu::GpuMesh, 3> crowns_{};
-    nu::GpuMesh rope_{};
+    nu::GpuMesh film_{};
+    nu::GpuMesh jet_{};
     nu::GpuMesh ring_{};
     nu::GpuMesh dome_{};
     nu::GpuMesh cord_{};
@@ -190,7 +205,8 @@ private:
     nu::GpuMesh plane_{};
     std::vector<Drop> drops_;
     std::vector<Crown> crownsUp_;
-    std::vector<Rope> ropes_;
+    std::vector<Film> films_;
+    std::vector<Jet> jets_;
     std::vector<Ring> rings_;
     std::vector<Blister> blisters_;
     std::vector<Clot> clots_;

@@ -38,6 +38,8 @@ public:
     /// Iron strikes stone at `at`: chips, dust rolling out and a few pale sparks along `out`; from `power` 1 up the
     /// paving breaks and its slabs stand up along `along`. (steel_fx.cpp)
     void smash(const nu::Vec3& at, const nu::Vec3& out, const nu::Vec3& along, float power, float floor);
+    /// Iron gives way in mid-air at `at`: a spray of sparks along `out`, no dust. (steel_fx.cpp)
+    void snap(const nu::Vec3& at, const nu::Vec3& out, float power, float floor);
     /// What a Warden's flame leaves behind over one tick: puffs, because the wake's straight stretches would gape in its bends.
     void shedFire(const nu::Vec3& at, const nu::Vec3& velocity, float dt);
     /// The shot itself: a tumbling clot of molten rock with fire torn back off it.

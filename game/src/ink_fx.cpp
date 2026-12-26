@@ -9,9 +9,10 @@ namespace nine {
 namespace {
 
 constexpr float kSwellFoot = 1.36f; // outer edge of the ring mesh, of its radius
-constexpr size_t kMaxDrops = 340;
+constexpr size_t kMaxDrops = 620;
 constexpr size_t kMaxCrowns = 10;
-constexpr size_t kMaxRopes = 8;
+constexpr size_t kMaxFilms = 14;
+constexpr size_t kMaxJets = 8;
 constexpr size_t kMaxRings = 40;
 constexpr size_t kMaxBlisters = 40;
 constexpr size_t kMaxClots = 40;
@@ -19,7 +20,7 @@ constexpr size_t kMaxGlows = 12;
 constexpr size_t kMaxSteam = 56;
 constexpr size_t kMaxPrints = 14;
 constexpr float kGravity = 13.0f;
-constexpr float kFallSpeed = 5.5f;      ///< The ink fall, where he can hit it (m/s).
+constexpr float kFallSpeed = 8.0f;      ///< The ink fall, where he can hit it (m/s): inkFallen() in mesh.slang.
 constexpr float kPrintSeconds = 6.0f;
 constexpr float kCordReach = 0.62f;     ///< A cord longer than this tears.
 constexpr nu::Vec3 kUp{0.0f, 1.0f, 0.0f};
@@ -33,12 +34,14 @@ nu::Mat4 standing(const nu::Vec3& at, const nu::Vec3& up, float turn) {
     return std::abs(up.y) < 0.95f ? m * glm::rotate(nu::Mat4{1.0f}, turn, kUp) : m;
 }
 
-nu::DrawItem ink(const nu::GpuMesh& mesh, const nu::Mat4& transform) {
+/// `thin`: 0 deep ink .. 1 a film the sky shows in (InkBody in mesh.slang).
+nu::DrawItem ink(const nu::GpuMesh& mesh, const nu::Mat4& transform, float thin = 0.0f) {
     nu::DrawItem d;
     d.mesh = &mesh;
     d.transform = transform;
     d.material.baseColor = {0.0f, 0.0f, 0.0f, 1.0f};
     d.material.mapFlags = nu::kMapSludge;
+    d.material.rim = {thin, 0.0f, 0.0f, 0.0f};
     d.castShadow = false;
     return d;
 }
@@ -90,27 +93,24 @@ void InkFx::create(nu::MeshFactory& factory) {
             return nu::Vec3{r * std::cos(a), -0.22f + 1.22f * t * tall, r * std::sin(a)};
         });
     }
-    rope_ = skin(factory, 24, 14, white, [](int i, float a) { // a wide foot, a waist, a heavy round head; 1 high
-        constexpr int kStem = 12;
-        constexpr float kHead = 0.40f;
-        float y = 0.0f;
-        float r = 0.0f;
-        if (i < kStem) {
-            const float t = static_cast<float>(i) / kStem;
-            y = -0.12f + 0.80f * t;
-            r = 0.21f + 0.80f * std::pow(1.0f - t, 3.5f) + 0.05f * t * t;
-        } else {
-            const float b = (0.18f + 0.82f * static_cast<float>(i - kStem) / static_cast<float>(23 - kStem)) * 3.14159265f;
-            y = 0.84f - 0.16f * std::cos(b);
-            r = kHead * std::sin(b) + 0.06f * std::max(0.0f, std::cos(b));
-        }
-        return nu::Vec3{r * std::cos(a) + 0.10f * std::sin(y * 3.0f), y, r * std::sin(a)};
+    film_ = skin(factory, 24, 72, white, [](int i, float a) { // a thin sheet, up its outside and down its inside; 1 high, its lip leaning out
+        constexpr int kSide = 12;
+        const bool inside = i >= kSide;
+        const float t = static_cast<float>(inside ? 2 * kSide - 1 - i : i) / (kSide - 1);
+        const float r = 0.66f + 0.12f * t + 0.30f * std::pow(t, 2.4f) - (inside ? 0.014f : 0.0f);
+        const float wave = 1.0f + 0.05f * t * std::sin(a * 5.0f) + 0.03f * t * std::sin(a * 11.0f + 1.0f);
+        return nu::Vec3{r * wave * std::cos(a), t, r * wave * std::sin(a)};
     });
-    ring_ = skin(factory, 9, 64, white, [](int i, float a) { // a soft swell, radius 1; its foot reaches out to kSwellFoot
-        const float s = static_cast<float>(i) / 4.0f - 1.0f;
-        const float r = 1.0f + 0.34f * s * (1.0f + 0.05f * std::sin(a * 3.0f));
-        const float c = std::cos(s * 1.5707963f);
-        return nu::Vec3{r * std::cos(a), c * c * (1.0f + 0.25f * std::sin(a * 2.0f + 1.0f)) - 0.12f, r * std::sin(a)};
+    jet_ = skin(factory, 22, 12, white, [](int i, float a) { // a slim spout with a wide foot, thickening into beads toward its tip; 1 high
+        const float t = static_cast<float>(i) / 21.0f;
+        const float foot = 2.6f * std::pow(1.0f - t, 7.0f);
+        const float beads = 0.12f * t * std::sin(t * 13.0f);
+        const float r = i == 21 ? 0.02f : (0.42f + foot + beads) * std::sqrt(std::max(0.0f, 1.0f - std::pow(t, 9.0f)));
+        return nu::Vec3{r * std::cos(a) + 0.30f * t * std::sin(t * 5.0f), t * 1.06f - 0.06f, r * std::sin(a)};
+    });
+    ring_ = skin(factory, 5, 48, white, [](int i, float a) { // a flat band, radius 1 out to kSwellFoot; the shader bends the mirror on it
+        const float r = 1.0f + (kSwellFoot - 1.0f) * (0.5f * static_cast<float>(i) - 1.0f);
+        return nu::Vec3{r * std::cos(a), 1.0f, r * std::sin(a)};
     });
     dome_ = skin(factory, 8, 16, white, [](int i, float a) {
         const float b = static_cast<float>(i) / 7.0f * 1.5707963f;
@@ -137,7 +137,7 @@ void InkFx::destroy(nu::MeshFactory& factory) {
     for (nu::GpuMesh& m : crowns_) {
         factory.destroy(m);
     }
-    for (nu::GpuMesh* m : {&rope_, &ring_, &dome_, &cord_, &collar_, &plane_}) {
+    for (nu::GpuMesh* m : {&film_, &jet_, &ring_, &dome_, &cord_, &collar_, &plane_}) {
         factory.destroy(*m);
     }
 }
@@ -145,7 +145,8 @@ void InkFx::destroy(nu::MeshFactory& factory) {
 void InkFx::reset() {
     drops_.clear();
     crownsUp_.clear();
-    ropes_.clear();
+    films_.clear();
+    jets_.clear();
     rings_.clear();
     blisters_.clear();
     clots_.clear();
@@ -208,73 +209,80 @@ void InkFx::swell(const nu::Vec3& at, float reach, float height, float seconds, 
 
 // ---- What lands in it ----------------------------------------------------------------------------
 
-void InkFx::plunge(const nu::Vec3& at, float power, bool hot, const InkSheet& sheet) {
+void InkFx::sheet(const nu::Vec3& at, const nu::Vec3& axis, float radius, float height, float seconds, float sag) {
+    Film film;
+    film.position = at;
+    film.axis = axis;
+    film.turn = 6.28f * unit();
+    film.radius = radius;
+    film.height = height;
+    film.lifetime = seconds;
+    film.sag = sag;
+    film.seed = 50.0f * unit();
+    room(films_, kMaxFilms);
+    films_.push_back(film);
+}
+
+void InkFx::plunge(const nu::Vec3& at, float power, bool hot, const InkSheet& pool) {
     const float big = std::sqrt(power);
-    const float top = sheet.centre.y;
+    const float top = pool.centre.y;
     const nu::Vec3 on{at.x, top, at.z};
+    const float quick = hot ? 1.0f : 0.78f; // a shot goes in faster than a body
 
-    Crown crown;
-    crown.position = on;
-    crown.turn = 6.28f * unit();
-    crown.radius = (hot ? 0.50f : 0.30f) * big * (0.9f + 0.2f * unit());
-    crown.height = (hot ? 0.86f : 0.42f) * big * (0.85f + 0.3f * unit());
-    crown.lifetime = (hot ? 0.62f : 0.42f) * std::sqrt(big);
-    crown.shape = static_cast<int>(unit() * 2.99f);
-    room(crownsUp_, kMaxCrowns);
-    crownsUp_.push_back(crown);
-
-    const int drops = hot ? 26 : 12;
-    for (int i = 0; i < drops; ++i) { // off the lip: few and heavy, thrown up more than out
+    // A thin sheet jumps up round it, leans out and is gone; most of what flies is spray.
+    sheet(on, kUp, (hot ? 0.36f : 0.32f) * big * (0.9f + 0.2f * unit()), (hot ? 0.46f : 0.30f) * big * (0.85f + 0.3f * unit()), (hot ? 0.40f : 0.36f) * std::sqrt(big), 0.0f);
+    const int drops = static_cast<int>((hot ? 40.0f : 26.0f) * std::min(1.6f, 0.6f + 0.4f * power));
+    for (int i = 0; i < drops; ++i) {
         const float a = 6.2831853f * (static_cast<float>(i) + unit()) / static_cast<float>(drops);
         const nu::Vec3 out{std::cos(a), 0.0f, std::sin(a)};
-        const float quick = unit();
+        const float fine = unit(); // the finest fly farthest
         Drop d;
-        d.position = on + out * (0.45f * crown.radius) + kUp * 0.06f;
-        d.velocity = (out * (0.7f + 1.9f * quick) + kUp * (1.9f + 3.6f * unit())) * (big * (hot ? 1.0f : 0.7f));
-        d.size = (0.030f + 0.085f * unit() * unit()) * big * (hot ? 1.0f : 0.75f);
+        d.position = on + out * (0.24f * big) + kUp * 0.04f;
+        d.velocity = (out * (0.5f + 2.3f * fine * unit()) + kUp * (1.5f + 3.4f * std::sqrt(unit()) * (0.55f + 0.45f * fine))) * (std::sqrt(big) * quick);
+        d.size = (0.040f - 0.030f * fine) * (0.7f + 0.6f * unit()) * std::sqrt(big);
         d.floor = top;
         d.rings = true;
         add(d);
     }
-    Rope rope; // the hollow falls shut
-    rope.position = on;
-    rope.age = -0.40f * crown.lifetime;
-    rope.height = (hot ? 0.95f : 0.42f) * big * (0.85f + 0.3f * unit());
-    rope.width = (hot ? 0.30f : 0.17f) * big;
-    rope.lifetime = (hot ? 0.70f : 0.45f) * std::sqrt(big);
-    room(ropes_, kMaxRopes);
-    ropes_.push_back(rope);
-    swell(on, 1.5f * big, 0.062f * big, 1.5f, 0.05f, sheet);
-    swell(on, 1.2f * big, 0.048f * big, 1.7f, 0.34f, sheet);
+    Jet jet; // the hollow falls shut and spits a thin spout back up
+    jet.position = on;
+    jet.age = -0.17f * std::sqrt(big);
+    jet.height = (hot ? 0.62f : 0.36f) * big * (0.75f + 0.5f * unit());
+    jet.width = (hot ? 0.055f : 0.045f) * big;
+    jet.lifetime = (hot ? 0.46f : 0.38f) * std::sqrt(big);
+    room(jets_, kMaxJets);
+    jets_.push_back(jet);
+    swell(on, 1.7f * big, 0.030f * big, 0.95f, 0.02f, pool);
+    swell(on, 1.5f * big, 0.022f * big, 1.10f, 0.17f, pool);
+    swell(on, 1.3f * big, 0.015f * big, 1.20f, 0.34f, pool);
     if (!hot) {
         return;
     }
-    swell(on, 1.7f * big, 0.038f * big, 2.1f, 0.62f, sheet);
 
     Clot mass; // most of it goes straight under, white-hot
-    mass.position = on + kUp * 0.02f;
-    mass.velocity = {0.0f, -0.35f, 0.0f};
-    mass.size = 0.34f * big;
-    mass.lifetime = 1.1f;
+    mass.position = on - kUp * 0.02f;
+    mass.velocity = {0.0f, -0.55f, 0.0f};
+    mass.size = 0.24f * big;
+    mass.lifetime = 0.55f;
     mass.spin = 1.4f * spread();
     mass.surface = top;
     mass.under = true;
     add(mass);
-    for (int i = 0; i < 6; ++i) { // the rest breaks up and falls back in round it, hissing
-        const float a = 6.2831853f * (static_cast<float>(i) + unit()) / 6.0f;
+    for (int i = 0; i < 4; ++i) { // the rest breaks up and falls back in round it, hissing
+        const float a = 6.2831853f * (static_cast<float>(i) + unit()) / 4.0f;
         Clot c;
         c.position = on + kUp * 0.08f;
-        c.velocity = (nu::Vec3{std::cos(a), 0.0f, std::sin(a)} * (0.6f + 1.2f * unit()) + kUp * (2.0f + 2.2f * unit())) * big;
-        c.size = (0.05f + 0.09f * unit()) * big;
-        c.lifetime = 1.7f;
+        c.velocity = (nu::Vec3{std::cos(a), 0.0f, std::sin(a)} * (0.6f + 1.2f * unit()) + kUp * (2.0f + 2.0f * unit())) * big;
+        c.size = (0.035f + 0.055f * unit()) * big;
+        c.lifetime = 1.4f;
         c.spin = 6.0f + 8.0f * unit();
         c.surface = top;
         add(c);
     }
     Glow glow;
     glow.position = on + kUp * 0.015f;
-    glow.size = 2.3f * big;
-    glow.lifetime = 1.5f;
+    glow.size = 1.5f * big;
+    glow.lifetime = 0.75f;
     room(glows_, kMaxGlows);
     glows_.push_back(glow);
     for (int i = 0; i < 6; ++i) { // no more fire than it takes to go out
@@ -286,25 +294,25 @@ void InkFx::plunge(const nu::Vec3& at, float power, bool hot, const InkSheet& sh
         f.seed = 71.0f * unit();
         flames_.push_back(f);
     }
-    for (int i = 0; i < 9; ++i) { // steam: a jet of it at once, then what the rock still boils off
-        const bool first = i < 4;
+    for (int i = 0; i < 7; ++i) { // steam: a jet of it at once, then what the rock still boils off
+        const bool first = i < 3;
         Steam s;
         s.position = on + nu::Vec3{0.22f * spread(), 0.15f, 0.22f * spread()} * big;
-        s.velocity = nu::Vec3{0.45f * spread(), first ? 3.0f + 1.6f * unit() : 1.1f + 0.7f * unit(), 0.45f * spread()} * big;
-        s.age = first ? -0.03f * static_cast<float>(i) : -0.18f * static_cast<float>(i - 3);
-        s.lifetime = first ? 0.8f + 0.5f * unit() : 1.1f + 0.6f * unit();
-        s.size = (first ? 0.85f : 0.70f) * big * (0.8f + 0.5f * unit());
-        s.density = first ? 1.0f : 0.75f;
+        s.velocity = nu::Vec3{0.45f * spread(), first ? 2.6f + 1.4f * unit() : 1.0f + 0.6f * unit(), 0.45f * spread()} * big;
+        s.age = first ? -0.03f * static_cast<float>(i) : -0.16f * static_cast<float>(i - 2);
+        s.lifetime = first ? 0.7f + 0.4f * unit() : 0.9f + 0.5f * unit();
+        s.size = (first ? 0.72f : 0.60f) * big * (0.8f + 0.5f * unit());
+        s.density = first ? 0.8f : 0.55f;
         add(s);
     }
-    for (int i = 0; i < 7; ++i) { // it goes on boiling where it went down
+    for (int i = 0; i < 6; ++i) { // it goes on boiling where it went down
         const float a = 6.2831853f * unit();
-        const float r = 0.42f * big * std::sqrt(unit());
+        const float r = 0.34f * big * std::sqrt(unit());
         Blister b;
         b.position = on + nu::Vec3{std::cos(a) * r, 0.0f, std::sin(a) * r};
-        b.age = -(0.55f + 1.25f * unit());
-        b.lifetime = 0.22f + 0.30f * unit();
-        b.size = (0.05f + 0.08f * unit()) * big;
+        b.age = -(0.40f + 0.9f * unit());
+        b.lifetime = 0.16f + 0.20f * unit();
+        b.size = (0.025f + 0.040f * unit()) * big;
         room(blisters_, kMaxBlisters);
         blisters_.push_back(b);
     }
@@ -338,25 +346,16 @@ void InkFx::intoFall(const nu::Vec3& at, const nu::Vec3& normal, float power, bo
     const float big = std::sqrt(power) * (hot ? 1.0f : 0.7f);
     const nu::Vec3 n = glm::normalize(normal);
     const nu::Vec3 side = glm::normalize(glm::cross(kUp, n));
-    Crown crown; // it opens toward him and is torn down as it opens
-    crown.position = at;
-    crown.axis = glm::normalize(n + kUp * 0.25f);
-    crown.turn = 6.28f * unit();
-    crown.radius = 0.55f * big;
-    crown.height = 0.62f * big;
-    crown.lifetime = 0.42f;
-    crown.sag = 0.45f * kFallSpeed;
-    crown.shape = static_cast<int>(unit() * 2.99f);
-    room(crownsUp_, kMaxCrowns);
-    crownsUp_.push_back(crown);
-    for (int i = 0; i < 30; ++i) {
+    sheet(at, glm::normalize(n + kUp * 0.15f), 0.46f * big, 0.55f * big, 0.34f, 0.45f * kFallSpeed); // torn down as it opens
+    for (int i = 0; i < 46; ++i) {
         const float a = 6.2831853f * unit();
         const nu::Vec3 out = side * std::cos(a) + kUp * std::sin(a);
+        const float fine = unit();
         Drop d;
-        d.position = at + n * 0.10f + out * (0.25f * big);
-        d.velocity = (n * (1.4f + 3.0f * unit()) + out * (0.6f + 2.2f * unit()) + kUp * 0.9f) * big;
-        d.size = (0.035f + 0.095f * unit() * unit()) * big;
-        d.lifetime = 0.9f + 0.5f * unit();
+        d.position = at + n * 0.10f + out * (0.22f * big);
+        d.velocity = (n * (1.2f + 3.2f * fine) + out * (0.6f + 2.4f * unit()) - kUp * (0.15f * kFallSpeed * unit())) * big;
+        d.size = (0.042f - 0.030f * fine) * (0.7f + 0.6f * unit()) * big;
+        d.lifetime = 0.8f + 0.5f * unit();
         add(d);
     }
     if (!hot) {
@@ -364,17 +363,17 @@ void InkFx::intoFall(const nu::Vec3& at, const nu::Vec3& normal, float power, bo
     }
     Glow glow;
     glow.position = at + n * 0.05f;
-    glow.velocity = -kUp * (0.75f * kFallSpeed);
+    glow.velocity = -kUp * (0.55f * kFallSpeed);
     glow.normal = n;
     glow.size = 2.4f * big;
-    glow.lifetime = 0.85f;
+    glow.lifetime = 0.60f;
     room(glows_, kMaxGlows);
     glows_.push_back(glow);
     for (int i = 0; i < 6; ++i) { // the clots ride down in it
         Clot c;
         c.position = at + n * (0.06f + 0.10f * unit()) + side * (0.25f * spread() * big);
-        c.velocity = n * (0.9f * unit()) + side * (0.5f * spread()) - kUp * (kFallSpeed * (0.25f + 0.35f * unit()));
-        c.size = (i == 0 ? 0.26f : 0.06f + 0.08f * unit()) * big;
+        c.velocity = n * (0.9f * unit()) + side * (0.5f * spread()) - kUp * (kFallSpeed * (0.20f + 0.25f * unit()));
+        c.size = (i == 0 ? 0.20f : 0.04f + 0.06f * unit()) * big;
         c.lifetime = 0.55f + 0.35f * unit();
         c.spin = 5.0f + 6.0f * unit();
         add(c);
@@ -544,7 +543,8 @@ void InkFx::print(const nu::Vec3& at, float wet) {
 void InkFx::update(float dt) {
     age(drops_, dt);
     age(crownsUp_, dt);
-    age(ropes_, dt);
+    age(films_, dt);
+    age(jets_, dt);
     age(rings_, dt);
     age(clots_, dt);
     age(glows_, dt);
@@ -569,25 +569,26 @@ void InkFx::update(float dt) {
         d.velocity *= 1.0f - 0.35f * dt;
         d.position += d.velocity * dt;
         if (d.position.y < d.floor && d.velocity.y < 0.0f) {
-            if (d.rings && d.size > 0.055f) {
+            if (d.rings && d.size > 0.030f) {
                 plop(d.position, d.size, d.floor);
             }
             d.age = d.lifetime;
         }
     }
     std::erase_if(drops_, [](const Drop& d) { return d.age >= d.lifetime; });
-    for (Crown& c : crownsUp_) {
-        c.position.y -= c.sag * dt;
+    for (Film& f : films_) {
+        f.position.y -= f.sag * dt;
     }
-    for (Rope& r : ropes_) {
-        if (!r.pinched && r.age > 0.45f * r.lifetime) { // its head comes off
-            r.pinched = true;
-            for (int i = 0; i < 2; ++i) {
+    for (Jet& j : jets_) {
+        if (!j.pinched && j.age > 0.42f * j.lifetime) { // its tip comes off in beads
+            j.pinched = true;
+            for (int i = 0; i < 4; ++i) {
+                const float k = static_cast<float>(i);
                 Drop d;
-                d.position = r.position + kUp * (r.height * (1.0f + 0.15f * static_cast<float>(i)));
-                d.velocity = kUp * (0.9f + 0.9f * static_cast<float>(i)) + nu::Vec3{0.35f * spread(), 0.0f, 0.35f * spread()};
-                d.size = r.width * (i == 0 ? 0.42f : 0.26f);
-                d.floor = r.position.y;
+                d.position = j.position + kUp * (j.height * (0.82f + 0.11f * k));
+                d.velocity = kUp * (0.5f + 0.55f * k) + nu::Vec3{0.30f * spread(), 0.0f, 0.30f * spread()};
+                d.size = j.width * (0.95f - 0.17f * k);
+                d.floor = j.position.y;
                 d.rings = true;
                 add(d);
             }
@@ -674,9 +675,10 @@ void InkFx::appendDraws(const SpriteView& view, float back, std::vector<nu::Draw
         const float speed = glm::length(d.velocity);
         const nu::Vec3 along = speed > 0.1f ? d.velocity / speed : kUp;
         const float left = std::min(1.0f, (d.lifetime - d.age) * 6.0f);
-        const float drawn = 1.0f + 0.14f * speed;
+        const float drawn = 1.0f + 0.20f * speed;
         out.push_back(ink(gobbets_[static_cast<size_t>(d.shape)],
-                          sized(standing(at, along, 0.0f), nu::Vec3{1.0f / std::sqrt(drawn), drawn, 1.0f / std::sqrt(drawn)} * (d.size * left))));
+                          sized(standing(at, along, 0.0f), nu::Vec3{1.0f / std::sqrt(drawn), drawn, 1.0f / std::sqrt(drawn)} * (d.size * left)),
+                          0.30f));
     }
     for (const Crown& c : crownsUp_) {
         const float t = std::clamp((c.age - back) / c.lifetime, 0.0f, 1.0f);
@@ -686,14 +688,28 @@ void InkFx::appendDraws(const SpriteView& view, float back, std::vector<nu::Draw
         out.push_back(ink(crowns_[static_cast<size_t>(c.shape)],
                           sized(standing(c.position - c.axis * (0.10f * t * c.height), c.axis, c.turn), {wide, std::max(0.02f, c.height * up), wide})));
     }
-    for (const Rope& r : ropes_) {
-        const float t = std::clamp((r.age - back) / r.lifetime, 0.0f, 1.0f);
-        if (r.age <= back) {
+    for (const Film& f : films_) {
+        const float t = std::clamp((f.age - back) / f.lifetime, 0.0f, 1.0f);
+        if (near_(f.position)) {
             continue;
         }
-        const float up = std::sin(3.14159265f * std::pow(t, 0.75f));
-        const float wide = r.width * (1.25f - 0.45f * up);
-        out.push_back(ink(rope_, sized(standing(r.position - kUp * (0.05f + 0.12f * t), kUp, r.height * 9.0f), {wide, std::max(0.02f, r.height * up), wide})));
+        const float up = 1.0f - (1.0f - t) * (1.0f - t) * (1.0f - t); // up at once; it tears before it can fall far
+        const float wide = f.radius * (0.55f + 0.95f * std::sqrt(t));
+        const float tall = std::max(0.02f, f.height * (up - 0.45f * t * t));
+        nu::DrawItem d = ink(film_, sized(standing(f.position + kUp * (f.sag * back) - f.axis * 0.015f, f.axis, f.turn), {wide, tall, wide}));
+        d.material.metallic = 3.0f; // a film
+        d.material.rim = {0.0f, t, f.seed, 0.0f};
+        d.blend = nu::BlendMode::Alpha;
+        out.push_back(d);
+    }
+    for (const Jet& j : jets_) {
+        const float t = std::clamp((j.age - back) / j.lifetime, 0.0f, 1.0f);
+        if (j.age <= back) {
+            continue;
+        }
+        const float up = std::sin(3.14159265f * std::pow(t, 0.70f));
+        const float wide = j.width * (1.0f - 0.35f * t);
+        out.push_back(ink(jet_, sized(standing(j.position - kUp * 0.02f, kUp, j.height * 9.0f), {wide, std::max(0.02f, j.height * up), wide}), 0.25f));
     }
     for (const Ring& r : rings_) {
         const float t = std::clamp((r.age - back) / r.lifetime, 0.0f, 1.0f);
@@ -703,7 +719,12 @@ void InkFx::appendDraws(const SpriteView& view, float back, std::vector<nu::Draw
         const float wide = glm::mix(r.from, r.to, 1.0f - (1.0f - t) * (1.0f - t));
         const float tall = r.height * std::min(1.0f, t * 8.0f) * (1.0f - t) * (1.0f - t);
         if (tall > 0.0025f) {
-            out.push_back(ink(ring_, sized(standing(r.position, kUp, r.to * 40.0f), {wide, tall, wide})));
+            constexpr float kUnder = 0.3f; // hung from below, so it is drawn before whatever stands in it
+            nu::DrawItem d = ink(ring_, sized(standing(r.position - kUp * (kUnder - 0.012f), kUp, 0.0f), {wide, kUnder, wide}));
+            d.material.metallic = 4.0f; // a ripple
+            d.material.rim = {0.0f, std::min(0.18f, 8.0f * tall / wide), 0.0f, 0.0f};
+            d.blend = nu::BlendMode::Alpha;
+            out.push_back(d);
         }
     }
     for (const Blister& b : blisters_) {
@@ -767,7 +788,13 @@ void InkFx::appendDraws(const SpriteView& view, float back, std::vector<nu::Draw
             appendLavaPool(view, at + kUp * 0.03f, x * half, nu::Vec3{x.z, 0.0f, -x.x} * (-0.8f * half), std::pow(1.0f - t, 1.6f), 1.0f - glm::smoothstep(0.55f, 1.0f, t), out);
             appendPool(view, at + kUp * 0.06f, size, color * 0.09f, out);
         } else {
-            appendStreak(view, at, kUp * (0.35f + 0.8f * t), size * 0.7f, color, out);
+            const nu::Vec3 side = glm::normalize(glm::cross(kUp, g.normal));
+            for (int k = 0; k < 6; ++k) { // the melt goes down inside the sheet, drawn out into ribbons
+                const float own = std::sin(12.9f * static_cast<float>(k) + 7.0f * g.position.x); // -1..1, its own for each
+                const float thin = (0.07f + 0.05f * own * own) * g.size * (1.0f - 0.5f * t);
+                const nu::Vec3 p = at + side * ((static_cast<float>(k) - 2.5f) * 0.085f * g.size) - kUp * (0.9f * own * t);
+                appendStreak(view, p, kUp * ((0.18f + 0.95f * t) * (0.75f + 0.35f * own) * g.size * 0.55f), thin, color * (0.42f + 0.22f * own), out);
+            }
         }
     }
     for (const Flame& f : flames_) {

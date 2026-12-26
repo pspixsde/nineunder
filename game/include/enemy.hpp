@@ -255,6 +255,7 @@ struct WardenState {
     int slash = 0;                ///< AbilityFx id of the air this swing cuts; 0: none yet.
     float blocked = 0.0f;         ///< Seconds stone has stood between him and his mark.
     float hesitated = 0.0f;       ///< Seconds he has wanted to chop what stays out of its reach.
+    float emergeTime = -1.0f;     ///< Seconds into the clip that brings him out of the den; < 0: he is out.
     float snareTime = -1.0f;      ///< Seconds into the throw of the chain snare; < 0: none.
     float snareCooldown = 4.0f;
     float apart = 0.0f;           ///< Seconds Scoriath has kept out of reach.

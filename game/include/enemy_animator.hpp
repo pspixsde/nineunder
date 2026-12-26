@@ -73,6 +73,8 @@ public:
     /// The fist a Warden throws with (world), as updated or as `drawn`, and the lowest point of his axe's edge.
     [[nodiscard]] std::optional<nu::Vec3> throwingHand(size_t index, bool drawn) const;
     [[nodiscard]] std::optional<nu::Vec3> axeBite(size_t index) const;
+    /// Where a chain lies in his axe (den_chains.hpp).
+    [[nodiscard]] std::optional<nu::Vec3> axeNotch(size_t index) const;
     /// Points all over a Warden, for the fire on him.
     [[nodiscard]] std::vector<nu::Vec3> embers(size_t index) const;
     [[nodiscard]] nu::Vec3 spitOrigin(const nu::Vec3& feet, float yaw) const;

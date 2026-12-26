@@ -202,4 +202,18 @@ void AbilityFx::smash(const nu::Vec3& at, const nu::Vec3& out, const nu::Vec3& a
     }
 }
 
+void AbilityFx::snap(const nu::Vec3& at, const nu::Vec3& out, float power, float floor) {
+    const nu::Vec3 n = glm::normalize(out);
+    for (int i = 0; i < static_cast<int>(30.0f * power); ++i) {
+        Spark s;
+        s.pale = i % 3 != 0; // the rest are torn off hot, and fall
+        s.position = at + anywhere() * 0.06f;
+        s.velocity = glm::normalize(anywhere() + n * 0.5f) * (2.0f + 7.0f * unit() * unit()) + kUp * 1.2f;
+        s.lifetime = s.pale ? 0.10f + 0.20f * unit() : 0.35f + 0.55f * unit();
+        s.size = 0.006f + 0.007f * unit();
+        s.floor = floor;
+        addSpark(s);
+    }
+}
+
 } // namespace nine

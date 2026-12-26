@@ -140,7 +140,7 @@ Pipelines are compiled side by side at the first start and kept in `pipeline_cac
 |------|-------|
 | `game_app.cpp` | Init / shutdown, asset loading, hot reload, settings + controls apply, screen transitions, intro, fixed / variable update |
 | `game_abilities.cpp` | Fire, Q (the lava wave and its hits), the sprint-dash (steering, `moveOverride_`), barrier, ultimate, reload; cooldowns; reads the input actions; `--autoability` |
-| `sludge_fx.cpp` | `SludgeFx`: the black sludge Imps spit. The shot (a ray-marched rope with a gut wound into it), drool, drops, bits of gut, splats that run down walls and dry. Looks only, no damage. Material flag `kMapSludge`, `shadeSludge` in `mesh.slang` |
+| `sludge_fx.cpp` | `SludgeFx`: the black sludge Imps spit. The shot (a ray-marched rope with a gut wound into it), drool, drops, bits of gut, splats that run down walls and dry. Looks only, no damage. Material flag `kMapSludge`, `sludgeBody` in `mesh.slang` |
 | `ability_fx.cpp` | `AbilityFx`: everything Scoriath's fire leaves in the world. Shots and their wakes, impacts, the dash's torn track, the eruption, round scorches. Looks only, no damage. Burnt ground goes to `scene.burns` (`nu::BurnMark`): the stone's own material chars, cracks and glows, so marks follow steps and ramps (`burnSurface` in `mesh.slang`; the newest 128 count) |
 | `barrier_fx.cpp` | The barrier's part of `AbilityFx`: the shell's two halves (sorted in front of and behind him), its states in time, sparks and splinters. The look is `shadeBarrier` in `mesh.slang` |
 | `steel_fx.cpp` | The Wardens' part of `AbilityFx`, without fire: the air a fast blade cuts (one skinned ribbon, a joint per row, evenly spaced in time; `slashShape` in `mesh.slang`), and iron on stone (chips, slabs, dust) |
@@ -149,7 +149,7 @@ Pipelines are compiled side by side at the first start and kept in `pipeline_cac
 | `game_bodies.cpp`, `body_contact.cpp` | Body against body: who is in his way (`walkAmongEnemies`), who gives way to him (`enemiesGiveWay`), a passage one of them plugs, a dash that would end inside one; the rules (no GPU code, tested). `--autoability hug8` / `orbit8` press against the nearest enemy or circle it |
 | `game_combat.cpp` | Damage, hit feel, projectiles (swept against the world and bodies), impacts, scorch / burn ticks, VFX, damage numbers, crosshair aim |
 | `camera_feel.cpp` | What blows do to the picture and never to the aim: shake, dips, the widening view, how much a hit weighs in rapid fire; the camera over stairs and past walls (no GPU code, tested). `--camlog file.csv` with `--autoaim 1 --autofire 40` records a fight frame by frame (`--autoaim 2` also aims at body height) |
-| `ink_fx.cpp`, `skin_mesh.hpp` | `InkFx`: what the ink does when something goes into it. The plunge of a shot (crown, rope, glow under a crust, steam), the wash and cords round his legs. Looks only, no damage. The skinned surface it draws them with |
+| `ink_fx.cpp`, `skin_mesh.hpp` | `InkFx`: what the ink does when something goes into it. The plunge of a shot (a thin film, spray, a slim jet, ripples, glow under a crust, steam), the wash and cords round his legs. Looks only, no damage. The skinned surface it draws them with. Every liquid is coloured by `inkSurface` in `mesh.slang`: pools, Inkin, the fall, splashes, sludge |
 | `impact_fx.cpp` | `ImpactFx`: what the Brute's coffin throws up where it lands: dust, grit and stones that bounce. Looks only, no damage |
 | `player_footing.cpp` | How deep the ink has him, whether he is falling and how hard he lands (no GPU code, tested) |
 | `navigation.cpp` | The walkable grid and the way through it, ledges to jump down from included (`navDrop`, `leapArc`; no GPU code, tested). `--probe 1` checks and times every way |
@@ -167,6 +167,7 @@ Pipelines are compiled side by side at the first start and kept in `pipeline_cac
 | `game_journey.cpp` | The way through a level: its places, who belongs to them, when their waves start; the toll chains and the drawbridge (`--place N` starts with the places before N cleared) |
 | `level_ground.cpp` | The ground a level is made of (`GroundShape` in the map): one grid of heights and distances to its edge, bars that shut a bridge (no GPU code, tested) |
 | `game_encounter.cpp` | Waves coming out of husks, crevices and the den, the Wardens and gate, keeping bodies on the island and on walkable ground (`moveEnemy`), how far the lava wave rolls (`groundReach`) |
+| `den_chains.cpp` | The two chains across the den's mouth, link by link: how they hang, go taut over the twins' axes, break and fall; and the twins' way out (no GPU code, tested) |
 | `game_cutscene.cpp`, `cutscene.cpp` | The bridge, den, gate and Vale cutscenes (`AppScreen::Cutscene`): start, skip, end, his walk, titles; camera, cuts and how the vale goes over time (no GPU code, tested) |
 | `game_skills.cpp` | Skill tree: the constellation view (pan, zoom, tooltips), buying a node, `refreshSkills` (effective tuning) |
 | `game_menus.cpp` | Menus, Settings (incl. rebinding capture), HUD model, menu camera |

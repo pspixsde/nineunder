@@ -3,6 +3,7 @@
 // The den and the two short scenes at the wall, as plain functions of time: which camera, how dark, how much of the vale is
 // left, how fast he walks. GameApp (game_cutscene.cpp) plays them.
 
+#include "den_chains.hpp"
 #include "nu/math/math.hpp"
 
 namespace nine {
@@ -48,10 +49,10 @@ inline constexpr float kBridgeLandsAt = 3.3f;
 [[nodiscard]] CutsceneFrame bridgeSceneFrame(float t, const nu::Vec3& hinge, const nu::Vec3& across);
 
 // ---- The den -----------------------------------------------------------------------------------
-inline constexpr float kDenLength = 6.2f;
-inline constexpr float kChainsFall = 1.85f;
+inline constexpr float kDenLength = kSceneFade + kEmergeSeconds + kTwinBehind;
 inline constexpr float kWardenFall = 2.8f; ///< The last death clip, before the gate scene.
-[[nodiscard]] float denProgress(float t);
+/// How far each twin is into his clip (den_chains.hpp): he sets off as the picture cuts to the den.
+[[nodiscard]] float emergeTime(float t, bool second);
 [[nodiscard]] CutsceneFrame denSceneFrame(float t, const nu::Vec3& mouth, const nu::Vec3& facing);
 
 // ---- The gate opens ----------------------------------------------------------------------------

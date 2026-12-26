@@ -87,7 +87,7 @@ The map (`"version": 5`) says all of it; code only dresses it.
 |-------|--------|------------|
 | Imp | a full husk: it cracks, shakes and bursts | `husk`, variant 1 (0 is empty). A place needs at least as many as its waves have Imps, and some empty ones among them |
 | Hellhound | a crevice: two eyes, a growl a second before, then it runs out | `crevice`, variant 0 (cleft) or 1 (under a slab), opening toward local +Z. At least one where a wave has hounds, two are better |
-| Scavenger Brute | the Wardens' den, last place only | Elsewhere place him: he roams up to 13 m around his spot, inside his place, and looks for urns, bones, coffins and empty husks there: give him some. Placed, he is neutral until provoked; out of the den he hunts at once. The first one out tears the den's lower chains down |
+| Scavenger Brute | the Wardens' den, last place only | Elsewhere place him: he roams up to 13 m around his spot, inside his place, and looks for urns, bones, coffins and empty husks there: give him some. Placed, he is neutral until provoked; out of the den he hunts at once. He walks out under the den's chains |
 
 - From the front a full husk looks like an empty one. The back gives it away: open or only a seam. Now and then a full one near him twitches.
 - Breaking a full husk lets its Imp out at any time before the Wardens come.
@@ -116,16 +116,17 @@ model in `assets/source/env/kit_den.py`). It stands outside the walkable ground 
 |------|-------|
 | Position, facing, footprint | `kDen*` in `level_ground.hpp`; `inDen()` keeps scenery out of it |
 | Mouth | 8.12 m wide, about 6 m high under the lintel after `kDenScale`, for two Wardens abreast |
-| Where the Wardens start and stop | `ArenaGreybox::den`: `inside[2]`, `outside[2]`, `yaw` |
-| Chains across the mouth | `den.chains` (high) and `den.lowChains`, drawn apart from the rest so that they can fall |
+| The way the Wardens take | `emergeSpot` in `den_chains.cpp`; the hunt starts from `ArenaGreybox::den.outside` after the fade: there they have changed places, so that their trailing axes point away from each other |
+| Chains across the mouth | Two, from the top rings, their underside 2.95 m up, so that a Brute (2.8 m) walks under them. `DenChains` (`den_chains.cpp`) works them out link by link; the kit has only the link (`den_link`) |
 
 - **Nobody gets in.** One solid block fills the mouth for bodies and the camera. Shots fly on and are swallowed further in.
 - **Nothing shows inside.** The throat is painted black, and six black sheets thicken toward the back, so no fire lights it.
 - **Keep the yard clear.** Braziers and clutter stand to both sides of the mouth, nothing in front of it.
-- `keepEnemyOnGround` pushes enemies back onto the island, so an enemy can't simply spawn at `inside`. Brutes on their way out move along `Enemy::wayOut` until `riseTimer` ends.
+- `keepEnemyOnGround` pushes enemies back onto the island, so an enemy can't simply spawn inside. Brutes on their way out move along `Enemy::wayOut` until `riseTimer` ends.
 - The cage beside the mouth hangs from its gibbet (`cage`, variant 2: `pos.y` is its floor). It swings when hit and can be broken.
-- Clearing the last place starts a skippable scene. Each Warden follows his track out of the den, then
-  starts hunting from the yard. Skipping places both on the same marks. Both must die for the gate to move.
+- Clearing the last place starts a skippable scene. The Wardens stop at the chains, hook them over their axes, haul until
+  they break and come out, then hunt from the yard. Skipping places both on the same marks, with the chains down. Both must die for the gate to move.
+- After a change to the mouth, the chains or the `emerge` clip, check that axes and lanterns still clear the stone: `test_den_chains.cpp` does it roughly.
 - Use `--start play --wardens 2` to go straight to the entrance after two seconds. The editor shows the pair at their marks.
 
 ### The way out of Arena I

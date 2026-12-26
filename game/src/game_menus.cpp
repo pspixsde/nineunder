@@ -242,7 +242,7 @@ ui::HudModel GameApp::buildHudModel() {
         m.levelToastAge = kLevelToastSeconds - levelToastTimer_;
         m.levelToastAlpha = std::clamp(std::min(m.levelToastAge / 0.25f, levelToastTimer_ / 0.8f), 0.0f, 1.0f);
     }
-    m.skillTreeOpen = skillTreeOpen_;
+    m.skillTreeOpen = skillTreeOpen_ || vestigeScreenOpen(); // either covers the screen
     m.skillTreeKey = actionKeyLabels_[static_cast<size_t>(Action::SkillTree)].c_str();
     const SkillCallInfo call = skillCall(skillTree_, run_, skillSeen_);
     m.powerCall = call.call == SkillCall::PureReady  ? ui::PowerCall::PureReady
@@ -346,8 +346,10 @@ void GameApp::drawGameplayHud() {
     ImDrawList* dl = ImGui::GetBackgroundDrawList();
     const int first = dl->VtxBuffer.Size;
     hud_.draw(buildHudModel(), gui());
+    drawVestigeHud();
     ui::fadeVertices(dl, first, hudShown_);
     drawSkillTreePanel();
+    drawVestigeScreen();
 }
 
 void GameApp::updateMenuCamera(float dt) {

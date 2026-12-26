@@ -301,6 +301,8 @@ struct Enemy {
     float staggerDuration = 0.0f;
     float spitTimer = 0.0f; ///< Recoil only. Does not delay the next attack.
     float hitFlashTimer = 0.0f;
+    float halted = 0.0f;    ///< Seconds it still stands outside of time (the Stopped Count).
+    float owed = 0.0f;      ///< What he did to it meanwhile; it lands when time goes on.
     float windupFlashTimer = 0.0f;
     float windupTimer = 0.0f;
     bool windingUp = false;

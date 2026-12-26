@@ -162,6 +162,7 @@ void GameApp::strikeProp(size_t index, int power, const nu::Vec3& dir, bool his)
         if (his) {
             angerScavengers(obj.position);
         }
+        vestigeOnBreak(obj.kind, obj.position, his);
     } else {
         addPropBodies(index);
         motes_.puffAsh(obj.position + nu::Vec3{0.0f, 0.2f, 0.0f}, 4);

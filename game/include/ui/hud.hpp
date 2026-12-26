@@ -141,6 +141,10 @@ struct HudModel {
     FinisherPrompt finisher;
 };
 
+/// A key: a small iron plate with its corners cut. Centred on `center`.
+void keyCap(ImDrawList* dl, ImVec2 center, const char* key, float size, float s, ImU32 border, ImU32 ink, float alpha = 1.0f);
+[[nodiscard]] float keyCapWidth(const char* key, float size);
+
 class Hud {
 public:
     void setArt(const HudArt& art) { art_ = art; }

@@ -57,8 +57,9 @@ void follow(float& v, float to, float rate, float dt) {
     return ImVec2{std::cos(angle) * r, std::sin(angle) * r};
 }
 
-/// A key: a small iron plate with its corners cut. Centred on `center`.
-void keyCap(ImDrawList* dl, ImVec2 center, const char* key, float size, float s, ImU32 border, ImU32 ink, float alpha = 1.0f) {
+} // namespace
+
+void keyCap(ImDrawList* dl, ImVec2 center, const char* key, float size, float s, ImU32 border, ImU32 ink, float alpha) {
     ImFont* font = fonts().bold;
     const ImVec2 ts = textSize(font, size, key);
     const float hx = std::max(ts.x * 0.5f + size * 0.48f, size * 0.80f);
@@ -82,9 +83,11 @@ void keyCap(ImDrawList* dl, ImVec2 center, const char* key, float size, float s,
     dl->AddText(font, size, ImVec2{center.x - ts.x * 0.5f, center.y - ts.y * 0.5f}, withAlpha(ink, alpha), key);
 }
 
-[[nodiscard]] float keyCapWidth(const char* key, float size) {
+float keyCapWidth(const char* key, float size) {
     return 2.0f * std::max(textSize(fonts().bold, size, key).x * 0.5f + size * 0.48f, size * 0.80f);
 }
+
+namespace {
 
 /// Part of a circle, clockwise from 12 o'clock.
 void arc(ImDrawList* dl, ImVec2 c, float r, float from, float to, ImU32 color, float thickness) {

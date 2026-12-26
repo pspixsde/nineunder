@@ -108,6 +108,7 @@ void GameApp::killEnemy(Enemy& enemy) {
     enemy.scavenging.prop = -1;
 
     alarmPack(enemy); // once the first falls, the others hunt him
+    vestigeOnKill(enemy);
 
     if (enemy.type == EnemyType::Warden) {
         dropLantern(enemy.warden);
@@ -180,7 +181,7 @@ void GameApp::spawnEnemySpit(Enemy& enemy) {
     enemy.spitTimer = kSpitRecoil;
     const nu::Vec3 mouth = enemyAnim_.spitOrigin(enemy.position, enemy.yaw);
     const nu::Vec3 start = stoneBeforeMouth(enemy.position, mouth).value_or(mouth);
-    const nu::Vec3 target = character().position() + nu::Vec3{0.0f, 0.3f, 0.0f}; // his chest
+    const nu::Vec3 target = quarry(enemy) + nu::Vec3{0.0f, 0.3f, 0.0f}; // his chest
     const ShotArc arc = launchArc(start, target, arch.projectileSpeed, arch.projectileGravity);
 
     Projectile spit;
@@ -201,7 +202,7 @@ void GameApp::spawnEnemySpit(Enemy& enemy) {
 void GameApp::droolSludge(float dt) {
     for (size_t i = 0; i < enemies_.size(); ++i) {
         const Enemy& e = enemies_[i];
-        if (!e.alive || e.riseTimer > 0.0f || archetype(e).attack != EnemyAttack::RangedSpit) {
+        if (!e.alive || e.riseTimer > 0.0f || e.halted > 0.0f || archetype(e).attack != EnemyAttack::RangedSpit) {
             continue;
         }
         const float heave = e.windingUp ? 1.0f - e.windupTimer / std::max(archetype(e).windupDuration, 0.001f) : 0.0f;

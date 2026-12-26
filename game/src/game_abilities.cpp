@@ -47,11 +47,11 @@ bool GameApp::ultCasting() const {
 }
 
 float GameApp::currentFireInterval() const {
-    return ultActive() ? tuning_.abilities.ultimate.fireInterval : tuning_.player.fireball.interval;
+    return (ultActive() ? tuning_.abilities.ultimate.fireInterval : tuning_.player.fireball.interval) / huntPace();
 }
 
 float GameApp::currentReloadDuration() const {
-    return ultActive() ? tuning_.abilities.ultimate.reloadDuration : tuning_.player.reloadDuration;
+    return (ultActive() ? tuning_.abilities.ultimate.reloadDuration : tuning_.player.reloadDuration) / huntPace();
 }
 
 float GameApp::currentFireDamage() const {
@@ -71,8 +71,10 @@ void GameApp::updatePlayerMoveSpeed() {
         character().setMoveSpeedMultiplier(dashSpeedNow() / kPlayerRunSpeed); // ink does not slow a dash
         return;
     }
-    float mul = 1.0f;
-    mul *= footing_.speed(tuning_.player) * playerAnim_.wadeSurge();
+    float mul = huntPace();
+    if (vestigeRank(Vestige::SinnersThirst) == 0 || footing_.inInk() <= 0.0f) { // the ink does not hold who drinks it
+        mul *= footing_.speed(tuning_.player) * playerAnim_.wadeSurge();
+    }
     if (player_.dashSpeedTimer > 0.0f) {
         mul *= tuning_.abilities.dash.speedBuffMul;
     }
@@ -760,6 +762,23 @@ void GameApp::runDevAbilityPlan(float dt) {
             } else if (it->ability == "walkside") {
                 devWalkDir_ = nu::Vec3{-devWalkDir_.z, 0.0f, devWalkDir_.x};
             }
+        } else if (it->ability == "vestige1" || it->ability == "vestige2") {
+            useVestige(it->ability == "vestige1" ? 0 : 1);
+        } else if (it->ability == "take" || it->ability == "burn") { // F, tapped or held
+            if (VestigeDrop* closest = vestigeNear(); closest != nullptr && it->ability == "burn") {
+                closest->taken = true;
+                burnVestige(closest->stone, closest->ground);
+            } else {
+                takeNearVestige();
+            }
+        } else if (it->ability == "vestiges" || it->ability == "weigh") { // their screen, or the great scales'
+            openVestigeScreen(it->ability == "weigh" ? VestigeScreen::Weigh : VestigeScreen::Look);
+        } else if (it->ability.starts_with("stone")) { // stonetoll_link:2 falls in front of him
+            const size_t colon = std::min(it->ability.find(':'), it->ability.size());
+            const nu::Vec3 at = character().position() + playerFlatForward() * 1.4f;
+            dropVestige({it->ability.substr(5, colon - 5), colon < it->ability.size() ? std::atoi(it->ability.c_str() + colon + 1) : 1, 0.0f}, at, groundUnder(at));
+        } else if (it->ability.starts_with("nox")) { // nox6
+            run_.nox += std::atoi(it->ability.c_str() + 3);
         } else if (it->ability == "exitwalk") {
             // Face down the causeway even if the last shot was looking at the den.
             camera().yaw = -90.0f;

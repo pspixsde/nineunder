@@ -430,6 +430,8 @@ private:
     void provoke(Enemy& enemy);
     void angerScavengers(const nu::Vec3& at);
     /// The nearest prop he would like to keep, -1: none.
+    /// Leaves him be until provoked.
+    [[nodiscard]] bool neutral(const Enemy& enemy) const { return archetype(enemy).neutral && !enemy.hunter; }
     [[nodiscard]] int findKeepsake(const Enemy& enemy) const;
     /// Where he can stand and reach it, if anywhere.
     [[nodiscard]] std::optional<nu::Vec2> standBeside(const Enemy& enemy, const MapObject& prop) const;

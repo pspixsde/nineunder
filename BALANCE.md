@@ -223,7 +223,7 @@ outright. The 0.7 s landing is the moment to hit back.
 ## Scavenger Brute
 
 He is neutral: he wanders about his place looking for urns, bones, coffins and empty husks, and breaks what he tries to pick
-up. He fights only once Scoriath has hurt him or broken a prop within `propHearing`. Shot at from afar he comes on behind his
+up. He fights only once Scoriath has hurt him or broken a prop within `propHearing`; out of the den he hunts at once. Shot at from afar he comes on behind his
 coffin and takes a quarter of the damage from the front; Q, or getting behind him, gets round it.
 
 Brute tier: 12 fireballs, a slam takes 22.6 % of his HP. The slowest regular enemy and the hardest hitter among them. He
@@ -235,7 +235,7 @@ at 70 % of the wind-up, so a late sidestep or a dash clears it; Q breaks the win
 | Stat | Key | Current | Suggested | Notes |
 |------|-----|---------|-----------|-------|
 | Max HP | `enemies.brute.maxHp` | 400 | | Rule 2: 12 D − 8 (two clips; Q + 10) |
-| Aggro radius (m) | `enemies.brute.aggroRadius` | 22 | | Unused: he is neutral |
+| Aggro radius (m) | `enemies.brute.aggroRadius` | 22 | | Unused: placed, he is neutral; out of the den he hunts from 40 m |
 | Roam speed | `enemies.brute.roamSpeed` | 1.3 | | His `walk` clip is made for this speed |
 | Chase speed | `enemies.brute.chaseSpeed` | 3.6 | | Half of Scoriath's run; his `stride` clip is made for this speed |
 | Wind-up range (m) | `enemies.brute.attackRange` | 2.5 | | Barely more than `slamStand`, so the first blow comes from where all the others do. Step (1.2) + reach (3.1) leave 1.8 m for whoever backs away |

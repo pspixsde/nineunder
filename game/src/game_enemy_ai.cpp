@@ -394,7 +394,7 @@ void GameApp::updateEnemyAiOne(Enemy& enemy, float dt) {
     if (weight) {
         const nu::Vec3 to = flatDir(enemy.position, playerPos);
         float look = enemy.aggroed && enemy.ai != EnemyAiState::Lunge ? wrapAngle(std::atan2(to.x, to.z) - enemy.yaw) : 0.0f;
-        if (arch.neutral && !enemy.aggroed) { // his eyes are on what he is after, or all over the place
+        if (neutral(enemy) && !enemy.aggroed) { // his eyes are on what he is after, or all over the place
             const Scavenging& s = enemy.scavenging;
             const nu::Vec3 find = s.prop >= 0 ? flatDir(enemy.position, arenaMap_.objects[static_cast<size_t>(s.prop)].position) : nu::Vec3{0.0f};
             look = s.time >= 0.0f ? 0.0f : s.prop >= 0 ? wrapAngle(std::atan2(find.x, find.z) - enemy.yaw) : kLookReach * std::sin(s.looked * kLookAround);
@@ -480,7 +480,7 @@ void GameApp::updateEnemyAiOne(Enemy& enemy, float dt) {
         return;
     }
     if (enemy.ai == EnemyAiState::Roam) {
-        if (arch.neutral && updateScavenging(enemy, dt)) {
+        if (neutral(enemy) && updateScavenging(enemy, dt)) {
             return;
         }
         enemy.roamRetargetTimer -= dt;

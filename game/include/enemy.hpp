@@ -295,6 +295,7 @@ struct Enemy {
     bool returning = false; ///< It has lost him and walks back to where it came from.
     bool alive = true;
     bool aggroed = false;
+    bool hunter = false; ///< Sent after him, out of the den or a husk: never neutral, whatever its kind.
     float deathTime = 0.0f; ///< Elapsed since death. Negative for enemies removed by dev commands.
     float staggerTimer = 0.0f;
     float staggerDuration = 0.0f;

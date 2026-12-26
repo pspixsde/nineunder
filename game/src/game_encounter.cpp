@@ -383,8 +383,9 @@ Enemy& GameApp::spawnHunter(EnemyType type, const nu::Vec3& position, float yaw,
     enemy.hp = enemy.maxHp;
     enemy.aggroRadius = 40.0f;
     enemy.place = place;
-    enemy.aggroed = !arch.neutral;
-    enemy.ai = arch.neutral ? EnemyAiState::Roam : EnemyAiState::Chase;
+    enemy.hunter = true;
+    enemy.aggroed = true;
+    enemy.ai = EnemyAiState::Chase;
     enemy.attackCooldown = arch.risenAttackDelay;
     enemies_.push_back(enemy);
     return enemies_.back();

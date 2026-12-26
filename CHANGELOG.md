@@ -13,8 +13,8 @@ more (0.21.0–0.24.0). Their entries group changes by theme. They have no separ
 
 - **The Scavenger Brute is looking for something.** He no longer attacks on sight. He wanders and looks about, reaches for an urn, a bone pile, a
   coffin or an empty husk with his two free hands, breaks it, stares at what is left from one side and the other, and moves on.
-  Hurt him, or break any prop within 15 m of him, and he comes for you. This goes for the Brutes out of the den too; they still have to fall
-  before the next wave.
+  Hurt him, or break any prop within 15 m of him, and he comes for you. The Brutes out of the den
+  hunt you from the start.
 - **He shields himself with the coffin.** Shoot him from 6 m or more while he is after you and he swings it round in front of him and comes on behind it.
   From the front only a quarter of a shot gets through, and it does not set him burning. He takes it down to strike. Q breaks through it, and his back is open.
 

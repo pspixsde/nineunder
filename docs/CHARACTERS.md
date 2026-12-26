@@ -244,7 +244,7 @@ of him as long as the coffin (`slamReach`, `slamRadius`). He walks up to `slamSt
 Every slam leaves the coffin on its other side. It is alike from both, so `EnemyAnimator` remembers which one is up (`coffinTurned`) and picks the nearer
 at each change of clip. While the coffin leads, a hit shakes only his head and left arms (`slamMask`). The dust and stones are `ImpactFx`. `test_enemy_anim.cpp` checks that the clip lands it there.
 
-He is neutral (`EnemyArchetype::neutral`) until `GameApp::provoke`: any damage, or a prop that Scoriath breaks within `propHearing`. What a Brute or
+He is neutral (`EnemyArchetype::neutral`), unless he came out of the den (`Enemy::hunter`), until `GameApp::provoke`: any damage, or a prop that Scoriath breaks within `propHearing`. What a Brute or
 a hatching Imp breaks does not count. Until then `updateScavenging` sends him to the nearest thing `worthKeeping` in his place while Scoriath is within 40 m.
 The shield is `takeShot` and `updateShield`; `CoffinShield` in `scavenger.hpp` says what it stops. Numbers: `BALANCE.md`. The kScavenge and kShield times there
 must match the clips.

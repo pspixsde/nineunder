@@ -76,8 +76,8 @@
     {"type": "arch", "pos": [-46.4, 0.273142, 204.2], "aggroRadius": 16, "radius": 1, "yaw": 10, "scale": 1, "variant": 0},
     {"type": "bridge", "pos": [-29.75, 0.920635, 183.2], "aggroRadius": 16, "radius": 1, "yaw": 114, "scale": 1, "variant": 1},
     {"type": "lantern", "pos": [-42, 0.067829, 212.5], "aggroRadius": 16, "radius": 1, "yaw": -70, "scale": 1, "variant": 0},
-    {"type": "lantern", "pos": [-50.6, 0.240465, 199.8], "aggroRadius": 16, "radius": 1, "yaw": 100, "scale": 1, "variant": 0},
-    {"type": "lantern", "pos": [-39.2, 0.83, 183.4], "aggroRadius": 16, "radius": 1, "yaw": 20, "scale": 1, "variant": 0},
+    {"type": "lantern", "pos": [-50.5, 0.243192, 200], "aggroRadius": 16, "radius": 1, "yaw": 100, "scale": 1, "variant": 0},
+    {"type": "lantern", "pos": [-39.2, 0.757365, 183.4], "aggroRadius": 16, "radius": 1, "yaw": 20, "scale": 1, "variant": 0},
     {"type": "lantern", "pos": [-21.4, 0.923469, 183.6], "aggroRadius": 16, "radius": 1, "yaw": 190, "scale": 1, "variant": 0},
     {"type": "tally", "pos": [-48.3, 0.0425236, 212.6], "aggroRadius": 16, "radius": 1, "yaw": 70, "scale": 1, "variant": 0},
     {"type": "tally", "pos": [-49.8, 0.186018, 207.6], "aggroRadius": 16, "radius": 1, "yaw": 80, "scale": 1, "variant": 0},
@@ -87,7 +87,7 @@
     {"type": "rampart", "pos": [-41.5, 0.140033, 208.6], "aggroRadius": 16, "radius": 1, "yaw": 81, "scale": 1, "variant": 2},
     {"type": "rampart", "pos": [-49.9, 0.280456, 203.2], "aggroRadius": 16, "radius": 1, "yaw": 98, "scale": 1, "variant": 1},
     {"type": "rampart", "pos": [-38.6, 0.623289, 190.6], "aggroRadius": 16, "radius": 1, "yaw": -151, "scale": 1, "variant": 2},
-    {"type": "cart", "pos": [-45, 0.370379, 194.6], "aggroRadius": 16, "radius": 1, "yaw": -35, "scale": 1, "variant": 0},
+    {"type": "cart", "pos": [-45, 0.37701, 194.5], "aggroRadius": 16, "radius": 1, "yaw": -35, "scale": 1, "variant": 0},
     {"type": "husk", "pos": [-49.2, 0.268085, 194.6], "aggroRadius": 16, "radius": 1, "yaw": 60, "scale": 1, "variant": 0},
     {"type": "bones", "pos": [-41.6, 0.627036, 185.6], "aggroRadius": 16, "radius": 1, "yaw": 20, "scale": 1, "variant": 0},
     {"type": "urn", "pos": [-69.6, 0.0255991, 199.4], "aggroRadius": 16, "radius": 1, "yaw": 0, "scale": 1, "variant": 0},
@@ -403,7 +403,7 @@
     {"type": "husk", "pos": [-40.4, 0.447087, 196.2], "aggroRadius": 16, "radius": 1, "yaw": -70, "scale": 1, "variant": 1},
     {"type": "husk", "pos": [-44.4, 0.594507, 188.4], "aggroRadius": 16, "radius": 1, "yaw": 40, "scale": 1, "variant": 1},
     {"type": "husk", "pos": [-12.5, 1, 171.5], "aggroRadius": 16, "radius": 1, "yaw": 60, "scale": 1, "variant": 1},
-    {"type": "husk", "pos": [23, 1.00002, 170], "aggroRadius": 16, "radius": 1, "yaw": -20, "scale": 1, "variant": 1},
+    {"type": "husk", "pos": [23, 1.00001, 170], "aggroRadius": 16, "radius": 1, "yaw": -20, "scale": 1, "variant": 1},
     {"type": "husk", "pos": [28.6, 0.999934, 189.4], "aggroRadius": 16, "radius": 1, "yaw": -130, "scale": 1, "variant": 0},
     {"type": "husk", "pos": [-4.2, 1, 191.2], "aggroRadius": 16, "radius": 1, "yaw": 170, "scale": 1, "variant": 0},
     {"type": "husk", "pos": [-15.5, 4.00004, 121], "aggroRadius": 16, "radius": 1, "yaw": 50, "scale": 1, "variant": 1},
@@ -446,7 +446,7 @@
     {"type": "bones", "pos": [41.6, 1.02622e-07, -7.8], "aggroRadius": 16, "radius": 1, "yaw": 30, "scale": 1, "variant": 1},
     {"type": "bones", "pos": [40.5, 1.61266e-07, 2], "aggroRadius": 16, "radius": 1, "yaw": 200, "scale": 0.8, "variant": 0},
     {"type": "brazier", "pos": [-15, 1.02909e-06, 17.6], "aggroRadius": 16, "radius": 1, "yaw": 0, "scale": 1, "variant": 0},
-    {"type": "brazier", "pos": [12.6, 0, 19.6], "aggroRadius": 16, "radius": 1, "yaw": 0, "scale": 1, "variant": 0},
+    {"type": "brazier", "pos": [12.6, 1.14957e-06, 19.6], "aggroRadius": 16, "radius": 1, "yaw": 0, "scale": 1, "variant": 0},
     {"type": "cage", "pos": [43.005, 4.698, -11.545], "aggroRadius": 16, "radius": 1, "yaw": -57.4, "scale": 1.16, "variant": 2}
   ]
 }

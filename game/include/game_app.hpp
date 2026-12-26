@@ -431,6 +431,8 @@ private:
     void angerScavengers(const nu::Vec3& at);
     /// The nearest prop he would like to keep, -1: none.
     [[nodiscard]] int findKeepsake(const Enemy& enemy) const;
+    /// Where he can stand and reach it, if anywhere.
+    [[nodiscard]] std::optional<nu::Vec2> standBeside(const Enemy& enemy, const MapObject& prop) const;
     /// Walks up to a prop, reaches for it, breaks it. False while he has none in mind.
     bool updateScavenging(Enemy& enemy, float dt);
     /// One of Scoriath's shots hits `enemy`: the coffin may be in the way, or comes up now.

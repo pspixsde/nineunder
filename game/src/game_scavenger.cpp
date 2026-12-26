@@ -20,6 +20,7 @@ constexpr float kBreathMin = 3.0f;     ///< Seconds he wanders between two.
 constexpr float kBreathMax = 7.0f;
 constexpr float kNothingLeft = 4.0f;   ///< Seconds until he looks again after finding none.
 constexpr float kStepClose = 0.6f;     ///< Of his walk: the last steps up to it.
+constexpr float kArmSlack = 0.3f;      ///< Metres farther off than he would like that he can still reach it from.
 constexpr float kSquare = 0.12f;       ///< Radians off it he may still face when he reaches.
 constexpr float kHearsLevel = 7.0f;    ///< Metres above or below him that he hears something break.
 
@@ -54,6 +55,14 @@ void GameApp::angerScavengers(const nu::Vec3& at) {
     }
 }
 
+std::optional<nu::Vec2> GameApp::standBeside(const Enemy& enemy, const MapObject& prop) const {
+    const float reach = std::max(kScavengeReach, breakableRadius(prop.kind) * prop.scale + kNavAgentRadius + 0.1f);
+    const nu::Vec3 at = prop.position + flatDir(prop.position, enemy.position) * reach;
+    const std::optional<nu::Vec2> stand = nearestWalkable(nav_, {at.x, at.z}, 1.5f);
+    // Hemmed in by others, he could only grasp at it from afar.
+    return stand && flatDistance({stand->x, 0.0f, stand->y}, prop.position) <= reach + kArmSlack ? stand : std::nullopt;
+}
+
 int GameApp::findKeepsake(const Enemy& enemy) const {
     int best = -1;
     float nearest = kFindFar;
@@ -63,7 +72,8 @@ int GameApp::findKeepsake(const Enemy& enemy) const {
         const float away = flatDistance(enemy.position, obj.position);
         if (!worthKeeping(obj.kind, obj.variant) || breakables_[i].broken || index == enemy.scavenging.passedOver || away >= nearest ||
             std::abs(obj.position.y - enemy.position.y) > kFindLevel || !nearPlace(enemy.place, obj.position, 0.0f) ||
-            std::any_of(enemies_.begin(), enemies_.end(), [&](const Enemy& e) { return e.alive && e.scavenging.prop == index; })) {
+            std::any_of(enemies_.begin(), enemies_.end(), [&](const Enemy& e) { return e.alive && e.scavenging.prop == index; }) ||
+            !standBeside(enemy, obj)) {
             continue;
         }
         best = index;
@@ -89,9 +99,7 @@ bool GameApp::updateScavenging(Enemy& enemy, float dt) {
         }
         const MapObject& obj = arenaMap_.objects[static_cast<size_t>(s.prop)];
         const float away = flatDistance(enemy.position, obj.position);
-        const float reach = std::max(kScavengeReach, breakableRadius(obj.kind) * obj.scale + kNavAgentRadius + 0.1f);
-        const nu::Vec3 stand = obj.position + flatDir(obj.position, enemy.position) * reach;
-        s.stand = nearestWalkable(nav_, {stand.x, stand.z}, 1.5f).value_or(nu::Vec2{stand.x, stand.z});
+        s.stand = standBeside(enemy, obj).value();
         s.wait = 8.0f + 2.0f * away / arch.roamSpeed;
         enemy.repathTimer = 0.0f;
         if (aiDebug_) {

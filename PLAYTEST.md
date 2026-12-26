@@ -146,6 +146,16 @@ None open. Answered 2026-12-14:
 
 ## Session log
 
+### Unreleased — Vestiges
+
+Owner request from chat: a second layer of scaling next to the skill tree. Two active and four passive items that are found, fused with Nox and shown in the HUD; three ranks.
+What was checked in scripted runs, and what only in code: [content checks](DEVELOPMENT_STATE.md#content-checks). Not yet checked by hand:
+
+- Is it a real choice whether Nox goes into the tree or into a stone? Are 2 and 4 Nox right?
+- Does a run find enough stones, or too many? Do two runs feel different?
+- Which vestige is always taken, which never? Does The Stopped Count make the Wardens too easy?
+- Are the bowls easy to spot without being told? Is the card in the way during a fight?
+
 ### Unreleased — A Brute with a mind of his own, and solid bodies
 
 Owner request from chat: the Brute drags his coffin back, shields himself from afar and is neutral until provoked, except out of the den;

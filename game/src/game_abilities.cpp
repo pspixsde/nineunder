@@ -14,6 +14,7 @@
 #include "nu/core/log.hpp"
 #include "nu/core/paths.hpp"
 
+#include <SDL3/SDL.h>
 #include <imgui.h>
 #include <imgui_impl_vulkan.h>
 #include <imgui_internal.h> // ImGui::GetHoveredID (menu hover sound)
@@ -785,6 +786,13 @@ void GameApp::runDevAbilityPlan(float dt) {
             io.AddMousePosEvent(x * size.x, std::strtof(next + 1, nullptr) * size.y);
             io.AddMouseButtonEvent(0, true);
             io.AddMouseButtonEvent(0, false);
+        } else if (it->ability.starts_with("down") || it->ability.starts_with("up")) { // downF, upF: a key as the player presses it
+            const bool down = it->ability[0] == 'd';
+            SDL_Event event{};
+            event.type = down ? SDL_EVENT_KEY_DOWN : SDL_EVENT_KEY_UP;
+            event.key.scancode = SDL_GetScancodeFromName(it->ability.c_str() + (down ? 4 : 2));
+            event.key.down = down;
+            SDL_PushEvent(&event);
         } else if (it->ability.starts_with("nox")) { // nox6
             run_.nox += std::atoi(it->ability.c_str() + 3);
         } else if (it->ability == "exitwalk") {

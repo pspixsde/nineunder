@@ -153,6 +153,9 @@ See `README.md`. Short path: VS Developer shell → `cmake --preset dev` →
 - **Wardens.** The twins reuse Brute sounds. Kick, lantern, flames, chain snare, pair play and rage are checked in scripted runs only: feel, fairness and the difficulty after buying skills are not yet checked by hand.
 - **Body collision.** Checked in tests and scripted fights (pressing, circling, dashes, a swarm, a corner, a plugged gap): how solid
   Brutes and Wardens feel, the pull of a swarm on his speed and the harder fights up close are not yet checked by hand.
+- **Vestiges.** The rules are tested. Seen in scripted runs: every active one (The Stopped Count on both Wardens too), The Held Breath, The Unfinished Sentence, The Collector's Grip,
+  taking, trading, fusing, burning, making room, laying down, weighing, a Brute's drop, and `F`, `1`, `V` and Esc as real key presses. Not looked at closely: the exact extra damage of
+  The Sinner's Thirst, drops from coffins, Hellhounds and Imps, the look of The River's Crust on him, a gamepad (it has no buttons for vestiges). Balance, how often stones turn up and how it all feels are not yet checked by hand. They have no sounds of their own; they borrow existing ones.
 - **Audio.** Review the Imp's Zapsplat wind-up and death sounds alongside the new models.
   Other mixes reuse them, so check [audio dependencies](docs/AUDIO.md) before replacing files.
 

@@ -11,6 +11,17 @@ more (0.21.0–0.24.0). Their entries group changes by theme. They have no separ
 
 ### Added
 
+- **Vestiges: a second thing to build on.** What others left unlived has hardened into stones with a rune, and Scoriath melts them into his crust. He carries
+  two active ones (`1` and `2`) and four passive ones; all of them show in the HUD, with their cooldowns and what they have built up. There are twelve in three
+  ranks: Faded, Restless and Unbroken. They last for the run.
+  - *Active:* The Stopped Count (everyone but you stands still, and the damage lands at once), The Undertow (a whirl drags them together), The Empty Husk (they go for
+    it instead of you, then it bursts), The Sunk Pan (what you just lost comes back as health and as a blow).
+  - *Passive:* The Toll Link, The Endless Hunt, The Held Breath, The Fifth Stroke, The River's Crust, The Unfinished Sentence, The Sinner's Thirst, The Collector's Grip.
+- **`F` takes a vestige.** Find one you already carry and `F` fuses the two into the next rank for 2 or 4 Nox: the same Nox the skill tree wants. With no
+  room you choose which one falls at your feet. Holding `F` burns a stone for 1, 2 or 4 Nox. `V` shows what you carry; there you can lay one down, burn it or swap the
+  two keys. All of these keys can be rebound.
+- **Where they come from.** Five stone bowls in Arena I hold one each, every Scavenger Brute drops one, and coffins, Hellhounds and Imps sometimes do. The
+  great scales in the Weighing Court trade one for another of the same rank: once, and once more for each toll chain you break.
 - **The Scavenger Brute is looking for something.** He no longer attacks on sight. He wanders and looks about, reaches for an urn, a bone pile, a
   coffin or an empty husk with his two free hands, breaks it, stares at what is left from one side and the other, and moves on.
   Hurt him, or break any prop within 15 m of him, and he comes for you. The Brutes out of the den

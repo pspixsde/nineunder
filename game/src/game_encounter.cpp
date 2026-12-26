@@ -61,6 +61,7 @@ void GameApp::showBanner(const char* title, const char* sub, float seconds) {
 
 void GameApp::resetEncounterState() {
     encounter_ = EncounterState{};
+    denChains_.hang();
     if (testEnemy_) {
         NU_GAME_INFO("Testing ground: {}{}", testBoth_ ? "both " : "", archetype(*testEnemy_).name);
         return;
@@ -100,7 +101,6 @@ void GameApp::updateEncounter(float dt) {
         showBanner("THE DEN OPENS", "East of the courtyard", e.phaseTimer);
     };
     updateHusks(dt);
-    updateDenChains(dt);
     updateTolls(dt);
     if (bridgeWaits() && readyForScene()) {
         startCutscene(CutsceneKind::Bridge);
@@ -198,11 +198,12 @@ void GameApp::bringOutWardens() {
     encounter_.bannerTimer = 0.0f;
     const auto& den = arena_.den;
     const auto& arch = archetype(EnemyType::Warden);
-    for (size_t i = 0; i < den.inside.size(); ++i) {
+    for (size_t i = 0; i < den.outside.size(); ++i) {
         Enemy enemy{};
         enemy.type = EnemyType::Warden;
         enemy.warden.mirrored = enemy.warden.sweepNext = i == 1;
-        enemy.position = den.inside[i];
+        enemy.position = nu::Vec3{den.frame() * nu::Vec4{emergeSpot(0.0f, twinSide(i == 1)), 1.0f}};
+        enemy.warden.emergeTime = 0.0f;
         enemy.spawnPosition = den.outside[i];
         enemy.yaw = den.yaw;
         enemy.hp = enemy.maxHp = arch.maxHp;
@@ -319,23 +320,6 @@ void GameApp::updateArrivals(float dt) {
         }
     }
     std::erase_if(arriving, [](const Arrival& a) { return a.delay <= 0.0f; });
-}
-
-/// The first Brute out of the den goes through its lower chains.
-void GameApp::updateDenChains(float dt) {
-    float& torn = encounter_.denTorn;
-    if (torn >= 0.0f) {
-        torn += dt;
-        return;
-    }
-    for (const Enemy& enemy : enemies_) {
-        if (enemy.alive && enemy.type == EnemyType::Brute && enemy.riseTimer > 0.0f && flatDistance(enemy.position, arena_.den.mouth) < 1.0f) {
-            torn = 0.0f;
-            sounds_.playAt(Sfx::BreakIron, enemy.position + nu::Vec3{0.0f, 1.5f, 0.0f});
-            cameraFeel_.shake(tuning_.feel.shakeSlam * std::clamp(1.2f - flatDistance(enemy.position, character().position()) / 40.0f, 0.0f, 0.6f));
-            return;
-        }
-    }
 }
 
 /// Imps out of the husks that broke, by his hand or by theirs; and those still in one stir a little, for whoever looks closely.
@@ -494,6 +478,7 @@ void GameApp::devOpenGate(bool open) {
     encounter_.phase = EncounterPhase::Cleared;
     encounter_.gateMoving = true;
     encounter_.gateOpen = open ? 1.0f : 0.0f;
+    denChains_.tearDown(); // they have been and gone
 }
 
 void GameApp::drawEncounterFx(nu::RenderScene& scene) {

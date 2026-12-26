@@ -290,6 +290,7 @@ and writes them back as joint rotations, so the game plays them like any other j
 | `release` | Swings the lantern up; the first flame leaves at 0.62 s |
 | `roar` | For when the other twin dies: he looks at him, holds the lantern out and drinks from 0.85 s; bursts and roars at 2.20 s |
 | `snare` | In `chr_warden_moves.glb` and `chr_warden_twin_moves.glb` (`moves.py`). Axe into the stone at 0.34 s, chains off his hip at 0.52 s, over his head until he throws at 1.52 s, axe back in hand at 2.06 s (`snare.hpp`). Meanwhile `EnemyAnimator::leaveAxe` holds the axe where it stands |
+| `emerge` | In the same files (`emerge.py`). 8 s: walks up to the den's chains, axe upright; the notch under the crescent comes down on them at 3.28 s, the upper one breaks at 3.62 s, the lower at 4.50 s, and the axe hits the stone at 4.68 s; then he walks out. The beats and his pace are also in `den_chains.hpp`/`.cpp`: change both |
 | `doze`, `wake` | On duty, asleep on his feet; then he lifts the lantern to see who is there |
 | `hit`, `stagger` | Hardly noticed; two steps back with the arms thrown out |
 | `death` | Knees at 0.95 s, falls on his face at 1.95 s; the lantern rolls onto its side |

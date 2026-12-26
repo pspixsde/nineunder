@@ -1,5 +1,6 @@
 #include "enemy_clips.hpp"
 
+#include "den_chains.hpp"
 #include "finisher.hpp"
 #include "encounter.hpp"
 #include "snare.hpp"
@@ -41,6 +42,9 @@ EnemyClipPhase enemyClipPhase(const Enemy& e, const EnemyArchetype& a, float spe
         const bool kick = w.blow == AxeBlow::Kick;
         const bool chop = w.blow == AxeBlow::Chop;
         const bool sweep = w.blow == AxeBlow::Sweep;
+        if (w.emergeTime >= 0.0f) {
+            return {"emerge", std::min(w.emergeTime / kEmergeSeconds, 1.0f)};
+        }
         if (w.roarLeft > 0.0f) {
             return {"roar", phase(w.roarLeft, kWardenRoar)};
         }

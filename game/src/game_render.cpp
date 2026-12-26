@@ -614,24 +614,20 @@ void GameApp::drawEnemy(nu::RenderScene& scene, size_t index) {
 void GameApp::drawWardenDen(nu::RenderScene& scene) const {
     const WardenDen& den = arena_.den;
     const bool editor = screen_ == AppScreen::MapEditor;
-    const bool opening = screen_ == AppScreen::Cutscene && cutscene_.kind == CutsceneKind::Wardens;
-    const bool sealed = encounter_.phase != EncounterPhase::Wardens && encounter_.phase != EncounterPhase::Cleared;
-    const float fall = opening ? std::max(0.0f, cutscene_.time - renderBack_ - kChainsFall) : 0.0f;
-    const float drop = 4.905f * fall * fall;
-    if (editor || sealed || (opening && drop < 6.0f)) {
-        for (nu::DrawItem chain : den.chains) {
-            chain.transform[3].y -= drop;
-            chain.isStatic = drop == 0.0f;
-            scene.draws.push_back(chain);
+    const nu::Mat4 frame = den.frame();
+    for (size_t i = 0; i < denChains_.links(); ++i) {
+        const nu::Mat4 at = glm::scale(frame * denChains_.link(i, renderBack_), nu::Vec3{kDenScale});
+        for (nu::DrawItem part : den.link) {
+            part.transform = at;
+            part.isStatic = denChains_.still();
+            scene.draws.push_back(part);
         }
     }
-    const float torn = std::max(fall, encounter_.denTorn - renderBack_);
-    const float down = 4.905f * torn * torn;
-    if (editor || (sealed && down < 5.0f) || (opening && down < 5.0f)) {
-        for (nu::DrawItem chain : den.lowChains) {
-            chain.transform[3].y -= down;
-            chain.isStatic = down == 0.0f;
-            scene.draws.push_back(chain);
+    if (screen_ == AppScreen::Cutscene && cutscene_.kind == CutsceneKind::Wardens && cutscene_.time - renderBack_ > kSceneFade) {
+        // The two braziers of the yard, thrown further than they reach: whoever stands in the mouth is to be seen.
+        for (const float side : {-1.0f, 1.0f}) {
+            const float flicker = 1.0f + 0.10f * std::sin(scene.time * 9.0f + side) * std::sin(scene.time * 5.3f + 2.0f * side);
+            scene.pointLights.push_back({nu::Vec3{frame * nu::Vec4{side * 5.2f, 2.4f, 5.4f, 1.0f}}, 16.0f, {1.0f, 0.50f, 0.20f}, 11.0f * flicker});
         }
     }
     if (editor) {

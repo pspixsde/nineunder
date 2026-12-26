@@ -146,6 +146,17 @@ None open. Answered 2026-12-14:
 
 ## Session log
 
+### Unreleased — One ink, and the way out of the den
+
+Owner request from chat: every splash and the ink fall look like the pools; the chains of the den act like chains, the twins work on them, Brutes
+walk out under them, and no weapon goes through stone.
+Checked in scripted runs: shots and steps into ink, the fall with the gate open and closed, the den's scene played and skipped, a Brute on his way
+out. Axes, lanterns and bodies measured against the den's stone over the whole scene: never closer than 14 cm. Not yet checked by hand:
+
+- Does a shot into ink look liquid now, and the fall like ink that falls?
+- Do the chains feel heavy enough? Is the pause before the second one breaks too long or too short?
+- How do the hook, the strain, both breaks and the axes in the stone sound together?
+
 ### Unreleased — A Brute with a mind of his own, and solid bodies
 
 Owner request from chat: the Brute drags his coffin back, shields himself from afar and is neutral until provoked, except out of the den;

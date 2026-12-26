@@ -1,6 +1,7 @@
 #include "enemy_animator.hpp"
 
 #include "clip_file.hpp"
+#include "den_chains.hpp"
 #include "encounter.hpp"
 #include "snare.hpp"
 #include "finisher.hpp"
@@ -393,7 +394,7 @@ void EnemyAnimator::update(float dt, std::span<const Enemy> enemies, const Tunin
             }
         }
         const bool committed = e.type == EnemyType::Warden &&
-                               (e.ai != EnemyAiState::Chase || e.warden.roarLeft > 0.0f || e.warden.lantern != LanternMove::Down || e.warden.snareTime >= 0.0f);
+                               (e.ai != EnemyAiState::Chase || e.warden.roarLeft > 0.0f || e.warden.lantern != LanternMove::Down || e.warden.snareTime >= 0.0f || e.warden.emergeTime >= 0.0f);
         if (e.type == EnemyType::Warden && e.alive && !committed && !e.windingUp && e.staggerTimer <= 0.0f) {
             bendInto(state.pose, state, e, {}, c.neck); // working his way round him, he does not take his eyes off him
         }
@@ -544,6 +545,14 @@ std::optional<nu::Vec3> EnemyAnimator::axeBite(size_t index) const {
         low = at.y < low.y ? at : low;
     }
     return low;
+}
+
+std::optional<nu::Vec3> EnemyAnimator::axeNotch(size_t index) const {
+    if (wardenAxe_ < 0 || index >= poses_.size() || static_cast<size_t>(wardenAxe_) >= poses_[index].globals.size()) {
+        return std::nullopt;
+    }
+    const EnemyPoseState& state = poses_[index];
+    return nu::Vec3{state.root * state.globals[static_cast<size_t>(wardenAxe_)] * nine::axeNotch(state.mirrored)};
 }
 
 std::vector<nu::Vec3> EnemyAnimator::embers(size_t index) const {

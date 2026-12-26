@@ -157,6 +157,8 @@ def gone(name, n):
     """Metres he has gone forward: the game moves him by it (axeTravel in encounter.cpp), his feet stay where they are."""
     if name not in GO:
         return np.zeros(n)
+    if callable(GO[name]):
+        return GO[name](np.arange(n) / FPS)
     far, t0, t1 = GO[name]
     return far * smooth((np.arange(n) / FPS - t0) / (t1 - t0))
 

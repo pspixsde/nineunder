@@ -58,8 +58,8 @@ CutsceneFrame bridgeSceneFrame(float t, const nu::Vec3& hinge, const nu::Vec3& a
     return f;
 }
 
-float denProgress(float t) {
-    return std::clamp((t - kSceneFade) / (kDenLength - 3.0f * kSceneFade), 0.0f, 1.0f);
+float emergeTime(float t, bool second) {
+    return std::clamp(t - kSceneFade - (second ? kTwinBehind : 0.0f), 0.0f, kEmergeSeconds);
 }
 
 CutsceneFrame denSceneFrame(float t, const nu::Vec3& mouth, const nu::Vec3& facing) {
@@ -67,11 +67,14 @@ CutsceneFrame denSceneFrame(float t, const nu::Vec3& mouth, const nu::Vec3& faci
     f.own = t < kSceneFade ? 1.0f : 0.0f;
     f.bars = 1.0f - f.own;
     f.black = std::max(blackAround(kSceneFade, t), ramp(kDenLength - kSceneFade, kDenLength, t));
-    const float u = denProgress(t);
     const nu::Vec3 side{facing.z, 0.0f, -facing.x};
-    const nu::Vec3 eye = mouth + facing * (10.5f + 4.0f * u) + side * (1.7f - 3.0f * u);
-    f.pose = lookFrom(eye + nu::Vec3{0.0f, 1.45f, 0.0f}, mouth + nu::Vec3{0.0f, 2.55f, 0.0f}, 45.0f);
-    f.title = ramp(kChainsFall, kChainsFall + 0.85f, t);
+    const nu::Vec3 up{0.0f, 1.0f, 0.0f};
+    const float free = kSceneFade + kEmergeBreaks[1];
+    const float in = ramp(kSceneFade, kSceneFade + kEmergeHook, t); // low, and closer, until they have hold of the chains
+    const float back = ramp(free - 0.1f, free + 3.2f, t);           // then out of their way
+    const nu::Vec3 eye = mouth + facing * (10.6f - 2.0f * in + 4.6f * back) + side * (1.5f - 0.7f * in - 1.6f * back) + up * (1.15f + 0.35f * back);
+    f.pose = lookFrom(eye, mouth + up * (2.5f + 0.45f * in - 0.75f * back) + facing * (2.0f * back), glm::mix(46.0f, 43.0f, in));
+    f.title = ramp(free + 0.5f, free + 1.3f, t);
     f.titleY = 0.76f;
     return f;
 }

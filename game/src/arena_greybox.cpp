@@ -2,6 +2,7 @@
 
 #include "map_data.hpp"
 #include "arena_dressing.hpp"
+#include "den_chains.hpp"
 #include "procgen.hpp"
 #include "surface.hpp"
 
@@ -99,15 +100,12 @@ void buildDen(ArenaGreybox& arena, nu::MeshFactory& meshes, nu::PhysicsWorld& ph
     const nu::Quat turn = procgen::yawQuat(den.yaw);
     const auto at = [&](const nu::Vec3& local) { return den.mouth + turn * (local * kDenScale); }; // z: out of the mouth
     for (size_t k = 0; k < 2; ++k) {
-        const float side = k == 0 ? -1.0f : 1.0f;
-        den.inside[k] = den.mouth + turn * nu::Vec3{side * 1.8f, 0.0f, -6.0f};
-        den.outside[k] = den.mouth + turn * nu::Vec3{side * 2.6f, 0.0f, 5.0f};
+        den.outside[k] = den.mouth + turn * emergeSpot(kEmergeSeconds, twinSide(k == 1));
     }
 
     const nu::Mat4 place = trs(den.mouth, den.yaw, nu::Vec3{kDenScale});
     art.append("den", place, arena.draws);
-    art.append("den_chains", place, den.chains);
-    art.append("den_chains_low", place, den.lowChains);
+    art.append("den_link", nu::Mat4{1.0f}, den.link);
     art.addShotBodies("den", den.mouth, turn, kDenScale, physics);
 
     // Nobody gets in: one solid block fills the mouth from jamb to jamb and stands higher than anyone can

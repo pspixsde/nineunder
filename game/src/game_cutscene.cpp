@@ -11,12 +11,15 @@
 #include <imgui.h>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdio>
 
 namespace nine {
 namespace {
 
+constexpr size_t kWardenJoints = 12; ///< EnemyAnimator::embers.
+constexpr std::array<float, 11> kEmergeSteps{0.70f, 1.40f, 2.10f, 2.62f, 3.72f, 4.70f, 5.42f, 6.13f, 6.83f, 7.50f, 7.75f}; ///< footfalls() in emerge.py
 constexpr float kCloseToLens = 3.5f; ///< Nearer to the gate's camera than this he is left out of the picture (m).
 
 // Short UI lines; the story is in LORE.md.
@@ -81,14 +84,13 @@ void GameApp::updateCutscene(float dt) {
         encounter_.bridgeTime = c.time;
     } else if (c.kind == CutsceneKind::Wardens) {
         length = kDenLength;
-        if (crossed(kChainsFall)) {
-            sounds_.play(Sfx::BreakIron);
-        }
-        // The den is outside the nav grid. Follow the authored tracks until both feet are in the yard.
+        // The den is outside the nav grid: the clip knows the way until both feet are in the yard.
         for (Enemy& enemy : enemies_) {
             if (enemy.type == EnemyType::Warden) {
-                const size_t i = enemy.warden.mirrored ? 1 : 0;
-                enemy.position = glm::mix(arena_.den.inside[i], enemy.spawnPosition, denProgress(c.time));
+                const float t = emergeTime(c.time, enemy.warden.mirrored);
+                emergeBeats(enemy, t);
+                enemy.warden.emergeTime = t;
+                enemy.position = nu::Vec3{arena_.den.frame() * nu::Vec4{emergeSpot(t, twinSide(enemy.warden.mirrored)), 1.0f}};
             }
         }
     } else if (c.kind == CutsceneKind::Gate) {
@@ -128,6 +130,7 @@ void GameApp::updateCutscene(float dt) {
     updateDamageNumbers(dt);
     updatePlayerAnimation(dt);
     enemyAnim_.update(dt, enemies_, tuning_);
+    updateDenChains(dt);
     runDevAbilityPlan(dt);
     worldMoved_ = true;
 
@@ -136,6 +139,65 @@ void GameApp::updateCutscene(float dt) {
     }
     if (c.skipped >= kSceneFade || c.time >= length) {
         finishCutscene();
+    }
+}
+
+/// What is heard and thrown up as he works, `t` seconds into the clip (it was `emergeTime` a tick ago).
+void GameApp::emergeBeats(const Enemy& warden, float t) {
+    const float before = warden.warden.emergeTime;
+    const auto crossed = [&](float at) { return before < at && t >= at; };
+    const size_t index = static_cast<size_t>(&warden - enemies_.data());
+    const nu::Vec3 notch = enemyAnim_.axeNotch(index).value_or(warden.position + nu::Vec3{0.0f, 3.5f, 0.0f});
+    for (const float step : kEmergeSteps) {
+        if (crossed(step)) {
+            sounds_.playAt(Sfx::Step, warden.position);
+        }
+    }
+    if (crossed(kEmergeHook + 0.08f)) {
+        sounds_.playAt(Sfx::SnareCatch, notch);
+    }
+    if (crossed(kEmergeBreaks[0] + 0.18f)) {
+        sounds_.playAt(Sfx::SnareStrain, notch);
+    }
+    if (crossed(kEmergeBites)) {
+        const nu::Vec3 bite = enemyAnim_.axeBite(index).value_or(warden.position);
+        sounds_.playAt(Sfx::BruteSlam, bite);
+        abilityFx_.smash({bite.x, 0.03f, bite.z}, nu::Vec3{0.0f, 1.0f, 0.0f}, arena_.den.facing, 0.8f, 0.0f);
+        motes_.puffAsh(bite + nu::Vec3{0.0f, 0.1f, 0.0f}, 14);
+    }
+}
+
+void GameApp::updateDenChains(float dt) {
+    if (testEnemy_) {
+        return;
+    }
+    const nu::Mat4 frame = arena_.den.frame();
+    const nu::Mat4 home = glm::inverse(frame);
+    const auto local = [&](const nu::Vec3& at) { return nu::Vec3{home * nu::Vec4{at, 1.0f}}; };
+    std::array<DenChains::Hauler, 2> twins{};
+    std::vector<DenChains::Body> bodies;
+    if (screen_ == AppScreen::Cutscene && cutscene_.kind == CutsceneKind::Wardens) {
+        for (size_t i = 0; i < enemies_.size(); ++i) {
+            const Enemy& enemy = enemies_[i];
+            if (enemy.type != EnemyType::Warden) {
+                continue;
+            }
+            if (const auto notch = enemyAnim_.axeNotch(i)) {
+                twins[enemy.warden.mirrored ? 1 : 0] = {local(*notch), enemy.warden.emergeTime};
+            }
+            if (const auto joints = enemyAnim_.embers(i); joints.size() == kWardenJoints) { // head, chest, spine, pelvis, pauldrons ...
+                bodies.push_back({local(joints[3]), local(joints[1]), 0.80f});
+                bodies.push_back({local(joints[1]), local(joints[0]), 0.50f});
+                bodies.push_back({local(joints[4]), local(joints[5]), 0.45f});
+                bodies.push_back({local(joints[8]), local(joints[10]), 0.32f});
+                bodies.push_back({local(joints[9]), local(joints[11]), 0.32f});
+            }
+        }
+    }
+    for (const DenChains::Break& b : denChains_.step(dt, twins, bodies)) {
+        const nu::Vec3 at{frame * nu::Vec4{b.at, 1.0f}};
+        sounds_.playAt(b.chain == 0 ? Sfx::SnareBreak : Sfx::BreakIron, at);
+        abilityFx_.snap(at, arena_.den.facing, b.chain == 0 ? 0.8f : 1.3f, 0.0f);
     }
 }
 
@@ -155,8 +217,12 @@ void GameApp::finishCutscene() {
             if (enemy.type == EnemyType::Warden) {
                 enemy.position = enemy.spawnPosition; // a skip lands them at exactly the same marks
                 enemy.riseTimer = 0.0f;
+                enemy.warden.emergeTime = -1.0f;
                 keepEnemyOnGround(enemy);
             }
+        }
+        if (skipped) {
+            denChains_.tearDown();
         }
         camera().yaw = lookFrom(character().position(), arena_.den.mouth, kCameraFov).yaw;
         camera().pitch = kCameraPitch;
@@ -223,6 +289,18 @@ void GameApp::applyCutsceneView(float back) {
         const float t = cutscene_.time - back;
         pose.pitch += 0.07f * moving * (std::sin(t * 47.0f) + 0.6f * std::sin(t * 71.0f + 1.0f));
         pose.yaw += 0.05f * moving * (std::sin(t * 39.0f + 2.0f) + 0.6f * std::sin(t * 63.0f));
+    }
+    if (cutscene_.kind == CutsceneKind::Wardens) { // each chain as it goes, then the axes in the stone
+        const auto hit = [&](float at, float hard) {
+            const float t = cutscene_.time - back - kSceneFade - at;
+            pose.pitch += t > 0.0f ? hard * std::exp(-7.0f * t) * std::sin(t * 58.0f) : 0.0f;
+            pose.yaw += t > 0.0f ? 0.6f * hard * std::exp(-7.0f * t) * std::sin(t * 47.0f + 1.0f) : 0.0f;
+        };
+        for (const float late : {0.0f, kTwinBehind}) {
+            hit(kEmergeBreaks[0] + late, 0.12f);
+            hit(kEmergeBreaks[1] + late, 0.25f);
+            hit(kEmergeBites + late, 0.45f);
+        }
     }
     if (cutscene_.kind == CutsceneKind::Bridge) { // 20 tons of oak
         const float t = cutscene_.time - back - kBridgeLandsAt;

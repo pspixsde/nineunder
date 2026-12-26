@@ -12,6 +12,7 @@ add_executable(nu_tests
     src/test_camera_feel.cpp
     src/test_cloth.cpp
     src/test_cutscene.cpp
+    src/test_den_chains.cpp
     src/test_time.cpp
     src/test_bindings.cpp
     src/test_tuning.cpp

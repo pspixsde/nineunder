@@ -158,6 +158,7 @@ runs repeatable, for picture comparisons. Time the `release` preset: `dev` spend
 | `game_journey.cpp` | The way through a level: its places, who belongs to them, when their waves start; the toll chains and the drawbridge (`--place N` starts with the places before N cleared) |
 | `level_ground.cpp` | The ground a level is made of (`GroundShape` in the map): one grid of heights and distances to its edge, bars that shut a bridge (no GPU code, tested) |
 | `game_encounter.cpp` | Waves coming out of husks, crevices and the den, the Wardens and gate, keeping bodies on the island and on walkable ground (`moveEnemy`), how far the lava wave rolls (`groundReach`) |
+| `den_chains.cpp` | The two chains across the den's mouth, link by link: how they hang, go taut over the twins' axes, break and fall; and the twins' way out (no GPU code, tested) |
 | `game_cutscene.cpp`, `cutscene.cpp` | The bridge, den, gate and Vale cutscenes (`AppScreen::Cutscene`): start, skip, end, his walk, titles; camera, cuts and how the vale goes over time (no GPU code, tested) |
 | `game_skills.cpp` | Skill tree: the constellation view (pan, zoom, tooltips), buying a node, `refreshSkills` (effective tuning) |
 | `game_menus.cpp` | Menus, Settings (incl. rebinding capture), HUD model, menu camera |

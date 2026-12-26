@@ -230,12 +230,7 @@ def den():
     chain(p, (-6.0, .10, .28), (-9.6, .08, .12), .0, .42, 882)
     chain(p, (-7.33, 8.62, 1.02), (-7.33, 6.75, 1.02), .0, .30, 883)      # the gibbet's
 
-    # A Brute goes under the upper two and tears the rest down.
-    high = Piece('den_chains', ground=False)
-    chain(high, (-HALF - .55, 3.95, .36), (HALF + .55, 3.95, .36), 1.0, .46, 891)
-    chain(high, (-HALF - .55, 3.95, .50), (HALF + .55, 3.95, .52), .45, .42, 895)
-    c = Piece('den_chains_low', ground=False)
-    chain(c, (-HALF - .55, 2.55, .40), (HALF + .55, 3.95, .42), .95, .42, 892)
-    chain(c, (-HALF - .55, 3.95, .44), (HALF + .55, 1.15, .40), .75, .42, 893)
-    chain(c, (-HALF - .55, 1.15, .36), (HALF + .55, 1.15, .36), .72, .46, 894)
-    return [p, high, c]
+    # One link of the two across the mouth, along x: the game hangs them (den_chains.cpp).
+    one = Piece('den_link', ground=False)
+    one.add(link(.46, .46 * .13), 'iron', (.59, .50, .42), sharp=70, ao=.85)
+    return [p, one]

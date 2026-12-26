@@ -44,6 +44,7 @@ void GameApp::enterMapEditor() {
     closeSkillTree();
     saveArenaMap(arenaMapPath(), arenaMap_);
     screen_ = AppScreen::MapEditor;
+    denChains_.hang();
     gameplayActive_ = true;
     freeCameraMode_ = true;
     camera().setMode(nu::CameraMode::Free);

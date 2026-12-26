@@ -30,6 +30,10 @@ more (0.21.0–0.24.0). Their entries group changes by theme. They have no separ
   A shot into it throws up a thin torn film and fine spray, not a thick black crown, and the ripples only bend the reflection.
 - **The ink fall falls.** Glassy at its lip, it breaks into tongues that speed up on the way down, tears, and boils and mists at its foot.
   A shot into it sinks as embers inside the sheet.
+- **The Wardens tear their way out of the den.** They stop at the chains, hook them over their axes and haul. The upper one snaps, the lower one
+  goes taut and holds before it breaks. The torn ends whip back and stay hanging from the piers; the rest lies in the yard. Their axes and lanterns
+  no longer go through the stone.
+- Only two chains are left across the den's mouth, hung high. Brutes walk out under them.
 - **The Brute drags his coffin back.** After the slam he keeps his grip and swings it round his right side along the ground, in a half circle, instead
   of hauling it up again.
 - The testing ground has a few props to break.

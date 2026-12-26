@@ -7,6 +7,7 @@
 #include "breakables.hpp"
 #include "camera_feel.hpp"
 #include "cutscene.hpp"
+#include "den_chains.hpp"
 #include "arena_greybox.hpp"
 #include "vale.hpp"
 #include "arena_terrain.hpp"
@@ -108,7 +109,6 @@ struct EncounterState {
     WaveQueue wave;
     std::vector<Arrival> arriving;
     std::vector<size_t> hatched; ///< Husks gone to pieces since the last tick with an Imp in them.
-    float denTorn = -1.0f;       ///< Seconds since a Brute came through the den's lower chains; < 0: they hang.
     float twitch = 0.0f;         ///< Until one of the full husks near him stirs.
     bool gateMoving = false; ///< Cleared, and the gate has been set going (by its scene).
     float gateOpen = 0.0f; ///< 0 closed .. 1 fully sunk
@@ -656,7 +656,9 @@ private:
     void scheduleArrivals(int count);
     void updateArrivals(float dt);
     void updateHusks(float dt);
+    /// The chains across the den's mouth: the twins tear them down on their way out.
     void updateDenChains(float dt);
+    void emergeBeats(const Enemy& warden, float t);
     void rattleHusk(size_t object, float strength);
     Enemy& spawnHunter(EnemyType type, const nu::Vec3& position, float yaw, int place);
     void bringOutWardens();
@@ -876,6 +878,7 @@ private:
     std::vector<Obstacle> obstacles_;
     nu::PhysicsBodyId gateBody_{};
     EncounterState encounter_{};
+    DenChains denChains_;
     std::filesystem::file_time_type builtMap_{}; ///< When the map the world stands on was saved.
     bool devNoFog_ = false;
     Cutscene cutscene_{};

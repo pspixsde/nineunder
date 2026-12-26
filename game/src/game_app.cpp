@@ -1379,6 +1379,7 @@ void GameApp::onFixedUpdate(float dt) {
     updateNextLevelTrigger();
     updatePlayerAnimation(dt);
     enemyAnim_.update(dt, enemies_, tuning_);
+    updateDenChains(dt);
     pinFinisherTarget();
     droolSludge(dt);
     worldMoved_ = true;

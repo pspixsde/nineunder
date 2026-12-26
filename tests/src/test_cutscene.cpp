@@ -65,12 +65,15 @@ TEST_CASE("mixPose turns the short way round") {
     CHECK(mixPose(a, b, 0.0f).yaw == doctest::Approx(170.0f));
 }
 
-TEST_CASE("The chains come down before the Wardens reach the mouth and both clear it before the fade") {
+TEST_CASE("The Wardens are out, and their name on the picture, before the den's scene fades") {
     const nu::Vec3 mouth{46, 0, -3.5f};
     const nu::Vec3 out{-1, 0, 0};
-    CHECK(denProgress(0) == 0.0f);
-    CHECK(denProgress(kChainsFall) < 6.0f / 11.0f);
-    CHECK(denProgress(kDenLength - kSceneFade) == 1.0f);
+    CHECK(emergeTime(0, false) == 0.0f);
+    CHECK(emergeTime(kDenLength, false) == kEmergeSeconds);
+    CHECK(emergeTime(kDenLength, true) == doctest::Approx(kEmergeSeconds));
+    CHECK(emergeSpot(kEmergeSeconds, 1.0f).z > 3.0f); // past the block that keeps Scoriath out
+    CHECK(emergeSpot(0.0f, 1.0f).z < -4.0f);          // in the dark
+    CHECK(emergeSpot(kEmergeSeconds, 1.0f).x == doctest::Approx(-emergeSpot(kEmergeSeconds, -1.0f).x));
     CHECK(denSceneFrame(0, mouth, out).own == 1.0f);
     CHECK(denSceneFrame(kDenLength, mouth, out).black == 1.0f);
     const auto frame = denSceneFrame(kDenLength - 1.0f, mouth, out);

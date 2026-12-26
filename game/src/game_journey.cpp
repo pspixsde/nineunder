@@ -342,7 +342,6 @@ void GameApp::bridgeLands() {
         motes_.puffAsh(on(kBridgeHalfWidth, z), 10);
     }
     const nu::Vec3 end = on(0.0f, kBridgeSpan + 0.4f);
-    abilityFx_.smash(end, {0.0f, 1.0f, 0.0f}, nu::Vec3{leaf[2]}, 1.0f, end.y);
     cameraFeel_.shake(1.0f);
     sounds_.playAt(Sfx::BruteSlam, end);
     sounds_.playAt(Sfx::BreakStone, end);

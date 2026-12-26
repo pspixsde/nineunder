@@ -667,9 +667,11 @@ void GameApp::runDevAbilityPlan(float dt) {
             for (Enemy& enemy : enemies_) {
                 enemy.hp = enemy.alive ? enemy.maxHp : 0.0f;
             }
-        } else if (it->ability == "tolls") {
-            for (const TollChain& chain : encounter_.tolls) {
-                strikeProp(chain.anchor, 99, {0.0f, 0.0f, 1.0f});
+        } else if (it->ability.starts_with("toll")) { // tolls: both chains; toll0, toll1: one of them
+            for (size_t i = 0; i < encounter_.tolls.size(); ++i) {
+                if (it->ability == "tolls" || it->ability == "toll" + std::to_string(i)) {
+                    strikeProp(encounter_.tolls[i].anchor, 99, {0.0f, 0.0f, 1.0f});
+                }
             }
         } else if (it->ability == "die") {
             it = devAbilityPlan_.erase(it);

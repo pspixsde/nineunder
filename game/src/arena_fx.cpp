@@ -217,7 +217,7 @@ void appendMist(const SpriteView& view, const ArenaGreybox& arena, const nu::Vec
             if (in < 1.0f) { // over the ink it lies on the ink
                 const bool low = arena.island.side(p) < 0.0f;
                 const bool hole = arena.island.sink(p) > 0.0f;
-                card({p.x, (hole ? arena.island.field->sinkInk : low ? 0.0f : ground) + range(k, 503, 0.5f, 1.5f), p.y}, range(k, 504, 15.0f, 24.0f), range(k, 505, 3.0f, 5.6f), 0.55f * fade, k);
+                card({p.x, (hole ? arena.island.field->sinkInk : low ? 0.0f : ground) + range(k, 503, 0.5f, 1.5f), p.y}, hole ? 11.0f : range(k, 504, 15.0f, 24.0f), hole ? 2.2f : range(k, 505, 3.0f, 5.6f), (hole ? 0.3f : 0.55f) * fade, k);
             } else if (in > 4.0f && hash01(k, 507) < 0.4f) {
                 card({p.x, ground + 0.35f, p.y}, range(k, 522, 8.0f, 13.0f), 1.5f, 0.32f * fade, k);
             }

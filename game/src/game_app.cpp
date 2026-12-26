@@ -195,6 +195,7 @@ void GameApp::onInit() {
     }
     if (argValue("--probe")) {
         probeGround();
+        probeChains();
         probeTraps();
     }
     if (const auto path = argValue("--shotview")) {

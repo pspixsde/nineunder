@@ -77,6 +77,34 @@ void inClusters(std::vector<nu::Vec3> points, const Report& report) {
 
 } // namespace
 
+void GameApp::probeChains() {
+    for (size_t i = 0; i < encounter_.tolls.size(); ++i) {
+        const TollChain& chain = encounter_.tolls[i];
+        const ChainFloor& floor = chainFloors_[i];
+        const nu::Vec3 pylon = arenaMap_.objects[chain.pylon].position;
+        float least = 1.0e6f;
+        nu::Vec3 where{0.0f};
+        for (size_t k = 0; k <= chain.body.links(); ++k) {
+            const nu::Vec3 p = chain.body.joint(k);
+            if (glm::distance(p, chain.shackle) < 2.5f || glm::length(nu::Vec2{p.x - pylon.x, p.z - pylon.z}) < 2.0f) {
+                continue; // what it is fastened to
+            }
+            for (int s = 0; s < 9; ++s) {
+                const nu::Vec2 at{p.x + 0.45f * static_cast<float>(s % 3 - 1), p.z + 0.45f * static_cast<float>(s / 3 - 1)};
+                if (const float room = p.y - kTollHalfWidth - floor.at(floor.height, at); room < least) {
+                    least = room;
+                    where = p;
+                }
+            }
+        }
+        if (least < 0.5f) {
+            NU_LOG_WARN("probe: toll chain {} comes within {:.2f} m of something at ({:.1f}, {:.1f}, {:.1f})", i, least, where.x, where.y, where.z);
+        } else {
+            NU_GAME_INFO("probe: toll chain {} hangs free, {:.2f} m over the nearest thing ({:.1f}, {:.1f}, {:.1f})", i, least, where.x, where.y, where.z);
+        }
+    }
+}
+
 void GameApp::probeTraps() {
     setBridge(true); // the whole way open, as it is once the tolls are paid
     // ---- He himself ---------------------------------------------------------------------------

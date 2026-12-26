@@ -254,7 +254,8 @@ void EnvArt::load(nu::Renderer& renderer) {
         std::vector<nu::GpuMesh> meshes = renderer.meshes().createAll(sources);
         for (size_t i = 0; i < scene->meshes.size(); ++i) { // "<piece>:<surface>"
             nu::GltfMeshData& m = scene->meshes[i];
-            const bool scatter = std::string_view{kKitFiles[k]} == "arena_ruins" || m.name.starts_with("crag_");
+            const bool scatter = std::string_view{kKitFiles[k]} == "arena_ruins" || m.name.starts_with("crag_") ||
+                                 m.name.starts_with("ribs_") || m.name.starts_with("cart:"); // merged into the land (arena_dressing.cpp)
             const size_t colon = m.name.find(':');
             const auto mat = colon == std::string::npos ? std::nullopt : matByName(std::string_view{m.name}.substr(colon + 1));
             if (!mat) {

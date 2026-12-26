@@ -40,6 +40,16 @@ constexpr float kPi = 3.14159265f;
     return 0.5f + 0.5f * n;
 }
 
+/// Uneven 0..1 noise that never repeats, about a unit to a bump: for broken stone, where wave() would show as ripples.
+[[nodiscard]] float grit(float x, float z, int seed) {
+    const auto at = [&](float i, float k) { return hash01(static_cast<int>(i) * 7919 + static_cast<int>(k) * 104729, seed); };
+    const float i = std::floor(x);
+    const float k = std::floor(z);
+    const float u = smooth(0.0f, 1.0f, x - i);
+    const float v = smooth(0.0f, 1.0f, z - k);
+    return glm::mix(glm::mix(at(i, k), at(i + 1.0f, k), u), glm::mix(at(i, k + 1.0f), at(i + 1.0f, k + 1.0f), u), v);
+}
+
 /// How far the ground of a high way runs on past its edge before it breaks off: never the same for long, so that
 /// no cliff is ruled along the path.
 [[nodiscard]] float shoulder(const nu::Vec2& p, float floor) {
@@ -50,11 +60,11 @@ constexpr float kPi = 3.14159265f;
 /// what fell off them in a slope into the ink. In places a slide has buried all of it.
 [[nodiscard]] float brokenAway(float t, const nu::Vec2& p) {
     const float slow = wave(p.x * 2.6f, p.y * 2.6f, 21.0f);
-    const float quick = wave(p.x * 6.3f, p.y * 6.3f, 22.0f);
-    t = std::max(0.0f, t * (0.72f + 0.62f * slow) + 1.5f * (quick - 0.5f) * smooth(0.4f, 2.0f, t));
+    const float quick = 0.78f * grit(p.x * 0.34f, p.y * 0.34f, 361) + 0.22f * grit(p.x * 0.95f, p.y * 0.95f, 362);
+    t = std::max(0.0f, t * (0.72f + 0.62f * slow) + 2.6f * (quick - 0.5f) * smooth(0.4f, 2.0f, t));
     const float shelf = 2.6f + 2.4f * wave(p.x * 3.7f, p.y * 3.7f, 23.0f); // never as broad for long
     float down = 0.03f * smooth(0.0f, 0.8f, t) + 0.21f * smooth(0.7f, 1.6f, t) + 0.05f * smooth(1.6f, shelf, t);
-    down += 0.33f * smooth(shelf, shelf + 1.3f, t) + 0.06f * smooth(shelf + 1.3f, shelf + 2.9f, t) + 0.32f * smooth(shelf + 2.3f, shelf + 6.5f, t);
+    down += 0.33f * smooth(shelf, shelf + 1.3f, t) + 0.06f * smooth(shelf + 1.3f, shelf + 2.9f, t) + 0.32f * smooth(shelf + 2.3f, shelf + 5.6f, t);
     const float slid = smooth(0.0f, 9.5f, t);
     return glm::mix(down, slid, 0.85f * smooth(0.66f, 0.82f, wave(p.x * 3.1f + 9.0f, p.y * 3.1f, 24.0f)));
 }
@@ -84,7 +94,7 @@ constexpr float kSinkBed = 3.2f; ///< The bottom of a hole lies this far under i
     if (const float in = island.sink(p) * island.unit; in > -3.0f) {
         const float over = floor * island.unit - (island.field->sinkInk - kSinkBed);
         const float t = std::min((d - shoulder(p, floor) - 0.35f) * island.unit, in);
-        const float torn = 0.55f * (wave(p.x * 8.1f, p.y * 8.1f, 25.0f) - 0.5f) + 0.35f * (wave(p.x * 15.0f, p.y * 15.0f, 26.0f) - 0.5f);
+        const float torn = 1.1f * (grit(p.x * 1.1f, p.y * 1.1f, 363) - 0.5f) + 0.6f * (grit(p.x * 2.9f, p.y * 2.9f, 364) - 0.5f);
         const float hole = floor - (over * brokenAway(t, p) - torn * smooth(0.6f, 2.0f, t)) / island.unit;
         h = glm::mix(h, hole, smooth(-3.0f, 0.0f, in));
     }
@@ -542,7 +552,7 @@ void buildEdgeRocks(SceneBuilder& out, const EnvArt& art, const IslandShape& isl
                 most = std::max(most, there);
             }
             const float pick = hash01(id, 353);
-            if (h < ink + 0.4f && h > ink - 1.5f && pick < 0.16f) {
+            if (h < ink + 0.4f && h > ink - 1.0f && pick < 0.13f) {
                 const float size = range(id, 354, 1.0f, 2.1f);
                 rockAt(out, art, island, "crag", 5, id, {p.x, h - 0.25f, p.y}, size, nu::Vec3{0.72f}, 0.5f, range(id, 355, 2.2f, 4.2f));
             } else if (most - least > 1.25f && pick < 0.62f) {
@@ -556,8 +566,8 @@ void buildEdgeRocks(SceneBuilder& out, const EnvArt& art, const IslandShape& isl
     if (deepest > 0.0f) { // what the spit was named for goes on down there, and somebody's cart went after it
         const float ink = island.field->sinkInk / island.unit;
         const float s = 1.0f / kArenaScaleV2;
-        art.merge("ribs_0", placed({middle.x + 0.8f, ink - 2.3f, middle.y - 0.6f}, 0.7f, nu::Vec3{s}, 0.20f, -0.12f), out, nu::Vec3{0.62f}, 0.25f);
-        art.merge("ribs_1", placed({middle.x - 1.6f, ink - 2.9f, middle.y + 1.7f}, 0.95f, nu::Vec3{s * 0.92f}, 0.34f, 0.16f), out, nu::Vec3{0.55f}, 0.3f);
+        art.merge("ribs_0", placed({middle.x + 0.8f, ink - 0.9f, middle.y - 0.6f}, 0.7f, nu::Vec3{s}, 0.20f, -0.12f), out, nu::Vec3{0.62f}, 0.25f);
+        art.merge("ribs_1", placed({middle.x - 1.6f, ink - 1.3f, middle.y + 1.7f}, 0.95f, nu::Vec3{s * 0.92f}, 0.34f, 0.16f), out, nu::Vec3{0.55f}, 0.3f);
         for (int k = 0; k < 40; ++k) {
             const float a = 0.4f * static_cast<float>(k);
             const nu::Vec2 p = middle + nu::Vec2{std::cos(a), std::sin(a)} * (2.6f + 0.09f * static_cast<float>(k));

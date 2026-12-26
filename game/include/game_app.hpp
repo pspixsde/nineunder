@@ -400,6 +400,7 @@ private:
     void probeGround();
     /// `--probe 1` too: where he or an enemy gets in and never out again (game_probe.cpp).
     void probeTraps();
+    void probeChains();
     /// `--shotview`: a picture of what shots hit from the camera (PPM).
     void writeShotView(const std::filesystem::path& path);
     /// Enemies: move by `delta` (x, z) where the nav grid allows, sliding along walls; feet on the surface.

@@ -280,12 +280,14 @@ float fogFactor(float3 worldPos)
     float optical = uFrame.fogColor.w * dist;
 
     float heightDensity = uFrame.fogParams.x;
-    if (heightDensity > 0.0) {
+    if (heightDensity > 0.0) { // it thins out upward from a metre under its base, and is no thicker below that
         float falloff = max(uFrame.fogParams.y, 1e-4);
-        float rdY = delta.y / max(dist, 1e-4);
-        float base = heightDensity * exp(-falloff * (ro.y - uFrame.fogParams.z));
-        float integral = abs(rdY) > 1e-4 ? (1.0 - exp(-falloff * rdY * dist)) / (falloff * rdY) : dist;
-        optical += base * integral;
+        float floorY = uFrame.fogParams.z - 1.0;
+        float2 y = float2(uFrame.cameraPos.y, worldPos.y) - floorY;
+        float2 through = lerp(y, (1.0 - exp(-falloff * max(y, 0.0))) / falloff, step(0.0, y)); // the fog from there up (down) to y
+        float rise = y.y - y.x;
+        float mean = abs(rise) > 0.01 ? (through.y - through.x) / rise : exp(-falloff * max(y.x, 0.0));
+        optical += heightDensity * exp(falloff) * mean * dist;
     }
     float fog = min(1.0 - exp(-optical), uFrame.fogParams.w);
     return lerp(fog, 1.0, smoothstep(130.0, 230.0, dist)); // gone before the sky dome (240 m) cuts it off

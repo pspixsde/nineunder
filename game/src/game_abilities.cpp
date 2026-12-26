@@ -27,6 +27,12 @@
 #include <optional>
 
 namespace nine {
+namespace {
+
+constexpr float kDashOut = 11.0f;  // m/s: he does not slow down below this inside a Brute or a Warden...
+constexpr float kDashOver = 0.25f; // ...and goes on for up to so many seconds to come out of it
+
+} // namespace
 
 bool GameApp::barrierActive() const {
     return player_.barrierTimer > 0.0f && player_.barrierHp > 0.0f;
@@ -320,6 +326,7 @@ void GameApp::tryDash() {
     player_.dashStart = start;
     player_.dashLastPos = start;
     player_.dashExpected = 0.0f;
+    player_.dashOver = 0.0f;
     player_.dashBlockedTicks = 0;
     player_.dashScorchDistance = 0.0f;
     layScorch(start);
@@ -363,12 +370,13 @@ void GameApp::updateCinderRush() {
     }
 }
 
-float GameApp::dashSpeedNow() const {
+float GameApp::dashSpeedNow() {
     const DashTuning& d = tuning_.abilities.dash;
     const float progress = 1.0f - player_.dashTimer / std::max(0.05f, d.duration);
     constexpr float kEaseFrom = 0.7f;
     const float ease = std::clamp((progress - kEaseFrom) / (1.0f - kEaseFrom), 0.0f, 1.0f);
-    return d.speed + (kPlayerRunSpeed - d.speed) * ease;
+    const float speed = d.speed + (kPlayerRunSpeed - d.speed) * ease;
+    return ease > 0.0f && dashingThrough() ? std::max(speed, kDashOut) : speed;
 }
 
 nu::Vec3 GameApp::groundUnder(const nu::Vec3& at) const {
@@ -431,6 +439,10 @@ void GameApp::updateDash(float dt) {
     }
 
     player_.dashTimer = std::max(0.0f, player_.dashTimer - dt);
+    if (player_.dashTimer <= 0.0f && player_.dashOver < kDashOver && dashingThrough()) { // out on the far side, not left inside a Warden
+        player_.dashOver += dt;
+        player_.dashTimer = 0.5f * dt;
+    }
     if (player_.dashTimer <= 0.0f) {
         endDash("done");
         return;
@@ -646,6 +658,11 @@ void GameApp::runDevAbilityPlan(float dt) {
             }
         } else if (it->ability == "mend") { // long fights without a hand on the keys
             run_.hp = run_.maxHp;
+        } else if (it->ability == "mendall") { // and long enough to count what they land
+            run_.hp = run_.maxHp;
+            for (Enemy& enemy : enemies_) {
+                enemy.hp = enemy.alive ? enemy.maxHp : 0.0f;
+            }
         } else if (it->ability == "tolls") {
             for (const TollChain& chain : encounter_.tolls) {
                 strikeProp(chain.anchor, 99, {0.0f, 0.0f, 1.0f});

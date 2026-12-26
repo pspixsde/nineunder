@@ -323,6 +323,8 @@ struct Enemy {
     float vantageRetry = 0.0f;
     float strafeTimer = 0.0f;
     float strafeSign = 0.0f;  ///< -1 / 0 / +1: sidestep while holding range.
+    bool squeezed = false; ///< It plugs a passage: he may squeeze past until they are apart again.
+
     // Melee: which side it comes at him from, and the lunge in progress.
     float flankAngle = 0.0f;  ///< Radians off the straight line while it is still far.
     nu::Vec3 lungeDir{0.0f, 0.0f, 1.0f};

@@ -14,8 +14,14 @@ more (0.21.0–0.24.0). Their entries group changes by theme. They have no separ
 - **Both Wardens on the testing ground.** F6 brings them out together after the single one (`--test-enemy wardens`), with their health
   bars at the top. Killing one enrages the other, as at the gate.
 
+- **Enemies have weight.** Brutes and Wardens are solid: Scoriath stops against them and slides round, slower while he touches them, and
+  can no longer stand inside one and shoot. Imps and Hellhounds never block him; he shoulders them aside and only loses a little
+  speed, however many there are. A dash goes through everyone and comes out on the far side, never inside. Nothing can pin him to
+  a wall, and he can squeeze past one that fills a passage.
+
 ### Changed
 
+- **Leaning on a Brute no longer saves you.** Its slam takes whoever touches it, in front or at its side. Sidestep or dash clear.
 - **Scoriath keeps his feet on the ground.** He no longer climbs urns, coffins, ruins or any other prop he walks into: he slides
   round them, and off one he lands on. Stairs, ramps and pool rims still carry him, and he rises onto a step instead of popping up.
 - **A dash smashes through ink urns** instead of stopping dead on them.

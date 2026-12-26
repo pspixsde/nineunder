@@ -144,6 +144,17 @@ struct FinisherTuning {
     float healSeconds = 0.6f;    ///< It streams into him over this long, from the killing blow on.
 };
 
+/// Body against body (body_contact.hpp).
+struct BodyTuning {
+    float heavyKnockback = 0.5f; ///< Enemies that take no more than this share of a knockback stand like stone.
+    float touch = 0.3f;          ///< Metres round a heavy body in which he brushes against it.
+    float heavySlow = 0.5f;      ///< His speed along a heavy body.
+    float lightSlow = 0.72f;     ///< His speed through light ones, however many there are.
+    float shoveSpeed = 9.0f;     ///< He shoulders light ones aside this fast; in a dash as fast as he comes.
+    float easeSpeed = 6.0f;      ///< A heavy body eases him out of itself no faster than this.
+    float yieldSpeed = 2.5f;     ///< A heavy body steps back from him no faster than this.
+};
+
 struct EncounterTuning {
     float waveBreather = 2.2f;  ///< Quiet beat after a wave dies.
     float riseTelegraph = 1.9f; ///< Husks shake and eyes burn in the crevices before the first one comes out.
@@ -204,6 +215,7 @@ struct Tuning {
     SkillTuning skills{};
     FinisherTuning finisher{};
     EnemyArchetypes enemies = defaultEnemyArchetypes();
+    BodyTuning bodies{};
     EncounterTuning encounter{};
     BreakableTuning breakables{};
     EconomyTuning economy{};

@@ -33,6 +33,7 @@ struct CharacterController::Impl {
     Vec3 velocity{0.0f};
     float speedMul = 1.0f;
     FootholdFilter foothold;
+    VelocityFilter velocityFilter;
 
     [[nodiscard]] bool holds(const JPH::CharacterContact& contact) const { return !foothold || foothold(contact.mUserData); }
     [[nodiscard]] bool stands() const;
@@ -234,6 +235,10 @@ void CharacterController::update(float dt, const Vec3& wishDir, bool jump) {
             velocity.SetZ(joltWish.GetZ() * speed * 0.85f);
             velocity += g_sharedPhysics.system->GetGravity() * dt;
         }
+        if (impl_->velocityFilter) {
+            const Vec3 left = impl_->velocityFilter({velocity.GetX(), velocity.GetY(), velocity.GetZ()}, dt);
+            velocity = {left.x, left.y, left.z};
+        }
         if (impl_->foothold) {
             velocity += impl_->slideOff(*g_sharedPhysics.system);
         }
@@ -269,6 +274,10 @@ void CharacterController::setPosition(const Vec3& position) {
 
 void CharacterController::setMoveSpeedMultiplier(float multiplier) {
     impl_->speedMul = multiplier;
+}
+
+void CharacterController::setVelocityFilter(VelocityFilter filter) {
+    impl_->velocityFilter = std::move(filter);
 }
 
 void CharacterController::setFoothold(FootholdFilter filter) {

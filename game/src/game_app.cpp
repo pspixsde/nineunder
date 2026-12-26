@@ -65,6 +65,7 @@ void GameApp::onInit() {
         }
     }
     character().setFoothold(isFoothold);
+    character().setVelocityFilter([this](const nu::Vec3& velocity, float dt) { return walkAmongEnemies(velocity, dt); });
     buildArenaOne();
     loadEnvModels();
     playerAnim_.load(renderer(), nu::Paths::resolveData("models/character/chr_scoriath.glb"));

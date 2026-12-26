@@ -225,6 +225,15 @@
       "xp": 190
     }
   },
+  "bodies": {
+    "heavyKnockback": 0.5,
+    "touch": 0.3,
+    "heavySlow": 0.5,
+    "lightSlow": 0.72,
+    "shoveSpeed": 9,
+    "easeSpeed": 6,
+    "yieldSpeed": 2.5
+  },
   "encounter": {
     "waveBreather": 2.2,
     "riseTelegraph": 1.9,

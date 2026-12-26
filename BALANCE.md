@@ -225,7 +225,8 @@ outright. The 0.7 s landing is the moment to hit back.
 Brute tier: 12 fireballs, a slam takes 22.6 % of his HP. The slowest regular enemy and the hardest hitter among them. He
 drags a coffin, takes it from below, heaves it slowly up behind his right shoulder and brings it down in front of him in
 0.2 s: the wind-up is the warning, the blow itself is too fast to answer. He keeps his distance between blows. The direction locks
-at 70 % of the wind-up, so a late sidestep or a dash clears it; Q breaks the wind-up outright. The
+at 70 % of the wind-up, so a late sidestep or a dash clears it; Q breaks the wind-up outright. Leaning on him is no way out:
+he plants his feet and the swing takes whoever touches him, as far round as his shoulder. The
 1.2 s he needs to haul the coffin back is the moment to empty a clip into him.
 
 | Stat | Key | Current | Suggested | Notes |
@@ -332,6 +333,23 @@ Swings follow the [authored clips](docs/CHARACTERS.md#unbound-warden-chr_warden-
 | Survivor: recovery and rest share | `enemies.warden.enrageRest` | 0.55 | | |
 | Survivor: healed up to (share of HP) | `enemies.warden.enrageHeal` | 0.5 | | |
 | Survivor: seconds per new flame | `enemies.warden.enrageRefill` | 1.6 | | |
+
+---
+
+## Bodies
+
+What he walks into when he walks into someone. **Heavy** (Brutes, Wardens): solid, he slides round them. **Light** (Imps,
+Hellhounds): shouldered aside, never in his way. A dash goes through all of them.
+
+| Stat | Key | Current | Suggested | Notes |
+|------|-----|---------|-----------|-------|
+| Heavy up to this knockback share | `bodies.heavyKnockback` | 0.5 | | Against each enemy's `knockback`: Brute 0.4, Warden 0.15 |
+| Brushing distance (m) | `bodies.touch` | 0.3 | | Round a heavy body. A Brute's slam also catches who stands this close |
+| His speed along a heavy one | `bodies.heavySlow` | 0.5 | | Slow enough that a Brute (150°/s) and a Warden (160°/s) turn with him |
+| His speed through light ones | `bodies.lightSlow` | 0.72 | | The slowest any swarm can make him |
+| Light ones go aside (m/s) | `bodies.shoveSpeed` | 9 | | In a dash as fast as he comes |
+| Eased out of a heavy one (m/s) | `bodies.easeSpeed` | 6 | | |
+| A heavy one steps back (m/s) | `bodies.yieldSpeed` | 2.5 | | So that it cannot pin him to a wall |
 
 ---
 

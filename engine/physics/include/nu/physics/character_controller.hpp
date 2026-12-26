@@ -21,6 +21,9 @@ struct CharacterDesc {
 /// low they are: it goes round them, and slides off if it comes down on one.
 using FootholdFilter = std::function<bool(uint64_t userData)>;
 
+/// Changes the way a character wants to go before the world stops it: walls still hold whatever comes back.
+using VelocityFilter = std::function<Vec3(const Vec3& velocity, float dt)>;
+
 class CharacterController {
 public:
     CharacterController();
@@ -36,6 +39,7 @@ public:
     void setMoveSpeedMultiplier(float multiplier);
     /// Every body is a foothold until this is set.
     void setFoothold(FootholdFilter filter);
+    void setVelocityFilter(VelocityFilter filter);
 
     [[nodiscard]] Vec3 position() const;
     [[nodiscard]] Vec3 velocity() const;

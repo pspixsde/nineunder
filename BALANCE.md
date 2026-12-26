@@ -354,7 +354,7 @@ Only Scoriath's attacks break things. A hit in the second half of its count show
 
 | Stat | Key | Current | Suggested | Notes |
 |------|-----|---------|-----------|-------|
-| Ink urn (hits) | `breakables.urnHits` | 2 | | The first leaves it cracked and leaning |
+| Ink urn (hits) | `breakables.urnHits` | 2 | | The first leaves it cracked and leaning. A dash goes straight through |
 | Bone pile (hits) | `breakables.bonesHits` | 1 | | |
 | Husk (hits) | `breakables.huskHits` | 2 | | |
 | Tally slab (hits) | `breakables.tallyHits` | 3 | | |

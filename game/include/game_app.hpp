@@ -383,6 +383,7 @@ private:
     /// `power` hits on a prop from `dir`; does nothing to what does not break.
     void strikeProp(size_t index, int power, const nu::Vec3& dir);
     void strikePropsAround(const nu::Vec3& center, float radius, float height, int power);
+    void strikeUrnsAhead(const nu::Vec3& feet, const nu::Vec3& dir, float reach);
     void breakProp(size_t index, const nu::Mat4& at, const nu::Vec3& dir, const nu::Vec2& swing);
     void updateBreakables(float dt);
     void drawShards(nu::RenderScene& scene);

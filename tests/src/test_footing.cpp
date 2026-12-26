@@ -2,6 +2,8 @@
 
 #include <doctest/doctest.h>
 
+#include <cmath>
+
 namespace {
 using namespace nine;
 
@@ -34,6 +36,26 @@ TEST_CASE("Footing: a step is not a fall, a ledge is") {
     CHECK(high <= 1.0f);
     footing.step(kTick, {}, PlayerTuning{});
     CHECK(footing.landed() == 0.0f); // once per landing
+}
+
+TEST_CASE("Footing: he rises onto a step instead of popping up, and stands on a slope as he is") {
+    StepEase ease;
+    const float moved = 7.0f * kTick;
+    ease.step(kTick, 0.3f, moved, true);
+    CHECK(ease.lag() < -0.15f); // still nearly where he was
+    for (int i = 0; i < 20; ++i) {
+        ease.step(kTick, 0.0f, moved, true);
+    }
+    CHECK(std::abs(ease.lag()) < 0.01f);
+    for (int i = 0; i < 60; ++i) {
+        ease.step(kTick, 0.42f * moved, moved, true); // 23 degrees
+        CHECK(std::abs(ease.lag()) < 0.01f);
+    }
+    ease.step(kTick, -0.3f, moved, true);
+    CHECK(ease.lag() > 0.15f);
+    ease.reset();
+    ease.step(kTick, -0.3f, moved, false); // that is a fall
+    CHECK(ease.lag() == 0.0f);
 }
 
 TEST_CASE("Footing: a hard landing costs a moment, not more") {

@@ -14,6 +14,10 @@ constexpr float kShore = 0.35f;       // m from the edge of a pool to where it h
 constexpr float kSinkInk = 0.32f;     // m: the moment he stands in it
 constexpr float kSinkMore = 0.22f;    // m: as it draws him down
 constexpr float kDrySeconds = 3.5f;
+constexpr float kSlope = 0.45f;       // rise over run: the steepest ramp there is; more than that is a step
+constexpr float kStepMost = 0.6f;     // m: more than that was no step
+constexpr float kStepRate = 15.0f;    // 1/s
+constexpr float kStepLag = 0.35f;     // m
 
 float smooth(float t) {
     t = std::clamp(t, 0.0f, 1.0f);
@@ -58,6 +62,14 @@ void PlayerFooting::step(float dt, const FootingInput& in, const PlayerTuning& t
         sunk_ = std::max(0.0f, sunk_ - dt * 4.0f);
         wet_ = std::max(0.0f, wet_ - dt / kDrySeconds);
     }
+}
+
+void StepEase::step(float dt, float rose, float moved, bool onGround) {
+    const float slope = kSlope * moved;
+    if (onGround && std::abs(rose) > slope && std::abs(rose) < kStepMost) {
+        lag_ = std::clamp(lag_ - std::copysign(std::abs(rose) - slope, rose), -kStepLag, kStepLag);
+    }
+    lag_ = toward(lag_, 0.0f, kStepRate, dt);
 }
 
 float PlayerFooting::sink() const {

@@ -452,6 +452,9 @@ void GameApp::updateDash(float dt) {
         return;
     }
 
+    // Clay is no match for him at that speed; everything else he slides round.
+    strikeUrnsAhead(pos - nu::Vec3{0.0f, kPlayerFootOffset, 0.0f}, player_.dashDir, kPlayerCapsuleRadius + dashSpeedNow() * dt);
+
     moveOverride_ = player_.dashDir;
     player_.dashLastPos = pos;
     player_.dashExpected = dashSpeedNow() * dt;

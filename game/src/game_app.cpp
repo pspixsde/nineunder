@@ -60,6 +60,7 @@ void GameApp::onInit() {
             throw std::invalid_argument("--test-enemy expects imp, hellhound, brute or warden");
         }
     }
+    character().setFoothold(isFoothold);
     buildArenaOne();
     loadEnvModels();
     playerAnim_.load(renderer(), nu::Paths::resolveData("models/character/chr_scoriath.glb"));

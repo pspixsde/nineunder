@@ -9,6 +9,12 @@ more (0.21.0–0.24.0). Their entries group changes by theme. They have no separ
 
 ## [Unreleased]
 
+### Changed
+
+- **Scoriath keeps his feet on the ground.** He no longer climbs urns, coffins, ruins or any other prop he walks into: he slides
+  round them, and off one he lands on. Stairs, ramps and pool rims still carry him, and he rises onto a step instead of popping up.
+- **A dash smashes through ink urns** instead of stopping dead on them.
+
 ## [0.25.0] — 2026-12-26 — "Worth the price"
 
 ### Added

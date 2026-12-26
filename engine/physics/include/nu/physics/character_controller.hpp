@@ -3,6 +3,8 @@
 #include "nu/math/math.hpp"
 #include "nu/physics/physics_world.hpp"
 
+#include <cstdint>
+#include <functional>
 #include <memory>
 
 namespace nu {
@@ -14,6 +16,10 @@ struct CharacterDesc {
     float jumpSpeed = 8.0f;
     Vec3 initialPosition{0.0f, 2.0f, 0.0f};
 };
+
+/// Which bodies a character may step up onto and stand on, by their user data. All the others are walls to it, however
+/// low they are: it goes round them, and slides off if it comes down on one.
+using FootholdFilter = std::function<bool(uint64_t userData)>;
 
 class CharacterController {
 public:
@@ -28,6 +34,8 @@ public:
 
     void setPosition(const Vec3& position);
     void setMoveSpeedMultiplier(float multiplier);
+    /// Every body is a foothold until this is set.
+    void setFoothold(FootholdFilter filter);
 
     [[nodiscard]] Vec3 position() const;
     [[nodiscard]] Vec3 velocity() const;

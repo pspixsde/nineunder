@@ -138,6 +138,9 @@ def plinth(p, seed, tint):
           'limestone', tint, loc=(0, .17, 0), paint=weathered)
 
 
+HEAD_LIES, HEAD_TURN = 0, .6             # which of its steady sides the fallen head came to lie on
+
+
 def statues():
     out = []
     body, slab = figure(1100)
@@ -149,15 +152,15 @@ def statues():
             p.add(whole, 'limestone', (.86, .85, .82), loc=(0, 1.08, 0), sharp=46, paint=weathered)
         else:
             snapped = lambda x, z: 2.05 + .42 * x - .25 * z
-            stump = wear(body, 1130, .042, chips=14, chip=.24, rough=.010, edge=.5, tris=8000, rounds=4, broken=snapped)
+            stump = largest(wear(body, 1130, .042, chips=14, chip=.24, rough=.010, edge=.5, tris=8000, rounds=4, broken=snapped))    # no arm left in the air
             p.add(stump, 'limestone', (.84, .83, .80), loc=(0, 1.08, 0), sharp=46, paint=weathered)
             v, f = remesh(body, .05)
             head = largest(cut((v, f), move(box(6, 8, 6), (0, -.62, 0), (.1, 0, .2))))
             c = (head[0].min(0) + head[0].max(0)) / 2
             head = wear((head[0] - c, head[1]), 1131, .045, chips=12, chip=.2, rough=.01, edge=.5, tris=4200, rounds=4)
-            q = euler((1.25, .5, .9))
+            q = euler((0, HEAD_TURN, 0)) @ resting(head)[HEAD_LIES]
             low = (head[0] @ q.T)[:, 1].min()
-            p.add(head, 'limestone', (.86, .85, .82), loc=(1.5, -low - .16, 1.75), rot=q, sharp=46)
+            p.add(head, 'limestone', (.86, .85, .82), loc=(1.5, -low - .07, 1.75), rot=q, sharp=46)
             half = wear(box(.95, .8, .14, .02), 1132, .035, chips=12, chip=.2, tris=900, broken=lambda x, z: .18 + .5 * x)
             p.add(half, 'limestone', (.80, .79, .76), loc=(-1.35, .16, 1.55), rot=(-1.35, .5, .1))
         out.append(p)

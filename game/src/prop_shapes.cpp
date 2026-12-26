@@ -294,9 +294,14 @@ void appendPropColliders(const MapObject& obj, std::vector<PropCollider>& out) {
         add({0.0f, 5.6f, 0.0f}, {1.3f, 5.6f, 1.3f});
         break;
     case MapObjectKind::Bridge:
-        for (int k = -5; obj.variant == 1 && k < 5; ++k) { // the parapets
-            for (const float side : {-2.3f, 2.3f}) {
-                add({side, 0.27f, 1.5f * (static_cast<float>(k) + 0.5f)}, {0.21f, 0.27f, 0.75f});
+        if (obj.variant == 1) { // the stones its parapets still have (bridges() in kit_journey.py): side, from, to
+            constexpr float kRows[][3] = {{-2.3f, -6.2f, 7.3f}, {2.3f, -5.95f, -1.15f}, {2.3f, 1.15f, 5.05f}};
+            for (const auto& [side, from, to] : kRows) {
+                const int parts = static_cast<int>(std::lround((to - from) / 1.5f));
+                const float w = (to - from) / static_cast<float>(parts);
+                for (int k = 0; k < parts; ++k) {
+                    add({side, 0.27f, from + w * (static_cast<float>(k) + 0.5f)}, {0.21f, 0.27f, w * 0.5f});
+                }
             }
         }
         break;

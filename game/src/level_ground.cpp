@@ -362,7 +362,7 @@ std::shared_ptr<const GroundField> buildGroundField(std::span<const GroundShape>
                 const float w = near + 1.0e-3f / (1.0f + off * off * off * off * 0.01f);
                 sum += w;
                 height += w * floorOf(s, p);
-                side += w * s.side;
+                side += w * (s.kind == GroundKind::Bridge ? -std::abs(s.side) : s.side); // a bridge has a drop under it, never a crag
                 paved += w * s.paved;
             }
             height /= sum;

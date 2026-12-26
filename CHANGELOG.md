@@ -44,6 +44,10 @@ more (0.21.0–0.24.0). Their entries group changes by theme. They have no separ
 
 ### Fixed
 
+- **The invisible wall at the first bridge.** Both sides were closed along their whole length, also where the stones have long
+  fallen out. Now only standing stones stop you, and you can walk off through the gaps.
+- **The first bridge spans a gap again.** A ridge of gravel climbed across the middle of it and buried the deck.
+- **The broken statue rests on the ground.** Its head lay balanced on one point, and a scrap of its arm hung in the air above the stump.
 - Nobody gets stuck behind the terrace of the pool court any more: he could drop into a slot there and not climb out.
 - Enemies jammed beside long pieces such as fallen beams, because these pushed them away as if they were round.
 - An urn stood inside a column, one in the rim of an ink pool, and a brazier in the ink.

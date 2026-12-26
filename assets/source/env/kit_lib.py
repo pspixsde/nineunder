@@ -212,6 +212,28 @@ def largest(m):
     return _compact(v, f[label[f[:, 0]] == keep])
 
 
+def resting(m):
+    """The ways `m` can lie on level ground without rolling: rotations, the steadiest first."""
+    v = m[0]
+    bm = bmesh.new()
+    for q in v[:: max(1, len(v) // 1500)]:
+        bm.verts.new(q)
+    bmesh.ops.convex_hull(bm, input=bm.verts)
+    bmesh.ops.dissolve_limit(bm, angle_limit=math.radians(7), verts=bm.verts, edges=bm.edges)
+    middle = v.mean(0)
+    found = []
+    for face in bm.faces:
+        n = np.array(face.normal)
+        loop = np.array([x.co[:] for x in face.verts])
+        foot = middle + n * ((loop.mean(0) - middle) @ n)      # straight under its middle when this face is down
+        inside = min(np.cross(b - a, foot - a) @ n / max(np.linalg.norm(b - a), 1e-9) for a, b in zip(loop, np.roll(loop, -1, 0)))
+        if inside > 0:
+            turn = np.array(Vector(n).rotation_difference(Vector((0, -1, 0))).to_matrix())
+            found.append((-inside / (.1 + (foot - middle) @ n), len(found), turn))
+    bm.free()
+    return [turn for *_, turn in sorted(found, key=lambda t: t[:2])]
+
+
 def decimate(m, tris):
     if len(m[1]) <= tris:
         return m

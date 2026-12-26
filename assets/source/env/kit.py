@@ -4,6 +4,7 @@
     blender -b --factory-startup -P assets/source/env/kit.py -- columns arches ruins iron urns husk tally wall windows piers gate den crevice
         ramparts statues scales bridges pylon tolls coffins cart lantern ferry ribs     # kit_journey.py
         snare                                                                           # kit_snare.py
+        details                                                                         # kit_details.py
 
 Sizes follow the scale contract in docs/LEVELS.md and the colliders in game/src/prop_shapes.cpp.
 """
@@ -902,5 +903,8 @@ GROUPS = dict(columns=columns, arches=arches, ruins=ruins, iron=iron, urns=urns,
               snare=kit_snare.snare)
 
 if __name__ == '__main__':
+    sys.modules['kit'] = sys.modules['__main__']
+    import kit_details
+    GROUPS['details'] = kit_details.details
     for name in sys.argv[sys.argv.index('--') + 1:] or GROUPS:
         write_glb(f'arena_{name}', GROUPS[name]())

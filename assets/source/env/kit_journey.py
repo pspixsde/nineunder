@@ -227,10 +227,11 @@ def bridges():
     for k in range(n):
         w = WIDE / n
         z = 0.0
-        while z < SPAN - .1:                               # planks in lengths that do not line up
-            long = min(r.uniform(3.6, 6.2), SPAN - z)
-            if SPAN - z - long < 1.2:
-                long = SPAN - z
+        end = SPAN - (0, .34, .08, .52, .15, 0, .42, .10, .27)[k]   # rotted back, none as far as the next
+        while z < end - .1:                                # planks in lengths that do not line up
+            long = min(r.uniform(3.6, 6.2), end - z)
+            if end - z - long < 1.2:
+                long = end - z
             t = r.uniform(.62, 1.0)
             p.add(board(w - .035, .16, long - .03, 1310 + k * 9 + int(z), .006), 'wood', tuple(np.array(WOOD) * t), loc=(-WIDE / 2 + (k + .5) * w, -.085 + r.normal(0, .006), z + long / 2), shift=(r.random(), r.random()))
             z += long
@@ -473,7 +474,7 @@ def cart():
 # ---- Light and boat ------------------------------------------------------------------------------------------
 
 def lantern():
-    """A post with a crook; the light in it is pale and cold. The flame hangs at (0, 2.95, .62)."""
+    """A post with a crook. It has been out for longer than anyone remembers: a burnt-down stump in sooty iron."""
     p = Piece('lantern', reach=.7)
     p.add(wear(join(box(.62, .34, .62, .02), move(box(.44, .30, .44, .02), (0, .28, 0))), 2100, .03, chips=10, chip=.14, tris=700), 'limestone', (.80, .79, .76), loc=(0, .12, 0))
     p.add(tube(smooth_path([(0, .3, 0), (.02, 1.6, 0), (-.01, 3.0, 0), (0, 3.62, .06), (0, 3.86, .32), (0, 3.70, .60), (0, 3.48, .62)], 22), np.interp(np.arange(22), [0, 14, 21], [.065, .05, .028]), 9), 'iron', RUST, sharp=60)
@@ -484,9 +485,15 @@ def lantern():
     for k in range(6):
         a = k * PI / 3
         p.add(rod((math.cos(a) * .22, y - .25, z + math.sin(a) * .22), (math.cos(a) * .235, y + .25, z + math.sin(a) * .235), .013, 5), 'iron', IRON, sharp=60)
-    g = Piece('lantern_light', ground=False)
-    g.add(ball(.13, 3, (1, 1.35, 1)), 'glow', loc=(x, y - .04, z))
-    return [p, g]
+    wax = lathe([(.02, y - .23), (.115, y - .23), (.10, y - .19), (.072, y - .16), (.066, y - .07), (.05, y - .055), (.02, y - .075)], 14,
+                lambda a, rad, h: rad * (1 + .10 * np.sin(a * 3 + 1) + .07 * np.sin(a * 5 + h * 30)))
+    p.add(wax, 'plaster', (.34, .32, .28), loc=(x, 0, z), sharp=50)
+    p.add(tube([(x, y - .08, z), (x + .006, y - .045, z), (x + .022, y - .025, z + .006)], .006, 5), 'iron', (.10, .10, .10))
+    for k in (0, 2, 3):                                       # what is left of the panes, black with soot
+        a = (k + .5) * PI / 3
+        tall, low = (.40, .0) if k == 3 else (.20, .0) if k else (.13, .30)
+        p.add(box(.205, tall, .008), 'iron', (.16, .16, .17), loc=(x + math.cos(a) * .196, y - .23 + low + tall / 2, z + math.sin(a) * .196), rot=(0, PI / 2 - a, 0))
+    return [p]
 
 
 def ferry():

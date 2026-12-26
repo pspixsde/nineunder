@@ -438,14 +438,9 @@ void GameApp::keepEnemyOnGround(Enemy& imp) {
         if (o.top < beforeHeight + 0.1f || o.bottom > beforeHeight + 1.8f) {
             continue; // a prop on a terrace above, or below a ledge
         }
-        const nu::Vec2 d{imp.position.x - o.center.x, imp.position.z - o.center.y};
-        const float dist = glm::length(d);
-        const float minDist = o.radius + bodyRadius;
-        if (dist < minDist) {
-            const nu::Vec2 push = dist > 1.0e-4f ? d / dist : nu::Vec2{1.0f, 0.0f};
-            imp.position.x = o.center.x + push.x * minDist;
-            imp.position.z = o.center.y + push.y * minDist;
-        }
+        const nu::Vec2 off = o.pushOut({imp.position.x, imp.position.z}, bodyRadius);
+        imp.position.x = off.x;
+        imp.position.z = off.y;
     }
     imp.position = arena_.island.clampInside(imp.position, 0.8f);
     if (std::abs(terrain_.surfaceHeight(imp.position) - beforeHeight) > kNavMaxStep) {

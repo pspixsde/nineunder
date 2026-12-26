@@ -23,6 +23,19 @@ more (0.21.0–0.24.0). Their entries group changes by theme. They have no separ
 - **The Brute drags his coffin back.** After the slam he keeps his grip and swings it round his right side along the ground, in a half circle, instead
   of hauling it up again.
 - The testing ground has a few props to break.
+- **The crags of Arena I are rock.** Layered outcrops break out of their slopes and crown them, rubble and grass lie at their feet, and
+  no boulder hangs in the air any more. Paths over the ink end in broken edges instead of ruled ones.
+- **Hellhound dens are deep.** Their insides are black, with gnawed ribs at the door and claw marks down the sides. A shot into one
+  flies on into the dark and goes out. It leaves no burst on a wall that nobody can see. The Wardens' den does the same.
+- The lanterns on the posts have burnt out. They stand all over Arena I and light nothing.
+- Columns age in two more ways: split to two thirds of their height, or whole and deeply gnawed. The drawbridge's planks have rotted
+  back unevenly.
+
+### Fixed
+
+- Nobody gets stuck behind the terrace of the pool court any more: he could drop into a slot there and not climb out.
+- Enemies jammed beside long pieces such as fallen beams, because these pushed them away as if they were round.
+- An urn stood inside a column, one in the rim of an ink pool, and a brazier in the ink.
 
 ## [0.25.0] — 2026-12-26 — "Worth the price"
 

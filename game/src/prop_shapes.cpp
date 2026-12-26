@@ -21,11 +21,39 @@ constexpr float kCapitalHeight = 0.55f;
 constexpr float kPillarShaft = 6.4f;
 constexpr float kBrokenShaft = 2.6f;
 constexpr float kStubShaft = 1.0f;
+constexpr float kSplitShaft = 4.2f;
 constexpr float kArchShaft = 5.4f;
 constexpr float kArchBrokenShaft = 2.0f;
 constexpr float kArchHalfSpan = 2.4f;
 
 } // namespace
+
+nu::Vec2 Obstacle::pushOut(nu::Vec2 p, float bodyRadius) const {
+    const nu::Vec2 d = p - center;
+    if (round) {
+        const float reach = half.x + bodyRadius;
+        const float dist = glm::length(d);
+        return dist >= reach ? p : center + (dist > 1.0e-4f ? d / dist : nu::Vec2{1.0f, 0.0f}) * reach;
+    }
+    const float c = std::cos(yaw);
+    const float s = std::sin(yaw);
+    nu::Vec2 l{d.x * c - d.y * s, d.x * s + d.y * c}; // as in bakeNavGrid
+    const nu::Vec2 nearest = glm::clamp(l, -half, half);
+    const nu::Vec2 off = l - nearest;
+    if (const float dist = glm::length(off); dist >= bodyRadius) {
+        return p;
+    } else if (dist > 1.0e-4f) {
+        l = nearest + off / dist * bodyRadius;
+    } else { // its middle is inside: out over the nearest side
+        const nu::Vec2 left = half - glm::abs(l);
+        if (left.x < left.y) {
+            l.x = std::copysign(half.x + bodyRadius, l.x);
+        } else {
+            l.y = std::copysign(half.y + bodyRadius, l.y);
+        }
+    }
+    return center + nu::Vec2{l.x * c + l.y * s, -l.x * s + l.y * c};
+}
 
 Surface propSurface(MapObjectKind kind) {
     switch (kind) {
@@ -57,7 +85,7 @@ std::vector<std::string> propPieces(const MapObject& obj, PropStage stage) {
     case MapObjectKind::Ruin:
         return {variant("ruin", 2)};
     case MapObjectKind::Pillar:
-        return {variant("pillar", 3)};
+        return {variant("pillar", 5)};
     case MapObjectKind::Arch:
         return {variant("arch", 2)};
     case MapObjectKind::Brazier:
@@ -164,7 +192,8 @@ void appendPropColliders(const MapObject& obj, std::vector<PropCollider>& out) {
         }
         break;
     case MapObjectKind::Pillar:
-        column(0.0f, obj.variant == 0 ? kPillarShaft : (obj.variant == 1 ? kBrokenShaft : kStubShaft), obj.variant == 0);
+        column(0.0f, obj.variant == 0 || obj.variant == 4 ? kPillarShaft : obj.variant == 1 ? kBrokenShaft : obj.variant == 3 ? kSplitShaft : kStubShaft,
+               obj.variant == 0 || obj.variant == 4);
         if (obj.variant == 1) {
             // The rest of it, fallen: two drums, both lying along the prop's x.
             add({1.9f, 0.47f, 0.5f}, {0.8f, 0.47f, 0.47f});

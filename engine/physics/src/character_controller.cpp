@@ -4,11 +4,13 @@
 #include "nu/core/log.hpp"
 
 #include <Jolt/Jolt.h>
+#include <Jolt/Core/TempAllocator.h>
 #include <Jolt/Physics/Character/CharacterVirtual.h>
 #include <Jolt/Physics/Collision/Shape/CapsuleShape.h>
 #include <Jolt/Physics/PhysicsSystem.h>
 
 #include <algorithm>
+#include <memory>
 
 namespace nu {
 
@@ -19,18 +21,17 @@ struct CharacterController::Impl {
     CharacterDesc desc{};
     Vec3 velocity{0.0f};
     float speedMul = 1.0f;
+    std::unique_ptr<JPH::TempAllocator> scratch; ///< Its own, so that controllers can be updated on several threads at once.
 };
 
 struct SharedPhysics {
     JPH::PhysicsSystem* system = nullptr;
-    JPH::TempAllocator* allocator = nullptr;
 };
 
 static SharedPhysics g_sharedPhysics;
 
-void registerPhysicsSystemForCharacter(JPH::PhysicsSystem* system, JPH::TempAllocator* allocator) {
+void registerPhysicsSystemForCharacter(JPH::PhysicsSystem* system) {
     g_sharedPhysics.system = system;
-    g_sharedPhysics.allocator = allocator;
 }
 
 CharacterController::CharacterController() : impl_(std::make_unique<Impl>()) {}
@@ -57,6 +58,7 @@ void CharacterController::init(PhysicsWorld& world, const CharacterDesc& desc) {
         settings.mMaxSlopeAngle = JPH::DegreesToRadians(50.0f);
         settings.mMass = 80.0f;
 
+        impl_->scratch = std::make_unique<JPH::TempAllocatorImplWithMallocFallback>(256 * 1024);
         impl_->character = new JPH::CharacterVirtual(
             &settings, JPH::RVec3(desc.initialPosition.x, desc.initialPosition.y, desc.initialPosition.z),
             JPH::Quat::sIdentity(), 0, g_sharedPhysics.system);
@@ -85,7 +87,7 @@ void CharacterController::update(float dt, const Vec3& wishDir, bool jump) {
 
     const float speed = impl_->desc.moveSpeed * std::clamp(impl_->speedMul, 0.05f, 5.0f);
 
-    if (impl_->character && g_sharedPhysics.system && g_sharedPhysics.allocator) {
+    if (impl_->character && g_sharedPhysics.system) {
         const JPH::Vec3 joltWish(dir.x, 0.0f, dir.z);
         JPH::CharacterVirtual::ExtendedUpdateSettings updateSettings;
 
@@ -105,7 +107,7 @@ void CharacterController::update(float dt, const Vec3& wishDir, bool jump) {
         impl_->character->ExtendedUpdate(dt, g_sharedPhysics.system->GetGravity(), updateSettings,
                                          g_sharedPhysics.system->GetDefaultBroadPhaseLayerFilter(kCharacterLayer),
                                          g_sharedPhysics.system->GetDefaultLayerFilter(kCharacterLayer), {}, {},
-                                         *g_sharedPhysics.allocator);
+                                         *impl_->scratch);
 
         const JPH::Vec3 v = impl_->character->GetLinearVelocity();
         impl_->velocity = {v.GetX(), v.GetY(), v.GetZ()};

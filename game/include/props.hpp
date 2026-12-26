@@ -34,12 +34,17 @@ struct PropCollider {
     bool round = false; ///< An upright cylinder of radius halfExtents.x (column shafts).
 };
 
-/// Footprint circle Imps steer around (x, z, radius), between two heights.
+/// Footprint that pushes enemies away (x, z), between two heights: the same box or circle their paths keep clear of.
 struct Obstacle {
     nu::Vec2 center{};
-    float radius = 0.0f;
+    nu::Vec2 half{};
+    float yaw = 0.0f; ///< Radians about +Y.
+    bool round = false; ///< A circle of radius half.x.
     float bottom = 0.0f;
     float top = 0.0f;
+
+    /// Where a body of this radius at `p` ends up once it is off the prop (`p` if it does not touch it).
+    [[nodiscard]] nu::Vec2 pushOut(nu::Vec2 p, float bodyRadius) const;
 };
 
 /// Where a prop stands and what is left of it.

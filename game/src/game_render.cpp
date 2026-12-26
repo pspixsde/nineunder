@@ -774,6 +774,12 @@ void GameApp::onRender(float alpha) {
             if (proj.onBarrier && abilityFx_.insideBarrier(at)) {
                 continue;
             }
+            if (proj.swallowed >= 0.0f) { // further and further off in the dark
+                const float left = 1.0f - std::clamp(proj.swallowed / kSwallowTime, 0.0f, 1.0f);
+                abilityFx_.appendShot(sprites, at, dir, (proj.flame ? 1.15f : shotPower(proj)) * left, proj.wake, scene.time, scene.draws);
+                scene.pointLights.push_back({at, 1.0f + 3.0f * left, {1.0f, 0.42f, 0.1f}, 3.0f * left * left});
+                continue;
+            }
             if (proj.flame) {
                 abilityFx_.appendShot(sprites, at, dir, 1.15f, proj.wake, scene.time, scene.draws);
                 scene.pointLights.push_back({at, 8.0f, {1.0f, 0.24f, 0.05f}, 7.0f});

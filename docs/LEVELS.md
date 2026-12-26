@@ -93,10 +93,19 @@ The map (`"version": 5`) says all of it; code only dresses it.
 - Breaking a full husk lets its Imp out at any time before the Wardens come.
 - **Setting a crevice.** Its mouth goes 1.8 m or more inside the ground's edge: the land beside the ground starts to climb right behind the edge and would show inside.
   Keep 3 m in front of it clear. Loose rocks keep out of the opening by themselves (`buildEdgeRocks`).
+- **A crevice is a hole.** Its back is painted pure black, which the mist leaves alone near him (`mesh.slang`), and a body of
+  `Surface::Dark` 0.75 m inside swallows shots (`updateProjectiles`). Anything else painted pure black looks like a hole too.
 - The editor saves the map when you leave it, heights included. Check the diff.
 
 Run the game with `--start play --probe 1` after changing the shape or the map. It logs holes in the ground, leaks around the
-edge, ways into the den, and places enemies can't walk between.
+edge, ways into the den, and places enemies can't walk between. Then it walks him over the whole arena with his own controller
+(`game_probe.cpp`, about 1.5 minutes in a release build) and logs:
+
+| Line | Means |
+|------|-------|
+| `he can't get out around` | **A trap.** Close the gap or make it 1.5 m wide |
+| `enemies can't get out around`, `props push enemies off their way` | A pit or a jam for enemies |
+| `he can stand where no enemy follows` | A nook too narrow for enemies' paths. They come as near as they can. Up to about ten cells (0.5 m each) is fine |
 
 ### The Wardens' den
 
@@ -151,6 +160,14 @@ the gate. Which piece stands where depends on how far it is from the gate:
 - **Breaches are real holes.** The breach list of a bay in `kit.py` shapes the stone, the ledge and the rubble together.
   Shots fly through them; walking and the camera are still stopped by a plain box along the whole wall.
 
+### Crags and edges
+
+`arena_dressing.cpp` shapes the land beyond the ground (`outskirtsHeight`) and lays rock on it (`buildEdgeRocks`):
+
+- `bedAt` beds every rock at the lowest land under it. Without it, rocks on a slope hang in the air.
+- `rock_*` are for up to 2.4 m, `crag_*` (kit group `details`) for more: a small rock blown up shows its facets.
+- Only the group `ruins` and the pieces named `crag_*` can be scattered. For any other piece `EnvArt::merge` does nothing.
+
 ### Sun-Glint Vale
 
 Two worlds lie north of the wall in the same place: the vale and what is really there (the *truth*: path, piers, crags, ink fall).
@@ -172,7 +189,7 @@ Two scripts write everything Arena I is dressed with. Edit them, not their outpu
 | Script | Writes | Run with |
 |--------|--------|----------|
 | `assets/source/env/textures.py [names…]` | `assets/textures/env/*` (tiling albedo, normal, ORM) | Python with numpy + Pillow |
-| `assets/source/env/kit.py [groups…]` (+ `kit_lib.py`, `kit_journey.py`) | `assets/models/env/arena_*.glb` | headless Blender 4.2 |
+| `assets/source/env/kit.py [groups…]` (+ `kit_lib.py`, `kit_journey.py`, `kit_details.py`) | `assets/models/env/arena_*.glb` | headless Blender 4.2 |
 
 ## Authoring loop
 

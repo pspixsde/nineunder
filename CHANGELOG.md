@@ -4,103 +4,25 @@ Game mechanics and notable engine changes. Lore and flavor live in `LORE.md`.
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-The 0.20.0 build includes four retrospective milestones (0.16.0–0.19.0). Their entries group
-changes by theme. They have no separate builds or release dates.
+The 0.20.0 build includes four retrospective milestones (0.16.0–0.19.0), and the 0.25.0 build includes four
+more (0.21.0–0.24.0). Their entries group changes by theme. They have no separate builds or release dates.
 
 ## [Unreleased]
 
+## [0.25.0] — 2026-12-26 — "Worth the price"
+
 ### Added
 
-- **Nothing rises from the ink any more.** The ink weakens every creature, so no enemy comes out of it now:
-  - **Imps break out of husks.** There are more husks, a little bigger, and some are not empty. From the front you can't tell which. When a wave comes, they crack,
-    shake and burst. Break a full one early and its Imp comes out at once. Break them all, if you like a crowd: up to 16 more Imps on the way.
-  - **Hellhounds come out of crevices**, dark splits in the crags and under fallen slabs. Two eyes light up inside before they run.
-  - **Scavenger Brutes are there from the start** and walk their rounds, one each in the Weighing Court, the Collectors' Yard and on the Pilgrims' Stair. In the
-    last court they come out of the Wardens' den, and the first tears its lower chains down.
-- The first fight on the Tally Road comes in two halves: two Imps, then two out of husks.
-- **The ink takes hold.** It is thicker than water: in a pool it has his legs at once, and the longer he stays, the deeper it draws him.
-  He wades, hauling each foot out with cords of ink hanging from it. A dash tears him loose.
-- **Molten rock dies in ink.** Fireballs that land in a pool, the river or the ink fall throw up a slow, heavy crown, glow on
-  under the surface while a crust forms, and go out in a hiss of steam. Imp spit only sinks in. Marks on stone are as before.
-- **Falls have weight.** Scoriath reaches for the ground as he drops off a ledge or a ramp and takes the landing in his knees, deeper from higher up.
-- **Ledges no longer stop them.** Imps, Hellhounds and Brutes jump down up to 6 m to get to him, each in its own way: the Hellhound
-  straight off the edge at a run, the Imp flailing, the Brute after gathering himself. Going up they still need a ramp. The Wardens keep to the ramps.
-- **A finisher for the Hellhound.** Weak enough, it can be pinned by the skull and beaten through the neck. There is no soul in it to
-  burn, so it gives back next to nothing: 2.5 % of his max HP, against 15 % for an Imp. Best kept for the last one standing.
-- **Scoriath's passive has a place in the skill tree.** A card beside the tree shows Ember Harvest, the finisher he always has: how weak
-  an Imp must be, what it gives back and the button. It belongs to him; another character will have another.
-- **Skill tooltips say what you get.** "Hellhound: 6 → 5 fireballs", one more blow survived, damage a second.
-- **Arena I is a journey now.** He comes ashore far from the gate and finds his way to it through eight places: a landing, a road, a
-  drowned colonnade, a court with a great pair of scales, two wings, a stair and the old court before the wall. Each has its own
-  name, look, enemies and dangers. Only the enemies of the place he is in hunt him, and they give up if he gets away.
-- **The toll chains.** The bridge to the gate is up. Two chains hold it, one anchored at the end of each wing. Take the wings in
-  either order, strike the glowing anchors until they burst, and be ready for what comes then. When the second goes, the bridge falls.
-- The line at the top of the screen says what to do next, and names the place he is fighting in.
-- **The cage by the Wardens' den breaks too.** It swings from its gibbet when hit, then its chain gives and it comes down.
-- Coffins break. New ruins to find: statues, ramparts, a rib cage to walk through, a sunken ferry, carts and lamps.
-- **Enemy testing ground.** Run `.\scripts\run.ps1 --test-enemy brute` to fight one enemy on a flat floor.
-  F5 restarts the fight and F6 cycles through Imps, Hellhounds, Brutes and single Wardens.
-
-- **The Scavenger Brute**, the third enemy of Arena I. A three-armed giant in a sack hood
-  drags a coffin by its handle. He is slow and takes 12 fireballs. He swings the coffin over his head and brings it down
-  for 140 damage; sidestep or dash late in the swing, or break it with Q, and hit him while he hauls it back.
-- **Three kinds of enemy in Arena I.** Hounds and six Brutes join the hunt in stages. Reinforcements come when two enemies remain.
-- The map editor places Brutes and the new ruins, and sets the waves of the place you look at.
-- **The Wardens' den.** A ruined guard post in a black bluff on the east side of Arena I, chained shut and too dark to see
-  into. Nobody can enter it.
-- **The Unbound Wardens** break through the chains after the final wave. Each twin has his own health bar.
-  Defeat both to open the gate.
-- **The Wardens fight as a pair.** One presses while the other works round behind; after each blow they change places.
-  He charges, bowed over his axe, nearly as fast as Scoriath runs. Both wind-ups are as long as before, but the blows
-  themselves land in about a tenth of a second: all you see of the blade is the pale smear of the air it cut. With the **sweep** he
-  shoots forward and reaches you from over 7 m away. The **chop** is the hardest hit in the arena and breaks up the paving where it lands.
-  Nothing about his axe or his boot burns: that was never his.
-- **The Wardens throw a chain snare.** Keep away from them and one drives his axe into the stone, tears three chains off his hip,
-  whirls them over his head and throws. Step aside late, dash through it or raise the barrier. If it takes Scoriath, it binds his
-  arms to his body: he heaves against it twice, his heat runs into the iron, and he breaks out in a storm of links.
-- **The Wardens' kick cannot be dodged.** Come too close, on any side, and the boot takes Scoriath off his feet: he flies, lands on his
-  back, slides, lies there and scrambles up. The barrier takes the damage, not the throw. Nothing can hurt him until he stands again.
-- **The lantern shows what is in it.** Empty, it is dark, smoked glass. Every flame it swallows makes it burn brighter: embers, then
-  fire, then flames that lick out through the bars and light the ground.
-- **The lantern.** From afar he raises it and walks at you, and your fire bends into the glass. Then he spills it: flames fly apart and
-  come at you from all sides. Q or a stagger makes him drop it; shots from behind get past it.
-- **The last Warden drinks his brother's fire.** His roar throws Scoriath on his back, unless the barrier is up. He heals to at least half,
-  burns, outruns Scoriath, strikes faster, follows every sweep with a backhand at whoever is still near, and his lantern fills by itself.
-- The Wardens' armour is closed from every angle, their mail is torn and uneven, their mouths look alive, and their axes are longer.
 - **The HUD tells you when you can power up.** When a skill can be bought, violet soul fire catches on the level
   medallion and the skill tree key lights up under it. New Nox flies from Scoriath to the counter. The call opens on a
   level-up and again when the fight goes quiet, and stays small in between.
 - **Pure Nox makes a bigger scene.** Gold fire, turning rays and sparks, for as long as a major power can be claimed.
-
-### Fixed
-
-- A single badly shaded pixel no longer flares up as a white flash for a frame.
-- **The camera no longer twitches when you land many hits.** In the ultimate, every hit held Scoriath still for a moment while the
-  camera ran on, so he jerked across the screen. Now only the world he hits stops, and rapid shots stop it less often.
-- **Your aim no longer creeps downward under rapid fire.** Hits and footsteps move the picture, never the aim.
-- Camera shake, hit kicks and the view's widening ease in instead of jumping, and swing slower and heavier. The camera glides
-  over stairs and no longer jumps or pumps in and out as columns pass behind Scoriath.
-- Rocks in front of the gate wall no longer show the light of its windows through them.
-- Imps step while recovering from a spit, including when backing away or strafing. Both arms stay clear of the torso during the finisher.
-- The fallen Brute rests his head and hands on the ground.
-
-- Holding Pure Nox with no path to a major power yet showed no gold cue at all. It now says so and points to the way there.
+- **Scoriath's passive has a place in the skill tree.** A card beside the tree shows Ember Harvest, the finisher he always has: how weak
+  an Imp must be, what it gives back and the button. It belongs to him; another character will have another.
+- **Skill tooltips say what you get.** "Hellhound: 6 → 5 fireballs", one more blow survived, damage a second.
 
 ### Changed
 
-- **The Scavenger Brute smashes.** He drags the coffin palm down. To strike he turns his forearm over, takes the bar from below, leans aside and
-  slowly heaves it to his shoulder; then it comes down in one very fast blow, in the middle in front of him. Dust, grit and stones fly where it lands.
-- **The Brute keeps his distance.** He strikes from where the coffin reaches and no longer creeps closer after each blow.
-- The Brute's hands are gnarled and uneven, with skinned knuckles and fingers that broke and healed badly. His coffin and stitches are rougher too.
-- **Scoriath's death.** The blow drives him back, his knees give, he looks up once more and goes over on his face, at his full weight.
-  His fire ebbs with him down to a last coal, the camera comes round to where he lies, and his
-  enemies finish their blow, lose interest and walk home.
-- **The death screen waits for him to fall.** The display fades, then "You fell", the place it happened, and the choices below him.
-  A click or key brings them up at once; Enter rises again.
-- **Cages come apart.** Bars, hoops and roof fall as loose iron, knock against each other and stay lying in a heap.
-- **The gate wall is almost twice as high.** A second storey with tall windows, a wheel window over the gate and a parapet. Nobody sees over
-  it any more: the vale shows only through its openings.
-- **A longer way to the ink fall.** Past the gate the causeway runs on for 48 m, between broken pillars and lamps.
 - **Skills cost what they are worth.** Minors cost 2 to 4 Nox, a branch's first major 1 Pure Nox and its last 2. The price stands
   on the node. Arena I pays for one whole branch or three first majors before the Wardens, no longer for nearly everything.
 - **Skills are bigger.** Every damage and health skill now takes a shot off a kill or adds a blow to your life. Deep Clip gives two
@@ -111,7 +33,124 @@ changes by theme. They have no separate builds or release dates.
 - The Wardens give more XP: beating both pays a Pure Nox.
 - The HUD no longer calls you to the tree at every level. It asks once your Nox pays for any minor within reach, so it stays quiet while
   you save, and about a major once, until more Pure Nox comes in.
+- **New HUD.** Health is melt in a cracked basalt frame, the clip is glowing slag, abilities sit in stone medallions that
+  go cold and heat up again, and the level stands in a medallion with XP running round it. Everything stays in its corner.
+- **New ability icons**, rendered from Scoriath's own model in the poses of the four abilities.
+- The arena's title is smaller, sits at the top edge and no longer lies on a dark patch. Waves show one ember per enemy.
+
+### Fixed
+
+- Holding Pure Nox with no path to a major power yet showed no gold cue at all. It now says so and points to the way there.
+
+## [0.24.0] — Retrospective milestone — "The long way to the gate"
+
+### Added
+
+- **Arena I is a journey now.** He comes ashore far from the gate and finds his way to it through eight places: a landing, a road, a
+  drowned colonnade, a court with a great pair of scales, two wings, a stair and the old court before the wall. Each has its own
+  name, look, enemies and dangers. Only the enemies of the place he is in hunt him, and they give up if he gets away.
+- **The toll chains.** The bridge to the gate is up. Two chains hold it, one anchored at the end of each wing. Take the wings in
+  either order, strike the glowing anchors until they burst, and be ready for what comes then. When the second goes, the bridge falls.
+- The line at the top of the screen says what to do next, and names the place he is fighting in.
+- **Nothing rises from the ink any more.** The ink weakens every creature, so no enemy comes out of it now:
+  - **Imps break out of husks.** There are more husks, a little bigger, and some are not empty. From the front you can't tell which. When a wave comes, they crack,
+    shake and burst. Break a full one early and its Imp comes out at once. Break them all, if you like a crowd: up to 16 more Imps on the way.
+  - **Hellhounds come out of crevices**, dark splits in the crags and under fallen slabs. Two eyes light up inside before they run.
+  - **Scavenger Brutes are there from the start** and walk their rounds, one each in the Weighing Court, the Collectors' Yard and on the Pilgrims' Stair. In the
+    last court they come out of the Wardens' den, and the first tears its lower chains down.
+- The first fight on the Tally Road comes in two halves: two Imps, then two out of husks.
+- Coffins break. New ruins to find: statues, ramparts, a rib cage to walk through, a sunken ferry, carts and lamps.
+- **The cage by the Wardens' den breaks too.** It swings from its gibbet when hit, then its chain gives and it comes down.
+- The map editor places Brutes and the new ruins, and sets the waves of the place you look at.
+
+### Changed
+
+- **The gate wall is almost twice as high.** A second storey with tall windows, a wheel window over the gate and a parapet. Nobody sees over
+  it any more: the vale shows only through its openings.
+- **A longer way to the ink fall.** Past the gate the causeway runs on for 48 m, between broken pillars and lamps.
+- **Cages come apart.** Bars, hoops and roof fall as loose iron, knock against each other and stay lying in a heap.
+- **The Scavenger Brute smashes.** He drags the coffin palm down. To strike he turns his forearm over, takes the bar from below, leans aside and
+  slowly heaves it to his shoulder; then it comes down in one very fast blow, in the middle in front of him. Dust, grit and stones fly where it lands.
+- **The Brute keeps his distance.** He strikes from where the coffin reaches and no longer creeps closer after each blow.
+- The Brute's hands are gnarled and uneven, with skinned knuckles and fingers that broke and healed badly. His coffin and stitches are rougher too.
+
+### Fixed
+
+- Rocks in front of the gate wall no longer show the light of its windows through them.
+
+## [0.23.0] — Retrospective milestone — "Ink and weight"
+
+### Added
+
+- **The ink takes hold.** It is thicker than water: in a pool it has his legs at once, and the longer he stays, the deeper it draws him.
+  He wades, hauling each foot out with cords of ink hanging from it. A dash tears him loose.
+- **Molten rock dies in ink.** Fireballs that land in a pool, the river or the ink fall throw up a slow, heavy crown, glow on
+  under the surface while a crust forms, and go out in a hiss of steam. Imp spit only sinks in. Marks on stone are as before.
+- **Falls have weight.** Scoriath reaches for the ground as he drops off a ledge or a ramp and takes the landing in his knees, deeper from higher up.
+- **Ledges no longer stop them.** Imps, Hellhounds and Brutes jump down up to 6 m to get to him, each in its own way: the Hellhound
+  straight off the edge at a run, the Imp flailing, the Brute after gathering himself. Going up they still need a ramp. The Wardens keep to the ramps.
+- **A finisher for the Hellhound.** Weak enough, it can be pinned by the skull and beaten through the neck. There is no soul in it to
+  burn, so it gives back next to nothing: 2.5 % of his max HP, against 15 % for an Imp. Best kept for the last one standing.
+
+### Changed
+
+- **Scoriath's death.** The blow drives him back, his knees give, he looks up once more and goes over on his face, at his full weight.
+  His fire ebbs with him down to a last coal, the camera comes round to where he lies, and his
+  enemies finish their blow, lose interest and walk home.
+- **The death screen waits for him to fall.** The display fades, then "You fell", the place it happened, and the choices below him.
+  A click or key brings them up at once; Enter rises again.
+
+### Fixed
+
+- A single badly shaded pixel no longer flares up as a white flash for a frame.
+- **The camera no longer twitches when you land many hits.** In the ultimate, every hit held Scoriath still for a moment while the
+  camera ran on, so he jerked across the screen. Now only the world he hits stops, and rapid shots stop it less often.
+- **Your aim no longer creeps downward under rapid fire.** Hits and footsteps move the picture, never the aim.
+- Camera shake, hit kicks and the view's widening ease in instead of jumping, and swing slower and heavier. The camera glides
+  over stairs and no longer jumps or pumps in and out as columns pass behind Scoriath.
+
+## [0.22.0] — Retrospective milestone — "The Unbound Wardens"
+
+### Added
+
+- **The Wardens' den.** A ruined guard post in a black bluff on the east side of Arena I, chained shut and too dark to see
+  into. Nobody can enter it.
+- **The Unbound Wardens** break through the chains after the final wave. Each twin has his own health bar.
+  Defeat both to open the gate.
+- **The Wardens fight as a pair.** One presses while the other works round behind; after each blow they change places.
+  He charges, bowed over his axe, nearly as fast as Scoriath runs. Both wind-ups are as long as before, but the blows
+  themselves land in about a tenth of a second: all you see of the blade is the pale smear of the air it cut. With the **sweep** he
+  shoots forward and reaches you from over 7 m away. The **chop** is the hardest hit in the arena and breaks up the paving where it lands.
+  Nothing about his axe or his boot burns: that was never his.
+- **The lantern.** From afar he raises it and walks at you, and your fire bends into the glass. Then he spills it: flames fly apart and
+  come at you from all sides. Q or a stagger makes him drop it; shots from behind get past it.
+- **The lantern shows what is in it.** Empty, it is dark, smoked glass. Every flame it swallows makes it burn brighter: embers, then
+  fire, then flames that lick out through the bars and light the ground.
+- **The Wardens' kick cannot be dodged.** Come too close, on any side, and the boot takes Scoriath off his feet: he flies, lands on his
+  back, slides, lies there and scrambles up. The barrier takes the damage, not the throw. Nothing can hurt him until he stands again.
+- **The Wardens throw a chain snare.** Keep away from them and one drives his axe into the stone, tears three chains off his hip,
+  whirls them over his head and throws. Step aside late, dash through it or raise the barrier. If it takes Scoriath, it binds his
+  arms to his body: he heaves against it twice, his heat runs into the iron, and he breaks out in a storm of links.
+- **The last Warden drinks his brother's fire.** His roar throws Scoriath on his back, unless the barrier is up. He heals to at least half,
+  burns, outruns Scoriath, strikes faster, follows every sweep with a backhand at whoever is still near, and his lantern fills by itself.
+- The Wardens' armour is closed from every angle, their mail is torn and uneven, their mouths look alive, and their axes are longer.
+
+### Changed
+
 - Brutes are 20% larger and both Wardens are a third larger. Their hit volumes grow with them. The twins have a wider den and more room in the entrance shot.
+
+## [0.21.0] — Retrospective milestone — "Scavenger Brute"
+
+### Added
+
+- **The Scavenger Brute**, the third enemy of Arena I. A three-armed giant in a sack hood
+  drags a coffin by its handle. He is slow and takes 12 fireballs. He swings the coffin over his head and brings it down
+  for 140 damage; sidestep or dash late in the swing, or break it with Q, and hit him while he hauls it back.
+- **Three kinds of enemy in Arena I.** Hounds and six Brutes join the hunt in stages. Reinforcements come when two enemies remain.
+- **Enemy testing ground.** Run `.\scripts\run.ps1 --test-enemy brute` to fight one enemy on a flat floor.
+  F5 restarts the fight and F6 cycles through Imps, Hellhounds, Brutes and single Wardens.
+
+### Changed
 
 - **The Scavenger Brute has been remade up close.** His hood is a sagging sack, ripped over the mouth and stitched shut badly, with
   hardly a tooth showing. He has real hands and feet with nails, torn cloth that hangs, bandages, and skin that changes at every seam.
@@ -124,10 +163,11 @@ changes by theme. They have no separate builds or release dates.
   long as before.
 - **Arena I is larger**, about 97 × 82 m instead of 73 × 73, with an open yard in front of the den, a second sunken court in
   the west, more ruins, and two more ink pools.
-- **New HUD.** Health is melt in a cracked basalt frame, the clip is glowing slag, abilities sit in stone medallions that
-  go cold and heat up again, and the level stands in a medallion with XP running round it. Everything stays in its corner.
-- **New ability icons**, rendered from Scoriath's own model in the poses of the four abilities.
-- The arena's title is smaller, sits at the top edge and no longer lies on a dark patch. Waves show one ember per enemy.
+
+### Fixed
+
+- Imps step while recovering from a spit, including when backing away or strafing. Both arms stay clear of the torso during the finisher.
+- The fallen Brute rests his head and hands on the ground.
 
 ## [0.20.1] — 2026-12-23 — "Housekeeping"
 

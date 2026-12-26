@@ -5,9 +5,9 @@ or when the tech / content footprint changes in a meaningful way.
 
 | Field | Value |
 |-------|--------|
-| **Game version** | `v0.20.1` |
-| **Codename / slice** | Housekeeping · Arena I through the ink fall |
-| **Last updated** | 2026-12-23 |
+| **Game version** | `v0.25.0` |
+| **Codename / slice** | Worth the price · Arena I complete, from the shore to the ink fall |
+| **Last updated** | 2026-12-26 |
 | **Primary platform** | Windows (MSVC / x64) |
 | **Engine** | Custom C++20 + Vulkan 1.3 (`nu_engine`) |
 | **Genre / camera** | Action-roguelite, third person |
@@ -195,5 +195,10 @@ See `README.md`. Short path: VS Developer shell → `cmake --preset dev` →
 | **v0.19.0** | Fangs and Sludge · Rebuilt enemies, black spit and Imp finisher. |
 | **v0.20.0** | Sun-Glint Vale · Gate, causeway, two cutscenes and the walk to the ink fall. |
 | **v0.20.1** | Housekeeping · Editor collision and navigation refresh, retired character files removed, current asset guides. |
+| **v0.21.0** | Scavenger Brute · The third enemy, reworked Imp and Hellhound looks, a larger arena, the enemy testing ground. |
+| **v0.22.0** | The Unbound Wardens · The den and the twin boss: pair play, kick, chain snare, lantern and the survivor's rage. |
+| **v0.23.0** | Ink and weight · Ink that holds him, heavy falls, enemies jumping down ledges, the Hellhound finisher, his death, a calmer camera. |
+| **v0.24.0** | The long way to the gate · Arena I as eight places with two toll chains; enemies out of husks, crevices and the den. |
+| **v0.25.0** | Worth the price · Skill prices and stronger skills, the passive's card, the new HUD and its power-up cues. |
 
-The [changelog](CHANGELOG.md) groups v0.16.0–v0.19.0 retrospectively in the v0.20.0 build.
+The [changelog](CHANGELOG.md) groups v0.16.0–v0.19.0 retrospectively in the v0.20.0 build, and v0.21.0–v0.24.0 in the v0.25.0 build.

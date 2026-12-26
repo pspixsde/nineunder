@@ -24,7 +24,7 @@ phase · **XL** split before starting.
 ## Next session
 
 - Move a brazier in the map editor with the navigation overlay on. Confirm the old position opens and the new one closes. Restore its original position before saving.
-- Play the full [Arena I sequence](#unreleased--arena-i-integration) and note time to the den, remaining HP and skills bought.
+- Play the full [Arena I sequence](#v0250--arena-i-integration) and note time to the den, remaining HP and skills bought.
 - Continue with the focused checks in the [session log](#session-log). Add findings to the Inbox.
 - The next planned feature is dynamic music (#14), pending approval.
 
@@ -80,27 +80,32 @@ phase · **XL** split before starting.
 | `v0.19.0` | Fangs and Sludge | Imp, Hellhound and finisher | L | ◇ | — |
 | `v0.20.0` | Sun-Glint Vale | #23, #25 · gate, walk and ink fall | L | ✅ | [ ] |
 | `v0.20.1` | Housekeeping *(patch)* | Editor navigation, assets and docs | S | ✅ | — |
-| `v0.21.0` | Dynamic music | #14 | M | ⬜ | [ ] |
-| `v0.22.0` | Arena II | Q3 | L | ⬜ | [ ] |
-| `v0.23.0` | Save and continue | #22 | M | ⬜ | [ ] |
+| `v0.21.0` | Scavenger Brute | Brute, Imp and Hellhound looks | L | ◇ | — |
+| `v0.22.0` | The Unbound Wardens | Den and twin boss | L | ◇ | — |
+| `v0.23.0` | Ink and weight | Ink, falls, death, camera | L | ◇ | — |
+| `v0.24.0` | The long way to the gate | Arena I as a journey, where enemies come from | L | ◇ | — |
+| `v0.25.0` | Worth the price | Skills and HUD | L | ✅ | [ ] |
+| `v0.26.0` | Dynamic music | #14 | M | ⬜ | [ ] |
+| `v0.27.0` | Arena II | Q3 | L | ⬜ | [ ] |
+| `v0.28.0` | Save and continue | #22 | M | ⬜ | [ ] |
 
-◇ marks retrospective milestones included in the v0.20.0 build. See [versioning](docs/RELEASING.md).
+◇ marks retrospective milestones: v0.16.0–v0.19.0 are in the v0.20.0 build, v0.21.0–v0.24.0 in the v0.25.0 build. See [versioning](docs/RELEASING.md).
 
 Earlier plans and checks are archived for [v0.7–v0.14](docs/archive/PLAYTEST_v0.7-v0.14.md)
 and [v0.15–v0.20](docs/archive/PLAYTEST_v0.15-v0.20.md).
 
-### `v0.21.0` — Dynamic music · M · ⬜
+### `v0.26.0` — Dynamic music · M · ⬜
 
 - **#14 — dynamic music:** a calm exploration layer and a combat layer that crossfade by
   combat state (enemies aggroed, wave active); a sting when the gate opens. Tracks must be
   free for commercial use (CC0 / CC-BY); no paid generation (Q5).
 
-### `v0.22.0` — Arena II · L · ⬜
+### `v0.27.0` — Arena II · L · ⬜
 
 - The arena behind the ink fall (`LORE.md` → Arena II — Obsession and Madness). Scope to
-  be written once `v0.21` ships; it is where the gate cutscene and the arena autosave lead.
+  be written once `v0.26` ships; it is where the gate cutscene and the arena autosave lead.
 
-### `v0.23.0` — Save and continue · M · ⬜
+### `v0.28.0` — Save and continue · M · ⬜
 
 - **#22:** Continue / New Run on the main menu. Saves on quit and when crossing to a new
   arena. Death deletes the save — no going back. One save slot.
@@ -141,7 +146,7 @@ None open. Answered 2026-12-14:
 
 ## Session log
 
-### Unreleased — Where enemies come from
+### v0.25.0 — Where enemies come from
 
 Owner request from chat: no enemy rises from the ink. Imps come out of husks, Hellhounds out of crevices, Brutes roam and in the last court leave the den.
 Checked in scripted runs and pictures: every place's wave as usual; the Threshold as usual until the Wardens came out; the whole path to the
@@ -153,7 +158,7 @@ open gate with every husk broken first; each crevice; the den's chains, also aft
 - The Stair now has a Brute in place of a Hellhound, the Yard's anchor wave two Hellhounds in place of a Brute.
 - How `wave_stir` and `husk_hatch` sound. Nobody has listened to them yet.
 
-### Unreleased — Arena I polish
+### v0.25.0 — Arena I polish
 
 - Not yet checked by hand. Scripted runs showed the longer causeway, the higher wall from every side, cages breaking frame by frame and
   the death on flat ground, on stairs and in the middle of a dash. Nobody has played or listened to any of it.
@@ -162,7 +167,7 @@ open gate with every husk broken first; each crevice; the den's chains, also aft
 - Die a few times in a row. Does the fall stay good, and is the wait before "Rise again" right, or do you always skip it?
 - Walk from the gate to the ink fall. Is the way long enough now?
 
-### Unreleased — Arena I as a journey
+### v0.25.0 — Arena I as a journey
 
 - Not yet checked by hand. Tests prove that every place, pool and anchor can be walked to, and the gate only over the bridge;
   scripted runs showed the chains, the bridge scene, the waves at the gate and every start flag. Nobody has played it from shore to vale.
@@ -173,7 +178,7 @@ open gate with every husk broken first; each crevice; the den's chains, also aft
 - Dying anywhere starts again at the landing. Say if that is too far.
 - `--place 7` starts with only the gate left to do.
 
-### Unreleased — Arena I integration
+### v0.25.0 — Arena I integration
 
 - Not yet checked by hand. Check the sealed den, Imp spit, Hellhound movement and the Brute’s slam.
 - Check the [Unbound Wardens](LORE.md#bosses) leaving the den. Dodge the chop and the lunging sweep,

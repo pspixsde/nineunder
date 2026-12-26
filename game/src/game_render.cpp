@@ -269,8 +269,9 @@ void GameApp::drawImpacts(nu::RenderScene& scene) {
         drop.transform = glm::translate(nu::Mat4{1.0f}, p.position - p.velocity * renderBack_) *
                          glm::mat4_cast(turn) *
                          glm::scale(nu::Mat4{1.0f}, nu::Vec3{1.0f, 1.0f + 0.3f * speed, 1.0f} * (p.scale * std::min(1.0f, (1.0f - t) * 3.0f)));
-        drop.material.baseColor = {0.010f, 0.009f, 0.014f, 1.0f};
-        drop.material.roughness = 0.08f;
+        drop.material.baseColor = {0.0f, 0.0f, 0.0f, 1.0f}; // nothing in it but ink
+        drop.material.mapFlags = nu::kMapSludge;
+        drop.material.rim = {0.30f, 0.0f, 0.0f, 0.0f};
         scene.draws.push_back(drop);
     }
 
@@ -324,15 +325,8 @@ void GameApp::drawMapObjects(nu::RenderScene& scene, bool editorView) {
                 }
                 scene.draws.push_back(curb);
             }
-            const float glow = 0.8f + 0.2f * std::sin(static_cast<float>(ImGui::GetTime()) * 1.3f +
-                                                       static_cast<float>(i));
-            // Ink: still, near-black, with a cold oily sheen; no light of its own.
-            pool.material.baseColor = {0.006f, 0.007f, 0.009f, 1.0f};
-            pool.material.roughness = 0.06f;
-            pool.material.metallic = 0.6f;
-            pool.material.mapFlags = nu::kMapWater;
-            pool.material.emissive = selected ? nu::Vec4{0.6f, 0.4f, 0.2f, 1.0f}
-                                              : nu::Vec4{0.004f * glow, 0.006f * glow, 0.009f * glow, 1.0f};
+            pool.material.mapFlags = nu::kMapWater; // its look: inkSurface in mesh.slang
+            pool.material.emissive = selected ? nu::Vec4{0.6f, 0.4f, 0.2f, 1.0f} : nu::Vec4{0.0f};
             pool.castShadow = false;
             scene.draws.push_back(pool);
         } else if (isPropKind(obj.kind)) {

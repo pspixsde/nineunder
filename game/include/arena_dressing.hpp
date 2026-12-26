@@ -91,7 +91,7 @@ inline constexpr float kPathPiers[] = {8.0f, 15.5f, 23.0f, 30.5f, 37.5f, 43.0f};
 [[nodiscard]] std::vector<nu::Vec4> buildExitPath(SceneBuilder& out, const EnvArt& art, const IslandShape& island);
 
 // The ink fall (kMapInkFall). Both meshes stand at z = 0 and are drawn at IslandShape::fallZ, so
-// blended sprites sort against them. Vertex colour: see shadeInkFall in
+// blended sprites sort against them. Vertex colour: see inkFallBody in
 // shaders/mesh.slang.
 
 /// The curtain, from the lip down to Inkin.

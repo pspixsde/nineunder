@@ -10,7 +10,8 @@ namespace nu {
 /// MaterialGpu::mapFlags bits (stored as a float so the struct stays 64 bytes).
 inline constexpr float kMapBaseColor = 1.0f;
 inline constexpr float kMapNormal = 2.0f;
-/// Procedural still water: wind ripples and a fresnel reflection of the fog (no textures).
+/// Still ink: slow ripples and a fresnel reflection of the mist (no textures). Its colour, and that of every other ink
+/// (kMapInkFall, kMapSludge), is inkSurface() in mesh.slang; the material's own is not used.
 inline constexpr float kMapWater = 4.0f;
 /// Environment surface: physically based shading (GGX sun, fill and point lights, sky reflection),
 /// large-scale tint variation, and wetness from the vertex colour's alpha (1 = dry, 0 = standing water).
@@ -20,7 +21,7 @@ inline constexpr float kMapSoftSprite = 16.0f; ///< Round, soft edged (embers, a
 inline constexpr float kMapFlame = 32.0f;      ///< Animated flame, base at v = 1.
 inline constexpr float kMapMist = 64.0f;       ///< Drifting mist wisp; fades near the camera.
 inline constexpr float kMapSky = 128.0f;       ///< Unfogged cloud dome (draw it around the camera).
-inline constexpr float kMapInkFall = 256.0f;   ///< Falling ink and where it lands (uv in metres; see shadeInkFall).
+inline constexpr float kMapInkFall = 256.0f;   ///< Falling ink and where it lands (uv in metres; see inkFallBody).
 /// Rock plates over a molten core (Scoriath): lit like kMapSurface; the emissive map's red holds
 /// lava heat, and the vertex colour says plate edge (r), cloth / core (g) and crack wall (b).
 /// metallic = how hard it boils over, 0..1.
@@ -40,12 +41,13 @@ inline constexpr float kMapFireSheath = 16384.0f;
 /// 0..1 at the younger / older end, rim = (metres along the trail at the younger, older end, width there as a
 /// share of the quad's, the same at the older end). BlendMode::Alpha.
 inline constexpr float kMapFireTrail = 32768.0f;
-/// Black sludge: wet, heavy, reflecting what is around it. What `metallic` says is drawn:
-///   0  the mesh itself; baseColor (times the vertex colour) is the flesh in it, black where it is 0.
+/// Ink that is not lying still, and what the Imps bring up. What `metallic` says is drawn:
+///   0  the mesh itself; baseColor (times the vertex colour) is the flesh in it, none where it is 0. rim.x = how thin it is 0..1.
 ///   1  a rope of it in flight, ray marched inside a box turned to fly toward its +Z (BlendMode::Alpha).
 ///      rim = (length of its tail, seed, radius of its head, metres from the box's middle to the head).
 ///   2  a splat on a plane facing +Y (BlendMode::Alpha). rim = (seed, how far it has spread 0..1,
 ///      how far it has dried away 0..1, how far it has run down toward the plane's +Z 0..1).
+///   3  the film a splash throws up, y = 0..1 from its foot (BlendMode::Alpha). rim = (0, age 0..1, seed, 0).
 inline constexpr float kMapSludge = 65536.0f;
 /// Scoriath's barrier: a shell of molten glass on a unit ball whose origin was moved to the pole facing the eye
 /// (uv.x = 1) or the far one (-1). baseColor = (how far it has burnt up from the ground, burnt away, burst: 0..1

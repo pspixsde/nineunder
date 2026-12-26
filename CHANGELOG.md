@@ -26,6 +26,10 @@ more (0.21.0–0.24.0). Their entries group changes by theme. They have no separ
 
 ### Changed
 
+- **All ink is one liquid.** What is thrown up, runs down or ripples now looks like the pools and Inkin.
+  A shot into it throws up a thin torn film and fine spray, not a thick black crown, and the ripples only bend the reflection.
+- **The ink fall falls.** Glassy at its lip, it breaks into tongues that speed up on the way down, tears, and boils and mists at its foot.
+  A shot into it sinks as embers inside the sheet.
 - **The Brute drags his coffin back.** After the slam he keeps his grip and swings it round his right side along the ground, in a half circle, instead
   of hauling it up again.
 - The testing ground has a few props to break.

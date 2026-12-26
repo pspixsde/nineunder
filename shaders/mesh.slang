@@ -414,7 +414,7 @@ float3 shadeSurface(VsOut i, float3 albedo, float3 orm, float3 N, float3 Ng, boo
         albedo = lerp(albedo, albedo * float3(1.08, 1.0, 0.88), smoothstep(0.55, 0.85, vnoise(i.worldPos * 0.41 + 29.0)) * 0.6);
     }
 
-    // Damp soaks in (darker, glossier); where it stands, a film of dark water covers the hollows
+    // Damp soaks in (darker, glossier); where it stands, a film of ink covers the hollows
     // of the surface first (ao stands in for height).
     float wet = saturate(1.0 - i.color.a);
     float damp = smoothstep(0.05, 0.55, wet);
@@ -424,7 +424,7 @@ float3 shadeSurface(VsOut i, float3 albedo, float3 orm, float3 N, float3 Ng, boo
     roughness = lerp(roughness, roughness * 0.6, damp);
     if (pool > 0.0) {
         N = normalize(lerp(N, waterNormal(i.worldPos.xz * 1.7, uFrame.cameraPos.w * 0.6), pool));
-        albedo = lerp(albedo, albedo * 0.3, pool);
+        albedo = lerp(albedo, float3(0.006, 0.007, 0.009), pool); // ink: the ground does not show through it
         roughness = lerp(roughness, 0.05, pool);
         ao = lerp(ao, 1.0, pool);
     }
@@ -737,122 +737,184 @@ float2 flameShape(float2 uv, float seed, float t)
     return float2(cover, heat);
 }
 
-// ---- Falling ink (the exit of Arena I) -----------------------------------------------------------
+// ---- Ink -----------------------------------------------------------------------------------------
+// The only liquid there is. Pools, Inkin, the fall, whatever is thrown up out of them and what the Imps spit all go
+// through inkSurface(), so nothing can come out another colour. The rest only says how the liquid lies: InkBody.
 
-// 1 along the middle of a rope, falling off to both sides. `blur` is how far apart the shading samples
-// it (in noise cells): its top is rounded wider than that, or it breaks up into dots.
-float inkRope(float n, float blur)
-{
-    float d = n * 2.0 - 1.0;
-    return 1.0 - sqrt(d * d + 0.012 + blur * blur * 5.0);
-}
+struct InkBody {
+    float3 N;
+    float thin;  // 0 deep .. 1 a film in the air: the sky shows in it from every side, not only at a flat angle
+    float alpha;
+    float3 add;  // what glows or lies in it
+};
 
-// Thickness of the sheet, 0..1, `q` = (metres across, metres below the lip). The pattern is laid
-// out in the time the ink has been falling (`e`: the step it is sampled with), so folds stretch as they speed up, the way a heavy
-// liquid does: slower than water, never as slow as paste.
-float inkSheet(float2 q, float time, float e)
+// Near-black, and a mirror at a flat angle: what is seen of it is the mist over it, the low sun and fire.
+float3 inkSurface(VsOut i, float3 N, float thin)
 {
-    const float v0 = 1.5;
-    const float g = 2.4;
-    float fallen = max(q.y, 0.0);
-    float f = (sqrt(v0 * v0 + 2.0 * g * fallen) - v0) / g - time;
-    // Ropes wander sideways, run together and split.
-    float loose = smoothstep(0.0, 5.0, fallen);
-    float x = q.x + (vnoise(float3(q.x * 0.33, f * 1.1, 3.0)) - 0.5) * 2.0 * loose
-                  + (vnoise(float3(q.x * 1.2 + f * 0.4, f * 2.6, 9.0)) - 0.5) * 0.75 * (0.35 + 0.65 * loose);
-    float broad = vnoise(float3(x * 0.62 + 3.0, f * 0.9, 1.0));
-    float surge = vnoise(float3(q.x * 0.35 + 5.0, f * 3.1, 11.0)); // a thicker gulp, coming down as one
-    float rope = inkRope(vnoise(float3(x * 1.35, f * 1.5, 5.0)), e * 1.35);
-    float cord = inkRope(vnoise(float3(x * 3.7 + 40.0, f * 2.2, 15.0)), e * 3.7);
-    float bead = vnoise(float3(x * 2.6, f * 6.0, 7.0));   // ropes swell into drops on the way down
-    float run = vnoise(float3(x * 7.5, f * 4.5, 23.0));    // fine runnels over all of it
-    return broad * 0.33 + surge * 0.19 + rope * rope * (0.20 + 0.22 * bead) + cord * cord * (0.05 + 0.06 * bead) + run * 0.030;
-}
-
-// Swells running out over Inkin from where it lands; q = (metres across, metres out).
-float inkSwell(float2 q, float time)
-{
-    float wide = vnoise(float3(q.x * 0.33, q.y * 0.40 - time * 0.28, time * 0.10));
-    float ring = sin(q.y * 2.5 - time * 1.9 + wide * 7.0);
-    float cross_ = sin(q.x * 1.3 + q.y * 1.7 - time * 1.2 + wide * 9.0);
-    float boil = vnoise(float3(q.x * 1.1, q.y * 1.2 - time * 0.9, time * 0.7));
-    float near = exp(-max(q.y, 0.0) * 0.45);
-    return (ring * 0.10 + cross_ * 0.05) * (0.25 + near) + boil * 0.34 * near;
-}
-
-// Black, wet and heavy: nearly all of what is seen is the reflected sky and whatever burns nearby.
-float3 inkGloss(VsOut i, float3 N, float thin)
-{
+    const float3 kBody = float3(0.006, 0.007, 0.009);
+    const float3 kDepth = float3(0.0032, 0.0048, 0.0072); // the cold sheen that keeps it from reading as a hole
+    const float kSpecPower = 61.0;
+    const float kSpec = 0.226;
     float3 V = normalize(uFrame.cameraPos.xyz - i.worldPos);
-    float nv = saturate(dot(N, V));
-    float3 R = reflect(-V, N);
-    float3 env = skyColor(normalize(float3(R.x, abs(R.y) + 0.03, R.z)), 2) * lerp(0.22, 1.0, smoothstep(-0.55, 0.35, R.y));
-    float fresnel = 0.045 + 0.75 * pow(1.0 - nv, 4.0);
-    float3 sheen = lerp(float3(0.80, 0.68, 1.15), float3(0.85, 1.0, 1.0), nv); // the bruise-coloured film on it
-    float3 ink = float3(0.0030, 0.0026, 0.0045) + float3(0.010, 0.005, 0.017) * thin;
-    ink += env * sheen * fresnel;
-    float3 Lf = normalize(-uFrame.fillDir.xyz);
-    ink += uFrame.fillColor.rgb * sheen * (pow(saturate(dot(N, normalize(Lf + V))), 70.0) * 0.55);
+    float3 L = normalize(-uFrame.lightDir.xyz);
+    float wrap = uFrame.lightColor.w;
+    float ndotl = dot(N, L);
+    float shadow = shadowFactor(i.worldPos, N);
+    float spec = pow(max(dot(N, normalize(L + V)), 0.0), kSpecPower) * kSpec * step(0.0, ndotl);
+    float3 lit = uFrame.lightColor.rgb * (saturate((ndotl + wrap) / (1.0 + wrap)) * kBody + spec) * shadow;
+    lit += lerp(uFrame.ambientGround.rgb, uFrame.ambientColor.rgb, N.y * 0.5 + 0.5) * kBody + kDepth;
     uint2 mask = lightMask(i);
     for (uint word = 0; word < 2; ++word) {
         for (uint bits = mask[word]; bits != 0u; bits &= bits - 1u) {
             PointLight pl = uFrame.pointLights[word * 32u + firstbitlow(bits)];
             float3 toL = pl.posRadius.xyz - i.worldPos;
-            float d = length(toL);
-            float window = saturate(1.0 - pow(d / pl.posRadius.w, 4.0));
-            float3 H = normalize(toL / max(d, 1e-3) + V);
-            ink += pl.colorIntensity.rgb * (pl.colorIntensity.w * window * window / (d * d + 1.0) * pow(saturate(dot(N, H)), 48.0) * 1.4);
+            float d2 = dot(toL, toL);
+            float range = pl.posRadius.w;
+            if (d2 >= range * range) {
+                continue;
+            }
+            float d = sqrt(d2);
+            float3 Lp = toL / max(d, 1e-4);
+            float window = saturate(1.0 - pow(d / range, 4.0));
+            float nl = saturate((dot(N, Lp) + wrap) / (1.0 + wrap));
+            float sp = pow(max(dot(N, normalize(Lp + V)), 0.0), kSpecPower) * kSpec;
+            lit += pl.colorIntensity.rgb * (pl.colorIntensity.w * window * window / (d2 + 1.0)) * (nl * kBody + sp);
         }
     }
-    return ink;
+    // No environment map: it mirrors the mist (darker overhead, bright at the horizon) and the low sun as a glint.
+    // What looks down, as only drops and falling ink do, mirrors the dark ground.
+    float3 R = reflect(-V, N);
+    float3 sky = skyColor(normalize(float3(R.x, abs(R.y) + 0.01, R.z)), 3) * (1.15 * lerp(0.35, 1.0, smoothstep(-0.7, 0.0, R.y)));
+    if (thin > 0.0) { // a film, and ink with air in it, shows the sky on every side of it at once
+        float3 across = skyColor(normalize(float3(-R.x, abs(R.y) + 0.01, -R.z)), 3) * 1.15;
+        sky = lerp(sky, (sky + across) * 0.5, saturate(thin));
+    }
+    float glint = pow(saturate(dot(R, L)), 1200.0) * 0.9 * shadow;
+    float F = 0.02 + 0.98 * pow(1.0 - saturate(dot(N, V)), 5.0);
+    F = max(F, min(0.34 * thin, 0.75)); // more than 1: ink beaten up with air
+    return lerp(lit, sky, F) + uFrame.lightColor.rgb * glint;
+}
+
+// A shape standing in still ink takes the ripples round it where it lies flat, so its foot shows no edge.
+float3 inkRippled(float3 N, float2 at)
+{
+    float3 ripple = waterNormal(at, uFrame.cameraPos.w);
+    return normalize(N + float3(ripple.x, 0.0, ripple.z) * smoothstep(0.5, 1.0, N.y));
+}
+
+// ---- The ink fall (the exit of Arena I)
+
+// Seconds since the ink at `fallen` metres under the lip came over it. As kFallSpeed in ink_fx.cpp.
+float inkFallen(float fallen)
+{
+    const float v0 = 1.8;
+    const float g = 8.0;
+    return (sqrt(v0 * v0 + 2.0 * g * max(fallen, 0.0)) - v0) / g;
+}
+
+// Tongues of ink falling ahead of the rest: each has a blunt head and drags a tail out behind it. 0..1.
+// w: how far apart they come (m); rate: how many a second pass.
+float inkTongues(float x, float f, float w, float rate, float seed)
+{
+    float c = x / w + 0.35 * sin(x * 1.3 / w + seed);
+    float id = floor(c);
+    float column = hash31(float3(id, seed, 1.0));
+    float run = f * rate * (0.75 + 0.5 * column) + column * 37.0;
+    float s = frac(run); // 1 at the head, the lowest of it
+    float each = hash31(float3(id, floor(run), seed + 2.0));
+    float u = c - id - 0.5 + (each - 0.5) * 0.36;
+    float wide = 0.05 + 0.24 * s * (0.6 + 0.4 * each);
+    float across = saturate(1.0 - u * u / (wide * wide));
+    return across * across * s * smoothstep(1.0, 0.90, s) * smoothstep(0.10, 0.45, each);
+}
+
+// The falling sheet at q = (metres across, metres below the lip): x = its thickness 0..1, y = how much air it has taken in
+// 0..1. The pattern is laid out in the time the ink has been falling, so everything on it speeds up and is drawn out on
+// the way down. `far`: how much fine detail the distance leaves.
+float2 inkSheet(float2 q, float time, float far)
+{
+    float f = inkFallen(q.y) - time;
+    float down = saturate(q.y / 9.0);
+    float x = q.x + (vnoise(float3(q.x * 0.45, f * 1.3, 3.0)) - 0.5) * 0.9 * down
+                  + (vnoise(float3(q.x * 1.7, f * 2.6, 9.0)) - 0.5) * 0.30;
+    float surge = vnoise(float3(q.x * 0.40 + 5.0, f * 1.7, 11.0));     // it comes in gulps
+    float strand = vnoise(float3(x * 1.7, f * 1.9, 5.0));              // the ropes it falls apart into
+    float cord = vnoise(float3(x * 4.6 + 40.0, f * 4.2, 15.0));
+    float thread = lerp(vnoise(float3(x * 12.0, f * 7.0, 23.0)), 0.5, far); // fine runs over all of it
+    float hair = lerp(vnoise(float3(x * 29.0, f * 13.0, 31.0)), 0.5, saturate(far * 2.5));
+    float thick = surge * 0.24 + strand * 0.40 + cord * 0.22 + thread * 0.10 + hair * 0.04;
+    float veil = saturate((cord * 0.45 + thread * 0.40 + hair * 0.15 - 0.34) * 2.2);
+    return float2(thick, veil * saturate(surge * 0.9 + 0.35));
+}
+
+// Swells running out over Inkin from where it lands; q = (metres across, metres out).
+float inkSwell(float2 q, float time)
+{
+    float near = exp(-max(q.y, 0.0) * 0.42);
+    float wide = vnoise(float3(q.x * 0.5, q.y * 0.6 - time * 0.9, time * 0.2));
+    float ring = sin(q.y * 4.2 - time * 4.6 + wide * 6.0);
+    float cross_ = sin(q.x * 2.3 + q.y * 2.9 - time * 3.4 + wide * 8.0);
+    float boil = vnoise(float3(q.x * 2.4, q.y * 2.4 - time * 2.6, time * 1.9));
+    return (ring * 0.030 + cross_ * 0.020) * (0.15 + near) + boil * 0.17 * near * near;
 }
 
 // Vertex colour: r = solid (0 at the sides), g rises to 1 where it lands, b = which surface: the
 // front sheet (0), the whole one behind it (0.5), ink that has crept onto the causeway (1, lying flat).
-float4 shadeInkFall(VsOut i, float alpha)
+InkBody inkFallBody(VsOut i, float alpha)
 {
     float2 q = i.uv;
     float time = uFrame.cameraPos.w;
     float solid = i.color.r;
     float landing = i.color.g;
+    InkBody body;
+    body.add = 0.0;
     if (i.color.b > 0.75) {
         // Seeping back over the stones, toward whoever comes: veins that run together into a pool.
         float2 w = q + (float2(vnoise(float3(q * 0.9, 2.0)), vnoise(float3(q * 0.9, 8.0))) - 0.5) * 1.5;
         float vein = min(abs(vnoise(float3(w * 0.75, 21.0)) - 0.5), abs(vnoise(float3(w * 1.7, 33.0)) - 0.5) * 1.5);
         float breath = 0.05 * sin(time * 0.7 - q.y * 0.9 + vnoise(float3(q * 0.4, 1.0)) * 6.0);
         float width = 0.085 * landing * landing + 0.05 * landing + breath * landing * 0.35; // the stones stay in sight
-        float cover = smoothstep(width, width * 0.55, vein) * smoothstep(0.0, 0.10, landing) * solid;
         float edge = smoothstep(width * 0.3, width, vein); // it stands proud of the stone, rounded at the rim
-        float3 N = normalize(float3((vnoise(float3(q * 3.1, time * 0.12)) - 0.5) * 0.10, 1.0, (vnoise(float3(q * 3.1 + 9.0, time * 0.12)) - 0.5) * 0.10 + edge * 0.18));
-        return float4(inkGloss(i, N, edge), alpha * cover);
+        body.alpha = alpha * smoothstep(width, width * 0.55, vein) * smoothstep(0.0, 0.10, landing) * solid;
+        body.N = inkRippled(normalize(float3(0.0, 1.0, edge * 0.18)), i.worldPos.xz);
+        body.thin = 0.0;
+        return body;
     }
-    float e = clamp(length(uFrame.cameraPos.xyz - i.worldPos) * 0.0022, 0.02, 0.12);
-    if (i.normal.y > 0.7) {
+    float away = length(uFrame.cameraPos.xyz - i.worldPos);
+    if (i.color.b > 0.12 && i.color.b < 0.37) { // the churn it lands in
+        const float e = clamp(away * 0.0022, 0.02, 0.12);
         float h = inkSwell(q, time);
         float2 slope = float2(inkSwell(q + float2(e, 0.0), time) - h, inkSwell(q + float2(0.0, e), time) - h) / e;
-        float3 N = normalize(float3(-slope.x, 1.0, -slope.y));
-        float3 ink = inkGloss(i, N, landing * 0.6);
-        // Drawn-out films of scum turning on it, not froth.
-        float film = 1.0 - abs(fbm(float3(q.x * 0.55 + h * 1.6, q.y * 0.7 - time * 0.24, time * 0.05), 3) * 2.0 - 1.0);
-        ink += uFrame.fogColor.rgb * float3(0.16, 0.13, 0.20) * pow(film, 12.0) * landing;
-        return float4(ink, alpha * solid * smoothstep(0.0, 0.45, landing));
+        float strength = smoothstep(0.0, 0.35, landing) * solid; // it goes over into Inkin without a seam
+        body.N = inkRippled(normalize(float3(-slope.x * strength, 1.0, -slope.y * strength)), i.worldPos.xz);
+        // Beaten thin where it strikes, in patches that drift out and close.
+        float patch_ = vnoise(float3(q.x * 2.6 + h * 5.0, q.y * 1.9 - time * 1.9, time * 0.8)) * 0.45 +
+                       vnoise(float3(q.x * 7.5 + h * 9.0, q.y * 6.0 - time * 3.4, time * 1.7)) * 0.35 + vnoise(float3(q.x * 19.0, q.y * 15.0 - time * 7.0, time * 3.0)) * 0.20;
+        float struck = smoothstep(0.55, 1.0, landing); // boiling right under it
+        body.thin = smoothstep(0.62 - 0.40 * struck, 0.80 - 0.22 * struck, patch_ * (0.75 + 0.35 * landing)) * smoothstep(0.25, 0.85, landing) * (0.7 + 1.1 * struck);
+        body.alpha = alpha;
+        return body;
     }
-    bool behind = i.color.b > 0.25;
-    float h = inkSheet(q, time, e);
-    float hx = inkSheet(q + float2(e, 0.0), time, e);
-    float hy = inkSheet(q + float2(0.0, e), time, e);
-    // It thins as it falls and tears between the ropes; the sheet behind it stays whole.
-    float tear = lerp(-0.1, behind ? -0.1 : 0.39, smoothstep(0.8, 8.0, q.y)) + (1.0 - solid) * 0.55;
-    tear -= landing * 0.05;
-    float cover = smoothstep(tear, tear + 0.035, h);
-    float rim = 1.0 - smoothstep(tear, tear + 0.14, h); // surface tension rounds the torn edge
+    bool behind = i.color.b > 0.37;
+    float far = saturate((away - 9.0) / 34.0);
+    float ex = clamp(away * 0.0016, 0.012, 0.06);
+    float ey = ex * 5.0; // drawn out: it changes slowly on its way down
+    float2 sheet = inkSheet(q, time, far);
+    float2 slope = float2(inkSheet(q + float2(ex, 0.0), time, far).x - sheet.x, inkSheet(q + float2(0.0, ey), time, far).x - sheet.x) / float2(ex, ey);
+    float down = saturate(q.y / 9.0);
+    // Whole at the lip; on the way down it tears between the ropes and frays at the sides. The sheet behind stays whole.
+    float tear = (behind ? 0.02 : lerp(0.02, 0.36, smoothstep(0.05, 0.75, down))) + (1.0 - solid) * (0.45 + 0.35 * down);
+    float cover = smoothstep(tear, tear + lerp(0.035, 0.07, far), sheet.x);
+    float rim = 1.0 - smoothstep(tear, tear + 0.10, sheet.x); // surface tension rounds the torn edge
     float3 Ng = normalize(float3(i.normal.x, 0.0, max(abs(i.normal.z), 0.2)));
-    float depth = 1.15 + 0.9 * rim;
-    float3 N = normalize(Ng + float3(-(hx - h), (hy - h), 0.0) * (depth / e));
-    float3 ink = inkGloss(i, N, saturate(rim + 0.25));
-    ink *= behind ? 0.6 : 1.0;
-    cover *= smoothstep(1.0, 0.93, landing); // it runs into the churn instead of ending on a line
-    return float4(ink, alpha * cover);
+    body.N = normalize(Ng + float3(-slope.x * 0.34, slope.y * 0.30, 0.0) * lerp(1.0, 0.6, far));
+    // Glass at the lip; it takes in air as it breaks up, so the palest of it is low down and at the head of each tongue.
+    float f = inkFallen(q.y) - time;
+    float tongues = max(inkTongues(q.x, f, 0.95, 1.5, 3.0), max(0.85 * inkTongues(q.x, f, 0.42, 2.3, 11.0), 0.7 * inkTongues(q.x, f, 0.19, 3.4, 19.0) * (1.0 - far)));
+    float broken = smoothstep(0.04, 0.60, down);
+    body.thin = (0.10 + broken * (0.60 * sheet.y + 1.9 * tongues + 0.30 * rim) + 0.70 * smoothstep(0.50, 1.0, down)) * (behind ? 0.55 : 1.0);
+    body.alpha = alpha * cover * smoothstep(1.0, 0.90, landing + 0.10 * sheet.y); // it goes into the churn, not onto a line
+    return body;
 }
 
 // ---- Sludge (what the Imps bring up) -------------------------------------------------------------
@@ -903,13 +965,18 @@ float sludgeShot(float3 p, float3 shape, float t)
     return smoothMin(sludgeRope(p, shape, t), sludgeGut(p, shape), shape.z * 0.16);
 }
 
-// Black through and through; where it is thin, old blood shows.
-float3 sludgeLook(VsOut i, float3 N, float thin)
+// Ink, brought up out of an Imp: where it is thin, old blood shows.
+InkBody sludgeBody(float3 N, float thin, float alpha)
 {
-    return inkGloss(i, N, 0.0) + float3(0.030, 0.0035, 0.0025) * thin;
+    InkBody body;
+    body.N = N;
+    body.thin = 0.0;
+    body.alpha = alpha;
+    body.add = float3(0.030, 0.0035, 0.0025) * thin;
+    return body;
 }
 
-float4 shadeSludgeRope(VsOut i, float t)
+InkBody sludgeRopeBody(inout VsOut i, float t)
 {
     // Into the box's own frame, in metres. The model matrix is a turn times a scale per axis.
     float3 size = float3(length(gDraw.model._m00_m10_m20), length(gDraw.model._m01_m11_m21), length(gDraw.model._m02_m12_m22));
@@ -951,7 +1018,9 @@ float4 shadeSludgeRope(VsOut i, float t)
                 lerp(0.30, 1.0, smoothstep(0.30, 0.62, vnoise(p * 21.0 + shape.y))); // smeared with it
     float3 light = lerp(uFrame.ambientGround.rgb, uFrame.ambientColor.rgb, N.y * 0.5 + 0.5) +
                    uFrame.lightColor.rgb * saturate(dot(N, -uFrame.lightDir.xyz));
-    return float4(sludgeLook(i, N, thin) + gDraw.baseColor.rgb * light * raw, cover);
+    InkBody body = sludgeBody(N, thin, cover);
+    body.add += gDraw.baseColor.rgb * light * raw;
+    return body;
 }
 
 // Height of a splat at q (-1..1 across the plane); it is there where this is above 0.
@@ -977,7 +1046,7 @@ float sludgeSplat(float2 q, float seed, float spread, float run)
     return h + (vnoise(float3(q * 9.0, seed)) - 0.5) * 0.16;
 }
 
-float4 shadeSludgeSplat(VsOut i)
+InkBody sludgeSplatBody(VsOut i)
 {
     float2 q = i.restPos.xz * 2.0;
     float4 shape = gDraw.rim;
@@ -994,25 +1063,89 @@ float4 shadeSludgeSplat(VsOut i)
     float3 X = normalize(gDraw.model._m00_m10_m20);
     float3 Z = normalize(gDraw.model._m02_m12_m22);
     float3 N = normalize(normalize(i.normal) - (X * slope.x + Z * slope.y) * 0.17);
-    return float4(sludgeLook(i, N, 1.0 - smoothstep(0.0, 0.35, h)), cover * gDraw.baseColor.a);
+    return sludgeBody(N, 1.0 - smoothstep(0.0, 0.35, h), cover * gDraw.baseColor.a);
 }
 
-float4 shadeSludge(VsOut i, float3 body)
+// A sheet of ink thrown up round where something went in: gDraw.rim = (0, age 0..1, seed, 0), restPos.y = 0 at its foot .. 1.
+// It is a film, not a wall: ragged along its lip, and it breaks up into threads and then into nothing.
+InkBody inkFilmBody(VsOut i)
 {
-    float t = uFrame.cameraPos.w;
+    float age = gDraw.rim.y;
+    float seed = gDraw.rim.z;
+    float h = saturate(i.restPos.y);
+    float2 round_ = normalize(i.restPos.xz + 1e-5);
+    float lobe = vnoise(float3(round_ * 3.4, seed));
+    float finger = vnoise(float3(round_ * 9.0, seed + 7.0));
+    float lip = 0.34 + 0.42 * lobe + 0.42 * finger * finger - h;
+    float web = vnoise(float3(round_ * 6.5, h * 1.3 - age * 1.1 + seed)) * 0.62 + vnoise(float3(round_ * 17.0, h * 2.6 - age * 2.0 + seed)) * 0.38;
+    float torn = web - (0.02 + 0.72 * age * sqrt(age) + 0.30 * h * age);
+    float whole = min(lip * 1.6, torn);
+    float w = max(fwidth(whole), 0.012);
+    InkBody body;
+    body.alpha = smoothstep(0.0, w, whole) * smoothstep(1.0, 0.85, age);
+    if (body.alpha < 0.01) {
+        discard;
+    }
+    float3 V = normalize(uFrame.cameraPos.xyz - i.worldPos);
+    float3 N = normalize(i.normal);
+    float3 bump = float3(vnoise(i.restPos * 7.0 + seed), vnoise(i.restPos * 7.0 + 13.0), vnoise(i.restPos * 7.0 + 29.0)) - 0.5;
+    N = normalize(N + bump * 0.45);
+    body.N = dot(N, V) < 0.0 ? -N : N;
+    // It gathers into a bead along every edge: dark there, a film between.
+    body.thin = 0.75 * smoothstep(0.02, 0.16, whole) * smoothstep(0.0, 0.25, h);
+    body.add = 0.0;
+    return body;
+}
+
+// A ripple running out over still ink: nothing stands up, the mirror only bends. gDraw.rim = (0, slope of its steepest side, 0, 0),
+// restPos.xz = 1 at its crest. Where it is still, it is the ink under it to the last pixel.
+InkBody inkRippleBody(VsOut i)
+{
+    float d = length(i.restPos.xz);
+    float s = (d - 1.0) / 0.34;
+    float envelope = saturate(1.0 - s * s);
+    envelope *= envelope;
+    float2 slope = i.restPos.xz / max(d, 1e-4) * (gDraw.rim.y * envelope * sin(s * 7.2 + 0.5));
+    float3 still = waterNormal(i.worldPos.xz, uFrame.cameraPos.w);
+    InkBody body;
+    body.N = normalize(still + float3(slope.x, 0.0, slope.y));
+    body.thin = 0.0;
+    body.alpha = saturate(envelope * 3.0);
+    body.add = 0.0;
+    return body;
+}
+
+InkBody sludgeOrInkBody(inout VsOut i, float3 flesh)
+{
+    if (gDraw.metallic > 3.5) {
+        return inkRippleBody(i);
+    }
+    if (gDraw.metallic > 2.5) {
+        return inkFilmBody(i);
+    }
     if (gDraw.metallic > 1.5) {
-        return shadeSludgeSplat(i);
+        return sludgeSplatBody(i);
     }
     if (gDraw.metallic > 0.5) {
-        return shadeSludgeRope(i, t);
+        return sludgeRopeBody(i, uFrame.cameraPos.w);
     }
     float3 q = i.restPos * 5.0;
     float3 bump = float3(vnoise(q), vnoise(q + 13.0), vnoise(q + 29.0)) - 0.5;
-    float3 N = normalize(normalize(i.normal) + bump * (body.r > 0.0 ? 0.7 : 0.18)); // gut is rough, a drop is drawn smooth
-    float3 light = lerp(uFrame.ambientGround.rgb, uFrame.ambientColor.rgb, N.y * 0.5 + 0.5) +
-                   uFrame.lightColor.rgb * saturate(dot(N, -uFrame.lightDir.xyz)) * shadowFactor(i.worldPos, N);
-    float smear = smoothstep(0.35, 0.65, vnoise(i.restPos * 3.1 + 5.0)); // flesh, half covered in it
-    return float4(inkGloss(i, N, 0.0) + body * light * lerp(0.35, 1.0, smear), 1.0);
+    float3 N = normalize(i.normal);
+    // Gut is rough, a drop is drawn smooth, and what lies flat has the ripples of the ink it lies in.
+    N = flesh.r > 0.0 ? normalize(N + bump * 0.7) : inkRippled(normalize(N + bump * (0.18 * smoothstep(1.0, 0.8, N.y))), i.worldPos.xz);
+    InkBody body;
+    body.N = N;
+    body.thin = gDraw.rim.x;
+    body.alpha = 1.0;
+    body.add = 0.0;
+    if (flesh.r > 0.0) {
+        float3 light = lerp(uFrame.ambientGround.rgb, uFrame.ambientColor.rgb, N.y * 0.5 + 0.5) +
+                       uFrame.lightColor.rgb * saturate(dot(N, -uFrame.lightDir.xyz)) * shadowFactor(i.worldPos, N);
+        float smear = smoothstep(0.35, 0.65, vnoise(i.restPos * 3.1 + 5.0)); // flesh, half covered in it
+        body.add = flesh * light * lerp(0.35, 1.0, smear);
+    }
+    return body;
 }
 
 // One puff of burning gas: coverage and heat. Every puff curls on its own and scrolls upward through its
@@ -1416,18 +1549,19 @@ float4 shadePixel(VsOut i)
         float3 molten = shadeMolten(i, N, normalize(i.normal), orm);
         return float4(lerp(molten, mistColor(i.worldPos, fog), fog), 1.0);
     }
-    if ((mapFlags & 65536u) != 0u) {
-        float4 sludge = shadeSludge(i, albedo.rgb);
-        return float4(lerp(sludge.rgb, mistColor(i.worldPos, fog), fog * 0.6), sludge.a); // as the ink fall
-    }
-    if ((mapFlags & 256u) != 0u) {
-        float4 ink = shadeInkFall(i, albedo.a);
-        // The mist takes less of it than of anything else: it stays the darkest thing in sight.
-        return float4(lerp(ink.rgb, mistColor(i.worldPos, fog), fog * 0.6), ink.a);
-    }
-    bool water = (mapFlags & 4u) != 0u;
-    if (water) {
-        N = waterNormal(i.worldPos.xz, uFrame.cameraPos.w);
+    if ((mapFlags & (4u | 256u | 65536u)) != 0u) { // ink, however it lies
+        InkBody ink;
+        if ((mapFlags & 65536u) != 0u) {
+            ink = sludgeOrInkBody(i, albedo.rgb);
+        } else if ((mapFlags & 256u) != 0u) {
+            ink = inkFallBody(i, albedo.a);
+        } else {
+            ink.N = waterNormal(i.worldPos.xz, uFrame.cameraPos.w);
+            ink.thin = 0.0;
+            ink.alpha = albedo.a;
+            ink.add = emissive;
+        }
+        return float4(lerp(inkSurface(i, ink.N, ink.thin) + ink.add, mistColor(i.worldPos, fog), fog), ink.alpha);
     }
     float3 V = normalize(uFrame.cameraPos.xyz - i.worldPos);
     float specPower = lerp(8.0, 64.0, 1.0 - roughness);
@@ -1477,15 +1611,6 @@ float4 shadePixel(VsOut i)
 
     float3 lit = direct + ambient + points + rim;
     lit += emissive + uEmissive.Sample(i.uv).rgb * gDraw.emissiveMapScale;
-    if (water) {
-        // No environment map: reflect a mist gradient (darker overhead, fog-bright at the
-        // horizon) and the low sun as a glint. The ripples break both up so the surface reads.
-        float3 R = reflect(-V, N);
-        float3 sky = skyColor(normalize(float3(R.x, abs(R.y) + 0.01, R.z)), 3) * 1.15;
-        float glint = pow(saturate(dot(R, L)), 1200.0) * 0.9 * shadow; // the low sun through the mist
-        float F = 0.02 + 0.98 * pow(1.0 - saturate(dot(N, V)), 5.0);
-        lit = lerp(lit, sky, F) + uFrame.lightColor.rgb * glint;
-    }
     lit = lerp(lit, mistColor(i.worldPos, fog), fog);
     return float4(lit, albedo.a);
 }

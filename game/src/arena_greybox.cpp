@@ -255,7 +255,6 @@ ArenaGreybox buildArenaOneGreybox(nu::MeshFactory& meshes, nu::PhysicsWorld& phy
     // fills a sunken court.
     {
         MeshBuilder inkin;
-        const nu::Vec3 ink{0.006f, 0.007f, 0.009f};
         nu::Vec2 lo;
         nu::Vec2 hi;
         island.bounds(lo, hi);
@@ -279,14 +278,12 @@ ArenaGreybox buildArenaOneGreybox(nu::MeshFactory& meshes, nu::PhysicsWorld& phy
                     continue;
                 }
                 const float y = kInkWaterLevel;
-                inkin.quad({xs[i], y, zs[j + 1]}, {xs[i + 1], y, zs[j + 1]}, {xs[i + 1], y, zs[j]}, {xs[i], y, zs[j]}, ink);
+                inkin.quad({xs[i], y, zs[j + 1]}, {xs[i + 1], y, zs[j + 1]}, {xs[i + 1], y, zs[j]}, {xs[i], y, zs[j]}, nu::Vec3{1.0f});
             }
         }
         nu::DrawItem d;
         d.mesh = pool.add(meshes, inkin);
-        d.material.baseColor = {1.0f, 1.0f, 1.0f, 1.0f};
-        d.material.roughness = 0.05f;
-        d.material.metallic = 0.6f;
+        d.material.baseColor = nu::Vec4{1.0f};
         d.material.mapFlags = nu::kMapWater;
         d.castShadow = false;
         arena.land.push_back(d);
@@ -320,13 +317,13 @@ ArenaGreybox buildArenaOneGreybox(nu::MeshFactory& meshes, nu::PhysicsWorld& phy
             nu::DrawItem d;
             d.mesh = pool.add(meshes, *mesh);
             d.transform = glm::translate(nu::Mat4{1.0f}, at - nu::Vec3{0.0f, 0.0f, back});
-            d.material.baseColor = {1.0f, 1.0f, 1.0f, 0.97f};
+            d.material.baseColor = nu::Vec4{1.0f};
             d.material.mapFlags = nu::kMapInkFall;
             d.blend = nu::BlendMode::Alpha;
             d.castShadow = false;
             arena.beyond.push_back(d);
         }
-        arena.beyondLights.push_back({at + nu::Vec3{0.0f, 2.2f, 2.6f}, 11.0f, {0.50f, 0.60f, 0.78f}, 3.0f}); // what the spray catches
+        arena.beyondLights.push_back({at + nu::Vec3{0.0f, 3.0f, 5.0f}, 14.0f, {0.54f, 0.60f, 0.68f}, 3.0f}); // what the spray catches
     }
 
     scaleArena(arena, kArenaScaleV2);

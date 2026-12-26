@@ -1176,7 +1176,7 @@ void buildInkChurn(MeshBuilder& out) {
                 const float d = -kBack + (kReach + kBack) * static_cast<float>(jj[k]) / kOut;
                 out.verts[base + k].uv = nu::Vec2{out.verts[base + k].position.x, d} * out.unit;
                 out.verts[base + k].normal = {0.0f, 1.0f, 0.0f};
-                out.verts[base + k].color = {smooth(0.0f, 0.12f, std::min(u, 1.0f - u)), 1.0f - smooth(0.0f, kReach, std::max(0.0f, d)), 0.0f, 1.0f};
+                out.verts[base + k].color = {smooth(0.0f, 0.12f, std::min(u, 1.0f - u)), 1.0f - smooth(0.0f, kReach, std::max(0.0f, d)), 0.25f, 1.0f};
             }
         }
     }

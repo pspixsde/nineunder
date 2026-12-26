@@ -40,11 +40,17 @@ inline constexpr float kSceneSkipDelay = 0.6f; ///< Seconds before a key skips: 
 inline constexpr float kSceneFade = 0.3f;      ///< To black, before a cut.
 
 // ---- The drawbridge ------------------------------------------------------------------------------
-inline constexpr float kBridgeLength = 6.6f;
-inline constexpr float kBridgeLetsGo = 1.2f;
-inline constexpr float kBridgeLandsAt = 3.3f;
-/// How far down it is at `t`: 0 upright .. 1 across, with the bounce.
+// With both chains cut only the pawls of the drums still hold the leaf. They slip a notch, strain, and shear.
+inline constexpr float kBridgeLength = 8.8f;
+inline constexpr float kBridgeSlips = 1.2f;
+inline constexpr float kBridgeLetsGo = 2.3f;
+inline constexpr float kBridgeLandsAt = 5.13f; ///< As long as it falls (bridgeDown).
+inline constexpr float kBridgeCut = 3.5f;      ///< From the drum to the far bank: it comes down toward us.
+inline constexpr float kBridgeUpright = 1.52f; ///< Radians from lying to standing: it leans on its chains a little.
+/// How far down it is at `t`: 0 upright .. 1 across, with the bounces.
 [[nodiscard]] float bridgeDown(float t);
+/// Whether the drums turn at `t` (bridge_chain.hpp).
+[[nodiscard]] bool bridgeDrumsRun(float t);
 /// `hinge`: the foot of the bridge; `across`: the way it falls (unit length).
 [[nodiscard]] CutsceneFrame bridgeSceneFrame(float t, const nu::Vec3& hinge, const nu::Vec3& across);
 

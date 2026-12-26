@@ -2,6 +2,7 @@
 add_library(NineUnderLogic STATIC
     src/body_contact.cpp
     src/breakables.cpp
+    src/bridge_chain.cpp
     src/camera_feel.cpp
     src/cloth_sim.cpp
     src/cutscene.cpp

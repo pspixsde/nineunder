@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <vector>
 
 namespace nine {
 namespace {
@@ -36,10 +37,55 @@ ShotPose mixPose(const ShotPose& a, const ShotPose& b, float t) {
     return out;
 }
 
+namespace {
+
+constexpr float kNotch = 0.036f;    ///< How far the leaf drops when the pawls slip, and where they catch it.
+constexpr float kSlipSeconds = 0.26f;
+constexpr float kFallStep = 1.0f / 240.0f;
+
+/// The leaf from the moment it is let go: a plank tipping over on its hinge, slowly, then all at once, and two dull bounces.
+[[nodiscard]] const std::vector<float>& leafFall() {
+    static const std::vector<float> fall = [] {
+        constexpr float kFlat = 1.5707963f;
+        constexpr float kPull = 1.3f; // 3 g / 2 length, a little more
+        const float upright = kFlat - kBridgeUpright;
+        float angle = upright + kBridgeUpright * kNotch; // off the vertical
+        float speed = 0.03f;
+        std::vector<float> down;
+        for (int k = 0; k < static_cast<int>((kBridgeLength - kBridgeLetsGo) / kFallStep) + 2; ++k) {
+            down.push_back((angle - upright) / kBridgeUpright);
+            speed += kPull * std::sin(angle) * kFallStep;
+            angle += speed * kFallStep;
+            if (angle >= kFlat) {
+                angle = kFlat;
+                speed = speed > 0.08f ? -0.17f * speed : 0.0f;
+            }
+        }
+        return down;
+    }();
+    return fall;
+}
+
+} // namespace
+
 float bridgeDown(float t) {
-    const float u = std::clamp((t - kBridgeLetsGo) / (kBridgeLandsAt - kBridgeLetsGo), 0.0f, 1.0f);
-    const float after = std::clamp((t - kBridgeLandsAt) / 0.45f, 0.0f, 1.0f);
-    return u * u * (0.35f + 0.65f * u * u) - 0.022f * std::sin(after * 3.14159265f); // it tips slowly, then drops
+    if (t <= kBridgeSlips) {
+        return 0.0f;
+    }
+    if (t < kBridgeLetsGo) { // it drops a notch, is caught, and shivers there
+        const float u = std::min(1.0f, (t - kBridgeSlips) / kSlipSeconds);
+        const float held = std::max(0.0f, t - kBridgeSlips - kSlipSeconds);
+        const float till = std::clamp((kBridgeLetsGo - t) / 0.2f, 0.0f, 1.0f);
+        return kNotch * u * u - (held > 0.0f ? 0.0016f * std::exp(-4.0f * held) * std::abs(std::sin(held * 31.0f)) * till : 0.0f);
+    }
+    const std::vector<float>& fall = leafFall();
+    const float at = std::min((t - kBridgeLetsGo) / kFallStep, static_cast<float>(fall.size() - 1) - 1.0e-3f);
+    const size_t i = static_cast<size_t>(at);
+    return glm::mix(fall[i], fall[i + 1], at - static_cast<float>(i));
+}
+
+bool bridgeDrumsRun(float t) {
+    return (t > kBridgeSlips && t < kBridgeSlips + kSlipSeconds) || (t > kBridgeLetsGo && t < kBridgeLandsAt + 0.10f);
 }
 
 CutsceneFrame bridgeSceneFrame(float t, const nu::Vec3& hinge, const nu::Vec3& across) {
@@ -49,12 +95,18 @@ CutsceneFrame bridgeSceneFrame(float t, const nu::Vec3& hinge, const nu::Vec3& a
     f.black = std::max(blackAround(kSceneFade, t), ramp(kBridgeLength - kSceneFade, kBridgeLength, t));
     const nu::Vec3 up{0.0f, 1.0f, 0.0f};
     const nu::Vec3 side = glm::cross(across, up);
-    const float in = std::clamp(t / kBridgeLength, 0.0f, 1.0f); // from between the braziers, up at it, then over it
-    const float down = ramp(kBridgeLetsGo + 0.5f, kBridgeLandsAt + 0.3f, t);
-    const nu::Vec3 eye = hinge - across * (15.5f - 2.5f * in) - side * 2.6f + up * (1.5f + 0.9f * down);
-    f.pose = lookFrom(eye, hinge + glm::mix(up * 8.2f, across * 12.0f + up * 1.6f, down), glm::mix(62.0f, 50.0f, down));
-    f.title = std::min(ramp(kBridgeLandsAt + 0.25f, kBridgeLandsAt + 1.0f, t), 1.0f);
-    f.titleY = 0.70f;
+    if (t < kBridgeCut) { // from the court, up at one of the drums: the pawl slips, holds, shears, and the chain runs
+        const float in = ramp(kSceneFade, kBridgeCut + 0.6f, t);
+        const nu::Vec3 eye = hinge - across * (12.5f - 1.2f * in) - side * (0.2f + 0.6f * in) + up * (6.4f + 0.5f * in);
+        f.pose = lookFrom(eye, hinge + side * 4.6f + up * 11.6f, 46.0f);
+    } else { // from the far bank, low: it comes down toward us
+        const float down = ramp(kBridgeCut + 0.2f, kBridgeLandsAt + 0.1f, t);
+        const float after = ramp(kBridgeLandsAt, kBridgeLength, t);
+        const nu::Vec3 eye = hinge + across * (24.2f + 1.0f * after) + side * (3.0f - 0.8f * after) + up * (1.5f + 0.5f * after);
+        f.pose = lookFrom(eye, hinge + glm::mix(up * 9.6f, across * 6.0f + up * 3.6f, down), glm::mix(60.0f, 54.0f, down));
+    }
+    f.title = std::min(ramp(kBridgeLandsAt + 0.9f, kBridgeLandsAt + 1.6f, t), 1.0f);
+    f.titleY = 0.76f;
     return f;
 }
 

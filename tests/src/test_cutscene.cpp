@@ -26,6 +26,29 @@ TEST_CASE("gate scene: his own view, the gate, and black at the end") {
     CHECK(mid.pose.yaw == doctest::Approx(-90.0f).epsilon(0.2));
 }
 
+TEST_CASE("bridge scene: it slips a notch, is held, then falls, lands on time and lies still") {
+    float before = 0.0f;
+    float fastest = 0.0f;
+    for (float t = 0.0f; t < kBridgeLandsAt - 0.02f; t += 1.0f / 60.0f) {
+        const float down = bridgeDown(t);
+        CHECK(down >= before - 0.002f);
+        CHECK(down < 1.0f);
+        fastest = std::max(fastest, down - before);
+        before = down;
+    }
+    CHECK(fastest < 0.022f); // no jump anywhere
+    CHECK(bridgeDown(kBridgeSlips) == doctest::Approx(0.0f));
+    CHECK(bridgeDown(kBridgeLetsGo - 0.1f) == doctest::Approx(bridgeDown(kBridgeLetsGo - 0.4f)).epsilon(0.03));
+    CHECK(bridgeDown(kBridgeLandsAt) > 0.985f);
+    CHECK(bridgeDown(kBridgeLandsAt + 0.2f) < 0.999f); // it bounces
+    CHECK(bridgeDown(kBridgeLength) == doctest::Approx(1.0f));
+    const nu::Vec3 hinge{0.0f, 4.0f, 0.0f};
+    const nu::Vec3 across{0.0f, 0.0f, -1.0f};
+    CHECK(bridgeSceneFrame(kSceneFade, hinge, across).black == doctest::Approx(1.0f));
+    CHECK(bridgeSceneFrame(kBridgeLength, hinge, across).black == doctest::Approx(1.0f));
+    CHECK(bridgeSceneFrame(kBridgeCut + 0.1f, hinge, across).pose.eye.z < -20.0f); // the far bank
+}
+
 TEST_CASE("vale scene: the vale only ever goes, and is gone before he gets his view back") {
     float before = 1.0f;
     float walked = 0.0f;

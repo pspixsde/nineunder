@@ -69,6 +69,101 @@ def board(sx, sy, sz, seed, warp=.012):
     return loft(rows)
 
 
+def timber(rows):
+    """loft(), with texture coordinates whose fibres run along it: (mesh, uv in metres per triangle corner)."""
+    rows = np.asarray(rows, float)
+    m, n = rows.shape[:2]
+    v, f = loft(rows)
+    along = np.concatenate(([0], np.cumsum(np.linalg.norm(np.diff(rows.mean(1), axis=0), axis=1))))
+    ring_ = np.concatenate((rows, rows[:, :1]), 1)
+    around = np.concatenate((np.zeros((m, 1)), np.cumsum(np.linalg.norm(np.diff(ring_, axis=1), axis=2), 1)), 1)
+    c = f.reshape(-1)
+    row, col = np.minimum(c // n, m - 1), c % n
+    first = np.repeat(((col.reshape(-1, 3) == 0) & (col.reshape(-1, 3).max(1) == n - 1)[:, None] & (n > 2)).reshape(-1), 1)
+    uv = np.stack((around[row, np.where(first, n, col)], along[row]), 1)
+    end = np.repeat((f >= m * n).any(1), 3)                       # sawn or broken across: the fibres' ends
+    uv[end] = v[c[end]][:, [0, 1]] + v[c[end]][:, [2, 2]] * .5
+    return (v, f), uv
+
+
+def beam(path, w, h, up=(0, 1, 0), bevel=.16, ragged=(0, 0), seed=0):
+    """A squared timber along `path`: `w` across, `h` along `up` (both may change on the way). `ragged`: metres its first and last
+    end are splintered."""
+    path = np.asarray(path, float)
+    n = len(path)
+    w, h = np.broadcast_to(w, n), np.broadcast_to(h, n)
+    up = np.broadcast_to(np.asarray(up, float), (n, 3))
+    d = np.gradient(path, axis=0)
+    d /= np.linalg.norm(d, axis=1)[:, None]
+    side = np.cross(up, d)
+    side /= np.linalg.norm(side, axis=1)[:, None]
+    top = np.cross(d, side)
+    b = bevel
+    loop = [(-1 + b, -1), (-.3, -1), (.3, -1), (1 - b, -1), (1, -1 + b), (1, 1 - b), (1 - b, 1), (.3, 1), (-.3, 1), (-1 + b, 1), (-1, 1 - b), (-1, -1 + b)]
+    r = rnd(seed)
+    rows = []
+    for i in range(n):
+        s = min(w[i], h[i]) / np.array([w[i], h[i]])                # the bevel is as wide on both sides
+        q = np.array([(math.copysign(1 - (1 - abs(x)) * (s[0] if abs(x) > .5 else 1), x), math.copysign(1 - (1 - abs(y)) * s[1], y)) for x, y in loop])
+        push = np.zeros(len(loop))
+        for e, k in ((0, 0), (1, n - 1)):
+            if i == k and ragged[e]:
+                t = r.uniform(-1, 0, 6)                            # top and bottom splinter alike
+                push = np.array([t[0], t[1], t[2], t[3], t[4], t[4], t[3], t[2], t[1], t[0], t[5], t[5]]) * ragged[e] * (1 if e else -1)
+        rows.append(path[i] + side[i] * (q[:, :1] * w[i] / 2) + top[i] * (q[:, 1:] * h[i] / 2) + d[i] * push[:, None])
+    return timber(rows)
+
+
+def plank(w, h, length, seed, broken=(0, 0), warp=.010):
+    """A sawn board along Z, `h` thick: a little bowed, its edges worn hollow here and there, its ends chewed or broken off."""
+    r = rnd(seed)
+    n = max(4, int(length / .16) + 1)
+    z = np.linspace(-length / 2, length / 2, n)
+    u = z / length * 2
+    bow = r.normal(0, warp, 2)
+    path = np.stack((bow[0] * (1 - u * u), bow[1] * (1 - u * u) + .3 * warp * np.sin(z * 2.3 + r.uniform(0, 6)), z), 1)
+    wide = w * (1 - .16 * smooth(.62, .85, fbm(np.stack((z, 0 * z, 0 * z + seed), 1), 2.7, seed)))
+    return beam(path, wide, h, ragged=tuple(max(b, .015) for b in broken), seed=seed)
+
+
+class Placed:
+    """Adds parts to a piece in a frame of their own: `q` in it stands at `turn @ q + loc`."""
+
+    def __init__(self, piece, turn, loc):
+        self.piece, self.turn, self.loc, self.solids = piece, np.asarray(turn, float), np.asarray(loc, float), []
+
+    def at(self, q):
+        return self.turn @ np.asarray(q, float) + self.loc
+
+    def add(self, m, mat, tint, loc=(0, 0, 0), rot=(0, 0, 0), uv='box', sharp=34, seed=0):
+        if isinstance(m[1], np.ndarray) and isinstance(m[0], tuple):   # from timber()
+            m, uv = m
+        turn = self.turn @ (rot if isinstance(rot, np.ndarray) else euler(rot))
+        at = self.at(loc)
+        shift = tuple(rnd(seed).uniform(0, 1, 2)) if seed else None
+        self.piece.add(m, mat, tint, loc=at, rot=turn, uv=uv, sharp=sharp, shift=shift, paint=lambda p, n: weathered(p @ turn.T + at, n @ turn.T))
+        self.solids.append((m[0] @ turn.T + at, m[1]))
+
+    def nail(self, at, n, r=.014):
+        a, n = np.asarray(at, float), np.asarray(n, float)
+        self.add(rod(a - n * .008, a + n * .007, r, 6, r * .55), 'iron', RUST, sharp=20)
+
+
+def stand(points, low):
+    """How a stiff thing comes to rest on three feet: roll, pitch and height that bring the lowest of each set of `points` to `low`."""
+    x = np.array([0., 0., 0.])
+
+    def miss(x):
+        turn = euler((x[1], 0, x[0]))
+        return np.array([(np.asarray(q, float) @ turn.T)[:, 1].min() + x[2] - y for q, y in zip(points, low)])
+    for _ in range(40):
+        e = miss(x)
+        slope = np.stack([(miss(x + d) - e) / 1e-4 for d in np.eye(3) * 1e-4], 1)
+        x = x - np.linalg.solve(slope, e)
+    assert abs(miss(x)).max() < 1e-4
+    return euler((x[1], 0, x[0])), np.array([0, x[2], 0])
+
+
 def weathered(p, n):
     """Ink soaks up into what stands in it, and runs down what it was spilt over."""
     run = smooth(.60, .74, fbm(p * [1, .13, 1], 2.6, 911)) * smooth(.85, .3, abs(n[:, 1]))
@@ -435,42 +530,162 @@ def coffins():
     return out
 
 
-def wheel(rad=.78):
-    """Spoked, axle along X."""
-    a = np.linspace(0, 2 * PI, 33)
-    parts = [tube(np.stack((0 * a, np.cos(a) * rad, np.sin(a) * rad), 1), .062, 7), rod((-.17, 0, 0), (.17, 0, 0), .13, 12)]
-    parts += [rod((0, 0, 0), (0, math.cos(q) * rad, math.sin(q) * rad), .035, 6) for q in np.arange(8) * PI / 4]
-    return parts
+RIM, NAVE = .80, .19       # of a cart wheel: outer radius with its tyre, half the length of its hub
+
+
+def wheel(put, seed, broken=()):
+    """A wheelwright's wheel, its axle along X: turned hub in iron bands, tapered spokes, a felloe to every two of them, an iron tyre.
+    `broken`: spokes snapped off half way."""
+    r = rnd(seed)
+    shade = lambda lo=.62, hi=.82: tuple(np.array(WOOD) * r.uniform(lo, hi))
+    lay = euler((0, 0, -PI / 2))                                # from standing along Y to lying along X
+    hub = lathe([(.055, -NAVE), (.088, -NAVE + .005), (.092, -.12), (.118, -.06), (.124, 0), (.118, .06), (.092, .12), (.088, NAVE - .005), (.055, NAVE)], 20)
+    put(hub, 'wood', shade(.55, .65), rot=lay, uv=('cyl', .11), seed=seed + 1)
+    for y in (-.145, -.075, .075, .145):
+        rr = .096 if abs(y) > .1 else .119
+        put(lathe([(rr - .02, y - .014), (rr + .006, y - .014), (rr + .006, y + .014), (rr - .02, y + .014)], 20), 'iron', RUST, rot=lay)
+    spokes, felloes = 10, 5
+    for k in range(spokes):
+        a = k * 2 * PI / spokes
+        out = np.array([0, math.cos(a), math.sin(a)])
+        far = .40 + .1 * r.uniform() if k in broken else RIM - .09
+        t = np.linspace(.10, far, 5)
+        put(beam(out * t[:, None], np.interp(t, [.1, .3, .71], [.050, .042, .034]), np.interp(t, [.1, .3, .71], [.062, .050, .040]), (1, 0, 0),
+                 ragged=(0, .09 if k in broken else 0), seed=seed + k), 'wood', shade(), seed=seed + 20 + k)
+    for k in range(felloes):
+        gap = .006
+        a = np.linspace((k + .25) * 2 * PI / felloes + gap, (k + 1.25) * 2 * PI / felloes - gap, 9)
+        out = np.stack((0 * a, np.cos(a), np.sin(a)), 1)
+        put(beam(out * (RIM - .062), .070, .092, out, .10), 'wood', shade(), seed=seed + 40 + k)
+    a = np.linspace(0, 2 * PI, 41)[:-1]
+    out = np.stack((0 * a, np.cos(a), np.sin(a)), 1)
+    v = np.concatenate([out * q + [x, 0, 0] for q, x in ((RIM - .017, -.032), (RIM, -.032), (RIM, .032), (RIM - .017, .032))])
+    n, k = 40, np.arange(40)
+    f = np.concatenate([np.concatenate((np.stack((e * n + k, g * n + k, g * n + (k + 1) % n), 1), np.stack((e * n + k, g * n + (k + 1) % n, e * n + (k + 1) % n), 1)))
+                        for e, g in ((0, 1), (1, 2), (2, 3), (3, 0))])
+    if np.einsum('ij,ij->i', v[f[:, 0]], np.cross(v[f[:, 1]], v[f[:, 2]])).sum() < 0:
+        f = f[:, ::-1]
+    put((v, f), 'iron', RUST, sharp=40)
 
 
 def cart():
-    """A collector's hand cart, given up with everything on it: one wheel has come off."""
-    p = Piece('cart', reach=.9)
+    """A Collector's hand cart, given up with everything on it. Its right wheel came off: it fell on that end of the axle and on its
+    shafts, and the coffin slid against the low side. In the cart's own frame the axle's middle is the origin."""
+    p = Piece('cart', reach=.8)
     r = rnd(2000)
-    tilt = euler((.03, 0, .17))
-    lift = np.array([0, .80, 0])
-    at = lambda q: tilt @ np.array(q, float) + lift
-    put = lambda m, mat, tint, loc=(0, 0, 0), rot=(0, 0, 0): p.add(move(m, loc, rot), mat, tint, loc=lift, rot=tilt, sharp=32)
-    for k in range(6):
-        put(board(.27, .055, 3.0, 2010 + k, .01), 'wood', tuple(np.array(WOOD) * r.uniform(.65, 1.0)), (-.70 + k * .28, .05, 0))
+    SILL, BED, BACK, FRONT = .165, .335, -1.25, 1.75            # heights over the axle; the bed's ends
+    circle = np.linspace(0, 2 * PI, 120)
+    tyre = np.stack((np.full(120, -1.0), np.cos(circle) * RIM, np.sin(circle) * RIM), 1)
+    stub = [(1.13, math.cos(a) * .042, math.sin(a) * .042) for a in circle]
+    tips = [(s * .42, SILL - .035, 3.42) for s in (-1, 1)]
+    turn, lift = stand([tyre, stub, tips], [-.015, -.035, -.01])
+    c = Placed(p, turn, lift)
+    put = c.add
+    grey = np.array([.68, .67, .66])                              # driftwood where the weather got at it
+
+    def shade(lo=.62, hi=1.0):
+        k = r.uniform(0, .75)
+        return tuple((np.array(WOOD) * (1 - k) + grey * k) * r.uniform(lo * 1.15, hi * 1.35))
+    lie = euler((0, PI / 2, 0))                                  # a board along Z turned along X
+
+    # ---- What carries it: axle, sills that run on as shafts, cross-pieces
+    put(beam([(-.80, 0, 0), (0, .004, 0), (.80, 0, 0)], .13, .17), 'wood', shade(.55, .7), seed=1)
+    for s, end in ((-1, 1.13), (1, 1.13)):
+        put(rod((s * .74, 0, 0), (s * end, 0, 0), .042, 10), 'iron', IRON)
+        put(move(box(.05, .19, .15, .006), (s * .77, 0, 0)), 'iron', RUST)
+    put(rod((-1.20, 0, 0), (-1.16, 0, 0), .06, 8), 'iron', RUST)       # the pin that still holds the left wheel
+    z = np.concatenate((np.linspace(BACK - .06, FRONT, 9), np.linspace(FRONT + .22, 3.45, 9)))
     for s in (-1, 1):
-        put(board(.12, .16, 4.7, 2020 + s, .015), 'wood', tuple(np.array(WOOD) * .8), (s * .66, -.06, .75))        # shafts
-        for y in (.24, .47):
-            if not (s > 0 and y > .4):
-                put(board(.045, .17, 2.8, 2030 + s + int(y * 10), .012), 'wood', tuple(np.array(WOOD) * r.uniform(.6, .95)), (s * .84, y, 0))
-        for z in (-1.3, 0, 1.3):
-            put(box(.07, .62, .07, .008), 'wood', tuple(np.array(WOOD) * .7), (s * .80, .28, z))
-    put(rod((-1.12, -.14, -.15), (1.05, -.14, -.15), .06, 8), 'iron', IRON)
-    for m in wheel():
-        put(m, 'wood', tuple(np.array(WOOD) * .78), (-1.02, -.14, -.15))
-    for m in wheel():                                       # the other one lies beside it
-        p.add(m, 'wood', tuple(np.array(WOOD) * .82), loc=(1.75, .10, .55), rot=(0, .4, PI / 2 - .10), sharp=32)
-    coffin_box(lambda g, m, mat, tint: put(m, mat, tint, (.05, .10, -.25), (0, .10, 0)), 2050)
+        t = smooth(FRONT - .3, 3.1, z)
+        path = np.stack((s * (.62 - .20 * t), np.full(len(z), SILL) - .02 * np.sin(np.clip((z - FRONT) / 1.7, 0, 1) * PI), z), 1)
+        put(beam(path, .095 - .035 * t, .14 - .07 * t, bevel=.22), 'wood', shade(.62, .74), seed=3 + s)
+        put(move(box(.13, .05, .17, .006), (s * .62, SILL - .075, 0)), 'iron', RUST)        # what clamps the sill to the axle
+        for dz in (-.075, .075):
+            c.nail((s * .62, SILL + .072, dz), (0, 1, 0), .018)
+    put(beam([(-.54, SILL + .02, 3.20), (0, SILL + .024, 3.21), (.54, SILL + .02, 3.20)], .052, .052, bevel=.3), 'wood', shade(.8, .9), seed=6)   # the handle
+    for q in (BACK + .06, -.42, .62, FRONT - .08):
+        put(beam([(-.88, SILL + .10, q), (0, SILL + .102, q), (.88, SILL + .10, q)], .085, .07), 'wood', shade(.55, .75), seed=int(20 + q * 7))
+
+    # ---- The bed: seven boards, one gone, one broken through
+    for k in range(7):
+        x = -.72 + k * .24
+        if k == 1:
+            continue
+        length = FRONT - BACK
+        if k == 3:                                               # its front half fell out
+            put(plank(.225, .04, 1.45, 2010 + k, (0, .20)), 'wood', shade(), (x, BED - .02, BACK + .725), seed=30 + k)
+        else:
+            put(plank(.225, .04, length + r.uniform(-.05, .05), 2010 + k), 'wood', shade(), (x, BED - .02, (BACK + FRONT) / 2), seed=30 + k)
+        for q in (BACK + .06, -.42) + (() if k == 3 else (.62, FRONT - .08)):
+            for dx in (-.06, .06):
+                c.nail((x + dx, BED + .002, q), (0, 1, 0), .011)
+
+    # ---- Sides: stakes through the cross-pieces, boards inside them
+    lean = .07
+    posts = (BACK + .06, -.42, .62, FRONT - .08)
+    for s in (-1, 1):
+        for i, q in enumerate(posts):
+            tall = .66 if not (s > 0 and i == 3) else .34          # one has snapped
+            up = np.array([s * math.sin(lean), math.cos(lean), 0])
+            foot = np.array([s * .855, SILL + .02, q])
+            put(beam([foot, foot + up * tall * .5, foot + up * tall], .055, .062, (0, 0, 1), ragged=(0, .10 if tall < .5 else .01), seed=50 + i), 'wood', shade(.55, .72), seed=50 + i + s)
+        for row, y in enumerate((.105, .285)):
+            size, mid, broken = 3.06, (BACK + FRONT) / 2, (0, 0)
+            if s > 0 and row == 1:                                 # broken off behind the snapped stake
+                size, mid, broken = 2.05, BACK + .98, (0, .24)
+            x = s * (.855 - .045 + math.sin(lean) * (y + .15))
+            put(plank(.155, .032, size, 2030 + row * 2 + s, broken), 'wood', shade(.6, .95), (x, BED + y, mid), euler((0, 0, PI / 2 - s * lean)), seed=60 + row + 3 * s)
+            for q in posts[:4 if size > 3 else 3]:
+                for dy in (-.04, .04):
+                    c.nail((x - s * .018, BED + y + dy, q), (-s, 0, 0), .010)
+    for row, y in enumerate((.105, .285)):                         # tailboard; the front one is only a low rail
+        put(plank(.155, .034, 1.60, 2040 + row), 'wood', shade(.6, .9), (0, BED + y, BACK - .005), lie @ euler((0, 0, PI / 2)), seed=70 + row)
+    put(plank(.13, .034, 1.58, 2043), 'wood', shade(.6, .9), (0, BED + .09, FRONT + .01), lie @ euler((0, 0, PI / 2)), seed=73)
+    for s in (-1, 1):                                              # iron corners
+        put(move(box(.012, .40, .09, .003), (s * .835, BED + .20, BACK + .02), (0, 0, -s * lean)), 'iron', RUST)
+        put(move(box(.16, .06, .012, .003), (s * .74, BED + .20, BACK - .028)), 'iron', RUST)
+
+    # ---- What it carried: a coffin, slid against the low side, still roped down
+    slide, yaw = np.array([.33, BED + .004, .18]), euler((0, .045, 0))
+
+    def load(group, m, mat, tint):
+        put(m, mat, tuple(np.array(tint) * (.92 if mat == 'wood' else 1)), slide, yaw, ('grain', 0 if group.startswith('end') else 2) if mat == 'wood' else 'box', sharp=30, seed=abs(hash3(np.array([[len(group), ord(group[-1]), ord(group[0])]]), 5)[0] * 900).astype(int) + 1)
+    coffin_box(load, 2050, .46)
     for i in range(3):
-        put(strip(-1 + i * 2 / 3 + .012, -1 + (i + 1) * 2 / 3 - .012, 0, .05, .06), 'wood', tuple(np.array(WOOD) * r.uniform(.7, 1.0)), (.30, .66, -.2), (0, .28, .10))
-    v = strip(-1, 1, 0, .05, .02)
-    p.add(v, 'wood', tuple(np.array(WOOD) * .7), loc=(-1.75, .42, -.9), rot=(1.2, 1.35, 0), sharp=32)               # a loose board against the wheel
-    chain(p, at((-.2, .30, 1.35)), at((.2, -.62, 2.0)), .1, .20, 2060, .026)
+        load(f'lid{i}', move(strip(-1 + i * 2 / 3 + .010, -1 + (i + 1) * 2 / 3 - .010, 0, .045, .055), (.012, .505, .01), (0, .02, 0)), 'wood', shade(.75, 1.0))
+    for q in (-.62, .55):
+        load('iron', move(box((half_width(q) + .06) * 2, .014, .09, .003), (.012, .558, q)), 'iron', RUST)
+        for x in (-.7, -.05, .6):
+            at = slide + yaw @ np.array([x * half_width(q), .565, q])
+            c.nail(at, (0, 1, 0), .013)
+    for q in (-.30, .86):                                          # two turns of rope, from side to side over the lid
+        half = half_width(q - .18) + .055
+        path = [(-.875, BED + .16, q), (-.905, BED + .39, q), (-.80, BED + .425, q), (slide[0] - half - .02, BED + .555, q + .02), (slide[0] - half * .6, BED + .583, q + .02),
+                (slide[0] + half * .6, BED + .583, q - .01), (slide[0] + half + .02, BED + .53, q - .01), (.84, BED + .30, q), (.905, BED + .24 if q > 0 else BED + .33, q), (.885, BED + .10, q)]
+        for d in (-.016, .016):
+            put(tube(smooth_path(np.array(path) + [0, 0, d], 46), .0135, 6), 'plaster', (.42, .36, .28), sharp=80)
+
+    # ---- On the ground: the wheel, leaning where it was propped to be put back; boards that fell
+    g = Placed(p, np.eye(3), (0, 0, 0))
+    solid = join(*c.solids)
+    tree = BVHTree.FromPolygons(solid[0].tolist(), solid[1].tolist())
+    parts = []
+    wheel(lambda m, mat, tint, **kw: parts.append((m, mat, tint, kw)), 2100, (3,))
+    wheel(lambda m, mat, tint, loc=(0, 0, 0), **kw: put(m, mat, tint, (-1.0, 0, 0), **kw), 2070)
+    tip = euler((0, -.22, 0)) @ euler((0, 0, .46)) @ euler((.35, 0, 0))
+    spot = 1.22                                                    # ahead of the bare axle, against the front of the bed
+    shape = join(*[((m[0] if isinstance(m[0], tuple) else m)[0] @ (kw.get('rot', np.eye(3))).T, (m[0] if isinstance(m[0], tuple) else m)[1]) for m, _, _, kw in parts])
+    low = (shape[0] @ tip.T)[:, 1].min()
+    x = 2.6
+    while x > 1.0 and not tree.overlap(BVHTree.FromPolygons((shape[0] @ tip.T + [x - .01, -low - .015, spot]).tolist(), shape[1].tolist())):
+        x -= .01                                                   # rolled up to the cart until they touch
+    print('  cart: wheel leans at x =', round(x, 2), ' lowest point of the cart', round(solid[0][:, 1].min(), 3))
+    w = Placed(p, tip, (x, -low - .015, spot))
+    for m, mat, tint, kw in parts:
+        w.add(m, mat, tint, **kw)
+    g.add(plank(.225, .04, 1.38, 2061, (.22, 0)), 'wood', shade(), (-.35, .018, 2.05), (0, .5, 0), seed=81)
+    g.add(plank(.155, .032, .95, 2062, (.24, 0)), 'wood', shade(.6, .9), (1.85, .014, -.55), (0, -.7, 0), seed=82)
+    g.add(plank(.225, .04, 2.4, 2063, (0, .1)), 'wood', shade(), (-1.62, .018, -.65), (0, .22, 0), seed=83)
     return [p]
 
 
@@ -500,11 +715,10 @@ def lantern():
 
 
 def ferry():
-    """An old ferry that went down at the landing: 11 m of black timber, on her side, half in the ink. Bow toward +Z."""
-    p = Piece('ferry', reach=1.4)
+    """An old ferry that went down at the landing: 11 m of black timber, settled by the stern and on her side, the ink standing in
+    her. Bow toward +Z. The ink lies at y = -.35 (kInkWaterLevel)."""
+    p = Piece('ferry', ground=False, reach=1.4)
     r = rnd(2200)
-    roll = euler((-.06, 0, .36))
-    low = np.array([0, -.10, 0])
     half, long = 1.55, 5.6
 
     def at(t, s, out=0.0):
@@ -516,37 +730,98 @@ def ferry():
         x = (w + out) * math.sin(q) ** .8
         y = keel + (rail - keel) * (1 - math.cos(q)) ** .9 - out * math.cos(q)
         return np.array([x, y, t * long])
-    put = lambda m, mat, tint: p.add(m, mat, tint, loc=low, rot=roll, sharp=34, paint=None)
-    stations = np.linspace(-.975, .975, 25)
+    b = Placed(p, euler((-.045, 0, .24)), (0, -.98, 0))
+    put = b.add
+    grey = np.array([.66, .66, .66])
+
+    def shade(lo=.62, hi=1.0):
+        k = r.uniform(0, .6)
+        return tuple((np.array(WOOD) * (1 - k) + grey * k) * r.uniform(lo, hi))
+    flip = lambda q, side: np.array([side * q[0], q[1], q[2]])
+    stations = np.linspace(-1, 1, 41)
     rows = 7
+    hole = {(1, 4): (14, 21), (1, 5): (12, 25), (1, 6): (11, 27), (-1, 6): (24, 30)}      # stove in: strakes broken from .. to station
     for side in (-1, 1):
         for k in range(rows):
-            s0, s1 = k / rows, (k + 1) / rows + .02
-            spans = [(0, len(stations))]
-            if side > 0 and k in (3, 4, 5, 6):              # stove in, on the side that shows
-                spans = [(0, 7 + (k * 3) % 5), (17 + (k * 5) % 4, len(stations))]
-            for a, b in spans:
-                if b - a < 3:
-                    continue
+            s0, s1 = k / rows, min((k + 1) / rows + .022, 1)
+            gap = hole.get((side, k))
+            for first, last in ([(0, gap[0]), (gap[1], len(stations) - 1)] if gap else [(0, len(stations) - 1)]):
                 loops = []
-                for t in stations[a:b]:
-                    q = [at(t, s0, .0), at(t, s0, .055), at(t, s1, .055 - .02), at(t, s1, -.02)]
-                    loops.append([(side * v[0], v[1], v[2]) for v in q])
-                put(loft(loops), 'wood', tuple(np.array(WOOD) * r.uniform(.42, .66)))
-    for t in np.linspace(-.84, .84, 13):                     # frames
-        pts = [at(t, s, -.09) for s in np.linspace(.0, .99, 9)]
+                for i in range(first, last + 1):
+                    t = stations[i]
+                    ends = gap and i in (last if last == gap[0] else -1, first if first == gap[1] else -1)
+                    ragged = r.uniform(-.035, .035, 3) if ends else np.zeros(3)
+                    m = (s0 + s1) / 2
+                    q = [at(t + ragged[0], s0, .0), at(t + ragged[0], s0, .062), at(t + ragged[1], m, .050), at(t + ragged[2], s1, .030),
+                         at(t + ragged[2], s1, -.012), at(t + ragged[1], m, -.004)]
+                    loops.append([flip(v, side) for v in q])
+                put(timber(loops), 'wood', shade(.95, 1.15) if (k + first) % 2 else shade(.55, .75), seed=100 + k * 2 + side)
+                for i in range(first + 2, last, 3):                # clenched through the lap onto every frame
+                    q, o = at(stations[i], s0 + .035, .044), at(stations[i], s0 + .035, .1)
+                    n = flip(o - q, side)
+                    b.nail(flip(q, side), n / np.linalg.norm(n), .017)
+    for i in range(2, len(stations) - 2, 3):                       # frames
+        t = stations[i]
         for side in (-1, 1):
-            put(tube([(side * v[0], v[1], v[2]) for v in pts], .062, 6), 'wood', tuple(np.array(WOOD) * .5))
-    for t in (-.52, -.05, .42):                               # thwarts
-        v = at(t, .72)
-        put(move(board(.34, .07, v[0] * 2, 2230 + int(t * 10), .01), (0, v[1], v[2]), (0, PI / 2, 0)), 'wood', tuple(np.array(WOOD) * .6))
-    keel = [at(t, 0, .10) for t in np.linspace(-.98, .98, 21)]
-    put(tube(keel, .10, 8), 'wood', tuple(np.array(WOOD) * .5))
-    for e, high in ((1, 3.9), (-1, 2.5)):                     # stem and stern posts
-        a = at(.975 * e, 0)
-        put(tube(smooth_path([a, a + [0, .8, e * .32], a + [0, high - a[1], e * .46], a + [0, high - a[1] + .35, e * .12]], 14), np.interp(np.arange(14), [0, 10, 13], [.15, .11, .05]), 8), 'wood', tuple(np.array(WOOD) * .55))
-    put(tube(smooth_path([(-.6, 1.3, -4.6), (.2, 1.6, -1.0), (1.2, 1.9, 3.0)], 10), .045, 7), 'wood', tuple(np.array(WOOD) * .75))   # his pole
-    chain(p, roll @ at(.93, .9) + low, (1.9, .06, 6.9), .35, .26, 2250, .036)
+            top = .985
+            for k in range(rows):
+                gap = hole.get((side, k))
+                if gap and gap[0] <= i <= gap[1]:
+                    top = min(top, k / rows + r.uniform(.02, .16))    # what stands free has snapped short
+            pts = [flip(at(t, s, -.045), side) for s in np.linspace(0, top, 10)]
+            ups = [flip(at(t, s, .2) - at(t, s, -.1), side) for s in np.linspace(0, top, 10)]
+            put(beam(pts, .085, .085, ups, .12, (0, .12 if top < .98 else 0), 300 + i), 'wood', shade(.55, .7), seed=300 + i)
+    for side in (-1, 1):                                            # gunwale and the timber the thwarts rest on
+        gap = hole[(side, 6)]
+        for first, last in ((0, gap[0]), (gap[1], len(stations) - 1)):
+            i = range(first, last + 1)
+            for s, out, w, h, tone in ((1.0, .012, .125, .06, 1.0), (.70, -.13, .06, .09, .7)):
+                pts = np.array([flip(at(stations[q], s, out), side) for q in i]) + [0, .03 if s == 1 else 0, 0]
+                put(beam(pts, w, h, ragged=(.12 if first else 0, 0 if first else .12), seed=330 + first + side), 'wood', tuple(np.array(WOOD) * tone), seed=330 + first + side)
+    level = {}
+    for k, t in enumerate((-.60, -.22, .20, .56)):                  # thwarts
+        v = at(t, .72, -.06)
+        level[t] = v[1] + .06
+        if k == 2:                                                   # broken in the middle
+            put(plank(.30, .05, 1.15, 2232, (0, .2)), 'wood', shade(.8, 1.1), (-v[0] + .57, v[1] + .03, v[2]), (0, PI / 2, 0), seed=342)
+        else:
+            put(plank(.30, .05, v[0] * 2, 2230 + k), 'wood', shade(.8, 1.1), (0, v[1] + .03, v[2]), (0, PI / 2, 0), seed=340 + k)
+        for side in (-1, 1):
+            for dz in (-.09, .09):
+                b.nail((side * (v[0] - .08), v[1] + .056, v[2] + dz), (0, 1, 0), .013)
+    keel = np.array([at(t, 0, .13) for t in np.linspace(-.93, .93, 25)])
+    put(beam(keel, .15, .20), 'wood', tuple(np.array(WOOD) * .62), seed=350)
+    for e, high, curl in ((1, 3.35, .40), (-1, 2.55, .27)):          # the keel runs on into stem and stern post, drawn up into a scroll
+        foot, head = at(e, 0), at(e, 1)
+        rise = [at(e * .90, 0, .13), at(e * .96, 0, .10), foot + [0, .04, e * .03], (foot + head) / 2 + [0, 0, e * .07], head + [0, .10, e * .16]]
+        z = head[2] + e * .30
+        a = np.linspace(-.25, 4.4, 13)
+        rho = curl * (1 - .13 * a)
+        scroll = np.stack((0 * a, high + np.sin(a) * rho, z + e * ((np.cos(a) * rho) - curl)), 1)
+        path = smooth_path(np.concatenate((rise, scroll)), 44)
+        k = np.linspace(0, 1, 44)
+        d = np.gradient(path, axis=0)
+        w, h = .17 - .09 * k, .27 - .20 * k ** 1.3
+        put(beam(path, w, h, np.cross(d, [e, 0, 0]), .2), 'wood', tuple(np.array(WOOD) * .78), seed=352 + e, sharp=50)
+        for q in (13, 22):
+            put(beam(path[q] + d[q] / np.linalg.norm(d[q]) * np.array([[-.035], [.035]]), w[q] + .024, h[q] + .024, np.cross(d[q], [e, 0, 0]), .18), 'iron', RUST)
+        if e > 0:
+            ring_at = path[22] + np.cross(d[22], [-1, 0, 0]) / np.linalg.norm(d[22]) * (h[22] / 2 + .03)
+            ring_at = ring_at if ring_at[2] > path[22][2] else 2 * path[22] - ring_at
+    # The pole lies where he put it down, across the thwarts; the steering oar still hangs in its lashing.
+    a, c = np.array([-.55, level[-.60] + .045, -.60 * long]), np.array([.35, level[.56] + .045, .56 * long])
+    put(beam(a + (c - a) * np.linspace(-.12, 1.16, 9)[:, None], .062, .062, bevel=.34), 'wood', tuple(np.array(WOOD) * .80), seed=360)
+    lash = flip(at(-.72, 1, .06), -1) + [0, .10, 0]
+    d = np.array([-.32, -.85, -.95])
+    d /= np.linalg.norm(d)
+    t = np.array([-1.45, -.7, 0, .7, 1.2, 1.35, 1.9, 2.3])
+    put(beam(lash + d * t[:, None], [.05, .055, .06, .06, .06, .16, .22, .18], [.05, .055, .06, .06, .06, .045, .032, .026], (1, 0, 0), .2), 'wood', tuple(np.array(WOOD) * .74), seed=362)
+    for k in range(4):
+        q = np.linspace(0, 2 * PI, 13)
+        o, u = np.cross(d, [0, 0, 1.0]), np.cross(d, np.cross(d, [0, 0, 1.0]))
+        put(tube([lash + d * (k * .026 - .04) + o * math.cos(v) * .046 + u * math.sin(v) * .046 for v in q], .013, 5), 'plaster', (.36, .31, .25), sharp=80)
+    put(tube([ring_at + [math.cos(v) * .11, math.sin(v) * .11 - .09, 0] for v in np.linspace(0, 2 * PI, 17)], .017, 6), 'iron', RUST, sharp=70)
+    chain(p, b.at(ring_at + [0, -.19, 0]), (1.6, -.75, 8.4), .35, .24, 2250, .032)
     return [p]
 
 

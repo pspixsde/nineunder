@@ -36,6 +36,9 @@ more (0.21.0–0.24.0). Their entries group changes by theme. They have no separ
 - The lanterns on the posts have burnt out. They stand all over Arena I and light nothing.
 - Columns age in two more ways: split to two thirds of their height, or whole and deeply gnawed. The drawbridge's planks have rotted
   back unevenly.
+- **The carts and the ferry are built properly.** A cart has lost its right wheel and lies on the bare axle, its shafts and the wheel it
+  has left, with the coffin slid to the low side and still roped down. The lost wheel leans against it. The ferry lies settled in the
+  ink with her side stove in: overlapping planks nailed to ribs, thwarts, a scrolled stem and stern, a pole and a steering oar.
 - **Much faster.** Things far away are drawn with fewer triangles, matched to what the screen can show, so the start of Arena I draws a
   seventh of what it did. The build you play from `run.ps1` no longer runs the graphics driver's checks all the time.
 - Starting the game takes about half as long, and the first start after an update compiles its shaders much sooner.

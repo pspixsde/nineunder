@@ -384,7 +384,8 @@ class Piece:
 
     def add(self, m, mat, tint=(1, 1, 1), loc=(0, 0, 0), rot=(0, 0, 0), sharp=38, uv='box', shift=None, seed=0, wet=0.0,
             keep_uv=False, up=False, ao=None, paint=None):
-        """`uv`: 'box' (planar per face, before loc / rot so grain follows a board) or ('cyl', radius).
+        """`uv`: 'box' (planar per face, before loc / rot so grain follows a board), ('cyl', radius), ('grain', axis) for
+        a board whose fibres run along that axis, or metres per triangle corner.
         `rot`: euler angles or a 3 x 3 matrix. `ao`: a fixed occlusion instead of the traced one.
         `paint(points, normals)` gives (colour factor, wetness) before loc / rot: stains."""
         v, f = m
@@ -405,7 +406,7 @@ class Piece:
         fn = np.cross(v[f[:, 1]] - v[f[:, 0]], v[f[:, 2]] - v[f[:, 0]])
         fn /= np.maximum(np.linalg.norm(fn, axis=1), 1e-12)[:, None]
         fn = np.repeat(fn, 3, 0)
-        t = self.project(p, fn, uv) / TILE[mat]
+        t = (uv if isinstance(uv, np.ndarray) else self.project(p, fn, uv)) / TILE[mat]
         if shift is None:
             shift = (0, 0)
         t = t + np.array(shift)
@@ -424,6 +425,14 @@ class Piece:
         a = np.abs(n)
         ax = np.argmax(a * [1, .98, 1.02], 1)
         sx, sy, sz = np.where(n >= 0, 1, -1).T
+        if uv[0] == 'grain':
+            across = [k for k in range(3) if k != uv[1]]
+            end = ax == uv[1]
+            out[:, 1] = p[:, uv[1]]
+            for i, j in (across, across[::-1]):                  # a face that looks along i is as wide as j
+                out[ax == i, 0] = p[ax == i, j]
+            out[end] = p[end][:, across]
+            return out
         if uv != 'box' and uv[0] == 'cyl':
             side = a[:, 1] < .72
             ang = np.arctan2(z, x)

@@ -254,8 +254,9 @@ void appendPropColliders(const MapObject& obj, std::vector<PropCollider>& out) {
         }
         break;
     case MapObjectKind::Cart:
-        add({0.0f, 0.68f, -0.8f}, {0.95f, 0.68f, 0.75f});
-        add({0.0f, 0.68f, 0.7f}, {0.95f, 0.68f, 0.75f});
+        add({0.0f, 0.65f, -0.5f}, {1.15f, 0.65f, 0.8f});
+        add({0.2f, 0.65f, 1.1f}, {1.35f, 0.65f, 0.8f}); // the wheel leans here
+        add({0.0f, 0.3f, 2.65f}, {0.55f, 0.3f, 0.75f}); // its shafts
         break;
     case MapObjectKind::Lantern:
         round({0.0f, 1.8f, 0.0f}, 0.26f, 1.8f);
@@ -263,7 +264,8 @@ void appendPropColliders(const MapObject& obj, std::vector<PropCollider>& out) {
     case MapObjectKind::Ferry:
         for (int k = -2; k <= 2; ++k) {
             const float in = 0.22f * static_cast<float>(k * k);
-            add({-0.2f, 0.8f, static_cast<float>(k) * 2.0f}, {1.75f - in, 0.8f, 1.0f});
+            const float high = 0.3f + 0.12f * static_cast<float>(k * k);
+            add({-0.15f, high, static_cast<float>(k) * 2.0f}, {1.6f - in, high, 1.0f});
         }
         break;
     case MapObjectKind::Scales:

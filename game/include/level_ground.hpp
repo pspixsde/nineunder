@@ -87,7 +87,8 @@ struct HangingChain {
     nu::Vec3 to{};
     float sag = 0.0f; ///< Metres below the straight line.
 };
-inline constexpr float kChainHeadroom = 1.7f; ///< Between the land and the middle of a chain.
+inline constexpr float kChainHeadroom = 1.7f; ///< Between the land and the middle of a chain, by its anchor,
+inline constexpr float kChainRoomOut = 3.8f;  ///< and further out, so that it can be seen to fall.
 
 /// Where he can walk (x, z), plus the narrow path behind the gate. `unit` metres to one of its units:
 /// the arena's scenery is authored in v1 units.

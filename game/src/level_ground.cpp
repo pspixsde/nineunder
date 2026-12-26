@@ -495,7 +495,7 @@ float IslandShape::headroom(nu::Vec2 p) const {
         const float t = std::clamp(glm::dot(p * unit - a, d) / std::max(glm::dot(d, d), 1.0e-6f), 0.0f, 1.0f);
         const float aside = glm::length(p * unit - a - d * t);
         const float y = glm::mix(c.from.y, c.to.y, t) - 4.0f * c.sag * t * (1.0f - t);
-        least = std::min(least, y - kChainHeadroom + 1.5f * std::max(0.0f, aside - 1.8f));
+        least = std::min(least, y - glm::mix(kChainHeadroom, kChainRoomOut, smooth(4.0f, 14.0f, glm::length(p * unit - a))) + 1.5f * std::max(0.0f, aside - 1.8f));
     }
     return least / unit;
 }

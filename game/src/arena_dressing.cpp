@@ -61,7 +61,7 @@ constexpr float kPi = 3.14159265f;
 [[nodiscard]] float brokenAway(float t, const nu::Vec2& p) {
     const float slow = wave(p.x * 2.6f, p.y * 2.6f, 21.0f);
     const float quick = 0.78f * grit(p.x * 0.34f, p.y * 0.34f, 361) + 0.22f * grit(p.x * 0.95f, p.y * 0.95f, 362);
-    t = std::max(0.0f, t * (0.72f + 0.62f * slow) + 2.6f * (quick - 0.5f) * smooth(0.4f, 2.0f, t));
+    t = std::max(0.0f, t * (0.72f + 0.62f * slow) + 1.5f * (quick - 0.5f) * smooth(0.4f, 2.0f, t));
     const float shelf = 2.6f + 2.4f * wave(p.x * 3.7f, p.y * 3.7f, 23.0f); // never as broad for long
     float down = 0.03f * smooth(0.0f, 0.8f, t) + 0.21f * smooth(0.7f, 1.6f, t) + 0.05f * smooth(1.6f, shelf, t);
     down += 0.33f * smooth(shelf, shelf + 1.3f, t) + 0.06f * smooth(shelf + 1.3f, shelf + 2.9f, t) + 0.32f * smooth(shelf + 2.3f, shelf + 5.6f, t);
@@ -94,7 +94,7 @@ constexpr float kSinkBed = 3.2f; ///< The bottom of a hole lies this far under i
     if (const float in = island.sink(p) * island.unit; in > -3.0f) {
         const float over = floor * island.unit - (island.field->sinkInk - kSinkBed);
         const float t = std::min((d - shoulder(p, floor) - 0.35f) * island.unit, in);
-        const float torn = 1.1f * (grit(p.x * 1.1f, p.y * 1.1f, 363) - 0.5f) + 0.6f * (grit(p.x * 2.9f, p.y * 2.9f, 364) - 0.5f);
+        const float torn = 0.8f * (grit(p.x * 1.1f, p.y * 1.1f, 363) - 0.5f) + 0.25f * (grit(p.x * 2.9f, p.y * 2.9f, 364) - 0.5f);
         const float hole = floor - (over * brokenAway(t, p) - torn * smooth(0.6f, 2.0f, t)) / island.unit;
         h = glm::mix(h, hole, smooth(-3.0f, 0.0f, in));
     }
@@ -177,6 +177,30 @@ float outskirtsHeight(nu::Vec2 p, const IslandShape& island) {
 
 float inkLevel(nu::Vec2 p, const IslandShape& island) {
     return (island.sink(p) > -0.5f ? island.field->sinkInk : kInkWaterLevel * kArenaScaleV2) / island.unit;
+}
+
+/// A point of a hole's side. A height alone can only be fluted where it is steep, so the rock is pushed in and out along its beds:
+/// harder ones stand out over softer ones, in blocks that change from bed to bed.
+[[nodiscard]] nu::Vec3 tornSide(const nu::Vec2& p, const IslandShape& island) {
+    const float h = outskirtsHeight(p, island);
+    const float inside = smooth(0.0f, 1.2f, island.sink(p)) * smooth(-1.0f, -2.2f, island.landDistance(p)); // none where coarser land joins on
+    if (inside <= 0.0f) {
+        return {p.x, h, p.y};
+    }
+    constexpr float e = 0.35f;
+    const nu::Vec2 fall{outskirtsHeight(p - nu::Vec2{e, 0.0f}, island) - outskirtsHeight(p + nu::Vec2{e, 0.0f}, island),
+                        outskirtsHeight(p - nu::Vec2{0.0f, e}, island) - outskirtsHeight(p + nu::Vec2{0.0f, e}, island)};
+    const float slope = glm::length(fall) / (2.0f * e);
+    if (slope < 0.5f) {
+        return {p.x, h, p.y};
+    }
+    const float bed = h * 1.15f + 0.9f * wave(p.x * 1.3f, p.y * 1.3f, 28.0f); // the beds dip and bend
+    const float layer = grit(bed, 0.5f, 365) - 0.5f;
+    const float block = grit(p.x * 0.8f + 17.0f * std::floor(bed), p.y * 0.8f, 366) - 0.5f;
+    const float next = grit(p.x * 0.8f + 17.0f * (std::floor(bed) + 1.0f), p.y * 0.8f, 366) - 0.5f;
+    const float push = 1.0f * layer + 1.1f * glm::mix(block, next, smooth(0.3f, 0.7f, bed - std::floor(bed)));
+    const nu::Vec2 to = p + fall / (slope * 2.0f * e) * (push * inside * smooth(0.5f, 1.6f, slope));
+    return {to.x, h, to.y};
 }
 
 void buildOutskirts(SceneBuilder& out, const IslandShape& island) {
@@ -297,7 +321,11 @@ void buildOutskirts(SceneBuilder& out, const IslandShape& island) {
                     const nu::Vec3 b = upright ? at(i + (u > 0 ? 1 : 0), j + 1) : at(i + 1, j + (v > 0 ? 1 : 0));
                     k.at.y = glm::mix(a.y, b.y, upright ? t : s);
                 }
-                k.normal = glm::normalize(nu::Vec3{h(p - nu::Vec2{e, 0.0f}) - h(p + nu::Vec2{e, 0.0f}), 2.0f * e, h(p - nu::Vec2{0.0f, e}) - h(p + nu::Vec2{0.0f, e})});
+                const nu::Vec3 torn = tornSide(p, island);
+                k.at.x = torn.x;
+                k.at.z = torn.z;
+                k.normal = glm::normalize(glm::cross(tornSide(p + nu::Vec2{0.0f, e}, island) - tornSide(p - nu::Vec2{0.0f, e}, island),
+                                                     tornSide(p + nu::Vec2{e, 0.0f}, island) - tornSide(p - nu::Vec2{e, 0.0f}, island)));
                 k.around = 0.25f * (h(p + nu::Vec2{0.5f, 0.0f}) + h(p - nu::Vec2{0.5f, 0.0f}) + h(p + nu::Vec2{0.0f, 0.5f}) + h(p - nu::Vec2{0.0f, 0.5f}));
                 k.in = island.landDistance(p);
             }
@@ -555,8 +583,8 @@ void buildEdgeRocks(SceneBuilder& out, const EnvArt& art, const IslandShape& isl
             if (h < ink + 0.4f && h > ink - 1.0f && pick < 0.13f) {
                 const float size = range(id, 354, 1.0f, 2.1f);
                 rockAt(out, art, island, "crag", 5, id, {p.x, h - 0.25f, p.y}, size, nu::Vec3{0.72f}, 0.5f, range(id, 355, 2.2f, 4.2f));
-            } else if (most - least > 1.25f && pick < 0.62f) {
-                const float size = range(id, 356, 1.5f, 3.9f);
+            } else if (most - least > 1.1f && pick < 0.74f) {
+                const float size = range(id, 356, 1.6f, 4.6f);
                 lay(p, size, 0.24f, range(id, 357, 0.75f, 1.5f), 0.35f);
             } else if (most - least < 0.8f && h > ink && pick < 0.38f) {
                 rockAt(out, art, island, pick < 0.17f ? "rubble" : "rock", pick < 0.17f ? 3 : 6, id, {p.x, least - 0.03f, p.y}, range(id, 358, 0.6f, 1.7f), nu::Vec3{0.78f}, h < ink + 0.8f ? 0.45f : 0.15f);

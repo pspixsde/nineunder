@@ -97,6 +97,22 @@ void GameApp::probeChains() {
                 }
             }
         }
+        // Props that can be broken are not in that floor: they are measured as uprights, a brazier with its flame.
+        for (size_t o = 0; o < arenaMap_.objects.size(); ++o) {
+            const MapObject& object = arenaMap_.objects[o];
+            if (o == chain.anchor || o == chain.pylon || hitsToBreak(object.kind, tuning_.breakables) <= 0) {
+                continue;
+            }
+            const float tall = object.kind == MapObjectKind::Brazier ? 2.6f : 2.0f;
+            for (size_t k = 0; k <= chain.body.links(); ++k) {
+                const nu::Vec3 p = chain.body.joint(k);
+                const nu::Vec3 upright{object.position.x, std::clamp(p.y, object.position.y, object.position.y + tall * object.scale), object.position.z};
+                if (const float room = glm::distance(p, upright) - 0.6f * object.scale - kTollHalfWidth; room < least) {
+                    least = room;
+                    where = object.position;
+                }
+            }
+        }
         if (least < 0.5f) {
             NU_LOG_WARN("probe: toll chain {} comes within {:.2f} m of something at ({:.1f}, {:.1f}, {:.1f})", i, least, where.x, where.y, where.z);
         } else {

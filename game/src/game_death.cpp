@@ -110,6 +110,7 @@ void GameApp::updateDeath(float dt) {
     updateDamageNumbers(dt);
     enemyAnim_.update(dt, enemies_, tuning_);
     updateDenChains(dt);
+    updateBridgeChains(dt);
     worldMoved_ = true;
 
     bool pressed = input().consumeKeyPressed(nu::Key::Enter);

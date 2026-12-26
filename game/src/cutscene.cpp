@@ -40,7 +40,6 @@ ShotPose mixPose(const ShotPose& a, const ShotPose& b, float t) {
 namespace {
 
 constexpr float kNotch = 0.036f;    ///< How far the leaf drops when the pawls slip, and where they catch it.
-constexpr float kSlipSeconds = 0.26f;
 constexpr float kFallStep = 1.0f / 240.0f;
 
 /// The leaf from the moment it is let go: a plank tipping over on its hinge, slowly, then all at once, and two dull bounces.
@@ -73,8 +72,8 @@ float bridgeDown(float t) {
         return 0.0f;
     }
     if (t < kBridgeLetsGo) { // it drops a notch, is caught, and shivers there
-        const float u = std::min(1.0f, (t - kBridgeSlips) / kSlipSeconds);
-        const float held = std::max(0.0f, t - kBridgeSlips - kSlipSeconds);
+        const float u = std::min(1.0f, (t - kBridgeSlips) / kBridgeSlipSeconds);
+        const float held = std::max(0.0f, t - kBridgeSlips - kBridgeSlipSeconds);
         const float till = std::clamp((kBridgeLetsGo - t) / 0.2f, 0.0f, 1.0f);
         return kNotch * u * u - (held > 0.0f ? 0.0016f * std::exp(-4.0f * held) * std::abs(std::sin(held * 31.0f)) * till : 0.0f);
     }
@@ -85,7 +84,7 @@ float bridgeDown(float t) {
 }
 
 bool bridgeDrumsRun(float t) {
-    return (t > kBridgeSlips && t < kBridgeSlips + kSlipSeconds) || (t > kBridgeLetsGo && t < kBridgeLandsAt + 0.10f);
+    return (t > kBridgeSlips && t < kBridgeSlips + kBridgeSlipSeconds) || (t > kBridgeLetsGo && t < kBridgeLandsAt + 0.10f);
 }
 
 CutsceneFrame bridgeSceneFrame(float t, const nu::Vec3& hinge, const nu::Vec3& across) {

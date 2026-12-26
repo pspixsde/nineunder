@@ -235,7 +235,9 @@ nu::Vec3 GameApp::crosshairAimPoint() {
     }
     const float water = kInkWaterLevel * kArenaScaleV2;
     if (dir.y < -1.0e-3f) {
-        bestT = std::min(bestT, std::max(nearT, (water - origin.y) / dir.y)); // Inkin, beyond the island
+        const auto down = [&](float level) { return std::max(nearT, (level - origin.y) / dir.y); };
+        const nu::Vec3 at = origin + dir * down(water);
+        bestT = std::min(bestT, down(inkLevel({at.x, at.z}, arena_.island))); // Inkin, beyond the island
     }
     for (const Enemy& imp : enemies_) {
         if (!imp.alive || imp.riseTimer > 0.0f) {
@@ -254,9 +256,9 @@ float GameApp::shotPower(const Projectile& shot) const {
 }
 
 void GameApp::updateProjectiles(float dt) {
-    const float water = kInkWaterLevel * kArenaScaleV2;
     constexpr nu::Vec3 kUp{0.0f, 1.0f, 0.0f};
     for (Projectile& proj : projectiles_) {
+        const float water = inkLevel({proj.position.x, proj.position.z}, arena_.island);
         if (proj.lifetime <= 0.0f) {
             continue;
         }

@@ -81,7 +81,7 @@ void writeWaves(std::ostream& out, const std::vector<WaveSpec>& waves) {
     out << ']';
 }
 
-constexpr const char* kGroundNames[] = {"room", "path", "bridge", "side"};
+constexpr const char* kGroundNames[] = {"room", "path", "bridge", "side", "sink"};
 
 /// Enemies a map's arena does not have are left out, placed or in a wave.
 void applyRoster(std::vector<WaveSpec>& waves, int arena) {

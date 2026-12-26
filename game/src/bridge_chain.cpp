@@ -48,6 +48,27 @@ constexpr nu::Vec3 kUp{0.0f, 1.0f, 0.0f};
 
 } // namespace
 
+std::vector<TollLine> tollLines(const ArenaMap& map) {
+    std::vector<TollLine> out;
+    for (size_t i = 0; i < map.objects.size(); ++i) {
+        const MapObject& anchor = map.objects[i];
+        if (anchor.kind != MapObjectKind::Anchor) {
+            continue;
+        }
+        const MapObject* pylon = nullptr;
+        for (const MapObject& o : map.objects) {
+            if (o.kind == MapObjectKind::Pylon && (pylon == nullptr || glm::distance(o.position, anchor.position) < glm::distance(pylon->position, anchor.position))) {
+                pylon = &o;
+            }
+        }
+        if (pylon != nullptr) {
+            out.push_back({i, static_cast<size_t>(pylon - map.objects.data()),
+                           {anchor.position + kUp * (kShackleHeight * anchor.scale), pylon->position + kUp * kDrumHeight, kTollSag}});
+        }
+    }
+    return out;
+}
+
 float ChainFloor::at(const std::vector<float>& grid, nu::Vec2 p) const {
     const nu::Vec2 q = (p - origin) / kCell;
     const float fx = std::clamp(q.x, 0.0f, static_cast<float>(nx - 1) - 1.0e-3f);

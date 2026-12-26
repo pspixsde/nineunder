@@ -293,7 +293,7 @@ void appendPropColliders(const MapObject& obj, std::vector<PropCollider>& out) {
         }
         break;
     case MapObjectKind::Pylon:
-        add({0.0f, 5.6f, 0.0f}, {1.3f, 5.6f, 1.3f});
+        add({0.0f, 5.3f, 0.0f}, {1.3f, 5.3f, 1.3f});
         break;
     case MapObjectKind::Bridge:
         if (obj.variant == 1) { // the stones its parapets still have (bridges() in kit_journey.py): side, from, to

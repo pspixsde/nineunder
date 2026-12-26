@@ -459,6 +459,7 @@ void GameApp::rebuildTerrainVisuals() {
 }
 
 void GameApp::rebuildWorld() {
+    chainFloors_.clear();
     rebuildTerrainVisuals();
     for (nu::PhysicsBodyId& id : terrainBodies_) {
         physics().removeBody(id);
@@ -1398,6 +1399,7 @@ void GameApp::onFixedUpdate(float dt) {
     updatePlayerAnimation(dt);
     enemyAnim_.update(dt, enemies_, tuning_);
     updateDenChains(dt);
+    updateBridgeChains(dt);
     pinFinisherTarget();
     droolSludge(dt);
     worldMoved_ = true;

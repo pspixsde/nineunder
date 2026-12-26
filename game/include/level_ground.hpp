@@ -55,6 +55,8 @@ struct GroundField {
     std::vector<float> land;   ///< The same for the solid ground: a bridge is not part of it.
     std::vector<float> side;   ///< GroundShape::side.
     std::vector<float> paved;  ///< GroundShape::paved.
+    std::vector<float> sink;   ///< Metres in from the rim of a hole (GroundKind::Sink), negative outside it. Empty without one.
+    float sinkInk = 0.0f;      ///< Height of the ink at its bottom.
     std::vector<GroundEdge> walkEdge;
     std::vector<GroundEdge> landEdge;
 
@@ -79,12 +81,21 @@ struct GroundBar {
     [[nodiscard]] bool covers(nu::Vec2 p, float margin) const;
 };
 
+/// A chain that hangs over the land from one point to another: nothing beside the ground may rise up to it.
+struct HangingChain {
+    nu::Vec3 from{};
+    nu::Vec3 to{};
+    float sag = 0.0f; ///< Metres below the straight line.
+};
+inline constexpr float kChainHeadroom = 1.7f; ///< Between the land and the middle of a chain.
+
 /// Where he can walk (x, z), plus the narrow path behind the gate. `unit` metres to one of its units:
 /// the arena's scenery is authored in v1 units.
 struct IslandShape {
     std::shared_ptr<const GroundField> field;
     float unit = 1.0f;
     std::vector<GroundBar> bars; ///< World units, whatever `unit` is.
+    std::vector<HangingChain> chains; ///< World units too.
     float wallZ = kIslandWallZ;
     nu::Vec2 pathMin{-1.9f, kIslandWallZ - kIslandPathLength}; ///< Path behind the gate (x, z).
     nu::Vec2 pathMax{1.9f, kIslandWallZ};
@@ -102,6 +113,10 @@ struct IslandShape {
     [[nodiscard]] float height(nu::Vec2 p) const;
     [[nodiscard]] float side(nu::Vec2 p) const;
     [[nodiscard]] float paved(nu::Vec2 p) const;
+    /// How far `p` lies in from the rim of a hole, negative outside.
+    [[nodiscard]] float sink(nu::Vec2 p) const;
+    /// How high the land may stand at `p` under what hangs there.
+    [[nodiscard]] float headroom(nu::Vec2 p) const;
     /// 0 inland .. 1 on ground that lies low beside Inkin.
     [[nodiscard]] float shore(nu::Vec2 p) const;
     /// Corners of the walkable ground's bounding box (x, z).

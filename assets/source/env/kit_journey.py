@@ -383,11 +383,12 @@ def bridges():
 
 
 def pylon():
-    """The tower beside the bridge: the toll chain runs over the wheel in its head. Front +Z, 11 m."""
+    """The tower beside the bridge, and the drum on its head that the toll chain is laid round. Front +Z, 10.55 m of stone. The game turns the
+    drum about its axle; the sizes it relies on (top of the stone, height and radius of the groove) are in game/include/bridge_chain.hpp."""
     p = Piece('pylon', reach=1.6)
     r = rnd(1700)
     y, row = -.3, 0
-    while y < 10.2:
+    while y < 9.6:
         h = r.uniform(.72, .95)
         w = 2.7 - .055 * y
         split = r.uniform(-.35, .35)
@@ -400,17 +401,41 @@ def pylon():
                   loc=(at if axis == 0 else 0, y + h / 2, 0 if axis == 0 else at), rot=(0, r.normal(0, .010), 0), shift=(r.random(), r.random()), paint=weathered)
         y += h
         row += 1
-    for sx in (-1, 1):                                     # two cheeks and the wheel between them
-        p.add(wear(box(.5, 2.0, 2.0, .04), 1780 + sx, .055, chips=14, chip=.3, tris=900), 'limestone', (.84, .83, .80), loc=(sx * .78, y + .92, 0))
-    p.add(lathe([(.30, -.26), (.92, -.26), (.98, -.20), (.80, -.10), (.80, .10), (.98, .20), (.92, .26), (.30, .26)], 36), 'iron', RUST, loc=(0, y + 1.1, 0), rot=(0, 0, PI / 2), sharp=45)
-    p.add(rod((-1.12, y + 1.1, 0), (1.12, y + 1.1, 0), .13, 10), 'iron', IRON, sharp=60)
+    p.add(wear(box(2.24, 10.55 - y + .02, 2.24, .05), 1780, .05, chips=16, chip=.26, rough=.010, tris=900), 'limestone', (.84, .83, .80), loc=(0, (y + 10.55) / 2, 0), paint=weathered)
+    p.add(wear(lathe([(.62, 0), (.62, .16), (.40, .24), (.30, .30)], 14), 1782, .02, tris=500), 'iron', IRON, loc=(0, 10.54, 0), sharp=40)
+    p.add(rod((0, 10.6, 0), (0, 13.62, 0), .13, 12), 'iron', IRON, sharp=60)
+    p.add(lathe([(.13, 0), (.24, .02), (.24, .12), (.10, .22)], 10), 'iron', RUST, loc=(0, 13.42, 0), sharp=40)
+    for q in (.62, .62 + PI):                              # two pawls on their posts, that hold it by its teeth
+        turn = euler((0, q, 0))
+        at = lambda v: turn @ np.array(v, float)
+        p.add(rod(at((.86, 10.5, .62)), at((.86, 11.22, .62)), .085, 9), 'iron', RUST, sharp=60)
+        p.add(box(.20, .13, .78, .02), 'iron', IRON, loc=at((.86, 11.08, .27)), rot=turn @ euler((0, .10, 0)))
+        p.add(rod(at((.86, 11.16, .62)), at((.86, 11.27, .62)), .13, 9), 'iron', IRON, sharp=60)
+    d = Piece('pylon_drum', ground=False, reach=.5)
+    teeth = []
+    for k in range(12):                                    # its ratchet
+        a0, a1 = k * PI / 6, (k + 1) * PI / 6
+        teeth += [(a0, .66), (a0 + .06, .82), (a1 - .06, .70)]
+    loop = np.array([(math.cos(q) * t, math.sin(q) * t) for q, t in teeth])
+    d.add(loft([np.column_stack((loop[:, 0], np.full(len(loop), h), loop[:, 1])) for h in (11.00, 11.16)]), 'iron', IRON, sharp=30)
+    d.add(lathe([(.46, 11.10), (.50, 11.14), (.50, 11.50), (.86, 11.60), (.90, 11.66), (.86, 11.72), (.60, 11.80), (.54, 11.92), (.52, 12.30), (.54, 12.66), (.66, 12.80),
+                 (1.12, 12.90), (1.18, 12.97), (1.12, 13.04), (.70, 13.10), (.70, 13.36), (.62, 13.44), (.14, 13.46)], 28), 'iron', RUST, sharp=34)
+    for k in range(6):                                     # ribs the links catch on
+        q = k * PI / 3
+        d.add(box(.13, .80, .16, .025), 'iron', IRON, loc=(math.sin(q) * .54, 12.30, math.cos(q) * .54), rot=(0, q, 0))
+    for k in range(4):                                     # what is left of the bars it was turned with
+        q = k * PI / 2 + .3
+        w = np.array([math.sin(q), 0, math.cos(q)])
+        far = (1.75, 1.05, 1.95, .95)[k]
+        d.add(beam([w * t + [0, 13.23, 0] for t in np.linspace(.3, far, 5)], .17, .15, ragged=(0, .16), seed=1790 + k)[0], 'wood', WOOD)
+        d.add(box(.26, .24, .10, .015), 'iron', IRON, loc=w * .74 + [0, 13.23, 0], rot=(0, q, 0))
     for s in (-1, 1):                                      # iron bands
         for yy in (2.6, 6.4):
             w = 2.7 - .055 * yy + .07
             p.add(box(w, .16, .06, .01), 'iron', IRON, loc=(0, yy, s * w / 2))
             p.add(box(.06, .16, w, .01), 'iron', IRON, loc=(s * w / 2, yy, 0))
-    print('  pylon wheel at', round(y + 1.1, 2), flush=True)
-    return [p]
+    print('  pylon courses end at', round(y, 2), flush=True)
+    return [p, d]
 
 
 def tolls():

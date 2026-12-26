@@ -85,6 +85,10 @@ constexpr float kEase = 2.5f;    ///< A room's floor meets a path of another hei
     return s.kind == GroundKind::Room ? s.position.y : glm::mix(s.position.y, s.to.y, pathAlong(s, p));
 }
 
+[[nodiscard]] bool isGround(const GroundShape& s) {
+    return s.kind != GroundKind::Side && s.kind != GroundKind::Sink;
+}
+
 struct Contour {
     std::vector<GroundEdge> edges;     ///< As cut out of the grid.
     std::vector<GroundEdge> simple;    ///< The same line with fewer points.
@@ -307,7 +311,7 @@ std::shared_ptr<const GroundField> buildGroundField(std::span<const GroundShape>
     nu::Vec2 lo{1.0e9f};
     nu::Vec2 hi{-1.0e9f};
     for (const GroundShape& s : shapes) {
-        if (s.kind == GroundKind::Side) {
+        if (!isGround(s)) {
             continue;
         }
         const float reach = s.kind == GroundKind::Room ? glm::length(nu::Vec2{s.size.x, s.size.z}) * 0.5f : s.size.x * 0.5f;
@@ -348,7 +352,7 @@ std::shared_ptr<const GroundField> buildGroundField(std::span<const GroundShape>
             const float broad = noise(p * 0.11f) - 0.5f;
             const float fine = noise(p * 0.37f + nu::Vec2{31.0f, 7.0f}) - 0.5f;
             for (const GroundShape& s : shapes) {
-                if (s.kind == GroundKind::Side) {
+                if (!isGround(s)) {
                     continue;
                 }
                 const float d = inside(s, p);
@@ -371,6 +375,11 @@ std::shared_ptr<const GroundField> buildGroundField(std::span<const GroundShape>
             for (const GroundShape& s : shapes) {
                 if (s.kind == GroundKind::Side) {
                     side = glm::mix(side, s.side, smooth(-5.0f, 1.0f, inside(s, p)));
+                } else if (s.kind == GroundKind::Sink) {
+                    g.sink.resize(count, -1.0e3f);
+                    g.sinkInk = s.position.y;
+                    float& in = g.sink[static_cast<size_t>(z * g.nx + x)];
+                    in = std::max(in, inside(s, p) + s.rough * (2.2f * broad + 1.0f * fine));
                 }
             }
             if (arenaOne) {
@@ -472,6 +481,23 @@ float IslandShape::side(nu::Vec2 p) const {
 
 float IslandShape::paved(nu::Vec2 p) const {
     return field ? field->sample(field->paved, p * unit) : 1.0f;
+}
+
+float IslandShape::sink(nu::Vec2 p) const {
+    return field && !field->sink.empty() ? field->distance(field->sink, p * unit) / unit : -1.0e3f;
+}
+
+float IslandShape::headroom(nu::Vec2 p) const {
+    float least = 1.0e6f;
+    for (const HangingChain& c : chains) {
+        const nu::Vec2 a = flat(c.from);
+        const nu::Vec2 d = flat(c.to) - a;
+        const float t = std::clamp(glm::dot(p * unit - a, d) / std::max(glm::dot(d, d), 1.0e-6f), 0.0f, 1.0f);
+        const float aside = glm::length(p * unit - a - d * t);
+        const float y = glm::mix(c.from.y, c.to.y, t) - 4.0f * c.sag * t * (1.0f - t);
+        least = std::min(least, y - kChainHeadroom + 1.5f * std::max(0.0f, aside - 1.8f));
+    }
+    return least / unit;
 }
 
 float IslandShape::shore(nu::Vec2 p) const {

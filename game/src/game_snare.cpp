@@ -133,8 +133,8 @@ void GameApp::updateSnares(float dt) {
         return; // it hangs in the air
     }
     const EnemyArchetype& arch = archetype(EnemyType::Warden);
-    const float water = kInkWaterLevel * kArenaScaleV2;
     for (Snare& s : snares_) {
+        const float water = inkLevel({s.position.x, s.position.z}, arena_.island);
         const nu::Vec3 from = s.position;
         s.age += dt;
         s.velocity.y -= kSnareGravity * dt;

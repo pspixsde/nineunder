@@ -4,6 +4,9 @@
 // the leaf. It keeps its length: when the leaf falls, the loose end is dragged up over the drum, and the drum turns with it.
 // No GPU code. World space, metres. What is drawn: kit pieces `toll_link`, `pylon`, `pylon_drum` (kit_journey.py).
 
+#include "level_ground.hpp"
+#include "map_data.hpp"
+
 #include "nu/math/math.hpp"
 
 #include <vector>
@@ -17,6 +20,17 @@ inline constexpr float kDrumHeight = 12.30f;   ///< The middle of the drum's gro
 inline constexpr float kDrumRadius = 0.98f;    ///< Where the middle of a chain runs round it.
 inline constexpr float kTollPitch = 1.04f;     ///< From link to link, pulled tight.
 inline constexpr float kTollHalfWidth = 0.43f; ///< A link reaches this far from its middle, across.
+
+inline constexpr float kShackleHeight = 2.8f;  ///< Where an anchor holds its chain.
+inline constexpr float kTollSag = 1.5f;        ///< How far it hangs below the straight line to the drum.
+
+/// Which anchor's chain runs over which pylon (indices into the map's objects), and the way it goes: every anchor's nearest.
+struct TollLine {
+    size_t anchor = 0;
+    size_t pylon = 0;
+    HangingChain chain;
+};
+[[nodiscard]] std::vector<TollLine> tollLines(const ArenaMap& map);
 
 /// The lie of the land under a chain: heights on a grid.
 struct ChainFloor {

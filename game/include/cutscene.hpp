@@ -42,7 +42,8 @@ inline constexpr float kSceneFade = 0.3f;      ///< To black, before a cut.
 // ---- The drawbridge ------------------------------------------------------------------------------
 // With both chains cut only the pawls of the drums still hold the leaf. They slip a notch, strain, and shear.
 inline constexpr float kBridgeLength = 8.8f;
-inline constexpr float kBridgeSlips = 1.2f;
+inline constexpr float kBridgeSlips = 1.2f;       ///< The drums' pawls slip a tooth,
+inline constexpr float kBridgeSlipSeconds = 0.26f; ///< and hold it once more after this long.
 inline constexpr float kBridgeLetsGo = 2.3f;
 inline constexpr float kBridgeLandsAt = 5.13f; ///< As long as it falls (bridgeDown).
 inline constexpr float kBridgeCut = 3.5f;      ///< From the drum to the far bank: it comes down toward us.

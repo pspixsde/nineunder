@@ -5,6 +5,7 @@
 #include "body_fire.hpp"
 #include "body_contact.hpp"
 #include "breakables.hpp"
+#include "bridge_chain.hpp"
 #include "camera_feel.hpp"
 #include "cutscene.hpp"
 #include "den_chains.hpp"
@@ -94,13 +95,15 @@ struct PlaceState {
     int wave = 0;         ///< The next of its waves.
 };
 
-/// One of the chains that hold up the drawbridge: from its anchor over the wheel of the nearest pylon to the leaf.
+/// One of the chains that hold up the drawbridge: from its anchor round the drum of the nearest pylon to the leaf.
 struct TollChain {
     size_t anchor = 0;    ///< Index into the map's objects.
     int place = -1;       ///< Where the anchor stands.
+    size_t pylon = 0;     ///< Another: the one it runs over.
     float side = 1.0f;    ///< Of the bridge, in its own space.
     nu::Vec3 shackle{};
-    nu::Vec3 wheel{};
+    BridgeChain body;
+    float quiet = 0.0f;   ///< Until its links are heard again.
     float broken = -1.0f; ///< Seconds since.
 };
 
@@ -633,6 +636,11 @@ private:
     [[nodiscard]] const MapObject* drawbridge() const;
     [[nodiscard]] nu::Mat4 bridgePose(float down) const;
     void setBridge(bool down);
+    [[nodiscard]] nu::Vec3 leafRing(const TollChain& chain, float down) const;
+    [[nodiscard]] ChainFloor floorUnder(const HangingChain& chain);
+    void updateBridgeChains(float dt);
+    void settleBridgeChains();
+    void bridgeBeats(float before, float now);
     void bridgeLands();
     /// Every chain is broken, but the bridge has not come down yet.
     [[nodiscard]] bool bridgeWaits() const;
@@ -929,6 +937,7 @@ private:
     nu::PhysicsBodyId gateBody_{};
     EncounterState encounter_{};
     DenChains denChains_;
+    std::vector<ChainFloor> chainFloors_; ///< Under each of encounter_.tolls.
     std::filesystem::file_time_type builtMap_{}; ///< When the map the world stands on was saved.
     bool devNoFog_ = false;
     Cutscene cutscene_{};

@@ -19,6 +19,8 @@ inline constexpr float kInkWaterLevel = -0.35f;
 
 // Builders below work in v1 units (SceneBuilder / MeshBuilder with unit = kArenaScaleV2).
 
+/// Level of the ink at `p`: Inkin's, or that of the hole `p` lies in (in the island's units).
+[[nodiscard]] float inkLevel(nu::Vec2 p, const IslandShape& island);
 /// Height of the land at `p`, beyond the ground's edge (v1 units).
 [[nodiscard]] float outskirtsHeight(nu::Vec2 p, const IslandShape& island);
 

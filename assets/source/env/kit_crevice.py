@@ -63,7 +63,7 @@ def outcrop(boulders, seed, tool, tris):
 def paint_for(half, high, seed):
     """Pale ash outside; black from a hand's breadth in, so that nothing shows how deep it goes."""
     def paint(p, n):
-        within = (abs(p[:, 0]) < half + .55) & (p[:, 1] < high + .35)
+        within = (abs(p[:, 0]) < half + .55) & (p[:, 1] < high + .35) & (p[:, 2] > -2.2)   # behind night() is the outside of its back
         # It begins to go dark on the lips already, and the deep of it is black: there is nothing to see in there.
         deep = p[:, 2] + (fbm(p, 3, seed) - .5) * .34
         light = np.where(within, smooth(-.62, .22, deep) ** 1.9 * (.62 + .38 * smooth(.1, .8, deep)), 1.0)

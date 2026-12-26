@@ -62,7 +62,8 @@ enum class GroundKind {
     Room,   ///< A floor around `position`, `size` x and z across, corners rounded by `round`.
     Path,   ///< From `position` to `to`, `size.x` wide; its floor climbs evenly between them.
     Bridge, ///< As a path, with straight sides and nothing under it but what a Bridge object puts there.
-    Side    ///< Not ground: within it the land beside the ground stands as `side` says.
+    Side,   ///< Not ground: within it the land beside the ground stands as `side` says.
+    Sink    ///< Not ground: a hole beside it, broken off in ledges, with ink at `position.y`.
 };
 
 struct GroundShape {

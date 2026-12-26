@@ -14,6 +14,7 @@
 #include <algorithm>
 #include <cctype>
 #include <cmath>
+#include <future>
 
 namespace nine {
 namespace {
@@ -21,10 +22,7 @@ namespace {
 // As modelled (assets/source/env/kit_journey.py).
 constexpr float kBridgeSpan = 17.2f;
 constexpr float kBridgeHalfWidth = 3.4f;
-constexpr float kBridgeRing = 11.0f;    ///< How far out on the leaf its chains hold it.
-constexpr float kWheelHeight = 12.2f;   ///< Top of the wheel in a pylon's head.
-constexpr float kShackleHeight = 2.8f;  ///< Of an anchor.
-constexpr float kLinkSpacing = 0.94f;
+constexpr nu::Vec3 kBridgeRing{3.3f, 0.62f, 11.0f}; ///< Where the leaf hangs on its chains, on either side.
 
 constexpr float kPlaceEdge = 14.0f;     ///< Enemies follow him this far out of their place ...
 constexpr float kChaseOn = 16.0f;       ///< ... and farther while he is this near.
@@ -33,23 +31,6 @@ constexpr float kPackHears = 30.0f;     ///< A death is noticed this far off.
 [[nodiscard]] std::string upper(std::string text) {
     std::transform(text.begin(), text.end(), text.begin(), [](unsigned char c) { return static_cast<char>(std::toupper(c)); });
     return text;
-}
-
-/// The links of a chain hung from `a` to `b`, `sag` metres below the straight line.
-void hangChain(const nu::Vec3& a, const nu::Vec3& b, float sag, std::vector<nu::Mat4>& out) {
-    const int n = std::max(1, static_cast<int>(std::lround(std::sqrt(glm::dot(b - a, b - a) + 5.3f * sag * sag) / kLinkSpacing)));
-    const auto at = [&](float t) { return glm::mix(a, b, t) - nu::Vec3{0.0f, 4.0f * sag * t * (1.0f - t), 0.0f}; };
-    for (int k = 0; k < n; ++k) {
-        const float t = (static_cast<float>(k) + 0.5f) / static_cast<float>(n);
-        const nu::Vec3 along = glm::normalize(at(t + 0.01f) - at(t - 0.01f));
-        const nu::Vec3 side = glm::normalize(glm::cross(along, std::abs(along.y) < 0.95f ? nu::Vec3{0.0f, 1.0f, 0.0f} : nu::Vec3{1.0f, 0.0f, 0.0f}));
-        nu::Mat4 m{1.0f};
-        m[0] = nu::Vec4{along, 0.0f};
-        m[1] = nu::Vec4{side, 0.0f};
-        m[2] = nu::Vec4{glm::cross(along, side), 0.0f};
-        m[3] = nu::Vec4{at(t), 1.0f};
-        out.push_back(m * glm::rotate(nu::Mat4{1.0f}, static_cast<float>(k % 2) * 1.5708f + 0.2f * std::sin(static_cast<float>(k) * 2.7f), nu::Vec3{1.0f, 0.0f, 0.0f}));
-    }
 }
 
 } // namespace
@@ -62,9 +43,8 @@ const MapObject* GameApp::drawbridge() const {
 
 nu::Mat4 GameApp::bridgePose(float down) const {
     const MapObject& b = *drawbridge();
-    constexpr float kUpright = 1.52f; // it leans on its chains a little
     return procgen::trs(b.position, glm::radians(b.yaw), nu::Vec3{1.0f}) *
-           glm::rotate(nu::Mat4{1.0f}, -kUpright * (1.0f - down), nu::Vec3{1.0f, 0.0f, 0.0f});
+           glm::rotate(nu::Mat4{1.0f}, -kBridgeUpright * (1.0f - down), nu::Vec3{1.0f, 0.0f, 0.0f});
 }
 
 void GameApp::resetJourney() {
@@ -84,29 +64,64 @@ void GameApp::resetJourney() {
         e.bridgeTime = kBridgeLength;
         return;
     }
-    for (size_t i = 0; i < arenaMap_.objects.size(); ++i) {
-        const MapObject& anchor = arenaMap_.objects[i];
-        if (anchor.kind != MapObjectKind::Anchor) {
-            continue;
-        }
-        const MapObject* pylon = nullptr;
-        for (const MapObject& o : arenaMap_.objects) {
-            if (o.kind == MapObjectKind::Pylon && (pylon == nullptr || glm::distance(o.position, anchor.position) < glm::distance(pylon->position, anchor.position))) {
-                pylon = &o;
-            }
-        }
-        if (pylon != nullptr) {
-            TollChain chain;
-            chain.anchor = i;
-            chain.place = placeAt(arenaMap_, anchor.position);
-            chain.shackle = anchor.position + nu::Vec3{0.0f, kShackleHeight * anchor.scale, 0.0f};
-            chain.wheel = pylon->position + nu::Vec3{0.0f, kWheelHeight, 0.0f};
-            const nu::Vec3 local = glm::inverse(bridgePose(1.0f)) * nu::Vec4{pylon->position, 1.0f};
-            chain.side = local.x < 0.0f ? -1.0f : 1.0f;
-            e.tolls.push_back(chain);
+    const std::vector<TollLine> lines = tollLines(arenaMap_);
+    if (chainFloors_.size() != lines.size()) { // what they can fall on does not change
+        chainFloors_.clear();
+        for (const TollLine& line : lines) {
+            chainFloors_.push_back(floorUnder(line.chain));
         }
     }
+    for (const TollLine& line : lines) {
+        const MapObject& pylon = arenaMap_.objects[line.pylon];
+        TollChain chain;
+        chain.anchor = line.anchor;
+        chain.pylon = line.pylon;
+        chain.place = placeAt(arenaMap_, arenaMap_.objects[line.anchor].position);
+        chain.shackle = line.chain.from;
+        const nu::Vec3 local = glm::inverse(bridgePose(1.0f)) * nu::Vec4{pylon.position, 1.0f};
+        chain.side = local.x < 0.0f ? -1.0f : 1.0f;
+        chain.body.hang(chain.shackle, pylon.position, glm::radians(pylon.yaw), leafRing(chain, 0.0f), line.chain.sag);
+        e.tolls.push_back(std::move(chain));
+    }
     setBridge(e.tolls.empty());
+}
+
+nu::Vec3 GameApp::leafRing(const TollChain& chain, float down) const {
+    return nu::Vec3{bridgePose(down) * nu::Vec4{chain.side * kBridgeRing.x, kBridgeRing.y, kBridgeRing.z, 1.0f}};
+}
+
+/// The land, and what stands on it for good, wherever a chain that hangs there can come down.
+ChainFloor GameApp::floorUnder(const HangingChain& chain) {
+    constexpr float kAside = 9.0f;
+    constexpr float kBeyond = 22.0f; // on the bridge's side
+    const nu::Vec2 a{chain.from.x, chain.from.z};
+    const nu::Vec2 b{chain.to.x, chain.to.z};
+    ChainFloor floor;
+    floor.origin = glm::min(a - kAside, b - kBeyond);
+    const nu::Vec2 size = (glm::max(a + kAside, b + kBeyond) - floor.origin) / ChainFloor::kCell;
+    floor.nx = static_cast<int>(std::ceil(size.x)) + 1;
+    floor.nz = static_cast<int>(std::ceil(size.y)) + 1;
+    floor.height.resize(static_cast<size_t>(floor.nx * floor.nz));
+    floor.ink.resize(floor.height.size());
+    const float top = std::max(chain.from.y, chain.to.y) + 6.0f;
+    const auto stays = [&](uint64_t body) { // not what the chains themselves hang on, nor what can be broken
+        const int object = objectFromUserData(body);
+        const bool passing = object >= 0 && object < static_cast<int>(arenaMap_.objects.size()) &&
+                             (arenaMap_.objects[static_cast<size_t>(object)].kind == MapObjectKind::Pylon || hitsToBreak(arenaMap_.objects[static_cast<size_t>(object)].kind, tuning_.breakables) > 0);
+        return blocksShots(body) && !passing;
+    };
+    for (int z = 0; z < floor.nz; ++z) {
+        for (int x = 0; x < floor.nx; ++x) {
+            const size_t i = static_cast<size_t>(z * floor.nx + x);
+            const nu::Vec2 p = floor.origin + nu::Vec2{static_cast<float>(x), static_cast<float>(z)} * ChainFloor::kCell;
+            const nu::Vec2 ab = b - a;
+            const float t = std::clamp(glm::dot(p - a, ab) / glm::dot(ab, ab), 0.0f, 1.0f);
+            const auto hit = glm::length(p - a - ab * t) < (t < 1.0f ? kAside : kBeyond) ? physics().raycast({p.x, top, p.y}, {0.0f, -1.0f, 0.0f}, top + 30.0f, stays) : std::nullopt;
+            floor.height[i] = hit ? hit->position.y : -30.0f;
+            floor.ink[i] = arena_.island.landDistance(p) > 0.0f ? -100.0f : inkLevel(p, arena_.island);
+        }
+    }
+    return floor;
 }
 
 void GameApp::setBridge(bool down) {
@@ -242,8 +257,12 @@ void GameApp::updateTolls(float dt) {
             chain.broken += dt;
         } else if (chain.anchor < breakables_.size() && breakables_[chain.anchor].broken) {
             chain.broken = 0.0f;
+            chain.body.snap();
+            const nu::Vec3 away = glm::normalize(chain.body.joint(6) - chain.shackle);
+            abilityFx_.snap(chain.shackle, away, 1.6f, terrain_.surfaceHeight(chain.shackle));
             cameraFeel_.shake(tuning_.feel.shakeSlam);
             sounds_.playAt(Sfx::BreakIron, chain.shackle);
+            sounds_.playAt(Sfx::SnareBreak, chain.shackle);
             if (bridgeWaits()) {
                 e.phaseTimer = kGateBreath;
             } else {
@@ -254,16 +273,101 @@ void GameApp::updateTolls(float dt) {
     }
 }
 
+/// Every tick, also while a scene plays or he is dead: a chain that has begun to fall comes down.
+void GameApp::updateBridgeChains(float dt) {
+    EncounterState& e = encounter_;
+    const bool plays = screen_ == AppScreen::Cutscene && cutscene_.kind == CutsceneKind::Bridge;
+    const float down = e.bridgeTime < 0.0f ? 0.0f : bridgeDown(e.bridgeTime);
+    for (size_t i = 0; i < e.tolls.size(); ++i) {
+        TollChain& chain = e.tolls[i];
+        chain.quiet = std::max(0.0f, chain.quiet - dt);
+        const auto landings = chain.body.step(dt, leafRing(chain, down), plays && bridgeDrumsRun(e.bridgeTime), &chainFloors_[i]);
+        for (const BridgeChain::Landing& l : landings) {
+            if (l.ink) {
+                inkFx_.plunge(l.at, 0.9f, false, InkSheet{l.at});
+            } else if (l.speed > 3.5f) {
+                motes_.puffAsh(l.at, std::min(3 + static_cast<int>(l.speed * 0.5f), 9));
+            }
+        }
+        if (!landings.empty() && chain.quiet <= 0.0f) { // iron on stone, link after link, but not every link a sound of its own
+            const auto hardest = std::max_element(landings.begin(), landings.end(), [](const auto& a, const auto& b) { return a.speed < b.speed; });
+            sounds_.playAt(hardest->ink ? Sfx::InkSplat : hardest->speed > 6.0f ? Sfx::SnareFall : Sfx::ImpactIron, hardest->at);
+            chain.quiet = 0.09f;
+        }
+    }
+}
+
+/// What is heard and seen of the leaf and its drums as it comes down, `before` .. now seconds into the scene.
+void GameApp::bridgeBeats(float before, float now) {
+    const auto crossed = [&](float at) { return before < at && now >= at; };
+    const MapObject& b = *drawbridge();
+    const auto atDrums = [&](Sfx sound, float power) {
+        for (const TollChain& chain : encounter_.tolls) {
+            const nu::Vec3 pylon = arenaMap_.objects[chain.pylon].position;
+            const nu::Vec3 teeth = pylon + nu::Vec3{0.0f, kPylonTop + 0.6f, 0.0f};
+            const nu::Vec3 out = glm::normalize(nu::Vec3{b.position.x - pylon.x, 0.0f, b.position.z - pylon.z});
+            sounds_.playAt(sound, teeth);
+            abilityFx_.snap(teeth + out * 0.9f, out, power, pylon.y);
+        }
+    };
+    if (crossed(kBridgeSlips)) { // the pawls slip a tooth ...
+        atDrums(Sfx::BreakIron, 0.5f);
+        cameraFeel_.shake(0.35f);
+    }
+    if (crossed(kBridgeSlips + kBridgeSlipSeconds)) { // ... bite once more ...
+        atDrums(Sfx::SnareCatch, 0.8f);
+        sounds_.playAt(Sfx::SnareStrain, b.position);
+        cameraFeel_.shake(0.6f);
+    }
+    if (crossed(kBridgeLetsGo)) { // ... and shear off
+        atDrums(Sfx::SnareBreak, 1.5f);
+        sounds_.play(Sfx::GateOpen);
+        for (int k = 0; k < 5; ++k) { // years of ash come off the planks
+            motes_.puffAsh(nu::Vec3{bridgePose(0.0f) * nu::Vec4{-2.6f + 1.3f * static_cast<float>(k), 0.3f, 4.0f + 2.6f * static_cast<float>(k), 1.0f}}, 8);
+        }
+    }
+    if (crossed(kBridgeLandsAt)) {
+        bridgeLands();
+    }
+}
+
 void GameApp::bridgeLands() {
     setBridge(true);
-    const MapObject& b = *drawbridge();
-    const nu::Vec3 along{std::sin(glm::radians(b.yaw)), 0.0f, std::cos(glm::radians(b.yaw))};
-    for (int k = 0; k < 6; ++k) {
-        motes_.puffAsh(b.position + along * (kBridgeSpan * static_cast<float>(k) / 5.0f), 14);
+    const nu::Mat4 leaf = bridgePose(1.0f);
+    const auto on = [&](float x, float z) { return nu::Vec3{leaf * nu::Vec4{x, 0.1f, z, 1.0f}}; };
+    impactFx_.slam(on(0.0f, 1.0f), on(0.0f, kBridgeSpan + 0.6f), kBridgeHalfWidth, terrain_);
+    for (int k = 0; k < 7; ++k) {
+        const float z = kBridgeSpan * static_cast<float>(k) / 6.0f;
+        motes_.puffAsh(on(-kBridgeHalfWidth, z), 10);
+        motes_.puffAsh(on(kBridgeHalfWidth, z), 10);
     }
+    const nu::Vec3 end = on(0.0f, kBridgeSpan + 0.4f);
+    abilityFx_.smash(end, {0.0f, 1.0f, 0.0f}, nu::Vec3{leaf[2]}, 1.0f, end.y);
     cameraFeel_.shake(1.0f);
-    sounds_.playAt(Sfx::BruteSlam, b.position + along * kBridgeSpan);
-    sounds_.playAt(Sfx::BreakStone, b.position + along * kBridgeSpan);
+    sounds_.playAt(Sfx::BruteSlam, end);
+    sounds_.playAt(Sfx::BreakStone, end);
+    sounds_.playAt(Sfx::ImpactWood, on(0.0f, 0.5f * kBridgeSpan));
+}
+
+/// The bridge is down and the chains lie where they fell, without having been seen to.
+void GameApp::settleBridgeChains() {
+    std::vector<std::future<void>> jobs;
+    for (size_t i = 0; i < encounter_.tolls.size(); ++i) {
+        TollChain& chain = encounter_.tolls[i];
+        if (chain.broken < 0.0f) {
+            continue;
+        }
+        const bool down = encounter_.bridgeTime >= 0.0f;
+        const nu::Vec3 ring = leafRing(chain, down ? 1.0f : 0.0f);
+        chain.body.snap();
+        jobs.push_back(std::async(std::launch::async, [&chain, ring, down, floor = &chainFloors_[i]] {
+            const bool fallen = glm::distance(chain.body.joint(chain.body.links()), ring) < 0.5f;
+            chain.body.settle(ring, down && !fallen, floor);
+        }));
+    }
+    for (std::future<void>& job : jobs) {
+        job.get();
+    }
 }
 
 void GameApp::finishPlaces(int before) {
@@ -287,6 +391,7 @@ void GameApp::finishPlaces(int before) {
     if (bridgeWaits()) {
         setBridge(true);
     }
+    settleBridgeChains();
 }
 
 const char* GameApp::journeyGoal() const {
@@ -330,33 +435,12 @@ void GameApp::drawJourney(nu::RenderScene& scene) {
     };
     draw("bridge_leaf", leaf, !falls);
 
-    std::vector<nu::Mat4> links;
     for (const TollChain& chain : e.tolls) {
-        links.clear();
-        const nu::Vec3 ring{leaf * nu::Vec4{chain.side * 3.3f, 0.3f, kBridgeRing, 1.0f}};
-        hangChain(chain.wheel, ring, 0.6f, links);
-        for (const nu::Mat4& m : links) {
-            draw("toll_link", m, !falls);
+        const bool still = chain.body.still();
+        for (size_t i = 0; i < chain.body.links(); ++i) {
+            draw("toll_link", chain.body.link(i, renderBack_), still);
         }
-        links.clear();
-        hangChain(chain.shackle, chain.wheel, 3.2f, links);
-        const float age = chain.broken < 0.0f ? -1.0f : std::max(0.0f, chain.broken - renderBack_);
-        const IslandShape land = age >= 0.0f ? arena_.island.scaled(1.0f / kArenaScaleV2) : IslandShape{};
-        for (size_t k = 0; k < links.size(); ++k) {
-            nu::Mat4& m = links[k];
-            // It goes slack from the anchor on, link after link, and lies where it falls.
-            if (const float t = age - static_cast<float>(k) / 55.0f; age >= 0.0f && t > 0.0f) {
-                const nu::Vec2 at{m[3].x, m[3].z};
-                const float floor = (land.landDistance(at / kArenaScaleV2) > 0.0f ? terrain_.surfaceHeight(at)
-                                                                                  : std::max(outskirtsHeight(at / kArenaScaleV2, land), kInkWaterLevel) * kArenaScaleV2) + 0.1f;
-                const float drop = std::min(6.5f * t * t, std::max(0.0f, m[3].y - floor));
-                const float lie = std::clamp(drop / std::max(0.5f, m[3].y - floor), 0.0f, 1.0f);
-                const nu::Vec4 to = m[3] - nu::Vec4{0.0f, drop, 0.0f, 0.0f};
-                m = glm::rotate(nu::Mat4{1.0f}, 0.7f * lie * std::sin(static_cast<float>(k) * 1.9f), nu::Vec3{0.0f, 1.0f, 0.0f}) * nu::Mat4{m[0], m[1], m[2], nu::Vec4{0.0f, 0.0f, 0.0f, 1.0f}};
-                m[3] = to;
-            }
-            draw("toll_link", m, age < 0.0f || age > 6.0f);
-        }
+        draw("pylon_drum", propPose(chain.pylon).at * glm::rotate(nu::Mat4{1.0f}, chain.body.drumTurn(renderBack_), nu::Vec3{0.0f, 1.0f, 0.0f}), still);
         if (chain.broken < 0.0f) { // what to strike: the binding glows in the stone
             const float pulse = 0.7f + 0.3f * std::sin(static_cast<float>(ImGui::GetTime()) * 2.2f);
             envArt_.append("anchor_runes", propPose(chain.anchor).at, scene.draws, {3.0f * pulse, 0.72f * pulse, 0.10f * pulse, 1.0f}, false);

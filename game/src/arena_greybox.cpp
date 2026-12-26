@@ -2,6 +2,7 @@
 
 #include "map_data.hpp"
 #include "arena_dressing.hpp"
+#include "bridge_chain.hpp"
 #include "den_chains.hpp"
 #include "procgen.hpp"
 #include "surface.hpp"
@@ -151,6 +152,9 @@ ArenaGreybox buildArenaOneGreybox(nu::MeshFactory& meshes, nu::PhysicsWorld& phy
     const std::vector<GroundShape> court = defaultGround();
     island.field = buildGroundField(map.ground.empty() ? court : map.ground, true);
     island.unit = kArenaScaleV2;
+    for (const TollLine& line : tollLines(map)) {
+        island.chains.push_back(line.chain);
+    }
     const nu::Vec2 landing = nu::Vec2{map.spawnPoint.x, map.spawnPoint.z} / kArenaScaleV2;
 
     // ---- Edge: invisible fence (the boulders along it are buildEdgeRocks) ----------------------
@@ -279,7 +283,12 @@ ArenaGreybox buildArenaOneGreybox(nu::MeshFactory& meshes, nu::PhysicsWorld& phy
                 if (slot || island.landDistance(mid) > 2.3f || xs[i + 1] - xs[i] < 1.0e-3f || zs[j + 1] - zs[j] < 1.0e-3f) {
                     continue;
                 }
-                const float y = kInkWaterLevel;
+                // A hole has its own ink, far below: that reaches in under its sides, Inkin's stops short of them.
+                float in = island.sink(mid);
+                for (const nu::Vec2 c : {nu::Vec2{xs[i], zs[j]}, nu::Vec2{xs[i + 1], zs[j]}, nu::Vec2{xs[i], zs[j + 1]}, nu::Vec2{xs[i + 1], zs[j + 1]}}) {
+                    in = std::max(in, island.sink(c));
+                }
+                const float y = in > -0.3f ? island.field->sinkInk / kArenaScaleV2 : kInkWaterLevel;
                 inkin.quad({xs[i], y, zs[j + 1]}, {xs[i + 1], y, zs[j + 1]}, {xs[i + 1], y, zs[j]}, {xs[i], y, zs[j]}, nu::Vec3{1.0f});
             }
         }

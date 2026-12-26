@@ -75,13 +75,9 @@ void GameApp::updateCutscene(float dt) {
     float length = 0.0f;
     if (c.kind == CutsceneKind::Bridge) {
         length = kBridgeLength;
-        if (crossed(kBridgeLetsGo)) {
-            sounds_.play(Sfx::GateOpen);
-        }
-        if (crossed(kBridgeLandsAt)) {
-            bridgeLands();
-        }
         encounter_.bridgeTime = c.time;
+        bridgeBeats(before, c.time);
+        encounter_.bridgeTime = c.time; // bridgeLands() has set it to the end
     } else if (c.kind == CutsceneKind::Wardens) {
         length = kDenLength;
         // The den is outside the nav grid: the clip knows the way until both feet are in the yard.
@@ -131,6 +127,7 @@ void GameApp::updateCutscene(float dt) {
     updatePlayerAnimation(dt);
     enemyAnim_.update(dt, enemies_, tuning_);
     updateDenChains(dt);
+    updateBridgeChains(dt);
     runDevAbilityPlan(dt);
     worldMoved_ = true;
 
@@ -211,6 +208,9 @@ void GameApp::finishCutscene() {
     const bool skipped = cutscene_.skipped >= 0.0f;
     if (cutscene_.kind == CutsceneKind::Bridge) {
         setBridge(true);
+        if (skipped) {
+            settleBridgeChains();
+        }
         screenFade_ = 1.0f;
     } else if (cutscene_.kind == CutsceneKind::Wardens) {
         for (Enemy& enemy : enemies_) {

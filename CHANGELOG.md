@@ -21,7 +21,8 @@ more (0.21.0–0.24.0). Their entries group changes by theme. They have no separ
 
 ### Changed
 
-- **Leaning on a Brute no longer saves you.** Its slam takes whoever touches it, in front or at its side. Sidestep or dash clear.
+- **No more running through a Brute to get behind its slam.** Whoever touches it, in front or at its side, takes the blow. Sidestep
+  or dash clear.
 - **Scoriath keeps his feet on the ground.** He no longer climbs urns, coffins, ruins or any other prop he walks into: he slides
   round them, and off one he lands on. Stairs, ramps and pool rims still carry him, and he rises onto a step instead of popping up.
 - **A dash smashes through ink urns** instead of stopping dead on them.

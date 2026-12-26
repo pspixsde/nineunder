@@ -48,7 +48,7 @@ TEST_CASE("Footing: he rises onto a step instead of popping up, and stands on a 
     }
     CHECK(std::abs(ease.lag()) < 0.01f);
     for (int i = 0; i < 60; ++i) {
-        ease.step(kTick, 0.42f * moved, moved, true); // 23 degrees
+        ease.step(kTick, 0.75f * moved, moved, true); // the steepest stair
         CHECK(std::abs(ease.lag()) < 0.01f);
     }
     ease.step(kTick, -0.3f, moved, true);

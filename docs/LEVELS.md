@@ -72,7 +72,7 @@ done, in either order, before the bridge comes down.
 The map (`"version": 5`) says all of it; code only dresses it.
 
 - **`ground`**: `room`, `path` and `bridge` shapes with a height. `level_ground.cpp` joins them into one floor. `side` is how high the land
-  beside them stands: positive for crags, negative for a shore. `side` shapes change it locally. The edge along the wall and the
+  beside them stands: positive for crags, negative for a shore. Beside a `bridge` it is always a drop. `side` shapes change it locally. The edge along the wall and the
   den's mouth is always cut straight: gate, path, vale and cutscenes hang on it. The editor cannot change `ground` or `places`; edit the JSON.
 - **`places`**: a box with a name, a line shown on first entry, and waves. Enemies placed or come out inside belong to it. They notice
   him only there and give up when he is well out of it. Its waves come out of its own husks and crevices once it is quiet, or when its anchor breaks

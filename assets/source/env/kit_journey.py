@@ -79,7 +79,7 @@ def timber(rows):
     around = np.concatenate((np.zeros((m, 1)), np.cumsum(np.linalg.norm(np.diff(ring_, axis=1), axis=2), 1)), 1)
     c = f.reshape(-1)
     row, col = np.minimum(c // n, m - 1), c % n
-    first = np.repeat(((col.reshape(-1, 3) == 0) & (col.reshape(-1, 3).max(1) == n - 1)[:, None] & (n > 2)).reshape(-1), 1)
+    first = ((col.reshape(-1, 3) == 0) & (col.reshape(-1, 3).max(1) == n - 1)[:, None] & (n > 2)).reshape(-1)   # where the seam closes
     uv = np.stack((around[row, np.where(first, n, col)], along[row]), 1)
     end = np.repeat((f >= m * n).any(1), 3)                       # sawn or broken across: the fibres' ends
     uv[end] = v[c[end]][:, [0, 1]] + v[c[end]][:, [2, 2]] * .5

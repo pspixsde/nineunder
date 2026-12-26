@@ -146,6 +146,17 @@ None open. Answered 2026-12-14:
 
 ## Session log
 
+### Unreleased — Frame rate, the first bridge, carts and ferry
+
+Owner request from chat: headroom for more props and items, an invisible wall by the first bridge, a broken statue that hung in the air, and
+carts and a ferry that stand and look right.
+Checked in scripted runs: timings before and after, pictures from several sides, a clean `--validate 1` run, and `--probe 1` (he gets stuck nowhere,
+nothing leaks at the edge). Not yet checked by hand:
+
+- Does it stay smooth through a whole run, above all in the big fights at the end? Does anything far away visibly change shape as you come closer?
+- Walk along both sides of the first bridge, also where its side stones are missing. Does anything still stop you on open ground?
+- Do the carts and the ferry fit the place, and do you slide round them cleanly in a fight?
+
 ### Unreleased — A Brute with a mind of his own, and solid bodies
 
 Owner request from chat: the Brute drags his coffin back, shields himself from afar and is neutral until provoked, except out of the den;

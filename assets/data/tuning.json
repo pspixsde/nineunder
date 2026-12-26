@@ -409,7 +409,14 @@
     "waveHits": 3,
     "blastHits": 2,
     "novaHits": 2,
-    "shardSeconds": 7
+    "shardSeconds": 7,
+    "urnXp": 1,
+    "bonesXp": 1,
+    "huskXp": 1,
+    "tallyXp": 1,
+    "brazierXp": 1,
+    "cageXp": 2,
+    "coffinXp": 2
   },
   "economy": {
     "xpFirstLevel": 40,

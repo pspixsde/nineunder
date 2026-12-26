@@ -394,6 +394,13 @@ Only Scoriath's attacks break things. A hit in the second half of its count show
 | Pyroclasm burst counts as (hits) | `breakables.blastHits` | 2 | | On top of the shot itself |
 | Barrier nova counts as (hits) | `breakables.novaHits` | 2 | | |
 | Pieces lie around (s) | `breakables.shardSeconds` | 7 | | Then they sink; a low pile stays |
+| Ink urn (XP) | `breakables.urnXp` | 1 | | XP: *Progression*, rule 5. Only for what he breaks himself |
+| Bone pile (XP) | `breakables.bonesXp` | 1 | | |
+| Husk, empty (XP) | `breakables.huskXp` | 1 | | A full one pays nothing: the Imp in it does |
+| Tally slab (XP) | `breakables.tallyXp` | 1 | | |
+| Brazier (XP) | `breakables.brazierXp` | 1 | | |
+| Cage (XP) | `breakables.cageXp` | 2 | | Five hits |
+| Coffin (XP) | `breakables.coffinXp` | 2 | | |
 
 ---
 
@@ -462,6 +469,10 @@ pays before the den. By then he can have
 
 - **one branch to its end**: 9–11 Nox, both of its majors, and 5–7 Nox left for another; or
 - **the near major of three branches**: 4–5 Nox and 1 Pure Nox each.
+
+**5. Breaking everything is worth one level.** Whatever he smashes himself pays 1 XP, a cage or a coffin 2: 179 XP in all of Arena I, so 2 Nox for whoever goes
+round and breaks every last urn. Full husks pay nothing (their Imp does), nor do the toll chains' anchors (he has to). Together with all 16 spare Imps it
+stays under the fourth Pure Nox before the den (level 12), which needs 345.
 
 The first minor is there at level 2, the first major by level 4. After that he saves: following a branch, at most six of the
 eight level-ups before the den end in a purchase. The tree pauses the game, so the HUD calls him there only when

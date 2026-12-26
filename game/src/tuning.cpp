@@ -347,6 +347,13 @@ std::vector<TuningField> tuningFields(Tuning& t) {
     addInt("breakables.blastHits", b.blastHits);
     addInt("breakables.novaHits", b.novaHits);
     add("breakables.shardSeconds", b.shardSeconds);
+    addInt("breakables.urnXp", b.urnXp);
+    addInt("breakables.bonesXp", b.bonesXp);
+    addInt("breakables.huskXp", b.huskXp);
+    addInt("breakables.tallyXp", b.tallyXp);
+    addInt("breakables.brazierXp", b.brazierXp);
+    addInt("breakables.cageXp", b.cageXp);
+    addInt("breakables.coffinXp", b.coffinXp);
 
     EconomyTuning& e = t.economy;
     addInt("economy.xpFirstLevel", e.xpFirstLevel);

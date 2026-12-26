@@ -1,3 +1,4 @@
+#include "breakables.hpp"
 #include "map_data.hpp"
 #include "progression.hpp"
 #include "skill_tree.hpp"
@@ -104,6 +105,17 @@ TEST_CASE("progression: Arena I pace with the shipped tuning.json and map") {
     CHECK(extra == 16);
     (void)nine::addXp(curious, extra * impXp, t.economy);
     CHECK(curious.level == run.level + 1);
+    // Neither does breaking everything there is, and with both he still comes to the den without a fourth Pure Nox.
+    int scraps = 0;
+    for (const nine::MapObject& obj : map.objects) {
+        scraps += nine::breakableXp(obj.kind, obj.variant, t.breakables);
+    }
+    CHECK(scraps == 179);
+    nine::RunState thorough = run;
+    (void)nine::addXp(thorough, scraps, t.economy);
+    CHECK(thorough.level == run.level + 1);
+    (void)nine::addXp(thorough, extra * impXp, t.economy);
+    CHECK(thorough.pureNox == run.pureNox);
     const int wardenXp = t.enemies[static_cast<size_t>(nine::EnemyType::Warden)].xp;
     (void)nine::addXp(run, 2 * wardenXp, t.economy);
     CHECK(run.level == 12); // the boss pays a major power

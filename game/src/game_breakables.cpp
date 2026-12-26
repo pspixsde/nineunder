@@ -161,6 +161,7 @@ void GameApp::strikeProp(size_t index, int power, const nu::Vec3& dir, bool his)
         breakProp(index, before, dir, swing);
         if (his) {
             angerScavengers(obj.position);
+            payForBreaking(obj);
         }
         vestigeOnBreak(obj.kind, obj.position, his);
     } else {
@@ -169,6 +170,20 @@ void GameApp::strikeProp(size_t index, int power, const nu::Vec3& dir, bool his)
     }
     NU_GAME_INFO("Hit {} {} ({} of {}){}", mapObjectKindName(obj.kind), index, std::min(b.hits, needed), needed,
                  b.broken ? ": broken" : "");
+}
+
+/// A little of what clung to it goes over to him.
+void GameApp::payForBreaking(const MapObject& obj) {
+    const int xp = screen_ == AppScreen::Playing ? breakableXp(obj.kind, obj.variant, tuning_.breakables) : 0;
+    if (xp <= 0) {
+        return;
+    }
+    emitDrainEmbers(obj.position + nu::Vec3{0.0f, 0.5f * propScale(obj), 0.0f}, 2 + 2 * xp, 0.7f);
+    const ProgressionGain gain = addXp(run_, xp, tuning_.economy);
+    NU_GAME_INFO("+{} XP for a {}: level {}, {}/{} XP", xp, mapObjectKindName(obj.kind), run_.level, run_.xp, xpToNextLevel(run_.level, tuning_.economy));
+    if (gain.levels > 0) {
+        onLevelUp(gain);
+    }
 }
 
 void GameApp::strikeUrnsAhead(const nu::Vec3& feet, const nu::Vec3& dir, float reach) {

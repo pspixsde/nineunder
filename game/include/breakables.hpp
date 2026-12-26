@@ -35,6 +35,9 @@ struct Breakable {
 /// Hits it takes to break; 0 for what does not break.
 [[nodiscard]] int hitsToBreak(MapObjectKind kind, const BreakableTuning& tuning);
 
+/// XP he gets for breaking one himself; 0 for a full husk (its Imp pays) and for a toll chain's anchor (he has to).
+[[nodiscard]] int breakableXp(MapObjectKind kind, int variant, const BreakableTuning& tuning);
+
 /// Radius (m, before scale) within which a lava wave or a blast reaches the prop.
 [[nodiscard]] float breakableRadius(MapObjectKind kind);
 

@@ -386,6 +386,7 @@ private:
     [[nodiscard]] int propAt(const nu::Vec3& position, uint64_t userData) const;
     /// `power` hits on a prop from `dir`; does nothing to what does not break. `his`: Scoriath's doing, which angers a Scavenger Brute near it.
     void strikeProp(size_t index, int power, const nu::Vec3& dir, bool his = true);
+    void payForBreaking(const MapObject& obj);
     void strikePropsAround(const nu::Vec3& center, float radius, float height, int power);
     void strikeUrnsAhead(const nu::Vec3& feet, const nu::Vec3& dir, float reach);
     void breakProp(size_t index, const nu::Mat4& at, const nu::Vec3& dir, const nu::Vec2& swing);
@@ -817,7 +818,7 @@ private:
     /// Lets go of the Imp: blocked, or he died. No HP unless the blow had landed.
     void abortFinisher(const char* why);
     void burstImp(const nu::Vec3& at, const nu::Vec3& dir, int count, bool burning = true);
-    void emitDrainEmbers(const nu::Vec3& from, int count);
+    void emitDrainEmbers(const nu::Vec3& from, int count, float seconds = 0.42f);
     void updateDrainEmbers(float dt);
     void drawFinisherFx(nu::RenderScene& scene);
     void updateFinisherView(float dt);

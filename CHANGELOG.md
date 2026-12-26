@@ -11,6 +11,8 @@ more (0.21.0–0.24.0). Their entries group changes by theme. They have no separ
 
 ### Added
 
+- **Breaking things teaches a little.** Every prop he breaks himself gives a scrap of XP: 1 for an urn, a bone pile, an empty husk, a tally or a brazier,
+  2 for a cage or a coffin. Everything in Arena I together is worth about one level more by the end.
 - **Vestiges: a second thing to build on.** What others left unlived has hardened into stones with a rune, and Scoriath melts them into his crust. He carries
   two active ones (`1` and `2`) and four passive ones; all of them show in the HUD, with their cooldowns and what they have built up. There are twelve in three
   ranks: Faded, Restless and Unbroken. They last for the run.

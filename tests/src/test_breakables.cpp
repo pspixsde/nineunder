@@ -32,6 +32,16 @@ TEST_CASE("breakables: an urn cracks and leans on the first hit and breaks on th
     CHECK_FALSE(nine::strikeBreakable(urn, MapObjectKind::Urn, needed, 1, {1.0f, 0.0f, 0.0f})); // only once
 }
 
+TEST_CASE("breakables: what he breaks pays a little, but not what holds an Imp or the bridge") {
+    const nine::BreakableTuning tuning;
+    CHECK(nine::breakableXp(MapObjectKind::Urn, 0, tuning) > 0);
+    CHECK(nine::breakableXp(MapObjectKind::Cage, 0, tuning) > nine::breakableXp(MapObjectKind::Urn, 0, tuning));
+    CHECK(nine::breakableXp(MapObjectKind::Husk, 0, tuning) > 0);
+    CHECK(nine::breakableXp(MapObjectKind::Husk, nine::kHuskFull, tuning) == 0);
+    CHECK(nine::breakableXp(MapObjectKind::Anchor, 0, tuning) == 0);
+    CHECK(nine::breakableXp(MapObjectKind::Pillar, 0, tuning) == 0);
+}
+
 TEST_CASE("breakables: sturdier props take more hits, a strong hit counts for several") {
     const nine::BreakableTuning tuning;
     CHECK(nine::hitsToBreak(MapObjectKind::Cage, tuning) > nine::hitsToBreak(MapObjectKind::Tally, tuning));

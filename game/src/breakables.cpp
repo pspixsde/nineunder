@@ -66,6 +66,27 @@ int hitsToBreak(MapObjectKind kind, const BreakableTuning& tuning) {
     }
 }
 
+int breakableXp(MapObjectKind kind, int variant, const BreakableTuning& tuning) {
+    switch (kind) {
+    case MapObjectKind::Urn:
+        return tuning.urnXp;
+    case MapObjectKind::Husk:
+        return variant == kHuskFull ? 0 : tuning.huskXp;
+    case MapObjectKind::Tally:
+        return tuning.tallyXp;
+    case MapObjectKind::Brazier:
+        return tuning.brazierXp;
+    case MapObjectKind::Cage:
+        return tuning.cageXp;
+    case MapObjectKind::Bones:
+        return tuning.bonesXp;
+    case MapObjectKind::Coffin:
+        return tuning.coffinXp;
+    default:
+        return 0;
+    }
+}
+
 float breakableRadius(MapObjectKind kind) {
     return lookOf(kind).radius;
 }

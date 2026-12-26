@@ -285,6 +285,13 @@ struct BreakableTuning {
     int blastHits = 2; ///< Pyroclasm's burst, on top of the shot itself.
     int novaHits = 2;  ///< The barrier's nova.
     float shardSeconds = 7.0f; ///< The pieces lie around this long, then sink.
+    int urnXp = 1; ///< What breaking one gives him (BALANCE.md -> Progression, rule 5).
+    int bonesXp = 1;
+    int huskXp = 1; ///< An empty one: what sits in a full one pays for itself.
+    int tallyXp = 1;
+    int brazierXp = 1;
+    int cageXp = 2;
+    int coffinXp = 2;
 };
 
 /// XP, levels and Nox (PLAYTEST #18; BALANCE.md -> Progression). Kills give XP (enemies.<id>.xp),

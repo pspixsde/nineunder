@@ -280,13 +280,13 @@ void GameApp::burstImp(const nu::Vec3& at, const nu::Vec3& dir, int count, bool 
     }
 }
 
-void GameApp::emitDrainEmbers(const nu::Vec3& from, int count) {
+void GameApp::emitDrainEmbers(const nu::Vec3& from, int count, float seconds) {
     std::uniform_real_distribution<float> unit(-1.0f, 1.0f);
     for (int i = 0; i < count && drainEmbers_.size() < 160; ++i) {
         DrainEmber p;
         p.position = from + nu::Vec3{unit(rng_), unit(rng_), unit(rng_)} * 0.16f;
         p.velocity = nu::Vec3{unit(rng_) * 2.2f, 1.4f + 1.4f * unit(rng_), unit(rng_) * 2.2f};
-        p.lifetime = 0.42f + 0.10f * unit(rng_);
+        p.lifetime = seconds + 0.10f * unit(rng_);
         p.size = 0.030f + 0.012f * unit(rng_);
         drainEmbers_.push_back(p);
     }

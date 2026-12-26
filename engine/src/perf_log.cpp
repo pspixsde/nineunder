@@ -13,14 +13,14 @@ void PerfLog::write(const std::filesystem::path& csv) const {
         return;
     }
     std::ofstream out(csv);
-    out << "frame_ms,sim_ms,render_ms,wait_ms,gpu_ms";
+    out << "frame_ms,sim_ms,render_ms,list_ms,record_ms,ui_ms,wait_ms,gpu_ms";
     for (const char* name : kGpuPassNames) {
         out << ",gpu_" << name;
     }
     out << ",items,draws,tris,shadow_draws,shadow_tris\n";
     for (const Frame& f : frames_) {
         const FrameStats& s = f.stats;
-        out << f.frameMs << ',' << f.simMs << ',' << f.renderMs << ',' << s.waitMs << ',' << s.gpuMs;
+        out << f.frameMs << ',' << f.simMs << ',' << f.renderMs << ',' << s.listMs << ',' << s.recordMs << ',' << s.uiMs << ',' << s.waitMs << ',' << s.gpuMs;
         for (const float ms : s.passMs) {
             out << ',' << ms;
         }
@@ -45,6 +45,9 @@ void PerfLog::write(const std::filesystem::path& csv) const {
     line("frame ms", [](const Frame& f) { return f.frameMs; });
     line("sim ms", [](const Frame& f) { return f.simMs; });
     line("render ms", [](const Frame& f) { return f.renderMs; });
+    line("list ms", [](const Frame& f) { return f.stats.listMs; });
+    line("record ms", [](const Frame& f) { return f.stats.recordMs; });
+    line("ui ms", [](const Frame& f) { return f.stats.uiMs; });
     line("wait ms", [](const Frame& f) { return f.stats.waitMs; });
     line("gpu ms", [](const Frame& f) { return f.stats.gpuMs; });
     for (size_t i = 0; i < kGpuPassCount; ++i) {

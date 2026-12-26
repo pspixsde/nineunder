@@ -12,6 +12,7 @@
 #include "nu/render/vulkan_device.hpp"
 
 #include <array>
+#include <chrono>
 #include <filesystem>
 #include <functional>
 #include <memory>
@@ -46,7 +47,7 @@ public:
     Renderer() = default;
     ~Renderer();
 
-    void init(SDL_Window* window, uint32_t width, uint32_t height, bool vsync = true);
+    void init(SDL_Window* window, uint32_t width, uint32_t height, bool vsync = true, bool validate = false);
     void shutdown();
     void resize(uint32_t width, uint32_t height);
     /// Block until the GPU finishes all submitted work (safe to destroy GPU resources).
@@ -102,6 +103,8 @@ private:
         AllocatedBuffer lightBuffer{}; ///< LightClusters masks, set 0 binding 4.
     };
 
+    void loadPipelineCache();
+    void savePipelineCache();
     void createPipelines();
     void destroyPipelines();
     void createDepth();
@@ -149,7 +152,10 @@ private:
     std::unique_ptr<MeshFactory> meshFactory_;
     GpuProfiler profiler_;
     FrameStats stats_{};
+    std::chrono::steady_clock::time_point sceneDone_{};
 
+    VkPipelineCache pipelineCache_ = VK_NULL_HANDLE; ///< Kept in a file: compiled shaders of earlier starts.
+    size_t pipelineCacheSize_ = 0;                   ///< Of the file.
     VkPipelineLayout pipelineLayout_ = VK_NULL_HANDLE;
     VkDescriptorSetLayout frameSetLayout_ = VK_NULL_HANDLE;
     VkDescriptorSetLayout materialSetLayout_ = VK_NULL_HANDLE;

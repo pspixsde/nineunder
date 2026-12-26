@@ -32,6 +32,8 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 if(MSVC)
     add_compile_options(/W4 /permissive- /Zc:preprocessor /MP)
     add_compile_definitions(_CRT_SECURE_NO_WARNINGS NOMINMAX WIN32_LEAN_AND_MEAN)
+    # CMake's RelWithDebInfo (the dev preset) only inlines what is marked inline. Vectors and iterators need more.
+    string(REPLACE "/Ob1" "/Ob2" CMAKE_CXX_FLAGS_RELWITHDEBINFO "${CMAKE_CXX_FLAGS_RELWITHDEBINFO}")
 
     if(NU_ENABLE_ASAN)
         add_compile_options(/fsanitize=address)

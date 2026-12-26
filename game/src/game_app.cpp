@@ -144,7 +144,7 @@ void GameApp::onInit() {
     // `--camlog file.csv` writes what each drawn frame did to the picture;
     // `--place N` starts with the places before N (from 0) cleared, at the landing: `goto7` takes him there, `sweep` kills everyone in
     // the place he is in, `tolls` breaks both chains (all in `--autoability`).
-    // `--windowed 1` stays in a window whatever the settings say; `--nofog 1` clears the mist (to look at the map from above).
+    // `--windowed 1` stays in a window whatever the settings say, `--fullscreen 1` fills the screen (to time what the owner sees); `--nofog 1` clears the mist (to look at the map from above).
     // `--skills id,id` owns those skill tree nodes. `--wardens secs` starts at the den after a delay.
     const auto floats = [](const std::string& text) {
         std::vector<float> v;
@@ -819,7 +819,7 @@ void GameApp::destroyUiArt() {
 }
 
 void GameApp::applySettings() {
-    window().setFullscreen(settings_.fullscreen && !argValue("--windowed"));
+    window().setFullscreen((settings_.fullscreen || argValue("--fullscreen")) && !argValue("--windowed"));
     input().setLookSensitivity(settings_.mouseSensitivity);
     applyVolumes();
     applyControls();

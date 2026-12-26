@@ -16,7 +16,7 @@ VulkanDevice::~VulkanDevice() {
     shutdown();
 }
 
-void VulkanDevice::init(SDL_Window* window) {
+void VulkanDevice::init(SDL_Window* window, [[maybe_unused]] bool validate) {
     volkInitialize();
 
     vkb::InstanceBuilder builder;
@@ -25,7 +25,7 @@ void VulkanDevice::init(SDL_Window* window) {
             .set_engine_name("nu_engine")
             .require_api_version(1, 3, 0)
 #if defined(NU_VALIDATION)
-            .request_validation_layers(true)
+            .request_validation_layers(validate)
             .use_default_debug_messenger()
 #endif
             .enable_extension(VK_KHR_SURFACE_EXTENSION_NAME)

@@ -34,7 +34,8 @@ public:
     VulkanDevice(const VulkanDevice&) = delete;
     VulkanDevice& operator=(const VulkanDevice&) = delete;
 
-    void init(SDL_Window* window);
+    /// `validate`: with the validation layers (dev and debug builds only; they cost most of a frame's CPU time).
+    void init(SDL_Window* window, bool validate = false);
     void shutdown();
 
     [[nodiscard]] VkInstance instance() const { return instance_; }

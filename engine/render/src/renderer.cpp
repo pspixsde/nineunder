@@ -11,6 +11,9 @@
 #include <chrono>
 #include <cmath>
 #include <cstring>
+#include <fstream>
+#include <future>
+#include <iterator>
 #include <stdexcept>
 #include <vector>
 
@@ -94,6 +97,7 @@ constexpr VmaAllocationCreateFlags kDynamicBuffer =
     VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT | VMA_ALLOCATION_CREATE_MAPPED_BIT;
 
 constexpr uint32_t kFirstDrawCapacity = 4096;
+constexpr const char* kPipelineCacheFile = "pipeline_cache.bin"; ///< Beside the exe.
 
 [[nodiscard]] float msSince(std::chrono::steady_clock::time_point start) {
     return std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - start).count();
@@ -127,9 +131,9 @@ Renderer::~Renderer() {
     shutdown();
 }
 
-void Renderer::init(SDL_Window* window, uint32_t width, uint32_t height, bool vsync) {
+void Renderer::init(SDL_Window* window, uint32_t width, uint32_t height, bool vsync, bool validate) {
     extent_ = {width, height};
-    device_.init(window);
+    device_.init(window, validate);
     swapchain_.init(device_, width, height, vsync);
     profiler_.init(device_, kFramesInFlight);
     shaders_.init(&device_);
@@ -151,7 +155,9 @@ void Renderer::init(SDL_Window* window, uint32_t width, uint32_t height, bool vs
     if (!ensureShaders()) {
         throw std::runtime_error("Failed to load shaders (expected shaders/*.spv; build the nu_shaders target)");
     }
+    loadPipelineCache();
     createPipelines();
+    savePipelineCache();
     ready_ = true;
     NU_LOG_INFO("Renderer initialized (HDR + bloom + AO, {}x MSAA, {}x{} shadow map)", static_cast<int>(sceneSamples_),
                 kShadowMapSize, kShadowMapSize);
@@ -170,6 +176,10 @@ void Renderer::shutdown() {
     waitIdle();
     device_.destroyBuffer(screenshotBuffer_);
     destroyPipelines();
+    if (pipelineCache_) {
+        vkDestroyPipelineCache(device_.device(), pipelineCache_, nullptr);
+        pipelineCache_ = VK_NULL_HANDLE;
+    }
     destroyPostResources();
     destroyShadowResources();
     destroyMaterialResources();
@@ -784,9 +794,9 @@ VkPipelineShaderStageCreateInfo shaderStage(VkShaderStageFlagBits stage, VkShade
     return info;
 }
 
-VkPipeline buildPipeline(VkDevice device, const VkGraphicsPipelineCreateInfo& info, const char* what) {
+VkPipeline buildPipeline(VkDevice device, VkPipelineCache cache, const VkGraphicsPipelineCreateInfo& info, const char* what) {
     VkPipeline pipeline = VK_NULL_HANDLE;
-    if (vkCreateGraphicsPipelines(device, VK_NULL_HANDLE, 1, &info, nullptr, &pipeline) != VK_SUCCESS) {
+    if (vkCreateGraphicsPipelines(device, cache, 1, &info, nullptr, &pipeline) != VK_SUCCESS) {
         throw std::runtime_error(std::string("Failed to create pipeline: ") + what);
     }
     return pipeline;
@@ -857,7 +867,7 @@ VkPipeline Renderer::createMeshPipeline(BlendMode mode, ShaderClass shader, bool
         b.dstAlphaBlendFactor = VK_BLEND_FACTOR_ONE;
         b.alphaBlendOp = VK_BLEND_OP_ADD;
     }
-    return buildPipeline(device_.device(), base.info(stages.data(), 2, &vertexInput.state, pipelineLayout_),
+    return buildPipeline(device_.device(), pipelineCache_, base.info(stages.data(), 2, &vertexInput.state, pipelineLayout_),
                          "mesh");
 }
 
@@ -873,7 +883,7 @@ VkPipeline Renderer::createDepthPipeline(bool skinned) {
     base.depth.depthTestEnable = VK_TRUE;
     base.depth.depthWriteEnable = VK_TRUE;
     base.depth.depthCompareOp = VK_COMPARE_OP_LESS;
-    return buildPipeline(device_.device(), base.info(&stage, 1, &vertexInput.state, pipelineLayout_), "depth");
+    return buildPipeline(device_.device(), pipelineCache_, base.info(&stage, 1, &vertexInput.state, pipelineLayout_), "depth");
 }
 
 VkPipeline Renderer::createShadowPipeline(bool skinned) {
@@ -890,7 +900,7 @@ VkPipeline Renderer::createShadowPipeline(bool skinned) {
     base.depth.depthWriteEnable = VK_TRUE;
     base.depth.depthCompareOp = VK_COMPARE_OP_LESS;
     base.blend.attachmentCount = 0;
-    return buildPipeline(device_.device(), base.info(&stage, 1, &vertexInput.state, pipelineLayout_), "shadow");
+    return buildPipeline(device_.device(), pipelineCache_, base.info(&stage, 1, &vertexInput.state, pipelineLayout_), "shadow");
 }
 
 VkPipeline Renderer::createFullscreenPipeline(VkShaderModule frag, VkFormat format, bool additive) {
@@ -912,7 +922,42 @@ VkPipeline Renderer::createFullscreenPipeline(VkShaderModule frag, VkFormat form
         b.dstAlphaBlendFactor = VK_BLEND_FACTOR_ONE;
         b.alphaBlendOp = VK_BLEND_OP_ADD;
     }
-    return buildPipeline(device_.device(), base.info(stages.data(), 2, &noVertices, postLayout_), "post");
+    return buildPipeline(device_.device(), pipelineCache_, base.info(stages.data(), 2, &noVertices, postLayout_), "post");
+}
+
+void Renderer::loadPipelineCache() {
+    // The driver checks the header itself and ignores a file from another driver or card.
+    std::vector<char> data;
+    if (std::ifstream in(Paths::exeDir() / kPipelineCacheFile, std::ios::binary); in) {
+        data.assign(std::istreambuf_iterator<char>(in), {});
+    }
+    VkPipelineCacheCreateInfo info{VK_STRUCTURE_TYPE_PIPELINE_CACHE_CREATE_INFO};
+    info.initialDataSize = data.size();
+    info.pInitialData = data.empty() ? nullptr : data.data();
+    if (vkCreatePipelineCache(device_.device(), &info, nullptr, &pipelineCache_) != VK_SUCCESS) {
+        info.initialDataSize = 0;
+        info.pInitialData = nullptr;
+        vkCreatePipelineCache(device_.device(), &info, nullptr, &pipelineCache_);
+    }
+    pipelineCacheSize_ = data.size();
+}
+
+void Renderer::savePipelineCache() {
+    size_t size = 0;
+    if (!pipelineCache_ || vkGetPipelineCacheData(device_.device(), pipelineCache_, &size, nullptr) != VK_SUCCESS ||
+        size == pipelineCacheSize_) { // nothing new in it
+        return;
+    }
+    std::vector<char> data(size);
+    if (vkGetPipelineCacheData(device_.device(), pipelineCache_, &size, data.data()) != VK_SUCCESS) {
+        return;
+    }
+    std::ofstream out(Paths::exeDir() / kPipelineCacheFile, std::ios::binary | std::ios::trunc);
+    if (!out.write(data.data(), static_cast<std::streamsize>(size))) {
+        NU_LOG_WARN("Pipeline cache not saved: the next start compiles the shaders again");
+        return;
+    }
+    pipelineCacheSize_ = size;
 }
 
 void Renderer::createPipelines() {
@@ -922,9 +967,14 @@ void Renderer::createPipelines() {
     layoutInfo.pSetLayouts = setLayouts.data();
     vkCreatePipelineLayout(device_.device(), &layoutInfo, nullptr, &pipelineLayout_);
 
-    const auto make = [this](BlendMode blend, ShaderClass shader, bool skinned) {
-        meshPipelines_[static_cast<size_t>(blend)][static_cast<size_t>(shader)][skinned ? 1 : 0] =
-            createMeshPipeline(blend, shader, skinned);
+    // Compiling the big shaders takes seconds, so every pipeline is built on a thread of its own.
+    std::vector<std::future<void>> jobs;
+    const auto build = [&jobs](VkPipeline& out, auto create) {
+        jobs.push_back(std::async(std::launch::async, [&out, create] { out = create(); }));
+    };
+    const auto make = [&](BlendMode blend, ShaderClass shader, bool skinned) {
+        build(meshPipelines_[static_cast<size_t>(blend)][static_cast<size_t>(shader)][skinned ? 1 : 0],
+              [=, this] { return createMeshPipeline(blend, shader, skinned); });
     };
     for (const bool skinned : {false, true}) {
         for (const BlendMode blend : {BlendMode::Opaque, BlendMode::Alpha, BlendMode::Additive, BlendMode::Masked}) {
@@ -933,19 +983,25 @@ void Renderer::createPipelines() {
         for (const ShaderClass shader : {ShaderClass::Plain, ShaderClass::Surface, ShaderClass::Molten}) {
             make(BlendMode::Opaque, shader, skinned);
         }
-        depthPipelines_[skinned ? 1 : 0] = createDepthPipeline(skinned);
-        shadowPipelines_[skinned ? 1 : 0] = createShadowPipeline(skinned);
+        build(depthPipelines_[skinned ? 1 : 0], [=, this] { return createDepthPipeline(skinned); });
+        build(shadowPipelines_[skinned ? 1 : 0], [=, this] { return createShadowPipeline(skinned); });
     }
     make(BlendMode::Opaque, ShaderClass::Sky, false);
     make(BlendMode::Alpha, ShaderClass::Mist, false);
     make(BlendMode::Masked, ShaderClass::Plain, false);
     make(BlendMode::Masked, ShaderClass::Surface, false);
     make(BlendMode::Masked, ShaderClass::Vale, false);
-    bloomDownPipeline_ = createFullscreenPipeline(bloomDownModule_, kHdrFormat, false);
-    bloomUpPipeline_ = createFullscreenPipeline(bloomUpModule_, kHdrFormat, true);
-    compositePipeline_ = createFullscreenPipeline(compositeModule_, swapchain_.format(), false);
-    aoPipeline_ = createFullscreenPipeline(aoModule_, kAoFormat, false);
-    aoBlurPipeline_ = createFullscreenPipeline(aoBlurModule_, kAoFormat, false);
+    const auto post = [&](VkPipeline& out, VkShaderModule frag, VkFormat format, bool additive) {
+        build(out, [=, this] { return createFullscreenPipeline(frag, format, additive); });
+    };
+    post(bloomDownPipeline_, bloomDownModule_, kHdrFormat, false);
+    post(bloomUpPipeline_, bloomUpModule_, kHdrFormat, true);
+    post(compositePipeline_, compositeModule_, swapchain_.format(), false);
+    post(aoPipeline_, aoModule_, kAoFormat, false);
+    post(aoBlurPipeline_, aoBlurModule_, kAoFormat, false);
+    for (std::future<void>& job : jobs) {
+        job.get();
+    }
 }
 
 void Renderer::destroyPipelines() {
@@ -1031,6 +1087,8 @@ void Renderer::drawScene(const Camera& camera, const RenderScene& scene) {
         return;
     }
 
+    const auto listStart = std::chrono::steady_clock::now();
+
     // Directional light frustum fitted to a fixed sphere (stable, no shimmer).
     const Vec3 lightDir = glm::normalize(scene.lightDir);
     const float radius = std::max(scene.shadow.radius, 1.0f);
@@ -1078,6 +1136,8 @@ void Renderer::drawScene(const Camera& camera, const RenderScene& scene) {
     uploadDraws();
 
     stats_.drawItems = static_cast<uint32_t>(scene.draws.size());
+    stats_.listMs = msSince(listStart);
+    const auto recordStart = std::chrono::steady_clock::now();
     vkCmdBindDescriptorSets(frame.cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipelineLayout_, 0, 1,
                             &frameSets_[frameIndex_], 0, nullptr);
     recordShadowPass(frame.cmd);
@@ -1090,6 +1150,8 @@ void Renderer::drawScene(const Camera& camera, const RenderScene& scene) {
     profiler_.mark(frame.cmd, GpuPass::Bloom);
     recordComposite(frame.cmd, scene);
     profiler_.mark(frame.cmd, GpuPass::Composite);
+    stats_.recordMs = msSince(recordStart);
+    sceneDone_ = std::chrono::steady_clock::now();
 }
 
 void Renderer::uploadSkinPalettes(const RenderScene& scene) {
@@ -1564,6 +1626,7 @@ void Renderer::endFrame(const std::function<void(VkCommandBuffer)>& prepareUi,
     submit.pSignalSemaphoreInfos = &signalInfo;
 
     vkQueueSubmit2(device_.graphicsQueue(), 1, &submit, frame.inFlight);
+    stats_.uiMs = msSince(sceneDone_);
 
     const auto presentStart = std::chrono::steady_clock::now();
     const VkResult presentResult = swapchain_.present(device_.graphicsQueue(), imageIndex_, renderFinished);

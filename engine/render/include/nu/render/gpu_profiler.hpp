@@ -22,6 +22,9 @@ struct FrameStats {
     uint64_t triangles = 0;       ///< As drawCalls: after culling.
     uint64_t shadowTriangles = 0;
     float waitMs = 0.0f;          ///< CPU blocked on the GPU or the display.
+    float listMs = 0.0f;          ///< CPU: culling, batching, copying to the GPU.
+    float recordMs = 0.0f;        ///< CPU: recording commands.
+    float uiMs = 0.0f;            ///< CPU: from the end of the scene to the submit.
     float gpuMs = 0.0f;
     std::array<float, kGpuPassCount> passMs{};
 };

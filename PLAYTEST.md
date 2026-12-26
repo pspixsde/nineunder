@@ -112,8 +112,8 @@ and [v0.15–v0.20](docs/archive/PLAYTEST_v0.15-v0.20.md).
 
 ### Parked (not scheduled)
 
-- **Characters 2–3, inventory of 9 items** (see *Owner to-do list*) — after
-  `1.0.0`; the MVP is Scoriath only (Q4).
+- **Characters 2–3** (see *Owner to-do list*) — after `1.0.0`; the MVP is Scoriath only (Q4). The inventory of 9 items
+  became the [vestiges](#unreleased--vestiges).
 
 ---
 

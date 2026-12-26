@@ -278,6 +278,8 @@ He does not command them, and they share no hive mind. He **builds them and sets
 
 ## Items and artifacts
 
+Gear and consumables in play tie into **rarity**, **curses**, and **“pure”** vs **dark** rumor. Below are the items currently in the game.
+
 ### Vestiges
 
 *(Proposals, edit freely. The lines the game shows are in `assets/data/vestiges.json`.)*

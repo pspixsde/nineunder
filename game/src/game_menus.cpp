@@ -264,7 +264,7 @@ ui::HudModel GameApp::buildHudModel() {
     m.fps = fps();
     m.wave = run_.wave + 1;
     m.waveCount = waveCount();
-    m.testEnemy = testEnemy_ ? archetype(*testEnemy_).name : nullptr;
+    m.testEnemy = testBoth_ ? "Both Unbound Wardens" : testEnemy_ ? archetype(*testEnemy_).name : nullptr;
     const int here = arenaMap_.places.empty() ? -1 : placeHere();
     if (!arenaMap_.places.empty()) { // where he is counts, not how many waves have come
         m.wave = 1 + 10 * (here + 1) + (here >= 0 ? encounter_.places[static_cast<size_t>(here)].wave : 0);
@@ -273,7 +273,7 @@ ui::HudModel GameApp::buildHudModel() {
     }
     m.enemiesAlive = here == encounter_.place ? encounter_.wave.remaining() + static_cast<int>(encounter_.arriving.size()) : 0;
     m.stirring = encounter_.phase == EncounterPhase::Stirring && encounter_.wave.sent == 0;
-    m.wardens = encounter_.phase == EncounterPhase::Wardens;
+    m.wardens = testBoth_ || encounter_.phase == EncounterPhase::Wardens;
     m.arenaCleared = exitOpen();
     if (encounter_.bannerTimer > 0.0f && encounter_.banner != nullptr) {
         m.banner = encounter_.banner;

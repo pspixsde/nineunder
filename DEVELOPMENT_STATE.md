@@ -151,6 +151,8 @@ See `README.md`. Short path: VS Developer shell → `cmake --preset dev` →
   the Weighing Court and the last waves are not yet checked by hand. His sounds are placeholders, with no footsteps or coffin drag. Open on the model:
   finger and toe nails, a small pit in the skin of his upper back, a rough strap patch beside it.
 - **Wardens.** The twins reuse Brute sounds. Kick, lantern, flames, chain snare, pair play and rage are checked in scripted runs only: feel, fairness and the difficulty after buying skills are not yet checked by hand.
+- **Body collision.** Checked in tests and scripted fights (pressing, circling, dashes, a swarm, a corner, a plugged gap): how solid
+  Brutes and Wardens feel, the pull of a swarm on his speed and the harder fights up close are not yet checked by hand.
 - **Audio.** Review the Imp's Zapsplat wind-up and death sounds alongside the new models.
   Other mixes reuse them, so check [audio dependencies](docs/AUDIO.md) before replacing files.
 

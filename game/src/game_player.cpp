@@ -65,6 +65,7 @@ PlayerAnimInput GameApp::playerAnimInput() {
     in.airborne = footing_.airborne();
     in.wade = footing_.inInk();
     in.sink = footing_.sink();
+    in.onGround = character().onGround();
     return in;
 }
 

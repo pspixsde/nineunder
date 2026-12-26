@@ -170,6 +170,19 @@ void GameApp::strikeProp(size_t index, int power, const nu::Vec3& dir, bool his)
                  b.broken ? ": broken" : "");
 }
 
+void GameApp::strikeUrnsAhead(const nu::Vec3& feet, const nu::Vec3& dir, float reach) {
+    for (size_t i = 0; i < breakables_.size(); ++i) {
+        const MapObject& obj = arenaMap_.objects[i];
+        if (obj.kind != MapObjectKind::Urn || breakables_[i].broken || std::abs(obj.position.y - feet.y) > kReachHeight) {
+            continue;
+        }
+        const nu::Vec3 to{obj.position.x - feet.x, 0.0f, obj.position.z - feet.z};
+        if (glm::dot(to, dir) > 0.0f && glm::length(to) < reach + breakableRadius(obj.kind) * propScale(obj)) {
+            strikeProp(i, tuning_.breakables.urnHits, dir);
+        }
+    }
+}
+
 void GameApp::strikePropsAround(const nu::Vec3& center, float radius, float height, int power) {
     for (size_t i = 0; i < breakables_.size(); ++i) {
         const MapObject& obj = arenaMap_.objects[i];

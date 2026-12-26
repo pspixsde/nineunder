@@ -1,5 +1,6 @@
 # Game logic with no GPU / window dependency, shared with nu_tests.
 add_library(NineUnderLogic STATIC
+    src/body_contact.cpp
     src/breakables.cpp
     src/camera_feel.cpp
     src/cloth_sim.cpp
@@ -29,6 +30,7 @@ add_executable(NineUnder
     src/main.cpp
     src/game_app.cpp
     src/game_abilities.cpp
+    src/game_bodies.cpp
     src/game_breakables.cpp
     src/game_combat.cpp
     src/game_cutscene.cpp

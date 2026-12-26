@@ -3,6 +3,7 @@
 #include "ambient_fx.hpp"
 #include "ability_fx.hpp"
 #include "body_fire.hpp"
+#include "body_contact.hpp"
 #include "breakables.hpp"
 #include "camera_feel.hpp"
 #include "cutscene.hpp"
@@ -319,6 +320,7 @@ struct PlayerCombat {
     nu::Vec3 dashDir{0.0f, 0.0f, 1.0f}; ///< Flat; steered toward input / aim while dashing.
     nu::Vec3 dashStart{0.0f};
     nu::Vec3 dashLastPos{0.0f};      ///< Where he was last tick (to tell when a wall stops him).
+    float dashOver = 0.0f;           ///< Seconds it has gone on to come out of a heavy body.
     float dashExpected = 0.0f;       ///< Metres he should have covered since last tick.
     int dashBlockedTicks = 0;
     float dashScorchDistance = 0.0f; ///< Metres since the last scorch patch.
@@ -384,6 +386,7 @@ private:
     /// `power` hits on a prop from `dir`; does nothing to what does not break. `his`: Scoriath's doing, which angers a Scavenger Brute near it.
     void strikeProp(size_t index, int power, const nu::Vec3& dir, bool his = true);
     void strikePropsAround(const nu::Vec3& center, float radius, float height, int power);
+    void strikeUrnsAhead(const nu::Vec3& feet, const nu::Vec3& dir, float reach);
     void breakProp(size_t index, const nu::Mat4& at, const nu::Vec3& dir, const nu::Vec2& swing);
     void updateBreakables(float dt);
     void drawShards(nu::RenderScene& scene);
@@ -412,6 +415,15 @@ private:
     void landEnemy(Enemy& enemy);
     /// Bodies that overlap are moved apart (after the AI step).
     void separateEnemies();
+    // Body against body (game_bodies.cpp)
+    [[nodiscard]] bool inHisWay(const Enemy& enemy);
+    [[nodiscard]] BodyContact bodyOf(const Enemy& enemy) const;
+    /// He stands right against it.
+    [[nodiscard]] bool leansOn(const Enemy& enemy);
+    /// His dash would end inside a heavy body, or has not left it yet.
+    [[nodiscard]] bool dashingThrough();
+    nu::Vec3 walkAmongEnemies(const nu::Vec3& velocity, float dt);
+    void enemiesGiveWay(float dt);
     void faceToward(Enemy& enemy, const nu::Vec3& dir, float dt);
     /// One step of a body with weight (archetype turnRate): turns towards `dir` and runs along its facing.
     void stride(Enemy& enemy, const nu::Vec3& dir, float speed, float dt, float turn = 1.0f);
@@ -691,7 +703,7 @@ private:
     void endDash(const char* why);
     [[nodiscard]] bool dashActive() const { return player_.dashTimer > 0.0f; }
     /// Dash speed now: full burst, easing back to a run over the last 30 %.
-    [[nodiscard]] float dashSpeedNow() const;
+    [[nodiscard]] float dashSpeedNow();
     /// A scorch patch (burns and slows enemies). `duration` < 0: the scorch trail's. `molten`:
     /// laid by the lava wave (Molten Wake).
     [[nodiscard]] nu::Vec3 groundUnder(const nu::Vec3& at) const;
@@ -811,6 +823,8 @@ private:
     GameSettings settings_{};
     bool skillTreeOpen_ = false;
     std::optional<EnemyType> testEnemy_;
+    bool testBoth_ = false; ///< Both Wardens at once: the round after the single one.
+    void nextTestEnemy();
     ArenaMap arenaMap_{};
     int editorSelection_ = -3; // -2 spawn, -1 nextLevel, >=0 object, -3 none
     bool editorDragging_ = false;
@@ -894,6 +908,7 @@ private:
     std::string controlsNotice_;
 
     std::vector<Enemy> enemies_{};
+    std::vector<BodyContact> nearBodies_; ///< Scratch of walkAmongEnemies.
     Tuning tuningBase_{}; ///< As loaded from tuning.json.
     Tuning tuning_{};     ///< What plays: tuningBase_ with the owned skills applied (refreshSkills).
     SkillTree skillTree_{};
@@ -968,6 +983,7 @@ private:
         std::string ability; ///< q, dash, dashleft, dashright, barrier, ult
         float at = 0.0f;     ///< Seconds of play.
     };
+    [[nodiscard]] const Enemy* nearestEnemy(const nu::Vec3& to) const;
     std::vector<DevAbilityUse> devAbilityPlan_; ///< `--autoability` (dev): scripted ability checks.
     float devPlayTime_ = 0.0f;
     float devSteer_ = 0.0f; ///< -1 / +1: the scripted dash steers as if A / D were held.
@@ -977,6 +993,8 @@ private:
     std::vector<float> devOrbit_; ///< `--orbit`: yaw offset, pitch, distance, height.
     float devVale_ = -1.0f; ///< `--vale`: how much of the vale is left, whatever the game says.
     float devWalkTimer_ = 0.0f; ///< `walk` / `walkturn` items: seconds of scripted walking left.
+    float devHug_ = 0.0f;       ///< `hug` / `orbit` items: the scripted walk leans into the nearest enemy, or circles it (radians off).
+    bool devHugging_ = false;
     float devWalkTurn_ = 0.0f;  ///< Radians per second the scripted walk curves (walkturn).
     nu::Vec3 devWalkDir_{0.0f};
     bool devWalkLog_ = false; ///< `exitwalk`: log the position twice a second.

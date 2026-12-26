@@ -4,6 +4,7 @@
 
 #include "game_constants.hpp"
 #include "player_body.hpp"
+#include "surface.hpp"
 
 #include "nu/core/log.hpp"
 #include "nu/physics/character_controller.hpp"
@@ -84,6 +85,7 @@ void GameApp::probeTraps() {
     std::vector<nu::CharacterController> walkers(std::clamp(std::thread::hardware_concurrency(), 2u, 16u) - 1u); // he, many times over
     for (nu::CharacterController& w : walkers) {
         w.init(physics(), desc);
+        w.setFoothold(isFoothold);
     }
     const auto step = [&](nu::CharacterController& body, const nu::Vec3& start, const nu::Vec3& dir, float speed, int ticks) {
         body.setPosition(start);

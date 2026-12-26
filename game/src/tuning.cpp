@@ -255,6 +255,15 @@ std::vector<TuningField> tuningFields(Tuning& t) {
         }
     }
 
+    BodyTuning& body = t.bodies;
+    add("bodies.heavyKnockback", body.heavyKnockback);
+    add("bodies.touch", body.touch);
+    add("bodies.heavySlow", body.heavySlow);
+    add("bodies.lightSlow", body.lightSlow);
+    add("bodies.shoveSpeed", body.shoveSpeed);
+    add("bodies.easeSpeed", body.easeSpeed);
+    add("bodies.yieldSpeed", body.yieldSpeed);
+
     EncounterTuning& w = t.encounter;
     add("encounter.waveBreather", w.waveBreather);
     add("encounter.riseTelegraph", w.riseTelegraph);

@@ -56,10 +56,16 @@ void GameApp::onInit() {
                 break;
             }
         }
+        if (*id == "wardens") {
+            testEnemy_ = EnemyType::Warden;
+            testBoth_ = true;
+        }
         if (!testEnemy_) {
-            throw std::invalid_argument("--test-enemy expects imp, hellhound, brute or warden");
+            throw std::invalid_argument("--test-enemy expects imp, hellhound, brute, warden or wardens");
         }
     }
+    character().setFoothold(isFoothold);
+    character().setVelocityFilter([this](const nu::Vec3& velocity, float dt) { return walkAmongEnemies(velocity, dt); });
     buildArenaOne();
     loadEnvModels();
     playerAnim_.load(renderer(), nu::Paths::resolveData("models/character/chr_scoriath.glb"));
@@ -128,7 +134,7 @@ void GameApp::onInit() {
     // draws enemy paths and AI states and logs where shots land; `--wave N` starts at wave N; `--autoability
     // q@1.5,dash@3,dashleft@5` uses abilities at those seconds into play (dashleft / dashright
     // steer the dash as if A / D were held; also barrier, ult, reload; bite60 deals 60 damage the barrier can take; walk / walkturn walk 1.6 s straight
-    // or curving, exitwalk through the gate; skip skips a cutscene; vale0.6 leaves that much of the vale; shot takes a screenshot at that play time next to `--screenshot`, which itself
+    // or curving, hug8 presses against the nearest enemy for 8 s and orbit8 circles it, next is F6 on the testing ground, exitwalk through the gate; skip skips a cutscene; vale0.6 leaves that much of the vale; shot takes a screenshot at that play time next to `--screenshot`, which itself
     // fires later and quits; slay kills one targetable enemy; imp2.6 puts a badly hurt Imp 2.6 m in front of him, finish finishes it);
     // `--level N` starts at level N; `--shotview file.ppm` paints what shots hit
     // from the camera, to hold against a screenshot: scenery that is missing there lets shots through;
@@ -876,6 +882,7 @@ nu::Vec3 GameApp::playerFlatMoveDir() {
 void GameApp::enterMainMenu() {
     if (testEnemy_) {
         testEnemy_.reset();
+        testBoth_ = false;
         loadArenaOne();
         restartWorldLoops();
         resetEncounter();
@@ -907,6 +914,13 @@ void GameApp::closeSettings() {
         return;
     }
     enterMainMenu();
+}
+
+void GameApp::nextTestEnemy() {
+    testBoth_ = testEnemy_ == EnemyType::Warden && !testBoth_;
+    if (!testBoth_) {
+        testEnemy_ = static_cast<EnemyType>((static_cast<size_t>(*testEnemy_) + 1) % tuning_.enemies.size());
+    }
 }
 
 void GameApp::startPlay() {
@@ -1284,7 +1298,7 @@ void GameApp::onFixedUpdate(float dt) {
         const bool next = input().consumeKeyPressed(nu::Key::F6);
         if (next || input().consumeKeyPressed(nu::Key::F5)) {
             if (next) {
-                testEnemy_ = static_cast<EnemyType>((static_cast<size_t>(*testEnemy_) + 1) % tuning_.enemies.size());
+                nextTestEnemy();
             }
             startPlay();
             holdTick();

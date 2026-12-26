@@ -47,6 +47,7 @@ constexpr float kCoffinLength = 1.7f;      ///< What he swings, for the dust it 
 constexpr float kCoffinHalfWidth = 0.32f;
 constexpr float kLungeSpring = 1.24f;      ///< The leap starts this much faster than it is on average...
 constexpr float kLungeLand = 0.28f;        ///< ...and lands this fast; the rest it slides out.
+constexpr float kSwingSide = -0.17f;       ///< Cosine: a slam catches who leans on the Brute as far round as his shoulder.
 constexpr float kLungeFacing = 0.3f;       ///< Cosine: it turns to him before it winds up.
 
 // Bodies with weight (archetype turnRate).
@@ -318,9 +319,11 @@ void GameApp::separateEnemies() {
                 continue;
             }
             d = dist > 1.0e-3f ? d / dist : nu::Vec3{1.0f, 0.0f, 0.0f};
-            const float half = (minDist - dist) * 0.5f;
-            moveEnemy(a, d * half);
-            moveEnemy(b, -d * half);
+            // The lighter one makes way: an Imp does not budge a Warden.
+            const float light = archetype(a).knockback;
+            const float share = light / std::max(1.0e-3f, light + archetype(b).knockback);
+            moveEnemy(a, d * ((minDist - dist) * share));
+            moveEnemy(b, d * ((dist - minDist) * (1.0f - share)));
         }
     }
 }
@@ -579,7 +582,9 @@ void GameApp::updateLunge(Enemy& enemy, float dt) {
         const nu::Vec3 to = character().position() - enemy.position;
         const float ahead = to.x * enemy.lungeDir.x + to.z * enemy.lungeDir.z;
         const float aside = std::abs(to.x * enemy.lungeDir.z - to.z * enemy.lungeDir.x);
-        if (ahead > 0.0f && aside < arch.bodyRadius) {
+        if (leansOn(enemy)) {
+            step = 0.0f; // planted: it does not step past who leans on it
+        } else if (ahead > 0.0f && aside < arch.bodyRadius) {
             step = std::min(step, std::max(0.0f, ahead - arch.slamStand));
         }
     }
@@ -649,7 +654,8 @@ void GameApp::slamDown(Enemy& enemy) {
     const float along = std::clamp(glm::dot(to, enemy.lungeDir), 0.0f, arch.slamReach);
     const float off = glm::length(to - enemy.lungeDir * along);
     const float playerFeet = playerPos.y - kPlayerFootOffset;
-    enemy.lungeHit = off <= arch.slamRadius + kPlayerCapsuleRadius * 0.5f &&
+    const bool against = leansOn(enemy) && glm::dot(to, enemy.lungeDir) >= kSwingSide * dist;
+    enemy.lungeHit = (off <= arch.slamRadius + kPlayerCapsuleRadius * 0.5f || against) &&
                      std::abs(playerFeet - enemy.position.y) < kLungeMaxRise + 0.2f;
     if (enemy.lungeHit) {
         const nu::Vec3 at = enemy.position + enemy.lungeDir * along + nu::Vec3{0.0f, 1.0f, 0.0f};
@@ -659,7 +665,8 @@ void GameApp::slamDown(Enemy& enemy) {
         hitPlayer(arch.attackDamage, at, static_cast<int>(&enemy - enemies_.data()));
     }
     if (aiDebug_) {
-        NU_GAME_INFO("{} slammed and {} (HP {})", arch.name, enemy.lungeHit ? "hit" : "missed", run_.hp);
+        const float round = std::acos(std::clamp(glm::dot(to, enemy.lungeDir) / std::max(dist, 1.0e-3f), -1.0f, 1.0f));
+        NU_GAME_INFO("{} slammed and {} at {:.1f} m, {:.0f} degrees off (HP {})", arch.name, enemy.lungeHit ? "hit" : "missed", dist, glm::degrees(round), run_.hp);
     }
 }
 
@@ -853,6 +860,7 @@ void GameApp::updateEnemyAi(float dt) {
         updateEnemyAiOne(enemy, dt);
     }
     separateEnemies();
+    enemiesGiveWay(dt);
 }
 
 void GameApp::drawAiDebug(nu::RenderScene& scene) {

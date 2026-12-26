@@ -2,6 +2,7 @@
 
 #include "cloth_sim.hpp"
 #include "fissures.hpp"
+#include "player_footing.hpp"
 
 #include "nu/assets/model_asset.hpp"
 #include "nu/assets/skinning.hpp"
@@ -40,6 +41,7 @@ struct PlayerAnimInput {
     bool airborne = false;                 ///< Nothing under him, and it is not just a step.
     float wade = 0.0f;                     ///< 0..1: how much of his gait is fighting ink.
     float sink = 0.0f;                     ///< Metres the ink has pulled him down.
+    bool onGround = true;
 };
 
 /// Scoriath's skinned model (models/character/chr_scoriath.glb, built by
@@ -166,6 +168,7 @@ private:
     float wadeBlend_ = 0.0f; ///< Of the run, how much is wading instead.
     float wadePhase_ = 0.0f;
     float sink_ = 0.0f;
+    StepEase stepEase_;
     bool pulled_ = false;
     bool airborne_ = false;
     float airBlend_ = 0.0f;

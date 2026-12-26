@@ -67,6 +67,11 @@ inline constexpr size_t kNoObject = static_cast<size_t>(-1);
     return bodyUseFromUserData(userData) != BodyUse::Shots && bodyUseFromUserData(userData) != BodyUse::Backdrop;
 }
 
+/// What Scoriath may step up onto: the ground, stairs, the rim of a pool. Placed props are not: he goes round them.
+[[nodiscard]] inline bool isFoothold(uint64_t userData) {
+    return objectFromUserData(userData) < 0;
+}
+
 /// What the camera stays in front of.
 [[nodiscard]] inline bool blocksCamera(uint64_t userData) {
     return surfaceFromUserData(userData) != Surface::Invisible && bodyUseFromUserData(userData) != BodyUse::Shots;

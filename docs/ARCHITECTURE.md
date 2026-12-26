@@ -102,6 +102,10 @@ runs repeatable, for picture comparisons. Time the `release` preset: `dev` spend
 
 - Jolt Physics.
 - Player: `CharacterVirtual` capsule, keyboard/mouse or gamepad.
+  He steps up only onto what `setFoothold` allows (`isFoothold` in `surface.hpp`: the ground, stairs, pool rims); every placed prop
+  is a wall to him, however low. `setVelocityFilter` changes the way he wants to go before the world stops it.
+- Enemies have no physics bodies. What he walks into when he walks into one is worked out in `body_contact.cpp`: Brutes and
+  Wardens are solid and he slides round them, Imps and Hellhounds are shouldered aside, a dash goes through all of them.
 - Four object layers (`engine/physics/src/layers.hpp`): solid bodies, bodies only raycasts find, debris, and the character.
   Debris (`addDebris`: loose convex pieces) falls on solids and on itself; he walks through it and raycasts miss it.
 - Static bodies: boxes, upright cylinders (column shafts) and triangle meshes, which bodies can share
@@ -133,6 +137,7 @@ runs repeatable, for picture comparisons. Time the `release` preset: `dev` spend
 | `steel_fx.cpp` | The Wardens' part of `AbilityFx`, without fire: the air a fast blade cuts (one skinned ribbon, a joint per row, evenly spaced in time; `slashShape` in `mesh.slang`), and iron on stone (chips, slabs, dust) |
 | `body_fire.cpp`, `fissures.cpp` | The flames, embers and drops on Scoriath's body; the cracks they come out of |
 | `game_breakables.cpp`, `breakables.cpp` | Props that break: strikes, bodies per state, flying pieces, cages that come down as loose iron, the hanging cage that swings; the rules and shard motion (no GPU code, tested) |
+| `game_bodies.cpp`, `body_contact.cpp` | Body against body: who is in his way (`walkAmongEnemies`), who gives way to him (`enemiesGiveWay`), a passage one of them plugs, a dash that would end inside one; the rules (no GPU code, tested). `--autoability hug8` / `orbit8` press against the nearest enemy or circle it |
 | `game_combat.cpp` | Damage, hit feel, projectiles (swept against the world and bodies), impacts, scorch / burn ticks, VFX, damage numbers, crosshair aim |
 | `camera_feel.cpp` | What blows do to the picture and never to the aim: shake, dips, the widening view, how much a hit weighs in rapid fire; the camera over stairs and past walls (no GPU code, tested). `--camlog file.csv` with `--autoaim 1 --autofire 40` records a fight frame by frame (`--autoaim 2` also aims at body height) |
 | `ink_fx.cpp`, `skin_mesh.hpp` | `InkFx`: what the ink does when something goes into it. The plunge of a shot (crown, rope, glow under a crust, steam), the wash and cords round his legs. Looks only, no damage. The skinned surface it draws them with |

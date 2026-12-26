@@ -232,6 +232,7 @@ void PlayerAnimator::reset(const PlayerAnimInput& input) {
     wadeBlend_ = 0.0f;
     wadePhase_ = 0.0f;
     sink_ = 0.0f;
+    stepEase_.reset();
     pulled_ = false;
     airborne_ = false;
     airBlend_ = 0.0f;
@@ -647,6 +648,7 @@ void PlayerAnimator::update(float dt, const PlayerAnimInput& input) {
 
     // Velocity from the position delta (a respawn jump is ignored).
     nu::Vec3 delta = input.position - lastPosition_;
+    stepEase_.step(dt, delta.y, glm::length(nu::Vec2{delta.x, delta.z}), input.onGround);
     delta.y = 0.0f;
     lastPosition_ = input.position;
     nu::Vec3 velocity{0.0f};
@@ -777,7 +779,7 @@ void PlayerAnimator::update(float dt, const PlayerAnimInput& input) {
 
     carryOver(dt);
 
-    nu::Vec3 feet = input.position - nu::Vec3{0.0f, kFootOffset + sink_, 0.0f};
+    nu::Vec3 feet = input.position - nu::Vec3{0.0f, kFootOffset + sink_ - stepEase_.lag(), 0.0f};
     nu::Quat lie{1.0f, 0.0f, 0.0f, 0.0f};
     if (dead_ && full_.active) { // on a stair or a slope he follows the ground: his knees down to it, then all of him
         const float t = full_.player.time();

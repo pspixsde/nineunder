@@ -65,7 +65,7 @@ From the repo root, in any PowerShell window:
 .\scripts\run.ps1                 # builds what changed (dev preset), then starts the game
 .\scripts\run.ps1 --start play    # extra arguments go to the game (here: skip the menu)
 .\scripts\run.ps1 -NoBuild        # start the last build without building
-.\scripts\run.ps1 --test-enemy brute  # flat testing ground (imp, hellhound, brute, warden)
+.\scripts\run.ps1 --test-enemy brute  # flat testing ground (imp, hellhound, brute, warden, wardens)
 # F5 restarts the duel. F6 starts fresh against the next type. Main Menu leaves the testing ground.
 ```
 

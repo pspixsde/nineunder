@@ -17,6 +17,8 @@ add_executable(nu_tests
     src/test_tuning.cpp
     src/test_terrain.cpp
     src/test_collision.cpp
+    src/test_footholds.cpp
+    src/test_body_contact.cpp
     src/test_breakables.cpp
     src/test_navigation.cpp
     src/test_kit.cpp

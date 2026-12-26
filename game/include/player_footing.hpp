@@ -50,4 +50,17 @@ private:
     bool brokeFree_ = false;
 };
 
+/// A step up or down is taken in one tick. This is how far what is drawn of him still lags behind it (m, + above his
+/// feet), so that he rises onto it instead of popping up. Slopes are left alone: his feet would sink into them.
+class StepEase {
+public:
+    void reset() { lag_ = 0.0f; }
+    /// He `rose` so far in this tick while he `moved` so far across.
+    void step(float dt, float rose, float moved, bool onGround);
+    [[nodiscard]] float lag() const { return lag_; }
+
+private:
+    float lag_ = 0.0f;
+};
+
 } // namespace nine

@@ -6,6 +6,8 @@
 #include <array>
 #include <cmath>
 #include <cstring>
+#include <execution>
+#include <span>
 #include <utility>
 
 namespace nu {
@@ -15,7 +17,152 @@ namespace {
 /// Small enough to cull tightly, large enough that a chunk is worth a draw call.
 constexpr uint32_t kChunkTriangles = 4096;
 
+/// What tells two vertices apart when a surface is made simpler: normal, colour, uv, each worth this many metres of straying.
+constexpr size_t kLodAttributes = 9;
+constexpr std::array<float, kLodAttributes> kLodWeights{0.5f, 0.5f, 0.5f, 0.3f, 0.3f, 0.3f, 0.3f, 0.5f, 0.5f};
+
+struct LodLevel {
+    std::vector<uint32_t> indices;
+    float error = 0.0f;
+};
+
+struct LodSource {
+    const std::vector<Vertex>& vertices;
+    std::vector<uint32_t> same;    ///< Per vertex: the first one equal to it.
+    std::vector<float> attributes; ///< kLodAttributes per vertex, weighed.
+    std::vector<unsigned char> locks; ///< Per vertex: meshopt_SimplifyVertex_Lock on sheets drawn from both sides.
+};
+
+/// A blade of grass or a rag is a triangle and its mirror image: a body without thickness, which the simplifier would
+/// fold away and call it no change at all.
+[[nodiscard]] std::vector<unsigned char> lockSheets(const std::vector<Vertex>& vertices, const std::vector<uint32_t>& indices) {
+    std::vector<uint32_t> place(vertices.size());
+    meshopt_generatePositionRemap(place.data(), &vertices[0].position.x, vertices.size(), sizeof(Vertex));
+    struct Side {
+        std::array<uint32_t, 3> corners; ///< Sorted.
+        bool turned;
+        uint32_t first;
+    };
+    std::vector<Side> sides;
+    sides.reserve(indices.size() / 3);
+    for (uint32_t i = 0; i + 2 < indices.size(); i += 3) {
+        const uint32_t a = place[indices[i]];
+        const uint32_t b = place[indices[i + 1]];
+        const uint32_t c = place[indices[i + 2]];
+        Side side{{a, b, c}, false, i};
+        std::sort(side.corners.begin(), side.corners.end());
+        side.turned = std::array{a, b, c} != side.corners && std::array{b, c, a} != side.corners && std::array{c, a, b} != side.corners;
+        sides.push_back(side);
+    }
+    std::sort(sides.begin(), sides.end(), [](const Side& a, const Side& b) { return a.corners < b.corners; });
+    std::vector<unsigned char> locks(vertices.size(), 0);
+    for (size_t i = 1; i < sides.size(); ++i) {
+        if (sides[i].corners == sides[i - 1].corners && sides[i].turned != sides[i - 1].turned) {
+            for (const uint32_t first : {sides[i].first, sides[i - 1].first}) {
+                for (uint32_t k = 0; k < 3; ++k) {
+                    locks[indices[first + k]] = meshopt_SimplifyVertex_Lock;
+                }
+            }
+        }
+    }
+    return locks;
+}
+
+/// Each level has about a third of the triangles of the one before, until there is little left to take away.
+[[nodiscard]] std::vector<LodLevel> simplify(const LodSource& source, std::vector<uint32_t> from, float error, size_t levels,
+                                             unsigned int options) {
+    constexpr size_t kFewest = 64 * 3;
+    constexpr std::array<float, kLodAttributes> kOne{1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f};
+    std::vector<LodLevel> result;
+    while (result.size() < levels && from.size() > kFewest) {
+        const size_t target = std::max(kFewest, from.size() / 9 * 3);
+        std::vector<uint32_t> to(from.size());
+        float strays = 0.0f;
+        const size_t count = meshopt_simplifyWithAttributes(
+            to.data(), from.data(), from.size(), &source.vertices[0].position.x, source.vertices.size(), sizeof(Vertex),
+            source.attributes.data(), sizeof(float) * kLodAttributes, kOne.data(), kLodAttributes, source.locks.data(), target, 1.0f,
+            options | meshopt_SimplifyErrorAbsolute, &strays);
+        if (count == 0 || count * 4 > from.size() * 3) {
+            break; // it won't get simpler
+        }
+        to.resize(count);
+        meshopt_optimizeVertexCache(to.data(), to.data(), count, source.vertices.size());
+        error += strays;
+        result.push_back({to, error});
+        from = std::move(to);
+    }
+    return result;
+}
+
 } // namespace
+
+std::vector<MeshLod> appendLods(const std::vector<Vertex>& vertices, std::vector<uint32_t>& indices, std::vector<MeshChunk>& chunks) {
+    constexpr size_t kWorthIt = 300 * 3;
+    constexpr float kTile = 10.0f; // metres: a mesh this big may be one of several that meet at their rims
+    std::vector<MeshLod> whole;
+    if (indices.size() < kWorthIt) {
+        return whole;
+    }
+    LodSource source{vertices, std::vector<uint32_t>(vertices.size()), {}, {}};
+    Bounds bounds;
+    for (const Vertex& v : vertices) {
+        bounds.add(v.position);
+    }
+    const Vec3 size = bounds.max - bounds.min;
+    const float unit = 1.0f / std::max({size.x, size.y, size.z, 1.0e-3f}); // the simplifier measures in sizes of the mesh
+    source.attributes.reserve(vertices.size() * kLodAttributes);
+    for (const Vertex& v : vertices) {
+        const std::array<float, kLodAttributes> values{v.normal.x, v.normal.y, v.normal.z, v.color.x, v.color.y,
+                                                       v.color.z,  v.color.w,  v.uv.x,     v.uv.y};
+        for (size_t k = 0; k < kLodAttributes; ++k) {
+            source.attributes.push_back(values[k] * kLodWeights[k] * unit);
+        }
+    }
+    // Vertices stored twice would count as seams that no triangle may be pulled across.
+    std::vector<uint32_t> group(vertices.size());
+    const size_t groups = meshopt_generateVertexRemap(group.data(), nullptr, vertices.size(), vertices.data(), vertices.size(), sizeof(Vertex));
+    std::vector<uint32_t> first(groups, UINT32_MAX);
+    for (uint32_t v = 0; v < vertices.size(); ++v) {
+        first[group[v]] = std::min(first[group[v]], v);
+        source.same[v] = first[group[v]];
+    }
+    std::vector<uint32_t> full(indices.size());
+    std::transform(indices.begin(), indices.end(), full.begin(), [&](uint32_t v) { return source.same[v]; });
+
+    source.locks = lockSheets(vertices, full);
+
+    std::vector<uint32_t> base;
+    float baseError = 0.0f;
+    if (chunks.size() > 1) {
+        std::vector<std::vector<LodLevel>> levels(chunks.size());
+        std::for_each(std::execution::par, levels.begin(), levels.end(), [&](std::vector<LodLevel>& out) {
+            const MeshChunk& chunk = chunks[static_cast<size_t>(&out - levels.data())];
+            const auto begin = full.begin() + chunk.firstIndex;
+            out = simplify(source, {begin, begin + chunk.indexCount}, 0.0f, 3,
+                           meshopt_SimplifyLockBorder | meshopt_SimplifySparse | meshopt_SimplifyPermissive);
+        });
+        for (size_t c = 0; c < chunks.size(); ++c) {
+            const auto begin = full.begin() + chunks[c].firstIndex;
+            const std::vector<uint32_t> none(begin, begin + chunks[c].indexCount);
+            const std::vector<uint32_t>& finest = levels[c].empty() ? none : levels[c].front().indices;
+            base.insert(base.end(), finest.begin(), finest.end()); // the whole starts from the chunks' first level
+            baseError = std::max(baseError, levels[c].empty() ? 0.0f : levels[c].front().error);
+            for (const LodLevel& level : levels[c]) {
+                chunks[c].lods.push_back({static_cast<uint32_t>(indices.size()), static_cast<uint32_t>(level.indices.size()), level.error});
+                indices.insert(indices.end(), level.indices.begin(), level.indices.end());
+            }
+        }
+    } else {
+        base = std::move(full);
+    }
+    const bool tile = std::max(size.x, size.z) > kTile;
+    for (const LodLevel& level : simplify(source, std::move(base), baseError, 6,
+                                          meshopt_SimplifyPermissive | (tile ? meshopt_SimplifyLockBorder : 0u))) {
+        whole.push_back({static_cast<uint32_t>(indices.size()), static_cast<uint32_t>(level.indices.size()), level.error});
+        indices.insert(indices.end(), level.indices.begin(), level.indices.end());
+    }
+    return whole;
+}
 
 std::vector<MeshChunk> splitIntoChunks(const std::vector<Vertex>& vertices, std::vector<uint32_t>& indices,
                                        uint32_t maxTriangles) {
@@ -86,17 +233,29 @@ std::vector<Bounds> jointBounds(const std::vector<Vertex>& vertices, const std::
 }
 
 GpuMesh MeshFactory::create(const std::vector<Vertex>& vertices, const std::vector<uint32_t>& indices) {
-    std::vector<uint32_t> ordered = indices;
-    std::vector<MeshChunk> chunks = splitIntoChunks(vertices, ordered, kChunkTriangles);
-    return upload(vertices, ordered, {}, std::move(chunks));
+    return upload(vertices, {}, prepare(vertices, indices, {}));
+}
+
+std::vector<GpuMesh> MeshFactory::createAll(std::span<const MeshSource> sources) {
+    std::vector<Prepared> prepared(sources.size());
+    std::for_each(std::execution::par, prepared.begin(), prepared.end(), [&](Prepared& out) {
+        const MeshSource& source = sources[static_cast<size_t>(&out - prepared.data())];
+        out = prepare(source.vertices, source.indices, {});
+    });
+    std::vector<GpuMesh> meshes;
+    meshes.reserve(sources.size());
+    for (size_t i = 0; i < sources.size(); ++i) {
+        meshes.push_back(upload(sources[i].vertices, {}, prepared[i]));
+    }
+    return meshes;
 }
 
 GpuMesh MeshFactory::createSkinned(const std::vector<Vertex>& vertices, const std::vector<VertexSkin>& skin,
                                    const std::vector<uint32_t>& indices) {
     // Malformed skin data: draw it static rather than read past the stream.
-    const bool valid = skin.size() == vertices.size();
-    return upload(vertices, indices, valid ? skin : std::vector<VertexSkin>{},
-                  {{0, static_cast<uint32_t>(indices.size()), {}}});
+    const std::vector<VertexSkin> none;
+    const std::vector<VertexSkin>& valid = skin.size() == vertices.size() ? skin : none;
+    return upload(vertices, valid, prepare(vertices, indices, valid));
 }
 
 AllocatedBuffer MeshFactory::uploadBuffer(const void* data, size_t bytes, VkBufferUsageFlags usage) {
@@ -108,36 +267,58 @@ AllocatedBuffer MeshFactory::uploadBuffer(const void* data, size_t bytes, VkBuff
     return buffer;
 }
 
-GpuMesh MeshFactory::upload(const std::vector<Vertex>& vertices, const std::vector<uint32_t>& indices,
-                            const std::vector<VertexSkin>& skin, std::vector<MeshChunk> chunks) {
-    GpuMesh mesh{};
-    mesh.id = nextId_++;
+MeshFactory::Prepared MeshFactory::prepare(const std::vector<Vertex>& vertices, const std::vector<uint32_t>& fullMesh,
+                                           const std::vector<VertexSkin>& skin) {
+    Prepared out;
+    GpuMesh& mesh = out.mesh;
+    std::vector<uint32_t>& indices = out.indices;
+    std::vector<uint32_t>& depthIndices = out.depthIndices;
+    std::vector<Vec3>& positions = out.positions;
     mesh.vertexCount = static_cast<uint32_t>(vertices.size());
-    mesh.indexCount = static_cast<uint32_t>(indices.size());
-    std::vector<Vec3> positions;
+    mesh.indexCount = static_cast<uint32_t>(fullMesh.size());
+    indices = fullMesh;
+    mesh.chunks = skin.empty() ? splitIntoChunks(vertices, indices, kChunkTriangles)
+                               : std::vector<MeshChunk>{{0, mesh.indexCount, {}}};
+    mesh.lods = appendLods(vertices, indices, mesh.chunks);
     positions.reserve(vertices.size());
     for (const Vertex& v : vertices) {
         mesh.bounds.add(v.position);
         positions.push_back(v.position);
     }
-    mesh.chunks = std::move(chunks);
     if (!skin.empty()) {
         mesh.jointBounds = nu::jointBounds(vertices, skin);
         mesh.chunks.front().bounds = mesh.bounds;
-        mesh.skinBuffer = uploadBuffer(skin.data(), sizeof(VertexSkin) * skin.size(), VK_BUFFER_USAGE_VERTEX_BUFFER_BIT);
     }
 
     // Depth passes don't care about the order of triangles, so theirs are sorted for the vertex cache.
-    std::vector<uint32_t> depthIndices(indices.size());
+    depthIndices.resize(indices.size());
     const std::array<meshopt_Stream, 2> streams{{{positions.data(), sizeof(Vec3), sizeof(Vec3)},
                                                  {skin.data(), sizeof(VertexSkin), sizeof(VertexSkin)}}};
     meshopt_generateShadowIndexBufferMulti(depthIndices.data(), indices.data(), indices.size(), vertices.size(),
                                            streams.data(), skin.empty() ? 1 : 2);
+    const auto optimize = [&](uint32_t firstIndex, uint32_t indexCount) {
+        uint32_t* first = depthIndices.data() + firstIndex;
+        meshopt_optimizeVertexCache(first, first, indexCount, vertices.size());
+    };
     for (const MeshChunk& chunk : mesh.chunks) {
-        uint32_t* first = depthIndices.data() + chunk.firstIndex;
-        meshopt_optimizeVertexCache(first, first, chunk.indexCount, vertices.size());
+        optimize(chunk.firstIndex, chunk.indexCount);
+        for (const MeshLod& lod : chunk.lods) {
+            optimize(lod.firstIndex, lod.indexCount);
+        }
     }
+    for (const MeshLod& lod : mesh.lods) {
+        optimize(lod.firstIndex, lod.indexCount);
+    }
+    return out;
+}
 
+GpuMesh MeshFactory::upload(const std::vector<Vertex>& vertices, const std::vector<VertexSkin>& skin, const Prepared& prepared) {
+    const auto& [meshData, indices, depthIndices, positions] = prepared;
+    GpuMesh mesh = meshData;
+    mesh.id = nextId_++;
+    if (!skin.empty()) {
+        mesh.skinBuffer = uploadBuffer(skin.data(), sizeof(VertexSkin) * skin.size(), VK_BUFFER_USAGE_VERTEX_BUFFER_BIT);
+    }
     mesh.vertexBuffer = uploadBuffer(vertices.data(), sizeof(Vertex) * vertices.size(), VK_BUFFER_USAGE_VERTEX_BUFFER_BIT);
     mesh.indexBuffer = uploadBuffer(indices.data(), sizeof(uint32_t) * indices.size(), VK_BUFFER_USAGE_INDEX_BUFFER_BIT);
     mesh.positionBuffer = uploadBuffer(positions.data(), sizeof(Vec3) * positions.size(), VK_BUFFER_USAGE_VERTEX_BUFFER_BIT);

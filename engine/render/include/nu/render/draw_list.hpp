@@ -46,10 +46,13 @@ public:
         Vec3 eye{0.0f};
         Mat4 lightViewProj{1.0f};
         uint32_t shadowMapSize = 0;
+        float pixelsPerMetre = 0.0f; ///< How tall something 1 m tall is, 1 m away.
+        float shadowTexel = 0.0f;    ///< Metres.
         bool cull = true;
         bool batch = true;
         bool specialize = true;
         bool prepass = true;
+        bool lod = true;
     };
 
     /// `skinOffsets`: per draw, its first joint in the palette buffer, or -1 for a static draw.
@@ -79,7 +82,9 @@ private:
         uint32_t firstIndex = 0;
         uint32_t indexCount = 0;
         float distance = 0.0f; ///< Squared, from the eye.
-        float order = 0.0f;    ///< Scratch for group().
+        float order = 0.0f;    ///< What it is sorted by: see group().
+        uint64_t state = 0;    ///< Equal for parts that can share a draw call.
+        int layer = 0;
     };
 
     void addBatches(const RenderScene& scene, std::span<const int32_t> skinOffsets, const std::vector<Part>& parts,

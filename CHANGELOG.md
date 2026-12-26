@@ -36,6 +36,9 @@ more (0.21.0–0.24.0). Their entries group changes by theme. They have no separ
 - The lanterns on the posts have burnt out. They stand all over Arena I and light nothing.
 - Columns age in two more ways: split to two thirds of their height, or whole and deeply gnawed. The drawbridge's planks have rotted
   back unevenly.
+- **Much faster.** Things far away are drawn with fewer triangles, matched to what the screen can show, so the start of Arena I draws a
+  seventh of what it did. The build you play from `run.ps1` no longer runs the graphics driver's checks all the time.
+- Starting the game takes about half as long, and the first start after an update compiles its shaders much sooner.
 - **No more running through a Brute to get behind its slam.** Whoever touches it, in front or at its side, takes the blow. Sidestep
   or dash clear.
 - **Scoriath keeps his feet on the ground.** He no longer climbs urns, coffins, ruins or any other prop he walks into: he slides

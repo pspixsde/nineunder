@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <random>
+#include <set>
 
 using namespace nu;
 
@@ -145,6 +146,71 @@ TEST_CASE("a small mesh stays one chunk in its own order") {
     std::vector<uint32_t> ordered = indices;
     CHECK(splitIntoChunks(vertices, ordered, 200).size() == 1);
     CHECK(ordered == indices);
+}
+
+TEST_CASE("coarser levels stay close to the full mesh and keep their rims") {
+    std::vector<Vertex> vertices;
+    std::vector<uint32_t> indices;
+    makeGrid(60, vertices, indices);
+    for (Vertex& v : vertices) {
+        v.position.y = 0.4f * std::sin(v.position.x * 0.7f) * std::cos(v.position.z * 0.5f);
+    }
+    std::vector<uint32_t> ordered = indices;
+    std::vector<MeshChunk> chunks = splitIntoChunks(vertices, ordered, 1000);
+    const size_t full = ordered.size();
+    const std::vector<MeshLod> whole = appendLods(vertices, ordered, chunks);
+
+    // Edges with a triangle on one side only.
+    const auto rim = [&](uint32_t firstIndex, uint32_t count) {
+        std::set<std::pair<uint32_t, uint32_t>> open;
+        for (uint32_t i = firstIndex; i < firstIndex + count; ++i) {
+            const uint32_t a = ordered[i];
+            const uint32_t b = ordered[i % 3 == 2 ? i - 2 : i + 1];
+            if (open.erase({b, a}) == 0) {
+                open.insert({a, b});
+            }
+        }
+        return open;
+    };
+    REQUIRE_FALSE(whole.empty());
+    uint32_t next = static_cast<uint32_t>(full);
+    for (const MeshChunk& chunk : chunks) {
+        REQUIRE_FALSE(chunk.lods.empty());
+        uint32_t before = chunk.indexCount;
+        for (const MeshLod& lod : chunk.lods) {
+            CHECK(lod.firstIndex == next);
+            CHECK(lod.indexCount < before);
+            CHECK(rim(lod.firstIndex, lod.indexCount) == rim(chunk.firstIndex, chunk.indexCount));
+            before = lod.indexCount;
+            next += lod.indexCount;
+        }
+    }
+    float error = 0.0f;
+    for (const MeshLod& lod : whole) {
+        CHECK(lod.firstIndex == next);
+        CHECK(lod.error >= error);
+        CHECK(rim(lod.firstIndex, lod.indexCount) == rim(0, static_cast<uint32_t>(full))); // bigger than kTile
+        error = lod.error;
+        next += lod.indexCount;
+    }
+    CHECK(next == ordered.size());
+}
+
+TEST_CASE("sheets drawn from both sides are never simplified away") {
+    std::vector<Vertex> vertices;
+    std::vector<uint32_t> indices;
+    for (uint32_t blade = 0; blade < 400; ++blade) {
+        const Vec3 at{static_cast<float>(blade % 20) * 0.2f, 0.0f, static_cast<float>(blade / 20) * 0.2f};
+        for (const Vec3 corner : {Vec3{0.0f}, Vec3{0.01f, 0.0f, 0.0f}, Vec3{0.0f, 0.3f, 0.0f}}) {
+            Vertex v{};
+            v.position = at + corner;
+            vertices.push_back(v);
+        }
+        const uint32_t i = blade * 3;
+        indices.insert(indices.end(), {i, i + 1, i + 2, i, i + 2, i + 1});
+    }
+    std::vector<MeshChunk> chunks = splitIntoChunks(vertices, indices, 4096);
+    CHECK(appendLods(vertices, indices, chunks).empty());
 }
 
 TEST_CASE("light clusters keep every light that reaches a visible point") {

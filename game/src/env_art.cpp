@@ -9,6 +9,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <execution>
 #include <future>
 #include <numeric>
 #include <optional>
@@ -246,6 +247,11 @@ void EnvArt::load(nu::Renderer& renderer) {
             NU_LOG_ERROR("Arena kit missing: models/env/{}.glb (build it with assets/source/env/kit.py)", kKitFiles[k]);
             continue;
         }
+        std::vector<nu::MeshSource> sources;
+        for (const nu::GltfMeshData& m : scene->meshes) {
+            sources.push_back({m.vertices, m.indices});
+        }
+        std::vector<nu::GpuMesh> meshes = renderer.meshes().createAll(sources);
         for (size_t i = 0; i < scene->meshes.size(); ++i) { // "<piece>:<surface>"
             nu::GltfMeshData& m = scene->meshes[i];
             const bool scatter = std::string_view{kKitFiles[k]} == "arena_ruins" || m.name.starts_with("crag_");
@@ -253,10 +259,11 @@ void EnvArt::load(nu::Renderer& renderer) {
             const auto mat = colon == std::string::npos ? std::nullopt : matByName(std::string_view{m.name}.substr(colon + 1));
             if (!mat) {
                 NU_LOG_WARN("Arena kit mesh '{}' names no known surface", m.name);
+                renderer.meshes().destroy(meshes[i]);
                 continue;
             }
             Part part;
-            part.mesh = renderer.meshes().create(m.vertices, m.indices);
+            part.mesh = std::move(meshes[i]);
             part.mat = *mat;
             part.shotMesh = kit.shotMeshes[i];
             triangles += m.indices.size() / 3;
@@ -380,6 +387,7 @@ bool EnvArt::merge(std::string_view piece, const nu::Mat4& transform, SceneBuild
 
 std::vector<MeshBuilder> inTiles(const MeshBuilder& mesh, float metres) {
     std::map<std::pair<int, int>, MeshBuilder> tiles;
+    std::vector<std::pair<const MeshBuilder*, uint32_t>> home(mesh.verts.size()); // per vertex: its first tile, and where it is there
     std::map<std::pair<int, int>, std::unordered_map<uint32_t, uint32_t>> moved;
     for (size_t i = 0; i + 2 < mesh.indices.size(); i += 3) {
         const nu::Vec3 mid = (mesh.verts[mesh.indices[i]].position + mesh.verts[mesh.indices[i + 1]].position + mesh.verts[mesh.indices[i + 2]].position) *
@@ -388,11 +396,19 @@ std::vector<MeshBuilder> inTiles(const MeshBuilder& mesh, float metres) {
         MeshBuilder& tile = tiles[key];
         auto& known = moved[key];
         for (size_t k = i; k < i + 3; ++k) {
-            const auto [it, fresh] = known.try_emplace(mesh.indices[k], static_cast<uint32_t>(tile.verts.size()));
-            if (fresh) {
-                tile.verts.push_back(mesh.verts[mesh.indices[k]]);
+            const uint32_t v = mesh.indices[k];
+            uint32_t index = static_cast<uint32_t>(tile.verts.size());
+            if (home[v].first == &tile) {
+                index = home[v].second;
+            } else if (home[v].first == nullptr) {
+                home[v] = {&tile, index};
+            } else { // a second tile uses it too
+                index = known.try_emplace(v, index).first->second;
             }
-            tile.indices.push_back(it->second);
+            if (index == tile.verts.size()) {
+                tile.verts.push_back(mesh.verts[v]);
+            }
+            tile.indices.push_back(index);
         }
     }
     std::vector<MeshBuilder> out;
@@ -404,13 +420,22 @@ std::vector<MeshBuilder> inTiles(const MeshBuilder& mesh, float metres) {
 
 void EnvArt::upload(nu::MeshFactory& factory, const SceneBuilder& scene, MeshPool& pool, std::vector<nu::DrawItem>& out,
                     bool castShadow) const {
-    for (size_t i = 0; i < kEnvMatCount; ++i) {
-        if (scene.parts[i].empty()) {
-            continue;
+    std::array<std::vector<MeshBuilder>, kEnvMatCount> tiles;
+    std::for_each(std::execution::par, tiles.begin(), tiles.end(), [&](std::vector<MeshBuilder>& own) {
+        own = inTiles(scene.parts[static_cast<size_t>(&own - tiles.data())], kTileMetres);
+    });
+    std::vector<nu::MeshSource> sources;
+    for (const std::vector<MeshBuilder>& own : tiles) {
+        for (const MeshBuilder& tile : own) {
+            sources.push_back({tile.verts, tile.indices});
         }
-        for (const MeshBuilder& tile : inTiles(scene.parts[i], kTileMetres)) {
+    }
+    std::vector<nu::GpuMesh> meshes = factory.createAll(sources);
+    auto mesh = meshes.begin();
+    for (size_t i = 0; i < kEnvMatCount; ++i) {
+        for (size_t k = 0; k < tiles[i].size(); ++k) {
             nu::DrawItem d;
-            d.mesh = pool.add(factory, tile);
+            d.mesh = &pool.meshes.emplace_back(std::move(*mesh++));
             dress(d, static_cast<EnvMat>(i));
             d.castShadow = castShadow;
             out.push_back(d);
@@ -441,20 +466,25 @@ bool EnvArt::addShotBodies(std::string_view piece, const nu::Vec3& at, const nu:
 }
 
 void addShotBodies(const SceneBuilder& scene, float scale, nu::PhysicsWorld& physics, std::vector<nu::PhysicsBodyId>* bodies, BodyUse use) {
-    std::array<std::future<nu::CollisionMeshPtr>, kEnvMatCount> jobs;
-    for (size_t i = 0; i < kEnvMatCount; ++i) {
-        if (!scene.parts[i].empty()) {
-            jobs[i] = std::async(std::launch::async, [&part = scene.parts[i]] { return collisionMesh(part.verts, part.indices); });
+    // In tiles, so that the shapes of a big scene build side by side.
+    std::array<std::vector<nu::CollisionMeshPtr>, kEnvMatCount> shapes;
+    std::for_each(std::execution::par, shapes.begin(), shapes.end(), [&](std::vector<nu::CollisionMeshPtr>& own) {
+        const MeshBuilder& part = scene.parts[static_cast<size_t>(&own - shapes.data())];
+        if (part.empty()) {
+            return;
         }
-    }
+        const std::vector<MeshBuilder> tiles = inTiles(part, kTileMetres);
+        own.resize(tiles.size());
+        std::transform(std::execution::par, tiles.begin(), tiles.end(), own.begin(),
+                       [](const MeshBuilder& tile) { return collisionMesh(tile.verts, tile.indices); });
+    });
     for (size_t i = 0; i < kEnvMatCount; ++i) {
-        if (!jobs[i].valid()) {
-            continue;
-        }
-        const nu::PhysicsBodyId body = physics.addMesh(jobs[i].get(), nu::Vec3{0.0f}, nu::Quat{1.0f, 0.0f, 0.0f, 0.0f}, scale, false);
-        physics.setUserData(body, surfaceUserData(shotSurface(static_cast<EnvMat>(i)), use));
-        if (bodies != nullptr && body.valid) {
-            bodies->push_back(body);
+        for (const nu::CollisionMeshPtr& shape : shapes[i]) {
+            const nu::PhysicsBodyId body = physics.addMesh(shape, nu::Vec3{0.0f}, nu::Quat{1.0f, 0.0f, 0.0f, 0.0f}, scale, false);
+            physics.setUserData(body, surfaceUserData(shotSurface(static_cast<EnvMat>(i)), use));
+            if (bodies != nullptr && body.valid) {
+                bodies->push_back(body);
+            }
         }
     }
 }

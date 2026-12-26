@@ -33,11 +33,29 @@ namespace {
     return transformed(posed, item.transform);
 }
 
+/// `size` is a multiple of four.
 void hashBytes(uint64_t& h, const void* bytes, size_t size) {
     const auto* p = static_cast<const unsigned char*>(bytes);
-    for (size_t i = 0; i < size; ++i) {
-        h = (h ^ p[i]) * 1099511628211ull;
+    for (size_t i = 0; i < size; i += 4) {
+        uint32_t word = 0;
+        std::memcpy(&word, p + i, 4);
+        h = (h ^ word) * 1099511628211ull;
+        h ^= h >> 29;
     }
+}
+
+/// The coarsest level that strays less than `allowed` metres.
+[[nodiscard]] MeshLod pickLod(const std::vector<MeshLod>& lods, const MeshLod& full, float allowed) {
+    for (auto it = lods.rbegin(); it != lods.rend(); ++it) {
+        if (it->error <= allowed) {
+            return *it;
+        }
+    }
+    return full;
+}
+
+[[nodiscard]] float largestScale(const Mat4& m) {
+    return std::sqrt(std::max({glm::dot(Vec3{m[0]}, Vec3{m[0]}), glm::dot(Vec3{m[1]}, Vec3{m[1]}), glm::dot(Vec3{m[2]}, Vec3{m[2]}), 1.0e-12f}));
 }
 
 [[nodiscard]] ShadowRect shadowRect(const Bounds& world, const Mat4& lightViewProj, uint32_t size) {
@@ -119,6 +137,10 @@ void DrawList::build(const RenderScene& scene, std::span<const int32_t> skinOffs
 
     // Metres across per metre away: under this, a static thing is a few pixels in the haze.
     constexpr float kTiny = 0.008f;
+    // A level's worst spot may stray this far on screen (95 % of it stays within half), and as much again for every
+    // kLodHaze metres of haze before it.
+    constexpr float kLodPixels = 0.8f;
+    constexpr float kLodHaze = 40.0f;
     const float far2 = scene.drawDistance > 0.0f ? scene.drawDistance * scene.drawDistance : 0.0f;
     const Frustum camera(view.viewProj);
     const Frustum light(view.lightViewProj);
@@ -130,7 +152,15 @@ void DrawList::build(const RenderScene& scene, std::span<const int32_t> skinOffs
         const bool skinned = isSkinned(skinOffsets, i);
         const Bounds bounds = worldBounds(item, skinned);
         const auto index = static_cast<uint32_t>(i);
+        const MeshLod full{0, item.mesh->indexCount, 0.0f};
         const Part whole{index, 0, item.mesh->indexCount, bounds.distance2(view.eye)};
+        const float scale = largestScale(item.transform);
+        // Metres of the mesh that nobody can see at a distance.
+        const auto unseen = [&](float distance2) {
+            const float distance = std::sqrt(distance2);
+            return kLodPixels * (1.0f + distance / kLodHaze) * distance / (view.pixelsPerMetre * scale);
+        };
+        const bool lod = view.lod && item.blend == BlendMode::Opaque && view.pixelsPerMetre > 0.0f;
 
         const bool lost = view.cull && far2 > 0.0f && item.isStatic && !skinned && solid(item.blend) && layer(item) == 0 &&
                           (whole.distance > far2 || glm::dot(bounds.max - bounds.min, bounds.max - bounds.min) < kTiny * kTiny * whole.distance);
@@ -138,13 +168,17 @@ void DrawList::build(const RenderScene& scene, std::span<const int32_t> skinOffs
             if (!solid(item.blend)) {
                 const Vec3 d = Vec3{item.transform[3]} - view.eye;
                 blendedParts_.push_back({index, 0, item.mesh->indexCount, glm::dot(d, d)});
-            } else if (!view.cull || skinned || item.mesh->chunks.size() < 2) {
-                opaqueParts_.push_back(whole);
+            } else if (const MeshLod level = lod ? pickLod(item.mesh->lods, full, unseen(whole.distance)) : full;
+                       level.firstIndex > 0 || !view.cull || skinned || item.mesh->chunks.size() < 2) {
+                opaqueParts_.push_back({index, level.firstIndex, level.indexCount, whole.distance});
             } else {
                 for (const MeshChunk& chunk : item.mesh->chunks) {
                     const Bounds box = transformed(chunk.bounds, item.transform);
-                    if (camera.intersects(box) && (far2 <= 0.0f || !item.isStatic || box.distance2(view.eye) < far2)) {
-                        opaqueParts_.push_back({index, chunk.firstIndex, chunk.indexCount, box.distance2(view.eye)});
+                    const float distance = box.distance2(view.eye);
+                    if (camera.intersects(box) && (far2 <= 0.0f || !item.isStatic || distance < far2)) {
+                        const MeshLod own{chunk.firstIndex, chunk.indexCount, 0.0f};
+                        const MeshLod part = lod ? pickLod(chunk.lods, own, unseen(distance)) : own;
+                        opaqueParts_.push_back({index, part.firstIndex, part.indexCount, distance});
                     }
                 }
             }
@@ -155,12 +189,15 @@ void DrawList::build(const RenderScene& scene, std::span<const int32_t> skinOffs
             (view.cull && !light.intersects(bounds))) {
             continue;
         }
+        // One texel, wherever the camera is: the kept map must not depend on it.
+        const MeshLod shadow = lod ? pickLod(item.mesh->lods, full, view.shadowTexel / scale) : full;
+        const Part caster{index, shadow.firstIndex, shadow.indexCount, whole.distance};
         if (item.isStatic && !skinned) {
-            staticParts_.push_back(whole);
+            staticParts_.push_back(caster);
             hashBytes(staticSignature_, &item.mesh->id, sizeof(item.mesh->id));
             hashBytes(staticSignature_, &item.transform, sizeof(Mat4));
         } else {
-            movingParts_.push_back(whole);
+            movingParts_.push_back(caster);
             addRect(movingRects_, shadowRect(bounds, view.lightViewProj, view.shadowMapSize));
         }
     }
@@ -190,32 +227,32 @@ void DrawList::build(const RenderScene& scene, std::span<const int32_t> skinOffs
 
 void DrawList::group(const RenderScene& scene, const View& view, Order order, std::vector<Part>& parts) {
     const bool nearFirst = order == Order::NearToFar;
-    // What a part is placed by; smaller goes first.
-    const auto place = [&scene, nearFirst](const Part& p) {
-        return nearFirst || scene.draws[p.item].blend == BlendMode::Masked ? p.distance : -static_cast<float>(p.item);
-    };
+    for (Part& p : parts) {
+        const DrawItem& d = scene.draws[p.item];
+        // What a part is placed by; smaller goes first.
+        p.order = nearFirst || d.blend == BlendMode::Masked ? p.distance : -static_cast<float>(p.item);
+        p.layer = layer(d);
+        p.state = 14695981039346656037ull; // two that clash by chance only cost a draw call: addBatches() compares
+        hashBytes(p.state, &d.mesh->id, sizeof(d.mesh->id));
+        hashBytes(p.state, &p.firstIndex, sizeof(p.firstIndex));
+        hashBytes(p.state, &d.materialSet, sizeof(d.materialSet));
+        hashBytes(p.state, &d.material.mapFlags, sizeof(d.material.mapFlags));
+        const auto blend = static_cast<uint32_t>(d.blend);
+        hashBytes(p.state, &blend, sizeof(blend));
+    }
     if (view.batch) {
-        const auto key = [&](const Part& p) {
-            const DrawItem& d = scene.draws[p.item];
-            return std::tuple{d.mesh->id, p.firstIndex, d.materialSet, d.material.mapFlags, d.blend};
-        };
-        std::sort(parts.begin(), parts.end(), [&](const Part& a, const Part& b) {
-            return std::tuple{key(a), place(a), a.item} < std::tuple{key(b), place(b), b.item};
+        std::sort(parts.begin(), parts.end(), [](const Part& a, const Part& b) {
+            return std::tie(a.state, a.order, a.item) < std::tie(b.state, b.order, b.item);
         });
         // Each group moves as one, placed by its first member.
-        float first = 0.0f;
-        for (size_t i = 0; i < parts.size(); ++i) {
-            first = i > 0 && key(parts[i]) == key(parts[i - 1]) ? first : place(parts[i]);
-            parts[i].order = first;
-        }
-    } else {
-        for (Part& p : parts) {
-            p.order = place(p);
+        for (size_t i = 1; i < parts.size(); ++i) {
+            if (parts[i].state == parts[i - 1].state) {
+                parts[i].order = parts[i - 1].order;
+            }
         }
     }
-    std::stable_sort(parts.begin(), parts.end(), [&](const Part& a, const Part& b) {
-        return std::pair{layer(scene.draws[a.item]), a.order} < std::pair{layer(scene.draws[b.item]), b.order};
-    });
+    std::stable_sort(parts.begin(), parts.end(),
+                     [](const Part& a, const Part& b) { return std::tie(a.layer, a.order) < std::tie(b.layer, b.order); });
 }
 
 void DrawList::addBatches(const RenderScene& scene, std::span<const int32_t> skinOffsets,

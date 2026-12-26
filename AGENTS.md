@@ -44,7 +44,7 @@ History, only when asked about the past: `docs/archive/`, `CHANGELOG.md` below *
 3. Story text stays in `LORE.md`. Code refers to IDs.
 4. Player-facing changes get a line under *Unreleased* in `CHANGELOG.md`.
 5. Small, focused diffs in the existing style. No drive-by refactors.
-6. Simulation is fixed at 60 Hz; rendering interpolates. Keep Vulkan validation clean.
+6. Simulation is fixed at 60 Hz; rendering interpolates. Keep Vulkan validation clean (`--validate 1`; it is off otherwise).
 7. Shaders are Slang. Never edit `shaders/*.spv` by hand; the build writes them. Commit them with their source.
 8. Naming: `CamelCase` types, `camelBack` functions and variables, `m_` or trailing `_` for private members.
    Prefer `unique_ptr` and handles over raw owning pointers. Libraries come from `vcpkg.json`.

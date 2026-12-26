@@ -33,6 +33,7 @@ struct RenderToggles {
     bool shaders = true;     ///< Pipelines per ShaderClass.
     bool shadowCache = true; ///< Keep the shadows of static casters.
     bool prepass = true;     ///< Depth first, then shade only the visible surface.
+    bool lod = true;         ///< Fewer triangles for what is far away.
 
     /// Switches off every name in a comma-separated list; false if one is unknown.
     bool disable(std::string_view names);

@@ -106,12 +106,12 @@ constexpr const char* kPipelineCacheFile = "pipeline_cache.bin"; ///< Beside the
 } // namespace
 
 bool RenderToggles::disable(std::string_view names) {
-    const std::array<std::pair<std::string_view, bool*>, 6> all{{{"cull", &cull},
+    const std::array<std::pair<std::string_view, bool*>, 7> all{{{"cull", &cull},
                                                                  {"batch", &batch},
                                                                  {"lights", &lights},
                                                                  {"shaders", &shaders},
                                                                  {"shadowcache", &shadowCache},
-                                                                 {"prepass", &prepass}}};
+                                                                 {"prepass", &prepass}, {"lod", &lod}}};
     bool known = true;
     while (!names.empty()) {
         const size_t comma = names.find(',');
@@ -1128,10 +1128,13 @@ void Renderer::drawScene(const Camera& camera, const RenderScene& scene) {
     view.eye = camera.position();
     view.lightViewProj = constants.lightViewProj;
     view.shadowMapSize = kShadowMapSize;
+    view.pixelsPerMetre = std::abs(camera.projection()[1][1]) * 0.5f * static_cast<float>(hdrImage_.extent.height);
+    view.shadowTexel = 2.0f * radius / static_cast<float>(kShadowMapSize);
     view.cull = toggles_.cull;
     view.batch = toggles_.batch;
     view.specialize = toggles_.shaders;
     view.prepass = toggles_.prepass;
+    view.lod = toggles_.lod;
     drawList_.build(scene, skinOffsets_, view);
     uploadDraws();
 

@@ -72,6 +72,7 @@ A frame, in order. Each step can be switched off with `--render-off <name>,...` 
 | Step | What it does | Name |
 |------|--------------|------|
 | Culling (`culling.hpp`, `mesh.hpp`) | Big meshes are split into chunks of up to 4096 triangles at load. Chunks, props and characters outside the view are skipped; characters use bounds that follow their joints. Static scenery past `RenderScene::drawDistance` (the fog has it) or a few pixels small is left out. | `cull` |
+| Detail levels (`appendLods`, `DrawList::build`) | At load every mesh of 300 triangles or more gets coarser versions, each with about a third of the last one's triangles; big meshes get them per chunk too. A draw takes the coarsest one that strays less than about a pixel on screen, more in the haze, and one draw then replaces all its chunks. Shadows take the one that strays less than a texel, wherever the camera is. Double-sided sheets (grass, cloth) are never simplified. | `lod` |
 | Batching (`draw_list.hpp`) | Equal mesh + material = one instanced draw. Per-draw data is in a storage buffer, not push constants. | `batch` |
 | Shadows | Casters marked `DrawItem::isStatic` are drawn once into a kept map; each frame restores and redraws only the patches moving casters touch. | `shadowcache` |
 | Lights (`light_clusters.hpp`) | The view is cut into 24 x 14 x 24 cells; a pixel only looks at the lights that reach its cell. | `lights` |
@@ -80,6 +81,9 @@ A frame, in order. Each step can be switched off with `--render-off <name>,...` 
 
 Keep in mind when adding things:
 
+- Triangles far away cost next to nothing now; close by they all count. Load many or big meshes with
+  `MeshFactory::createAll`, which works out their detail levels side by side.
+- Meshes over 10 m keep their rims at every level, because tiles must meet there.
 - Set `isStatic` on anything that never moves, and never on something that does: the whole kept shadow map
   would be redrawn every frame.
 - The colour pass only shades where its depth equals the pre-pass's to the last bit. All vertex positions go through
@@ -89,8 +93,13 @@ Keep in mind when adding things:
   preloaded, UI glyphs upload inside the frame, log lines are written by a thread of their own.
 
 Measuring: `--perf <csv>` logs CPU time, GPU time per pass, draws and triangles for every frame and prints a summary;
-`--perf-after <s>` and `--perf-for <s>` pick the stretch. `--vsync 0` lifts the frame cap. `--fixedstep 1` makes
-runs repeatable, for picture comparisons. Time the `release` preset: `dev` spends several times more CPU per frame.
+`list_ms`, `record_ms` and `ui_ms` are the renderer's share of `render_ms`; the rest builds the scene.
+`--perf-after <s>` and `--perf-for <s>` pick the stretch. `--fullscreen 1` measures at the monitor's size. `--vsync 0` lifts the frame cap. `--fixedstep 1` makes
+runs repeatable, for picture comparisons. Time the `release` preset; `dev` spends a little more CPU per frame.
+`--validate 1` turns on the Vulkan validation layer: use it after every renderer change, and never while timing
+(it costs about 10 ms of CPU per frame, which is why it is off otherwise).
+
+Pipelines are compiled side by side at the first start and kept in `pipeline_cache.bin` beside the exe.
 
 ## Assets
 
@@ -210,6 +219,6 @@ linked by both the game and `nu_tests`.
 
 | Preset | Optimizations | Asserts | Validation | ASan |
 |--------|---------------|---------|------------|------|
-| debug  | Off           | On      | On         | On   |
-| dev    | On            | On      | On         | Off  |
+| debug  | Off           | On      | `--validate 1` | On |
+| dev    | On            | On      | `--validate 1` | Off |
 | release| On            | Off     | Off        | Off  |

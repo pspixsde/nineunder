@@ -4,6 +4,7 @@
 #include "nu/render/culling.hpp"
 #include "nu/render/vulkan_device.hpp"
 
+#include <span>
 #include <vector>
 
 namespace nu {
@@ -24,16 +25,27 @@ struct VertexSkin {
 };
 static_assert(sizeof(VertexSkin) == 24, "VertexSkin layout is shared with the skinned pipeline");
 
+/// The same surface with fewer triangles, for when it is too far away to tell.
+struct MeshLod {
+    uint32_t firstIndex = 0;
+    uint32_t indexCount = 0;
+    float error = 0.0f; ///< Metres (of the mesh) the surface strays from the full one.
+};
+
 /// A run of a mesh's triangles that lie close together, so parts out of view can be skipped.
 struct MeshChunk {
     uint32_t firstIndex = 0;
     uint32_t indexCount = 0;
     Bounds bounds{};
+    std::vector<MeshLod> lods{}; ///< Fine to coarse. Their rims are the chunk's own, so any two levels meet without a gap.
 };
 
 /// Reorders `indices` into spatial chunks of at most `maxTriangles`. Within a chunk triangles keep their order.
 [[nodiscard]] std::vector<MeshChunk> splitIntoChunks(const std::vector<Vertex>& vertices,
                                                      std::vector<uint32_t>& indices, uint32_t maxTriangles);
+/// Appends coarser versions of each chunk, and of the whole mesh (returned, fine to coarse), to `indices`.
+[[nodiscard]] std::vector<MeshLod> appendLods(const std::vector<Vertex>& vertices, std::vector<uint32_t>& indices,
+                                              std::vector<MeshChunk>& chunks);
 /// Per joint: the box around the vertices it moves (bind pose). Empty for joints without any.
 [[nodiscard]] std::vector<Bounds> jointBounds(const std::vector<Vertex>& vertices, const std::vector<VertexSkin>& skin);
 
@@ -45,14 +57,20 @@ struct GpuMesh {
     /// their other attributes shared. A quarter of the data to read, fewer vertices to transform.
     AllocatedBuffer positionBuffer{};
     AllocatedBuffer depthIndexBuffer{};
-    uint32_t indexCount = 0;
+    uint32_t indexCount = 0;         ///< Of the full mesh; the coarser versions follow in the same buffers.
     uint32_t vertexCount = 0;
     uint32_t id = 0;                 ///< Never reused, unlike an address.
     Bounds bounds{};                 ///< Bind pose.
-    std::vector<MeshChunk> chunks{}; ///< Cover every index. Skinned meshes have one.
+    std::vector<MeshChunk> chunks{}; ///< Cover the full mesh. Skinned meshes have one.
+    std::vector<MeshLod> lods{};     ///< Of the whole mesh: one draw, whatever the number of chunks.
     std::vector<Bounds> jointBounds{};
 
     [[nodiscard]] bool skinned() const { return skinBuffer.buffer != VK_NULL_HANDLE; }
+};
+
+struct MeshSource {
+    const std::vector<Vertex>& vertices;
+    const std::vector<uint32_t>& indices;
 };
 
 class MeshFactory {
@@ -60,6 +78,8 @@ public:
     MeshFactory(VulkanDevice& device, int framesInFlight) : device_(&device), framesInFlight_(framesInFlight) {}
 
     GpuMesh create(const std::vector<Vertex>& vertices, const std::vector<uint32_t>& indices);
+    /// create() for each, prepared side by side: the way to load many or big meshes.
+    std::vector<GpuMesh> createAll(std::span<const MeshSource> sources);
     /// Like create(), plus a VertexSkin stream (one entry per vertex) for the skinned pipeline.
     GpuMesh createSkinned(const std::vector<Vertex>& vertices, const std::vector<VertexSkin>& skin,
                           const std::vector<uint32_t>& indices);
@@ -75,8 +95,15 @@ public:
                                          int segments = 16);
 
 private:
-    GpuMesh upload(const std::vector<Vertex>& vertices, const std::vector<uint32_t>& indices,
-                   const std::vector<VertexSkin>& skin, std::vector<MeshChunk> chunks);
+    /// All that needs no GPU.
+    struct Prepared {
+        GpuMesh mesh{}; ///< Without buffers.
+        std::vector<uint32_t> indices, depthIndices;
+        std::vector<Vec3> positions;
+    };
+    static Prepared prepare(const std::vector<Vertex>& vertices, const std::vector<uint32_t>& fullMesh,
+                            const std::vector<VertexSkin>& skin);
+    GpuMesh upload(const std::vector<Vertex>& vertices, const std::vector<VertexSkin>& skin, const Prepared& prepared);
     AllocatedBuffer uploadBuffer(const void* data, size_t bytes, VkBufferUsageFlags usage);
 
     VulkanDevice* device_ = nullptr;

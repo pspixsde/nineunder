@@ -44,7 +44,7 @@ more (0.21.0–0.24.0). Their entries group changes by theme. They have no separ
   the loose chains over the drums and lands in dust.
 - **The hollow in the Long Wait is a hole.** The land breaks away in ledges and torn walls down to ink far below, with fallen slabs, a drowned rib cage and
   somebody's cart. Mist lies in it. The Hellhound den beside it is plain rock from behind, not a black box.
-- **The toll chains hang free.** No crag, boulder or ruin reaches up to them any more.
+- **The toll chains hang free.** No crag, boulder, ruin or prop reaches up to them any more, and there is room under them to see them fall.
 - **All ink is one liquid.** What is thrown up, runs down or ripples now looks like the pools and Inkin.
   A shot into it throws up a thin torn film and fine spray, not a thick black crown, and the ripples only bend the reflection.
 - **The ink fall falls.** Glassy at its lip, it breaks into tongues that speed up on the way down, tears, and boils and mists at its foot.

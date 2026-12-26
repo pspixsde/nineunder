@@ -108,7 +108,7 @@ edge, ways into the den, and places enemies can't walk between. Then it walks hi
 |------|-------|
 | `he can't get out around` | **A trap.** Close the gap or make it 1.5 m wide |
 | `enemies can't get out around`, `props push enemies off their way` | A pit or a jam for enemies |
-| `toll chain … comes within` | Something stands less than 0.5 m under a hanging toll chain |
+| `toll chain … comes within` | Something, a brazier's flame included, is less than 0.5 m from a hanging toll chain |
 | `he can stand where no enemy follows` | A nook too narrow for enemies' paths. They come as near as they can. Up to about ten cells (0.5 m each) is fine |
 
 ### Vestige bowls and the great scales

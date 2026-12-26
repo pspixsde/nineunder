@@ -146,6 +146,17 @@ None open. Answered 2026-12-14:
 
 ## Session log
 
+### Unreleased — A Brute with a mind of his own, and solid bodies
+
+Owner request from chat: the Brute drags his coffin back, shields himself from afar and is neutral until provoked, except out of the den;
+bodies have weight, props are not steps, both Wardens on the testing ground.
+Checked in scripted runs on the merged build: placed Brutes scavenge, one out of the den hunts at once, shield and slam against a solid body,
+and `--probe 1` with the new footing (a lantern and a husk moved to open two gaps). Not yet checked by hand:
+
+- Does the Brute read as harmless until you hurt him or break something near him? Is 15 m of hearing fair?
+- Is the shield strong enough to matter and still beatable (Q, or getting behind him)?
+- Do Brutes and Wardens feel solid without pinning you? Does sliding round props feel right in a fight?
+
 ### Unreleased — Arena I cleanup
 
 Owner request from chat: fix floating and repetitive pieces, deepen the Hellhound dens, put the lanterns out, clear spots where anyone gets stuck.

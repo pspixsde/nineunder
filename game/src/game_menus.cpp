@@ -242,7 +242,7 @@ ui::HudModel GameApp::buildHudModel() {
         m.levelToastAge = kLevelToastSeconds - levelToastTimer_;
         m.levelToastAlpha = std::clamp(std::min(m.levelToastAge / 0.25f, levelToastTimer_ / 0.8f), 0.0f, 1.0f);
     }
-    m.skillTreeOpen = skillTreeOpen_ || vestigeScreenOpen(); // either covers the screen
+    m.skillTreeOpen = skillTreeOpen_ || curseScreenOpen(); // either covers the screen
     m.skillTreeKey = actionKeyLabels_[static_cast<size_t>(Action::SkillTree)].c_str();
     const SkillCallInfo call = skillCall(skillTree_, run_, skillSeen_);
     m.powerCall = call.call == SkillCall::PureReady  ? ui::PowerCall::PureReady
@@ -259,7 +259,7 @@ ui::HudModel GameApp::buildHudModel() {
     m.fireSpread = interval > 0.0f ? std::clamp(player_.fireCooldown / interval, 0.0f, 1.0f) : 0.0f;
     m.hitMarker = std::clamp(hitMarker_, 0.0f, 1.0f);
     m.damageFlash = std::clamp(player_.damageFlash / 0.45f, 0.0f, 1.0f);
-    m.slowed = (screen_ == AppScreen::Playing && footing_.inInk() > 0.4f) && vestigeRank(Vestige::SinnersThirst) == 0;
+    m.slowed = (screen_ == AppScreen::Playing && footing_.inInk() > 0.4f) && curseRank(Curse::SinnersThirst) == 0;
     m.swift = hasSkill(SkillFlag::Momentum) ? std::clamp(player_.dashSpeedTimer / std::max(0.001f, tuning_.abilities.dash.speedBuffDuration), 0.0f, 1.0f) : 0.0f;
     m.fps = fps();
     m.wave = run_.wave + 1;
@@ -346,10 +346,10 @@ void GameApp::drawGameplayHud() {
     ImDrawList* dl = ImGui::GetBackgroundDrawList();
     const int first = dl->VtxBuffer.Size;
     hud_.draw(buildHudModel(), gui());
-    drawVestigeHud();
+    drawCurseHud();
     ui::fadeVertices(dl, first, hudShown_);
     drawSkillTreePanel();
-    drawVestigeScreen();
+    drawCurseScreen();
 }
 
 void GameApp::updateMenuCamera(float dt) {

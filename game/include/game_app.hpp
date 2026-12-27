@@ -11,7 +11,7 @@
 #include "den_chains.hpp"
 #include "arena_greybox.hpp"
 #include "vale.hpp"
-#include "vestige_play.hpp"
+#include "curse_play.hpp"
 #include "arena_terrain.hpp"
 #include "enemy.hpp"
 #include "encounter.hpp"
@@ -766,25 +766,25 @@ private:
     /// It never stops running out of an Imp's mouth, and pours while it heaves.
     void droolSludge(float dt);
     void spawnDamageNumber(const nu::Vec3& worldPos, float amount);
-    // Vestiges: the rules in vestiges.hpp, what they do in game_vestiges.cpp
-    [[nodiscard]] std::filesystem::path vestigePath() const;
-    void loadVestigeFile(bool reload);
+    // Curses: the rules in curses.hpp, what they do in game_curses.cpp
+    [[nodiscard]] std::filesystem::path cursePath() const;
+    void loadCurseFile(bool reload);
     /// None on the ground but those of the level, nothing under way (a new run).
-    void resetVestiges();
+    void resetCurses();
     /// `--items id:rank,...`, `--itemseed n`.
-    void devVestiges();
-    void updateVestiges(float dt);
-    void updateVestigeDrops(float dt);
+    void devCurses();
+    void updateCurses(float dt);
+    void updateCurseDrops(float dt);
     /// F, 1 and 2.
-    void useVestigeKeys(float dt);
-    void useVestige(int slot);
-    void takeNearVestige();
-    void burnVestige(const HeldVestige& stone, const nu::Vec3& at);
-    void dropVestige(HeldVestige stone, const nu::Vec3& from, const nu::Vec3& toward);
+    void useCurseKeys(float dt);
+    void useCurse(int slot);
+    void takeNearCurse();
+    void burnCurse(const HeldCurse& stone, const nu::Vec3& at);
+    void dropCurse(HeldCurse stone, const nu::Vec3& from, const nu::Vec3& toward);
     /// By chance: out of whatever he killed or broke.
-    void vestigeFrom(float chance, float luck, const nu::Vec3& at);
-    void vestigeOnKill(const Enemy& enemy);
-    void vestigeOnBreak(MapObjectKind kind, const nu::Vec3& at, bool his);
+    void curseFrom(float chance, float luck, const nu::Vec3& at);
+    void curseOnKill(const Enemy& enemy);
+    void curseOnBreak(MapObjectKind kind, const nu::Vec3& at, bool his);
     /// A shot of his hits `target`: what it does after the Fifth Stroke.
     [[nodiscard]] float strokeDamage(float damage, bool& fifth);
     void linkShot(const Enemy& target, float damage, const nu::Vec3& at);
@@ -792,7 +792,7 @@ private:
     [[nodiscard]] float crustDamage(float amount);
     /// It would kill him: true if the Unfinished Sentence keeps him.
     [[nodiscard]] bool sentenceSpares();
-    [[nodiscard]] int vestigeRank(Vestige v) const { return rankOf(run_.vestiges, v); }
+    [[nodiscard]] int curseRank(Curse v) const { return rankOf(run_.curses, v); }
     [[nodiscard]] float huntPace() const; ///< 1 or more: the Endless Hunt.
     [[nodiscard]] float thirstPower() const; ///< 1 or more: the Sinner's Thirst.
     [[nodiscard]] float sunkLoss() const; ///< HP he has lost within the Sunk Pan's window.
@@ -801,19 +801,19 @@ private:
     [[nodiscard]] bool fooled(const Enemy& enemy);
     void strikeDecoy(const nu::Vec3& from);
     void endDecoy();
-    void vestigeBlast(const nu::Vec3& center, float radius, float damage, int spared);
-    void flashVestige(Vestige v);
-    void noteVestige(std::string text);
+    void curseBlast(const nu::Vec3& center, float radius, float damage, int spared);
+    void flashCurse(Curse v);
+    void noteCurse(std::string text);
     [[nodiscard]] int weighingsLeft() const;
     [[nodiscard]] const MapObject* greatScales() const;
-    [[nodiscard]] VestigeDrop* vestigeNear();
-    [[nodiscard]] bool vestigeScreenOpen() const { return vestigePlay_.screen != VestigeScreen::Closed; }
-    void openVestigeScreen(VestigeScreen screen);
-    void closeVestigeScreen();
-    void drawVestiges(nu::RenderScene& scene, const SpriteView& sprites);
-    void drawVestigeHud();
-    void drawVestigePrompt(ImDrawList* dl, float s);
-    void drawVestigeScreen();
+    [[nodiscard]] CurseDrop* curseNear();
+    [[nodiscard]] bool curseScreenOpen() const { return cursePlay_.screen != CurseScreen::Closed; }
+    void openCurseScreen(CurseScreen screen);
+    void closeCurseScreen();
+    void drawCurses(nu::RenderScene& scene, const SpriteView& sprites);
+    void drawCurseHud();
+    void drawCursePrompt(ImDrawList* dl, float s);
+    void drawCurseScreen();
     // Finisher (game_finisher.cpp)
     /// enemies_ index of the Imp the button would finish now, -1: none.
     [[nodiscard]] int finisherTarget();
@@ -977,9 +977,9 @@ private:
     SkillTree skillTree_{};
     SkillFlags skillFlags_{};
     SkillCallSeen skillSeen_{}; ///< As he left the tree.
-    VestigeBook vestigeBook_{};
-    VestigePlay vestigePlay_{};
-    std::mt19937 vestigeRng_{std::random_device{}()}; ///< Its own, so that a seed (`--itemseed`) gives the same finds however he fights.
+    CurseBook curseBook_{};
+    CursePlay cursePlay_{};
+    std::mt19937 curseRng_{std::random_device{}()}; ///< Its own, so that a seed (`--itemseed`) gives the same finds however he fights.
     // Skill tree view (PLAYTEST #17): pan in pixels from the centre, zoom 0.6..1.8.
     nu::Vec2 skillPan_{0.0f, 0.0f};
     float skillZoom_ = 1.0f;

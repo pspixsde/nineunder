@@ -1,6 +1,6 @@
 #pragma once
 
-// How a vestige is drawn on the HUD and its screen: a lump of dark stone with a rune in the colour of its rank.
+// How a curse is drawn on the HUD and its screen: a lump of dark stone with a rune in the colour of its rank.
 
 #include "nu/math/math.hpp"
 
@@ -17,9 +17,9 @@ namespace nine::ui {
 void rune(ImDrawList* dl, const std::vector<std::vector<nu::Vec2>>& strokes, ImVec2 center, float size, ImU32 color, float thickness);
 
 /// `light` 0 dead .. 1 lit .. 2 flaring. `seed` shapes it.
-void vestigeStone(ImDrawList* dl, const std::vector<std::vector<nu::Vec2>>& strokes, ImVec2 center, float radius, int rank, float light, int seed);
+void curseStone(ImDrawList* dl, const std::vector<std::vector<nu::Vec2>>& strokes, ImVec2 center, float radius, int rank, float light, int seed);
 /// Where one could go.
-void vestigeHollow(ImDrawList* dl, ImVec2 center, float radius, int seed, float alpha);
+void curseHollow(ImDrawList* dl, ImVec2 center, float radius, int seed, float alpha);
 /// As many diamonds as it has ranks: its rank without its colour.
 void rankPips(ImDrawList* dl, ImVec2 center, float size, int rank, float alpha = 1.0f);
 

@@ -91,7 +91,7 @@
       "refund": 0.5
     }
   },
-  "vestiges": {
+  "curses": {
     "passiveSlots": 4,
     "fuseRestless": 2,
     "fuseUnbroken": 4,

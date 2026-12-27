@@ -137,15 +137,15 @@ struct SkillTuning {
     ReturningFireTuning returningFire{};
 };
 
-/// A number for each rank of a vestige: tuning.json `<key>.faded`, `.restless`, `.unbroken`.
+/// A number for each rank of a curse: tuning.json `<key>.faded`, `.restless`, `.unbroken`.
 struct Ranked {
-    std::array<float, kVestigeRanks> at{};
+    std::array<float, kCurseRanks> at{};
 
     /// 0 for rank 0: he does not carry it.
-    [[nodiscard]] float operator()(int rank) const { return rank < 1 ? 0.0f : at[static_cast<size_t>(rank < kVestigeRanks ? rank - 1 : kVestigeRanks - 1)]; }
+    [[nodiscard]] float operator()(int rank) const { return rank < 1 ? 0.0f : at[static_cast<size_t>(rank < kCurseRanks ? rank - 1 : kCurseRanks - 1)]; }
 };
 
-// Vestiges (vestiges.hpp). Damage is in fireballs (D), as for the major skills.
+// Curses (curses.hpp). Damage is in fireballs (D), as for the major skills.
 struct StoppedCountTuning { ///< Everyone but him stands still.
     float cooldown = 32.0f;
     Ranked seconds{{2.4f, 3.0f, 3.8f}};
@@ -209,8 +209,8 @@ struct CollectorsGripTuning {
     Ranked refund{{0.4f, 0.7f, 1.1f}}; ///< Seconds off every cooldown, for each thing he breaks.
 };
 
-struct VestigeTuning {
-    int passiveSlots = 4;    ///< 1 .. kMaxPassiveVestiges.
+struct CurseTuning {
+    int passiveSlots = 4;    ///< 1 .. kMaxPassiveCurses.
     int fuseRestless = 2;    ///< Nox, to raise one to that rank.
     int fuseUnbroken = 4;
     int burnFaded = 1;       ///< Nox he gets for one he burns.
@@ -326,7 +326,7 @@ struct Tuning {
     PlayerTuning player{};
     AbilityTuning abilities{};
     SkillTuning skills{};
-    VestigeTuning vestiges{};
+    CurseTuning curses{};
     FinisherTuning finisher{};
     EnemyArchetypes enemies = defaultEnemyArchetypes();
     BodyTuning bodies{};

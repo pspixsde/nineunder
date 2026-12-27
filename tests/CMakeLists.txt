@@ -26,7 +26,7 @@ add_executable(nu_tests
     src/test_kit.cpp
     src/test_progression.cpp
     src/test_skill_tree.cpp
-    src/test_vestiges.cpp
+    src/test_curses.cpp
 )
 
 target_link_libraries(nu_tests PRIVATE nu::engine NineUnderLogic doctest::doctest)

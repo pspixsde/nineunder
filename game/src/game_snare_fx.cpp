@@ -338,7 +338,7 @@ void GameApp::drawSnares(nu::RenderScene& scene) {
         }
     }
     for (const Snare& s : snares_) {
-        const float back = vestigePlay_.halt > 0.0f ? 0.0f : renderBack_;
+        const float back = cursePlay_.halt > 0.0f ? 0.0f : renderBack_;
         const float age = std::max(0.0f, s.age - back);
         const float late = 1.0f - glm::smoothstep(0.0f, 0.14f, age);
         if (!s.gone) {

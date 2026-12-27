@@ -15,23 +15,23 @@ struct SkillTreeState {
     std::vector<std::string> owned;
 };
 
-/// How far a vestige can be raised.
-inline constexpr int kVestigeRanks = 3;
-inline constexpr int kActiveVestiges = 2;
-inline constexpr int kMaxPassiveVestiges = 4;
+/// How far a curse can be raised.
+inline constexpr int kCurseRanks = 3;
+inline constexpr int kActiveCurses = 2;
+inline constexpr int kMaxPassiveCurses = 4;
 
-/// One stone, on him or on the ground (vestiges.hpp).
-struct HeldVestige {
-    std::string id;         ///< vestiges.json; empty: none.
-    int rank = 1;           ///< 1 .. kVestigeRanks.
+/// One stone, on him or on the ground (curses.hpp).
+struct HeldCurse {
+    std::string id;         ///< curses.json; empty: none.
+    int rank = 1;           ///< 1 .. kCurseRanks.
     float cooldown = 0.0f;  ///< It goes with the stone: dropping it does not wind it back.
 
     [[nodiscard]] bool empty() const { return id.empty(); }
 };
 
-struct VestigeState {
-    std::array<HeldVestige, kActiveVestiges> active{};
-    std::array<HeldVestige, kMaxPassiveVestiges> passive{};
+struct CurseState {
+    std::array<HeldCurse, kActiveCurses> active{};
+    std::array<HeldCurse, kMaxPassiveCurses> passive{};
     int weighed = 0; ///< Times he has used the great scales.
 };
 
@@ -45,7 +45,7 @@ struct RunState {
     int nox = 0;
     int pureNox = 0;
     SkillTreeState skills{};
-    VestigeState vestiges{};
+    CurseState curses{};
 };
 
 /// A fresh run at full health.

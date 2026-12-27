@@ -113,7 +113,7 @@ and [v0.15–v0.20](docs/archive/PLAYTEST_v0.15-v0.20.md).
 ### Parked (not scheduled)
 
 - **Characters 2–3** (see *Owner to-do list*) — after `1.0.0`; the MVP is Scoriath only (Q4). The inventory of 9 items
-  became the [vestiges](#unreleased--vestiges).
+  became the [curses](#unreleased--curses).
 
 ---
 
@@ -180,14 +180,14 @@ out. Axes and lanterns measured against the den's stone over the whole scene: ne
 - Do the chains feel heavy enough? Is the pause before the second one breaks too long or too short?
 - How do the hook, the strain, both breaks and the axes in the stone sound together?
 
-### Unreleased — Vestiges
+### Unreleased — Curses
 
 Owner request from chat: a second layer of scaling next to the skill tree. Two active and four passive items that are found, fused with Nox and shown in the HUD; three ranks.
 What was checked in scripted runs, and what only in code: [content checks](DEVELOPMENT_STATE.md#content-checks). Not yet checked by hand:
 
 - Is it a real choice whether Nox goes into the tree or into a stone? Are 2 and 4 Nox right?
 - Does a run find enough stones, or too many? Do two runs feel different?
-- Which vestige is always taken, which never? Does The Stopped Count make the Wardens too easy?
+- Which curse is always taken, which never? Does The Stopped Count make the Wardens too easy?
 - Are the bowls easy to spot without being told? Is the card in the way during a fight?
 
 ### Unreleased — A Brute with a mind of his own, and solid bodies

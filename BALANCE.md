@@ -573,9 +573,9 @@ the fireball and its minors:
 
 ---
 
-## Vestiges
+## Curses
 
-What they are: `LORE.md` → *Items and artifacts*. Names, texts, runes and where some always lie: `assets/data/vestiges.json`.
+What they are: `LORE.md` → *Items and artifacts*. Names, texts, runes and where some always lie: `assets/data/curses.json`.
 Two active slots (`1`, `2`), four passive ones. Effects are multiples of a fireball's damage (D = `player.fireball.damage`), so
 they grow with the tree.
 
@@ -594,105 +594,105 @@ the Nox he can still swap the better one in.
 
 | Stat | Key | Current | Suggested | Notes |
 |------|-----|---------|-----------|-------|
-| Passive slots | `vestiges.passiveSlots` | 4 | | 1 to 4 |
-| Fuse to Restless (Nox) | `vestiges.fuseRestless` | 2 | | A cheap minor |
-| Fuse to Unbroken (Nox) | `vestiges.fuseUnbroken` | 4 | | The dearest minor |
-| Burn a Faded one (Nox) | `vestiges.burnFaded` | 1 | |  |
-| Burn a Restless one (Nox) | `vestiges.burnRestless` | 2 | |  |
-| Burn an Unbroken one (Nox) | `vestiges.burnUnbroken` | 4 | |  |
-| Hold to burn (s) | `vestiges.burnSeconds` | 0.7 | | Long enough not to happen by accident |
-| Reach (m) | `vestiges.reach` | 2.3 | | To take one, or to use the great scales |
-| Weighings | `vestiges.weighings` | 3 | | At the great scales, less one for each toll chain still whole |
-| Chance of Restless | `vestiges.chanceRestless` | 0.18 | |  |
-| Chance of Unbroken | `vestiges.chanceUnbroken` | 0.03 | |  |
-| Weight of one he carries | `vestiges.twinWeight` | 3 | | 1 = like any other |
-| Brute drops one | `vestiges.bruteChance` | 1 | | He has collected them |
-| Brute: luck | `vestiges.bruteLuck` | 0.12 | | Added to the chance of Restless; a quarter of it to Unbroken |
-| Coffin holds one | `vestiges.coffinChance` | 0.16 | |  |
-| Hellhound drops one | `vestiges.houndChance` | 0.05 | |  |
-| Imp drops one | `vestiges.impChance` | 0.02 | |  |
+| Passive slots | `curses.passiveSlots` | 4 | | 1 to 4 |
+| Fuse to Restless (Nox) | `curses.fuseRestless` | 2 | | A cheap minor |
+| Fuse to Unbroken (Nox) | `curses.fuseUnbroken` | 4 | | The dearest minor |
+| Burn a Faded one (Nox) | `curses.burnFaded` | 1 | |  |
+| Burn a Restless one (Nox) | `curses.burnRestless` | 2 | |  |
+| Burn an Unbroken one (Nox) | `curses.burnUnbroken` | 4 | |  |
+| Hold to burn (s) | `curses.burnSeconds` | 0.7 | | Long enough not to happen by accident |
+| Reach (m) | `curses.reach` | 2.3 | | To take one, or to use the great scales |
+| Weighings | `curses.weighings` | 3 | | At the great scales, less one for each toll chain still whole |
+| Chance of Restless | `curses.chanceRestless` | 0.18 | |  |
+| Chance of Unbroken | `curses.chanceUnbroken` | 0.03 | |  |
+| Weight of one he carries | `curses.twinWeight` | 3 | | 1 = like any other |
+| Brute drops one | `curses.bruteChance` | 1 | | He has collected them |
+| Brute: luck | `curses.bruteLuck` | 0.12 | | Added to the chance of Restless; a quarter of it to Unbroken |
+| Coffin holds one | `curses.coffinChance` | 0.16 | |  |
+| Hellhound drops one | `curses.houndChance` | 0.05 | |  |
+| Imp drops one | `curses.impChance` | 0.02 | |  |
 
 ### Active ones
 
 | Stat | Key | Current | Suggested | Notes |
 |------|-----|---------|-----------|-------|
-| Stopped Count: cooldown (s) | `vestiges.stoppedCount.cooldown` | 32 | | Between the barrier and the ultimate |
-| Stopped Count: lasts (s), Faded | `vestiges.stoppedCount.seconds.faded` | 2.4 | | 4 shots, 6, a whole clip |
-| Stopped Count: lasts (s), Restless | `vestiges.stoppedCount.seconds.restless` | 3 | |  |
-| Stopped Count: lasts (s), Unbroken | `vestiges.stoppedCount.seconds.unbroken` | 3.8 | |  |
-| Stopped Count: interest, Faded | `vestiges.stoppedCount.interest.faded` | 0.1 | | On top of all he did meanwhile |
-| Stopped Count: interest, Restless | `vestiges.stoppedCount.interest.restless` | 0.2 | |  |
-| Stopped Count: interest, Unbroken | `vestiges.stoppedCount.interest.unbroken` | 0.4 | |  |
-| Stopped Count: share on a Warden | `vestiges.stoppedCount.wardenShare` | 0.5 | | Of the time |
-| Undertow: cooldown (s) | `vestiges.undertow.cooldown` | 18 | | About a barrier |
-| Undertow: range (m) | `vestiges.undertow.range` | 14 | |  |
-| Undertow: pulls for (s) | `vestiges.undertow.seconds` | 1.5 | |  |
-| Undertow: pull (m/s) | `vestiges.undertow.pull` | 7.5 | | Heavy ones less, by their knockback |
-| Undertow: catches within (m) | `vestiges.undertow.burst` | 3.2 | | When it shuts |
-| Undertow: radius (m), Faded | `vestiges.undertow.radius.faded` | 6 | |  |
-| Undertow: radius (m), Restless | `vestiges.undertow.radius.restless` | 7 | |  |
-| Undertow: radius (m), Unbroken | `vestiges.undertow.radius.unbroken` | 8.5 | |  |
-| Undertow: damage (x D), Faded | `vestiges.undertow.damageMul.faded` | 1.2 | | Its worth is the pack it leaves for Q |
-| Undertow: damage (x D), Restless | `vestiges.undertow.damageMul.restless` | 1.8 | |  |
-| Undertow: damage (x D), Unbroken | `vestiges.undertow.damageMul.unbroken` | 2.6 | |  |
-| Empty Husk: cooldown (s) | `vestiges.emptyHusk.cooldown` | 24 | |  |
-| Empty Husk: noticed within (m) | `vestiges.emptyHusk.notice` | 24 | |  |
-| Empty Husk: blast radius (m) | `vestiges.emptyHusk.blastRadius` | 4 | |  |
-| Empty Husk: stands (s), Faded | `vestiges.emptyHusk.seconds.faded` | 4 | |  |
-| Empty Husk: stands (s), Restless | `vestiges.emptyHusk.seconds.restless` | 5 | |  |
-| Empty Husk: stands (s), Unbroken | `vestiges.emptyHusk.seconds.unbroken` | 6 | |  |
-| Empty Husk: damage (x D), Faded | `vestiges.emptyHusk.damageMul.faded` | 1.2 | |  |
-| Empty Husk: damage (x D), Restless | `vestiges.emptyHusk.damageMul.restless` | 1.8 | |  |
-| Empty Husk: damage (x D), Unbroken | `vestiges.emptyHusk.damageMul.unbroken` | 2.6 | |  |
-| Sunk Pan: cooldown (s) | `vestiges.sunkPan.cooldown` | 20 | |  |
-| Sunk Pan: weighs the last (s) | `vestiges.sunkPan.window` | 5 | |  |
-| Sunk Pan: radius (m) | `vestiges.sunkPan.radius` | 7 | |  |
-| Sunk Pan: healed, Faded | `vestiges.sunkPan.healShare.faded` | 0.35 | | Share of the HP lost; one bite is 84 |
-| Sunk Pan: healed, Restless | `vestiges.sunkPan.healShare.restless` | 0.45 | |  |
-| Sunk Pan: healed, Unbroken | `vestiges.sunkPan.healShare.unbroken` | 0.6 | |  |
-| Sunk Pan: dealt, Faded | `vestiges.sunkPan.damageShare.faded` | 0.6 | | Share of the HP lost, to each |
-| Sunk Pan: dealt, Restless | `vestiges.sunkPan.damageShare.restless` | 0.9 | |  |
-| Sunk Pan: dealt, Unbroken | `vestiges.sunkPan.damageShare.unbroken` | 1.3 | |  |
+| Stopped Count: cooldown (s) | `curses.stoppedCount.cooldown` | 32 | | Between the barrier and the ultimate |
+| Stopped Count: lasts (s), Faded | `curses.stoppedCount.seconds.faded` | 2.4 | | 4 shots, 6, a whole clip |
+| Stopped Count: lasts (s), Restless | `curses.stoppedCount.seconds.restless` | 3 | |  |
+| Stopped Count: lasts (s), Unbroken | `curses.stoppedCount.seconds.unbroken` | 3.8 | |  |
+| Stopped Count: interest, Faded | `curses.stoppedCount.interest.faded` | 0.1 | | On top of all he did meanwhile |
+| Stopped Count: interest, Restless | `curses.stoppedCount.interest.restless` | 0.2 | |  |
+| Stopped Count: interest, Unbroken | `curses.stoppedCount.interest.unbroken` | 0.4 | |  |
+| Stopped Count: share on a Warden | `curses.stoppedCount.wardenShare` | 0.5 | | Of the time |
+| Undertow: cooldown (s) | `curses.undertow.cooldown` | 18 | | About a barrier |
+| Undertow: range (m) | `curses.undertow.range` | 14 | |  |
+| Undertow: pulls for (s) | `curses.undertow.seconds` | 1.5 | |  |
+| Undertow: pull (m/s) | `curses.undertow.pull` | 7.5 | | Heavy ones less, by their knockback |
+| Undertow: catches within (m) | `curses.undertow.burst` | 3.2 | | When it shuts |
+| Undertow: radius (m), Faded | `curses.undertow.radius.faded` | 6 | |  |
+| Undertow: radius (m), Restless | `curses.undertow.radius.restless` | 7 | |  |
+| Undertow: radius (m), Unbroken | `curses.undertow.radius.unbroken` | 8.5 | |  |
+| Undertow: damage (x D), Faded | `curses.undertow.damageMul.faded` | 1.2 | | Its worth is the pack it leaves for Q |
+| Undertow: damage (x D), Restless | `curses.undertow.damageMul.restless` | 1.8 | |  |
+| Undertow: damage (x D), Unbroken | `curses.undertow.damageMul.unbroken` | 2.6 | |  |
+| Empty Husk: cooldown (s) | `curses.emptyHusk.cooldown` | 24 | |  |
+| Empty Husk: noticed within (m) | `curses.emptyHusk.notice` | 24 | |  |
+| Empty Husk: blast radius (m) | `curses.emptyHusk.blastRadius` | 4 | |  |
+| Empty Husk: stands (s), Faded | `curses.emptyHusk.seconds.faded` | 4 | |  |
+| Empty Husk: stands (s), Restless | `curses.emptyHusk.seconds.restless` | 5 | |  |
+| Empty Husk: stands (s), Unbroken | `curses.emptyHusk.seconds.unbroken` | 6 | |  |
+| Empty Husk: damage (x D), Faded | `curses.emptyHusk.damageMul.faded` | 1.2 | |  |
+| Empty Husk: damage (x D), Restless | `curses.emptyHusk.damageMul.restless` | 1.8 | |  |
+| Empty Husk: damage (x D), Unbroken | `curses.emptyHusk.damageMul.unbroken` | 2.6 | |  |
+| Sunk Pan: cooldown (s) | `curses.sunkPan.cooldown` | 20 | |  |
+| Sunk Pan: weighs the last (s) | `curses.sunkPan.window` | 5 | |  |
+| Sunk Pan: radius (m) | `curses.sunkPan.radius` | 7 | |  |
+| Sunk Pan: healed, Faded | `curses.sunkPan.healShare.faded` | 0.35 | | Share of the HP lost; one bite is 84 |
+| Sunk Pan: healed, Restless | `curses.sunkPan.healShare.restless` | 0.45 | |  |
+| Sunk Pan: healed, Unbroken | `curses.sunkPan.healShare.unbroken` | 0.6 | |  |
+| Sunk Pan: dealt, Faded | `curses.sunkPan.damageShare.faded` | 0.6 | | Share of the HP lost, to each |
+| Sunk Pan: dealt, Restless | `curses.sunkPan.damageShare.restless` | 0.9 | |  |
+| Sunk Pan: dealt, Unbroken | `curses.sunkPan.damageShare.unbroken` | 1.3 | |  |
 
 ### Passive ones
 
 | Stat | Key | Current | Suggested | Notes |
 |------|-----|---------|-----------|-------|
-| Toll Link: reach (m) | `vestiges.tollLink.reach` | 7 | |  |
-| Toll Link: share, Faded | `vestiges.tollLink.share.faded` | 0.25 | | Of the hit; nothing against one alone |
-| Toll Link: share, Restless | `vestiges.tollLink.share.restless` | 0.35 | |  |
-| Toll Link: share, Unbroken | `vestiges.tollLink.share.unbroken` | 0.5 | |  |
-| Endless Hunt: stacks | `vestiges.endlessHunt.stacks` | 5 | |  |
-| Endless Hunt: lasts (s) | `vestiges.endlessHunt.seconds` | 5 | | From the last kill |
-| Endless Hunt: faster per kill, Faded | `vestiges.endlessHunt.speed.faded` | 0.04 | | Legs, fire interval and reload |
-| Endless Hunt: faster per kill, Restless | `vestiges.endlessHunt.speed.restless` | 0.055 | |  |
-| Endless Hunt: faster per kill, Unbroken | `vestiges.endlessHunt.speed.unbroken` | 0.075 | |  |
-| Held Breath: radius (m) | `vestiges.heldBreath.radius` | 3.2 | |  |
-| Held Breath: damage (x D), Faded | `vestiges.heldBreath.damageMul.faded` | 0.8 | |  |
-| Held Breath: damage (x D), Restless | `vestiges.heldBreath.damageMul.restless` | 1.2 | |  |
-| Held Breath: damage (x D), Unbroken | `vestiges.heldBreath.damageMul.unbroken` | 1.8 | |  |
-| Fifth Stroke: every nth hit | `vestiges.fifthStroke.strokes` | 5 | | Only hits count |
-| Fifth Stroke: damage (x), Faded | `vestiges.fifthStroke.damageMul.faded` | 1.8 | | Of the shot: +16, +28, +44 % over five |
-| Fifth Stroke: damage (x), Restless | `vestiges.fifthStroke.damageMul.restless` | 2.4 | |  |
-| Fifth Stroke: damage (x), Unbroken | `vestiges.fifthStroke.damageMul.unbroken` | 3.2 | |  |
-| River's Crust: grows after (s), Faded | `vestiges.riversCrust.seconds.faded` | 10 | | Unhurt |
-| River's Crust: grows after (s), Restless | `vestiges.riversCrust.seconds.restless` | 8 | |  |
-| River's Crust: grows after (s), Unbroken | `vestiges.riversCrust.seconds.unbroken` | 6 | |  |
-| River's Crust: takes, Faded | `vestiges.riversCrust.share.faded` | 0.5 | | Of one blow |
-| River's Crust: takes, Restless | `vestiges.riversCrust.share.restless` | 0.65 | |  |
-| River's Crust: takes, Unbroken | `vestiges.riversCrust.share.unbroken` | 0.8 | |  |
-| Unfinished Sentence: spared (s) | `vestiges.unfinishedSentence.spared` | 1.2 | | Nothing hurts him for so long |
-| Unfinished Sentence: throws back (m) | `vestiges.unfinishedSentence.radius` | 5 | |  |
-| Unfinished Sentence: health left, Faded | `vestiges.unfinishedSentence.hp.faded` | 0.2 | | Share of max HP; each use costs a rank |
-| Unfinished Sentence: health left, Restless | `vestiges.unfinishedSentence.hp.restless` | 0.3 | |  |
-| Unfinished Sentence: health left, Unbroken | `vestiges.unfinishedSentence.hp.unbroken` | 0.45 | |  |
-| Sinner's Thirst: lasts (s) | `vestiges.sinnersThirst.seconds` | 5 | | Out of the ink |
-| Sinner's Thirst: damage, Faded | `vestiges.sinnersThirst.damage.faded` | 0.15 | | More, on all he does |
-| Sinner's Thirst: damage, Restless | `vestiges.sinnersThirst.damage.restless` | 0.25 | |  |
-| Sinner's Thirst: damage, Unbroken | `vestiges.sinnersThirst.damage.unbroken` | 0.4 | |  |
-| Collector's Grip: refund (s), Faded | `vestiges.collectorsGrip.refund.faded` | 0.4 | | Per prop broken, off every cooldown |
-| Collector's Grip: refund (s), Restless | `vestiges.collectorsGrip.refund.restless` | 0.7 | |  |
-| Collector's Grip: refund (s), Unbroken | `vestiges.collectorsGrip.refund.unbroken` | 1.1 | |  |
+| Toll Link: reach (m) | `curses.tollLink.reach` | 7 | |  |
+| Toll Link: share, Faded | `curses.tollLink.share.faded` | 0.25 | | Of the hit; nothing against one alone |
+| Toll Link: share, Restless | `curses.tollLink.share.restless` | 0.35 | |  |
+| Toll Link: share, Unbroken | `curses.tollLink.share.unbroken` | 0.5 | |  |
+| Endless Hunt: stacks | `curses.endlessHunt.stacks` | 5 | |  |
+| Endless Hunt: lasts (s) | `curses.endlessHunt.seconds` | 5 | | From the last kill |
+| Endless Hunt: faster per kill, Faded | `curses.endlessHunt.speed.faded` | 0.04 | | Legs, fire interval and reload |
+| Endless Hunt: faster per kill, Restless | `curses.endlessHunt.speed.restless` | 0.055 | |  |
+| Endless Hunt: faster per kill, Unbroken | `curses.endlessHunt.speed.unbroken` | 0.075 | |  |
+| Held Breath: radius (m) | `curses.heldBreath.radius` | 3.2 | |  |
+| Held Breath: damage (x D), Faded | `curses.heldBreath.damageMul.faded` | 0.8 | |  |
+| Held Breath: damage (x D), Restless | `curses.heldBreath.damageMul.restless` | 1.2 | |  |
+| Held Breath: damage (x D), Unbroken | `curses.heldBreath.damageMul.unbroken` | 1.8 | |  |
+| Fifth Stroke: every nth hit | `curses.fifthStroke.strokes` | 5 | | Only hits count |
+| Fifth Stroke: damage (x), Faded | `curses.fifthStroke.damageMul.faded` | 1.8 | | Of the shot: +16, +28, +44 % over five |
+| Fifth Stroke: damage (x), Restless | `curses.fifthStroke.damageMul.restless` | 2.4 | |  |
+| Fifth Stroke: damage (x), Unbroken | `curses.fifthStroke.damageMul.unbroken` | 3.2 | |  |
+| River's Crust: grows after (s), Faded | `curses.riversCrust.seconds.faded` | 10 | | Unhurt |
+| River's Crust: grows after (s), Restless | `curses.riversCrust.seconds.restless` | 8 | |  |
+| River's Crust: grows after (s), Unbroken | `curses.riversCrust.seconds.unbroken` | 6 | |  |
+| River's Crust: takes, Faded | `curses.riversCrust.share.faded` | 0.5 | | Of one blow |
+| River's Crust: takes, Restless | `curses.riversCrust.share.restless` | 0.65 | |  |
+| River's Crust: takes, Unbroken | `curses.riversCrust.share.unbroken` | 0.8 | |  |
+| Unfinished Sentence: spared (s) | `curses.unfinishedSentence.spared` | 1.2 | | Nothing hurts him for so long |
+| Unfinished Sentence: throws back (m) | `curses.unfinishedSentence.radius` | 5 | |  |
+| Unfinished Sentence: health left, Faded | `curses.unfinishedSentence.hp.faded` | 0.2 | | Share of max HP; each use costs a rank |
+| Unfinished Sentence: health left, Restless | `curses.unfinishedSentence.hp.restless` | 0.3 | |  |
+| Unfinished Sentence: health left, Unbroken | `curses.unfinishedSentence.hp.unbroken` | 0.45 | |  |
+| Sinner's Thirst: lasts (s) | `curses.sinnersThirst.seconds` | 5 | | Out of the ink |
+| Sinner's Thirst: damage, Faded | `curses.sinnersThirst.damage.faded` | 0.15 | | More, on all he does |
+| Sinner's Thirst: damage, Restless | `curses.sinnersThirst.damage.restless` | 0.25 | |  |
+| Sinner's Thirst: damage, Unbroken | `curses.sinnersThirst.damage.unbroken` | 0.4 | |  |
+| Collector's Grip: refund (s), Faded | `curses.collectorsGrip.refund.faded` | 0.4 | | Per prop broken, off every cooldown |
+| Collector's Grip: refund (s), Restless | `curses.collectorsGrip.refund.restless` | 0.7 | |  |
+| Collector's Grip: refund (s), Unbroken | `curses.collectorsGrip.refund.unbroken` | 1.1 | |  |
 
 ---
 

@@ -129,7 +129,7 @@ void GameApp::looseSnare(Enemy& enemy) {
 }
 
 void GameApp::updateSnares(float dt) {
-    if (vestigePlay_.halt > 0.0f) {
+    if (cursePlay_.halt > 0.0f) {
         return; // it hangs in the air
     }
     const EnemyArchetype& arch = archetype(EnemyType::Warden);

@@ -1,4 +1,4 @@
-#include "ui/vestige_art.hpp"
+#include "ui/curse_art.hpp"
 
 #include "ui/theme.hpp"
 
@@ -33,7 +33,7 @@ void rune(ImDrawList* dl, const std::vector<std::vector<nu::Vec2>>& strokes, ImV
     }
 }
 
-void vestigeStone(ImDrawList* dl, const std::vector<std::vector<nu::Vec2>>& strokes, ImVec2 center, float radius, int rank, float light, int seed) {
+void curseStone(ImDrawList* dl, const std::vector<std::vector<nu::Vec2>>& strokes, ImVec2 center, float radius, int rank, float light, int seed) {
     const ImU32 color = rankColor(rank);
     const float lit = std::clamp(light, 0.0f, 1.0f);
     const float flare = std::max(0.0f, light - 1.0f);
@@ -58,7 +58,7 @@ void vestigeStone(ImDrawList* dl, const std::vector<std::vector<nu::Vec2>>& stro
     }
 }
 
-void vestigeHollow(ImDrawList* dl, ImVec2 center, float radius, int seed, float alpha) {
+void curseHollow(ImDrawList* dl, ImVec2 center, float radius, int seed, float alpha) {
     ImVec2 p[kSides];
     outline(p, center, radius, seed);
     dl->AddConvexPolyFilled(p, kSides, IM_COL32(8, 6, 7, static_cast<int>(120.0f * alpha)));

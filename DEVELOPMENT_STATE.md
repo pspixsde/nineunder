@@ -54,7 +54,7 @@ playtested the combined Arena I content before the editor patch. [Focused checks
 
 ### Gameplay / content
 
-- Vestiges: two active and four passive slots, twelve to find, three ranks, fused with Nox. See [the lore](LORE.md#vestiges), [the numbers](BALANCE.md#vestiges) and `game_vestiges.cpp`.
+- Curses: two active and four passive slots, twelve to find, three ranks, fused with Nox. See [the lore](LORE.md#curses), [the numbers](BALANCE.md#curses) and `game_curses.cpp`.
 - Arena I; map data in `assets/maps/arena_i.json` (map v5: ground shapes, and places with
   their own waves of Imps, Hellhounds and Brutes). See [its shape](docs/LEVELS.md#the-shape-of-arena-i).
 - Terrain (`terrain.hpp`): Terrace, Ramp, Stairs and Basin pieces from the map give an
@@ -154,10 +154,10 @@ See `README.md`. Short path: VS Developer shell → `cmake --preset dev` →
 - **Wardens.** The twins reuse Brute sounds. Kick, lantern, flames, chain snare, pair play and rage are checked in scripted runs only: feel, fairness and the difficulty after buying skills are not yet checked by hand.
 - **Body collision.** Checked in tests and scripted fights (pressing, circling, dashes, a swarm, a corner, a plugged gap): how solid
   Brutes and Wardens feel, the pull of a swarm on his speed and the harder fights up close are not yet checked by hand.
-- **Vestiges.** The rules are tested. Seen in scripted runs: all four active ones (The Stopped Count on a Brute and on both Wardens), The Held Breath, The Fifth Stroke, The Endless Hunt's count,
+- **Curses.** The rules are tested. Seen in scripted runs: all four active ones (The Stopped Count on a Brute and on both Wardens), The Held Breath, The Fifth Stroke, The Endless Hunt's count,
   The River's Crust, The Unfinished Sentence, The Collector's Grip; all five bowls taken from (the one in the Long Wait not seen up close); taking, trading, fusing, burning, making room, laying down, weighing, a Brute's drop, a restart emptying
   the slots; `F`, `1`, `V` and Esc as real key presses. Not seen: the chain The Toll Link draws (its damage is), how much The Sinner's Thirst adds, how much faster The Endless Hunt feels, drops from coffins, Hellhounds and Imps, rebinding
-  the new keys. A gamepad has no buttons for vestiges. Balance, how often stones turn up and how it all feels are not yet checked by hand. They have no sounds of their own; they borrow existing ones.
+  the new keys. A gamepad has no buttons for curses. Balance, how often stones turn up and how it all feels are not yet checked by hand. They have no sounds of their own; they borrow existing ones.
 - **Audio.** Review the Imp's Zapsplat wind-up and death sounds alongside the new models.
   Other mixes reuse them, so check [audio dependencies](docs/AUDIO.md) before replacing files.
 

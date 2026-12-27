@@ -3,12 +3,13 @@
 // General enemy: one `Enemy` struct for every kind, and an `EnemyArchetype` table that says
 // how each kind fights (stats, speeds, ranges, attack, sounds): the Imp spits from range, the
 // Hellhound (PLAYTEST #7) runs you down and lunges, the Scavenger Brute minds his own business until he is provoked,
-// then walks up and brings a coffin down.
+// then walks up and brings a coffin down. Swarmers fly at him out of a nest (swarm.hpp).
 
 #include "map_data.hpp"
 #include "navigation.hpp"
 #include "scavenger.hpp"
 #include "sound_bank.hpp"
+#include "swarm.hpp"
 
 #include "nu/math/math.hpp"
 
@@ -24,6 +25,8 @@ enum class EnemyType : uint8_t {
     Hellhound,
     Brute,
     Warden,
+    Swarmer, ///< swarm.hpp
+    Nest,    ///< It stands still; what comes out of it does not.
     Count
 };
 
@@ -32,7 +35,9 @@ enum class EnemyAttack : uint8_t {
     RangedSpit, ///< Lobbed ink spit at the player's chest.
     MeleeLunge, ///< A short leap along a locked direction; bites once if he is in reach.
     WardenAxe,  ///< Alternates an overhead chop and a sweep. A lone Warden swings back.
-    MeleeSlam   ///< A step along a locked direction and one blow where it ends, on all in its reach.
+    MeleeSlam,  ///< A step along a locked direction and one blow where it ends, on all in its reach.
+    AirDive,    ///< Swarmer: hangs back in the air, then flies at him and bites.
+    None        ///< The nest.
 };
 
 enum class EnemyAiState {
@@ -230,6 +235,45 @@ using EnemyArchetypes = std::array<EnemyArchetype, static_cast<size_t>(EnemyType
     w.attackSfx = Sfx::BruteSwing;
     w.deathSfx = Sfx::BruteDeath;
     w.dropHeight = 0.0f; // made to guard what he stands on
+
+    // One fireball each, if it hits. A bite is little; it is their number.
+    EnemyArchetype& s = a[static_cast<size_t>(EnemyType::Swarmer)];
+    s.id = "swarmer";
+    s.name = "Swarmer";
+    s.model = "models/character/chr_swarmer.glb";
+    s.attack = EnemyAttack::AirDive;
+    s.maxHp = 30.0f;
+    s.bodyRadius = 0.42f; // more than there is of it: it does not hold still
+    s.halfHeight = 0.36f;
+    s.aggroRadius = 40.0f;
+    s.chaseSpeed = 8.5f; // faster than he runs
+    s.attackRange = 5.5f;
+    s.attackInterval = 3.6f;
+    s.windupDuration = 0.4f;
+    s.windupFlashDuration = 0.4f;
+    s.attackDamage = 20.0f;
+    s.xp = 2;
+    s.biteRadius = 0.62f;
+    s.dropHeight = 0.0f; // it flies: it goes round
+    s.windupSfx = Sfx::SwarmerRear;
+    s.attackSfx = Sfx::SwarmerDart;
+    s.deathSfx = Sfx::SwarmerDeath;
+
+    EnemyArchetype& n = a[static_cast<size_t>(EnemyType::Nest)];
+    n.id = "nest";
+    n.name = "Nest";
+    n.model = "models/character/chr_nest.glb";
+    n.attack = EnemyAttack::None;
+    n.maxHp = 540.0f;
+    n.bodyRadius = 1.15f;
+    n.halfHeight = 1.55f;
+    n.aggroRadius = 13.0f;
+    n.xp = 40; // 16 fireballs
+    n.knockback = 0.0f;
+    n.dropHeight = 0.0f;
+    n.windupSfx = Sfx::NestWake;
+    n.attackSfx = Sfx::NestWake;
+    n.deathSfx = Sfx::NestHit; // it bursts a moment later (burstNest)
     return a;
 }
 
@@ -354,6 +398,11 @@ struct Enemy {
     float yawRate = 0.0f;     ///< Radians per second it turns now (+ to its left).
     float lookYaw = 0.0f;     ///< Where its head turns to, radians off its facing. Presentation only.
 
+    SwarmerState swarm{};
+    NestState nest{};
+
+    /// It is in the air and moves by its own rules: nothing on the ground is in its way, nor is it in anyone's.
+    [[nodiscard]] bool flies() const { return type == EnemyType::Swarmer; }
     /// In his grip: it does nothing, and nothing but him moves or hurts it.
     [[nodiscard]] bool held() const { return alive && finisherTime >= 0.0f; }
 };

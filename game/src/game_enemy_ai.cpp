@@ -120,7 +120,7 @@ nu::Vec3 GameApp::separationPush(const Enemy& enemy) const {
     nu::Vec3 push{0.0f};
     const float radius = archetype(enemy).bodyRadius;
     for (const Enemy& other : enemies_) {
-        if (&other == &enemy || !other.alive || other.riseTimer > 0.0f ||
+        if (&other == &enemy || !other.alive || other.riseTimer > 0.0f || other.flies() ||
             std::abs(other.position.y - enemy.position.y) > 1.5f) {
             continue;
         }
@@ -304,12 +304,12 @@ void GameApp::landEnemy(Enemy& enemy) {
 void GameApp::separateEnemies() {
     for (size_t i = 0; i < enemies_.size(); ++i) {
         Enemy& a = enemies_[i];
-        if (!a.alive || a.riseTimer > 0.0f) {
+        if (!a.alive || a.riseTimer > 0.0f || a.flies()) {
             continue;
         }
         for (size_t j = i + 1; j < enemies_.size(); ++j) {
             Enemy& b = enemies_[j];
-            if (!b.alive || b.riseTimer > 0.0f || std::abs(a.position.y - b.position.y) > 1.5f) {
+            if (!b.alive || b.riseTimer > 0.0f || b.flies() || std::abs(a.position.y - b.position.y) > 1.5f) {
                 continue;
             }
             const float minDist = archetype(a).bodyRadius + archetype(b).bodyRadius;
@@ -336,6 +336,10 @@ void GameApp::updateEnemyAiOne(Enemy& enemy, float dt) {
         if (enemy.deathTime >= 0.0f) {
             enemy.deathTime += dt;
         }
+        if (enemy.flies() && enemy.deathTime >= 0.0f) {
+            updateSwarmer(enemy, dt);
+            return;
+        }
         updateLeap(enemy, dt); // killed in the air, it still comes down
         return;
     }
@@ -354,6 +358,13 @@ void GameApp::updateEnemyAiOne(Enemy& enemy, float dt) {
     }
     if (enemy.windupFlashTimer > 0.0f) {
         enemy.windupFlashTimer = std::max(0.0f, enemy.windupFlashTimer - dt);
+    }
+    if (enemy.type == EnemyType::Nest) {
+        return; // updateNest
+    }
+    if (enemy.flies()) {
+        updateSwarmer(enemy, dt);
+        return;
     }
     if (enemy.riseTimer > 0.0f) {
         enemy.position += enemy.wayOut * std::min(dt, enemy.riseTimer); // through rock, on no path
@@ -467,6 +478,9 @@ void GameApp::updateEnemyAiOne(Enemy& enemy, float dt) {
                 enemy.attackCooldown = arch.lungeDuration + arch.lungeRecover + arch.attackInterval;
                 sounds_.playAt(arch.attackSfx, enemy.position + nu::Vec3{0.0f, 0.7f, 0.0f});
                 break;
+            case EnemyAttack::AirDive:
+            case EnemyAttack::None:
+                break;
             }
         }
         return;
@@ -518,6 +532,9 @@ void GameApp::updateEnemyAiOne(Enemy& enemy, float dt) {
         break;
     case EnemyAttack::WardenAxe:
         updateWardenAi(enemy, dt);
+        break;
+    case EnemyAttack::AirDive:
+    case EnemyAttack::None:
         break;
     }
 }

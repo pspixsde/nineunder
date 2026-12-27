@@ -52,6 +52,9 @@ public:
     void destroy(nu::Renderer& renderer);
     void reset() { poses_.clear(); }
     void update(float dt, std::span<const Enemy> enemies, const Tuning& tuning);
+    /// A swarmer's body has sunk out of sight: its index may go to another, whose pose starts afresh.
+    [[nodiscard]] bool gone(size_t index) const { return index >= poses_.size() || poses_[index].sink >= 1.0f; }
+    void forget(size_t index);
     /// Start of every tick / before drawing: as PlayerAnimator.
     void holdPoses();
     void setRenderAlpha(float alpha);
@@ -116,6 +119,7 @@ private:
     int wardenAxe_ = -1;
     int wardenHand_ = -1;          ///< The one that holds it.
     std::vector<int> wardenBody_;
+    std::array<int, kNestHoles> nestHoles_{};
     float time_ = 0.0f;
 };
 

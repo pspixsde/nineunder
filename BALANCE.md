@@ -346,6 +346,44 @@ Swings follow the [authored clips](docs/CHARACTERS.md#unbound-warden-chr_warden-
 
 ---
 
+## Swarmers and their nest
+
+Not in an arena yet; proposed numbers, not yet checked by hand. One fireball kills a swarmer, if it hits: the work is in
+hitting it. A bite is small (3.2 % of his HP) and only three of them attack at once. In `nu_tests`, twelve of them land 2.2
+bites a second on someone who stands still (dead in 14 s), and one bite in seven on someone who turns aside as each one
+dives. Killing them buys time, killing the nest ends it. Q clears a lane through those in front of him.
+
+| Stat | Key | Current | Suggested | Notes |
+|------|-----|---------|-----------|-------|
+| Swarmer HP | `enemies.swarmer.maxHp` | 30 | | Rule 2: 1 D − 4. An ultimate shot, Q and the Barrier's nova kill it too |
+| Swarmer body radius (m) | `enemies.swarmer.bodyRadius` | 0.42 | | Hit volume, more than there is of it: it never holds still |
+| Swarmer body half-height (m) | `enemies.swarmer.halfHeight` | 0.36 | | Hit volume |
+| Flight speed (m/s) | `enemies.swarmer.chaseSpeed` | 8.5 | keep > 7 | On its way to him; he cannot outrun it |
+| Dives from (m) | `enemies.swarmer.attackRange` | 5.5 | | |
+| Attack interval (s) | `enemies.swarmer.attackInterval` | 3.6 | | Of each one, ±25 % |
+| Warning (s) | `enemies.swarmer.windupDuration` | 0.4 | | Hangs back, jaws wide, red outline, `swarmer_rear`; the dive is aimed after 62 % of it |
+| Bite damage | `enemies.swarmer.attackDamage` | 20 | | Rule 3: 3.2 % of his HP, 31 to kill him |
+| Bite reach (m) | `enemies.swarmer.biteRadius` | 0.62 | | From the middle of its body |
+| Nest HP | `enemies.nest.maxHp` | 540 | | 16 D − 4. Standing still to shoot it, with the swarm out, is the risk |
+| Nest body radius (m) | `enemies.nest.bodyRadius` | 1.15 | | Hit volume |
+| Nest body half-height (m) | `enemies.nest.halfHeight` | 1.55 | | Hit volume (3.1 m tall) |
+| Nest wakes within (m) | `enemies.nest.aggroRadius` | 13 | | Or as soon as he hurts it |
+| Burst | `swarm.burst` | 12 | | How many come out as it wakes... |
+| Burst (s) | `swarm.burstSeconds` | 1.6 | | ...in so long |
+| Followers | `swarm.follow` | 3 | | Two or three more... |
+| Followers every (s) | `swarm.followEvery` | 5 | | ...this often, ±20 %, until the nest is destroyed |
+| Most of one nest alive | `swarm.alive` | 16 | | No more come out while so many are |
+| Last ones | `swarm.last` | 3 | | Two or three crawl out of the wreck |
+| Leash (m) | `swarm.leash` | 34 | | Farther off than this... |
+| Forgets after (s) | `swarm.forget` | 5 | | ...for so long, they fly home and the nest sleeps |
+| Attack at once | `swarm.divers` | 3 | | The knob for how hard a swarm hits |
+| Ring (m) | `swarm.ring` | 3.1 | | How far off him they circle, 0.8 to 1.35 times this |
+| Dart speed (m/s) | `swarm.dartSpeed` | 11 | | From one place in the ring to the next |
+| Dive speed (m/s) | `swarm.diveSpeed` | 14.5 | | His dash is faster |
+| Thrust (m/s²) | `swarm.thrust` | 48 | tune by feel | Lower: heavier, wider bends. Higher: twitchier |
+
+---
+
 ## Bodies
 
 What he walks into when he walks into someone. **Heavy** (Brutes, Wardens): solid, he slides round them. **Light** (Imps,
@@ -483,6 +521,8 @@ repeat until more comes in. `nu_tests` plays all four branches through.
 | Imp XP | `enemies.imp.xp` | 10 | | Rule 1: 4 fireballs × 2.5 |
 | Hellhound XP | `enemies.hellhound.xp` | 15 | | Rule 1: 6 fireballs × 2.5 |
 | Scavenger Brute XP | `enemies.brute.xp` | 30 | | Rule 1: 12 fireballs × 2.5 |
+| Swarmer XP | `enemies.swarmer.xp` | 2 | | Rule 1: 1 fireball. Only the first burst of a nest pays: what follows would never end |
+| Nest XP | `enemies.nest.xp` | 40 | | Rule 1: 16 fireballs × 2.5. With its first burst: 64 |
 | XP for level 2 | `economy.xpFirstLevel` | 40 | | Rule 3: exactly Arena I's first fight |
 | XP step per level | `economy.xpLevelStep` | 10 | | Rule 3: one level per wave early, slower later |
 | Nox per level | `economy.noxPerLevel` | 2 | | One cheap minor, or half a dear one |

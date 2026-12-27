@@ -117,7 +117,7 @@ def cut(P, I, holes):
     same = np.flatnonzero((e[1:] == e[:-1]).all(1))
     a, b = t[same], t[same + 1]
     from scipy.sparse.csgraph import connected_components
-    for _ in range(6):
+    for _ in range(400):                                                     # one ring of triangles a time
         k = own[a] == own[b]
         _, c = connected_components(coo_matrix((np.ones(k.sum()), (a[k], b[k])), (len(I),) * 2), False)
         n = np.bincount(c)

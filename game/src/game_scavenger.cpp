@@ -162,6 +162,7 @@ void GameApp::takeShot(Enemy& enemy, float damage, const nu::Vec3& at, const nu:
         sounds_.playAt(Sfx::ImpactWood, at);
     }
     damageEnemy(enemy, damage * (blocked ? arch.shieldDamage : 1.0f), at, applyBurn && !blocked);
+    strikeSwarm(enemy, damage, at, dir);
     if (arch.attack != EnemyAttack::MeleeSlam || !enemy.alive || enemy.ai != EnemyAiState::Chase || enemy.windingUp || enemy.leap.active() ||
         enemy.leap.land > 0.0f || enemy.riseTimer > 0.0f) {
         return;

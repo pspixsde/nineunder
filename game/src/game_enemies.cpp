@@ -41,6 +41,7 @@ float GameApp::enemyMoveMultiplier(const Enemy& enemy) const {
 }
 
 void GameApp::syncEnemiesFromMap() {
+    clearSwarm();
     enemyAnim_.reset();
     enemies_.clear();
     const auto spawn = [&](EnemyType type, nu::Vec3 position, float aggroRadius) {
@@ -62,6 +63,16 @@ void GameApp::syncEnemiesFromMap() {
         spawn(EnemyType::Warden, {-4.0f, 0.0f, -5.0f}, 0.0f);
         spawn(EnemyType::Warden, {4.0f, 0.0f, -5.0f}, 0.0f);
         enemies_.back().warden.mirrored = enemies_.back().warden.sweepNext = true; // as they come out of the den
+        return;
+    }
+    if (testEnemy_ == EnemyType::Nest) {
+        spawnNest({0.0f, 0.0f, -11.0f}, 0.0f, -1);
+        return;
+    }
+    if (testEnemy_ == EnemyType::Swarmer) { // one alone does not show what they do
+        for (int i = 0; i < 5; ++i) {
+            spawnSwarmer(-1, {1.6f * static_cast<float>(i - 2), 0.0f, -7.0f}, {0.0f, 0.0f, 1.0f}, 0.8f + 0.35f * static_cast<float>(i), true);
+        }
         return;
     }
     if (testEnemy_) {
@@ -107,6 +118,9 @@ void GameApp::killEnemy(Enemy& enemy) {
     enemy.burnStacks.clear();
     enemy.scavenging.prop = -1;
 
+    if (enemy.flies()) {
+        killSwarmer(enemy.swarm, rng_);
+    }
     alarmPack(enemy); // once the first falls, the others hunt him
     curseOnKill(enemy);
 
@@ -130,9 +144,12 @@ void GameApp::killEnemy(Enemy& enemy) {
     // Kills give XP; levels give Nox (PLAYTEST #18).
     const EnemyArchetype& arch = archetype(enemy);
     sounds_.playAt(arch.deathSfx, enemy.position + nu::Vec3{0.0f, 1.0f, 0.0f});
-    releaseXp(arch.xp, static_cast<int>(&enemy - enemies_.data()), enemy.position);
-    const ProgressionGain gain = addXp(run_, arch.xp, tuning_.economy);
-    NU_GAME_INFO("{} died (+{} XP: level {}, {}/{} XP)", arch.name, arch.xp, run_.level, run_.xp,
+    const int xp = enemy.flies() && !enemy.swarm.pays ? 0 : arch.xp; // a nest makes more of them for ever
+    if (xp > 0) {
+        releaseXp(xp, static_cast<int>(&enemy - enemies_.data()), enemy.position);
+    }
+    const ProgressionGain gain = addXp(run_, xp, tuning_.economy);
+    NU_GAME_INFO("{} died (+{} XP: level {}, {}/{} XP)", arch.name, xp, run_.level, run_.xp,
                  xpToNextLevel(run_.level, tuning_.economy));
     if (gain.levels > 0) {
         onLevelUp(gain);

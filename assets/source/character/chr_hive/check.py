@@ -39,6 +39,15 @@ for who, fps in (("swarmer", 60), ("nest", 30)):
             note.append("not a number")
         bad += len(note)
         print(f"{who:8s}{clip:8s}{length:5.2f} s  fastest {v.max():6.1f} m/s  lowest {low.min():6.3f}  at the end {low[-1]:6.3f}  {'; '.join(note)}")
+    if who == "nest":                                                        # the wreck: nothing hangs in the air
+        X, main = m.meshes("death", 4.0)[0]["P"], np.array(names)[solid["J"][pick][np.arange(len(pick)), solid["W"][pick].argmax(1)]]
+        body = X[~np.array([n.startswith(("flap", "curl", "chip")) for n in main])]
+        for k in sorted({n for n in main if n.startswith(("flap", "curl", "chip"))}):
+            p = X[main == k]
+            off = min(np.linalg.norm(p[:, None] - q[None], axis=2).min() for q in (body, X[main == k.replace("curl", "flap")]) if len(q) and q is not p and not np.array_equal(p, q))
+            if off > .25 and p[:, 1].min() > .06:
+                bad += 1
+                print(f"nest    {k} hangs in the air, {off:.2f} m from the rest")
     for a, b in JOINS[who]:
         g = np.linalg.norm(ends[a][1] - ends[b][0], axis=1)[calm].max()
         print(f"{who:8s}{a} -> {b}: {g:.3f} m apart")

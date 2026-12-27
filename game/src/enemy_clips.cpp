@@ -26,8 +26,56 @@ float phase(float left, float duration) {
 }
 } // namespace
 
+namespace {
+
+EnemyClipPhase swarmerClip(const SwarmerState& s, float struck, float strike) {
+    switch (s.move) {
+    case SwarmMove::Emerge: return {"emerge", std::min(s.time / kSwarmEmerge, 1.0f)};
+    case SwarmMove::Enter: return {"emerge", 1.0f - std::min(s.time / kSwarmEmerge, 1.0f)};
+    case SwarmMove::Crawl: return s.time < s.crawl ? EnemyClipPhase{"crawl", 0.0f, 1.0f, true} : EnemyClipPhase{"idle", 0.0f, 1.0f, true};
+    case SwarmMove::Fall: return {"death", std::min(s.time / kSwarmDrop, 1.0f)};
+    case SwarmMove::Lie:
+    case SwarmMove::Gone: return {"land", std::min(s.time / kSwarmLand, 1.0f)};
+    default: break;
+    }
+    if (struck > 0.0f) {
+        return {"hit", phase(struck, strike)};
+    }
+    switch (s.move) {
+    case SwarmMove::Rear: return {"rear", s.time};
+    case SwarmMove::Dive: return {"dive", 0.0f, 1.0f, true};
+    case SwarmMove::Bite: return {"bite", std::min(s.time / kSwarmBite, 1.0f)};
+    default: return {s.darting ? "dash" : "fly", 0.0f, 1.0f, true};
+    }
+}
+
+EnemyClipPhase nestClip(const Enemy& e) {
+    if (!e.alive) {
+        return {"death", std::min(e.nest.dead / kNestDeath, 1.0f)};
+    }
+    if (e.nest.mood == NestMood::Waking) {
+        return {"wake", std::min(e.nest.time / kNestWake, 1.0f)};
+    }
+    if (e.nest.shudder >= 0.0f) {
+        return {"hit", std::min(e.nest.shudder / kNestShudder, 1.0f)};
+    }
+    return {e.nest.mood == NestMood::Awake ? "awake" : "idle", 0.0f, 1.0f, true};
+}
+
+} // namespace
+
 EnemyClipPhase enemyClipPhase(const Enemy& e, const EnemyArchetype& a, float speed, bool retreat,
                               float deathDuration, float sideSpeed) {
+    if (e.type == EnemyType::Swarmer) {
+        EnemyClipPhase clip = swarmerClip(e.swarm, e.staggerTimer, e.staggerDuration);
+        if (clip.name == "rear") {
+            clip.phase = std::min(clip.phase / std::max(a.windupDuration, 0.001f), 1.0f);
+        }
+        return clip;
+    }
+    if (e.type == EnemyType::Nest) {
+        return nestClip(e);
+    }
     const bool hound = e.type == EnemyType::Hellhound;
     const bool brute = e.type == EnemyType::Brute;
     if (e.finisherTime >= 0.0f) {

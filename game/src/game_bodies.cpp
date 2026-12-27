@@ -24,7 +24,7 @@ constexpr float kThrough = 0.65f;    // of its reach: a dash that ends this deep
 } // namespace
 
 bool GameApp::inHisWay(const Enemy& enemy) {
-    return enemy.alive && enemy.riseTimer <= 0.0f && !enemy.held() && !enemy.leap.active() &&
+    return enemy.alive && !enemy.flies() && enemy.riseTimer <= 0.0f && !enemy.held() && !enemy.leap.active() &&
            std::abs(enemy.position.y - (character().position().y - kPlayerFootOffset)) < kOneLevel;
 }
 

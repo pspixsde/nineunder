@@ -31,6 +31,10 @@ namespace nine {
 namespace {
 
 constexpr float kDashOut = 11.0f;  // m/s: he does not slow down below this inside a Brute or a Warden...
+/// What flies round him is still within reach.
+float reachHeight(const Enemy& enemy) {
+    return kReachHeight + (enemy.flies() ? 1.0f : 0.0f);
+}
 constexpr float kDashOver = 0.25f; // ...and goes on for up to so many seconds to come out of it
 
 } // namespace
@@ -256,7 +260,7 @@ void GameApp::updateLavaWaves(float dt) {
             // Only what stands on the wave's level (not up on a terrace beside it).
             const float along = std::clamp(glm::dot(enemy.position - wave.origin, wave.dir), 0.0f, wave.reach);
             const float ground = terrain_.surfaceHeight(wave.origin + wave.dir * along);
-            if (std::abs(enemy.position.y - ground) > kReachHeight) {
+            if (std::abs(enemy.position.y - ground) > reachHeight(enemy)) {
                 continue;
             }
             wave.hit.push_back(i);
@@ -361,7 +365,7 @@ void GameApp::updateCinderRush() {
         }
         const EnemyArchetype& arch = archetype(enemy);
         if (flatDistance(pos, enemy.position) > kPlayerCapsuleRadius + arch.bodyRadius + c.reach ||
-            std::abs(enemy.position.y - feet) > kReachHeight) {
+            std::abs(enemy.position.y - feet) > reachHeight(enemy)) {
             continue;
         }
         player_.dashHits.push_back(i);
@@ -554,7 +558,7 @@ void GameApp::triggerBarrierNova() {
             continue;
         }
         if (flatDistance(origin, imp.position) > tuning_.abilities.barrier.novaRadius ||
-            std::abs(imp.position.y - (origin.y - kPlayerFootOffset)) > kReachHeight) {
+            std::abs(imp.position.y - (origin.y - kPlayerFootOffset)) > reachHeight(imp)) {
             continue;
         }
         const nu::Vec3 push = flatDir(origin, imp.position);
@@ -711,6 +715,9 @@ void GameApp::runDevAbilityPlan(float dt) {
                 found->aggroed = true;
                 found->ai = EnemyAiState::Engage;
             }
+        } else if (it->ability.starts_with("nest")) { // nest12: a nest that far in front of him, in any arena
+            const nu::Vec3 ahead = playerFlatForward();
+            spawnNest(character().position() + ahead * std::max(3.0f, std::strtof(it->ability.c_str() + 4, nullptr)), std::atan2(-ahead.x, -ahead.z), -1);
         } else if (it->ability.starts_with("charge")) { // charge5: so many flames in the Wardens' lanterns
             for (Enemy& enemy : enemies_) {
                 enemy.warden.charge = std::atoi(it->ability.c_str() + 6);

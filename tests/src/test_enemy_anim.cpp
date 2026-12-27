@@ -373,6 +373,9 @@ TEST_CASE("Creature GLBs have a skin and playable clips") {
     twin.model = "models/character/chr_warden_twin.glb";
     models.push_back(twin);
     for (const auto& a : models) {
+        if (a.attack == EnemyAttack::AirDive || a.attack == EnemyAttack::None) {
+            continue; // test_swarm.cpp
+        }
         CAPTURE(a.id);
         const auto data = nu::loadGltf(std::filesystem::path(NU_TEST_SOURCE_DIR) / "assets" / a.model);
         REQUIRE(data);

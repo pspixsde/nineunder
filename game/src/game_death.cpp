@@ -102,6 +102,7 @@ void GameApp::updateDeath(float dt) {
     // The world goes on without him: a blow that has begun still falls, then they lose interest and walk
     // home. What flies lands, what burns burns out.
     updateEnemyAi(dt);
+    updateSwarm(dt);
     updateProjectiles(dt);
     updateLavaWaves(dt);
     updateZonesAndBurns(dt);

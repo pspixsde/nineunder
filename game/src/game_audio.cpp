@@ -91,6 +91,7 @@ void GameApp::updateAudio(float) {
     } else if (!ultOn && ultLoop_ != 0) {
         audio().stopLoop(ultLoop_, 0.6f);
     }
+    updateSwarmSound();
     updateValeAudio();
 }
 

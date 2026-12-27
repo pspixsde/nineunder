@@ -338,7 +338,7 @@ The moments above are constants in `swarm.hpp`; `test_swarm.cpp` holds the model
 **Putting a nest into an arena.** Call `spawnNest(position, yaw, place)` where the arena's other enemies are spawned (`syncEnemiesFromMap`); it does
 the rest: its collider, waking, the swarm, the wreck. What to know:
 
-- With a `place`, that place is cleared only when the nest is destroyed and everything that came out of it is dead, the last crawlers included. With -1 it counts for nothing.
+- With a `place`, that place is cleared only when the nest is destroyed and everything that came out of it is dead, the last crawlers included. Until then its swarm also holds back the next wave of that place. With -1 it counts for nothing.
 - It wants flat ground, about 1.6 m of room around it and 4 m above. It adds no obstacle to the nav grid: add one of about 1.2 m if enemies on foot share the place.
 - Swarmers stop at anything a shot stops at, look for him along the nav grid when they cannot see him, and stay inside `arena_.island`.
 - `swarm.leash` (34 m) has to be longer than the place is wide, or he can shoot the nest from where the swarm gives up.

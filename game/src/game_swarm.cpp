@@ -116,7 +116,6 @@ void GameApp::updateSwarm(float dt) {
         }
     }
     spreadRing(swarmRing_, dt);
-    updateSwarmSound();
 }
 
 void GameApp::updateNest(size_t index, float dt) {
@@ -149,6 +148,11 @@ void GameApp::updateNest(size_t index, float dt) {
     sense.distance = glm::distance(nest.position + nu::Vec3{0.0f, arch.halfHeight, 0.0f}, character().position());
     sense.hurt = nest.grudge > 0.0f;
     sense.out = swarmOf(static_cast<int>(index));
+    if (nest.alive && screen_ == AppScreen::Death) { // nothing left to hunt: no more come, and it settles
+        sense.distance = 1.0e3f;
+        sense.hurt = false;
+        nest.nest.next = std::max(nest.nest.next, 1.0f);
+    }
     const float before = nest.nest.dead;
     const NestStep step = stepNest(nest.nest, sense, tuning_.swarm, rng_, dt);
     nest.aggroed = nest.alive && nest.nest.mood != NestMood::Asleep;
@@ -237,7 +241,8 @@ void GameApp::updateSwarmer(Enemy& e, float dt) {
     if (e.alive) {
         sense.crowd = crowdPush(at, swarmAt_);
         const bool homeless = s.nest < 0 || !enemies_[static_cast<size_t>(s.nest)].alive;
-        sense.leave = !homeless && s.hole >= 0 && enemies_[static_cast<size_t>(s.nest)].nest.mood == NestMood::Asleep;
+        const bool over = screen_ == AppScreen::Death; // a dive that has begun still ends
+        sense.leave = !homeless && s.hole >= 0 && (over || enemies_[static_cast<size_t>(s.nest)].nest.mood == NestMood::Asleep);
         const nu::Vec3 goal = s.move == SwarmMove::Home ? s.mouth + s.way * 0.9f : sense.prey;
         if ((s.move == SwarmMove::Fly || s.move == SwarmMove::Home) && e.losTimer <= 0.0f) {
             e.losTimer = kSightEvery * std::uniform_real_distribution<float>(0.8f, 1.2f)(rng_);
@@ -255,7 +260,7 @@ void GameApp::updateSwarmer(Enemy& e, float dt) {
                 sense.detour = nu::Vec3{next.x, terrain_.surfaceHeight(next) + kOverTheWay, next.y};
             }
         }
-        sense.mayDive = swarmDivers_ < tuning_.swarm.divers && e.hasShot && !helpless();
+        sense.mayDive = swarmDivers_ < tuning_.swarm.divers && e.hasShot && !over && !helpless();
     }
     const SwarmBody body{arch.windupDuration, arch.attackRange, arch.attackInterval, arch.biteRadius, arch.chaseSpeed};
 
@@ -354,8 +359,11 @@ void GameApp::clearSwarm() {
 }
 
 void GameApp::updateSwarmSound() {
-    if (swarmAt_.empty()) {
-        audio().stopLoop(swarmLoop_, 0.5f);
+    const bool heard = screen_ == AppScreen::Playing || screen_ == AppScreen::Paused || screen_ == AppScreen::Death;
+    if (!heard || swarmAt_.empty()) {
+        if (swarmLoop_ != 0) {
+            audio().stopLoop(swarmLoop_, 0.5f);
+        }
         return;
     }
     // One bed for all of them, from where most of them are; the nearest counts most.

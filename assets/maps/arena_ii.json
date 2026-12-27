@@ -927,7 +927,13 @@
   {"type": "husk", "pos": [46.877, -8.975, -99.786], "radius": 1, "yaw": 98.0, "scale": 1.04, "variant": 1},
   {"type": "husk", "pos": [67.089, -8.967, -92.456], "radius": 1, "yaw": -190.4, "scale": 1.14, "variant": 1},
   {"type": "husk", "pos": [56.245, -9.296, -96.204], "radius": 1, "yaw": 187.3, "scale": 0.95, "variant": 1},
-  {"type": "husk", "pos": [48.089, -9.398, -114.229], "radius": 1, "yaw": 68.9, "scale": 0.97, "variant": 0}
+  {"type": "husk", "pos": [48.089, -9.398, -114.229], "radius": 1, "yaw": 68.9, "scale": 0.97, "variant": 0},
+  {"type": "husk", "pos": [12.0, 0.397, -78.0], "radius": 1, "yaw": 142.5, "scale": 1.05, "variant": 0},
+  {"type": "husk", "pos": [35.0, 0.503, -78.0], "radius": 1, "yaw": -142.5, "scale": 1.05, "variant": 0},
+  {"type": "husk", "pos": [8.7, 0.508, -83.5], "radius": 1, "yaw": 122.7, "scale": 1.05, "variant": 0},
+  {"type": "husk", "pos": [38.3, 0.489, -83.5], "radius": 1, "yaw": -122.7, "scale": 1.05, "variant": 0},
+  {"type": "husk", "pos": [16.0, 0.52, -74.0], "radius": 1, "yaw": 158.5, "scale": 1.05, "variant": 0},
+  {"type": "husk", "pos": [31.3, 0.511, -74.0], "radius": 1, "yaw": -157.7, "scale": 1.05, "variant": 0}
 ],
 "creatures": [
   {"type": "nest", "at": [-83.0, 73.0], "yaw": -172.6},

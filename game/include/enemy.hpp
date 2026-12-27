@@ -10,6 +10,7 @@
 #include "scavenger.hpp"
 #include "sound_bank.hpp"
 #include "swarm.hpp"
+#include "velmora.hpp"
 #include "walking_sludge.hpp"
 
 #include "nu/math/math.hpp"
@@ -29,6 +30,7 @@ enum class EnemyType : uint8_t {
     Swarmer, ///< swarm.hpp
     Nest,    ///< It stands still; what comes out of it does not.
     Sludge, ///< Arena II (walking_sludge.hpp).
+    Velmora, ///< Its ruler (velmora.hpp): she never leaves the wall.
     Count
 };
 
@@ -39,7 +41,7 @@ enum class EnemyAttack : uint8_t {
     WardenAxe,  ///< Alternates an overhead chop and a sweep. A lone Warden swings back.
     MeleeSlam,  ///< A step along a locked direction and one blow where it ends, on all in its reach.
     AirDive,    ///< Swarmer: hangs back in the air, then flies at him and bites.
-    None,       ///< The nest.
+    None,       ///< The nest, and Velmora: they have rules of their own.
     Tentacle    ///< The walking sludge: from a ceiling far off, on the ground close by.
 };
 
@@ -328,6 +330,25 @@ using EnemyArchetypes = std::array<EnemyArchetype, static_cast<size_t>(EnemyType
     g.windupSfx = Sfx::SludgeWindup;
     g.attackSfx = Sfx::SludgeStrike;
     g.deathSfx = Sfx::SludgeDeath;
+
+    // 15 m of her, for some three minutes (BALANCE.md, Velmora).
+    EnemyArchetype& v = a[static_cast<size_t>(EnemyType::Velmora)];
+    v.id = "velmora";
+    v.name = "Velmora";
+    v.model = "models/character/chr_velmora.glb";
+    v.attack = EnemyAttack::None;
+    v.maxHp = 5200.0f;
+    v.bodyRadius = 9.5f; // out from the wall: what bursts nearer to her than this reaches her
+    v.halfHeight = 7.5f;
+    v.aggroRadius = 27.0f;
+    v.attackInterval = 0.45f;
+    v.attackDamage = 150.0f;
+    v.xp = 420;
+    v.knockback = 0.0f;
+    v.dropHeight = 0.0f;
+    v.windupSfx = Sfx::BruteWindup;
+    v.attackSfx = Sfx::BruteSwing;
+    v.deathSfx = Sfx::NestBurst;
     return a;
 }
 
@@ -455,6 +476,7 @@ struct Enemy {
 
     SwarmerState swarm{};
     NestState nest{};
+    QueenState queen{};
 
     /// It is in the air and moves by its own rules: nothing on the ground is in its way, nor is it in anyone's.
     [[nodiscard]] bool flies() const { return type == EnemyType::Swarmer; }

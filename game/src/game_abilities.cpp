@@ -296,7 +296,7 @@ void GameApp::updateLavaWaves(float dt) {
 }
 
 bool GameApp::staggerEnemy(Enemy& enemy, float seconds) {
-    if (enemy.held() || enemy.warden.roarLeft > 0.0f) {
+    if (enemy.held() || enemy.warden.roarLeft > 0.0f || enemy.type == EnemyType::Velmora) { // only the loss of an eye shakes her
         return false;
     }
     enemy.staggerTimer = enemy.staggerDuration = seconds;
@@ -557,7 +557,7 @@ void GameApp::triggerBarrierNova() {
         if (!imp.alive || imp.riseTimer > 0.0f) {
             continue;
         }
-        if (flatDistance(origin, imp.position) > tuning_.abilities.barrier.novaRadius ||
+        if (flatDistance(origin, imp.position) > tuning_.abilities.barrier.novaRadius + (imp.type == EnemyType::Velmora ? archetype(imp).bodyRadius : 0.0f) ||
             std::abs(imp.position.y - (origin.y - kPlayerFootOffset)) > reachHeight(imp)) {
             continue;
         }
@@ -684,6 +684,21 @@ void GameApp::runDevAbilityPlan(float dt) {
                 std::snprintf(suffix, sizeof(suffix), "_%.2f", it->at);
                 renderer().requestScreenshot(p.parent_path() / (p.stem().string() + suffix + p.extension().string()));
             }
+        } else if (it->ability.starts_with("queen")) { // queen4: Velmora's next move (QueenMove)
+            devQueenMove_ = std::clamp(std::atoi(it->ability.c_str() + 5), 0, static_cast<int>(QueenMove::Panic));
+        } else if (it->ability == "eye") { // she loses the next of her eyes
+            for (Enemy& e : enemies_) {
+                const auto k = std::find_if(e.queen.eyeOut.begin(), e.queen.eyeOut.end(), [](float t) { return t < 0.0f; }) - e.queen.eyeOut.begin();
+                if (e.type == EnemyType::Velmora && e.alive && k < static_cast<std::ptrdiff_t>(kQueenEyes)) {
+                    burstEye(e, static_cast<size_t>(k), enemyAnim_.queenBody(static_cast<size_t>(&e - enemies_.data())).eyes[static_cast<size_t>(k)]);
+                }
+            }
+        } else if (it->ability == "nests") { // all of them are destroyed
+            for (Enemy& e : enemies_) {
+                if (e.type == EnemyType::Nest && e.alive) {
+                    killEnemy(e);
+                }
+            }
         } else if (it->ability.starts_with("vale")) { // vale0.6: so much of it is left from here on
             devVale_ = std::strtof(it->ability.c_str() + 4, nullptr);
         } else if (it->ability.starts_with("view")) { // view2: the third of the `--cam` views
@@ -694,6 +709,9 @@ void GameApp::runDevAbilityPlan(float dt) {
             for (Enemy& enemy : enemies_) {
                 if (enemy.alive && !enemy.held() && enemy.riseTimer <= 0.0f) {
                     damageEnemy(enemy, enemy.hp, enemy.position);
+                    if (enemy.alive) { // Velmora's shell took some of it
+                        killEnemy(enemy);
+                    }
                     break;
                 }
             }
@@ -976,7 +994,14 @@ void GameApp::updateCombat(float dt) {
             }
         }
         if (nearest != nullptr) {
-            const nu::Vec3 to = nearest->position - camera().position();
+            nu::Vec3 at = nearest->position;
+            if (nearest->type == EnemyType::Velmora) { // the first of her eyes that still sees, else her breast
+                const QueenBody body = enemyAnim_.queenBody(static_cast<size_t>(nearest - enemies_.data()));
+                const auto& out = nearest->queen.eyeOut;
+                const auto k = static_cast<size_t>(std::find_if(out.begin(), out.end(), [](float t) { return t < 0.0f; }) - out.begin());
+                at = k < kQueenEyes ? body.eyes[k] : body.chest;
+            }
+            const nu::Vec3 to = at - camera().position();
             const float off = std::remainder(glm::degrees(std::atan2(to.z, to.x)) - camera().yaw, 360.0f);
             camera().yaw += std::clamp(off, -180.0f * dt, 180.0f * dt);
             if (devAutoAim_ > 1) {

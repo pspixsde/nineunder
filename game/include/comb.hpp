@@ -48,6 +48,7 @@ public:
 
     /// What has grown over the way to Velmora: shut at the start of a run; opened, it shrivels.
     void setSeal(bool shut);
+    [[nodiscard]] bool sealed() const { return sealed_; }
     /// She is dead: the storm dies down and its drop lies open. Back again with `false`.
     void setStill(bool still);
     [[nodiscard]] bool still() const { return still_; }

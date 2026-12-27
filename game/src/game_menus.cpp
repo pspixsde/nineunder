@@ -68,6 +68,26 @@ void GameApp::drawIntroOverlay() {
 }
 
 void GameApp::drawMainMenu() {
+    constexpr float kLastWords = 10.0f;
+    if (runOver_ >= kLastWords) {
+        runOver_ = -1.0f;
+    }
+    if (runOver_ >= 0.0f) { // he jumped: there is no Arena III to land in yet
+        const ImGuiViewport* vp = ImGui::GetMainViewport();
+        const float shown = std::clamp(runOver_ / 1.2f, 0.0f, 1.0f) * std::clamp((kLastWords - runOver_) / 1.5f, 0.0f, 1.0f);
+        const float px = std::max(18.0f, vp->WorkSize.y * 0.05f);
+        const float x = vp->WorkPos.x + vp->WorkSize.x * 0.68f;
+        const float y = vp->WorkPos.y + vp->WorkSize.y * 0.42f;
+        ImDrawList* dl = ImGui::GetForegroundDrawList();
+        const ImU32 dark = IM_COL32(4, 4, 6, static_cast<int>(190.0f * shown)); // a band that fades out to both sides
+        for (const float to : {-9.5f, 9.5f}) {
+            const bool left = to < 0.0f;
+            dl->AddRectFilledMultiColor({left ? x + to * px : x, y - 0.7f * px}, {left ? x : x + to * px, y + 2.9f * px}, left ? 0 : dark, left ? dark : 0, left ? dark : 0, left ? 0 : dark);
+        }
+        ui::textCentered(dl, ui::fonts().heading, px, x, y, IM_COL32(226, 214, 190, static_cast<int>(255.0f * shown)), "VELMORA IS DEAD");
+        ui::textCentered(dl, ui::fonts().semibold, 0.5f * px, x, y + 1.5f * px, IM_COL32(206, 196, 176, static_cast<int>(240.0f * shown)),
+                         "The way goes on below. Arena III is not built yet.");
+    }
     switch (ui::drawMainMenu(gui(), menuTime_)) {
     case ui::MainMenuAction::Play:
         startIntro(); // a new run opens on the shore; death -> retry goes straight back in
@@ -268,7 +288,7 @@ ui::HudModel GameApp::buildHudModel() {
     const int here = arenaMap_.places.empty() ? -1 : placeHere();
     if (!arenaMap_.places.empty()) { // where he is counts, not how many waves have come
         m.wave = 1 + 10 * (here + 1) + (here >= 0 ? encounter_.places[static_cast<size_t>(here)].wave : 0);
-        m.place = here >= 0 ? encounter_.places[static_cast<size_t>(here)].title.c_str() : "";
+        m.place = here >= 0 && !inComb() ? encounter_.places[static_cast<size_t>(here)].title.c_str() : ""; // there what he has to do is worth more
         m.goal = journeyGoal();
     }
     m.enemiesAlive = here == encounter_.place ? encounter_.wave.remaining() + static_cast<int>(encounter_.arriving.size()) : 0;
@@ -286,6 +306,13 @@ ui::HudModel GameApp::buildHudModel() {
     for (size_t i = 0; i < enemies_.size(); ++i) {
         const Enemy& imp = enemies_[i];
         if (!imp.alive) {
+            continue;
+        }
+        if (imp.type == EnemyType::Velmora) { // hers is the bar at the top
+            m.boss = imp.queen.move != QueenMove::Sleep ? archetype(imp).name : nullptr;
+            m.bossHp = imp.hp / std::max(imp.maxHp, 1.0f);
+            m.bossEyes = imp.queen.eyes();
+            m.enraged = imp.queen.raging;
             continue;
         }
         m.enemiesAlive += arenaMap_.places.empty() || imp.place == here ? 1 : 0;

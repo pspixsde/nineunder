@@ -365,7 +365,6 @@ void Comb::setSeal(bool shut) {
     if (!shut) {
         return;
     }
-    shut_ = 1.0f;
     for (const SealBox& b : sealBoxes_) {
         sealBodies_.push_back(physics_->addBox(b.half, b.at, b.turn, true));
         physics_->setUserData(sealBodies_.back(), surfaceUserData(Surface::Bone));
@@ -457,13 +456,14 @@ void Comb::reset(const nu::Vec3& at) {
     flash_ = 0.0f;
     nextFlash_ = 3.0f;
     setSeal(true);
+    shut_ = 1.0f;
     setStill(false);
 }
 
 void Comb::update(float dt, const nu::Vec3& at) {
     time_ += dt;
     at_ = at;
-    shut_ = sealed_ ? 1.0f : std::max(0.0f, shut_ - dt / kSealSeconds);
+    shut_ = sealed_ ? std::min(1.0f, shut_ + 1.6f * dt) : std::max(0.0f, shut_ - dt / kSealSeconds);
     storm_ = still_ ? std::max(0.0f, storm_ - dt / kStormSeconds) : 1.0f;
     flash_ = std::max(0.0f, flash_ - dt * (flash_ > 0.55f ? 6.0f : 2.2f));
     nextFlash_ -= dt;

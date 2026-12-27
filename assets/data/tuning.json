@@ -436,6 +436,15 @@
       "clawWindup": 0.38,
       "knockback": 0.35,
       "turnRate": 170
+    },
+    "velmora": {
+      "maxHp": 5200,
+      "bodyRadius": 9.5,
+      "halfHeight": 7.5,
+      "xp": 420,
+      "aggroRadius": 27,
+      "attackInterval": 0.45,
+      "attackDamage": 150
     }
   },
   "swarm": {
@@ -452,6 +461,31 @@
     "dartSpeed": 11,
     "diveSpeed": 14.5,
     "thrust": 48
+  },
+  "velmora": {
+    "eyeHp": 190,
+    "smallEyeHp": 95,
+    "eyeDamage": 1.7,
+    "bodyDamage": 0.4,
+    "openDamage": 1.25,
+    "blowRadius": 2.3,
+    "crushRadius": 3.4,
+    "crushDamage": 190,
+    "sweepDamage": 110,
+    "sweepShove": 5,
+    "pierceDamage": 140,
+    "stompDamage": 100,
+    "snapDamage": 130,
+    "boltDamage": 80,
+    "boltRadius": 1.9,
+    "boltDelay": 1,
+    "boltEvery": 0.42,
+    "wind": 2,
+    "stormEvery": 24,
+    "drainEvery": 26,
+    "soulHeal": 0.035,
+    "rageShare": 0.5,
+    "ragePace": 1.25
   },
   "bodies": {
     "heavyKnockback": 0.5,

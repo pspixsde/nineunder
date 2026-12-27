@@ -149,6 +149,19 @@ void tint(std::span<nu::DrawItem> draws, const Enemy& e, const Tuning& tuning, f
         tintSludge(draws, e, tuning);
         return;
     }
+    if (e.type == EnemyType::Velmora) { // so much of her that a bright outline would drown her
+        nu::Vec4 rim{0.80f, 0.62f, 0.66f, e.alive ? 0.16f : 0.05f};
+        if (e.alive && e.windingUp) {
+            const QueenClip clip = queenClip(e.queen.move, e.queen.part, e.queen.left);
+            rim = glm::mix(rim, nu::Vec4{1.0f, 0.14f, 0.08f, 0.6f}, std::clamp(1.0f - e.windupTimer / clip.seconds, 0.0f, 1.0f));
+        } else if (e.alive && e.hitFlashTimer > 0.0f) {
+            rim = glm::mix(rim, nu::Vec4{1.0f, 0.72f, 0.56f, 0.45f}, std::clamp(e.hitFlashTimer / std::max(feel.hitFlash, 0.001f), 0.0f, 1.0f));
+        }
+        for (auto& draw : draws) {
+            draw.material.rim = rim;
+        }
+        return;
+    }
     const bool hound = e.type == EnemyType::Hellhound;
     const bool brute = e.type == EnemyType::Brute || e.type == EnemyType::Warden;
     if (e.type == EnemyType::Swarmer || e.type == EnemyType::Nest) { // nothing in them glows: the outline says it all
@@ -300,6 +313,9 @@ void EnemyAnimator::load(nu::Renderer& renderer, const EnemyArchetypes& types) {
         if (i == static_cast<size_t>(EnemyType::Sludge)) {
             sludgeRig_.load(skeleton);
         }
+        if (i == static_cast<size_t>(EnemyType::Velmora)) {
+            velmoraRig_.load(skeleton, c.model->animations());
+        }
         if (i == static_cast<size_t>(EnemyType::Warden)) {
             wardenLantern_ = skeleton.find("lantern");
             wardenAxe_ = skeleton.find("axe");
@@ -368,6 +384,10 @@ void EnemyAnimator::update(float dt, std::span<const Enemy> enemies, const Tunin
         if (e.alive && e.halted > 0.0f && !state.palette.empty()) {
             state.lastPosition = e.position;
             continue; // the Stopped Count: just as it stood
+        }
+        if (e.type == EnemyType::Velmora) {
+            poseQueen(state, e, dt);
+            continue;
         }
         const auto& feel = tuning.feel;
         const bool finishing = e.finisherTime >= 0.0f;
@@ -534,6 +554,49 @@ void EnemyAnimator::update(float dt, std::span<const Enemy> enemies, const Tunin
             leaveAxe(state, e, skeleton, dt);
         }
     }
+}
+
+/// She has no gaits, and nothing moves her: a clip at a time, bent to where he is.
+void EnemyAnimator::poseQueen(EnemyPoseState& state, const Enemy& e, float dt) const {
+    constexpr float kMelt = 0.3f; // seconds; all her clips begin and end close to one pose
+    const Creature& c = creatures_[static_cast<size_t>(EnemyType::Velmora)];
+    const auto& skeleton = c.model->skeleton();
+    const QueenState& q = e.queen;
+    const QueenClip choice = queenClip(q.move, q.part, q.left);
+    const nu::AnimationClip* clip = c.model->findAnimation(choice.name);
+    state.root = placement(e.position, e.yaw, e.type);
+    state.lastPosition = e.position;
+    state.yaw = e.yaw;
+    state.sink = 0.0f; // she is part of the wall
+    if (clip == nullptr) {
+        state.palette = c.idle;
+        return;
+    }
+    if (choice.name != state.playing) {
+        const bool runsOn = q.part != QueenPart::First; // its parts share the pose between them
+        state.carryTime = state.carryLeft = runsOn || state.pose.empty() ? 0.0f : kMelt;
+        state.carry = state.pose;
+        state.playing = choice.name;
+    }
+    nu::sampleClip(skeleton, *clip, std::min(q.time, clip->duration), false, state.pose);
+    velmoraRig_.bend(e, skeleton, state.root, state.gaze, dt, state.pose, state.layer);
+    if (state.carryLeft > 0.0f) {
+        state.carryLeft = std::max(0.0f, state.carryLeft - dt);
+        nu::blendPoses(state.pose, state.carry, glm::smoothstep(0.0f, 1.0f, state.carryLeft / state.carryTime), state.pose);
+    }
+    nu::computeSkinPalette(skeleton, state.pose, state.globals, state.palette);
+}
+
+QueenBody EnemyAnimator::queenBody(size_t index) const {
+    return index < poses_.size() ? velmoraRig_.body(poses_[index].root, poses_[index].globals) : QueenBody{};
+}
+
+nu::Vec3 EnemyAnimator::queenLands(QueenMove move, bool left, const nu::Vec3& want) const {
+    return velmoraRig_.usable() ? velmoraRig_.lands(move, left, want) : want;
+}
+
+nu::Vec3 EnemyAnimator::queenSweep(bool left, const nu::Vec3& mark, float share) const {
+    return velmoraRig_.usable() ? velmoraRig_.sweepAt(left, mark, share) : mark;
 }
 
 void EnemyAnimator::leaveAxe(EnemyPoseState& state, const Enemy& e, const nu::Skeleton& skeleton, float dt) const {

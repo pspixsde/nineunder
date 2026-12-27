@@ -328,6 +328,7 @@ struct Tuning {
     FinisherTuning finisher{};
     EnemyArchetypes enemies = defaultEnemyArchetypes();
     SwarmTuning swarm{};
+    VelmoraTuning velmora{};
     BodyTuning bodies{};
     EncounterTuning encounter{};
     BreakableTuning breakables{};

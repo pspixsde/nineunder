@@ -406,6 +406,9 @@ const char* GameApp::journeyGoal() const {
         if (comb_.still()) {
             return "JUMP WHERE THE STORM STOOD";
         }
+        if (const Enemy* her = velmora(); her != nullptr && !her->alive) {
+            return ""; // let her die
+        }
         if (e.comb.open) {
             return "GO TO VELMORA";
         }

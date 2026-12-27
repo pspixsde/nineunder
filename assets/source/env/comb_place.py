@@ -576,6 +576,10 @@ def nest(name, x, z):
     print(f'nest in {name}: ({q[0]:.1f}, {q[1]:.1f}), uneven by {uneven[k]:.2f} m')
 
 
+SOULS = ((-11.5, 19.0), (11.5, 19.0), (-14.8, 13.5), (14.8, 13.5), (-7.5, 23.0), (7.8, 23.0))
+QUEEN_X, QUEEN_Z = cf.QUEEN_AT
+
+
 def people():
     """Many Imps, fewer Hellhounds than Arena I, sludges on the ceilings, a nest at the end of every branch (LORE.md)."""
     c = {k: v.c for k, v in LAYOUT.items() if isinstance(v, cf.Room)}
@@ -601,6 +605,9 @@ def people():
         live(name, 'imp', imps, lo=low, hi=.88)
         live(name, 'hellhound', hounds, 1.1, lo=low, hi=.88)
         live(name, 'sludge', sludges, 1.0, .1, .5, keep=3.0)
+    for x, z in SOULS:                                           # they kneel before her, and she drinks from them
+        x, z = QUEEN_X + x, QUEEN_Z + z
+        OUT['objects'].append(dict(type='husk', pos=r3((x, floor_at(x, z), z)), radius=1, yaw=round(math.degrees(math.atan2(QUEEN_X - x, QUEEN_Z + 4 - z)), 1), scale=1.05, variant=0))
 
 
 if __name__ == '__main__':

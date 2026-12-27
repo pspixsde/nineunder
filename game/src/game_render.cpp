@@ -783,6 +783,7 @@ void GameApp::onRender(float alpha) {
                 }
             }
             drawWardenLights(scene, sprites);
+            drawVelmora(scene, sprites);
         }
 
         for (const Projectile& proj : projectiles_) {

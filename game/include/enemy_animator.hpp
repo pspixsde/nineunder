@@ -3,6 +3,7 @@
 #include "enemy_clips.hpp"
 #include "finisher.hpp"
 #include "sludge_rig.hpp"
+#include "velmora_rig.hpp"
 #include "tuning.hpp"
 
 #include "nu/assets/model_asset.hpp"
@@ -46,6 +47,7 @@ struct EnemyPoseState {
     float axeAway = 0.0f;    ///< Warden, throwing: 1 while his axe is stuck in the stone, then down to 0 as it comes back to his hand...
     nu::Mat4 axeStands{1.0f}; ///< ...from there (world).
     SludgeLimbs limbs;        ///< Walking sludge.
+    nu::Vec2 gaze{0.0f};      ///< Velmora: how far her head has turned.
 };
 
 class EnemyAnimator {
@@ -80,6 +82,11 @@ public:
     [[nodiscard]] std::optional<nu::Vec3> axeBite(size_t index) const;
     /// Where a chain lies in his axe (den_chains.hpp).
     [[nodiscard]] std::optional<nu::Vec3> axeNotch(size_t index) const;
+    /// Velmora: what of her can be hit and hits, as posed now...
+    [[nodiscard]] QueenBody queenBody(size_t index) const;
+    /// ...where one of her blows at `want` (her space) lands, and the way her sweep takes.
+    [[nodiscard]] nu::Vec3 queenLands(QueenMove move, bool left, const nu::Vec3& want) const;
+    [[nodiscard]] nu::Vec3 queenSweep(bool left, const nu::Vec3& mark, float share) const;
     /// Points all over a Warden, for the fire on him.
     [[nodiscard]] std::vector<nu::Vec3> embers(size_t index) const;
     /// A point in a creature as posed now (world); `pick` 0..1 goes over all its joints, but for what it carries.
@@ -93,6 +100,7 @@ public:
                       float yaw, bool selected, bool mirrored = false) const;
 
 private:
+    void poseQueen(EnemyPoseState& state, const Enemy& e, float dt) const;
     /// While he throws the snare his axe stays where he drove it in, whatever his hand does.
     void leaveAxe(EnemyPoseState& state, const Enemy& e, const nu::Skeleton& skeleton, float dt) const;
     struct Creature {
@@ -123,6 +131,7 @@ private:
     std::vector<int> wardenBody_;
     std::array<int, kNestHoles> nestHoles_{};
     SludgeRig sludgeRig_;
+    VelmoraRig velmoraRig_;
     float time_ = 0.0f;
 };
 

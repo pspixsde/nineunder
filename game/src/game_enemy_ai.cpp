@@ -332,6 +332,12 @@ void GameApp::updateEnemyAiOne(Enemy& enemy, float dt) {
     if (enemy.finisherTime >= 0.0f) {
         enemy.finisherTime += dt; // in step with his clip
     }
+    if (!enemy.alive && enemy.type == EnemyType::Velmora) {
+        if (enemy.deathTime >= 0.0f) {
+            updateVelmora(enemy, dt);
+        }
+        return;
+    }
     if (!enemy.alive && enemy.type == EnemyType::Sludge) {
         updateSludge(enemy, dt);
         return;
@@ -365,6 +371,10 @@ void GameApp::updateEnemyAiOne(Enemy& enemy, float dt) {
     }
     if (enemy.type == EnemyType::Nest) {
         return; // updateNest
+    }
+    if (enemy.type == EnemyType::Velmora) {
+        updateVelmora(enemy, dt);
+        return;
     }
     if (enemy.flies()) {
         updateSwarmer(enemy, dt);

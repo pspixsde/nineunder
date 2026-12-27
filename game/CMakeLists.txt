@@ -24,6 +24,7 @@ add_library(NineUnderLogic STATIC
     src/terrain.cpp
     src/tuning.cpp
     src/curses.cpp
+    src/velmora.cpp
     src/walking_sludge.cpp
     src/xp_trails.cpp
 )
@@ -48,6 +49,7 @@ add_executable(NineUnder
     src/game_scavenger.cpp
     src/game_wardens.cpp
     src/game_swarm.cpp
+    src/game_velmora.cpp
     src/game_walking_sludge.cpp
     src/game_snare.cpp
     src/game_snare_fx.cpp
@@ -77,6 +79,7 @@ add_executable(NineUnder
     src/sludge_fx.cpp
     src/hive_fx.cpp
     src/sludge_rig.cpp
+    src/velmora_rig.cpp
     src/bile_fx.cpp
     src/ink_fx.cpp
     src/impact_fx.cpp

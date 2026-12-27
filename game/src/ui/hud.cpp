@@ -3,6 +3,7 @@
 #include "ui/theme.hpp"
 
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <cstdio>
 #include <string>
@@ -956,6 +957,10 @@ void Hud::drawObjective(ImDrawList* dl, const HudModel& m, float s) {
     } else if (m.wardens) {
         std::snprintf(label, sizeof(label), "%s", m.enraged ? "UNBOUND WARDEN  /  ENRAGED" : "THE UNBOUND WARDENS");
         color = m.enraged ? col::kBloodBright : col::kGold;
+    } else if (m.boss != nullptr) {
+        std::snprintf(label, sizeof(label), "%s", m.boss);
+        std::transform(label, label + std::strlen(label), label, [](unsigned char c) { return static_cast<char>(std::toupper(c)); });
+        color = m.enraged ? col::kBloodBright : col::kGold;
     } else if (m.stirring) {
         std::snprintf(label, sizeof(label), "SOMETHING STIRS");
         color = kSoulText;
@@ -986,6 +991,25 @@ void Hud::drawObjective(ImDrawList* dl, const HudModel& m, float s) {
             }
         }
         diamond(dl, {cx, top + 3.5f * s}, 4.0f * s, withAlpha(col::kGold, a));
+        return;
+    }
+
+    if (m.boss != nullptr) {
+        constexpr int kEyes = 11;
+        const float top = y + ts.y + 16.0f * s;
+        const float half = std::min(vp->WorkSize.x * 0.21f, 270.0f * s);
+        const float hp = sat(m.bossHp);
+        dl->AddRectFilled({cx - half - s, top - s}, {cx + half + s, top + 8.0f * s}, withAlpha(col::kBronze, a));
+        dl->AddRectFilled({cx - half, top}, {cx + half, top + 7.0f * s}, withAlpha(IM_COL32(23, 12, 14, 255), a));
+        if (hp > 0.0f) {
+            dl->AddRectFilled({cx - half, top}, {cx - half + 2.0f * half * hp, top + 7.0f * s}, withAlpha(col::kBloodBright, a));
+            dl->AddLine({cx - half, top}, {cx - half + 2.0f * half * hp, top}, withAlpha(col::kGold, a * 0.8f), s);
+        }
+        for (int i = 0; i < kEyes; ++i) { // one for each of her eyes
+            const ImVec2 p{cx + 12.0f * s * (static_cast<float>(i) - 0.5f * (kEyes - 1)), top + 18.0f * s};
+            diamond(dl, p, 4.0f * s, IM_COL32(0, 0, 0, static_cast<int>(170.0f * a)));
+            diamond(dl, p, 2.9f * s, withAlpha(i < m.bossEyes ? IM_COL32(226, 214, 178, 255) : IM_COL32(74, 40, 42, 255), a));
+        }
         return;
     }
 

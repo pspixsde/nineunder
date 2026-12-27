@@ -779,6 +779,36 @@ private:
     /// One of his shots hit it: what flies off it, and which way that throws it.
     void strikeSwarm(Enemy& enemy, float damage, const nu::Vec3& at, const nu::Vec3& dir);
     void clearSwarm();
+    // Velmora (game_velmora.cpp, velmora.hpp)
+    struct QueenHit {
+        float t = 0.0f;
+        int eye = -1; ///< -1: only her shell.
+    };
+    /// Asleep and whole.
+    [[nodiscard]] Enemy restingVelmora() const;
+    void spawnVelmora();
+    void clearVelmora();
+    /// Null when she is not in this map.
+    [[nodiscard]] const Enemy* velmora() const;
+    [[nodiscard]] std::optional<QueenHit> shotAtVelmora(const Enemy& her, const nu::Vec3& from, const nu::Vec3& dir, float radius) const;
+    /// What is left of `amount` when it gets through to her; moves `at` to where it struck her.
+    [[nodiscard]] float hurtVelmora(Enemy& her, float amount, nu::Vec3& at);
+    void burstEye(Enemy& her, size_t eye, const nu::Vec3& at);
+    void beginQueenMove(Enemy& her, QueenMove move);
+    void chooseQueenMove(Enemy& her);
+    void updateVelmora(Enemy& her, float dt);
+    void updateQueenBlow(Enemy& her, float before);
+    void markHim(Enemy& her);
+    [[nodiscard]] bool scytheReaches(QueenMove move, const nu::Vec3& at) const;
+    void queenStrikes(Enemy& her, const nu::Vec3& at, float radius, float damage);
+    void queenHits(Enemy& her, float damage, const nu::Vec3& from, float shove);
+    [[nodiscard]] int velmoraPlace() const;
+    /// Those who kneel before her and have not been emptied or broken.
+    [[nodiscard]] int soulsLeft() const;
+    void drinkSoul(Enemy& her);
+    void callBolt(const nu::Vec3& at);
+    void updateBolts(float dt);
+    void drawVelmora(nu::RenderScene& scene, const SpriteView& sprites);
     void updateSwarmSound();
     void setGateClosed(bool closed);
     /// How far the gate is down in this frame, between two ticks.
@@ -1109,6 +1139,20 @@ private:
     std::string controlsNotice_;
 
     std::vector<Enemy> enemies_{};
+    /// Lightning about to strike, or just gone.
+    struct QueenBolt {
+        nu::Vec3 at{0.0f};
+        float time = 0.0f;
+        float delay = 1.0f;
+        float seed = 0.0f;
+    };
+    std::vector<QueenBolt> bolts_;
+    std::vector<nu::PhysicsBodyId> queenBodies_;
+    std::array<nu::Vec3, 2> queenBlade_{}; ///< The scythe that sweeps, one tick ago.
+    nu::Vec3 queenWind_{0.0f};             ///< It drags at him, m/s.
+    float strayBolt_ = 0.0f;               ///< Seconds until lightning may strike at him again.
+    int struckEye_ = -1;                   ///< The eye that the shot now being dealt with went into.
+    int devQueenMove_ = -1;
     std::vector<nu::PhysicsBodyId> nestBodies_; ///< By index in enemies_: what stands in his way of a nest.
     std::vector<SwarmerState*> swarmRing_;      ///< Scratch of updateSwarm: those that circle him...
     std::vector<nu::Vec3> swarmAt_;             ///< ...and the middle of everyone in the air.
@@ -1149,6 +1193,7 @@ private:
     nu::Vec3 heldPlayerPos_{0.0f};
     std::ofstream camLog_; ///< Dev: `--camlog`.
     int devAutoAim_ = 0; ///< Dev: `--autoaim`.
+    bool devUnhurt_ = false; ///< Dev: `--unhurt`: blows reach him and take nothing.
     nu::Camera viewCamera_;      ///< What the last frame was drawn from: the HUD projects with it.
     std::vector<Snare> snares_;
     std::vector<ChainBit> chainBits_;

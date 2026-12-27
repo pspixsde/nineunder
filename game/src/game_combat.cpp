@@ -68,7 +68,8 @@ void GameApp::updateHitFeel(float dt) {
     }
 }
 
-void GameApp::damageEnemy(Enemy& imp, float amount, const nu::Vec3& hitPos, bool applyBurn) {
+void GameApp::damageEnemy(Enemy& imp, float amount, const nu::Vec3& hitAt, bool applyBurn) {
+    nu::Vec3 hitPos = hitAt;
     if (!imp.alive || imp.riseTimer > 0.0f || imp.held()) {
         return;
     }
@@ -78,6 +79,9 @@ void GameApp::damageEnemy(Enemy& imp, float amount, const nu::Vec3& hitPos, bool
         return;
     }
     amount *= thirstPower();
+    if (imp.type == EnemyType::Velmora) {
+        amount = hurtVelmora(imp, amount, hitPos);
+    }
     imp.hp = std::max(0.0f, imp.hp - amount);
     imp.hitFlashTimer = tuning_.feel.hitFlash;
     if (aiDebug_) {
@@ -150,7 +154,7 @@ void GameApp::damagePlayer(float amount, const nu::Vec3& hitPos) {
     }
     amount = crustDamage(amount);
     cursePlay_.losses.push_back({std::min(amount, run_.hp), 0.0f});
-    run_.hp = std::max(0.0f, run_.hp - amount);
+    run_.hp = std::max(0.0f, run_.hp - (devUnhurt_ ? 0.0f : amount));
     player_.damageFlash = std::max(player_.damageFlash, amount < 24.0f ? 0.2f : 0.45f); // a swarm would keep the screen red
     spawnDamageNumber(hitPos + nu::Vec3{0.0f, 0.5f, 0.0f}, amount);
     if (run_.hp > 0.0f && hurtSoundCooldown_ <= 0.0f) {
@@ -244,6 +248,12 @@ nu::Vec3 GameApp::crosshairAimPoint() {
     }
     for (const Enemy& imp : enemies_) {
         if (!imp.alive || imp.riseTimer > 0.0f) {
+            continue;
+        }
+        if (imp.type == EnemyType::Velmora) {
+            if (const auto hit = shotAtVelmora(imp, origin + dir * nearT, dir, 0.0f)) {
+                bestT = std::min(bestT, nearT + hit->t);
+            }
             continue;
         }
         const EnemyArchetype& arch = archetype(imp);
@@ -357,8 +367,17 @@ void GameApp::updateProjectiles(float dt) {
         if (proj.owner == ProjectileOwner::Player) {
             Enemy* target = nullptr;
             float targetT = std::min(worldT, len);
+            int eye = -1;
             for (Enemy& imp : enemies_) {
                 if (!imp.alive || imp.riseTimer > 0.0f || proj.drawnBy >= 0) {
+                    continue;
+                }
+                if (imp.type == EnemyType::Velmora) {
+                    if (const auto hit = shotAtVelmora(imp, from, dir, proj.radius); hit && hit->t <= targetT) {
+                        target = &imp;
+                        targetT = hit->t;
+                        eye = hit->eye;
+                    }
                     continue;
                 }
                 const EnemyArchetype& arch = archetype(imp);
@@ -380,6 +399,7 @@ void GameApp::updateProjectiles(float dt) {
                 bool fifth = false;
                 const float damage = strokeDamage(proj.damage, fifth);
                 linkShot(*target, damage, hitAt);
+                struckEye_ = target->type == EnemyType::Velmora ? eye : -1;
                 takeShot(*target, damage, hitAt, dir, proj.appliesBurn);
                 triggerHitFeel(proj.heavyFeel || fifth);
                 // Hit confirm: non-positional so it never fades out with camera distance.

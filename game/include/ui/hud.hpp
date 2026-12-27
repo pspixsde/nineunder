@@ -128,6 +128,9 @@ struct HudModel {
     bool wardens = false;
     bool enraged = false;
     float wardenHp[2]{};
+    const char* boss = nullptr; ///< One that has the top of the screen to itself, awake.
+    float bossHp = 1.0f;
+    int bossEyes = 0; ///< Those she still sees with.
     bool arenaCleared = false; // all waves dead, gate open
     const char* banner = nullptr; // title, top centre (nullptr = none)
     const char* bannerSub = nullptr;

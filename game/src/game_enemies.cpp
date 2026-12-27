@@ -42,6 +42,7 @@ float GameApp::enemyMoveMultiplier(const Enemy& enemy) const {
 
 void GameApp::syncEnemiesFromMap() {
     clearSwarm();
+    clearVelmora();
     enemyAnim_.reset();
     enemies_.clear();
     const auto spawn = [&](EnemyType type, nu::Vec3 position, float aggroRadius) {
@@ -97,6 +98,7 @@ void GameApp::syncEnemiesFromMap() {
                 enemies_.back().yaw = d.yaw;
             }
         }
+        spawnVelmora();
     }
 }
 
@@ -160,7 +162,7 @@ void GameApp::killEnemy(Enemy& enemy) {
     sounds_.playAt(arch.deathSfx, enemy.position + nu::Vec3{0.0f, 1.0f, 0.0f});
     const int xp = enemy.flies() && !enemy.swarm.pays ? 0 : arch.xp; // a nest makes more of them for ever
     if (xp > 0) {
-        releaseXp(xp, static_cast<int>(&enemy - enemies_.data()), enemy.position);
+        releaseXp(xp, static_cast<int>(&enemy - enemies_.data()), enemy.type == EnemyType::Velmora ? enemy.position + nu::Vec3{0.0f, 0.0f, 9.0f} : enemy.position);
     }
     const ProgressionGain gain = addXp(run_, xp, tuning_.economy);
     NU_GAME_INFO("{} died (+{} XP: level {}, {}/{} XP)", arch.name, xp, run_.level, run_.xp,

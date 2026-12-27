@@ -223,6 +223,10 @@ std::vector<TuningField> tuningFields(Tuning& t) {
             addInt(k + "xp", e.xp);
             if (e.attack == EnemyAttack::None) {
                 add(k + "aggroRadius", e.aggroRadius);
+                if (&e == &t.enemies[static_cast<size_t>(EnemyType::Velmora)]) {
+                    add(k + "attackInterval", e.attackInterval);
+                    add(k + "attackDamage", e.attackDamage);
+                }
                 continue;
             }
             add(k + "chaseSpeed", e.chaseSpeed);
@@ -371,6 +375,31 @@ std::vector<TuningField> tuningFields(Tuning& t) {
     add("swarm.dartSpeed", sw.dartSpeed);
     add("swarm.diveSpeed", sw.diveSpeed);
     add("swarm.thrust", sw.thrust);
+
+    VelmoraTuning& queen = t.velmora;
+    add("velmora.eyeHp", queen.eyeHp);
+    add("velmora.smallEyeHp", queen.smallEyeHp);
+    add("velmora.eyeDamage", queen.eyeDamage);
+    add("velmora.bodyDamage", queen.bodyDamage);
+    add("velmora.openDamage", queen.openDamage);
+    add("velmora.blowRadius", queen.blowRadius);
+    add("velmora.crushRadius", queen.crushRadius);
+    add("velmora.crushDamage", queen.crushDamage);
+    add("velmora.sweepDamage", queen.sweepDamage);
+    add("velmora.sweepShove", queen.sweepShove);
+    add("velmora.pierceDamage", queen.pierceDamage);
+    add("velmora.stompDamage", queen.stompDamage);
+    add("velmora.snapDamage", queen.snapDamage);
+    add("velmora.boltDamage", queen.boltDamage);
+    add("velmora.boltRadius", queen.boltRadius);
+    add("velmora.boltDelay", queen.boltDelay);
+    add("velmora.boltEvery", queen.boltEvery);
+    add("velmora.wind", queen.wind);
+    add("velmora.stormEvery", queen.stormEvery);
+    add("velmora.drainEvery", queen.drainEvery);
+    add("velmora.soulHeal", queen.soulHeal);
+    add("velmora.rageShare", queen.rageShare);
+    add("velmora.ragePace", queen.ragePace);
 
     BodyTuning& body = t.bodies;
     add("bodies.heavyKnockback", body.heavyKnockback);

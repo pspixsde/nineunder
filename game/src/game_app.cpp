@@ -52,7 +52,7 @@ void GameApp::onInit() {
     loadCurseFile(false);
     if (const auto id = argValue("--test-enemy")) {
         for (size_t i = 0; i < tuning_.enemies.size(); ++i) {
-            if (*id == tuning_.enemies[i].id) {
+            if (*id == tuning_.enemies[i].id && static_cast<EnemyType>(i) != EnemyType::Velmora) { // she needs her wall: --start velmora
                 testEnemy_ = static_cast<EnemyType>(i);
                 break;
             }
@@ -66,7 +66,10 @@ void GameApp::onInit() {
         }
     }
     character().setFoothold(isFoothold);
-    character().setVelocityFilter([this](const nu::Vec3& velocity, float dt) { return walkAmongEnemies(velocity, dt); });
+    character().setVelocityFilter([this](const nu::Vec3& velocity, float dt) { 
+        const nu::Vec3 dragged = isSimulating() && !dashActive() && !helpless() ? queenWind_ : nu::Vec3{0.0f};
+        return walkAmongEnemies(velocity, dt) + dragged;
+    });
     buildArenaOne();
     loadEnvModels();
     playerAnim_.load(renderer(), nu::Paths::resolveData("models/character/chr_scoriath.glb"));
@@ -138,6 +141,15 @@ void GameApp::onInit() {
             startPlay();
             enterComb();
             finishIntro();
+        } else if (*start == "velmora") { // Arena II, before her chamber: her nests are destroyed
+            startPlay();
+            enterComb();
+            finishIntro();
+            encounter_.comb = {3, 3, false};
+            std::erase_if(enemies_, [](const Enemy& e) { return e.type != EnemyType::Velmora; });
+            openWayToQueen();
+            const nu::Vec3 at = comb_.queen() + nu::Vec3{0.5f, 0.0f, 31.0f};
+            character().setPosition({at.x, terrain_.surfaceHeight(at) + kPlayerFootOffset + 0.05f, at.z});
         } else if (*start == "combwake") { // Arena II, as the ink fall leaves him there
             startPlay();
             enterComb();
@@ -236,6 +248,7 @@ void GameApp::onInit() {
     if (const auto aim = argValue("--autoaim")) {
         devAutoAim_ = std::max(1, std::atoi(aim->c_str()));
     }
+    devUnhurt_ = argValue("--unhurt").has_value();
     if (argValue("--aidebug")) {
         aiDebug_ = true;
     }
@@ -975,7 +988,7 @@ void GameApp::closeSettings() {
 void GameApp::nextTestEnemy() {
     testBoth_ = testEnemy_ == EnemyType::Warden && !testBoth_;
     if (!testBoth_) {
-        testEnemy_ = static_cast<EnemyType>((static_cast<size_t>(*testEnemy_) + 1) % tuning_.enemies.size());
+        testEnemy_ = static_cast<EnemyType>((static_cast<size_t>(*testEnemy_) + 1) % static_cast<size_t>(EnemyType::Velmora)); // all but her
     }
 }
 
@@ -1416,8 +1429,8 @@ void GameApp::onFixedUpdate(float dt) {
             character().update(dt, nu::Vec3{0.0f}, false); // settle onto the shore (no input)
             pollIntroSkip();
         }
-        if (skillTreeOpen_) {
-            runDevAbilityPlan(dt); // scripted clicks on it
+        if (skillTreeOpen_ || screen_ == AppScreen::MainMenu) {
+            runDevAbilityPlan(dt); // scripted clicks on it, and what comes after a run
         }
         if (screen_ == AppScreen::Intro) {
             updatePlayerAnimation(dt); // the wake-up
@@ -1481,6 +1494,7 @@ void GameApp::onVariableUpdate(float dt) {
     Application::onVariableUpdate(dt);
     hotReload_.poll();
     menuTime_ += dt;
+    runOver_ += runOver_ >= 0.0f ? dt : 0.0f;
     screenTime_ += dt;
     screenFade_ = std::max(0.0f, screenFade_ - dt / 0.35f);
     if (screen_ == AppScreen::Death) {

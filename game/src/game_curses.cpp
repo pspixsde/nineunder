@@ -323,7 +323,7 @@ void GameApp::useCurse(int slot) {
         const float seconds = t.stoppedCount.seconds(held.rank);
         for (Enemy& e : enemies_) {
             if (e.alive && !e.held() && e.riseTimer <= 0.0f) {
-                e.halted = std::max(e.halted, seconds * (e.type == EnemyType::Warden ? t.stoppedCount.wardenShare : 1.0f));
+                e.halted = std::max(e.halted, seconds * (e.type == EnemyType::Warden || e.type == EnemyType::Velmora ? t.stoppedCount.wardenShare : 1.0f));
             }
         }
         cursePlay_.halt = cursePlay_.haltTotal = seconds;
@@ -517,7 +517,7 @@ bool GameApp::sentenceSpares() {
 }
 
 bool GameApp::fooled(const Enemy& enemy) {
-    return cursePlay_.decoy && enemy.type != EnemyType::Warden && !neutral(enemy) &&
+    return cursePlay_.decoy && enemy.type != EnemyType::Warden && enemy.type != EnemyType::Velmora && !neutral(enemy) &&
            flatDistance(enemy.position, cursePlay_.decoy->feet) <= tuning_.curses.emptyHusk.notice;
 }
 

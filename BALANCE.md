@@ -406,7 +406,7 @@ Swings follow the [authored clips](docs/CHARACTERS.md#unbound-warden-chr_warden-
 
 ## Swarmers and their nest
 
-Not in an arena yet; proposed numbers, not yet checked by hand. One fireball kills a swarmer, if it hits: the work is in
+Three nests stand in Arena II; proposed numbers, not yet checked by hand. One fireball kills a swarmer, if it hits: the work is in
 hitting it. A bite is small (3.2 % of his HP) and only three of them attack at once. In `nu_tests`, twelve of them land 2.2
 bites a second on someone who stands still (dead in 14 s), and one bite in seven on someone who turns aside as each one
 dives. Killing them buys time, killing the nest ends it. Q clears a lane through those in front of him.
@@ -439,6 +439,48 @@ dives. Killing them buys time, killing the nest ends it. Q clears a lane through
 | Dart speed (m/s) | `swarm.dartSpeed` | 11 | | From one place in the ring to the next |
 | Dive speed (m/s) | `swarm.diveSpeed` | 14.5 | | His dash is faster |
 | Thrust (m/s²) | `swarm.thrust` | 48 | tune by feel | Lower: heavier, wider bends. Higher: twitchier |
+
+---
+
+## Velmora
+
+The ruler of Arena II, fought in her chamber; proposed numbers, not yet checked by hand. She never leaves her wall, so what
+decides it is where he stands and what he shoots at. Eleven eyes watch over her: six big, five small. A shot into one is
+worth 1.7, one into her shell 0.4 while any eye is left and 1.25 once none is, or while she lies open. By the sums: 51 shots
+burst every eye and take 2950 of her HP, 53 more end it. That is a minute without a miss, two or three with her in it.
+
+| Stat | Key | Current | Suggested | Notes |
+|------|-----|---------|-----------|-------|
+| Velmora HP | `enemies.velmora.maxHp` | 5200 | | A Warden has 1632 |
+| Velmora reach of area damage (m) | `enemies.velmora.bodyRadius` | 9.5 | | Out from the wall: what bursts nearer than this reaches her |
+| Velmora half-height (m) | `enemies.velmora.halfHeight` | 7.5 | | Shots meet her as she is posed, not this |
+| Velmora XP | `enemies.velmora.xp` | 420 | | |
+| Velmora wakes within (m) | `enemies.velmora.aggroRadius` | 27 | | Or as soon as he hurts her |
+| Velmora rest between blows (s) | `enemies.velmora.attackInterval` | 0.45 | | |
+| Slam damage | `enemies.velmora.attackDamage` | 150 | | One scythe from above |
+| Big eye HP | `velmora.eyeHp` | 190 | | 6 D. One of the two on her breast: she slumps and lies open for 5.7 s |
+| Small eye HP | `velmora.smallEyeHp` | 95 | | 3 D |
+| Shot into an eye (×) | `velmora.eyeDamage` | 1.7 | | |
+| Shot into her shell (×) | `velmora.bodyDamage` | 0.4 | | While an eye is left |
+| Shot while she lies open (×) | `velmora.openDamage` | 1.25 | | Slumped, in a panic, or blind |
+| Slam radius (m) | `velmora.blowRadius` | 2.3 | | |
+| Crush radius (m) | `velmora.crushRadius` | 3.4 | | Each of the two |
+| Crush damage | `velmora.crushDamage` | 190 | | Both scythes |
+| Sweep damage | `velmora.sweepDamage` | 110 | | Flat across the room: the blade itself hits |
+| Sweep throws him (m) | `velmora.sweepShove` | 5 | | |
+| Pierce damage | `velmora.pierceDamage` | 140 | | Her longest reach |
+| Stomp damage | `velmora.stompDamage` | 100 | | For one who stands at her feet |
+| Bite damage (Velmora) | `velmora.snapDamage` | 130 | | For one who stands right before her |
+| Lightning damage | `velmora.boltDamage` | 80 | | Also strikes wherever her scythes do not reach |
+| Lightning radius (m) | `velmora.boltRadius` | 1.9 | | |
+| Lightning warning (s) | `velmora.boltDelay` | 1 | | Light on the ground first |
+| Lightning every (s) | `velmora.boltEvery` | 0.42 | | While she rides the storm |
+| Storm's pull (m/s) | `velmora.wind` | 2 | | Towards her; not in a dash |
+| Storm every (s) | `velmora.stormEvery` | 24 | | From 90 % HP on; 0.7 of it in her rage |
+| Drinks souls every (s) | `velmora.drainEvery` | 26 | | Below 80 % HP, while one of the six is left |
+| Healed per soul (share of HP) | `velmora.soulHeal` | 0.035 | | He can break them first |
+| Rage from (share of HP) | `velmora.rageShare` | 0.5 | | |
+| Rage pace (×) | `velmora.ragePace` | 1.25 | | Wind-ups and recoveries |
 
 ---
 

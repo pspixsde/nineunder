@@ -6,7 +6,7 @@ or when the tech / content footprint changes in a meaningful way.
 | Field | Value |
 |-------|--------|
 | **Game version** | `v0.25.0` |
-| **Codename / slice** | Worth the price · Arena I complete, from the shore to the ink fall; Arena II's map stands behind it, still empty |
+| **Codename / slice** | Worth the price · Arena I complete, from the shore to the ink fall; Arena II behind it, from the landing to Velmora and the jump into the drop |
 | **Last updated** | 2026-12-27 |
 | **Primary platform** | Windows (MSVC / x64) |
 | **Engine** | Custom C++20 + Vulkan 1.3 (`nu_engine`) |
@@ -22,7 +22,8 @@ Related docs: [`README.md`](README.md) (build), [`docs/ARCHITECTURE.md`](docs/AR
 ## Current build
 
 Arena I is playable from Scoriath's awakening along the way to the gate (eight places, two toll chains, a drawbridge), the Unbound Wardens, the gate opening and the
-walk into Sun-Glint Vale. The ink fall drops him into Arena II, Velmora's Comb: the whole map can be walked, but nothing lives in it and it has no way on yet. The owner
+walk into Sun-Glint Vale. The ink fall drops him into Arena II, Velmora's Comb: three nests, one in each branch, open the way
+to her chamber; her death stills the storm, and his jump into the drop ends the run at the main menu. The owner
 playtested the combined Arena I content before the editor patch. [Focused checks](PLAYTEST.md#session-log) remain.
 
 ## What works today
@@ -57,7 +58,7 @@ playtested the combined Arena I content before the editor patch. [Focused checks
 - Curses: two active and four passive slots, twelve to find, three ranks, fused with Nox, permanent for the run. See [the lore](LORE.md#curses), [the numbers](BALANCE.md#curses) and `game_curses.cpp`.
 - Arena I; map data in `assets/maps/arena_i.json` (map v5: ground shapes, and places with
   their own waves of Imps, Hellhounds and Brutes). See [its shape](docs/LEVELS.md#the-shape-of-arena-i).
-- Arena II, Velmora's Comb: a hall round a storm and three branches of snow, sand and ash, grown by scripts. See [how it is made](docs/LEVELS.md#arena-ii-velmoras-comb).
+- Arena II, Velmora's Comb: a hall round a storm and three branches of snow, sand and ash, grown by scripts, with Imps, swarmers, sludges, three nests and Velmora. See [how it is made](docs/LEVELS.md#arena-ii-velmoras-comb).
 - Terrain (`terrain.hpp`): Terrace, Ramp, Stairs and Basin pieces from the map give an
   analytic surface height, a terrain raycast and physics boxes; `arena_terrain.cpp` builds
   the ground as a 0.5 m grid mesh (render + Jolt mesh) with basins cut in, plus the piece
@@ -152,10 +153,10 @@ See `README.md`. Short path: VS Developer shell → `cmake --preset dev` →
 - **Scavenger Brute.** Checked in scripted runs (rise, chase, slam, coffin return, shield, Q, scavenging, provoking, death); the feel of all of it, several Brutes at once, how strong his shield should be, and the difficulty of
   the Weighing Court and the last waves are not yet checked by hand. His sounds are placeholders, with no footsteps or coffin drag. Open on the model:
   finger and toe nails, a small pit in the skin of his upper back, a rough strap patch beside it.
-- **Walking Sludge.** Not placed on any map yet. Checked in tests, scripted fights on its testing ground and in an unfinished version of Velmora's Comb (hanging, striking, fleeing, leaping off a wall, falling on him, blows on the
+- **Walking Sludge.** Checked in tests, scripted fights on its testing ground and in an unfinished version of Velmora's Comb (hanging, striking, fleeing, leaping off a wall, falling on him, blows on the
   ground, death). Not yet checked by hand: how it feels to fight, its damage and timing, several at once, together with other enemies. Q and the ground abilities do not reach it while it hangs. Its sounds are placeholders.
 - **Wardens.** The twins reuse Brute sounds. Kick, lantern, flames, chain snare, pair play and rage are checked in scripted runs only: feel, fairness and the difficulty after buying skills are not yet checked by hand.
-- **Swarmers and nest.** Not in a map yet; see [putting a nest into an arena](docs/CHARACTERS.md#swarmer-and-nest-chr_swarmer-chr_nest--what-lives-in-the-comb). Checked in tests and
+- **Swarmers and nest.** See [putting a nest into an arena](docs/CHARACTERS.md#swarmer-and-nest-chr_swarmer-chr_nest--what-lives-in-the-comb). Checked in tests and
   scripted runs: waking, the burst, circling, bites, shots, Q, the nest's death, the last crawlers, one nest among Arena I's columns, a long wall between them and him, his death with the swarm out, flying home
   into the holes, rising again. Not seen: two nests at once, curses and most skills on them. The sounds were never listened to by a person. Feel, difficulty, XP and how readable a full swarm is are not yet checked by hand.
 - **Body collision.** Checked in tests and scripted fights (pressing, circling, dashes, a swarm, a corner, a plugged gap): how solid
@@ -164,9 +165,13 @@ See `README.md`. Short path: VS Developer shell → `cmake --preset dev` →
   The River's Crust, The Unfinished Sentence, The Collector's Grip; all five bowls taken from (the one in the Long Wait not seen up close); taking, fusing, burning, being full, a Brute's drop, a restart emptying
   the slots; `F` and `1` as real key presses; the hub's panel and details at interface scale 1.5 and 1. Not seen: the chain The Toll Link draws (its damage is), how much The Sinner's Thirst adds, how much faster The Endless Hunt feels, drops from coffins, Hellhounds and Imps, rebinding
   the new keys. A gamepad has no buttons for curses. Balance, how often stones turn up and how it all feels are not yet checked by hand. They have no sounds of their own; they borrow existing ones.
-- **Arena II.** Checked in scripted runs: the walk through the ink fall, every way walked end to end without getting stuck, both shrine stairs, death and new runs from inside it, Vulkan validation.
-  Not yet checked by hand: how it feels to move and fight there, the camera close to walls and roots, how readable the dark corners are. Missing on purpose: swarmers and nests, the walking sludge,
-  Velmora and her chamber, the kneeling figures. The way to her is grown shut and nothing opens it yet. It has no sounds or music of its own: the storm borrows the roar of the ink fall, and Arena I's music slot goes on.
+- **Arena II.** Checked in scripted runs: the walk through the ink fall, every way walked end to end without getting stuck, both shrine stairs, death and new runs from inside it, Vulkan validation;
+  the whole chain from the open gate over the ink fall, and from the last nest over Velmora's death and the jump to the main menu and a second run. Each nest was also destroyed
+  with fireballs, on its own; nobody has walked the whole arena and fought all of it in one go. Not yet checked by hand: how it feels to move and fight there, the camera close to walls and roots, how readable the dark corners are, how hard its creatures are for one who
+  comes out of Arena I, whether it is clear that the nests are what to look for. It has no sounds or music of its own: the storm borrows the roar of the ink fall, and Arena I's music slot goes on.
+- **Velmora.** Checked in tests and scripted runs: every one of her moves seen or logged, her scythes land within 0.11 m of their marks from the middle, the far edge and a corner of her chamber, standing
+  still anywhere there is deadly, eyes burst by fireballs, a kill by fireballs (from 6 % of her HP), the souls drunk, dying to her, a second run. Not yet checked by hand: the whole fight, its difficulty and length,
+  how readable her blows are, hitting the eyes on her flanks, the camera when she is right above him, curses and most skills on her. Her sounds are borrowed from Brutes, nests and the barrier.
 - **Audio.** Review the Imp's Zapsplat wind-up and death sounds alongside the new models.
   Other mixes reuse them, so check [audio dependencies](docs/AUDIO.md) before replacing files.
 
@@ -178,7 +183,7 @@ See `README.md`. Short path: VS Developer shell → `cmake --preset dev` →
 - Without foot IK or root motion, feet can slide at extreme speeds or float on steps and slopes.
 - Flat impact marks can lift off curved surfaces. The renderer culls outside the view and uses
   a depth prepass. It has no mesh LODs or object-level occlusion culling.
-- Dynamic music, Arena II's enemies and boss, and saving between sessions are on the [roadmap](PLAYTEST.md#roadmap).
+- Dynamic music, sounds for Arena II and Velmora, and saving between sessions are on the [roadmap](PLAYTEST.md#roadmap).
   The menu and arena music slots are empty.
 
 ---

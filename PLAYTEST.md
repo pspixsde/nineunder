@@ -103,8 +103,8 @@ and [v0.15–v0.20](docs/archive/PLAYTEST_v0.15-v0.20.md).
 ### `v0.27.0` — Arena II · L · 🔄
 
 - The arena behind the ink fall (`LORE.md` → Arena II — Velmora's Comb); it is where the arena autosave leads.
-- Done, ahead of its turn on the owner's request: the map and the way into it ([how it is made](docs/LEVELS.md#arena-ii-velmoras-comb)).
-- Open: swarmers and nests, the walking sludge, Velmora and her chamber, what opens the way to her, the way out through the drop, sounds and music, balance for two arenas.
+- Done, ahead of its turn on the owner's request: the map and the way into it ([how it is made](docs/LEVELS.md#arena-ii-velmoras-comb)), its creatures and nests, the way to Velmora, the fight with her, the way out through the drop.
+- Open: sounds and music, balance for two arenas, what waits below the drop. To confirm: that the three nests are what opens the way to her (`LORE.md` only says that something has to be done in each branch).
 
 ### `v0.28.0` — Save and continue · M · ⬜
 
@@ -146,6 +146,19 @@ None open. Answered 2026-12-14:
 ---
 
 ## Session log
+
+### Unreleased — Arena II, from the landing to Velmora
+
+Owner request from chat: merge what the agents built and make one coherent arena of it: linked to Arena I, with its creatures and its boss.
+What was checked by script, and what was not, is in [DEVELOPMENT_STATE.md](DEVELOPMENT_STATE.md#known-gaps-and-limitations). To go straight there: `.\scripts\run.ps1 --start comb`, or
+`.\scripts\run.ps1 --start velmora` for the boss alone. Not yet checked by hand:
+
+- Do you find the three nests without help? Is it clear that they are what opens the way?
+- Are there too many or too few creatures? Is there a stretch where nothing happens?
+- Velmora: can you read her blows in time? Which one feels unfair? Is she too long, too short, too easy?
+- Do you understand the eyes without being told? Can you hit the ones on her flanks?
+- Do the lightning and the pull of the storm keep you moving, or only annoy you?
+- Is it clear, once she is dead, that you have to go back and jump?
 
 ### Unreleased — Arena II, the map
 

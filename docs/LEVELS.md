@@ -215,9 +215,9 @@ metres from the middle of the hall; in the game the whole Comb stands 1000 m eas
 | `comb_field.py` | The layout (rooms, ways, their widths, heights and zones), the shape of the flesh, the floor | nothing; the others read it |
 | `comb_shell.py` | Walls, ceiling and floor as meshes; where he can walk; how open the air is | `models/env/comb_shell.glb`, `maps/arena_ii.ground`, `maps/arena_ii.air` |
 | `comb_kit.py [names…]` (+ `comb_mesh.py`) | The pieces: columns of flesh, lumps, sacs, root skirts, ribs, vents, ice, shrines. Each has a coarse `_far` twin | `models/env/arena_comb.glb` |
-| `comb_place.py` | What stands where, lamps, vents, drips, haze in the tunnel mouths, the landing | `maps/arena_ii.json` |
+| `comb_place.py` | What stands where, lamps, vents, drips, haze in the tunnel mouths, the landing, what blocks the way to Velmora; the places with their husks and creatures, the nests, the souls before her (`people()`) | `maps/arena_ii.json` |
 
-Run them with plain Python (NumPy and Pillow, no Blender), each in under half a minute. After a change to `comb_field.py` run
+Run them with plain Python (NumPy and Pillow, no Blender), each in under half a minute; `comb_place.py` takes about two. After a change to `comb_field.py` run
 `comb_shell.py`, then `comb_place.py`. Then build: that copies the results beside the exe.
 
 - **Keep the ways free.** `LANES` in `comb_place.py` holds the middle of every way and a ring round the drop; nothing solid is put there.
@@ -225,7 +225,9 @@ Run them with plain Python (NumPy and Pillow, no Blender), each in under half a 
 - **No steps in the shape.** A sudden jump in `comb_field.py` shows as a hard fin in the wall. Blend with `smooth`, never switch.
 - **Nothing glows orange.** Fire in the Comb is dull crimson, so that Scoriath stays the brightest thing there.
 - Weather, storm, lights and what is drawn: `game/src/comb.cpp` and `shaders/comb.slang`. Going in and out: `game/src/game_comb.cpp`.
-- To look at it: `--start comb` (standing) or `--start combwake` (as the ink fall leaves him), with `--at x,z,yaw,pitch` or `--cam`, in world coordinates.
+- **The way through it.** Each branch ends at a nest. With all three destroyed the way out of the hall opens (`updateCombWay`), closes behind him in her chamber, and opens again when she is dead. Then the
+  storm is still, the fence round the drop is gone, and a jump ends the run (`updateDrop`, `endRun`). Dev: `nests@t` in `--autoability` destroys all of them.
+- To look at it: `--start comb` (standing) or `--start combwake` (as the ink fall leaves him) or `--start velmora` (before her chamber, nests destroyed), with `--at x,z,yaw,pitch` or `--cam`, in world coordinates.
   `--walk "x,z;x,z,1;…"` walks him from point to point with the real controller and logs where he gets stuck (`,1` takes a picture there, `,2` puts him there).
 - After moving anything solid: `--start comb --probe 1`. It walks him over the whole Comb and logs every spot he can't get out of again.
 

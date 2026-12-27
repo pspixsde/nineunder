@@ -307,7 +307,7 @@ flames and light all follow how full it is (`drawWardenLights`); empty, it has n
 
 ### Velmora (`chr_velmora`) — the queen in the wall
 
-The boss of Arena II (`LORE.md`). Model and clips only: nothing in the game loads her yet, and she stands on no map.
+The boss of Arena II (`LORE.md`). The fight is in `game_velmora.cpp`, its rules in `velmora.hpp`, her numbers in [`BALANCE.md`](../BALANCE.md#velmora). `--start velmora` goes straight to her.
 True metres, so draw her at scale 1: about 15 m tall, floor at y = 0, growing out of a wall at z = 0 and facing +Z; +X is her left. She never leaves the wall.
 337k triangles, 141 joints, 55 clips at 60 fps, 69 MB. Shape and colour follow the owner's reference pictures, which are only on the owner's PC, not in git.
 
@@ -349,12 +349,15 @@ All begin and end within about 4 cm of the first frame of `idle`, so blend for a
 
 **The wall.** Material `velmora_hive` is the piece of wall and the webs she hangs in. It is a draw of its own, so leave it out if the chamber brings its own wall; it has no back.
 
-**Open.** Her heart is not modelled (`LORE.md` leaves it undecided). She has no collision, sounds or effects.
-Not yet checked by hand: seen in the engine as still pictures of single poses, and in motion only as strips from `preview.py`.
+**In the game.** `VelmoraRig` turns and stretches a whole arm about the shoulder so that its point ends on the mark, wherever he stands (0.86 to 1.45 times its length). A blow lands on the tick
+its strike clip ends: the point falls its last 14 m in three ticks, so any earlier it would hit from the air. Shots meet her bones and eyes as she is posed; what he runs into is a box and two posts.
+Dev, in `--autoability`: `queen4@t` makes that her next move (the number is its place in `QueenMove`), `eye@t` bursts her next eye. `--unhurt` lets her blows land without taking health.
+
+**Open.** Her heart is not modelled (`LORE.md` leaves it undecided). She has no sounds of her own. What nobody has checked by hand: [DEVELOPMENT_STATE.md](../DEVELOPMENT_STATE.md#known-gaps-and-limitations).
 
 ### Swarmer and nest (`chr_swarmer`, `chr_nest`) — what lives in the Comb
 
-Arena II's small enemy and where it comes from (`LORE.md`). **Not in a map yet:** `--test-enemy nest`, `--test-enemy swarmer`, or
+Arena II's small enemy and where it comes from (`LORE.md`). Three nests stand in the Comb (`comb_place.py`). To see one alone: `--test-enemy nest`, `--test-enemy swarmer`, or
 `nest12@1` in `--autoability` (a nest 12 m ahead of him in any arena).
 The swarmer: body 0.5 m, wings about 1 m, 23k triangles, 45 joints, 11 clips at 60 fps, two materials (body; clear wings, drawn last and blended).
 The nest: 3 m, 61k triangles, 72 joints, 5 clips at 30 fps, one 4096 sheet. It is hollow from the start, so the living nest and the wreck are the same mesh.

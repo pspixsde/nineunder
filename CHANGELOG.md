@@ -13,11 +13,19 @@ more (0.21.0–0.24.0). Their entries group changes by theme. They have no separ
 
 - **Arena II: Velmora's Comb.** The ink fall no longer ends the run. It closes over him and drops him into the Comb with his level, health, Nox, skills and curses as they were.
   Under one high hall of flesh, honeycomb and old stone a storm turns over a drop. Three ways lead off it, each into weather of its own: snow and ice, blown sand and
-  bones, ash and smoking vents. The fourth way, to Velmora, is grown shut. Nobody lives there yet: no enemies, no nests, no boss. Death or a new run starts at the shore of Arena I, as before.
+  bones, ash and smoking vents. The fourth way, to Velmora, is grown shut. Death or a new run starts at the shore of Arena I, as before.
+- **The Comb is alive, and it has an end.** Imps come out of husks, swarmers sleep round three nests, one at the end of each branch, and walking sludges hang from the ceilings.
+  Destroy all three nests and what blocks the fourth way withers. The line at the top of the screen always says what is next.
+- **Velmora.** Fifteen metres of her, grown into the wall of her chamber. The way closes behind you. She strikes with two scythes wherever you stand (red light on the ground shows
+  where), stamps on whoever is under her and bites whoever is right in front of her. Where her blades do not reach, lightning does. She rides the storm, which drags you
+  towards her, and she drinks the souls kneeling before her to heal: break them first, or burst an eye to stop her.
+- **Eleven eyes are her weak spots.** Shots into her shell do little while one of them still sees. Burst one of the two on her breast and she slumps, open to everything. Burst them all and she
+  panics, blind, with nothing left to guard her. Below half her health she gets faster. Her bar at the top shows the eyes she has left.
+- **The way out is down.** When she dies the storm goes quiet, and you jump into the shaft where it stood. That ends the run for now: Arena III is not built yet.
 - **Swarmers and their nest, on the testing ground.** `--test-enemy nest`: a brain-shaped nest that sleeps until you come near or shoot it. Then its holes tear open and twelve
   swarmers pour out, with two or three more every few seconds for as long as it stands. They are weak and fast, close round you, and take turns: one hangs back with
   its jaws clicking and a red outline, then dives and bites. Shots throw them about, dead ones drop. Burst the nest and it stops, but for the last two or three that crawl
-  out of the wreck. Leave, and they fly home. They are not in an arena yet.
+  out of the wreck. Leave, and they fly home.
 - **Breaking things teaches a little.** Every prop he breaks himself gives a scrap of XP: 1 for an urn, a bone pile, an empty husk, a tally or a brazier,
   2 for a cage or a coffin. Everything in Arena I together is worth about one level more by the end.
 - **XP crawls home.** Whatever he kills or breaks sheds the XP it was worth: small embers seep out of the body or the debris, sink to the ground, run over it to him like
@@ -47,7 +55,7 @@ more (0.21.0–0.24.0). Their entries group changes by theme. They have no separ
   can no longer stand inside one and shoot. Imps and Hellhounds never block him; he shoulders them aside and only loses a little
   speed, however many there are. A dash goes through everyone and comes out on the far side, never inside. Nothing can pin him to
   a wall, and he can squeeze past one that fills a passage.
-- **The Walking Sludge**, Arena II's climber (not placed on a map yet). A heap of brain, bile and flesh that hangs from ceilings and walls and strikes from up there with a tentacle that stretches across the hall.
+- **The Walking Sludge**, Arena II's climber. A heap of brain, bile and flesh that hangs from ceilings and walls and strikes from up there with a tentacle that stretches across the hall.
   Hurt, it crawls off behind the next pillar. Badly hurt, it lets go, falls on him and beats on from close by, with its club and its claws. Killed, it runs out into a puddle.
 
 ### Changed

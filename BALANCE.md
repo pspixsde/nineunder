@@ -272,7 +272,7 @@ he plants his feet and the swing takes whoever touches him, as far round as his 
 
 ## Walking Sludge
 
-Arena II's climber: a heap of brain, bile and flesh that hangs from ceilings and walls. Not placed anywhere yet;
+Arena II's climber: a heap of brain, bile and flesh that hangs from ceilings and walls;
 `--test-enemy sludge` puts one under a ceiling. Nine fireballs: tougher than the small ones, no tank.
 
 Up there it keeps still and strikes from up to `attackRange` with a tentacle that stretches across the hall. Every 30 % of

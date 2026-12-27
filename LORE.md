@@ -134,17 +134,19 @@ In the Pit, he is real and present, and his reputation is contradictory. The pro
 
 When **both Wardens are dead**, Vareth opens the gate. *(Open on purpose: how he does it, and why they have to die first.)* To Scoriath he says only: *“Go on, exile. I counted every one.”* He means every creature Scoriath killed on his way there. He counted the centuries Scoriath spent in the river the same way. But Imps, Brutes and Hellhounds are small and measly to him, and whether one of them dies or a hundred makes no difference. What he is interested in are the **big ones**: Wardens, bosses and whatever comes close to them. Crossing it, the vale dissolves like a mirage into an empty continuation of the arena’s ground — a narrow path that leads to what seems like a cliff. **Ink** pours down from within the ground like a waterfall, as vast and dreadful as Inkin itself. The protagonist must endure the liquid, fight the fear, and pass through it to reach the next arena: weakened, but alive.
 
-#### 2. Arena II — Obsession and Madness
+#### 2. Arena II — Obsession
 
-Weather shifts constantly and violently, but most of it is unreal — hallucinated climate laid over real torment. The exception is the wind: sudden blasts that punch into tortured bodies, always catching them off guard before rising into hurricane force.
+**The weather** — It shifts constantly and violently: hail, snow, storms, earthquakes, eruptions. All of it is unreal, a hallucinated climate laid over real torment. **Only the wind is real.**
 
-In gameplay terms, this wind manifests as a roaming hazard: a literal moving force that sweeps through the map, drags entities toward it, and deals heavy damage.
+**The wind** — Not a breeze but a **tornado**, close to a hurricane, possibly with lightning in it. It starts with sudden blasts that punch into tortured bodies and always catch them off guard. In the game it is a roaming hazard: it sweeps through the map, drags entities toward it and deals heavy damage.
 
-Visual tone: mostly dark, with muted palettes and sickly organic textures — brown-white brain-like mass, rot, and damp flesh.
+**Look** — Mostly dark, with muted palettes. Brown-white, brain-like mass, rot and damp flesh everywhere. *(A reference image is to come.)*
 
 **Who is here** — People who **destroyed themselves or others over a single obsession**: a lover, a rival, an idea.
 
-*(Parked: the arena's own enemy, a **nest** and the **swarmers** that come out of it.)*
+**What lives here** (see *Enemy types*) — **Nests** and the **swarmers** that come out of them, the arena's own basic enemy. Many **Imps**. **Hellhounds**, but fewer than in Arena I. A **walking sludge**.
+
+**The boss** *(undecided)* — More a **place** than a creature: it does not move. It is tied to the weather and attacks with lightning and tornadoes that have to be dodged. It can defend itself, and it has **weak spots**, the first in the game.
 
 #### 3. Arena III — Gluttony
 
@@ -279,6 +281,8 @@ He does not command them, and they share no hive mind. He **builds them and sets
   - **Behaviour** — They trudge slowly around the arena, searching for something to collect. In a fight they are slow and very hard to bring down. They wind up the coffin and bring it **crashing down in front of them**, and whoever stands there is badly hurt.
   - **The coffin** — Their **collection bag**: a huge wooden coffin, strapped with iron and rope, dragged along by one hand. Everything they gather is meant to go in it.
   - **Look** — A hulking, hunched body of **stitched flesh**, with bones lashed to one arm and shoulder and spikes and thorns through the skin. One thick arm drags the coffin; on the other side hang **two thinner arms** with grasping hands. A stitched sackcloth hood covers the head, with dull glowing eyes and a mouth sewn with thread. Rags, a chain belt, and small bones, feathers and hooks hang from the waist.
+- **Nest and swarmers** *(Arena II)* — The nest looks like a **big brain**, and **flying, bug-like creatures** come out of it. Whoever gets close brings out a huge swarm, and every few seconds a few more follow. They are weak but fast, hard to hit, and try to surround their prey. They only stop once the nest is destroyed, and even then a last two or three crawl out. *(Open: what a swarmer looks like.)*
+- **Walking sludge** *(Arena II, name TBD)* — A huge, slime-like heap of brain mass, bile, and maybe bone and cartilage, disgusting to look at. It is not meant to be a tank. *(Open: what is special about fighting it.)*
 
 ---
 

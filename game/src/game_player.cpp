@@ -27,6 +27,7 @@ float GameApp::emberScale() const {
     s += 1.2f * std::clamp(player_.damageFlash / 0.45f, 0.0f, 1.0f);
     s += fury_;
     s += 0.4f * player_.healGlow; // an Imp's fire runs into him
+    s += 0.35f * xpTrails_.warmth();
     const float hpFrac = run_.maxHp > 0.0f ? run_.hp / run_.maxHp : 1.0f;
     s *= 0.55f + 0.45f * smoothstep01(0.0f, 0.35f, hpFrac);
     if (screen_ == AppScreen::Intro) { // the cracks reignite as he wakes

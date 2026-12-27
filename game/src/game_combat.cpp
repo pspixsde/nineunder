@@ -661,6 +661,7 @@ void GameApp::updateVfx(float dt) {
     abilityFx_.update(dt);
     inkFx_.update(dt);
     impactFx_.update(dt);
+    updateXpTrails(dt);
     sludge_.update(dt, terrain_);
     for (TrailParticle& p : trailParticles_) {
         p.age += dt;

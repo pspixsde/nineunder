@@ -811,6 +811,7 @@ void GameApp::onRender(float alpha) {
         abilityFx_.appendLights(scene.pointLights);
         drawFinisherFx(scene);
         if (!menu) {
+            drawXpTrails(scene, sprites);
             drawCurses(scene, sprites);
         }
     }

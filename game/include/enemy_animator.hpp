@@ -77,6 +77,10 @@ public:
     [[nodiscard]] std::optional<nu::Vec3> axeNotch(size_t index) const;
     /// Points all over a Warden, for the fire on him.
     [[nodiscard]] std::vector<nu::Vec3> embers(size_t index) const;
+    /// A point in a creature as posed now (world); `pick` 0..1 goes over all its joints, but for what it carries.
+    [[nodiscard]] nu::Vec3 bodyPoint(size_t index, EnemyType type, float pick) const;
+    /// How long the clip it is dying with takes.
+    [[nodiscard]] float fallSeconds(const Enemy& e) const;
     [[nodiscard]] nu::Vec3 spitOrigin(const nu::Vec3& feet, float yaw) const;
     bool appendDraws(std::vector<nu::DrawItem>& draws, size_t index, const Enemy& enemy,
                      const Tuning& tuning) const;

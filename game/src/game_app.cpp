@@ -1066,6 +1066,8 @@ void GameApp::resetEncounter() {
     sludge_.reset();
     inkFx_.reset();
     impactFx_.reset();
+    xpTrails_.reset();
+    xpSources_.clear();
     trailParticles_.clear();
     impactParticles_.clear();
     impactDecals_.clear();
@@ -1342,6 +1344,7 @@ void GameApp::onFixedUpdate(float dt) {
         gameplayActive_ = false;
         Application::onFixedUpdate(dt);
         updateCutscene(dt);
+        updateXpTrails(dt); // what is still under way gets to him
         return;
     }
 

@@ -302,7 +302,7 @@ void EnemyAnimator::update(float dt, std::span<const Enemy> enemies, const Tunin
         }
         const auto& feel = tuning.feel;
         const bool finishing = e.finisherTime >= 0.0f;
-        const float fall = finishing ? finisherMove(e.type).seconds - finisherMove(e.type).blow : c.fall;
+        const float fall = fallSeconds(e);
         state.sink = e.alive ? 0.0f : corpseSinkPhase(e.deathTime, fall, feel.corpseHold, feel.corpseSink);
         if (state.sink >= 1.0f) {
             continue;
@@ -557,6 +557,25 @@ std::optional<nu::Vec3> EnemyAnimator::axeNotch(size_t index) const {
     }
     const EnemyPoseState& state = poses_[index];
     return nu::Vec3{state.root * state.globals[static_cast<size_t>(wardenAxe_)] * nine::axeNotch(state.mirrored)};
+}
+
+float EnemyAnimator::fallSeconds(const Enemy& e) const {
+    return e.finisherTime >= 0.0f ? finisherMove(e.type).seconds - finisherMove(e.type).blow
+                                  : creatures_[e.warden.mirrored ? kTwin : static_cast<size_t>(e.type)].fall;
+}
+
+nu::Vec3 EnemyAnimator::bodyPoint(size_t index, EnemyType type, float pick) const {
+    if (type == EnemyType::Warden) {
+        if (const auto points = embers(index); !points.empty()) {
+            return points[std::min(points.size() - 1, static_cast<size_t>(pick * static_cast<float>(points.size())))];
+        }
+    }
+    if (index >= poses_.size() || poses_[index].globals.size() < 2) {
+        return core(index);
+    }
+    const EnemyPoseState& state = poses_[index];
+    const size_t joint = 1 + std::min(state.globals.size() - 2, static_cast<size_t>(pick * static_cast<float>(state.globals.size() - 1)));
+    return static_cast<int>(joint) == creatures_[static_cast<size_t>(type)].coffin ? core(index) : nu::Vec3{state.root * state.globals[joint][3]};
 }
 
 std::vector<nu::Vec3> EnemyAnimator::embers(size_t index) const {

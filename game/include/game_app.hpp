@@ -11,6 +11,7 @@
 #include "den_chains.hpp"
 #include "arena_greybox.hpp"
 #include "vale.hpp"
+#include "xp_trails.hpp"
 #include "curse_play.hpp"
 #include "arena_terrain.hpp"
 #include "enemy.hpp"
@@ -276,6 +277,18 @@ struct PropShard {
     float scale = 1.0f;
 };
 
+/// XP that still has to come out of what it was earned for (game_xp.cpp).
+struct XpSource {
+    int enemy = -1;         ///< The body it comes out of, once that lies still; -1: broken pieces...
+    nu::Vec3 at{0.0f};      ///< ...round here...
+    float reach = 1.0f;     ///< ...this far off.
+    XpLook look{};
+    int left = 0;
+    float wait = 0.0f;
+    float every = 0.05f;    ///< Seconds between two bits.
+    int prize = 0;
+};
+
 /// A looping sound and the map object it belongs to.
 struct WorldLoop {
     nu::SoundHandle handle = 0;
@@ -394,6 +407,12 @@ private:
     /// `power` hits on a prop from `dir`; does nothing to what does not break. `his`: Scoriath's doing, which angers a Scavenger Brute near it.
     void strikeProp(size_t index, int power, const nu::Vec3& dir, bool his = true);
     void payForBreaking(const MapObject& obj);
+    // XP on its way to him (game_xp.cpp)
+    /// Shows `xp`, already counted, coming to him out of the dead `enemy`, or (-1) out of the pieces up to `reach` from `at`.
+    void releaseXp(int xp, int enemy, const nu::Vec3& at, float reach = 0.0f);
+    [[nodiscard]] nu::Vec3 xpPoint(const XpSource& source);
+    void updateXpTrails(float dt);
+    void drawXpTrails(nu::RenderScene& scene, const SpriteView& sprites);
     void strikePropsAround(const nu::Vec3& center, float radius, float height, int power);
     void strikeUrnsAhead(const nu::Vec3& feet, const nu::Vec3& dir, float reach);
     /// It is gone: bodies, paths and sounds go with it.
@@ -976,6 +995,9 @@ private:
     SludgeFx sludge_;
     InkFx inkFx_;
     ImpactFx impactFx_;
+    XpTrails xpTrails_;
+    std::vector<XpSource> xpSources_;
+    int xpPrizes_ = 0; ///< Counted, to tell one from the next.
 
     SoundBank sounds_;
     nu::SoundHandle ambienceLoop_ = 0;

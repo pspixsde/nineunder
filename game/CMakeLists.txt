@@ -22,6 +22,7 @@ add_library(NineUnderLogic STATIC
     src/terrain.cpp
     src/tuning.cpp
     src/curses.cpp
+    src/xp_trails.cpp
 )
 target_include_directories(NineUnderLogic PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 target_link_libraries(NineUnderLogic PUBLIC nu::engine nlohmann_json::nlohmann_json)
@@ -51,6 +52,7 @@ add_executable(NineUnder
     src/game_render.cpp
     src/game_skills.cpp
     src/game_curses.cpp
+    src/game_xp.cpp
     src/game_curse_fx.cpp
     src/game_curse_screen.cpp
     src/arena_dressing.cpp

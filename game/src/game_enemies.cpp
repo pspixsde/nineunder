@@ -130,6 +130,7 @@ void GameApp::killEnemy(Enemy& enemy) {
     // Kills give XP; levels give Nox (PLAYTEST #18).
     const EnemyArchetype& arch = archetype(enemy);
     sounds_.playAt(arch.deathSfx, enemy.position + nu::Vec3{0.0f, 1.0f, 0.0f});
+    releaseXp(arch.xp, static_cast<int>(&enemy - enemies_.data()), enemy.position);
     const ProgressionGain gain = addXp(run_, arch.xp, tuning_.economy);
     NU_GAME_INFO("{} died (+{} XP: level {}, {}/{} XP)", arch.name, arch.xp, run_.level, run_.xp,
                  xpToNextLevel(run_.level, tuning_.economy));

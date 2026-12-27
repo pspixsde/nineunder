@@ -176,13 +176,13 @@ void GameApp::strikeProp(size_t index, int power, const nu::Vec3& dir, bool his)
                  b.broken ? ": broken" : "");
 }
 
-/// A little of what clung to it goes over to him.
+/// A little of what clung to it goes over to him, out of its pieces.
 void GameApp::payForBreaking(const MapObject& obj) {
     const int xp = screen_ == AppScreen::Playing ? breakableXp(obj.kind, obj.variant, tuning_.breakables) : 0;
     if (xp <= 0) {
         return;
     }
-    emitDrainEmbers(obj.position + nu::Vec3{0.0f, 0.5f * propScale(obj), 0.0f}, 2 + 2 * xp, 0.7f);
+    releaseXp(xp, -1, obj.position, 1.9f * propScale(obj));
     const ProgressionGain gain = addXp(run_, xp, tuning_.economy);
     NU_GAME_INFO("+{} XP for a {}: level {}, {}/{} XP", xp, mapObjectKindName(obj.kind), run_.level, run_.xp, xpToNextLevel(run_.level, tuning_.economy));
     if (gain.levels > 0) {

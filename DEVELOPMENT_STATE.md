@@ -170,7 +170,7 @@ See `README.md`. Short path: VS Developer shell → `cmake --preset dev` →
   with fireballs, on its own; nobody has walked the whole arena and fought all of it in one go. Not yet checked by hand: how it feels to move and fight there, the camera close to walls and roots, how readable the dark corners are, how hard its creatures are for one who
   comes out of Arena I, whether it is clear that the nests are what to look for. It has no sounds or music of its own: the storm borrows the roar of the ink fall, and Arena I's music slot goes on.
 - **Velmora.** Checked in tests and scripted runs: every one of her moves seen or logged, her scythes land within 0.11 m of their marks from the middle, the far edge and a corner of her chamber, standing
-  still anywhere there is deadly, eyes burst by fireballs, a kill by fireballs (from 6 % of her HP), the souls drunk, dying to her, a second run. Not yet checked by hand: the whole fight, its difficulty and length,
+  still anywhere there is deadly, eyes burst by fireballs, those on her flanks each from its own side, a kill by fireballs (from 6 % of her HP), the souls drunk, dying to her, a second run. Not yet checked by hand: the whole fight, its difficulty and length,
   how readable her blows are, hitting the eyes on her flanks, the camera when she is right above him, curses and most skills on her. Her sounds are borrowed from Brutes, nests and the barrier.
 - **Audio.** Review the Imp's Zapsplat wind-up and death sounds alongside the new models.
   Other mixes reuse them, so check [audio dependencies](docs/AUDIO.md) before replacing files.

@@ -447,7 +447,8 @@ dives. Killing them buys time, killing the nest ends it. Q clears a lane through
 The ruler of Arena II, fought in her chamber; proposed numbers, not yet checked by hand. She never leaves her wall, so what
 decides it is where he stands and what he shoots at. Eleven eyes watch over her: six big, five small. A shot into one is
 worth 1.7, one into her shell 0.4 while any eye is left and 1.25 once none is, or while she lies open. By the sums: 51 shots
-burst every eye and take 2950 of her HP, 53 more end it. That is a minute without a miss, two or three with her in it.
+burst every eye and take 2950 of her HP, 53 more end it. That is a minute without a miss. The scripted aim, standing still,
+needed more than two: it could not see the eyes on her flanks from where it stood, and the six souls gave her back 1092 HP (21 %).
 
 | Stat | Key | Current | Suggested | Notes |
 |------|-----|---------|-----------|-------|

@@ -118,6 +118,10 @@ std::optional<GameApp::QueenHit> GameApp::shotAtVelmora(const Enemy& her, const 
 float GameApp::hurtVelmora(Enemy& her, float amount, nu::Vec3& at) {
     QueenState& q = her.queen;
     const VelmoraTuning& t = tuning_.velmora;
+    if (!encounter_.comb.open) { // through what still blocks the way: she does not feel it
+        struckEye_ = -1;
+        return 0.0f;
+    }
     if (flatDistance(at, her.position) < 1.0f) { // not a shot: it washed against her
         const nu::Vec3 him = character().position();
         const float x = std::clamp(him.x - her.position.x, -6.0f, 6.0f);
@@ -452,13 +456,14 @@ void GameApp::updateVelmora(Enemy& her, float dt) {
         sounds_.playAt(Sfx::NestWake, comb_.sealAt());
         NU_GAME_INFO("The way out grows shut behind him");
     }
-    if (q.awake() && !comb_.sealed() && flatDistance(her.position, him) > kForgets) { // he woke her and went away
+    if (q.awake() && flatDistance(her.position, him) > kForgets) { // he woke her and went away
         her = restingVelmora();
+        comb_.setSeal(false);
         bolts_.clear();
         NU_GAME_INFO("Velmora sleeps again");
         return;
     }
-    if (q.move == QueenMove::Sleep && screen_ == AppScreen::Playing && (her.hp < her.maxHp || (out > 0.0f && flatDistance(her.position, him) < her.aggroRadius))) {
+    if (q.move == QueenMove::Sleep && screen_ == AppScreen::Playing && encounter_.comb.open && (her.hp < her.maxHp || (out > 0.0f && flatDistance(her.position, him) < her.aggroRadius))) {
         beginQueenMove(her, QueenMove::Wake);
         her.aggroed = true;
         her.ai = EnemyAiState::Chase;

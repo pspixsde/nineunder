@@ -48,7 +48,7 @@ It is **not built around any single religion**, and it is **not a well-oiled mac
 
 **The council** — The Pit is run by **demon-like beings** who were never human and never made by anyone. They were simply **born there**, the way humans are born in the living world. They are its rulers and torturers, the ones in control. Not all of them are equal:
 
-- **The rulers** stand at the top, each over an arena. The Crafter of Arena VII is one of them, and so are the queen of Arena II and the main boss of the last arena.
+- **The rulers** stand at the top, each over an arena. The Crafter of Arena VII is one of them, and so are Velmora of Arena II and the main boss of the last arena.
 - **The overseers** *(working name)* are the **middle rank**. They supervise an arena under its ruler, with a little political power and **some control over what happens there**. They still **cannot leave** it. **Scoriath** was one of them.
 - **The Wardens** are the **lesser** kind, closer to policemen. They hold **no political power**, make no decisions, cannot change the arenas and **cannot leave** the arena they are posted to.
 
@@ -138,6 +138,12 @@ When **both Wardens are dead**, Vareth opens the gate. *(Open on purpose: how he
 
 **The hive** — The whole arena is **enclosed**, like a giant ant farm or a beehive. The chambers are huge, but there is **no sky** above any of them, only more of the hive. It is an **infested** place: old stone arcades, stairs and broken bridges around deep drops, overgrown by the hive.
 
+**The way in** — The ink fall of Arena I drops whoever goes through it into a small, open space in the hive. It is a free fall, like going over a waterfall, but there is no river or lake at the bottom. The fall breaks up into droplets on the way and leaves only a **puddle**, with shallow **canals** running off from it. That is where he wakes up, with **entrances all around him**.
+
+**The labyrinth** — Unlike Arena I, it is not a path. Entrances and exits lead everywhere, and the whole thing has to be explored. It is roughly **circular**. In the middle is the **main hall**, where the biggest and deadliest **tornado** stands over a drop. Around it the hive is divided into rooms, each with a weather of its own: snow in one, and in the next, at once, dunes and a sandstorm.
+
+**The way out** — Once Velmora is dead, nobody is left to be obsessed with. The arena has **lost its function**, and the tornado in the main hall is gone. The way on is to go back there, look down, not think about it and **jump** where it used to stand.
+
 **Look** — Mostly dark, with muted palettes. Brown-white, brain-like mass, bile, cartilage, rot and damp flesh cover the stone, hang from the ceiling in lumps and run down the pillars like roots. *(The owner's reference image, `references/arena-2-reference.webp`, gets this right. What it lacks is the variety of weather.)*
 
 **The weather** — Hail, snow, storms, earthquakes, eruptions, all of it **inside**, under a closed ceiling. All of it is unreal. **Only the wind is real**: every other weather is the wind in disguise. That is why the illusion still hurts. What feels like hail is the wind hitting.
@@ -150,9 +156,11 @@ It does not press on the whole arena all the time. Mostly it is only a sight. Th
 
 **Who is here** — People who **destroyed themselves or others over a single obsession**: a lover, a rival, an idea.
 
+**The punishment** — They come in fresh, each obsessed with something of their own. Velmora **replaces it**. Every tortured soul here ends up obsessed with **her**, and with nothing else.
+
 **What lives here** (see *Enemy types*) — **Nests** and the **swarmers** that come out of them, the arena's own basic enemy. Many **Imps**. **Hellhounds**, but fewer than in Arena I. A **walking sludge**. The insects may be part of how the arena is ruled, and torturers themselves.
 
-**Its ruler** — A giant insect **queen** (see *Bosses*).
+**Its ruler** — **Velmora**, a giant insect-like **queen** (see *Bosses*).
 
 #### 3. Arena III — Gluttony
 
@@ -245,11 +253,15 @@ They stay out of sight in a **hiding place** of their own in the arena, and come
 
 **The lanterns** — Each twin carries a caged lantern, and neither needs one. It is always dawn here, and beings born in the Pit hardly need light. They have one anyway, and they want more. The lantern stands for what the twins have become: lazy, greedy and spoiled, sure that they are in charge and that nobody can touch them, because in all these years nobody has.
 
-### The Queen of Arena II *(working title, name TBD)*
+### Velmora — ruler of Arena II
 
-The ruler of Arena II: a **giant insect**, something like a queen bee, and the swarms are hers. She **cannot move from her place**. Either she has grown into the wall or the chamber, or she has become too big for it. *(Open: which of the two.)*
+A **giant, insect-like creature**, something like a queen bee, though not a traditional insect. The swarms are hers. Every soul in her arena is obsessed with her (see *Arena II*), and she **feeds on it**.
 
-Not being able to move does not make her harmless. Her insect **limbs** are huge and reach anybody in the chamber. The storm fights with her: wind, tornadoes and lightning that have to be dodged. She can defend herself, and she has **weak spots**, the first in the game.
+**Why she cannot move** — Obsession is close to gluttony: its essence is going far beyond what one is supposed to. So it is with her. She fed and **grew**, until she began to **merge with the hive**. The cartilage and flesh on its walls are partly her.
+
+**In the fight** — Not being able to move does not make her harmless. Her **limbs** are huge and reach anybody in the chamber. The storm fights with her: wind, tornadoes and lightning that have to be dodged. She can defend herself, and she has **weak spots**, the first in the game: her **eyes**. She has many of them. *(Open: whether they are spread all over her, or all closed except for a couple.)*
+
+*(An idea, not decided: once she has lost her eyes she panics, throws her limbs aside and lays something bare, like a heart. A reference image is to come.)*
 
 ### Haldrec — ruler of Arena IV
 

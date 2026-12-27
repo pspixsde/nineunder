@@ -229,7 +229,7 @@
     {"type": "brazier", "pos": [-39.6, 5.49238, 80], "aggroRadius": 16, "radius": 1, "yaw": 0, "scale": 1, "variant": 0},
     {"type": "brazier", "pos": [-47.6, 5.47636, 77.8], "aggroRadius": 16, "radius": 1, "yaw": 0, "scale": 1, "variant": 0},
     {"type": "coffin", "pos": [-53, 5.50839, 87.6], "aggroRadius": 16, "radius": 1, "yaw": 40, "scale": 1, "variant": 0},
-    {"type": "urn", "pos": [-38.3, 5.50705, 78.4], "aggroRadius": 16, "radius": 1, "yaw": 0, "scale": 1, "variant": 0},
+    {"type": "urn", "pos": [-37.2, 5.50705, 78.4], "aggroRadius": 16, "radius": 1, "yaw": 0, "scale": 1, "variant": 0},
     {"type": "rampart", "pos": [-45.8, 5.4848, 91], "aggroRadius": 16, "radius": 1, "yaw": -4, "scale": 1, "variant": 1},
     {"type": "husk", "pos": [-49.4, 5.4801, 79.4], "aggroRadius": 16, "radius": 1, "yaw": 140, "scale": 1, "variant": 1},
     {"type": "inkPool", "pos": [-50.4, 5.49705, 83.4], "aggroRadius": 16, "radius": 1.6},

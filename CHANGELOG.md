@@ -11,6 +11,9 @@ more (0.21.0–0.24.0). Their entries group changes by theme. They have no separ
 
 ### Added
 
+- **Arena II: Velmora's Comb.** The ink fall no longer ends the run. It closes over him and drops him into the Comb with his level, health, Nox, skills and curses as they were.
+  Under one high hall of flesh, honeycomb and old stone a storm turns over a drop. Three ways lead off it, each into weather of its own: snow and ice, blown sand and
+  bones, ash and smoking vents. The fourth way, to Velmora, is grown shut. Nobody lives there yet: no enemies, no nests, no boss. Death or a new run starts at the shore of Arena I, as before.
 - **Breaking things teaches a little.** Every prop he breaks himself gives a scrap of XP: 1 for an urn, a bone pile, an empty husk, a tally or a brazier,
   2 for a cage or a coffin. Everything in Arena I together is worth about one level more by the end.
 - **XP crawls home.** Whatever he kills or breaks sheds the XP it was worth: small embers seep out of the body or the debris, sink to the ground, run over it to him like

@@ -1,6 +1,6 @@
 # Levels
 
-Arena I uses the in-game map editor and [arena_i.json](../assets/maps/arena_i.json).
+Arena I uses the in-game map editor and [arena_i.json](../assets/maps/arena_i.json). Arena II is [grown by scripts](#arena-ii-velmoras-comb).
 The map stores terrain pieces, props, enemies, waves, spawn and exit positions.
 `game/src/level_ground.cpp` builds the ground from it and `game/src/arena_greybox.cpp` places the environment kit.
 
@@ -204,6 +204,29 @@ Two scripts write everything Arena I is dressed with. Edit them, not their outpu
 |--------|--------|----------|
 | `assets/source/env/textures.py [names…]` | `assets/textures/env/*` (tiling albedo, normal, ORM) | Python with numpy + Pillow |
 | `assets/source/env/kit.py [groups…]` (+ `kit_lib.py`, `kit_journey.py`, `kit_toll.py`, `kit_details.py`) | `assets/models/env/arena_*.glb` | headless Blender 4.2 |
+
+## Arena II: Velmora's Comb
+
+Not made in the map editor. Scripts grow it from one description, and the game loads what they write. Coordinates in the scripts are
+metres from the middle of the hall; in the game the whole Comb stands 1000 m east of Arena I (`kCombAt` in `comb.hpp`).
+
+| Script in `assets/source/env/` | What it decides | Writes |
+|--------|-----------------|--------|
+| `comb_field.py` | The layout (rooms, ways, their widths, heights and zones), the shape of the flesh, the floor | nothing; the others read it |
+| `comb_shell.py` | Walls, ceiling and floor as meshes; where he can walk; how open the air is | `models/env/comb_shell.glb`, `maps/arena_ii.ground`, `maps/arena_ii.air` |
+| `comb_kit.py [names…]` (+ `comb_mesh.py`) | The pieces: columns of flesh, lumps, sacs, root skirts, ribs, vents, ice, shrines. Each has a coarse `_far` twin | `models/env/arena_comb.glb` |
+| `comb_place.py` | What stands where, lamps, vents, drips, haze in the tunnel mouths, the landing | `maps/arena_ii.json` |
+
+Run them with plain Python (NumPy and Pillow, no Blender), each in under half a minute. After a change to `comb_field.py` run
+`comb_shell.py`, then `comb_place.py`. Then build: that copies the results beside the exe.
+
+- **Keep the ways free.** `LANES` in `comb_place.py` holds the middle of every way and a ring round the drop; nothing solid is put there.
+- **Only he and the walls are solid.** A prop stops him only if it has a `post` (radius, height) or a `box` in `arena_ii.json`.
+- **No steps in the shape.** A sudden jump in `comb_field.py` shows as a hard fin in the wall. Blend with `smooth`, never switch.
+- **Nothing glows orange.** Fire in the Comb is dull crimson, so that Scoriath stays the brightest thing there.
+- Weather, storm, lights and what is drawn: `game/src/comb.cpp` and `shaders/comb.slang`. Going in and out: `game/src/game_comb.cpp`.
+- To look at it: `--start comb` (standing) or `--start combwake` (as the ink fall leaves him), with `--at x,z,yaw,pitch` or `--cam`, in world coordinates.
+  `--walk "x,z;x,z,1;…"` walks him from point to point with the real controller and logs where he gets stuck (`,1` takes a picture there, `,2` puts him there).
 
 ## Authoring loop
 

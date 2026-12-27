@@ -13,6 +13,7 @@ All asset work follows the [ComfyUI restriction](../AGENTS.md#comfyui-is-outside
 | Rebuild Scoriath, the Imp, the Hellhound or the Brute | [Character scripts and isolated export check](CHARACTERS.md). Start from the saved sculpts. |
 | Move props, change waves or edit terrain | [Level editor and scale](LEVELS.md). The map is `assets/maps/arena_i.json`. |
 | Change the Arena I art kit | [Environment rebuild](#environment-rebuild) below |
+| Change Arena II, its shape or its pieces | [Velmora's Comb](LEVELS.md#arena-ii-velmoras-comb) |
 | Change ability icons or HUD art | [HUD art rebuild](#hud-art-rebuild) below |
 | Rebuild or mix sounds | [Audio](AUDIO.md) |
 | Prepare new visual references | [Reference prompts](PROMPTS.md) |

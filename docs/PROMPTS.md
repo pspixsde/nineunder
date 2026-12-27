@@ -301,7 +301,7 @@ The Brute, Warden and Arena II reference images stay on the owner’s PC.
 | `references/archive/hellhound.jpeg` | Hellhound, original and rebuilt | `assets/models/character/chr_hellhound.glb` |
 | `references/brute-modelling-sheet-simple.jpeg` (shape), `-detailed.jpeg` (detail), `references/realistic-detailed-brute.jpeg` (mood, coffin) | Scavenger Brute | `assets/models/character/chr_brute.glb` |
 | `references/warden-sheet-no-weapon-or-lantern.jpeg`, `references/realistic-detailed-warden.jpeg` | Unbound Warden and his twin: shape from the sheet; axe, lantern and mood from the painting | `assets/models/character/chr_warden.glb`, `chr_warden_twin.glb` |
-| `references/arena-2-reference.webp` | Arena II mood: a closed, overgrown hive, brain-like mass over old arcades, the tornado. Too much stone, no variety of weather; the briefs above replace it | Not built yet |
+| `references/arena-2-reference.webp` | Arena II mood: a closed, overgrown hive, brain-like mass over old arcades, the tornado. Too much stone, no variety of weather; the briefs above replace it | `game/src/comb.cpp`, `assets/source/env/comb_*.py` |
 
 ### The prompts that made them
 

@@ -86,7 +86,7 @@ def lamp(at, radius, color, power, zone, flicker=0.0):
         if np.linalg.norm(push) < .3:
             break
         at = at + np.clip(push, -1.2, 1.2)
-    LIT.append(at)
+    LIT.append((*at, .6 * math.sqrt(power)))
     OUT['lamps'].append(dict(at=r3(at, 2), radius=round(float(radius), 1), color=r3(color), power=round(float(power), 2), zone=ZONE[zone], flicker=flicker))
 
 
@@ -159,7 +159,7 @@ def light():
 
 # ---- Things ------------------------------------------------------------------------------------------------------
 
-LIT = []                        # lamps: nothing hangs right in front of one
+LIT = []                        # lamps, and how much room each wants: nothing hangs right in front of one
 TAKEN = []                      # (x, z, radius) of what stands on the floor
 WAYS = [w for w in LAYOUT.values() if isinstance(w, Way)]
 RING = np.arange(0, 2 * math.pi, .06)
@@ -247,7 +247,7 @@ def hang(name, n, pieces, scale=(.8, 1.2), lo=0.0, hi=.85, apart=3.5, drip=None,
         long = LONG.get(piece, 4) * k
         if top is None or top - long - floor_at(x, z) < room:
             continue
-        if any(np.hypot(x - q[0], z - q[2]) < 2.2 * k + 1.6 and top - long - 2 < q[1] < top + 2 for q in LIT):
+        if any(np.hypot(x - q[0], z - q[2]) < 2.2 * k + 1.6 + q[3] and top - long - 2 - q[3] < q[1] < top + 2 for q in LIT):
             continue
         hung.append((x, z))
         prop(piece, (x, top + up * k, z), turned(None, RNG.uniform(0, 6.28)), part.zone, k, shadow=shadow)

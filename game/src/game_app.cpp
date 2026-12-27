@@ -590,8 +590,12 @@ void GameApp::probeGround() {
     for (const GroundEdge& e : island.walkEdges()) {
         const nu::Vec2 mid = (e.a + e.b) * 0.5f;
         if (std::abs(mid.x) > island.pathMax.x + 0.5f || mid.y > 0.0f) {
-            outward(mid - e.out, e.out, island.height(mid), true);
+            outward(mid - e.out, e.out, island.height(mid), !inComb());
         }
+    }
+    if (inComb()) { // no path, no den and no husks here
+        NU_GAME_INFO("probe: {} leaks around the edge", leaks);
+        return;
     }
     for (float z = island.pathMin.y + 0.3f; z < island.wallZ - 1.5f; z += 0.5f) {
         outward({0.0f, z}, {1.0f, 0.0f});

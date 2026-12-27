@@ -105,6 +105,8 @@ float3 fleshSurface(VsOut i, float time, out float3 glow)
             float2 s = float2(vnoise(p * 3.1) - 0.5, vnoise(p * 3.1 + 13.0) - 0.5) * 0.5;
             Nc = normalize(Ng + float3(s.x, 0.0, s.y));
             rough = 0.95;
+            m *= smoothstep(0.26, 0.74, lerp(Ng.y, N.y, 0.65)); // dust: it stays on what faces up and thins out over the rest
+            Nc = normalize(lerp(Nc, N, 0.35));
             glow *= 1.0 - 0.9 * m;
         }
         c *= lerp(0.45, 1.0, saturate(dot(i.color.rgb, float3(1.6)) + 0.15)); // the shell's own shade still falls on it

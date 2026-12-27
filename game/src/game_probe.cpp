@@ -159,6 +159,9 @@ void GameApp::probeTraps() {
             open.push_back(search.add(step(walkers[0], {at->x, terrain_.surfaceHeight(*at) + kPlayerFootOffset + 0.05f, at->y}, nu::Vec3{0.0f}, 1.0f, 1)));
         }
     }
+    if (open.empty()) { // no places (Arena II): from where he starts
+        open.push_back(search.add(step(walkers[0], spawnPosition(), nu::Vec3{0.0f}, 1.0f, 1)));
+    }
     const size_t hubs = search.spots.size();
     while (!open.empty()) {
         std::vector<std::vector<Spot>> reached(open.size()); // from each open spot
@@ -255,6 +258,9 @@ void GameApp::probeTraps() {
         if (const auto at = nearestWalkable(nav_, {place.position.x, place.position.z}, 8.0f); at && nav_.cellOf(*at, x, z)) {
             seeds.push_back(static_cast<uint32_t>(cell(x, z)));
         }
+    }
+    if (int x = 0, z = 0; seeds.empty() && nav_.cellOf({spawnPosition().x, spawnPosition().z}, x, z)) {
+        seeds.push_back(static_cast<uint32_t>(cell(x, z)));
     }
     std::vector<uint32_t> queue = seeds;
     for (const uint32_t s : seeds) {

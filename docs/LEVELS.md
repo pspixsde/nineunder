@@ -221,12 +221,13 @@ Run them with plain Python (NumPy and Pillow, no Blender), each in under half a 
 `comb_shell.py`, then `comb_place.py`. Then build: that copies the results beside the exe.
 
 - **Keep the ways free.** `LANES` in `comb_place.py` holds the middle of every way and a ring round the drop; nothing solid is put there.
-- **Only he and the walls are solid.** A prop stops him only if it has a `post` (radius, height) or a `box` in `arena_ii.json`.
+- **Walls and floor are solid, props are not by themselves.** One stops him only if it has a `post` (radius, height) or a `box` in `arena_ii.json`.
 - **No steps in the shape.** A sudden jump in `comb_field.py` shows as a hard fin in the wall. Blend with `smooth`, never switch.
 - **Nothing glows orange.** Fire in the Comb is dull crimson, so that Scoriath stays the brightest thing there.
 - Weather, storm, lights and what is drawn: `game/src/comb.cpp` and `shaders/comb.slang`. Going in and out: `game/src/game_comb.cpp`.
 - To look at it: `--start comb` (standing) or `--start combwake` (as the ink fall leaves him), with `--at x,z,yaw,pitch` or `--cam`, in world coordinates.
   `--walk "x,z;x,z,1;…"` walks him from point to point with the real controller and logs where he gets stuck (`,1` takes a picture there, `,2` puts him there).
+- After moving anything solid: `--start comb --probe 1`. It walks him over the whole Comb and logs every spot he can't get out of again.
 
 ## Authoring loop
 

@@ -86,7 +86,7 @@ phase · **XL** split before starting.
 | `v0.24.0` | The long way to the gate | Arena I as a journey, where enemies come from | L | ◇ | — |
 | `v0.25.0` | Worth the price | Skills and HUD | L | ✅ | [ ] |
 | `v0.26.0` | Dynamic music | #14 | M | ⬜ | [ ] |
-| `v0.27.0` | Arena II | Q3 | L | ⬜ | [ ] |
+| `v0.27.0` | Arena II | Q3 | L | 🔄 | [ ] |
 | `v0.28.0` | Save and continue | #22 | M | ⬜ | [ ] |
 
 ◇ marks retrospective milestones: v0.16.0–v0.19.0 are in the v0.20.0 build, v0.21.0–v0.24.0 in the v0.25.0 build. See [versioning](docs/RELEASING.md).
@@ -100,10 +100,11 @@ and [v0.15–v0.20](docs/archive/PLAYTEST_v0.15-v0.20.md).
   combat state (enemies aggroed, wave active); a sting when the gate opens. Tracks must be
   free for commercial use (CC0 / CC-BY); no paid generation (Q5).
 
-### `v0.27.0` — Arena II · L · ⬜
+### `v0.27.0` — Arena II · L · 🔄
 
-- The arena behind the ink fall (`LORE.md` → Arena II — Velmora's Comb). Scope to
-  be written once `v0.26` ships; it is where the gate cutscene and the arena autosave lead.
+- The arena behind the ink fall (`LORE.md` → Arena II — Velmora's Comb); it is where the arena autosave leads.
+- Done, ahead of its turn on the owner's request: the map and the way into it ([how it is made](docs/LEVELS.md#arena-ii-velmoras-comb)).
+- Open: swarmers and nests, the walking sludge, Velmora and her chamber, what opens the way to her, the way out through the drop, sounds and music, balance for two arenas.
 
 ### `v0.28.0` — Save and continue · M · ⬜
 
@@ -145,6 +146,18 @@ None open. Answered 2026-12-14:
 ---
 
 ## Session log
+
+### Unreleased — Arena II, the map
+
+Owner request from chat: build the whole map of Arena II from the lore and the reference images, and let the ink fall lead into it. No enemies and no boss for now.
+Checked in scripted runs: the walk from the gate through the ink fall into the Comb, with health, level, Nox, skills and curses kept; every way walked to its end; the trap probe; dying,
+the menu and new runs from inside it, four times over. To go straight there: `.\scripts\run.ps1 --start comb`. Not yet checked by hand:
+
+- Does the fall into the Comb feel like a fall, or like a cut? He wakes in the landing cave as he does on the shore.
+- Is it clear from the hall where the three ways lead, and that the fourth is shut?
+- Is anything too dark to read? Does the camera get in trouble close to walls, roots and rib cages?
+- Is there enough room to fight, now that you know what will live there?
+- Which of the three weathers looks weakest next to its reference?
 
 ### Unreleased — XP that crawls home, a skill tree with pictures, and everything together
 

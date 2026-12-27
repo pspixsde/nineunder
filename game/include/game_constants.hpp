@@ -26,6 +26,7 @@ inline constexpr float kAimMaxDistance = 80.0f;
 /// The lava wave and the barrier nova reach enemies at most this far above or below the ground
 /// they roll over / his feet.
 inline constexpr float kReachHeight = 1.6f;
+inline constexpr size_t kMaxShards = 900; ///< Pieces of broken props: all of Arena I's cages, and what else is flying.
 /// The lava wave starts this far in front of his feet (where his hands meet the ground).
 inline constexpr float kLavaWaveStart = 0.6f;
 /// Seconds the lava wave's path glows after the crest stops.

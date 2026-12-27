@@ -14,7 +14,6 @@
 namespace nine {
 namespace {
 
-constexpr size_t kMaxShards = 900; ///< All of Arena I's cages in pieces, and what else is flying.
 constexpr float kEmberCool = 5.0f; ///< Seconds a brazier's spilt coals keep glowing.
 
 [[nodiscard]] float propScale(const MapObject& obj) {
@@ -42,6 +41,11 @@ PropPose GameApp::propPose(size_t index) const {
         pose.at = glm::translate(nu::Mat4{1.0f}, obj.position + lean.shift) * glm::mat4_cast(lean.turn) *
                   glm::translate(nu::Mat4{1.0f}, -obj.position) * pose.at;
         pose.moving = b.moving();
+    }
+    if (obj.kind == MapObjectKind::Anchor && b.broken && b.brokenAge < 0.6f) { // what is left of it lies there once the blast is over
+        const float down = 1.0f - tollRamp(b.brokenAge - renderBack_, 0.10f, 0.55f);
+        pose.at = glm::translate(nu::Mat4{1.0f}, nu::Vec3{0.0f, -1.0f * down, 0.0f}) * pose.at;
+        pose.moving = true;
     }
     return pose;
 }
@@ -152,7 +156,7 @@ void GameApp::strikeProp(size_t index, int power, const nu::Vec3& dir, bool his)
     const MapObject& obj = arenaMap_.objects[index];
     Breakable& b = breakables_[index];
     const int needed = hitsToBreak(obj.kind, tuning_.breakables);
-    if (needed <= 0) {
+    if (needed <= 0 || obj.kind == MapObjectKind::Anchor) { // a toll stone takes his bare hands (game_toll_break.cpp)
         return;
     }
     const nu::Mat4 before = propPose(index).at; // the pieces start where he last saw them
@@ -210,6 +214,20 @@ void GameApp::strikePropsAround(const nu::Vec3& center, float radius, float heig
     }
 }
 
+void GameApp::clearProp(size_t index) {
+    const MapObject& obj = arenaMap_.objects[index];
+    addPropBodies(index);
+    rebuildObstacles();
+    const nu::Vec2 at{obj.position.x, obj.position.z};
+    const nu::Vec2 reach{2.5f * propScale(obj)};
+    updateNavGrid(nav_, terrain_, navObstacles_, at - reach, at + reach, [this](nu::Vec2 p) { return arena_.island.walkable(p, 0.8f, false); });
+    for (WorldLoop& loop : worldLoops_) {
+        if (loop.object == index) {
+            audio().stopLoop(loop.handle, 0.6f);
+        }
+    }
+}
+
 void GameApp::breakProp(size_t index, const nu::Mat4& at, const nu::Vec3& dir, const nu::Vec2& swing) {
     const MapObject& obj = arenaMap_.objects[index];
     const float scale = propScale(obj);
@@ -217,11 +235,7 @@ void GameApp::breakProp(size_t index, const nu::Mat4& at, const nu::Vec3& dir, c
     nu::Vec3 push{dir.x, 0.0f, dir.z};
     push = glm::length(push) > 1.0e-4f ? glm::normalize(push) : nu::Vec3{0.0f};
 
-    addPropBodies(index);
-    rebuildObstacles();
-    nu::Vec2 lo{obj.position.x, obj.position.z};
-    updateNavGrid(nav_, terrain_, navObstacles_, lo - nu::Vec2{2.5f * scale}, lo + nu::Vec2{2.5f * scale},
-                  [this](nu::Vec2 p) { return arena_.island.walkable(p, 0.8f, false); });
+    clearProp(index);
 
     // Its pieces, from where they sat: along the blow, and outward from its middle.
     const nu::Quat turn = glm::normalize(glm::quat_cast(nu::Mat3{at} / scale));
@@ -327,11 +341,6 @@ void GameApp::breakProp(size_t index, const nu::Mat4& at, const nu::Vec3& dir, c
         sounds_.playAt(Sfx::BreakStone, middle);
         break;
     }
-    for (WorldLoop& loop : worldLoops_) {
-        if (loop.object == index) {
-            audio().stopLoop(loop.handle, 0.6f);
-        }
-    }
 }
 
 void GameApp::updateBreakables(float dt) {
@@ -397,6 +406,7 @@ void GameApp::drawShards(nu::RenderScene& scene) {
                 scene.draws[i].material.baseColor = {0.5f, 0.3f, 0.25f, 1.0f};
             }
         }
+        drawTollFaces(scene, s.piece->name, world, b.age);
     }
     for (size_t i = 0; i < breakables_.size(); ++i) { // spilt coals light the ground until they are cold
         const Breakable& b = breakables_[i];

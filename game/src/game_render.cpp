@@ -331,6 +331,10 @@ void GameApp::drawMapObjects(nu::RenderScene& scene, bool editorView) {
             scene.draws.push_back(pool);
         } else if (isPropKind(obj.kind)) {
             const PropPose pose = propPose(i);
+            if (player_.toll.working() && player_.toll.object == static_cast<int>(i) && pose.stage != PropStage::Broken) {
+                drawTollStone(scene, pose.at);
+                continue;
+            }
             const size_t first = scene.draws.size();
             appendPropDraws(obj, pose, scenery, time, selected, scene.draws, scene.pointLights);
             for (size_t d = first; d < scene.draws.size(); ++d) {

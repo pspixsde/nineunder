@@ -58,7 +58,10 @@ void GameApp::updateHitFeel(float dt) {
     cameraFeel_.step(dt, widen, tuning_.feel);
     hitPacer_.step(dt);
     blast_ = std::max(0.0f, blast_ - 1.25f * dt);
-    const float fury = !ultActive() ? 0.0f : player_.ultWindup > 0.0f ? 0.45f : 1.0f;
+    float fury = !ultActive() ? 0.0f : player_.ultWindup > 0.0f ? 0.45f : 1.0f;
+    if (player_.toll.working() && player_.toll.time < kTollBurst) { // the heat he puts into the stone shows on him
+        fury = std::max(fury, 0.75f * tollHeat(player_.toll.time));
+    }
     fury_ += std::clamp(fury - fury_, -0.9f * dt, 3.5f * dt);
     if (hitstopTimer_ > 0.0f) {
         hitstopTimer_ = std::max(0.0f, hitstopTimer_ - dt);

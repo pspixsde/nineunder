@@ -1068,6 +1068,7 @@ void GameApp::resetEncounter() {
     damageNumbers_.clear();
     drainEmbers_.clear();
     finisherView_ = heldFinisherView_ = 0.0f;
+    tollView_ = heldTollView_ = 0.0f;
     hitstopTimer_ = 0.0f;
     cameraFeel_.reset();
     hitPacer_ = HitPacer{};
@@ -1116,6 +1117,8 @@ void GameApp::killPlayer() {
     abilityFx_.dropBarrier(false, false); // and his barrier burns away over him
     player_.regen = {};
     abortFinisher("he died");
+    player_.toll = {};
+    player_.tollPrompt = -1;
     sounds_.play(Sfx::PlayerDeath);
     playerAnim_.trigger(PlayerAction::Death);
     beginDeath();
@@ -1291,6 +1294,7 @@ void GameApp::beginInterpolatedView(float alpha) {
     const float before = std::min(cameraReach_.held(), camera().distance());
     camera().setMaxDistance(now < before - 0.5f ? now : glm::mix(before, now, alpha));
     applyFinisherView(alpha);
+    applyTollView(alpha);
     if (screen_ == AppScreen::Death) {
         applyDeathView(alpha);
     }
@@ -1304,6 +1308,7 @@ void GameApp::onFixedUpdate(float dt) {
     physics().setDebrisMoving(screen_ == AppScreen::Cutscene || screen_ == AppScreen::Death || (isSimulating() && hitstopTimer_ <= 0.0f));
     updateHitFeel(dt);
     updateFinisherView(dt);
+    updateTollView(dt);
 
     if (testEnemy_ && (screen_ == AppScreen::Playing || screen_ == AppScreen::Death)) {
         const bool next = input().consumeKeyPressed(nu::Key::F6);
@@ -1367,6 +1372,7 @@ void GameApp::onFixedUpdate(float dt) {
     gameplayActive_ = true;
     updateDash(dt);
     driveFinisher();
+    driveTollBreak();
     updateKnockdown(dt);
     updateBonds(dt);
     updatePlayerMoveSpeed();
@@ -1374,7 +1380,7 @@ void GameApp::onFixedUpdate(float dt) {
     if (hitstopTimer_ > 0.0f) {
         Application::onFixedUpdate(dt);
         updateCameraCollision(dt);
-        if (!player_.finisher.active()) {
+        if (!player_.finisher.active() && !player_.toll.working()) {
             updatePlayerAnimation(dt, true); // he and the camera move on: only the world he struck stands still
         }
         return;
@@ -1385,6 +1391,7 @@ void GameApp::onFixedUpdate(float dt) {
     updateCameraCollision(dt);
     updateCombat(dt);
     updateFinisher(dt);
+    updateTollBreak(dt);
     updateFootsteps();
     updateEnemyAi(dt);
     updateEncounter(dt);

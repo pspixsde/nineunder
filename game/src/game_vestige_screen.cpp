@@ -187,7 +187,7 @@ void GameApp::drawVestigeHud() {
             }
         }
     }
-    if (screen_ == AppScreen::Playing) {
+    if (screen_ == AppScreen::Playing && player_.tollPrompt < 0) { // the key breaks a toll stone here
         drawVestigePrompt(dl, s);
     }
 }

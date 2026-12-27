@@ -389,7 +389,6 @@ Only Scoriath's attacks break things. A hit in the second half of its count show
 | Brazier (hits) | `breakables.brazierHits` | 4 | | Puts its fire and light out |
 | Cage (hits) | `breakables.cageHits` | 5 | | |
 | Coffin (hits) | `breakables.coffinHits` | 3 | | |
-| Toll chain anchor (hits) | `breakables.anchorHits` | 6 | | Two of them hold up the drawbridge; six is one clip |
 | Lava wave counts as (hits) | `breakables.waveHits` | 3 | | |
 | Pyroclasm burst counts as (hits) | `breakables.blastHits` | 2 | | On top of the shot itself |
 | Barrier nova counts as (hits) | `breakables.novaHits` | 2 | | |

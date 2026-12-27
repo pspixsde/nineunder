@@ -342,7 +342,6 @@ std::vector<TuningField> tuningFields(Tuning& t) {
     addInt("breakables.brazierHits", b.brazierHits);
     addInt("breakables.cageHits", b.cageHits);
     addInt("breakables.coffinHits", b.coffinHits);
-    addInt("breakables.anchorHits", b.anchorHits);
     addInt("breakables.waveHits", b.waveHits);
     addInt("breakables.blastHits", b.blastHits);
     addInt("breakables.novaHits", b.novaHits);

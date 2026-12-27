@@ -383,7 +383,7 @@ void GameApp::finishPlaces(int before) {
         for (TollChain& chain : e.tolls) {
             if (chain.place == i && chain.broken < 0.0f) {
                 chain.broken = 10.0f;
-                strikeProp(chain.anchor, 99, {0.0f, 0.0f, 1.0f});
+                breakAnchor(chain.anchor, {0.0f, 0.0f, 1.0f}, false);
             }
         }
     }
@@ -440,8 +440,8 @@ void GameApp::drawJourney(nu::RenderScene& scene) {
             draw("toll_link", chain.body.link(i, renderBack_), still);
         }
         draw("pylon_drum", propPose(chain.pylon).at * glm::rotate(nu::Mat4{1.0f}, chain.body.drumTurn(renderBack_), nu::Vec3{0.0f, 1.0f, 0.0f}), still);
-        if (chain.broken < 0.0f) { // what to strike: the binding glows in the stone
-            const float pulse = 0.7f + 0.3f * std::sin(static_cast<float>(ImGui::GetTime()) * 2.2f);
+        if (chain.broken < 0.0f) { // what to break: the binding glows in the stone
+            const float pulse = (0.7f + 0.3f * std::sin(static_cast<float>(ImGui::GetTime()) * 2.2f)) * tollRunes(chain.anchor);
             envArt_.append("anchor_runes", propPose(chain.anchor).at, scene.draws, {3.0f * pulse, 0.72f * pulse, 0.10f * pulse, 1.0f}, false);
             scene.pointLights.push_back({chain.shackle - nu::Vec3{0.0f, 0.9f, 0.0f}, 7.0f, {1.0f, 0.42f, 0.12f}, 3.2f * pulse});
         }

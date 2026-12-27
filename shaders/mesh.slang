@@ -696,12 +696,13 @@ float3 shadeMolten(VsOut i, float3 N, float3 Ng, float3 orm)
     return lit;
 }
 
-// Lava loose in the world: the same melt and crust, cooling as gDraw.emissive.w falls to 0.
+// Lava loose in the world: the same melt and crust, cooling as gDraw.emissive.w falls to 0. With gDraw.emissive.x the pattern
+// rides on the piece (its uv, that many times finer) instead of hanging in the world.
 float4 shadeLava(VsOut i, float3 N, bool pool)
 {
     float t = uFrame.cameraPos.w;
     float hot = saturate(gDraw.emissive.w);
-    float3 p = i.worldPos * 1.5;
+    float3 p = gDraw.emissive.x > 0.0 ? float3(i.uv * gDraw.emissive.x, 3.7) : i.worldPos * 1.5;
     float3 warp = float3(vnoise(p * 0.8 + float3(0, -t * 0.25, 0)), vnoise(p * 0.8 + float3(5.0, t * 0.2, 2.0)), 0.5);
     float flow = fbm(p + warp * 1.8 - float3(0, t * 0.35, 0), 4);
     float seam = saturate(1.0 - abs(flow * 2.0 - 1.0) * lerp(9.0, 1.9, hot));

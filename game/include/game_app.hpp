@@ -16,6 +16,7 @@
 #include "enemy.hpp"
 #include "encounter.hpp"
 #include "finisher.hpp"
+#include "toll_break.hpp"
 #include "map_data.hpp"
 #include "impact_fx.hpp"
 #include "ink_fx.hpp"
@@ -338,6 +339,9 @@ struct PlayerCombat {
     Finisher finisher;       ///< The one in progress.
     int finisherPrompt = -1; ///< enemies_ index of the Imp a press would finish now.
     float finisherPress = 0.0f; ///< Seconds the last press still counts; it waits for the lava wave to let him go.
+    TollBreak toll;          ///< The stone he is breaking by hand.
+    int tollPrompt = -1;     ///< Map object of the toll stone the Interact key would break now.
+
     Regen regen;             ///< HP a finisher is still giving back.
     float healGlow = 0.0f;   ///< 1 while HP comes in, then fading.
 
@@ -392,6 +396,8 @@ private:
     void payForBreaking(const MapObject& obj);
     void strikePropsAround(const nu::Vec3& center, float radius, float height, int power);
     void strikeUrnsAhead(const nu::Vec3& feet, const nu::Vec3& dir, float reach);
+    /// It is gone: bodies, paths and sounds go with it.
+    void clearProp(size_t index);
     void breakProp(size_t index, const nu::Mat4& at, const nu::Vec3& dir, const nu::Vec2& swing);
     void updateBreakables(float dt);
     void drawShards(nu::RenderScene& scene);
@@ -483,7 +489,7 @@ private:
     /// Throws him `metres` along the flat `dir`; for `seconds` he can do nothing. Not through his barrier.
     /// Nothing holds him that a boot cannot break: not the eruption, not a finisher, not a fall he is still in.
     [[nodiscard]] bool canBeThrown() const;
-    [[nodiscard]] bool helpless() const { return player_.caughtBy >= 0 || player_.knock.active() || player_.bonds.active(); }
+    [[nodiscard]] bool helpless() const { return player_.caughtBy >= 0 || player_.knock.active() || player_.bonds.active() || player_.toll.active(); }
     void breakOff();
     void knockPlayerDown(const nu::Vec3& dir, float metres);
     void landKick(Enemy& enemy);
@@ -832,6 +838,27 @@ private:
     void drawFinisherFx(nu::RenderScene& scene);
     void updateFinisherView(float dt);
     void applyFinisherView(float alpha);
+    // Breaking a toll stone by hand (game_toll_break.cpp)
+    /// Map object of the toll stone the Interact key would break now, -1: none.
+    [[nodiscard]] int tollTarget();
+    void startTollBreak(int object);
+    /// With driveFinisher: the walk up to it, then rooted to the spot.
+    void driveTollBreak();
+    /// After updateFinisher: the key, the beats of the clip, the burst.
+    void updateTollBreak(float dt);
+    void crumbleToll(size_t index, int count, float force);
+    void throwTollPiece(const EnvArt::Shard& piece, const nu::Vec3& at, const nu::Quat& turn, float scale, const nu::Vec3& velocity);
+    /// It bursts on all sides. `him`: the flat way to him, which the pieces go round. `his`: as in strikeProp.
+    void breakAnchor(size_t index, const nu::Vec3& him, bool his);
+    /// The stone he has his hands in.
+    void drawTollStone(nu::RenderScene& scene, const nu::Mat4& at) const;
+    /// How brightly the seals of this anchor glow, 1 as always.
+    [[nodiscard]] float tollRunes(size_t anchor) const;
+    /// The broken faces of one of its pieces, going cold.
+    void drawTollFaces(nu::RenderScene& scene, const std::string& shard, const nu::Mat4& world, float age) const;
+    void updateTollView(float dt);
+    void applyTollView(float alpha);
+    void drawTollPrompt();
     void drawMainMenu();
     void drawPauseMenu();
     void drawDeathMenu();
@@ -1027,6 +1054,9 @@ private:
     float finisherViewTurnDown_ = 0.0f; ///< Degrees more for the slam, if there is room.
     float finisherViewLow_ = 0.0f; ///< Metres the camera drops while it lasts.
     nu::Vec3 finisherViewDir_{0.0f};
+    float tollView_ = 0.0f; ///< How far the picture has swung to his side while he breaks a toll stone, 0..1.
+    float heldTollView_ = 0.0f;
+    float tollViewTurn_ = 0.0f; ///< Degrees; 0: no room there, the camera stays behind him.
     std::mt19937 rng_{std::random_device{}()};
 
     // Presentation-only state (UI animation, transitions, menu camera).

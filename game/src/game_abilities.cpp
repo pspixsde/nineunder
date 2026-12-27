@@ -64,6 +64,10 @@ void GameApp::updatePlayerMoveSpeed() {
         character().setMoveSpeedMultiplier(player_.finisher.speed / kPlayerRunSpeed);
         return;
     }
+    if (player_.toll.active()) {
+        character().setMoveSpeedMultiplier(player_.toll.speed / kPlayerRunSpeed);
+        return;
+    }
     if (helpless()) {
         character().setMoveSpeedMultiplier(knockSpeed(player_.knock) / kPlayerRunSpeed);
         return;
@@ -670,7 +674,7 @@ void GameApp::runDevAbilityPlan(float dt) {
         } else if (it->ability.starts_with("toll")) { // tolls: both chains; toll0, toll1: one of them
             for (size_t i = 0; i < encounter_.tolls.size(); ++i) {
                 if (it->ability == "tolls" || it->ability == "toll" + std::to_string(i)) {
-                    strikeProp(encounter_.tolls[i].anchor, 99, {0.0f, 0.0f, 1.0f});
+                    breakAnchor(encounter_.tolls[i].anchor, {0.0f, 0.0f, 1.0f}, true);
                 }
             }
         } else if (it->ability == "die") {
@@ -875,7 +879,7 @@ void GameApp::updateCombat(float dt) {
     }
     hurtSoundCooldown_ = std::max(0.0f, hurtSoundCooldown_ - dt);
 
-    if (player_.reloading && !player_.finisher.active()) { // his hands are full
+    if (player_.reloading && !player_.finisher.active() && !player_.toll.active()) { // his hands are full
         player_.reloadTimer -= dt;
         if (player_.reloadTimer <= 0.0f) {
             player_.reloading = false;

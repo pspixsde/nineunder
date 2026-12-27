@@ -347,6 +347,7 @@ void GameApp::drawGameplayHud() {
     const int first = dl->VtxBuffer.Size;
     hud_.draw(buildHudModel(), gui());
     drawVestigeHud();
+    drawTollPrompt();
     ui::fadeVertices(dl, first, hudShown_);
     drawSkillTreePanel();
     drawVestigeScreen();

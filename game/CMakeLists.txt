@@ -46,6 +46,7 @@ add_executable(NineUnder
     src/game_snare.cpp
     src/game_snare_fx.cpp
     src/game_finisher.cpp
+    src/game_toll_break.cpp
     src/game_menus.cpp
     src/game_render.cpp
     src/game_skills.cpp

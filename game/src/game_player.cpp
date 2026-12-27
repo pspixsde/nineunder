@@ -57,8 +57,11 @@ PlayerAnimInput GameApp::playerAnimInput() {
     if (player_.bonds.active()) {
         in.aimForward = player_.bonds.front;
     }
-    in.dashing = dashActive() || player_.finisher.active();
-    in.dashDir = dashActive() ? player_.dashDir : player_.finisher.dir;
+    if (player_.toll.active()) {
+        in.aimForward = player_.toll.dir;
+    }
+    in.dashing = dashActive() || player_.finisher.active() || player_.toll.working();
+    in.dashDir = dashActive() ? player_.dashDir : player_.toll.working() ? player_.toll.dir : player_.finisher.dir;
     if (screen_ == AppScreen::Death) {
         layOnGround(in, kDeathBack);
     }
@@ -84,7 +87,7 @@ void GameApp::updatePlayerFooting(float dt) {
     in.inkEdge = sheet ? sheet->radius - flatDistance(feet, sheet->centre) : 0.0f;
     in.moving = glm::length(nu::Vec2{velocity.x, velocity.z}) > 0.8f;
     in.dashing = dashActive();
-    in.held = player_.finisher.active();
+    in.held = player_.finisher.active() || player_.toll.working();
     footing_.step(dt, in, tuning_.player);
 
     if (const float hard = footing_.landed(); hard > 0.0f) {
@@ -127,7 +130,7 @@ void GameApp::updatePlayerFooting(float dt) {
 }
 
 void GameApp::updatePlayerAnimation(float dt, bool struck) {
-    if (!player_.finisher.active()) {
+    if (!player_.finisher.active() && !player_.toll.active()) {
         playerAnim_.syncReload(player_.reloadTimer, player_.reloadDuration);
     }
     const float before = playerAnim_.actionPhase(PlayerAction::Reload);

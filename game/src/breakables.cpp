@@ -60,7 +60,7 @@ int hitsToBreak(MapObjectKind kind, const BreakableTuning& tuning) {
     case MapObjectKind::Coffin:
         return std::max(1, tuning.coffinHits);
     case MapObjectKind::Anchor:
-        return std::max(1, tuning.anchorHits);
+        return 1; // by hand (toll_break.hpp)
     default:
         return 0;
     }

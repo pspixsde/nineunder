@@ -1,5 +1,5 @@
-// Curses on the screen: the slots of the HUD, the card of the stone at his feet, and the screen where he looks at what he
-// carries, makes room for another or uses the great scales.
+// Curses on the screen: the slots of the HUD, the card of the stone at his feet, and their part of the hub on Tab
+// (game_skills.cpp draws the rest of it).
 #include "game_app.hpp"
 
 #include "game_constants.hpp"
@@ -11,39 +11,51 @@
 #include <imgui.h>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdio>
 #include <string>
+#include <utility>
+#include <vector>
 
 namespace nine {
 namespace {
 
-/// A tooltip-like panel about one stone. Returns its height; `dl` null: only measures.
-float stoneCard(ImDrawList* dl, ImVec2 at, float width, float s, const CurseBook& book, const Tuning& tuning, Curse v, int rank, float below) {
+const std::string& rankName(const CurseBook& book, int rank) {
+    return book.ranks[static_cast<size_t>(std::clamp(rank, 1, kCurseRanks) - 1)];
+}
+
+/// "Restless  ·  active  ·  every 18 s"
+std::string rankLine(const CurseBook& book, const Tuning& tuning, Curse v, int rank) {
+    std::string line = rankName(book, rank) + (isActive(v) ? "  \xC2\xB7  active" : "  \xC2\xB7  passive");
+    if (const float cooldown = curseCooldown(v, tuning); cooldown > 0.0f) {
+        char every[32];
+        std::snprintf(every, sizeof(every), "  \xC2\xB7  every %g s", cooldown);
+        line += every;
+    }
+    return line;
+}
+
+/// The stone at his feet: what it is and what it does. Returns the height; `dl` null: only measures.
+float stoneCard(ImDrawList* dl, const ui::Hud& hud, ImVec2 at, float width, float s, const CurseBook& book, const Tuning& tuning, Curse v, int rank,
+                float below) {
     const CurseInfo& info = book[v];
     ImFont* body = ui::fonts().body;
-    ImFont* serif = ui::fonts().serif;
-    const float pad = 16.0f * s;
+    const float pad = 18.0f * s;
     const float wrap = width - 2.0f * pad;
     const std::string desc = describeCurse(info.desc, tuning, rank);
-    const float bodySize = 14.5f * s;
-    const float lineSize = 15.0f * s;
+    const float bodySize = 16.5f * s;
     const float descHeight = body->CalcTextSizeA(bodySize, 1.0e6f, wrap, desc.c_str()).y;
-    const float lineHeight = serif->CalcTextSizeA(lineSize, 1.0e6f, wrap, info.line.c_str()).y;
-    const float height = 72.0f * s + descHeight + 12.0f * s + lineHeight + 12.0f * s + below;
+    const float height = 80.0f * s + descHeight + 12.0f * s + below;
     if (dl == nullptr) {
         return height;
     }
     ui::framedPanel(dl, at, {at.x + width, at.y + height}, s, ui::rankColor(rank));
-    ui::curseStone(dl, info.rune, {at.x + 38.0f * s, at.y + 36.0f * s}, 22.0f * s, rank, 1.0f, 500 + static_cast<int>(v));
-    const float left = at.x + 72.0f * s;
-    ui::text(dl, ui::fonts().heading, 18.0f * s, {left, at.y + 13.0f * s}, ui::col::kBone, info.name.c_str());
-    const std::string sub = book.ranks[static_cast<size_t>(std::clamp(rank, 1, kCurseRanks) - 1)] + (isActive(v) ? "  \xC2\xB7  active" : "  \xC2\xB7  passive");
-    ui::text(dl, ui::fonts().semibold, 13.0f * s, {left, at.y + 38.0f * s}, ui::rankColor(rank), sub.c_str());
-    float y = at.y + 68.0f * s;
-    dl->AddText(body, bodySize, {at.x + pad, y}, ui::col::kBone, desc.c_str(), nullptr, wrap);
-    y += descHeight + 12.0f * s;
-    dl->AddText(serif, lineSize, {at.x + pad, y}, ui::col::kBoneDim, info.line.c_str(), nullptr, wrap);
+    ui::curseStone(dl, hud, v, {at.x + 46.0f * s, at.y + 41.0f * s}, 27.0f * s, rank, 1.0f);
+    const float left = at.x + 86.0f * s;
+    ui::text(dl, ui::fonts().heading, 19.0f * s, {left, at.y + 18.0f * s}, ui::col::kBone, info.name.c_str());
+    ui::text(dl, ui::fonts().semibold, 16.0f * s, {left, at.y + 43.0f * s}, ui::rankColor(rank), rankLine(book, tuning, v, rank).c_str());
+    dl->AddText(body, bodySize, {at.x + pad, at.y + 76.0f * s}, ui::col::kBone, desc.c_str(), nullptr, wrap);
     return height;
 }
 
@@ -56,7 +68,7 @@ float stoneCard(ImDrawList* dl, ImVec2 at, float width, float s, const CurseBook
 // --- HUD -------------------------------------------------------------------------------------------
 
 void GameApp::drawCurseHud() {
-    if (skillTreeOpen_ || curseScreenOpen()) {
+    if (skillTreeOpen_) {
         return;
     }
     const float s = gui();
@@ -68,35 +80,30 @@ void GameApp::drawCurseHud() {
     const float right = vp->WorkPos.x + vp->WorkSize.x - 18.0f * s;
     const float bottom = vp->WorkPos.y + vp->WorkSize.y - 30.0f * s;
     const float beside = right - 351.0f * s;
-    constexpr float kRadius = 24.0f;
-    constexpr float kSmall = 15.0f;
+    constexpr float kRadius = 28.0f;
+    constexpr float kSmall = 19.0f;
 
     const auto lightOf = [&](size_t flash) { return 1.0f + v.flash.at(flash); };
     for (int i = 0; i < kActiveCurses; ++i) {
         const HeldCurse& held = run_.curses.active[static_cast<size_t>(i)];
-        const ImVec2 c{beside - (62.0f + 62.0f * static_cast<float>(1 - i)) * s, bottom - 34.0f * s};
+        const ImVec2 c{beside - (58.0f + 72.0f * static_cast<float>(1 - i)) * s, bottom - 39.0f * s};
         const std::string& key = actionKeyLabels_[static_cast<size_t>(i == 0 ? Action::Curse1 : Action::Curse2)];
         const auto kind = curseFromId(held.id);
         if (!kind) {
-            ui::curseHollow(dl, c, kRadius * s, 520 + i, 0.8f);
+            ui::curseHollow(dl, hud_, c, kRadius * s, 0.75f);
             ui::keyCap(dl, {c.x, bottom + 3.0f * s}, key.c_str(), 11.0f * s, s, ui::col::kBorderDim, ui::col::kBoneDim, 0.55f);
             continue;
         }
         const bool idle = *kind == Curse::SunkPan && sunkLoss() < 1.0f; // nothing to weigh yet
         const bool ready = held.cooldown <= 0.0f;
-        ui::curseStone(dl, curseBook_[*kind].rune, c, kRadius * s, held.rank, !ready ? 0.0f : idle ? 0.45f : lightOf(static_cast<size_t>(i)), 520 + i);
-        const CurseTuning& t = tuning_.curses;
-        const float full = *kind == Curse::StoppedCount ? t.stoppedCount.cooldown
-                           : *kind == Curse::Undertow   ? t.undertow.cooldown
-                           : *kind == Curse::EmptyHusk  ? t.emptyHusk.cooldown
-                                                          : t.sunkPan.cooldown;
+        ui::curseStone(dl, hud_, *kind, c, kRadius * s, held.rank, !ready ? 0.0f : idle ? 0.45f : lightOf(static_cast<size_t>(i)));
         if (!ready) {
-            const float done = 1.0f - std::clamp(held.cooldown / std::max(full, 0.001f), 0.0f, 1.0f);
+            const float done = 1.0f - std::clamp(held.cooldown / std::max(curseCooldown(*kind, tuning_), 0.001f), 0.0f, 1.0f);
             dl->PathArcTo(c, (kRadius + 4.0f) * s, -1.5707963f, -1.5707963f + 6.2831853f * done, 40);
             dl->PathStroke(ui::withAlpha(ui::rankColor(held.rank), 0.85f), ImDrawFlags_None, 2.4f * s);
             char left[16];
             std::snprintf(left, sizeof(left), held.cooldown >= 1.0f ? "%.0f" : "%.1f", held.cooldown >= 1.0f ? std::ceil(held.cooldown) : held.cooldown);
-            const float size = 18.0f * s;
+            const float size = 21.0f * s;
             ui::textCentered(dl, ui::fonts().bold, size, c.x, c.y - 0.5f * size, ui::col::kBone, left, 1.5f);
         } else if (*kind == Curse::SunkPan && !idle) { // what it would weigh now
             char loss[16];
@@ -107,14 +114,14 @@ void GameApp::drawCurseHud() {
         ui::keyCap(dl, {c.x, bottom + 3.0f * s}, key.c_str(), 11.0f * s, s, ready ? ui::col::kBronze : ui::col::kBorderDim, ready ? ui::col::kBone : ui::col::kBoneDim);
     }
 
-    const float rowY = bottom - 96.0f * s;
+    const float rowY = bottom - 109.0f * s;
     const int passives = passiveSlots(tuning_);
     for (int i = 0; i < passives; ++i) {
         const HeldCurse& held = run_.curses.passive[static_cast<size_t>(i)];
-        const ImVec2 c{beside - (124.0f - 42.0f * static_cast<float>(i)) * s, rowY};
+        const ImVec2 c{beside - (139.0f - 48.0f * static_cast<float>(i)) * s, rowY};
         const auto kind = curseFromId(held.id);
         if (!kind) {
-            ui::curseHollow(dl, c, kSmall * s, 530 + i, 0.55f);
+            ui::curseHollow(dl, hud_, c, kSmall * s, 0.6f);
             continue;
         }
         // Those that build up show how far they are.
@@ -149,7 +156,7 @@ void GameApp::drawCurseHud() {
             break;
         }
         light += v.flash.at(static_cast<size_t>(kActiveCurses + i));
-        ui::curseStone(dl, curseBook_[*kind].rune, c, kSmall * s, held.rank, light, 530 + i);
+        ui::curseStone(dl, hud_, *kind, c, kSmall * s, held.rank, light);
         if (ring) {
             dl->PathArcTo(c, (kSmall + 3.0f) * s, -1.5707963f, -1.5707963f + 6.2831853f * std::clamp(filled, 0.0f, 1.0f), 32);
             dl->PathStroke(ui::rankColor(held.rank), ImDrawFlags_None, 2.0f * s);
@@ -157,14 +164,14 @@ void GameApp::drawCurseHud() {
         if (count > 0) {
             char n[8];
             std::snprintf(n, sizeof(n), "%d", count);
-            ui::text(dl, ui::fonts().bold, 12.0f * s, {c.x + 10.0f * s, c.y - 22.0f * s}, ui::col::kBone, n, 1.2f);
+            ui::text(dl, ui::fonts().bold, 12.0f * s, {c.x + 13.0f * s, c.y - 26.0f * s}, ui::col::kBone, n, 1.2f);
         }
         ui::rankPips(dl, {c.x, c.y + (kSmall + 2.0f) * s}, 2.0f * s, held.rank);
     }
 
     if (v.noteLeft > 0.0f && !v.note.empty()) {
         const float alpha = std::min(1.0f, v.noteLeft / 0.6f);
-        const float size = 15.0f * s;
+        const float size = 17.0f * s;
         const float width = ui::textSize(ui::fonts().semibold, size, v.note.c_str()).x;
         ui::text(dl, ui::fonts().semibold, size, {right - width, rowY - 48.0f * s}, ui::withAlpha(ui::col::kBone, alpha), v.note.c_str(), 1.4f);
     }
@@ -199,8 +206,8 @@ void GameApp::drawCursePrompt(ImDrawList* dl, float s) {
     const auto option = [&](ImVec2 at, const char* before, const std::string& what, ImU32 color, float held) {
         float x = at.x;
         if (before[0] != '\0') {
-            ui::text(dl, ui::fonts().semibold, 13.0f * s, {x, at.y}, ui::col::kBoneDim, before);
-            x += ui::textSize(ui::fonts().semibold, 13.0f * s, before).x + 7.0f * s;
+            ui::text(dl, ui::fonts().semibold, 16.0f * s, {x, at.y - 1.0f * s}, ui::col::kBoneDim, before);
+            x += ui::textSize(ui::fonts().semibold, 16.0f * s, before).x + 7.0f * s;
         }
         const float w = ui::keyCapWidth(key.c_str(), keySize);
         const ImVec2 cap{x + 0.5f * w, at.y + 8.0f * s};
@@ -209,7 +216,7 @@ void GameApp::drawCursePrompt(ImDrawList* dl, float s) {
             dl->PathArcTo(cap, 17.0f * s, -1.5707963f, -1.5707963f + 6.2831853f * held, 32);
             dl->PathStroke(ui::col::kEmber, ImDrawFlags_None, 3.0f * s);
         }
-        ui::text(dl, ui::fonts().semibold, 15.0f * s, {x + w + 9.0f * s, at.y - 1.0f * s}, color, what.c_str());
+        ui::text(dl, ui::fonts().semibold, 17.0f * s, {x + w + 9.0f * s, at.y - 2.0f * s}, color, what.c_str());
     };
 
     if (const CurseDrop* drop = curseNear()) {
@@ -218,271 +225,252 @@ void GameApp::drawCursePrompt(ImDrawList* dl, float s) {
             return;
         }
         const CurseDeal deal = curseDeal(drop->stone, run_, tuning_);
-        const auto rankName = [&](int rank) { return curseBook_.ranks[static_cast<size_t>(std::clamp(rank, 1, kCurseRanks) - 1)]; };
         const std::string cost = std::to_string(deal.cost) + " Nox";
         std::string act;
         std::string why;
         bool can = true;
         switch (deal.offer) {
-        case CurseOffer::Take:
-            act = "Take it";
+        case CurseOffer::Take: {
+            const bool active = isActive(*kind);
+            act = "Take it, for good";
+            why = "It never comes off again. " + std::to_string(freeSlots(run_.curses, tuning_, active)) + " of " +
+                  std::to_string(active ? kActiveCurses : passiveSlots(tuning_)) + (active ? " active" : " passive") + " places free.";
             break;
+        }
         case CurseOffer::Fuse:
-            act = "Fuse with yours: " + rankName(deal.rank) + "  (" + cost + ")";
+            act = "Fuse with yours: " + rankName(curseBook_, deal.rank) + "  (" + cost + ")";
             break;
         case CurseOffer::FusePoor:
-            why = "Fusing it with yours takes " + cost + ", you have " + std::to_string(run_.nox);
+            why = "Fusing it with yours takes " + cost + ", you have " + std::to_string(run_.nox) + ".";
             can = false;
             break;
-        case CurseOffer::Trade:
-            act = "Swap it for your " + rankName(curseRank(*kind)) + " one";
-            why = "Fusing the two would take " + cost;
-            break;
         case CurseOffer::Full:
-            act = isActive(*kind) ? "No key free: choose what makes room" : "No room: choose what makes room";
+            why = "No place is free, and nothing on him comes off.";
+            can = false;
             break;
         case CurseOffer::Whole:
-            why = "Yours is Unbroken already";
+            why = "Yours is Unbroken already.";
             can = false;
             break;
         }
-        const float width = 344.0f * s;
+        const float width = 372.0f * s;
         const float below = (30.0f + (can ? 27.0f : 0.0f) + (why.empty() ? 0.0f : 22.0f)) * s;
-        const float height = stoneCard(nullptr, {}, width, s, curseBook_, tuning_, *kind, drop->stone.rank, below);
+        const float height = stoneCard(nullptr, hud_, {}, width, s, curseBook_, tuning_, *kind, drop->stone.rank, below);
         const ImVec2 at{std::min(vp->WorkPos.x + 0.60f * vp->WorkSize.x, vp->WorkPos.x + vp->WorkSize.x - width - 18.0f * s),
                         vp->WorkPos.y + 0.42f * vp->WorkSize.y - 0.5f * height};
-        stoneCard(dl, at, width, s, curseBook_, tuning_, *kind, drop->stone.rank, below);
+        stoneCard(dl, hud_, at, width, s, curseBook_, tuning_, *kind, drop->stone.rank, below);
         float y = at.y + height - below;
         if (!why.empty()) {
-            ui::text(dl, ui::fonts().body, 13.5f * s, {at.x + 16.0f * s, y}, can ? ui::col::kBoneDim : ui::col::kBloodBright, why.c_str());
+            ui::text(dl, ui::fonts().semibold, 15.5f * s, {at.x + 18.0f * s, y - 2.0f * s}, can ? ui::col::kGold : ui::col::kBloodBright, why.c_str());
             y += 22.0f * s;
         }
         if (can) {
-            option({at.x + 16.0f * s, y}, "", act, deal.offer == CurseOffer::Fuse ? ui::rankColor(deal.rank) : ui::col::kBone, 0.0f);
+            option({at.x + 18.0f * s, y}, "", act, deal.offer == CurseOffer::Fuse ? ui::rankColor(deal.rank) : ui::col::kBone, 0.0f);
             y += 27.0f * s;
         }
-        option({at.x + 16.0f * s, y}, "Hold", "Burn it for " + std::to_string(burnWorth(drop->stone.rank, tuning_)) + " Nox", ui::col::kBoneDim,
+        option({at.x + 18.0f * s, y}, "Hold", "Burn it for " + std::to_string(burnWorth(drop->stone.rank, tuning_)) + " Nox", ui::col::kBoneDim,
                std::max(0.0f, cursePlay_.hold) / std::max(0.01f, tuning_.curses.burnSeconds));
         return;
     }
-    if (cursePlay_.atScales) {
-        const std::string what = "Weigh a curse";
-        const float width = ui::keyCapWidth(key.c_str(), keySize) + 9.0f * s + ui::textSize(ui::fonts().semibold, 15.0f * s, what.c_str()).x;
-        option({vp->WorkPos.x + 0.5f * (vp->WorkSize.x - width), vp->WorkPos.y + 0.70f * vp->WorkSize.y}, "", what, ui::col::kBone, 0.0f);
-    }
 }
 
-// --- The screen ------------------------------------------------------------------------------------
+// --- In the hub ------------------------------------------------------------------------------------
 
-void GameApp::openCurseScreen(CurseScreen screen) {
-    if (screen_ != AppScreen::Playing || skillTreeOpen_) {
-        return;
-    }
-    cursePlay_.screen = screen;
-    cursePlay_.picked.reset();
-    cursePlay_.screenAge = 0.0f;
-    cursePlay_.hold = -1.0f;
-    gameplayActive_ = false;
-    input().setRelativeMouse(false);
-}
+std::optional<CurseSlot> GameApp::drawCursePanel(ImDrawList* dl, ImVec2 min, ImVec2 max, float s, ImVec2& spot) {
+    ui::framedPanel(dl, min, max, s, ui::col::kBronze);
+    const float left = min.x + 18.0f * s;
+    const float right = max.x - 18.0f * s;
+    ui::text(dl, ui::fonts().heading, 12.5f * s, {left, min.y + 14.0f * s}, ui::col::kBronze, "CURSES");
+    const char* forGood = "PERMANENT";
+    ui::text(dl, ui::fonts().heading, 10.5f * s, {right - ui::textSize(ui::fonts().heading, 10.5f * s, forGood).x, min.y + 15.0f * s},
+             ui::withAlpha(ui::col::kBoneDim, 0.85f), forGood);
 
-void GameApp::closeCurseScreen() {
-    if (!curseScreenOpen()) {
-        return;
-    }
-    cursePlay_.screen = CurseScreen::Closed;
-    if (screen_ == AppScreen::Playing) {
-        gameplayActive_ = true;
-        input().setRelativeMouse(true);
-    }
-}
-
-void GameApp::drawCurseScreen() {
-    if (!curseScreenOpen()) {
-        return;
-    }
-    CursePlay& v = cursePlay_;
-    const float s = gui();
-    const float time = static_cast<float>(ImGui::GetTime());
-    const ImGuiViewport* vp = ImGui::GetMainViewport();
-    const ImVec2 min = vp->WorkPos;
-    const ImVec2 max{min.x + vp->WorkSize.x, min.y + vp->WorkSize.y};
-    const float cx = 0.5f * (min.x + max.x);
-    v.screenAge += ImGui::GetIO().DeltaTime;
-
-    ImGui::SetNextWindowPos(min, ImGuiCond_Always);
-    ImGui::SetNextWindowSize(vp->WorkSize, ImGuiCond_Always);
-    ImGui::Begin("##Curses", nullptr,
-                 ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoBackground |
-                     ImGuiWindowFlags_NoScrollWithMouse | ImGuiWindowFlags_NoBringToFrontOnFocus);
-    ImDrawList* dl = ImGui::GetWindowDrawList();
-    dl->AddRectFilled(min, max, IM_COL32(5, 4, 5, 226));
-    ui::softBlot(dl, {cx, min.y + 0.40f * vp->WorkSize.y}, 0.42f * vp->WorkSize.y, 551, IM_COL32(60, 74, 98, 26), 6);
-
-    const CurseDrop* found = v.screen == CurseScreen::Choose ? curseNear() : nullptr;
-    const auto foundKind = found != nullptr ? curseFromId(found->stone.id) : std::nullopt;
-    if (v.screen == CurseScreen::Choose && !foundKind) {
-        ImGui::End();
-        closeCurseScreen();
-        return;
-    }
-    const int left = weighingsLeft();
-    const char* title = v.screen == CurseScreen::Weigh ? "THE GREAT SCALES" : v.screen == CurseScreen::Choose ? "MAKE ROOM" : "CURSES";
-    std::string sub = "What others left unlived. He carries it now.";
-    if (v.screen == CurseScreen::Choose) {
-        sub = "Choose what falls at his feet for " + curseBook_[*foundKind].name + ".";
-    } else if (v.screen == CurseScreen::Weigh) {
-        const bool chained = std::any_of(encounter_.tolls.begin(), encounter_.tolls.end(), [](const TollChain& c) { return c.broken < 0.0f; });
-        sub = left > 0  ? "Lay one in: another of the same rank comes back. " + std::to_string(left) + (left == 1 ? " weighing left." : " weighings left.")
-              : chained ? "The pans hang still. A broken toll chain would free them once more."
-                        : "The pans hang still. They have weighed enough.";
-    }
-    ui::textCentered(dl, ui::fonts().title, 38.0f * s, cx, min.y + 44.0f * s, ui::col::kBone, title);
-    ui::ornamentRule(dl, {cx, min.y + 98.0f * s}, 420.0f * s, ui::col::kBronze, s);
-    ui::textCentered(dl, ui::fonts().serif, 18.0f * s, cx, min.y + 110.0f * s, ui::col::kBoneDim, sub.c_str());
-    char wallet[32];
-    std::snprintf(wallet, sizeof(wallet), "%d Nox", run_.nox);
-    hud_.image(dl, ui::Art::Nox, {max.x - 118.0f * s, min.y + 44.0f * s}, {13.0f * s, 13.0f * s});
-    ui::text(dl, ui::fonts().bold, 18.0f * s, {max.x - 98.0f * s, min.y + 34.0f * s}, ui::col::kBone, wallet);
-
-    // On the left the slots, two on keys and the rest under them; on the right the one he looks at.
-    const float slotsX = cx - 235.0f * s;
-    const float cardX = cx + 25.0f * s;
+    const int passives = passiveSlots(tuning_);
+    const float top = min.y + 36.0f * s;
+    const float gap = 11.0f * s; // between the two sorts
+    // Active ones are a fifth taller than the others.
+    const float row = (max.y - 12.0f * s - top - gap) / (1.2f * static_cast<float>(kActiveCurses) + static_cast<float>(passives));
+    const ImVec2 mouse = ImGui::GetIO().MousePos;
+    const bool pointing = ImGui::IsWindowHovered() && !skillDragging_;
     std::optional<CurseSlot> hovered;
-    std::optional<CurseSlot> clicked;
-    const auto slotAt = [&](CurseSlot slot, ImVec2 c, float radius) {
+    float y = top;
+    for (int i = 0; i < kActiveCurses + passives; ++i) {
+        const CurseSlot slot = i < kActiveCurses ? CurseSlot{true, i} : CurseSlot{false, i - kActiveCurses};
+        if (i == kActiveCurses) {
+            dl->AddLine({left, y + 0.5f * gap}, {right, y + 0.5f * gap}, ui::withAlpha(ui::col::kBorderDim, 0.6f), s);
+            y += gap;
+        }
+        const float height = slot.active ? 1.2f * row : row;
+        const float cy = y + 0.5f * height;
         const HeldCurse& held = heldIn(run_.curses, slot);
         const auto kind = curseFromId(held.id);
-        const int seed = (slot.active ? 560 : 570) + slot.index;
-        const bool open = kind && (v.screen != CurseScreen::Choose || slot.active == isActive(*foundKind)) && (v.screen != CurseScreen::Weigh || left > 0);
-        ImGui::SetCursorScreenPos({c.x - radius, c.y - radius});
-        ImGui::PushID(seed);
-        ImGui::BeginDisabled(!open);
-        const bool press = ImGui::InvisibleButton("##slot", {2.0f * radius, 2.0f * radius});
-        ImGui::EndDisabled();
-        ImGui::PopID();
-        const bool over = ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled);
-        if (!kind) {
-            ui::curseHollow(dl, c, radius, seed, 1.0f);
-            return;
+        const bool over = kind && (curseForceHover_ == i || (curseForceHover_ < 0 && pointing && mouse.x > min.x && mouse.x < max.x && mouse.y >= y && mouse.y < y + height));
+        const float radius = std::min(0.44f * height, slot.active ? 23.0f * s : 19.0f * s);
+        const ImVec2 c{left + 22.0f * s, cy};
+        const float textX = c.x + 34.0f * s;
+        float end = right;
+        if (slot.active) {
+            const std::string& key = actionKeyLabels_[static_cast<size_t>(slot.index == 0 ? Action::Curse1 : Action::Curse2)];
+            const float w = ui::keyCapWidth(key.c_str(), 13.0f * s);
+            ui::keyCap(dl, {right - 0.5f * w, cy}, key.c_str(), 13.0f * s, s, kind ? ui::col::kBronze : ui::col::kBorderDim, kind ? ui::col::kBone : ui::col::kBoneDim,
+                       kind ? 1.0f : 0.6f);
+            end -= w + 8.0f * s;
         }
+        if (!kind) {
+            ui::curseHollow(dl, hud_, c, radius, 0.7f);
+            ui::text(dl, ui::fonts().body, 15.5f * s, {textX, cy - 9.0f * s}, ui::withAlpha(ui::col::kBoneDim, 0.7f), slot.active ? "Free for an active one" : "Free for a passive one", 0.8f);
+            y += height;
+            continue;
+        }
+        const ImU32 color = ui::rankColor(held.rank);
         if (over) {
             hovered = slot;
+            spot = {max.x, cy};
+            const ImU32 lit = ui::withAlpha(color, 0.17f);
+            const ImU32 none = ui::withAlpha(color, 0.0f);
+            dl->AddRectFilledMultiColor({min.x + 5.0f * s, y + s}, {max.x - 5.0f * s, y + height - s}, lit, none, none, lit);
+            dl->AddRectFilled({min.x + 5.0f * s, y + s}, {min.x + 7.5f * s, y + height - s}, color);
         }
-        if (press) {
-            clicked = slot;
+        const bool ready = held.cooldown <= 0.0f;
+        ui::curseStone(dl, hud_, *kind, c, radius * (over ? 1.06f : 1.0f), held.rank, !ready ? 0.15f : over ? 1.15f : 0.9f);
+        // A long name gives way to the key beside it.
+        const char* name = curseBook_[*kind].name.c_str();
+        float size = 15.5f * s;
+        size *= std::min(1.0f, (end - textX) / std::max(1.0f, ui::textSize(ui::fonts().heading, size, name).x));
+        ui::text(dl, ui::fonts().heading, size, {textX, cy - 1.0f * s - size}, ui::col::kBone, name);
+        std::string state = rankName(curseBook_, held.rank);
+        if (!ready) {
+            state += "  \xC2\xB7  ready in " + std::to_string(static_cast<int>(std::ceil(held.cooldown))) + " s";
+        } else if (slot.active) {
+            state += "  \xC2\xB7  ready";
         }
-        const bool chosen = v.picked == slot;
-        const float back = v.weighedAge < 0.8f && chosen ? 1.0f - v.weighedAge / 0.8f : 0.0f; // fresh out of the pan
-        ui::curseStone(dl, curseBook_[*kind].rune, c, radius * (over && open ? 1.06f : 1.0f), held.rank, open ? (over || chosen ? 1.15f + 0.1f * pulse(time, 4.0f) : 0.85f) + back : v.screen == CurseScreen::Weigh ? 0.6f : 0.25f, seed);
-        if (chosen) {
-            dl->AddCircle(c, radius * 1.22f, ui::withAlpha(ui::col::kGold, 0.9f), 48, 2.0f * s);
-        }
-        if (back > 0.0f) {
-            dl->AddCircle(c, radius * (1.0f + 1.4f * (1.0f - back)), ui::withAlpha(ui::rankColor(held.rank), back), 56, 5.0f * back * s);
-        }
-        ui::rankPips(dl, {c.x, c.y + radius + 11.0f * s}, 4.0f * s, held.rank);
-        ui::textCentered(dl, ui::fonts().heading, 13.0f * s, c.x, c.y + radius + 21.0f * s, open ? ui::col::kBone : ui::col::kAsh, curseBook_[*kind].name.c_str());
-    };
-    const float topRow = min.y + 214.0f * s;
-    for (int i = 0; i < kActiveCurses; ++i) {
-        const ImVec2 c{slotsX + (static_cast<float>(i) - 0.5f) * 220.0f * s, topRow};
-        slotAt({true, i}, c, 44.0f * s);
-        ui::keyCap(dl, {c.x - 62.0f * s, c.y}, actionKeyLabels_[static_cast<size_t>(i == 0 ? Action::Curse1 : Action::Curse2)].c_str(), 15.0f * s, s,
-                   ui::col::kBronze, ui::col::kBone);
-    }
-    const int passives = passiveSlots(tuning_);
-    for (int i = 0; i < passives; ++i) {
-        slotAt({false, i}, {slotsX + (static_cast<float>(i % 2) - 0.5f) * 220.0f * s, topRow + (138.0f + 126.0f * static_cast<float>(i / 2)) * s}, 34.0f * s);
+        ui::text(dl, ui::fonts().semibold, 15.0f * s, {textX, cy + 1.0f * s}, color, state.c_str());
+        y += height;
     }
 
-    // The one he looks at; over it the one at his feet.
-    if (clicked && v.screen != CurseScreen::Choose) {
-        v.picked = clicked;
+    // Only the keys can still be changed.
+    if (hovered && hovered->active && ImGui::IsMouseClicked(ImGuiMouseButton_Left) && freeSlots(run_.curses, tuning_, true) == 0) {
+        std::swap(run_.curses.active[0], run_.curses.active[1]);
+        std::swap(cursePlay_.flash[0], cursePlay_.flash[1]);
+        sounds_.play(Sfx::UiHover);
     }
-    if (v.picked && heldIn(run_.curses, *v.picked).empty()) {
-        v.picked.reset();
-    }
-    const std::optional<CurseSlot> shown = hovered ? hovered : v.picked;
-    const float cardY = min.y + 150.0f * s;
-    const float cardW = 390.0f * s;
-    const bool two = foundKind.has_value();
-    float under = cardY;
-    if (two) {
-        ui::text(dl, ui::fonts().heading, 12.0f * s, {cardX, under - 18.0f * s}, ui::col::kGold, "AT HIS FEET");
-        under += stoneCard(dl, {cardX, under}, cardW, s, curseBook_, tuning_, *foundKind, found->stone.rank, 6.0f * s) + 26.0f * s;
-    }
-    if (shown) {
-        const HeldCurse& held = heldIn(run_.curses, *shown);
-        const Curse kind = *curseFromId(held.id);
-        if (two) {
-            ui::text(dl, ui::fonts().heading, 12.0f * s, {cardX, under - 18.0f * s}, ui::col::kGold, "ON HIM");
-        }
-        under += stoneCard(dl, {cardX, under}, cardW, s, curseBook_, tuning_, kind, held.rank, 6.0f * s);
-    } else if (!two) {
-        const bool any = std::any_of(run_.curses.active.begin(), run_.curses.active.end(), [](const HeldCurse& h) { return !h.empty(); }) ||
-                         std::any_of(run_.curses.passive.begin(), run_.curses.passive.end(), [](const HeldCurse& h) { return !h.empty(); });
-        dl->AddText(ui::fonts().serif, 18.0f * s, {cardX, cardY + 24.0f * s}, ui::col::kBoneDim,
-                    any ? "Point at a stone to read it, click it to choose it." : "He carries none yet. They lie in stone bowls, and in what the Brutes have collected.",
-                    nullptr, cardW);
-    }
+    return hovered;
+}
 
-    // What he can do with it.
-    const auto button = [&](const char* label, int row) {
-        const float width = 300.0f * s;
-        ImGui::SetCursorScreenPos({cardX + 0.5f * (cardW - width), under + (16.0f + 40.0f * static_cast<float>(row)) * s});
-        return ui::menuButton(label, 19.0f * s, width, s, false);
-    };
-    if (v.screen == CurseScreen::Choose && clicked) {
-        const nu::Vec3 at = found->ground;
-        const HeldCurse in = found->stone;
-        curseNear()->taken = true;
-        const HeldCurse out = replaceCurse(in, *clicked, run_);
-        dropCurse(out, character().position(), at);
-        sounds_.play(Sfx::FinisherHeal);
-        flashCurse(*foundKind);
-        noteCurse(curseBook_[*foundKind].name);
-        NU_GAME_INFO("Curse taken: {} (rank {}) for {}", in.id, in.rank, out.id);
-        ImGui::End();
-        closeCurseScreen();
+void GameApp::drawCurseDetail(ImDrawList* dl, CurseSlot slot, ImVec2 spot, float s) {
+    const HeldCurse& held = heldIn(run_.curses, slot);
+    const auto kind = curseFromId(held.id);
+    if (!kind) {
         return;
     }
-    if (v.picked && v.screen == CurseScreen::Look) {
-        HeldCurse& held = heldIn(run_.curses, *v.picked);
-        const std::string burn = "BURN FOR " + std::to_string(burnWorth(held.rank, tuning_)) + " NOX";
-        const bool active = v.picked->active;
-        if (button("LAY IT DOWN", 0)) {
-            dropCurse(std::exchange(held, {}), character().position(), playerFeet() + playerFlatForward() * 1.2f);
-        } else if (button(burn.c_str(), 1)) {
-            burnCurse(std::exchange(held, {}), playerFeet());
-        } else if (active && button("SWAP KEYS", 2)) {
-            std::swap(run_.curses.active[0], run_.curses.active[1]);
-            v.picked->index = 1 - v.picked->index;
+    struct Row {
+        std::string label;
+        std::array<std::string, kCurseRanks> value;
+        bool same = true; ///< At every rank.
+    };
+    const CurseInfo& info = curseBook_[*kind];
+    std::vector<Row> rows;
+    if (const float cooldown = curseCooldown(*kind, tuning_); cooldown > 0.0f) {
+        char text[24];
+        std::snprintf(text, sizeof(text), "%g s", cooldown);
+        rows.push_back({"Cooldown", {text, text, text}, true});
+    }
+    for (const auto& [label, value] : info.stats) {
+        Row row{label, {}, value.find('@') == std::string::npos};
+        for (int rank = 1; rank <= kCurseRanks; ++rank) {
+            row.value[static_cast<size_t>(rank - 1)] = describeCurse(value, tuning_, rank);
         }
-    } else if (v.picked && v.screen == CurseScreen::Weigh && left > 0) {
-        if (button("LAY IT IN THE PAN", 0)) {
-            HeldCurse& held = heldIn(run_.curses, *v.picked);
-            if (const auto back = weighCurse(curseRng_, held, run_.curses)) {
-                NU_GAME_INFO("Great scales: {} for {} (rank {})", held.id, back->id, back->rank);
-                held = *back;
-                ++run_.curses.weighed;
-                v.weighedAge = 0.0f;
-                sounds_.play(Sfx::SnareStrain);
-                sounds_.play(Sfx::SkillUnlock, 0.7f);
-            } else {
-                playUiBack(); // he carries every other one of its sort
+        rows.push_back(std::move(row));
+    }
+    std::stable_partition(rows.begin(), rows.end(), [](const Row& row) { return !row.same; }); // what a rank changes comes first
+
+    const ui::Fonts& f = ui::fonts();
+    const ImU32 color = ui::rankColor(held.rank);
+    const float width = 420.0f * s;
+    const float pad = 22.0f * s;
+    const float wrap = width - 2.0f * pad;
+    const float bodySize = 17.0f * s;
+    const float rowHeight = 23.0f * s;
+    const std::string desc = describeCurse(info.desc, tuning_, held.rank);
+    const std::string line = "\xE2\x80\x9C" + info.line + "\xE2\x80\x9D";
+    std::string next = "Unbroken: nothing raises it further.";
+    if (held.rank < kCurseRanks) {
+        next = "A second one and " + std::to_string(fuseCost(held.rank + 1, tuning_)) + " Nox make it " + rankName(curseBook_, held.rank + 1) + ".";
+    }
+    const bool swaps = slot.active && freeSlots(run_.curses, tuning_, true) == 0;
+    const std::string keys = "Click to put it on " + actionKeyLabels_[static_cast<size_t>(slot.index == 0 ? Action::Curse2 : Action::Curse1)] + " instead.";
+    const float descHeight = f.body->CalcTextSizeA(bodySize, 1.0e6f, wrap, desc.c_str()).y;
+    const float lineHeight = f.body->CalcTextSizeA(16.0f * s, 1.0e6f, wrap, line.c_str()).y;
+    const float tableHead = 26.0f * s;
+    const float height = 96.0f * s + descHeight + 14.0f * s + tableHead + rowHeight * static_cast<float>(rows.size()) + 12.0f * s + lineHeight + 10.0f * s +
+                         (swaps ? 42.0f : 21.0f) * s + 16.0f * s;
+
+    const ImGuiViewport* vp = ImGui::GetMainViewport();
+    const float margin = 14.0f * s;
+    const float lowest = vp->WorkPos.y + vp->WorkSize.y - margin - height;
+    const ImVec2 at{std::min(spot.x + 16.0f * s, vp->WorkPos.x + vp->WorkSize.x - margin - width),
+                    std::max(vp->WorkPos.y + margin, std::min(spot.y - 48.0f * s, lowest))};
+    const float right = at.x + width - pad;
+    dl->AddRectFilled(at, {at.x + width, at.y + height}, IM_COL32(9, 7, 8, 235)); // the tree must not show through
+    ui::framedPanel(dl, at, {at.x + width, at.y + height}, s, color);
+    if (spot.x < at.x) { // it hangs on its row
+        dl->AddLine({spot.x - 2.0f * s, spot.y}, {at.x + 2.0f * s, spot.y}, ui::withAlpha(color, 0.8f), 1.6f * s);
+        ui::diamond(dl, {at.x, spot.y}, 4.5f * s, color);
+    }
+
+    ui::curseStone(dl, hud_, *kind, {at.x + pad + 32.0f * s, at.y + 49.0f * s}, 35.0f * s, held.rank, 1.0f);
+    const float left = at.x + pad + 80.0f * s;
+    ui::text(dl, f.heading, 21.0f * s, {left, at.y + 19.0f * s}, ui::col::kBone, info.name.c_str());
+    ui::text(dl, f.semibold, 17.0f * s, {left, at.y + 45.0f * s}, color, (rankName(curseBook_, held.rank) + (slot.active ? "  \xC2\xB7  active" : "  \xC2\xB7  passive")).c_str());
+    std::string state = "Always at work";
+    ImU32 stateColor = ui::col::kBoneDim;
+    if (slot.active) {
+        const bool ready = held.cooldown <= 0.0f;
+        state = ready ? "Ready on " + actionKeyLabels_[static_cast<size_t>(slot.index == 0 ? Action::Curse1 : Action::Curse2)]
+                      : "Ready in " + std::to_string(static_cast<int>(std::ceil(held.cooldown))) + " s";
+        stateColor = ready ? ui::col::kGold : ui::col::kBoneDim;
+    }
+    ui::text(dl, f.semibold, 16.0f * s, {left, at.y + 65.0f * s}, stateColor, state.c_str());
+
+    float y = at.y + 96.0f * s;
+    dl->AddText(f.body, bodySize, {at.x + pad, y}, ui::col::kBone, desc.c_str(), nullptr, wrap);
+    y += descHeight + 14.0f * s;
+
+    // Its numbers at every rank, with the rank he has standing out.
+    const float cell = 82.0f * s;
+    const auto columnX = [&](int rank) { return right - (static_cast<float>(kCurseRanks - rank) + 0.5f) * cell; };
+    const int varying = static_cast<int>(std::count_if(rows.begin(), rows.end(), [](const Row& row) { return !row.same; }));
+    if (varying > 0) {
+        dl->AddRectFilled({columnX(held.rank) - 0.5f * cell, y - 2.0f * s}, {columnX(held.rank) + 0.5f * cell, y + tableHead + rowHeight * static_cast<float>(varying)},
+                          ui::withAlpha(color, 0.13f), 3.0f * s);
+    }
+    for (int rank = 1; rank <= kCurseRanks; ++rank) {
+        const bool his = rank == held.rank;
+        ui::textCentered(dl, f.semibold, 15.0f * s, columnX(rank), y + 2.0f * s, ui::withAlpha(ui::rankColor(rank), his ? 1.0f : 0.6f), rankName(curseBook_, rank).c_str());
+    }
+    y += tableHead;
+    dl->AddLine({at.x + pad, y - 2.0f * s}, {right, y - 2.0f * s}, ui::withAlpha(ui::col::kBorderDim, 0.7f), s);
+    for (const Row& row : rows) {
+        ui::text(dl, f.body, 16.0f * s, {at.x + pad, y + 2.0f * s}, ui::col::kBoneDim, row.label.c_str());
+        if (row.same) {
+            const float w = ui::textSize(f.semibold, 16.0f * s, row.value[0].c_str()).x;
+            ui::text(dl, f.semibold, 16.0f * s, {right - w - 6.0f * s, y + 2.0f * s}, ui::col::kBone, row.value[0].c_str());
+        } else {
+            for (int rank = 1; rank <= kCurseRanks; ++rank) {
+                const bool his = rank == held.rank;
+                ui::textCentered(dl, his ? f.semibold : f.body, 16.0f * s, columnX(rank), y + 2.0f * s, his ? ui::col::kBone : ui::withAlpha(ui::col::kBoneDim, 0.8f),
+                                 row.value[static_cast<size_t>(rank - 1)].c_str());
             }
         }
+        y += rowHeight;
     }
-    v.weighedAge += ImGui::GetIO().DeltaTime; // the game stands still here
-
-    ImGui::SetCursorScreenPos({min.x + 24.0f * s, min.y + 28.0f * s});
-    if (ui::menuButton("CLOSE", 20.0f * s, 160.0f * s, s, false)) {
-        ImGui::End();
-        closeCurseScreen();
-        return;
+    y += 12.0f * s;
+    dl->AddText(f.body, 16.0f * s, {at.x + pad, y}, ui::withAlpha(ui::col::kBoneDim, 0.9f), line.c_str(), nullptr, wrap);
+    y += lineHeight + 10.0f * s;
+    ui::text(dl, f.semibold, 16.0f * s, {at.x + pad, y}, held.rank < kCurseRanks ? ui::rankColor(held.rank + 1) : color, next.c_str());
+    if (swaps) {
+        ui::text(dl, f.semibold, 16.0f * s, {at.x + pad, y + 21.0f * s}, ui::col::kGold, keys.c_str());
     }
-    ImGui::End();
 }
 
 } // namespace nine

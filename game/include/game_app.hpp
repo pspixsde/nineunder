@@ -738,7 +738,7 @@ private:
     void toggleSkillTree();
     void closeSkillTree();
     /// The character's passive, always on: a card beside the tree.
-    void drawPassiveCard(ImDrawList* dl, ImVec2 at, float right, float s, float time);
+    float drawPassiveCard(ImDrawList* dl, ImVec2 at, float width, float s, float time); ///< Returns where it ends.
     /// Buys skillTree_.nodes[node] if it can be bought (skill_tree.hpp).
     void tryUnlockSkill(int node);
     void updateCombat(float dt);
@@ -804,16 +804,14 @@ private:
     void curseBlast(const nu::Vec3& center, float radius, float damage, int spared);
     void flashCurse(Curse v);
     void noteCurse(std::string text);
-    [[nodiscard]] int weighingsLeft() const;
-    [[nodiscard]] const MapObject* greatScales() const;
     [[nodiscard]] CurseDrop* curseNear();
-    [[nodiscard]] bool curseScreenOpen() const { return cursePlay_.screen != CurseScreen::Closed; }
-    void openCurseScreen(CurseScreen screen);
-    void closeCurseScreen();
     void drawCurses(nu::RenderScene& scene, const SpriteView& sprites);
     void drawCurseHud();
     void drawCursePrompt(ImDrawList* dl, float s);
-    void drawCurseScreen();
+    /// Under the passive card of the hub: every place on him. Returns the one pointed at; `spot` becomes its middle.
+    std::optional<CurseSlot> drawCursePanel(ImDrawList* dl, ImVec2 min, ImVec2 max, float s, ImVec2& spot);
+    /// All there is to know about the one in `slot`, beside `spot`.
+    void drawCurseDetail(ImDrawList* dl, CurseSlot slot, ImVec2 spot, float s);
     // Finisher (game_finisher.cpp)
     /// enemies_ index of the Imp the button would finish now, -1: none.
     [[nodiscard]] int finisherTarget();
@@ -985,6 +983,8 @@ private:
     float skillZoom_ = 1.0f;
     bool skillDragging_ = false;
     int skillHoverNode_ = -1;
+    float devGui_ = 0.0f;      ///< Dev (--gui): this scale instead of the one in the settings.
+    int curseForceHover_ = -1; ///< Dev (--curseview): show what the hub says about this place, 0, 1 active, 2 .. passive.
     int skillForceHover_ = -1; ///< Dev (--skillview): show this node's tooltip without a pointer.
     int skillBurstNode_ = -1; ///< Node just bought: a ring bursts from it.
     float skillBurstTime_ = 0.0f;

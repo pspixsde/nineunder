@@ -1,8 +1,9 @@
 #pragma once
 
 // Curses: the stones Scoriath finds and melts into himself (LORE.md -> Items and artifacts).
-// Two active ones, each on its own key, and a few that always work. A second stone of the same kind
-// and some Nox raise the one he carries to the next rank; whatever he does not want he can burn for Nox.
+// Two active ones, each on its own key, and a few that always work. Whatever he takes stays on him for the rest of the run:
+// nothing here takes one off, puts another in its place or trades it. A second stone of the same kind and some Nox raise the
+// one he carries to the next rank; one he does not want he can burn for Nox while it still lies on the ground.
 // Names, texts and runes: assets/data/curses.json. Numbers: tuning.json `curses.*` (BALANCE.md).
 // Rules only, no GPU: what each one does in a fight is in game_curses.cpp.
 
@@ -49,7 +50,8 @@ struct CurseInfo {
     std::string name;
     std::string line; ///< A few words of whoever it was.
     std::string desc; ///< May hold {tuning.key}; `{key@}` is the value at the stone's rank.
-    std::vector<std::vector<nu::Vec2>> rune; ///< Strokes, -1..1, +y up.
+    std::vector<std::vector<nu::Vec2>> rune; ///< Strokes, -1..1, +y up: its sign in the world. On the screen: ui::Art::CurseSigns.
+    std::vector<std::array<std::string, 2>> stats; ///< Name and value (as `desc`) of each number worth comparing.
 };
 
 /// A place in the level where one always lies.
@@ -95,8 +97,7 @@ enum class CurseOffer : uint8_t {
     Take,     ///< Into a free slot.
     Fuse,     ///< He has one: the two become one of the next rank, for Nox.
     FusePoor, ///< The same, but he can't pay. The stone stays where it is.
-    Trade,    ///< He can't pay to fuse, but this one is better than his: they change places.
-    Full,     ///< No slot free: he has to choose what makes room.
+    Full,     ///< No slot free, and none ever will be.
     Whole     ///< His is of the highest rank already.
 };
 struct CurseDeal {
@@ -106,13 +107,15 @@ struct CurseDeal {
     CurseSlot slot{};
 };
 [[nodiscard]] CurseDeal curseDeal(const HeldCurse& found, const RunState& run, const Tuning& tuning);
-/// Does it. Whatever had to make room comes back (it falls to the ground). Nothing happens on FusePoor, Full, Whole.
-std::optional<HeldCurse> takeCurse(const HeldCurse& found, RunState& run, const Tuning& tuning);
-/// Puts `found` where another stone is and gives that one back.
-HeldCurse replaceCurse(const HeldCurse& found, CurseSlot slot, RunState& run);
+/// Does it, for good. False, and nothing happens, on FusePoor, Full and Whole.
+bool takeCurse(const HeldCurse& found, RunState& run, const Tuning& tuning);
 
 [[nodiscard]] int fuseCost(int toRank, const Tuning& tuning);
 [[nodiscard]] int burnWorth(int rank, const Tuning& tuning);
+/// Seconds between two uses; 0 for those that always work.
+[[nodiscard]] float curseCooldown(Curse v, const Tuning& tuning);
+/// How many more of this sort he could take.
+[[nodiscard]] int freeSlots(const CurseState& state, const Tuning& tuning, bool active);
 
 // --- What he finds ---------------------------------------------------------------------------------
 
@@ -125,7 +128,5 @@ enum class CurseWant : uint8_t {
 /// `luck` is added to the chance of a higher rank.
 [[nodiscard]] HeldCurse rollCurse(std::mt19937& rng, const CurseState& state, const Tuning& tuning, CurseWant want = CurseWant::Any,
                                       float luck = 0.0f);
-/// The great scales: another stone of the same sort and rank for the one laid in, never one he carries.
-[[nodiscard]] std::optional<HeldCurse> weighCurse(std::mt19937& rng, const HeldCurse& laid, const CurseState& state);
 
 } // namespace nine

@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <string>
 #include <cstring>
 
 namespace nine::ui {
@@ -88,6 +89,25 @@ float keyCapWidth(const char* key, float size) {
 }
 
 namespace {
+
+/// The medallion at the upper left and the purse beside it: Nox in the upper row, Pure Nox as far under its middle.
+struct Purse {
+    ImVec2 medallion;
+    float half; ///< Of the medallion's picture. render_frames.py: ring_level 0.82 / 1.15 of it is the hole.
+    ImVec2 nox;
+    ImVec2 pureNox;
+};
+constexpr float kMedallion = 30.0f;
+
+Purse purseAt(float s) {
+    const ImGuiViewport* vp = ImGui::GetMainViewport();
+    Purse p{};
+    p.half = kMedallion * s / 0.713f;
+    p.medallion = {vp->WorkPos.x + 16.0f * s + p.half, vp->WorkPos.y + 14.0f * s + p.half};
+    p.nox = p.medallion + ImVec2{p.half + 24.0f * s, -18.0f * s};
+    p.pureNox = p.medallion + ImVec2{p.half + 24.0f * s, 18.0f * s};
+    return p;
+}
 
 /// Part of a circle, clockwise from 12 o'clock.
 void arc(ImDrawList* dl, ImVec2 c, float r, float from, float to, ImU32 color, float thickness) {
@@ -175,7 +195,8 @@ const char* artFile(Art art) {
         "ui/hud/ring_ult.png",       "ui/hud/ring_ult_heat.png", "ui/hud/bar.png",        "ui/hud/bar_heat.png",
         "ui/hud/slag.png",           "ui/hud/slag_heat.png",    "ui/hud/lava.png",        "ui/hud/flame_body.png",
         "ui/hud/flame_core.png",     "ui/hud/nox.png",          "ui/hud/pure_nox.png",    "ui/hud/glow.png",
-        "ui/hud/rays.png",           "ui/hud/smoke.png",        "ui/hud/rule.png"};
+        "ui/hud/rays.png",           "ui/hud/smoke.png",        "ui/hud/rule.png",
+        "ui/hud/curse_stones.png",   "ui/hud/curse_signs.png"};
     return kFiles[static_cast<size_t>(art)];
 }
 
@@ -187,6 +208,13 @@ bool Hud::has(Art art) const {
 void Hud::image(ImDrawList* dl, Art art, ImVec2 c, ImVec2 half, ImU32 tint) const {
     if (has(art) && (tint & IM_COL32_A_MASK) != 0) {
         dl->AddImage(art_[static_cast<size_t>(art)], c - half, c + half, ImVec2{0.0f, 0.0f}, ImVec2{1.0f, 1.0f}, tint);
+    }
+}
+
+void Hud::tile(ImDrawList* dl, Art art, int index, ImVec2 c, float half, ImU32 tint) const {
+    if (has(art) && (tint & IM_COL32_A_MASK) != 0) {
+        const ImVec2 uv{0.25f * static_cast<float>(index % 4), 0.25f * static_cast<float>(index / 4)};
+        dl->AddImage(art_[static_cast<size_t>(art)], c - ImVec2{half, half}, c + ImVec2{half, half}, uv, uv + ImVec2{0.25f, 0.25f}, tint);
     }
 }
 
@@ -684,9 +712,10 @@ void Hud::drawAbilities(ImDrawList* dl, const HudModel& m, float s) {
 
 void Hud::drawProgress(ImDrawList* dl, const HudModel& m, float s) {
     const ImGuiViewport* vp = ImGui::GetMainViewport();
-    const float r = 30.0f * s;       // the picture's slot
-    const float half = r / 0.713f;   // render_frames.py: ring_level 0.82 / 1.15 of half
-    const ImVec2 c{vp->WorkPos.x + 16.0f * s + half, vp->WorkPos.y + 14.0f * s + half};
+    const Purse purse = purseAt(s);
+    const float r = kMedallion * s;
+    const float half = purse.half;
+    const ImVec2 c = purse.medallion;
     const bool pure = call_ >= PowerCall::PurePath;
     const float call = ease(callShown_);
     const float levelUp = m.levelToast > 0 ? 1.0f - sat(m.levelToastAge / 0.9f) : 0.0f;
@@ -732,7 +761,7 @@ void Hud::drawProgress(ImDrawList* dl, const HudModel& m, float s) {
     char level[8];
     std::snprintf(level, sizeof(level), "%d", m.level);
     const float levelSize = (m.level >= 10 ? 22.0f : 25.0f) * s * pop;
-    textCentered(dl, fonts().heading, 8.5f * s, c.x, c.y - 17.5f * s, col::kBoneDim, "LEVEL", 0.8f);
+    textCentered(dl, fonts().heading, 9.0f * s, c.x, c.y - 18.0f * s, col::kBoneDim, "LEVEL", 0.8f);
     const ImVec2 ls = textSize(fonts().bold, levelSize, level);
     text(dl, fonts().bold, levelSize, ImVec2{c.x - ls.x * 0.5f, c.y - ls.y * 0.5f + 5.5f * s}, lerpColor(col::kBone, kPureCore, levelUp), level, 1.2f);
     const ImVec2 h{half * pop, half * pop};
@@ -741,32 +770,33 @@ void Hud::drawProgress(ImDrawList* dl, const HudModel& m, float s) {
     image(dl, Art::RingLevelHeat, c, h, withAlpha(call > 0.0f && !pure ? lerpColor(kWhite, IM_COL32(214, 150, 255, 255), call) : kWhite, seam));
 
     // The purse.
-    const auto row = [&](Art art, ImVec2 at, float size, int value, const char* label, ImU32 color, ImU32 light, float beat) {
-        const float k = size * (1.0f + 0.35f * beat);
+    const float values = 21.0f * s;
+    const auto widthOf = [&](int value) { return textSize(fonts().bold, values, std::to_string(value).c_str()).x; };
+    const float labelX = purse.nox.x + 24.0f * s + std::max(widthOf(noxShown_), widthOf(pureShown_)) + 9.0f * s;
+    const auto row = [&](Art art, ImVec2 at, int value, const char* label, ImU32 color, ImU32 light, float beat) {
+        const float k = 18.0f * s * (1.0f + 0.35f * beat);
         const bool any = value > 0;
         if (any) {
-            image(dl, Art::Glow, at, ImVec2{k * 1.7f, k * 1.7f}, withAlpha(light, 0.35f + 0.5f * beat));
+            image(dl, Art::Glow, at, ImVec2{k * 1.5f, k * 1.5f}, withAlpha(light, 0.30f + 0.5f * beat));
         }
-        const float hover = any ? 0.8f * s * std::sin(time_ * 1.9f + at.y) : 0.0f;
-        image(dl, art, ImVec2{at.x, at.y + hover}, ImVec2{k, k}, any ? kWhite : IM_COL32(150, 140, 150, 150));
+        image(dl, art, at, ImVec2{k, k}, any ? kWhite : IM_COL32(150, 140, 150, 150));
         char v[16];
         std::snprintf(v, sizeof(v), "%d", value);
-        const float vs = 21.0f * s * (1.0f + 0.22f * beat);
+        const float vs = values * (1.0f + 0.22f * beat);
         const ImVec2 dim = textSize(fonts().bold, vs, v);
-        const float x = at.x + 20.0f * s;
+        const float x = at.x + 24.0f * s;
         text(dl, fonts().bold, vs, ImVec2{x, at.y - dim.y * 0.5f}, any ? lerpColor(col::kBone, light, beat) : col::kBoneDim, v, 1.2f);
-        const ImVec2 lb = textSize(fonts().heading, 11.0f * s, label);
-        text(dl, fonts().heading, 11.0f * s, ImVec2{x + dim.x + 7.0f * s, at.y - lb.y * 0.5f + 1.5f * s}, any ? color : col::kBoneDim, label, 1.3f);
-        return x + dim.x + 14.0f * s + lb.x;
+        const ImVec2 lb = textSize(fonts().heading, 12.0f * s, label);
+        text(dl, fonts().heading, 12.0f * s, ImVec2{labelX, at.y - lb.y * 0.5f}, any ? color : col::kBoneDim, label, 1.3f);
+        return labelX + lb.x + 9.0f * s;
     };
-    const float x = c.x + half + 20.0f * s;
-    row(Art::Nox, ImVec2{x, c.y - 17.0f * s}, 14.0f * s, noxShown_, "NOX", kSoulText, kSoulCore, noxPulse_);
-    const float end = row(Art::PureNox, ImVec2{x, c.y + 15.0f * s}, 16.5f * s, pureShown_, "PURE NOX", kPureText, kPureCore, purePulse_);
+    row(Art::Nox, purse.nox, noxShown_, "NOX", kSoulText, kSoulCore, noxPulse_);
+    const float end = row(Art::PureNox, purse.pureNox, pureShown_, "PURE NOX", kPureText, kPureCore, purePulse_);
     if (m.pureNox == 0 && m.nextPureLevel > 0) { // something to look forward to
         char next[24];
         std::snprintf(next, sizeof(next), "AT LEVEL %d", m.nextPureLevel);
-        const ImVec2 ns = textSize(fonts().heading, 9.5f * s, next);
-        text(dl, fonts().heading, 9.5f * s, ImVec2{end, c.y + 15.0f * s - ns.y * 0.5f + 1.5f * s}, withAlpha(col::kBoneDim, 0.9f), next, 1.3f);
+        const ImVec2 ns = textSize(fonts().heading, 11.0f * s, next);
+        text(dl, fonts().heading, 11.0f * s, ImVec2{end, purse.pureNox.y - ns.y * 0.5f}, withAlpha(col::kBoneDim, 0.9f), next, 1.3f);
     }
 
     drawPowerCall(dl, m, ImVec2{vp->WorkPos.x + 22.0f * s, c.y + half + 8.0f * s}, s);
@@ -811,7 +841,7 @@ void Hud::drawPowerCall(ImDrawList* dl, const HudModel& m, ImVec2 at, float s) {
     const bool two = pure || swell > 0.02f; // at rest plain Nox is one line
     const float subA = pure ? 1.0f : sat(swell * 1.6f - 0.4f);
     const float cy = at.y + 19.0f * k;
-    const float titleW = std::max(textSize(fonts().heading, titleSize, title).x, two ? textSize(fonts().serif, subSize, sub).x : 0.0f);
+    const float titleW = std::max(textSize(fonts().heading, titleSize, title).x, two ? textSize(fonts().body, subSize, sub).x : 0.0f);
     const float width = textX - at.x + titleW;
 
     image(dl, Art::Smoke, ImVec2{at.x + width * 0.5f, cy}, ImVec2{width * 0.95f, 44.0f * k}, withAlpha(IM_COL32(5, 3, 6, 255), 0.92f * shown));
@@ -840,7 +870,7 @@ void Hud::drawPowerCall(ImDrawList* dl, const HudModel& m, ImVec2 at, float s) {
         const float ty = cy - ts.y * (0.5f + 0.42f * underA);
         glowText(dl, fonts().heading, titleSize, ImVec2{textX, ty}, withAlpha(topColor, a), withAlpha(light, 0.8f * a), 3.5f * k, top);
         if (underA > 0.01f) {
-            text(dl, fonts().serif, subSize, ImVec2{textX, ty + ts.y * 0.96f}, withAlpha(col::kBone, a * underA), under, 1.3f);
+            text(dl, fonts().body, subSize, ImVec2{textX, ty + ts.y * 0.96f}, withAlpha(col::kBone, a * underA), under, 1.3f);
         }
     };
     const float word = toast > 0.0f ? sat(toast * 1.4f) : 0.0f;
@@ -864,14 +894,12 @@ void Hud::drawPowerCall(ImDrawList* dl, const HudModel& m, ImVec2 at, float s) {
 }
 
 void Hud::drawMotes(ImDrawList* dl, float s) {
-    const ImGuiViewport* vp = ImGui::GetMainViewport();
-    const float half = 30.0f * s / 0.713f;
-    const ImVec2 icon{vp->WorkPos.x + 16.0f * s + 2.0f * half + 20.0f * s, vp->WorkPos.y + 14.0f * s + half};
+    const Purse purse = purseAt(s);
     for (const Mote& mote : motes_) {
         if (mote.age < 0.0f) {
             continue;
         }
-        const ImVec2 to = icon + ImVec2{0.0f, (mote.pure ? 15.0f : -17.0f) * s};
+        const ImVec2 to = mote.pure ? purse.pureNox : purse.nox;
         const auto at = [&](float t) {
             t = std::clamp(t, 0.0f, 1.0f);
             t = t * t * (2.2f - 1.2f * t); // it hangs, then rushes home
@@ -1002,12 +1030,12 @@ void Hud::drawBanner(ImDrawList* dl, const HudModel& m, float s) {
     image(dl, Art::Rule, ImVec2{cx, ruleY}, ImVec2{width * 0.42f * ease(a), size * 0.20f}, withAlpha(col::kBronze, 0.95f * a));
     if (m.bannerSub != nullptr && m.bannerSub[0] != '\0') {
         const float subSize = (m.bannerScene ? 24.0f : 14.5f) * s;
-        const ImVec2 ss = textSize(fonts().serif, subSize, m.bannerSub);
+        const ImVec2 ss = textSize(fonts().body, subSize, m.bannerSub);
         const ImVec2 at{cx - ss.x * 0.5f, ruleY + size * 0.20f};
         for (int i = 0; i < 8; ++i) {
-            dl->AddText(fonts().serif, subSize, at + polar(static_cast<float>(i) * kPi / 4.0f, 1.6f * s), withAlpha(halo, 0.28f * a), m.bannerSub);
+            dl->AddText(fonts().body, subSize, at + polar(static_cast<float>(i) * kPi / 4.0f, 1.6f * s), withAlpha(halo, 0.28f * a), m.bannerSub);
         }
-        dl->AddText(fonts().serif, subSize, at, withAlpha(col::kBone, 0.92f * a), m.bannerSub);
+        dl->AddText(fonts().body, subSize, at, withAlpha(col::kBone, 0.92f * a), m.bannerSub);
     }
 }
 

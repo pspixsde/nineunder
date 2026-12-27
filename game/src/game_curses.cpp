@@ -19,7 +19,6 @@ constexpr float kFall = 0.55f;          ///< Seconds a stone takes to the ground
 constexpr float kShownFrom = 45.0f;     ///< Metres: from here it is decided what lies in a bowl.
 constexpr float kLevel = 1.9f;          ///< Metres up or down that F still reaches.
 constexpr float kApart = 1.5f;          ///< Between two stones on the ground.
-constexpr float kScalesFoot = 2.65f;    ///< Radius of the great scales' steps.
 constexpr float kLinkDelay = 0.05f;
 constexpr float kBreathDelay = 0.16f;   ///< So that one burst is seen to set off the next.
 constexpr float kNoteSeconds = 3.2f;
@@ -197,17 +196,6 @@ CurseDrop* GameApp::curseNear() {
     return nullptr;
 }
 
-const MapObject* GameApp::greatScales() const {
-    const auto found = std::find_if(arenaMap_.objects.begin(), arenaMap_.objects.end(),
-                                    [](const MapObject& o) { return o.kind == MapObjectKind::Scales; });
-    return found != arenaMap_.objects.end() ? &*found : nullptr;
-}
-
-int GameApp::weighingsLeft() const {
-    const auto whole = std::count_if(encounter_.tolls.begin(), encounter_.tolls.end(), [](const TollChain& c) { return c.broken < 0.0f; });
-    return std::max(0, tuning_.curses.weighings - static_cast<int>(whole) - run_.curses.weighed);
-}
-
 void GameApp::updateCurseDrops(float dt) {
     const nu::Vec3 feet = playerFeet();
     const CurseTuning& t = tuning_.curses;
@@ -237,9 +225,6 @@ void GameApp::updateCurseDrops(float dt) {
         cursePlay_.closest = closest;
         cursePlay_.hold = -1.0f; // F was meant for another one
     }
-    const MapObject* scales = greatScales();
-    cursePlay_.atScales = closest < 0 && scales != nullptr && flatDistance(feet, scales->position) < kScalesFoot * scales->scale + t.reach &&
-                            std::abs(scales->position.y - feet.y) < kLevel;
 }
 
 void GameApp::takeNearCurse() {
@@ -249,21 +234,12 @@ void GameApp::takeNearCurse() {
     }
     const CurseDeal deal = curseDeal(drop->stone, run_, tuning_);
     const auto kind = curseFromId(drop->stone.id);
-    if (!kind || deal.offer == CurseOffer::Whole || deal.offer == CurseOffer::FusePoor) {
+    if (!kind || !takeCurse(drop->stone, run_, tuning_)) {
         playUiBack();
         return;
     }
-    if (deal.offer == CurseOffer::Full) {
-        openCurseScreen(CurseScreen::Choose);
-        return;
-    }
     const nu::Vec3 at = drop->ground;
-    const HeldCurse found = drop->stone;
     drop->taken = true;
-    const std::optional<HeldCurse> out = takeCurse(found, run_, tuning_); // `drop` is gone with the next one that falls
-    if (out) {
-        dropCurse(*out, character().position(), at);
-    }
     const bool fused = deal.offer == CurseOffer::Fuse;
     sounds_.play(fused ? Sfx::SkillUnlock : Sfx::FinisherHeal);
     if (fused) {
@@ -273,7 +249,7 @@ void GameApp::takeNearCurse() {
     emitDrainEmbers(at + nu::Vec3{0.0f, 0.8f, 0.0f}, fused ? 26 : 14);
     flashCurse(*kind);
     noteCurse(curseBook_[*kind].name + (fused ? " is " + curseBook_.ranks[static_cast<size_t>(deal.rank - 1)] + " now" : ""));
-    NU_GAME_INFO("Curse {}: {} (rank {}), {} Nox left", fused ? "fused" : "taken", found.id, curseRank(*kind), run_.nox);
+    NU_GAME_INFO("Curse {}: {} (rank {}), {} Nox left", fused ? "fused" : "taken", drop->stone.id, curseRank(*kind), run_.nox);
 }
 
 void GameApp::burnCurse(const HeldCurse& stone, const nu::Vec3& at) {
@@ -312,9 +288,6 @@ void GameApp::useCurseKeys(float dt) {
     if (consumeActionPressed(Action::Interact)) {
         if (closest != nullptr) {
             cursePlay_.hold = 0.0f;
-        } else if (cursePlay_.atScales) {
-            openCurseScreen(CurseScreen::Weigh);
-            return;
         }
     }
     if (cursePlay_.hold < 0.0f || closest == nullptr) {
@@ -355,7 +328,7 @@ void GameApp::useCurse(int slot) {
         }
         cursePlay_.halt = cursePlay_.haltTotal = seconds;
         cursePlay_.haltInterest = t.stoppedCount.interest(held.rank);
-        held.cooldown = t.stoppedCount.cooldown;
+        held.cooldown = curseCooldown(*kind, tuning_);
         cursePlay_.rings.push_back({feet, 26.0f, 0.0f, 0.7f, {0.55f, 0.75f, 1.0f}});
         sounds_.play(Sfx::WaveStir);
         sounds_.play(Sfx::BarrierUp, 0.7f);
@@ -368,7 +341,7 @@ void GameApp::useCurse(int slot) {
         const nu::Vec3 aim = feet + (len > t.undertow.range ? to * (t.undertow.range / len) : to);
         const nu::Vec2 p = nav_.valid() ? nearestWalkable(nav_, {aim.x, aim.z}, 3.0f).value_or(nu::Vec2{aim.x, aim.z}) : nu::Vec2{aim.x, aim.z};
         cursePlay_.whirl = InkWhirl{{p.x, terrain_.surfaceHeight(p), p.y}, 0.0f, held.rank};
-        held.cooldown = t.undertow.cooldown;
+        held.cooldown = curseCooldown(*kind, tuning_);
         sounds_.playAt(Sfx::InkPull, cursePlay_.whirl->at);
         sounds_.playAt(Sfx::InkSplat, cursePlay_.whirl->at);
         break;
@@ -383,7 +356,7 @@ void GameApp::useCurse(int slot) {
                 e.losTimer = 0.0f;
             }
         }
-        held.cooldown = t.emptyHusk.cooldown;
+        held.cooldown = curseCooldown(*kind, tuning_);
         motes_.puffAsh(feet + nu::Vec3{0.0f, 0.3f, 0.0f}, 12);
         sounds_.playAt(Sfx::HuskHatch, feet);
         break;
@@ -401,7 +374,7 @@ void GameApp::useCurse(int slot) {
         player_.regen.glow = 1.0f;
         cursePlay_.losses.clear();
         curseBlast(feet + nu::Vec3{0.0f, 1.0f, 0.0f}, t.sunkPan.radius, loss * t.sunkPan.damageShare(held.rank), -1);
-        held.cooldown = t.sunkPan.cooldown;
+        held.cooldown = curseCooldown(*kind, tuning_);
         NU_GAME_INFO("Sunk Pan: {:.0f} HP lost, {:.0f} back, {:.0f} to each", loss, heal, loss * t.sunkPan.damageShare(held.rank));
         break;
     }
@@ -617,7 +590,6 @@ void GameApp::updateCurses(float dt) {
         flash = std::max(0.0f, flash - 2.5f * dt);
     }
     v.noteLeft = std::max(0.0f, v.noteLeft - dt);
-    v.weighedAge += dt;
 
     // What they are worth from one moment to the next.
     for (CursePlay::Loss& loss : v.losses) {

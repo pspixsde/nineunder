@@ -44,6 +44,19 @@ constexpr std::array<const char*, kCurseRanks> kRankKeys{"faded", "restless", "u
     return strokes;
 }
 
+[[nodiscard]] std::vector<std::array<std::string, 2>> statsOf(const Json& node) {
+    std::vector<std::array<std::string, 2>> stats;
+    const auto it = node.find("stats");
+    if (it != node.end() && it->is_array()) {
+        for (const Json& row : *it) {
+            if (row.is_array() && row.size() == 2 && row[0].is_string() && row[1].is_string()) {
+                stats.push_back({row[0].get<std::string>(), row[1].get<std::string>()});
+            }
+        }
+    }
+    return stats;
+}
+
 /// One of `pool` by weight; its size if every weight is 0.
 [[nodiscard]] size_t pick(std::mt19937& rng, const std::vector<float>& weights) {
     float total = 0.0f;
@@ -103,7 +116,7 @@ bool parseCurses(std::string_view text, CurseBook& book, std::vector<std::string
             warnings.push_back("curse \"" + id + "\" is there twice");
         }
         seen[i] = true;
-        out.info[i] = {textOf(node, "name"), textOf(node, "line"), textOf(node, "desc"), runeOf(node)};
+        out.info[i] = {textOf(node, "name"), textOf(node, "line"), textOf(node, "desc"), runeOf(node), statsOf(node)};
         if (out.info[i].name.empty() || out.info[i].desc.empty() || out.info[i].rune.empty()) {
             warnings.push_back("curse \"" + id + "\" lacks a name, a desc or a rune");
         }
@@ -201,6 +214,30 @@ int burnWorth(int rank, const Tuning& tuning) {
     return std::max(0, rank >= kCurseRanks ? v.burnUnbroken : rank == 2 ? v.burnRestless : v.burnFaded);
 }
 
+float curseCooldown(Curse v, const Tuning& tuning) {
+    const CurseTuning& t = tuning.curses;
+    switch (v) {
+    case Curse::StoppedCount:
+        return t.stoppedCount.cooldown;
+    case Curse::Undertow:
+        return t.undertow.cooldown;
+    case Curse::EmptyHusk:
+        return t.emptyHusk.cooldown;
+    case Curse::SunkPan:
+        return t.sunkPan.cooldown;
+    default:
+        return 0.0f;
+    }
+}
+
+int freeSlots(const CurseState& state, const Tuning& tuning, bool active) {
+    int count = 0;
+    for (int i = 0; i < (active ? kActiveCurses : passiveSlots(tuning)); ++i) {
+        count += heldIn(state, {active, i}).empty() ? 1 : 0;
+    }
+    return count;
+}
+
 CurseDeal curseDeal(const HeldCurse& found, const RunState& run, const Tuning& tuning) {
     CurseDeal deal;
     deal.rank = found.rank;
@@ -223,8 +260,6 @@ CurseDeal curseDeal(const HeldCurse& found, const RunState& run, const Tuning& t
         if (run.nox >= deal.cost) {
             deal.offer = CurseOffer::Fuse;
             deal.rank = fused;
-        } else if (found.rank > his) {
-            deal.offer = CurseOffer::Trade;
         } else {
             deal.offer = CurseOffer::FusePoor;
             deal.rank = fused;
@@ -240,30 +275,24 @@ CurseDeal curseDeal(const HeldCurse& found, const RunState& run, const Tuning& t
     return deal;
 }
 
-std::optional<HeldCurse> takeCurse(const HeldCurse& found, RunState& run, const Tuning& tuning) {
+bool takeCurse(const HeldCurse& found, RunState& run, const Tuning& tuning) {
     const CurseDeal deal = curseDeal(found, run, tuning);
     HeldCurse& his = heldIn(run.curses, deal.slot);
     switch (deal.offer) {
     case CurseOffer::Take:
         his = found;
-        return std::nullopt;
+        return true;
     case CurseOffer::Fuse:
         run.nox -= deal.cost;
         his.rank = deal.rank;
         his.cooldown = 0.0f; // fresh out of the fire
-        return std::nullopt;
-    case CurseOffer::Trade:
-        return replaceCurse(found, deal.slot, run);
+        return true;
     case CurseOffer::FusePoor:
     case CurseOffer::Full:
     case CurseOffer::Whole:
         break;
     }
-    return std::nullopt;
-}
-
-HeldCurse replaceCurse(const HeldCurse& found, CurseSlot slot, RunState& run) {
-    return std::exchange(heldIn(run.curses, slot), found);
+    return false;
 }
 
 HeldCurse rollCurse(std::mt19937& rng, const CurseState& state, const Tuning& tuning, CurseWant want, float luck) {
@@ -287,20 +316,6 @@ HeldCurse rollCurse(std::mt19937& rng, const CurseState& state, const Tuning& tu
     const float unbroken = t.chanceUnbroken + 0.25f * luck;
     out.rank = chance < unbroken ? 3 : chance < unbroken + t.chanceRestless + luck ? 2 : 1;
     return out;
-}
-
-std::optional<HeldCurse> weighCurse(std::mt19937& rng, const HeldCurse& laid, const CurseState& state) {
-    const auto kind = curseFromId(laid.id);
-    if (!kind) {
-        return std::nullopt;
-    }
-    std::vector<float> weights(kCurseCount, 0.0f);
-    for (size_t i = 0; i < kCurseCount; ++i) {
-        const auto v = static_cast<Curse>(i);
-        weights[i] = v != *kind && isActive(v) == isActive(*kind) && rankOf(state, v) == 0 ? 1.0f : 0.0f;
-    }
-    const size_t to = pick(rng, weights);
-    return to < kCurseCount ? std::optional{HeldCurse{kIds[to], laid.rank, 0.0f}} : std::nullopt;
 }
 
 } // namespace nine

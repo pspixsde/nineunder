@@ -28,13 +28,13 @@ constexpr ImU32 kInk = IM_COL32(146, 96, 214, 255);
 constexpr ImU32 kInkDeep = IM_COL32(64, 30, 104, 255);
 } // namespace col
 
+/// Made by assets/source/fonts/make_fonts.py, with capitals and digits in the middle of their line.
 struct Fonts {
-    ImFont* body = nullptr;     // Inter Regular
-    ImFont* semibold = nullptr; // Inter SemiBold
-    ImFont* bold = nullptr;     // Inter Bold
-    ImFont* heading = nullptr;  // Cinzel
+    ImFont* body = nullptr;     // EB Garamond Medium: whatever has to be read
+    ImFont* semibold = nullptr; // EB Garamond, bolder: hints and short lines
+    ImFont* bold = nullptr;     // Cinzel Bold: numbers and keys
+    ImFont* heading = nullptr;  // Cinzel SemiBold: labels, names
     ImFont* title = nullptr;    // Cinzel Decorative Bold
-    ImFont* serif = nullptr;    // EB Garamond: longer menu text (credits, descriptions)
 };
 
 /// Load theme fonts (from data/fonts) and apply the style. Call once after ImGui init.

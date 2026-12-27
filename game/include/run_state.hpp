@@ -24,7 +24,7 @@ inline constexpr int kMaxPassiveCurses = 4;
 struct HeldCurse {
     std::string id;         ///< curses.json; empty: none.
     int rank = 1;           ///< 1 .. kCurseRanks.
-    float cooldown = 0.0f;  ///< It goes with the stone: dropping it does not wind it back.
+    float cooldown = 0.0f;  ///< Seconds until it can be used again.
 
     [[nodiscard]] bool empty() const { return id.empty(); }
 };
@@ -32,7 +32,6 @@ struct HeldCurse {
 struct CurseState {
     std::array<HeldCurse, kActiveCurses> active{};
     std::array<HeldCurse, kMaxPassiveCurses> passive{};
-    int weighed = 0; ///< Times he has used the great scales.
 };
 
 struct RunState {

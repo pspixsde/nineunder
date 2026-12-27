@@ -1,8 +1,8 @@
 #pragma once
 
-// What curses are doing right now: stones on the ground, effects under way, the screen they are shown in.
+// What curses are doing right now: stones on the ground, effects under way.
 // Never saved: what he carries is RunState::curses, the rules are in curses.hpp. Used by game_curses.cpp (what they
-// do), game_curse_fx.cpp (how it looks) and game_curse_screen.cpp (HUD and screen).
+// do), game_curse_fx.cpp (how it looks) and game_curse_screen.cpp (HUD, and their part of the hub on Tab).
 
 #include "curses.hpp"
 
@@ -69,18 +69,10 @@ struct CurseLink {
     float age = 0.0f;
 };
 
-enum class CurseScreen {
-    Closed,
-    Look,   ///< What he carries.
-    Choose, ///< Something has to make room for the stone at his feet.
-    Weigh   ///< At the great scales.
-};
-
 struct CursePlay {
     std::vector<CurseDrop> drops;
     int nextId = 1;
     int closest = -1;           ///< Id of the stone F would take, -1: none.
-    bool atScales = false;
     float hold = -1.0f;      ///< Seconds F has been down on `closest`; < 0: it is not.
 
     float halt = 0.0f;       ///< The Stopped Count: seconds left,
@@ -103,10 +95,6 @@ struct CursePlay {
     std::vector<CurseRing> rings;
     std::vector<CurseLink> links;
 
-    CurseScreen screen = CurseScreen::Closed;
-    std::optional<CurseSlot> picked; ///< On the screen.
-    float screenAge = 0.0f;
-    float weighedAge = 99.0f;          ///< Since the great scales last gave something back.
     std::string note;                  ///< A line under the HUD's slots: what just happened.
     float noteLeft = 0.0f;
     std::array<float, kActiveCurses + kMaxPassiveCurses> flash{}; ///< Per slot, active ones first: 1 as it works, fading.

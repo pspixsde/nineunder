@@ -160,7 +160,6 @@ std::vector<TuningField> tuningFields(Tuning& t) {
     addInt("curses.burnUnbroken", v.burnUnbroken);
     add("curses.burnSeconds", v.burnSeconds);
     add("curses.reach", v.reach);
-    addInt("curses.weighings", v.weighings);
     add("curses.chanceRestless", v.chanceRestless);
     add("curses.chanceUnbroken", v.chanceUnbroken);
     add("curses.twinWeight", v.twinWeight);

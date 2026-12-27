@@ -183,20 +183,17 @@ def icon_dash(x, y):
 
 def icon_barrier(x, y):
     r = np.hypot(x, y)
-    n = fbm(x * 2.4, y * 2.4, 53, 4)
-    img = ramp(0.16 + 0.70 * np.exp(-((r - 0.30) / 0.50) ** 2) * (0.75 + 0.5 * n), LAVA)
-    img = person(img, "barrier", zoom=1.12, shift=(0.0, -0.10))
-    rgb, a = layer("barrier_shell", zoom=0.86)
-    a = a * smooth(0.97, 0.90, np.hypot(x, y))
-    lum = rgb.mean(-1, keepdims=True)
-    warm = smooth(0.10, 0.35, rgb[..., 0] - rgb[..., 2])
-    rgb = np.array([0.085, 0.07, 0.08]) * (0.5 + 1.6 * lum) * (1 - warm[..., None]) + ramp(0.62 + 0.36 * lum[..., 0], LAVA) * warm[..., None]
-    img = over(img, np.zeros(3), blur(a, 7) * 0.55)
-    img = over(img, rgb, a)
-    rim = np.clip(a - blur(a, 3), 0, 1) * 2.6  # its edges run hot
-    img = over(img, ramp(0.55 + 0.45 * np.clip(rim, 0, 1), LAVA), rim)
-    glow = blur(np.clip(rim, 0, 1), 10)
-    return screen(img, ramp(np.clip(glow * 1.6, 0, 0.8), LAVA) * np.clip(glow * 3, 0, 1)[..., None]), r
+    f = flames(x, y, 53, 2.2)
+    img = ramp(0.16 + 0.78 * np.exp(-(np.hypot(x * 0.8, y - 0.45) / 0.62) ** 2) * (0.70 + 0.6 * f), LAVA)
+    img = person(img, "barrier", shift=(0.0, 0.12))
+    # The shield stands before him: only the horns and the eyes look over it.
+    rgb, a = layer("barrier_shield", zoom=1.0, shift=(0.0, -0.26))
+    hot = smooth(0.25, 0.55, rgb[..., 0] - rgb[..., 2])
+    rock = np.clip(rgb * 1.12, 0, 1)
+    img = over(img, np.zeros(3), blur(a, 14) * 0.85)
+    img = over(img, rock * (1 - hot[..., None]) + ramp(0.58 + 0.40 * rgb.mean(-1), LAVA) * hot[..., None], a)
+    glow = blur(hot * a, 9)
+    return screen(img, ramp(np.clip(glow * 1.1, 0, 0.7), LAVA) * np.clip(glow * 1.6, 0, 1)[..., None]), r
 
 
 def icon_ult(x, y):
@@ -340,7 +337,7 @@ def soul(x, y, size, seed):
     d = np.abs(px) - half
     # A second, smaller tongue off its shoulder.
     qx, qy = x - 0.40 - 0.16 * np.sin(y * 4.0 + 1.2), y + 0.02
-    d = np.minimum(d, np.abs(qx) - np.where(np.abs(qy) < 0.42, 0.13 * np.sqrt(np.clip(1 - (qy / 0.42) ** 2, 0, 1)), 0) + 0.0)
+    d = np.minimum(d, np.where(np.abs(qy) < 0.40, np.abs(qx) - 0.13 * np.sqrt(np.clip(1 - (qy / 0.42) ** 2, 0, 1)), 1.0))
     shape = smooth(0.035, -0.02, d) * (half + np.abs(qy) < 9)
     shape = np.where((half <= 0) & (np.abs(qy) >= 0.42), 0, shape)
     heart = np.exp(-(np.hypot(px * 1.15, (py + 0.34) * 0.9) / 0.27) ** 2)
@@ -348,22 +345,33 @@ def soul(x, y, size, seed):
     return shape, 0.40 + 0.48 * smooth(-0.02, -0.30, d) * swirl + 0.62 * heart
 
 
+def seated(x, y, size):
+    """The flame with its middle at 0, 0, whichever way it curls."""
+    shape, tone = soul(x, y, size, 131)
+    solid, light = shape > 0.5, shape * tone  # the eye goes by its outline and by where it is brightest
+    dx = 0.4 * 0.5 * (x[solid].min() + x[solid].max()) + 0.6 * np.average(x, weights=light)
+    dy = 0.7 * 0.5 * (y[solid].min() + y[solid].max()) + 0.3 * np.average(y, weights=light)
+    return soul(x + dx, y + dy, size, 131)
+
+
 def souls():
+    """Nox in a plain ring, Pure Nox (the soul of one born with magic) in a thorned one. Same size, same middle."""
     x, y = grid(256, 256)
-    shape, t = soul(x, y, 1.0, 131)
-    save(HUD / "nox.png", over(ramp(np.full_like(x, 0.45), SOUL), ramp(t, SOUL), shape),
-         np.clip(shape + (1 - shape) * blur(shape, 14) * 0.75, 0, 1), fill=False)
-    # Pure Nox: the soul of one born with magic. The same flame, white gold, with a thorned halo.
-    r, a = np.hypot(x, y - 0.02), np.arctan2(y - 0.02, x)
-    shape, t = soul(x, y + 0.05, 0.72, 131)
+    r, a = np.hypot(x, y), np.arctan2(y, x)
+    ring = smooth(0.040, 0.018, np.abs(r - 0.715))
     turn = np.abs(((a / (2 * np.pi)) * 12 + 0.5) % 1 - 0.5) * 2
     big = (np.round(a / (2 * np.pi) * 12) % 3) == 0
     thorn = smooth(0.0, 0.06, np.where(big, 0.24, 0.13) * (1 - turn / np.where(big, 0.40, 0.30)) - np.maximum(r - 0.72, 0)) * (r > 0.70)
-    halo = np.maximum(smooth(0.040, 0.018, np.abs(r - 0.715)), np.clip(thorn, 0, 1))
-    solid = np.clip(np.maximum(shape, halo), 0, 1)
-    tone = np.where(halo > shape, 0.66 + 0.10 * np.cos(a * 3), 0.10 + t * 0.95)
-    glow = blur(shape, 18) * 0.9 + blur(halo, 9) * 0.7
-    save(HUD / "pure_nox.png", over(ramp(np.full_like(x, 0.55), PURE), ramp(tone, PURE), solid), np.clip(solid + (1 - solid) * glow, 0, 1), fill=False)
+    bed = smooth(0.73, 0.68, r) * 0.62  # dark inside, so that it stands off whatever is behind it
+    shape, t = seated(x, y, 0.66)
+    for name, colors, halo in (("nox", SOUL, ring), ("pure_nox", PURE, np.maximum(ring, np.clip(thorn, 0, 1)))):
+        solid = np.clip(np.maximum(shape, halo), 0, 1)
+        lit = (0.66 if name == "pure_nox" else 0.52) + 0.10 * np.cos(a * 3)
+        tone = np.where(halo > shape, lit, (0.10 if name == "pure_nox" else 0.02) + t * 0.95)
+        glow = np.clip(blur(shape, 18) * 0.9 + blur(halo, 9) * 0.7, 0, 1)
+        back = ramp(np.full_like(x, 0.55 if name == "pure_nox" else 0.45), colors) * glow[..., None]
+        alpha = np.clip(solid + (1 - solid) * np.maximum(glow, bed), 0, 1)
+        save(HUD / f"{name}.png", over(back / np.maximum(np.maximum(glow, bed), 1e-3)[..., None], ramp(tone, colors), solid), alpha, fill=False)
 
 
 for job in (icons, frames, fire, lights, lava, smoke, souls):

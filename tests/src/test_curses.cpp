@@ -34,7 +34,7 @@ HeldCurse stone(Curse v, int rank = 1) {
 /// Takes whatever he can, burns the rest.
 void takeOrBurn(const HeldCurse& found, RunState& run, const Tuning& tuning, int& fused) {
     const nine::CurseDeal deal = nine::curseDeal(found, run, tuning);
-    if (deal.offer == CurseOffer::Take || deal.offer == CurseOffer::Fuse || deal.offer == CurseOffer::Trade) {
+    if (deal.offer == CurseOffer::Take || deal.offer == CurseOffer::Fuse) {
         fused += deal.offer == CurseOffer::Fuse ? 1 : 0;
         nine::takeCurse(found, run, tuning);
     } else {
@@ -61,6 +61,14 @@ TEST_CASE("curses: the shipped file has all of them, with texts that fill in") {
             texts.insert(text);
         }
         CHECK(texts.size() == 3); // every rank is worth something
+        CHECK_FALSE(book[v].stats.empty());
+        for (const auto& [label, value] : book[v].stats) {
+            CHECK_FALSE(label.empty());
+            const std::string text = nine::describeCurse(value, tuning, 3);
+            INFO(label, ": ", text);
+            CHECK(text.find_first_of("?{}@") == std::string::npos);
+        }
+        CHECK((nine::curseCooldown(v, tuning) > 0.0f) == nine::isActive(v));
         for (const auto& stroke : book[v].rune) {
             for (const nu::Vec2& p : stroke) {
                 CHECK(std::max(std::abs(p.x), std::abs(p.y)) <= 1.0f);
@@ -84,7 +92,7 @@ TEST_CASE("curses: broken data is reported, not fatal") {
 TEST_CASE("curses: two of a kind and some Nox make one of the next rank") {
     const Tuning tuning;
     RunState run = nine::newRunState(100.0f);
-    CHECK_FALSE(nine::takeCurse(stone(Curse::TollLink), run, tuning));
+    CHECK(nine::takeCurse(stone(Curse::TollLink), run, tuning));
     CHECK(nine::rankOf(run.curses, Curse::TollLink) == 1);
 
     // No Nox: the stone stays where it is.
@@ -102,41 +110,52 @@ TEST_CASE("curses: two of a kind and some Nox make one of the next rank") {
     CHECK(nine::curseDeal(stone(Curse::TollLink, 3), run, tuning).offer == CurseOffer::Whole);
 }
 
-TEST_CASE("curses: a better one than his is worth taking even without Nox") {
+TEST_CASE("curses: a better one than his takes the Nox to fuse as well") {
     const Tuning tuning;
     RunState run = nine::newRunState(100.0f);
     nine::takeCurse(stone(Curse::Undertow, 1), run, tuning);
-    CHECK(nine::curseDeal(stone(Curse::Undertow, 2), run, tuning).offer == CurseOffer::Trade);
-    const auto old = nine::takeCurse(stone(Curse::Undertow, 2), run, tuning);
-    REQUIRE(old);
-    CHECK(old->rank == 1);
-    CHECK(nine::rankOf(run.curses, Curse::Undertow) == 2);
+    CHECK(nine::curseDeal(stone(Curse::Undertow, 2), run, tuning).offer == CurseOffer::FusePoor);
+    CHECK_FALSE(nine::takeCurse(stone(Curse::Undertow, 2), run, tuning));
+    CHECK(nine::rankOf(run.curses, Curse::Undertow) == 1); // his stays his
     // With Nox the two become one that is better than either.
     run.nox = 99;
-    CHECK(nine::curseDeal(stone(Curse::Undertow, 1), run, tuning).rank == 3);
+    CHECK(nine::curseDeal(stone(Curse::Undertow, 2), run, tuning).rank == 3);
 }
 
-TEST_CASE("curses: no more fit on him than he has slots, and nothing gets lost") {
+TEST_CASE("curses: what he carries is there for good") {
     const Tuning tuning;
     RunState run = nine::newRunState(100.0f);
-    nine::takeCurse(stone(Curse::StoppedCount), run, tuning);
-    HeldCurse used = stone(Curse::Undertow);
-    used.cooldown = 7.0f;
-    nine::takeCurse(used, run, tuning);
-    CHECK(nine::curseDeal(stone(Curse::SunkPan), run, tuning).offer == CurseOffer::Full);
-    CHECK_FALSE(nine::takeCurse(stone(Curse::SunkPan), run, tuning));
-    CHECK(nine::rankOf(run.curses, Curse::SunkPan) == 0);
-
-    const HeldCurse out = nine::replaceCurse(stone(Curse::SunkPan), {true, 1}, run);
-    CHECK(out.id == used.id);
-    CHECK(out.cooldown == 7.0f); // it goes with the stone
-    CHECK(nine::slotOf(run.curses, Curse::SunkPan) == nine::CurseSlot{true, 1});
-
+    run.nox = 99;
+    CHECK(nine::freeSlots(run.curses, tuning, true) == nine::kActiveCurses);
+    CHECK(nine::freeSlots(run.curses, tuning, false) == nine::passiveSlots(tuning));
+    CHECK(nine::takeCurse(stone(Curse::StoppedCount), run, tuning));
+    CHECK(nine::takeCurse(stone(Curse::Undertow), run, tuning));
     for (const Curse v : {Curse::TollLink, Curse::EndlessHunt, Curse::HeldBreath, Curse::FifthStroke}) {
         CHECK(nine::curseDeal(stone(v), run, tuning).offer == CurseOffer::Take);
-        nine::takeCurse(stone(v), run, tuning);
+        CHECK(nine::takeCurse(stone(v), run, tuning));
     }
-    CHECK(nine::curseDeal(stone(Curse::RiversCrust), run, tuning).offer == CurseOffer::Full);
+    CHECK(nine::freeSlots(run.curses, tuning, true) == 0);
+    CHECK(nine::freeSlots(run.curses, tuning, false) == 0);
+
+    // Full: whatever lies there, at whatever rank, changes nothing on him and costs nothing.
+    const auto before = run.curses;
+    for (size_t i = 0; i < nine::kCurseCount; ++i) {
+        const auto v = static_cast<Curse>(i);
+        if (nine::rankOf(run.curses, v) > 0) {
+            continue;
+        }
+        CHECK(nine::curseDeal(stone(v, 3), run, tuning).offer == CurseOffer::Full);
+        CHECK_FALSE(nine::takeCurse(stone(v, 3), run, tuning));
+    }
+    CHECK(run.nox == 99);
+    for (size_t i = 0; i < nine::kCurseCount; ++i) {
+        const auto v = static_cast<Curse>(i);
+        CHECK(nine::rankOf(run.curses, v) == nine::rankOf(before, v));
+        CHECK(nine::slotOf(run.curses, v) == nine::slotOf(before, v));
+    }
+    // Only a second one of its kind still does something: it raises his.
+    CHECK(nine::takeCurse(stone(Curse::Undertow), run, tuning));
+    CHECK(nine::rankOf(run.curses, Curse::Undertow) == 2);
 }
 
 TEST_CASE("curses: burning one never pays for more than it takes to make one") {
@@ -163,22 +182,6 @@ TEST_CASE("curses: chance keeps to the wanted sort, and never offers what is who
     CHECK(ranks[1] > ranks[2]);
     CHECK(ranks[2] > ranks[3]);
     CHECK(ranks[3] > 0);
-}
-
-TEST_CASE("curses: the scales give back another of the same sort and rank") {
-    const Tuning tuning;
-    std::mt19937 rng{3};
-    RunState run = nine::newRunState(100.0f);
-    nine::takeCurse(stone(Curse::TollLink, 2), run, tuning);
-    nine::takeCurse(stone(Curse::HeldBreath, 1), run, tuning);
-    for (int i = 0; i < 200; ++i) {
-        const auto got = nine::weighCurse(rng, stone(Curse::TollLink, 2), run.curses);
-        REQUIRE(got);
-        CHECK(got->rank == 2);
-        CHECK_FALSE(nine::isActive(*nine::curseFromId(got->id)));
-        CHECK(got->id != nine::curseId(Curse::TollLink));
-        CHECK(got->id != nine::curseId(Curse::HeldBreath));
-    }
 }
 
 TEST_CASE("curses: a run through Arena I finds enough to fuse, and two runs differ") {

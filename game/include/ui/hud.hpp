@@ -36,6 +36,8 @@ enum class Art : int {
     Rays,
     Smoke,
     Rule,
+    CurseStones, ///< 4 x 4: a stone for each `Curse`, then an empty place.
+    CurseSigns,  ///< The light in them, white: tinted by rank.
     Count
 };
 inline constexpr size_t kArtCount = static_cast<size_t>(Art::Count);
@@ -155,6 +157,8 @@ public:
     void drawBanner(ImDrawList* dl, const HudModel& m, float s);
     /// One image, for menus that show the same things (the skill tree's wallet).
     void image(ImDrawList* dl, Art art, ImVec2 center, ImVec2 half, ImU32 tint = IM_COL32_WHITE) const;
+    /// One of the 4 x 4 pictures in `art`.
+    void tile(ImDrawList* dl, Art art, int index, ImVec2 center, float half, ImU32 tint = IM_COL32_WHITE) const;
 
 private:
     /// A bit of Nox on its way from him to the counter.

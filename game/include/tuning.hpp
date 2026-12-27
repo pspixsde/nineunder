@@ -218,7 +218,6 @@ struct CurseTuning {
     int burnUnbroken = 4;
     float burnSeconds = 0.7f; ///< He holds the key so long.
     float reach = 2.3f;      ///< Metres from which he can take one.
-    int weighings = 3;       ///< At the great scales, once every chain is broken; one less for each that holds.
     float chanceRestless = 0.18f;
     float chanceUnbroken = 0.03f;
     float twinWeight = 3.0f; ///< How much likelier one he already carries comes up.

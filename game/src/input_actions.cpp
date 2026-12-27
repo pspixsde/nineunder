@@ -29,7 +29,6 @@ constexpr std::array<ActionInfo, kActionCount> kActions{{
     {"Take / use", "bind_interact", InputBinding::key(Key::F)},
     {"Curse 1", "bind_curse_1", InputBinding::key(Key::Num1)},
     {"Curse 2", "bind_curse_2", InputBinding::key(Key::Num2)},
-    {"Curses", "bind_curses", InputBinding::key(Key::V)},
 }};
 
 } // namespace

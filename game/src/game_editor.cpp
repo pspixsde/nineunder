@@ -278,7 +278,7 @@ void GameApp::drawMapEditorUi() {
     ImGui::SetNextWindowSize(ImVec2{380.0f * s, 860.0f * s}, ImGuiCond_Always);
     ImGui::Begin("##MapEditor", nullptr,
                  ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoSavedSettings);
-    ImGui::PushFont(ui::fonts().heading, 0.0f);
+    ImGui::PushFont(ui::fonts().heading, 17.0f);
     ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(ui::col::kBronze), "MAP EDITOR");
     ImGui::PopFont();
     ImGui::TextDisabled("WASD/QE move - RMB look - LMB drag");

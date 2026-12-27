@@ -601,8 +601,7 @@ the Nox he can still swap the better one in.
 | Burn a Restless one (Nox) | `curses.burnRestless` | 2 | |  |
 | Burn an Unbroken one (Nox) | `curses.burnUnbroken` | 4 | |  |
 | Hold to burn (s) | `curses.burnSeconds` | 0.7 | | Long enough not to happen by accident |
-| Reach (m) | `curses.reach` | 2.3 | | To take one, or to use the great scales |
-| Weighings | `curses.weighings` | 3 | | At the great scales, less one for each toll chain still whole |
+| Reach (m) | `curses.reach` | 2.3 | | To take one |
 | Chance of Restless | `curses.chanceRestless` | 0.18 | |  |
 | Chance of Unbroken | `curses.chanceUnbroken` | 0.03 | |  |
 | Weight of one he carries | `curses.twinWeight` | 3 | | 1 = like any other |

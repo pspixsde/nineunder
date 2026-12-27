@@ -774,8 +774,8 @@ void GameApp::runDevAbilityPlan(float dt) {
             } else {
                 takeNearCurse();
             }
-        } else if (it->ability == "curses" || it->ability == "weigh") { // their screen, or the great scales'
-            openCurseScreen(it->ability == "weigh" ? CurseScreen::Weigh : CurseScreen::Look);
+        } else if (it->ability == "hub") { // Tab
+            toggleSkillTree();
         } else if (it->ability.starts_with("stone")) { // stonetoll_link:2 falls in front of him
             const size_t colon = std::min(it->ability.find(':'), it->ability.size());
             const nu::Vec3 at = character().position() + playerFlatForward() * 1.4f;

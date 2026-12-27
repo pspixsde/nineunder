@@ -79,6 +79,9 @@ void GameApp::onInit() {
     camera().setDistance(kCameraDistance);
     camera().setPivot(kPlayerShoulderAboveCenter + 0.25f, kCameraShoulder, 0.15f);
     loadSettings(settings_);
+    if (const auto scale = argValue("--gui")) {
+        devGui_ = std::strtof(scale->c_str(), nullptr);
+    }
     ui::initTheme(imgui(), gui());
     applySettings();
     rescanSounds();
@@ -289,6 +292,9 @@ void GameApp::onInit() {
         if (got == 4) {
             skillForceHover_ = skillTree_.find(node);
         }
+    }
+    if (const auto view = argValue("--curseview")) {
+        curseForceHover_ = std::atoi(view->c_str());
     }
     if (const auto path = argValue("--camlog")) {
         camLog_.open(*path);
@@ -855,7 +861,7 @@ bool GameApp::consumeActionPressed(Action action) {
 }
 
 bool GameApp::isSimulating() const {
-    return screen_ == AppScreen::Playing && !skillTreeOpen_ && !curseScreenOpen();
+    return screen_ == AppScreen::Playing && !skillTreeOpen_;
 }
 
 nu::Vec3 GameApp::playerFlatForward() {
@@ -1103,7 +1109,6 @@ void GameApp::killPlayer() {
         return;
     }
     closeSkillTree();
-    closeCurseScreen();
     run_.hp = 0.0f;
     player_.windups.clear();
     player_.braceTimer = 0.0f;
@@ -1130,11 +1135,6 @@ void GameApp::onEscapePressed() {
     if (skillTreeOpen_) {
         playUiBack();
         closeSkillTree();
-        return;
-    }
-    if (curseScreenOpen()) {
-        playUiBack();
-        closeCurseScreen();
         return;
     }
     if (screen_ == AppScreen::MapEditor) {
@@ -1322,12 +1322,7 @@ void GameApp::onFixedUpdate(float dt) {
         saveSettings(settings_);
     }
     if (screen_ == AppScreen::Playing && consumeActionPressed(Action::SkillTree)) {
-        closeCurseScreen();
         toggleSkillTree();
-    }
-    if (screen_ == AppScreen::Playing && consumeActionPressed(Action::Curses)) {
-        closeSkillTree();
-        curseScreenOpen() ? closeCurseScreen() : openCurseScreen(CurseScreen::Look);
     }
 
     if (screen_ == AppScreen::MapEditor) {
@@ -1352,7 +1347,7 @@ void GameApp::onFixedUpdate(float dt) {
             character().update(dt, nu::Vec3{0.0f}, false); // settle onto the shore (no input)
             pollIntroSkip();
         }
-        if (curseScreenOpen()) {
+        if (skillTreeOpen_) {
             runDevAbilityPlan(dt); // scripted clicks on it
         }
         if (screen_ == AppScreen::Intro) {

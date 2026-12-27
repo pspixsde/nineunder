@@ -305,6 +305,45 @@ under `events` in `clips.json`.
 where iron meets stone there are chips and dust, never fire (`steel_fx.cpp`). The lantern's glass, embers,
 flames and light all follow how full it is (`drawWardenLights`); empty, it has none.
 
+### Swarmer and nest (`chr_swarmer`, `chr_nest`) — what lives in the Comb
+
+Arena II's small enemy and where it comes from (`LORE.md`). **Not in a map yet:** `--test-enemy nest`, `--test-enemy swarmer`, or
+`nest12@1` in `--autoability` (a nest 12 m ahead of him in any arena).
+The swarmer: body 0.5 m, wings about 1 m, 23k triangles, 45 joints, 11 clips at 60 fps, two materials (body; clear wings, drawn last and blended).
+The nest: 3 m, 61k triangles, 72 joints, 5 clips at 30 fps, one 4096 sheet. It is hollow from the start, so the living nest and the wreck are the same mesh.
+After `references/arena-2-swarmer.jpeg` and `references/arena-2-nest.jpeg`, which are only on the owner's PC. Sculpted, painted and animated
+entirely by script, in `assets/source/character/chr_hive/`; work files go to `build/hive/`:
+
+| Script | Job |
+|--------|-----|
+| `sculpt.py`, `bake.py`, `motion.py`, `look.py` | Tools: solids and folds, sculpt to game mesh with maps, animation curves (`lag`, `ring`), pictures without the game |
+| `swarmer_body.py`, `swarmer_bake.py`, `swarmer_export.py` | The swarmer, in this order. Joints: `swarmer_rig.py`, clips: `swarmer_clips.py` |
+| `nest_body.py`, `nest_bake.py [size]`, `nest_export.py` | The nest, in this order, after the swarmer (its heads look out of the holes). Joints: `nest_rig.py`, clips: `nest_clips.py`. The export also writes `game/src/nest_holes.cpp`: where the holes are |
+| `check.py` | Measures every clip: loop seams, floor, joins, and whether a piece of the wreck hangs in the air. Fails on a broken limit |
+| `look_model.py`, `look_nest.py`, `look_pieces.py` | Pictures of a finished GLB, or of the sculpt |
+
+| Clip | Cue |
+|---|---|
+| `emerge` | Squeezes out of a hole in three shoves and lets go at 0.34 s; backwards when it goes home |
+| `fly`, `dash`, `dive` | Hovering, darting, coming at him with its legs forward. The game adds the lean (`swarmerLean`) |
+| `rear`, `bite` | The warning; the jaws meet at 0.062 s, then it pushes itself off him |
+| `hit`, `death`, `land` | Thrown about; falls with its wings still beating; lands, bounces once and curls up |
+| `crawl`, `idle` | The last few out of the wreck |
+| nest `idle`, `awake` | Breathes slowly; breathes fast, the holes working |
+| nest `wake` | Clenches, and every hole tears open at 0.32 s |
+| nest `hit`, `death` | A blow runs through it; swells and bursts along the groove at 0.62 s, then sinks into itself. The wreck stays |
+
+The moments above are constants in `swarm.hpp`; `test_swarm.cpp` holds the models to them.
+
+**Putting a nest into an arena.** Call `spawnNest(position, yaw, place)` where the arena's other enemies are spawned (`syncEnemiesFromMap`); it does
+the rest: its collider, waking, the swarm, the wreck. What to know:
+
+- With a `place`, that place is cleared only when the nest is destroyed and everything that came out of it is dead, the last crawlers included. With -1 it counts for nothing.
+- It wants flat ground, about 1.6 m of room around it and 4 m above. It adds no obstacle to the nav grid: add one of about 1.2 m if enemies on foot share the place.
+- Swarmers stop at anything a shot stops at, look for him along the nav grid when they cannot see him, and stay inside `arena_.island`.
+- `swarm.leash` (34 m) has to be longer than the place is wide, or he can shoot the nest from where the swarm gives up.
+- The nest is one more static mesh of 61k triangles per nest; the models are loaded at start like every enemy.
+
 ### Enemy playback and export
 
 **Out of the husk.** The Imp's `hatch` (`chr_imp_moves.glb`, `moves.py`, 0.7 s = `enemies.imp.riseDuration`) starts folded up as the husk sat and ends standing.

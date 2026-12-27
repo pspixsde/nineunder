@@ -152,6 +152,9 @@ See `README.md`. Short path: VS Developer shell → `cmake --preset dev` →
   the Weighing Court and the last waves are not yet checked by hand. His sounds are placeholders, with no footsteps or coffin drag. Open on the model:
   finger and toe nails, a small pit in the skin of his upper back, a rough strap patch beside it.
 - **Wardens.** The twins reuse Brute sounds. Kick, lantern, flames, chain snare, pair play and rage are checked in scripted runs only: feel, fairness and the difficulty after buying skills are not yet checked by hand.
+- **Swarmers and nest.** Not in a map yet; see [putting a nest into an arena](docs/CHARACTERS.md#swarmer-and-nest-chr_swarmer-chr_nest--what-lives-in-the-comb). Checked in tests and
+  scripted runs: waking, the burst, circling, bites, shots, Q, the nest's death, the last crawlers, one nest among Arena I's columns, forgetting him. Not seen: how they find a way round a long wall,
+  two nests at once, curses and most skills on them, them flying back into their holes (tested, not looked at). Sounds were never listened to by a person. Feel, difficulty, XP and how readable a full swarm is are not yet checked by hand.
 - **Body collision.** Checked in tests and scripted fights (pressing, circling, dashes, a swarm, a corner, a plugged gap): how solid
   Brutes and Wardens feel, the pull of a swarm on his speed and the harder fights up close are not yet checked by hand.
 - **Curses.** The rules are tested. Seen in scripted runs: all four active ones (The Stopped Count on a Brute and on both Wardens), The Held Breath, The Fifth Stroke, The Endless Hunt's count,

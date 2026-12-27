@@ -6,7 +6,7 @@ How sound is wired, where files go, and where each sound comes from.
 
 | Folder | Holds | Bus (Settings slider) |
 |--------|-------|-----------------------|
-| `assets/audio/sfx/` | one-shot events, `loop_ult` | Effects |
+| `assets/audio/sfx/` | one-shot events, `loop_ult`, `loop_swarm` | Effects |
 | `assets/audio/amb/` | ambience beds and world loops | Ambience |
 | `assets/audio/music/` | menu / arena music | Music |
 
@@ -65,6 +65,14 @@ Fallback = what plays if the event's own files are removed (a pitch-shifted othe
 | `brute_swing` | Brute brings it down | at Brute | `slash_swing` ×0.6 | Placeholder only |
 | `brute_slam` | the coffin lands | where it lands | `finisher_slam` ×0.75 | Placeholder only |
 | `brute_death` | Brute dies | at Brute | `hellhound_death` ×0.62 | Placeholder only |
+| `nest_wake` (2) | a nest clenches and its holes tear open (at 0.34 s) | at nest | `husk_hatch` ×0.6 | Own work, synthesized (`hive_mix.py`) |
+| `nest_hit` (2) | a shot goes into it | at nest | `ink_splat` ×0.8 | Own work, same script |
+| `nest_burst` (2) | it bursts | at nest | `husk_hatch` ×0.5 | Own work, same script |
+| `swarmer_emerge` (3) | one squeezes out of a hole, or crawls out of the wreck | at swarmer | `ink_splat` ×1.3 | Own work, same script |
+| `swarmer_rear` (3) | jaws clicking faster and faster: it is about to dive | at swarmer | `imp_windup` ×1.6 | Own work, same script |
+| `swarmer_dart` (3) | it dives, or takes off from the ground | at swarmer | `slash_swing` ×1.6 | Own work, same script |
+| `swarmer_bite` (3) | its jaws meet in him, the barrier or the husk | at swarmer | `impact_bone` ×1.5 | Own work, same script |
+| `swarmer_death` (3), `swarmer_land` (3) | it dies; it hits the ground | at swarmer | `impact_bone` ×1.2, ×0.8 | Own work, same script |
 | `husk_hatch` (3) | an Imp comes out of its husk, with `break_bone` | at husk | `imp_windup` ×0.77 | Own mix (synth + CC0 Kenney + `imp_windup`) |
 | `wave_stir` (3) | the next wave stirs: rock groans, husks creak | global | `imp_windup` ×0.55 | Own mix (synth + CC0 Kenney) |
 | `gate_open` | arena cleared | global | `fireball_hit` ×0.45 | ElevenLabs |
@@ -91,6 +99,7 @@ Fallback = what plays if the event's own files are removed (a pitch-shifted othe
 | `loop_vale` | amb | the vale in the gate's cutscenes; fades as it dissolves | own work, synthesized (`assets/source/audio/vale_mix.py`) |
 | `vale_fade` | amb | the vale dissolving. Played once: the scene ends before the file does | own work, same script |
 | `loop_ult` | sfx | while the ultimate is active | ElevenLabs |
+| `loop_swarm` | sfx | wings: one bed for all swarmers in the air, louder the more there are, from where most of them are | own work, synthesized (`assets/source/audio/hive_mix.py`) |
 | `music_menu` | music | menus | later (optional) |
 | `music_arena` | music | in a run | later (optional) |
 

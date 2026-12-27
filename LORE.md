@@ -290,7 +290,7 @@ in it, a habit or a wish the being never finished, and that scratches itself int
 Nox can feed a curse, and why a curse burns down to a little Nox.
 
 **How he carries them** — Scoriath is molten rock under a crust. He does not wear a curse, he **presses it into his crust and lets it melt in**. Two curses
-of the same sort want the same thing, and in enough heat they become one. If he takes one out again, it hardens as it cools.
+of the same sort want the same thing, and in enough heat they become one. What has melted in never comes out again.
 
 **How much is left of it** —
 
@@ -304,8 +304,7 @@ of the same sort want the same thing, and in enough heat they become one. If he 
   ink lets nothing go. They stopped emptying them long ago.
 - **The Scavenger Brutes** pick them up like everything else and do not know what they have.
 - **Coffins** sometimes hold one, and a Hellhound may have swallowed one with whatever it ate.
-- **The great scales** still weigh. Whoever lays a curse in the high pan finds another of the same worth in the low one. The toll chains hang on the same
-  works; each one that breaks frees the pans once more.
+- **The great scales** hold none. They weighed what could still be laid down, and a curse cannot.
 
 **The ones he can find in the Grey Threshold** —
 

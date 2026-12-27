@@ -587,8 +587,10 @@ carries comes up three times as often, so nearly every run gets to choose a fusi
 
 **3. Burning is change, not income.** A burnt stone pays less than it cost to make.
 
-**4. The rank is the better of the two, plus one.** So a Restless find is never worth less than a Faded one, and without
-the Nox he can still swap the better one in.
+**4. The rank is the better of the two, plus one.** So a Restless find is never worth less than a Faded one.
+
+**5. A curse is for good.** Six places, about ten stones: taking one early costs the choice later. Burning is only for what still
+lies on the ground, so a full build pays Nox and nothing else.
 
 ### Finding, fusing, burning
 

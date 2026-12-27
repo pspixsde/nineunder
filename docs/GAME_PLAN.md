@@ -136,8 +136,8 @@ One at a time, each with its own lore, enemies, boss question and way in. Furthe
 Emil's earlier note: an inventory of nine items, three of them active, dropping at random from killed enemies.
 
 **Built: curses.** Emil asked for two active items, three or four passive ones, three ranks, and fusing two of the same with Nox. That replaces the nine slots.
-What they are: `LORE.md` → *Items and artifacts*. Numbers: [`BALANCE.md`](../BALANCE.md) → *Curses*. From the ideas below, the Brutes, the dead ends and the bargain
-(the great scales) are in. A piece of the boss is not: the Wardens drop none so far.
+What they are: `LORE.md` → *Items and artifacts*. Numbers: [`BALANCE.md`](../BALANCE.md) → *Curses*. From the ideas below, the Brutes and the dead ends are in.
+The bargain is not: a curse is for good (Emil), so the great scales are only a landmark. Nor is a piece of the boss: the Wardens drop none so far.
 
 **The proposal it grew from: found, then burned in.** Scoriath is molten rock, so he does not wear an item. He melts it into his body.
 That gives us forging without a shop or a blacksmith. Sources that already fit the world:

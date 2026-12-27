@@ -189,6 +189,9 @@ What was checked in scripted runs, and what only in code: [content checks](DEVEL
 - Does a run find enough stones, or too many? Do two runs feel different?
 - Which curse is always taken, which never? Does The Stopped Count make the Wardens too easy?
 - Are the bowls easy to spot without being told? Is the card in the way during a fight?
+- Curses are permanent now. Is "take it or wait" a real decision, and is it clear before the first `F` that it is for good?
+- Can you tell all twelve signs apart in a fight? Does the hub on `Tab` answer every question about them?
+- The new lettering: is anything harder to read than before?
 
 ### Unreleased — A Brute with a mind of his own, and solid bodies
 

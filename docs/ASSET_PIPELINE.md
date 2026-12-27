@@ -47,6 +47,10 @@ python assets/source/ui/compose.py build/ui_layers
 Each script takes names after the folder to rebuild only those. File names and order match `ui::Art` in
 `game/include/ui/hud.hpp`; `hud.cpp` relies on the frames' slot sizes, noted next to each frame in `render_frames.py`.
 
+Two more scripts need neither Blender nor layers. `python assets/source/ui/curses.py` draws the curse stones and their signs and writes the
+same signs as strokes into `assets/data/curses.json` (`--sheet file.png` shows all of them at HUD size).
+`python assets/source/fonts/make_fonts.py` (fontTools) cuts the game's fonts from Cinzel and EB Garamond.
+
 ## Before committing
 
 1. Keep the source, reproducible scripts and intended outputs together. Keep temporary renders

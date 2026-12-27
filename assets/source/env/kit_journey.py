@@ -438,47 +438,6 @@ def pylon():
     return [p, d]
 
 
-def tolls():
-    """One link of the chain that holds the bridge up (the game hangs it), and what it is anchored in."""
-    one = Piece('toll_link', ground=False)
-    one.add(link(1.30, .125), 'iron', (.74, .62, .53), sharp=70, ao=.9)
-    t = Thing('anchor', reach=.9)
-    block = lathe([(1.12, -.12), (1.12, .5), (1.02, .62), (.92, 1.45), (1.0, 1.56), (1.0, 1.80), (.90, 1.88)], 8)
-    t.add('body', wear(block, 1800, .05, chips=26, chip=.28, rough=.010, tris=3000), 'limestone', (.74, .72, .70), rot=(0, PI / 8, 0), sharp=36, paint=weathered)
-    a = np.linspace(-.15, PI + .15, 15)
-    t.add('shackle', tube([(math.cos(q) * .62, 1.95 + math.sin(q) * .92, 0) for q in a], .15, 9), 'iron', RUST, sharp=70)
-    t.add('shackle', rod((-.95, 1.98, 0), (.95, 1.98, 0), .13, 10), 'iron', IRON, sharp=60)
-    for k in range(4):                                     # straps that keep the stone from bursting
-        q = k * PI / 2 + PI / 4
-        t.add(f'strap{k}', box(.24, 1.9, .07, .012), 'iron', IRON, loc=(math.sin(q) * 1.05, .92, math.cos(q) * 1.05), rot=(-.055, q, 0))
-    seeds = [(math.cos(k * 2 * PI / 7) * .7, y, math.sin(k * 2 * PI / 7) * .7) for k in range(7) for y in ((.95, 1.6) if k % 2 else (1.25,))]
-    t.shatter('body', [(0, .1, .2), (.3, .12, -.4), (-.5, .15, -.2), *seeds], (1.14, 1.04, .94))
-    r = rnd(1810)
-    base = ('body00', 'body01', 'body02')
-    names = [g for g in t.groups if g not in base]
-    hurt = sum((t.moved(g) for g in base), [])
-    for g in names:
-        d = t.centre(g) * [1, 0, 1]
-        push = d / max(np.linalg.norm(d), 1e-3) * r.uniform(.02, .075)
-        hurt += t.moved(g, euler(r.normal(0, .035, 3)), push + [0, r.uniform(-.02, .02), 0])
-    rest = sum((t.moved(g) for g in base), [])
-    for k, g in enumerate([g for g in names if g.startswith('body')][:7] + ['strap0', 'strap2']):
-        q, d = k * .72 + r.uniform(0, .4), r.uniform(1.2, 1.9)
-        rest += t.laid(g, (math.cos(q) * d, math.sin(q) * d), r.uniform(0, 6), t.centre(g) * [1, 0, 1] + [.01, .1, 0], r.normal(0, .12))
-    out = t.pieces(hurt, rest, base)
-    runes = Piece('anchor_runes', ground=False)            # the binding burnt into it: what to strike
-    for k in range(8):
-        q = k * PI / 4 + PI / 8 + PI / 8
-        glyph = [(-.13, -.2), (-.13, .2), (.13, .2), (.13, -.2), (0, 0), (0, .24), (0, -.24)]
-        path = [glyph[i] for i in rnd(1820 + k).choice(len(glyph), 5, replace=False)]
-        turn = euler((-.06, q, 0))
-        for a, b in zip(path, path[1:]):
-            dx, dy = b[0] - a[0], b[1] - a[1]
-            m = move(box(math.hypot(dx, dy) + .03, .035, .05), ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, 0), (0, 0, math.atan2(dy, dx)))
-            runes.add(m, 'glow', loc=(math.sin(q) * .925, 1.04, math.cos(q) * .925), rot=turn)
-    return [one, *out, runes]
-
-
 # ---- The Collectors' things ----------------------------------------------------------------------------------
 
 def half_width(z):

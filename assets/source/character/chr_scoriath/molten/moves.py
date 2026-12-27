@@ -1,4 +1,4 @@
-"""What the ground does to him (wading in ink, dropping off a ledge, landing), and the finisher on a Hellhound. Own file and own GLB
+"""What the ground does to him (wading in ink, dropping off a ledge, landing), the finisher on a Hellhound, and breaking a toll stone. Own file and own GLB
 (`export.py moves` -> chr_scoriath_moves.glb), so that a new move does not cost another copy of the model in git.
 
 The game: player_animator.cpp. Numbers it needs are in WADE_*; the clips are blended as part of his gait, so he can
@@ -261,6 +261,74 @@ def snared():
     return ground(ch, n)
 
 
-CLIPS = {"snared": snared, "knockdown": knockdown, "wade": wade, "fall": fall, "land": land, "finisher_hound": finisher_hound}
+# Seconds into the clip (game: toll_break.hpp): his palms hit the stone, his hands are in it to the wrists, the heat has it, it bursts.
+TOLL_DUR = 3.50
+TOLL_PLANT, TOLL_SUNK, TOLL_HOT, TOLL_BURST, TOLL_FREE = .50, 1.22, 1.50, 2.45, 3.10
+TOLL_FACE = 1.16                    # metres from his middle to the side of the stone, as high as his hands (kTollStand)
+TOLL_HANDS = (.215, 1.20)           # out and up
+
+
+def toll_break():
+    """A stone that holds up a bridge, and no tool but himself. He steps into it and both palms land like a hammer. Then
+    the weight comes: hips under it, back foot digging, and the claws go in, hand by hand, up to the wrists. He stands there and lets the heat
+    go down his arms, shaking with it, sinks under it, rears up. It bursts in his hands and throws his arms wide."""
+    from solver import solve
+    d = TOLL_DUR
+    p, s, h, b, f = TOLL_PLANT, TOLL_SUNK, TOLL_HOT, TOLL_BURST, TOLL_FREE
+    stand = _feet((.40, 0, 0, 0, .10), (-.52, .07, 26, 24, .10))
+    deep = _feet((.42, 0, 0, 0, .12), (-.66, .10, 34, 32, .12))
+    flat = dict(cu=6, cf=20, wf=-46, wd=0, fc=-14, fs=22, tc=-12, ex=.75, ey=-.45, ez=-.15)       # palms on the stone
+    sunk = dict(cu=8, cf=26, wf=-14, wd=0, fc=10, fs=16, tc=4, ex=.85, ey=-.30, ez=-.10)
+    ch, n = poses(d, [
+        # he winds up as he steps in: chest open, both hands back at his ribs
+        (.0, dict(py=0)),
+        (.20, {**dict(py=-.02, pz=-.06, ppitch=-8, sp=-26, hp=-2, sy=6, pyaw=4), **_feet((.24, .20, -10, 0, .08), (-.20, .02, 10, 8, .08)),
+               **both(cu=16, cf=-22, wf=-40, fc=-22, fs=22, ex=.8, ey=.1, ez=-.8)}),
+        (.34, {**dict(py=-.03, pz=-.03, ppitch=-6, sp=-28, hp=2, sy=5, pyaw=3), **_feet((.42, .16, -8, 0, .10), (-.40, .04, 20, 16, .10)),
+               **both(cu=18, cf=-24, wf=-52, fc=-24, fs=24, ex=.8, ey=.1, ez=-.8)}),
+        (p, {**dict(py=-.13, pz=.13, ppitch=0, sp=-20, hp=10, sy=0, pyaw=0), **stand, **both(**flat)}),
+        (p + .07, {**dict(py=-.16, pz=.16, ppitch=2, sp=-14, hp=18), **both(cu=0)}),
+        (p + .16, {**dict(py=-.12, pz=.12, ppitch=0, sp=-20, hp=6), **stand, **both(**flat)}),
+        # the weight: first the left hand goes in, then the right, then both to the wrists
+        (.80, {**dict(py=-.20, pz=.17, ppitch=4, sp=-16, sy=-12, sr=-6, hp=14, hr=6, pyaw=-5), **stand, **left(cu=2, cf=28, wf=-30, fc=0), **right(cu=12, cf=14)}),
+        (1.02, {**dict(py=-.24, pz=.20, ppitch=6, sp=-16, sy=11, sr=6, hp=14, hr=-6, pyaw=4), **deep, **left(cu=8, cf=20, wf=-18, fc=8), **right(cu=2, cf=30, wf=-22, fc=4)}),
+        (s, {**dict(py=-.27, pz=.23, ppitch=7, sp=-15, sy=0, sr=0, hp=18, hr=0, pyaw=0), **deep, **both(**sunk)}),
+        # the heat goes down his arms: his back rounds over it, his head sinks between them
+        (h, {**dict(py=-.28, pz=.21, ppitch=8, sp=-10, hp=26), **deep, **both(cu=14, cf=24)}),
+        (1.86, {**dict(py=-.32, pz=.19, ppitch=10, sp=-3, sy=4, hp=36, hr=4), **deep, **both(cu=18, cf=22)}),
+        (2.08, {**dict(py=-.31, pz=.19, ppitch=9, sp=-5, sy=-4, hp=32, hr=-4), **deep, **both(cu=18, cf=22)}),
+        # and up: he rears back with his hands still in it, and tears it open from inside
+        (b - .10, {**dict(py=-.20, pz=.27, ppitch=2, sp=-24, sy=0, hp=-14, hr=0), **deep, **both(cu=10, cf=12, wf=-10, fc=26)}),
+        (b, {**dict(py=-.17, pz=.30, ppitch=1, sp=-30, hp=-24), **deep, **both(cu=10, cf=4, wf=-6, fc=30)}),
+        (b + .09, {**dict(py=-.09, pz=.0, ppitch=-12, sp=-48, hp=-34), **_feet((.40, .02, -8, 0, .12), (-.62, .06, 22, 18, .12)),
+                   **both(cu=16, cf=-24, wf=-24, wd=-6, fc=-24, fs=28, tc=-14, ex=.4, ey=-.75, ez=-.3)}),
+        (b + .22, {**dict(py=-.11, pz=-.05, ppitch=-13, sp=-50, hp=-30), **stand, **both(cu=12, cf=-28, wf=-28, wd=-8, fc=-24, fs=30, tc=-14, ex=.4, ey=-.7, ez=-.3)}),
+        (b + .44, {**dict(py=-.10, pz=-.03, ppitch=-9, sp=-38, hp=-16), **stand, **both(cu=8, cf=-18, wf=-16, wd=-4, fc=-16, fs=22, tc=-8, ex=.5, ey=-.4, ez=-.4)}),
+        # the arms sink, he looks at what is left of it
+        (f, {**dict(py=-.05, pz=.0, ppitch=-2, sp=-14, hp=8), **_feet((.26, .06, 6, 0, .06), (-.20, .02, 12, 8, .06)), **both(cu=3, cf=-4, wf=-4, wd=0, fc=-6, fs=8, tc=0, ex=.1, ey=-.1, ez=-.1)}),
+        (f + .20, _feet((.04, .02, 3, 0, .02), (-.03, .03, 5, 2, .02))),
+    ], lag=.25)
+    t = np.arange(n) / clips.FPS
+    X = solve(ch, n)[3]
+    own = {k: X[0, rig.INDEX[f"hand_{k}"]] * [1 if k == "l" else -1, 1, 1] for k in "lr"}
+    x, y, on, z = *TOLL_HANDS, TOLL_FACE - .09, TOLL_FACE
+    back = [(.0, None), (.22, (.42, 1.34, .02)), (.36, (.40, 1.40, .06)), (p, (x, y, on)), (p + .10, (x, y, on))]
+    way = {"l": [(.68, (x, y, on)), (.82, (x, y - .01, z + .01)), (.98, (x, y - .01, z + .02))],          # in, hand after hand
+           "r": [(.86, (x, y, on)), (1.02, (x, y - .01, z + .02)), (1.10, (x, y - .01, z + .03))]}
+    after = [(s, (x, y - .02, z + .09)), (h, (x, y - .02, z + .10)), (b - .10, (x + .01, y - .01, z + .09)), (b, (x + .04, y + .01, z + .07)),
+             (b + .09, (.76, 1.52, .66)), (b + .22, (.92, 1.50, .16)), (b + .44, (.80, 1.30, .14)), (f, (.50, .96, .24)), (d, None)]
+    into = np.interp(t, [0, .10], [0, 1])
+    out = np.interp(t, [b + .50, d - .06], [1, 0])
+    amount = into * out * out * (3 - 2 * out)
+    ch, n = hold(ch, n, {k: (track(n, [(at, own[k] if q is None else q) for at, q in back + way[k] + after]), amount) for k in "lr"})
+    # it fights him: a slow heave while he drives his hands in, then every muscle shakes, harder and harder until it gives
+    load = np.interp(t, [.62, .74, s, h, b - .06, b], [0, .5, .5, .6, 1.9, 0])
+    buzz = lambda q, o: load * np.sin(2 * np.pi * q * t + o)  # noqa: E731
+    clips.add(ch, sy=.6 * buzz(12, 0), sr=.7 * buzz(10.5, 1), hr=1.2 * buzz(11, 2), hp=1.1 * buzz(13, .5), cu_l=1.5 * buzz(12, 1), cu_r=1.5 * buzz(11, 2.4),
+              hx_l=.004 * buzz(13, 0), hx_r=.004 * buzz(12, 2), py=.004 * buzz(11.5, 1.4))
+    return ground(ch, n)
+
+
+CLIPS = {"snared": snared, "toll_break": toll_break, "knockdown": knockdown, "wade": wade, "fall": fall, "land": land, "finisher_hound": finisher_hound}
 LOOPS = {"wade"}
 assert not set(CLIPS) & set(clips.CLIPS)

@@ -2,7 +2,8 @@
 
     python assets/source/env/textures.py            # first: the wall is displaced by its texture
     blender -b --factory-startup -P assets/source/env/kit.py -- columns arches ruins iron urns husk tally wall windows piers gate den crevice
-        ramparts statues scales bridges pylon tolls coffins cart lantern ferry ribs     # kit_journey.py
+        ramparts statues scales bridges pylon coffins cart lantern ferry ribs     # kit_journey.py
+        tolls                                                                           # kit_toll.py
         snare                                                                           # kit_snare.py
         details                                                                         # kit_details.py
 
@@ -20,6 +21,7 @@ from kit_den import den
 import kit_crevice
 import kit_journey
 import kit_snare
+import kit_toll
 
 PI = math.pi
 STONE = (1.0, .99, .96)
@@ -899,7 +901,7 @@ def gate():
 
 GROUPS = dict(columns=columns, arches=arches, ruins=ruins, iron=iron, urns=urns, husk=husks, tally=tally, wall=wall, windows=windows, piers=piers, gate=gate, den=den, crevice=kit_crevice.crevices,
               ramparts=kit_journey.ramparts, statues=kit_journey.statues, scales=kit_journey.scales, bridges=kit_journey.bridges, pylon=kit_journey.pylon,
-              tolls=kit_journey.tolls, coffins=kit_journey.coffins, cart=kit_journey.cart, lantern=kit_journey.lantern, ferry=kit_journey.ferry, ribs=kit_journey.ribs,
+              tolls=kit_toll.tolls, coffins=kit_journey.coffins, cart=kit_journey.cart, lantern=kit_journey.lantern, ferry=kit_journey.ferry, ribs=kit_journey.ribs,
               snare=kit_snare.snare)
 
 if __name__ == '__main__':

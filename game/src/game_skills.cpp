@@ -1,4 +1,5 @@
-// Skill tree (PLAYTEST #17): open / close, buying nodes, the constellation view. The tree's
+// The hub on Tab: the skill tree (PLAYTEST #17: open / close, buying nodes, the constellation view), and on its left what he
+// carries, the passive and the curses (game_curse_screen.cpp). The tree's
 // data and rules are in skill_tree.json / skill_tree.hpp.
 #include "game_app.hpp"
 
@@ -19,7 +20,7 @@ namespace {
 
 constexpr float kZoomMin = 0.6f;
 constexpr float kZoomMax = 1.8f;
-constexpr float kTreeRadius = 8.4f; ///< Tree units the default view fits (nodes reach ~7, labels ~8).
+constexpr float kTreeRadius = 7.8f; ///< Tree units the default view fits (nodes reach ~7).
 
 ImU32 rgb(const std::array<int, 3>& c, float alpha = 1.0f) {
     return IM_COL32(c[0], c[1], c[2], static_cast<int>(255.0f * std::clamp(alpha, 0.0f, 1.0f)));
@@ -80,19 +81,18 @@ void GameApp::tryUnlockSkill(int node) {
                  run_.pureNox);
 }
 
-void GameApp::drawPassiveCard(ImDrawList* dl, ImVec2 at, float right, float s, float time) {
+float GameApp::drawPassiveCard(ImDrawList* dl, ImVec2 at, float width, float s, float time) {
     const SkillPassive& passive = skillTree_.passive;
     if (passive.name.empty()) {
-        return;
+        return at.y;
     }
     ImFont* body = ui::fonts().body;
-    const float width = std::clamp(right - at.x, 210.0f * s, 330.0f * s);
     const float left = at.x + 74.0f * s;
     const float wrap = at.x + width - 16.0f * s - left;
-    const float bodySize = 14.0f * s;
+    const float bodySize = 16.0f * s;
     const std::string desc = describeSkill(passive.desc, tuning_);
     const float descHeight = body->CalcTextSizeA(bodySize, 1.0e6f, wrap, desc.c_str()).y;
-    const ImVec2 max{at.x + width, at.y + 84.0f * s + descHeight};
+    const ImVec2 max{at.x + width, at.y + (passive.action == "finisher" ? 84.0f : 64.0f) * s + descHeight};
     ui::framedPanel(dl, at, max, s, ui::col::kEmber);
 
     // A mark of its own shape, always alight: nothing in the tree looks like it, because it is not for sale.
@@ -105,21 +105,23 @@ void GameApp::drawPassiveCard(ImDrawList* dl, ImVec2 at, float right, float s, f
     ui::roughDiamond(dl, mark, 9.0f * s, 406, ui::lerpColor(ui::col::kEmber, ui::col::kGold, beat));
 
     ui::text(dl, ui::fonts().heading, 11.0f * s, ImVec2{left, at.y + 13.0f * s}, ui::col::kEmber, "PASSIVE  \xC2\xB7  ALWAYS ACTIVE");
-    ui::text(dl, ui::fonts().heading, 19.0f * s, ImVec2{left, at.y + 27.0f * s}, ui::col::kBone, passive.name.c_str());
+    ui::text(dl, ui::fonts().heading, 19.0f * s, ImVec2{left, at.y + 28.0f * s}, ui::col::kBone, passive.name.c_str());
     dl->AddText(body, bodySize, ImVec2{left, at.y + 54.0f * s}, ui::col::kBoneDim, desc.c_str(), nullptr, wrap);
     if (passive.action == "finisher") {
         const std::string key = "Press " + actionKeyLabels_[static_cast<size_t>(Action::Finisher)];
         ui::text(dl, ui::fonts().bold, 13.0f * s, ImVec2{left, at.y + 60.0f * s + descHeight}, ui::col::kGold, key.c_str());
     }
+    return max.y;
 }
 
 void GameApp::drawSkillTreePanel() {
     if (!skillTreeOpen_) {
         return;
     }
-    const float s = gui();
     ImGuiIO& io = ImGui::GetIO();
     const ImGuiViewport* viewport = ImGui::GetMainViewport();
+    // Everything on it has to fit side by side, however small the window.
+    const float s = std::min({gui(), viewport->WorkSize.y / 600.0f, viewport->WorkSize.x / 1060.0f});
     const ImVec2 vpMin = viewport->WorkPos;
     const ImVec2 vpMax{vpMin.x + viewport->WorkSize.x, vpMin.y + viewport->WorkSize.y};
     const float time = static_cast<float>(ImGui::GetTime());
@@ -138,8 +140,15 @@ void GameApp::drawSkillTreePanel() {
     // The default view fits the tree between the header (title, XP, wallet) and the footer help.
     const float fitTop = vpMin.y + 128.0f * s;
     const float fitBottom = vpMax.y - 44.0f * s;
-    const ImVec2 center{(vpMin.x + vpMax.x) * 0.5f + skillPan_.x, (fitTop + fitBottom) * 0.5f + skillPan_.y};
-    const float unit = std::min(viewport->WorkSize.x, fitBottom - fitTop) * 0.5f / kTreeRadius * skillZoom_;
+    // On the left what he carries, in the rest the tree.
+    const ImVec2 column{vpMin.x + 20.0f * s, vpMin.y + 20.0f * s};
+    const float columnWidth = 312.0f * s;
+    const float treeLeft = column.x + columnWidth;
+    const float cx = 0.5f * (treeLeft + vpMax.x);
+    const bool overColumn = io.MousePos.x < treeLeft;
+    const ImVec2 center{cx + skillPan_.x, (fitTop + fitBottom) * 0.5f + skillPan_.y};
+    const float unit = std::min(vpMax.x - treeLeft, fitBottom - fitTop) * 0.5f / kTreeRadius * skillZoom_;
+    const float nodeScale = std::min(s, unit / skillZoom_ / 34.0f); // or they grow into each other
     ui::softBlot(dl, center, unit * 4.5f, 401, ui::withAlpha(ui::col::kEmberDeep, 0.10f), 6);
     for (int i = 0; i < 140; ++i) {
         const float fx = ui::hash01(i, 11);
@@ -171,12 +180,12 @@ void GameApp::drawSkillTreePanel() {
         const float base = n.kind == SkillNodeKind::Origin  ? 30.0f
                            : n.kind == SkillNodeKind::Major ? 21.0f + 4.0f * static_cast<float>(n.cost)
                                                             : 10.0f + 2.0f * static_cast<float>(n.cost);
-        return base * s * std::sqrt(skillZoom_);
+        return base * nodeScale * std::sqrt(skillZoom_);
     };
 
     // Hover (nearest node under the pointer).
     int hovered = skillForceHover_; // dev: --skillview (scripted tooltip screenshots)
-    if (hovered < 0 && ImGui::IsWindowHovered() && !skillDragging_) {
+    if (hovered < 0 && ImGui::IsWindowHovered() && !skillDragging_ && !overColumn) {
         float best = 1.0e9f;
         for (size_t i = 0; i < count; ++i) {
             const ImVec2 p = toScreen(skillTree_.nodes[i].pos);
@@ -194,36 +203,29 @@ void GameApp::drawSkillTreePanel() {
     }
     skillHoverNode_ = hovered;
 
-    // Branch names past their tips.
+    // Each branch's name stands beside its outermost node, on the side away from the middle.
     for (const SkillBranch& b : skillTree_.branches) {
-        if (b.name.empty()) {
-            continue;
-        }
-        nu::Vec2 tip{0.0f, 0.0f};
-        int n = 0;
+        const SkillNode* tip = nullptr;
         for (const SkillNode& node : skillTree_.nodes) {
-            if (node.branch == b.id) {
-                tip += node.pos;
-                ++n;
+            if (node.branch == b.id && (tip == nullptr || glm::length(node.pos) > glm::length(tip->pos))) {
+                tip = &node;
             }
         }
-        if (n == 0) {
+        if (b.name.empty() || tip == nullptr) {
             continue;
         }
-        tip /= static_cast<float>(n);
-        const float len = glm::length(tip);
-        if (len > 1.0e-3f) {
-            tip = tip / len * (std::abs(tip.x) > std::abs(tip.y) ? 8.5f : 7.9f); // clear of the last price, sideways
-        }
-        const ImVec2 p = toScreen(tip);
         char upper[32];
         std::snprintf(upper, sizeof(upper), "%s", b.name.c_str());
         for (char* c = upper; *c != '\0'; ++c) {
             *c = static_cast<char>(std::toupper(static_cast<unsigned char>(*c)));
         }
-        const float size = 22.0f * s * std::sqrt(skillZoom_);
-        ui::glowText(dl, ui::fonts().heading, size, ImVec2{p.x - ui::textSize(ui::fonts().heading, size, upper).x * 0.5f, p.y - size * 0.5f},
-                     rgb(b.color, 0.85f), rgb(b.color, 0.18f), 5.0f * s, upper);
+        const float size = 22.0f * nodeScale * std::sqrt(skillZoom_);
+        const ImVec2 dim = ui::textSize(ui::fonts().heading, size, upper);
+        const ImVec2 p = toScreen(tip->pos);
+        const float away = radiusOf(*tip) * 1.22f + 0.6f * size;
+        const bool toLeft = tip->pos.x < -std::abs(tip->pos.y);
+        ui::glowText(dl, ui::fonts().heading, size, ImVec2{toLeft ? p.x - away - dim.x : p.x + away, p.y - 0.5f * dim.y}, rgb(b.color, 0.85f), rgb(b.color, 0.18f),
+                     5.0f * s, upper);
     }
 
     // Links: owned paths glow, the way forward is lit, the rest is cold.
@@ -304,18 +306,10 @@ void GameApp::drawSkillTreePanel() {
             ui::diamond(dl, p, r * 0.3f, owned[i] ? ui::col::kBone : ui::withAlpha(border, 0.6f));
         }
 
-        // Names: majors always, minors once zoomed in a little or hovered.
-        if (n.kind == SkillNodeKind::Major || skillZoom_ >= 1.15f || isHovered) {
-            const float size = (n.kind == SkillNodeKind::Major ? 15.0f : 12.0f) * s * std::sqrt(skillZoom_);
-            const ImU32 tc = owned[i] ? ui::col::kBone : reachable ? ui::col::kBoneDim : ui::withAlpha(ui::col::kBoneDim, 0.6f);
-            ui::textCentered(dl, ui::fonts().heading, size, p.x, p.y + r * (n.kind == SkillNodeKind::Major ? 1.3f : 1.15f), tc,
-                             n.name.c_str(), 1.5f);
-        }
-
         // Its price, until it is paid: bright once he can.
         if (!owned[i]) {
             const bool major = n.kind == SkillNodeKind::Major;
-            const float k = s * std::sqrt(skillZoom_);
+            const float k = nodeScale * std::sqrt(skillZoom_);
             const float lit = buyable ? 1.0f : reachable ? 0.75f : 0.5f;
             const ImVec2 at{p.x + r * 0.8f + 7.0f * k, p.y - r * 0.8f - 3.0f * k};
             const float half = (major ? 9.0f : 7.5f) * k;
@@ -334,8 +328,22 @@ void GameApp::drawSkillTreePanel() {
         }
     }
 
+    // Names, over whatever is next to them: majors always, minors once zoomed in a little or hovered.
+    for (size_t i = 0; i < count; ++i) {
+        const SkillNode& n = skillTree_.nodes[i];
+        const bool major = n.kind == SkillNodeKind::Major;
+        if (n.kind == SkillNodeKind::Origin || (!major && skillZoom_ < 1.15f && static_cast<int>(i) != hovered)) {
+            continue;
+        }
+        const bool reachable = state[i] == SkillUnlock::Ok || state[i] == SkillUnlock::NoNox || state[i] == SkillUnlock::NoPureNox;
+        const ImVec2 p = toScreen(n.pos);
+        const ImU32 color = owned[i] ? ui::col::kBone : reachable ? ui::col::kBoneDim : ui::withAlpha(ui::col::kBoneDim, 0.75f);
+        ui::textCentered(dl, ui::fonts().heading, (major ? 14.5f : 12.0f) * nodeScale * std::sqrt(skillZoom_), p.x, p.y + radiusOf(n) * (major ? 1.3f : 1.15f), color,
+                         n.name.c_str(), 1.5f);
+    }
+
     // Input: buy, pan (drag empty space with LMB, or anywhere with RMB), zoom toward the cursor.
-    if (ImGui::IsWindowHovered()) {
+    if (ImGui::IsWindowHovered() && !overColumn) {
         if (hovered >= 0 && ImGui::IsMouseClicked(ImGuiMouseButton_Left)) {
             tryUnlockSkill(hovered);
         } else if (hovered < 0 && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left)) {
@@ -346,7 +354,7 @@ void GameApp::drawSkillTreePanel() {
         }
         if (io.MouseWheel != 0.0f) {
             const float next = std::clamp(skillZoom_ * std::pow(1.12f, io.MouseWheel), kZoomMin, kZoomMax);
-            const ImVec2 rest{(vpMin.x + vpMax.x) * 0.5f, (fitTop + fitBottom) * 0.5f};
+            const ImVec2 rest{cx, (fitTop + fitBottom) * 0.5f};
             // Keep the tree point under the cursor where it is.
             const float k = next / skillZoom_;
             skillPan_.x = io.MousePos.x - rest.x - (io.MousePos.x - rest.x - skillPan_.x) * k;
@@ -371,7 +379,6 @@ void GameApp::drawSkillTreePanel() {
     }
 
     // Header: title, level and XP, the wallet.
-    const float cx = (vpMin.x + vpMax.x) * 0.5f;
     ui::softBlot(dl, ImVec2{cx, vpMin.y + 50.0f * s}, 300.0f * s, 404, IM_COL32(5, 4, 5, 200), 5);
     ui::textCentered(dl, ui::fonts().title, 30.0f * s, cx, vpMin.y + 16.0f * s, ui::col::kBone, "THE PYRE", 1.5f);
     const int xpNext = xpToNextLevel(run_.level, tuning_.economy);
@@ -405,13 +412,20 @@ void GameApp::drawSkillTreePanel() {
                  chip.label);
     }
 
-    drawPassiveCard(dl, ImVec2{vpMin.x + 28.0f * s, vpMin.y + 26.0f * s}, cx - 160.0f * s, s, time);
+    // A tree dragged this far goes under what he carries, not through it.
+    dl->AddRectFilled(vpMin, ImVec2{column.x + 0.8f * columnWidth, vpMax.y}, IM_COL32(5, 4, 5, 215));
+    dl->AddRectFilledMultiColor(ImVec2{column.x + 0.8f * columnWidth, vpMin.y}, ImVec2{treeLeft + 26.0f * s, vpMax.y}, IM_COL32(5, 4, 5, 215), IM_COL32(5, 4, 5, 0),
+                                IM_COL32(5, 4, 5, 0), IM_COL32(5, 4, 5, 215));
+    const float under = drawPassiveCard(dl, column, columnWidth, s, time);
+    ImVec2 curseSpot{};
+    const float curseTop = under + 14.0f * s;
+    const std::optional<CurseSlot> curse =
+        drawCursePanel(dl, ImVec2{column.x, curseTop}, ImVec2{treeLeft, std::min(vpMax.y - 20.0f * s, curseTop + 372.0f * s)}, s, curseSpot);
 
     // Footer: how to use it.
     char help[160];
     std::snprintf(help, sizeof(help),
-                  "CLICK A LIT NODE TO BUY   \xC2\xB7   DRAG TO MOVE   \xC2\xB7   WHEEL TO ZOOM   \xC2\xB7   HOME TO RECENTRE   \xC2\xB7   %s TO CLOSE",
-                  actionKeyLabels_[static_cast<size_t>(Action::SkillTree)].c_str());
+                  "CLICK A LIT NODE TO BUY   \xC2\xB7   DRAG TO MOVE   \xC2\xB7   WHEEL TO ZOOM   \xC2\xB7   HOME TO RECENTRE");
     ui::textCentered(dl, ui::fonts().heading, 12.0f * s, cx, vpMax.y - 30.0f * s, ui::withAlpha(ui::col::kBoneDim, 0.85f), help);
     ImGui::SetCursorScreenPos(ImVec2{vpMax.x - 190.0f * s, vpMax.y - 62.0f * s});
     if (ui::menuButton("CLOSE", 20.0f * s, 160.0f * s, s, false)) {
@@ -423,7 +437,7 @@ void GameApp::drawSkillTreePanel() {
         const SkillNode& n = skillTree_.nodes[static_cast<size_t>(hovered)];
         ImGui::BeginTooltip();
         ImGui::PushTextWrapPos(ImGui::GetFontSize() * 22.0f);
-        ImGui::PushFont(ui::fonts().heading, 0.0f);
+        ImGui::PushFont(ui::fonts().heading, 19.0f);
         ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(rgb(nodeColor(n))), "%s", n.name.c_str());
         ImGui::PopFont();
         if (n.kind != SkillNodeKind::Origin) {
@@ -492,6 +506,9 @@ void GameApp::drawSkillTreePanel() {
         }
         ImGui::PopTextWrapPos();
         ImGui::EndTooltip();
+    }
+    if (curse) {
+        drawCurseDetail(dl, *curse, curseSpot, s);
     }
     ImGui::End();
 }

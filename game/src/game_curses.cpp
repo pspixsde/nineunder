@@ -1,5 +1,5 @@
-// Vestiges in play: where they lie, F, the keys of the two active ones, and what each of them does in a fight.
-// What they are: LORE.md -> Items and artifacts. The rules of taking, fusing and burning: vestiges.hpp.
+// Curses in play: where they lie, F, the keys of the two active ones, and what each of them does in a fight.
+// What they are: LORE.md -> Items and artifacts. The rules of taking, fusing and burning: curses.hpp.
 #include "game_app.hpp"
 
 #include "game_constants.hpp"
@@ -19,7 +19,6 @@ constexpr float kFall = 0.55f;          ///< Seconds a stone takes to the ground
 constexpr float kShownFrom = 45.0f;     ///< Metres: from here it is decided what lies in a bowl.
 constexpr float kLevel = 1.9f;          ///< Metres up or down that F still reaches.
 constexpr float kApart = 1.5f;          ///< Between two stones on the ground.
-constexpr float kScalesFoot = 2.65f;    ///< Radius of the great scales' steps.
 constexpr float kLinkDelay = 0.05f;
 constexpr float kBreathDelay = 0.16f;   ///< So that one burst is seen to set off the next.
 constexpr float kNoteSeconds = 3.2f;
@@ -29,60 +28,60 @@ constexpr float kInkHolds = 0.3f;       ///< Of the footing's 0..1: he stands in
     return rank >= 3 ? nu::Vec3{1.0f, 0.12f, 0.08f} : rank == 2 ? nu::Vec3{0.32f, 0.72f, 1.0f} : nu::Vec3{0.72f, 0.70f, 0.66f};
 }
 
-[[nodiscard]] size_t flashIndex(VestigeSlot slot) {
-    return static_cast<size_t>(slot.active ? slot.index : kActiveVestiges + slot.index);
+[[nodiscard]] size_t flashIndex(CurseSlot slot) {
+    return static_cast<size_t>(slot.active ? slot.index : kActiveCurses + slot.index);
 }
 
 } // namespace
 
 // --- Data ------------------------------------------------------------------------------------------
 
-std::filesystem::path GameApp::vestigePath() const {
+std::filesystem::path GameApp::cursePath() const {
 #if defined(NU_GAME_EDIT_SOURCE_ASSETS) && NU_GAME_EDIT_SOURCE_ASSETS
-    const std::filesystem::path source = std::filesystem::path(NU_GAME_ASSET_SOURCE_DIR) / "data" / "vestiges.json";
+    const std::filesystem::path source = std::filesystem::path(NU_GAME_ASSET_SOURCE_DIR) / "data" / "curses.json";
     if (std::filesystem::exists(source)) {
         return source;
     }
 #endif
-    return nu::Paths::resolveData("data/vestiges.json");
+    return nu::Paths::resolveData("data/curses.json");
 }
 
-void GameApp::loadVestigeFile(bool reload) {
-    const auto path = vestigePath();
+void GameApp::loadCurseFile(bool reload) {
+    const auto path = cursePath();
     std::vector<std::string> warnings;
     std::string error;
-    if (!loadVestiges(path, vestigeBook_, warnings, error)) {
-        NU_LOG_WARN("Vestiges not loaded ({}); keeping the {} ones", error, reload ? "previous" : "nameless");
+    if (!loadCurses(path, curseBook_, warnings, error)) {
+        NU_LOG_WARN("Curses not loaded ({}); keeping the {} ones", error, reload ? "previous" : "nameless");
         return;
     }
     for (const std::string& w : warnings) {
-        NU_LOG_WARN("vestiges.json: {}", w);
+        NU_LOG_WARN("curses.json: {}", w);
     }
-    NU_GAME_INFO("Vestiges {} from {}", reload ? "reloaded" : "loaded", path.string());
+    NU_GAME_INFO("Curses {} from {}", reload ? "reloaded" : "loaded", path.string());
 }
 
-void GameApp::resetVestiges() {
-    vestigePlay_ = VestigePlay{};
+void GameApp::resetCurses() {
+    cursePlay_ = CursePlay{};
     if (const auto seed = argValue("--itemseed")) {
-        vestigeRng_.seed(static_cast<uint32_t>(std::strtoul(seed->c_str(), nullptr, 10)));
+        curseRng_.seed(static_cast<uint32_t>(std::strtoul(seed->c_str(), nullptr, 10)));
     }
     if (!testEnemy_ && arenaMap_.arena == 1) {
-        for (const VestigeSite& site : vestigeBook_.sites) {
-            VestigeDrop drop;
+        for (const CurseSite& site : curseBook_.sites) {
+            CurseDrop drop;
             drop.ground = {site.at.x, terrain_.surfaceHeight(site.at), site.at.y};
             drop.from = drop.ground;
             drop.age = kFall;
             drop.seed = site.at.x * 0.37f;
-            drop.id = vestigePlay_.nextId++;
+            drop.id = cursePlay_.nextId++;
             drop.bowl = true;
-            drop.want = site.slot == "active" ? VestigeWant::Active : site.slot == "passive" ? VestigeWant::Passive : VestigeWant::Any;
-            vestigePlay_.drops.push_back(std::move(drop));
+            drop.want = site.slot == "active" ? CurseWant::Active : site.slot == "passive" ? CurseWant::Passive : CurseWant::Any;
+            cursePlay_.drops.push_back(std::move(drop));
         }
     }
-    devVestiges();
+    devCurses();
 }
 
-void GameApp::devVestiges() {
+void GameApp::devCurses() {
     const auto items = argValue("--items");
     if (!items) {
         return;
@@ -93,21 +92,21 @@ void GameApp::devVestiges() {
         const std::string item = items->substr(at, comma - at);
         at = comma + 1;
         const size_t colon = std::min(item.find(':'), item.size());
-        const HeldVestige stone{item.substr(0, colon), colon < item.size() ? std::clamp(std::atoi(item.c_str() + colon + 1), 1, kVestigeRanks) : 1, 0.0f};
-        if (!vestigeFromId(stone.id) || vestigeDeal(stone, run_, tuning_).offer != VestigeOffer::Take) {
-            NU_LOG_WARN("--items: \"{}\" is no vestige, or there is no room for it", item);
+        const HeldCurse stone{item.substr(0, colon), colon < item.size() ? std::clamp(std::atoi(item.c_str() + colon + 1), 1, kCurseRanks) : 1, 0.0f};
+        if (!curseFromId(stone.id) || curseDeal(stone, run_, tuning_).offer != CurseOffer::Take) {
+            NU_LOG_WARN("--items: \"{}\" is no curse, or there is no room for it", item);
             continue;
         }
-        takeVestige(stone, run_, tuning_);
+        takeCurse(stone, run_, tuning_);
     }
 }
 
 // --- What lies about -------------------------------------------------------------------------------
 
-void GameApp::dropVestige(HeldVestige stone, const nu::Vec3& from, const nu::Vec3& toward) {
+void GameApp::dropCurse(HeldCurse stone, const nu::Vec3& from, const nu::Vec3& toward) {
     // Where he can walk, on his level if there is such a place, and not on top of another one.
     const auto open = [&](nu::Vec2 p) {
-        return std::none_of(vestigePlay_.drops.begin(), vestigePlay_.drops.end(), [&](const VestigeDrop& d) {
+        return std::none_of(cursePlay_.drops.begin(), cursePlay_.drops.end(), [&](const CurseDrop& d) {
             return !d.taken && glm::length(nu::Vec2{d.ground.x, d.ground.z} - p) < kApart;
         });
     };
@@ -121,99 +120,88 @@ void GameApp::dropVestige(HeldVestige stone, const nu::Vec3& from, const nu::Vec
             best = next;
         }
     }
-    VestigeDrop drop;
+    CurseDrop drop;
     drop.stone = std::move(stone);
     drop.ground = {best.x, terrain_.surfaceHeight(best), best.y};
     drop.from = from;
-    drop.seed = 1.7f * static_cast<float>(vestigePlay_.nextId);
-    drop.id = vestigePlay_.nextId++;
-    NU_GAME_INFO("Vestige on the ground: {} ({}) at ({:.1f}, {:.1f})", drop.stone.id, drop.stone.rank, best.x, best.y);
-    vestigePlay_.drops.push_back(std::move(drop));
+    drop.seed = 1.7f * static_cast<float>(cursePlay_.nextId);
+    drop.id = cursePlay_.nextId++;
+    NU_GAME_INFO("Curse on the ground: {} ({}) at ({:.1f}, {:.1f})", drop.stone.id, drop.stone.rank, best.x, best.y);
+    cursePlay_.drops.push_back(std::move(drop));
 }
 
-void GameApp::vestigeFrom(float chance, float luck, const nu::Vec3& at) {
-    if (std::uniform_real_distribution<float>(0.0f, 1.0f)(vestigeRng_) >= chance) {
+void GameApp::curseFrom(float chance, float luck, const nu::Vec3& at) {
+    if (std::uniform_real_distribution<float>(0.0f, 1.0f)(curseRng_) >= chance) {
         return;
     }
-    dropVestige(rollVestige(vestigeRng_, run_.vestiges, tuning_, VestigeWant::Any, luck), at + nu::Vec3{0.0f, 1.0f, 0.0f}, at);
+    dropCurse(rollCurse(curseRng_, run_.curses, tuning_, CurseWant::Any, luck), at + nu::Vec3{0.0f, 1.0f, 0.0f}, at);
     sounds_.playAt(Sfx::ReloadClash, at, 0.6f);
 }
 
-void GameApp::vestigeOnKill(const Enemy& enemy) {
-    const VestigeTuning& t = tuning_.vestiges;
+void GameApp::curseOnKill(const Enemy& enemy) {
+    const CurseTuning& t = tuning_.curses;
     switch (enemy.type) {
     case EnemyType::Brute:
-        vestigeFrom(t.bruteChance, t.bruteLuck, enemy.position);
+        curseFrom(t.bruteChance, t.bruteLuck, enemy.position);
         break;
     case EnemyType::Hellhound:
-        vestigeFrom(t.houndChance, 0.0f, enemy.position);
+        curseFrom(t.houndChance, 0.0f, enemy.position);
         break;
     case EnemyType::Imp:
-        vestigeFrom(t.impChance, 0.0f, enemy.position);
+        curseFrom(t.impChance, 0.0f, enemy.position);
         break;
     default:
         break;
     }
-    if (const int rank = vestigeRank(Vestige::EndlessHunt); rank > 0) {
-        vestigePlay_.hunt = std::min(vestigePlay_.hunt + 1, std::max(1, t.endlessHunt.stacks));
-        vestigePlay_.huntLeft = t.endlessHunt.seconds;
-        flashVestige(Vestige::EndlessHunt);
+    if (const int rank = curseRank(Curse::EndlessHunt); rank > 0) {
+        cursePlay_.hunt = std::min(cursePlay_.hunt + 1, std::max(1, t.endlessHunt.stacks));
+        cursePlay_.huntLeft = t.endlessHunt.seconds;
+        flashCurse(Curse::EndlessHunt);
     }
-    if (const int rank = vestigeRank(Vestige::HeldBreath); rank > 0) {
-        VestigeStrike burst;
+    if (const int rank = curseRank(Curse::HeldBreath); rank > 0) {
+        CurseStrike burst;
         burst.at = enemy.position + nu::Vec3{0.0f, archetype(enemy).halfHeight, 0.0f};
         burst.delay = kBreathDelay;
         burst.damage = tuning_.player.fireball.damage * t.heldBreath.damageMul(rank);
         burst.radius = t.heldBreath.radius;
-        vestigePlay_.strikes.push_back(burst);
+        cursePlay_.strikes.push_back(burst);
     }
 }
 
-void GameApp::vestigeOnBreak(MapObjectKind kind, const nu::Vec3& at, bool his) {
+void GameApp::curseOnBreak(MapObjectKind kind, const nu::Vec3& at, bool his) {
     if (screen_ != AppScreen::Playing) {
         return;
     }
     if (kind == MapObjectKind::Coffin) {
-        vestigeFrom(tuning_.vestiges.coffinChance, 0.0f, at);
+        curseFrom(tuning_.curses.coffinChance, 0.0f, at);
     }
-    const int rank = vestigeRank(Vestige::CollectorsGrip);
+    const int rank = curseRank(Curse::CollectorsGrip);
     if (!his || rank <= 0) {
         return;
     }
-    const float back = tuning_.vestiges.collectorsGrip.refund(rank);
+    const float back = tuning_.curses.collectorsGrip.refund(rank);
     for (float* cooldown : {&player_.meleeCooldown, &player_.dashCooldown, &player_.barrierCooldown, &player_.ultCooldown,
-                            &run_.vestiges.active[0].cooldown, &run_.vestiges.active[1].cooldown}) {
+                            &run_.curses.active[0].cooldown, &run_.curses.active[1].cooldown}) {
         *cooldown = *cooldown > 0.0f ? std::max(0.001f, *cooldown - back) : *cooldown; // the tick that ends it does the rest
     }
-    flashVestige(Vestige::CollectorsGrip);
+    flashCurse(Curse::CollectorsGrip);
 }
 
-VestigeDrop* GameApp::vestigeNear() {
-    for (VestigeDrop& d : vestigePlay_.drops) {
-        if (d.id == vestigePlay_.closest && !d.taken) {
+CurseDrop* GameApp::curseNear() {
+    for (CurseDrop& d : cursePlay_.drops) {
+        if (d.id == cursePlay_.closest && !d.taken) {
             return &d;
         }
     }
     return nullptr;
 }
 
-const MapObject* GameApp::greatScales() const {
-    const auto found = std::find_if(arenaMap_.objects.begin(), arenaMap_.objects.end(),
-                                    [](const MapObject& o) { return o.kind == MapObjectKind::Scales; });
-    return found != arenaMap_.objects.end() ? &*found : nullptr;
-}
-
-int GameApp::weighingsLeft() const {
-    const auto whole = std::count_if(encounter_.tolls.begin(), encounter_.tolls.end(), [](const TollChain& c) { return c.broken < 0.0f; });
-    return std::max(0, tuning_.vestiges.weighings - static_cast<int>(whole) - run_.vestiges.weighed);
-}
-
-void GameApp::updateVestigeDrops(float dt) {
+void GameApp::updateCurseDrops(float dt) {
     const nu::Vec3 feet = playerFeet();
-    const VestigeTuning& t = tuning_.vestiges;
+    const CurseTuning& t = tuning_.curses;
     int closest = -1;
     float nearest = t.reach;
-    for (VestigeDrop& d : vestigePlay_.drops) {
+    for (CurseDrop& d : cursePlay_.drops) {
         const float before = d.age;
         d.age += dt;
         if (before < kFall && d.age >= kFall) {
@@ -225,157 +213,142 @@ void GameApp::updateVestigeDrops(float dt) {
         }
         const float away = flatDistance(feet, d.ground);
         if (d.stone.empty() && away < kShownFrom) {
-            d.stone = rollVestige(vestigeRng_, run_.vestiges, tuning_, d.want);
+            d.stone = rollCurse(curseRng_, run_.curses, tuning_, d.want);
         }
         if (!d.stone.empty() && d.age >= kFall && away < nearest && std::abs(d.ground.y - feet.y) < kLevel) {
             closest = d.id;
             nearest = away;
         }
     }
-    std::erase_if(vestigePlay_.drops, [](const VestigeDrop& d) { return d.taken && !d.bowl; });
-    if (closest != vestigePlay_.closest) {
-        vestigePlay_.closest = closest;
-        vestigePlay_.hold = -1.0f; // F was meant for another one
+    std::erase_if(cursePlay_.drops, [](const CurseDrop& d) { return d.taken && !d.bowl; });
+    if (closest != cursePlay_.closest) {
+        cursePlay_.closest = closest;
+        cursePlay_.hold = -1.0f; // F was meant for another one
     }
-    const MapObject* scales = greatScales();
-    vestigePlay_.atScales = closest < 0 && scales != nullptr && flatDistance(feet, scales->position) < kScalesFoot * scales->scale + t.reach &&
-                            std::abs(scales->position.y - feet.y) < kLevel;
 }
 
-void GameApp::takeNearVestige() {
-    VestigeDrop* drop = vestigeNear();
+void GameApp::takeNearCurse() {
+    CurseDrop* drop = curseNear();
     if (drop == nullptr) {
         return;
     }
-    const VestigeDeal deal = vestigeDeal(drop->stone, run_, tuning_);
-    const auto kind = vestigeFromId(drop->stone.id);
-    if (!kind || deal.offer == VestigeOffer::Whole || deal.offer == VestigeOffer::FusePoor) {
+    const CurseDeal deal = curseDeal(drop->stone, run_, tuning_);
+    const auto kind = curseFromId(drop->stone.id);
+    if (!kind || !takeCurse(drop->stone, run_, tuning_)) {
         playUiBack();
         return;
     }
-    if (deal.offer == VestigeOffer::Full) {
-        openVestigeScreen(VestigeScreen::Choose);
-        return;
-    }
     const nu::Vec3 at = drop->ground;
-    const HeldVestige found = drop->stone;
     drop->taken = true;
-    const std::optional<HeldVestige> out = takeVestige(found, run_, tuning_); // `drop` is gone with the next one that falls
-    if (out) {
-        dropVestige(*out, character().position(), at);
-    }
-    const bool fused = deal.offer == VestigeOffer::Fuse;
+    const bool fused = deal.offer == CurseOffer::Fuse;
     sounds_.play(fused ? Sfx::SkillUnlock : Sfx::FinisherHeal);
     if (fused) {
         sounds_.play(Sfx::BarrierNova, 0.4f);
     }
-    vestigePlay_.rings.push_back({at, fused ? 3.0f : 1.6f, 0.0f, 0.5f, rankLight(deal.rank)});
+    cursePlay_.rings.push_back({at, fused ? 3.0f : 1.6f, 0.0f, 0.5f, rankLight(deal.rank)});
     emitDrainEmbers(at + nu::Vec3{0.0f, 0.8f, 0.0f}, fused ? 26 : 14);
-    flashVestige(*kind);
-    noteVestige(vestigeBook_[*kind].name + (fused ? " is " + vestigeBook_.ranks[static_cast<size_t>(deal.rank - 1)] + " now" : ""));
-    NU_GAME_INFO("Vestige {}: {} (rank {}), {} Nox left", fused ? "fused" : "taken", found.id, vestigeRank(*kind), run_.nox);
+    flashCurse(*kind);
+    noteCurse(curseBook_[*kind].name + (fused ? " is " + curseBook_.ranks[static_cast<size_t>(deal.rank - 1)] + " now" : ""));
+    NU_GAME_INFO("Curse {}: {} (rank {}), {} Nox left", fused ? "fused" : "taken", drop->stone.id, curseRank(*kind), run_.nox);
 }
 
-void GameApp::burnVestige(const HeldVestige& stone, const nu::Vec3& at) {
+void GameApp::burnCurse(const HeldCurse& stone, const nu::Vec3& at) {
     const int worth = burnWorth(stone.rank, tuning_);
     run_.nox += worth;
     sounds_.play(Sfx::FinisherHeal);
     sounds_.playAt(Sfx::InkQuench, at, 0.7f);
     burstSparks(at + nu::Vec3{0.0f, 0.6f, 0.0f});
     emitDrainEmbers(at + nu::Vec3{0.0f, 0.6f, 0.0f}, 18);
-    noteVestige("Burnt for " + std::to_string(worth) + " Nox");
-    NU_GAME_INFO("Vestige burnt: {} (rank {}) for {} Nox, {} now", stone.id, stone.rank, worth, run_.nox);
+    noteCurse("Burnt for " + std::to_string(worth) + " Nox");
+    NU_GAME_INFO("Curse burnt: {} (rank {}) for {} Nox, {} now", stone.id, stone.rank, worth, run_.nox);
 }
 
 // --- Keys ------------------------------------------------------------------------------------------
 
-void GameApp::useVestigeKeys(float dt) {
-    if (player_.finisher.active() || helpless()) { // as for his own abilities: nothing pressed meanwhile counts
-        for (const Action a : {Action::Interact, Action::Vestige1, Action::Vestige2}) {
+void GameApp::useCurseKeys(float dt) {
+    if (player_.finisher.active() || player_.toll.active() || helpless()) { // as for his own abilities: nothing pressed meanwhile counts
+        for (const Action a : {Action::Interact, Action::Curse1, Action::Curse2}) {
             (void)consumeActionPressed(a);
         }
-        vestigePlay_.hold = -1.0f;
+        cursePlay_.hold = -1.0f;
         return;
     }
     if (ultCasting()) {
         return;
     }
-    if (consumeActionPressed(Action::Vestige1)) {
-        useVestige(0);
+    if (consumeActionPressed(Action::Curse1)) {
+        useCurse(0);
     }
-    if (consumeActionPressed(Action::Vestige2)) {
-        useVestige(1);
+    if (consumeActionPressed(Action::Curse2)) {
+        useCurse(1);
     }
 
     // F: let go of early, it takes; held, it burns.
-    VestigeDrop* closest = vestigeNear();
+    CurseDrop* closest = curseNear();
     if (consumeActionPressed(Action::Interact)) {
         if (closest != nullptr) {
-            vestigePlay_.hold = 0.0f;
-        } else if (vestigePlay_.atScales) {
-            openVestigeScreen(VestigeScreen::Weigh);
-            return;
+            cursePlay_.hold = 0.0f;
         }
     }
-    if (vestigePlay_.hold < 0.0f || closest == nullptr) {
+    if (cursePlay_.hold < 0.0f || closest == nullptr) {
         return;
     }
     if (!actionDown(Action::Interact)) {
-        vestigePlay_.hold = -1.0f;
-        takeNearVestige();
+        cursePlay_.hold = -1.0f;
+        takeNearCurse();
         return;
     }
-    vestigePlay_.hold += dt;
-    if (vestigePlay_.hold >= tuning_.vestiges.burnSeconds) {
-        vestigePlay_.hold = -1.0f;
+    cursePlay_.hold += dt;
+    if (cursePlay_.hold >= tuning_.curses.burnSeconds) {
+        cursePlay_.hold = -1.0f;
         closest->taken = true;
-        burnVestige(closest->stone, closest->ground);
+        burnCurse(closest->stone, closest->ground);
     }
 }
 
-void GameApp::useVestige(int slot) {
-    HeldVestige& held = run_.vestiges.active.at(static_cast<size_t>(slot));
-    const auto kind = vestigeFromId(held.id);
+void GameApp::useCurse(int slot) {
+    HeldCurse& held = run_.curses.active.at(static_cast<size_t>(slot));
+    const auto kind = curseFromId(held.id);
     if (!kind || held.cooldown > 0.0f) {
         if (kind) {
             sounds_.play(Sfx::EmptyClick, 0.6f);
         }
         return;
     }
-    const VestigeTuning& t = tuning_.vestiges;
+    const CurseTuning& t = tuning_.curses;
     const nu::Vec3 at = character().position();
     const nu::Vec3 feet = groundUnder(at);
     switch (*kind) {
-    case Vestige::StoppedCount: {
+    case Curse::StoppedCount: {
         const float seconds = t.stoppedCount.seconds(held.rank);
         for (Enemy& e : enemies_) {
             if (e.alive && !e.held() && e.riseTimer <= 0.0f) {
                 e.halted = std::max(e.halted, seconds * (e.type == EnemyType::Warden ? t.stoppedCount.wardenShare : 1.0f));
             }
         }
-        vestigePlay_.halt = vestigePlay_.haltTotal = seconds;
-        vestigePlay_.haltInterest = t.stoppedCount.interest(held.rank);
-        held.cooldown = t.stoppedCount.cooldown;
-        vestigePlay_.rings.push_back({feet, 26.0f, 0.0f, 0.7f, {0.55f, 0.75f, 1.0f}});
+        cursePlay_.halt = cursePlay_.haltTotal = seconds;
+        cursePlay_.haltInterest = t.stoppedCount.interest(held.rank);
+        held.cooldown = curseCooldown(*kind, tuning_);
+        cursePlay_.rings.push_back({feet, 26.0f, 0.0f, 0.7f, {0.55f, 0.75f, 1.0f}});
         sounds_.play(Sfx::WaveStir);
         sounds_.play(Sfx::BarrierUp, 0.7f);
         break;
     }
-    case Vestige::Undertow: {
+    case Curse::Undertow: {
         nu::Vec3 to = crosshairAimPoint() - feet;
         to.y = 0.0f;
         const float len = glm::length(to);
         const nu::Vec3 aim = feet + (len > t.undertow.range ? to * (t.undertow.range / len) : to);
         const nu::Vec2 p = nav_.valid() ? nearestWalkable(nav_, {aim.x, aim.z}, 3.0f).value_or(nu::Vec2{aim.x, aim.z}) : nu::Vec2{aim.x, aim.z};
-        vestigePlay_.whirl = InkWhirl{{p.x, terrain_.surfaceHeight(p), p.y}, 0.0f, held.rank};
-        held.cooldown = t.undertow.cooldown;
-        sounds_.playAt(Sfx::InkPull, vestigePlay_.whirl->at);
-        sounds_.playAt(Sfx::InkSplat, vestigePlay_.whirl->at);
+        cursePlay_.whirl = InkWhirl{{p.x, terrain_.surfaceHeight(p), p.y}, 0.0f, held.rank};
+        held.cooldown = curseCooldown(*kind, tuning_);
+        sounds_.playAt(Sfx::InkPull, cursePlay_.whirl->at);
+        sounds_.playAt(Sfx::InkSplat, cursePlay_.whirl->at);
         break;
     }
-    case Vestige::EmptyHusk: {
+    case Curse::EmptyHusk: {
         const nu::Vec3 ahead = playerFlatForward();
-        vestigePlay_.decoy = Decoy{feet, std::atan2(ahead.x, ahead.z), t.emptyHusk.seconds(held.rank), 1.0f, held.rank};
+        cursePlay_.decoy = Decoy{feet, std::atan2(ahead.x, ahead.z), t.emptyHusk.seconds(held.rank), 1.0f, held.rank};
         for (Enemy& e : enemies_) {
             if (e.alive && fooled(e)) {
                 e.hasVantage = false;
@@ -383,25 +356,25 @@ void GameApp::useVestige(int slot) {
                 e.losTimer = 0.0f;
             }
         }
-        held.cooldown = t.emptyHusk.cooldown;
+        held.cooldown = curseCooldown(*kind, tuning_);
         motes_.puffAsh(feet + nu::Vec3{0.0f, 0.3f, 0.0f}, 12);
         sounds_.playAt(Sfx::HuskHatch, feet);
         break;
     }
-    case Vestige::SunkPan: {
+    case Curse::SunkPan: {
         const float loss = sunkLoss();
         if (loss < 1.0f) {
             sounds_.play(Sfx::EmptyClick, 0.6f);
-            noteVestige("Nothing to weigh: he is unhurt");
+            noteCurse("Nothing to weigh: he is unhurt");
             return;
         }
         const float heal = loss * t.sunkPan.healShare(held.rank);
         player_.regen.left += heal;
         player_.regen.rate = std::max(player_.regen.rate, player_.regen.left / 0.5f);
         player_.regen.glow = 1.0f;
-        vestigePlay_.losses.clear();
-        vestigeBlast(feet + nu::Vec3{0.0f, 1.0f, 0.0f}, t.sunkPan.radius, loss * t.sunkPan.damageShare(held.rank), -1);
-        held.cooldown = t.sunkPan.cooldown;
+        cursePlay_.losses.clear();
+        curseBlast(feet + nu::Vec3{0.0f, 1.0f, 0.0f}, t.sunkPan.radius, loss * t.sunkPan.damageShare(held.rank), -1);
+        held.cooldown = curseCooldown(*kind, tuning_);
         NU_GAME_INFO("Sunk Pan: {:.0f} HP lost, {:.0f} back, {:.0f} to each", loss, heal, loss * t.sunkPan.damageShare(held.rank));
         break;
     }
@@ -409,60 +382,60 @@ void GameApp::useVestige(int slot) {
         return;
     }
     playerAnim_.trigger(PlayerAction::Barrier);
-    flashVestige(*kind);
-    NU_GAME_INFO("Vestige used: {} (rank {})", held.id, held.rank);
+    flashCurse(*kind);
+    NU_GAME_INFO("Curse used: {} (rank {})", held.id, held.rank);
 }
 
 // --- What they do ----------------------------------------------------------------------------------
 
-void GameApp::flashVestige(Vestige v) {
-    if (const auto slot = slotOf(run_.vestiges, v)) {
-        vestigePlay_.flash.at(flashIndex(*slot)) = 1.0f;
+void GameApp::flashCurse(Curse v) {
+    if (const auto slot = slotOf(run_.curses, v)) {
+        cursePlay_.flash.at(flashIndex(*slot)) = 1.0f;
     }
 }
 
-void GameApp::noteVestige(std::string text) {
-    vestigePlay_.note = std::move(text);
-    vestigePlay_.noteLeft = kNoteSeconds;
+void GameApp::noteCurse(std::string text) {
+    cursePlay_.note = std::move(text);
+    cursePlay_.noteLeft = kNoteSeconds;
 }
 
 float GameApp::huntPace() const {
-    const int rank = vestigeRank(Vestige::EndlessHunt);
-    return rank > 0 ? 1.0f + tuning_.vestiges.endlessHunt.speed(rank) * static_cast<float>(vestigePlay_.hunt) : 1.0f;
+    const int rank = curseRank(Curse::EndlessHunt);
+    return rank > 0 ? 1.0f + tuning_.curses.endlessHunt.speed(rank) * static_cast<float>(cursePlay_.hunt) : 1.0f;
 }
 
 float GameApp::thirstPower() const {
-    const int rank = vestigeRank(Vestige::SinnersThirst);
-    return rank > 0 && vestigePlay_.thirst > 0.0f ? 1.0f + tuning_.vestiges.sinnersThirst.damage(rank) : 1.0f;
+    const int rank = curseRank(Curse::SinnersThirst);
+    return rank > 0 && cursePlay_.thirst > 0.0f ? 1.0f + tuning_.curses.sinnersThirst.damage(rank) : 1.0f;
 }
 
 float GameApp::sunkLoss() const {
     float sum = 0.0f;
-    for (const VestigePlay::Loss& loss : vestigePlay_.losses) {
+    for (const CursePlay::Loss& loss : cursePlay_.losses) {
         sum += loss.hp;
     }
     return sum;
 }
 
 float GameApp::strokeDamage(float damage, bool& fifth) {
-    const int rank = vestigeRank(Vestige::FifthStroke);
-    fifth = rank > 0 && ++vestigePlay_.strokes >= std::max(2, tuning_.vestiges.fifthStroke.strokes);
+    const int rank = curseRank(Curse::FifthStroke);
+    fifth = rank > 0 && ++cursePlay_.strokes >= std::max(2, tuning_.curses.fifthStroke.strokes);
     if (!fifth) {
         return damage;
     }
-    vestigePlay_.strokes = 0;
-    flashVestige(Vestige::FifthStroke);
+    cursePlay_.strokes = 0;
+    flashCurse(Curse::FifthStroke);
     sounds_.play(Sfx::SlashHit);
-    return damage * tuning_.vestiges.fifthStroke.damageMul(rank);
+    return damage * tuning_.curses.fifthStroke.damageMul(rank);
 }
 
 void GameApp::linkShot(const Enemy& target, float damage, const nu::Vec3& at) {
-    const int rank = vestigeRank(Vestige::TollLink);
+    const int rank = curseRank(Curse::TollLink);
     if (rank <= 0) {
         return;
     }
     const Enemy* other = nullptr;
-    float nearest = tuning_.vestiges.tollLink.reach;
+    float nearest = tuning_.curses.tollLink.reach;
     for (const Enemy& e : enemies_) {
         const float away = flatDistance(e.position, target.position);
         if (&e != &target && e.alive && e.riseTimer <= 0.0f && !e.held() && away <= nearest && std::abs(e.position.y - target.position.y) < 3.0f) {
@@ -474,24 +447,24 @@ void GameApp::linkShot(const Enemy& target, float damage, const nu::Vec3& at) {
         return;
     }
     const nu::Vec3 to = other->position + nu::Vec3{0.0f, archetype(*other).halfHeight, 0.0f};
-    VestigeStrike pull;
+    CurseStrike pull;
     pull.at = to;
     pull.delay = kLinkDelay;
-    pull.damage = damage * tuning_.vestiges.tollLink.share(rank);
+    pull.damage = damage * tuning_.curses.tollLink.share(rank);
     pull.target = static_cast<int>(other - enemies_.data());
-    vestigePlay_.strikes.push_back(pull);
-    vestigePlay_.links.push_back({at, to, 0.0f});
+    cursePlay_.strikes.push_back(pull);
+    cursePlay_.links.push_back({at, to, 0.0f});
     sounds_.playAt(Sfx::SnareFall, to, 0.35f);
-    flashVestige(Vestige::TollLink);
+    flashCurse(Curse::TollLink);
 }
 
 float GameApp::crustDamage(float amount) {
-    vestigePlay_.unhurt = 0.0f;
-    const int rank = vestigeRank(Vestige::RiversCrust);
-    if (rank <= 0 || !vestigePlay_.crust) {
+    cursePlay_.unhurt = 0.0f;
+    const int rank = curseRank(Curse::RiversCrust);
+    if (rank <= 0 || !cursePlay_.crust) {
         return amount;
     }
-    vestigePlay_.crust = false;
+    cursePlay_.crust = false;
     const nu::Vec3 at = character().position();
     sounds_.play(Sfx::BreakStone);
     std::uniform_real_distribution<float> unit(-1.0f, 1.0f);
@@ -505,22 +478,22 @@ float GameApp::crustDamage(float amount) {
         p.scale = 0.12f + 0.04f * unit(rng_);
         impactParticles_.push_back(p);
     }
-    flashVestige(Vestige::RiversCrust);
-    NU_GAME_INFO("River's Crust: {:.0f} of {:.0f} taken", amount * tuning_.vestiges.riversCrust.share(rank), amount);
-    return amount * (1.0f - tuning_.vestiges.riversCrust.share(rank));
+    flashCurse(Curse::RiversCrust);
+    NU_GAME_INFO("River's Crust: {:.0f} of {:.0f} taken", amount * tuning_.curses.riversCrust.share(rank), amount);
+    return amount * (1.0f - tuning_.curses.riversCrust.share(rank));
 }
 
 bool GameApp::sentenceSpares() {
-    const auto slot = slotOf(run_.vestiges, Vestige::UnfinishedSentence);
+    const auto slot = slotOf(run_.curses, Curse::UnfinishedSentence);
     if (!slot) {
         return false;
     }
-    const UnfinishedSentenceTuning& t = tuning_.vestiges.unfinishedSentence;
-    HeldVestige& held = heldIn(run_.vestiges, *slot);
+    const UnfinishedSentenceTuning& t = tuning_.curses.unfinishedSentence;
+    HeldCurse& held = heldIn(run_.curses, *slot);
     run_.hp = std::max(1.0f, run_.maxHp * t.hp(held.rank));
     player_.spared = std::max(player_.spared, t.spared);
-    vestigePlay_.losses.clear();
-    flashVestige(Vestige::UnfinishedSentence);
+    cursePlay_.losses.clear();
+    flashCurse(Curse::UnfinishedSentence);
     const nu::Vec3 at = character().position();
     for (Enemy& e : enemies_) {
         if (e.alive && e.riseTimer <= 0.0f && flatDistance(at, e.position) <= t.radius && std::abs(e.position.y - playerFeet().y) < kReachHeight) {
@@ -528,7 +501,7 @@ bool GameApp::sentenceSpares() {
             moveEnemy(e, flatDir(at, e.position) * (3.0f * archetype(e).knockback));
         }
     }
-    vestigePlay_.rings.push_back({groundUnder(at), t.radius, 0.0f, 0.6f, rankLight(held.rank)});
+    cursePlay_.rings.push_back({groundUnder(at), t.radius, 0.0f, 0.6f, rankLight(held.rank)});
     burstSparks(at);
     cameraFeel_.shake(0.8f);
     sounds_.play(Sfx::BarrierNova);
@@ -536,42 +509,42 @@ bool GameApp::sentenceSpares() {
     NU_GAME_INFO("Unfinished Sentence: he goes on with {:.0f} HP, the stone was rank {}", run_.hp, held.rank);
     if (--held.rank <= 0) {
         held = {};
-        noteVestige("The sentence is served: the stone is gone");
+        noteCurse("The sentence is served: the stone is gone");
     } else {
-        noteVestige("The sentence goes on, the stone is " + vestigeBook_.ranks[static_cast<size_t>(held.rank - 1)]);
+        noteCurse("The sentence goes on, the stone is " + curseBook_.ranks[static_cast<size_t>(held.rank - 1)]);
     }
     return true;
 }
 
 bool GameApp::fooled(const Enemy& enemy) {
-    return vestigePlay_.decoy && enemy.type != EnemyType::Warden && !neutral(enemy) &&
-           flatDistance(enemy.position, vestigePlay_.decoy->feet) <= tuning_.vestiges.emptyHusk.notice;
+    return cursePlay_.decoy && enemy.type != EnemyType::Warden && !neutral(enemy) &&
+           flatDistance(enemy.position, cursePlay_.decoy->feet) <= tuning_.curses.emptyHusk.notice;
 }
 
 nu::Vec3 GameApp::quarry(const Enemy& enemy) {
-    return fooled(enemy) ? vestigePlay_.decoy->feet + nu::Vec3{0.0f, kPlayerFootOffset, 0.0f} : character().position();
+    return fooled(enemy) ? cursePlay_.decoy->feet + nu::Vec3{0.0f, kPlayerFootOffset, 0.0f} : character().position();
 }
 
 void GameApp::strikeDecoy(const nu::Vec3& from) {
-    if (!vestigePlay_.decoy) {
+    if (!cursePlay_.decoy) {
         return;
     }
-    vestigePlay_.decoy->shaken = 1.0f;
-    motes_.puffAsh(vestigePlay_.decoy->feet + nu::Vec3{0.0f, 0.6f, 0.0f}, 5);
+    cursePlay_.decoy->shaken = 1.0f;
+    motes_.puffAsh(cursePlay_.decoy->feet + nu::Vec3{0.0f, 0.6f, 0.0f}, 5);
     sounds_.playAt(Sfx::ImpactBone, from);
 }
 
 void GameApp::endDecoy() {
-    const Decoy decoy = *vestigePlay_.decoy;
-    vestigePlay_.decoy.reset();
-    const EmptyHuskTuning& t = tuning_.vestiges.emptyHusk;
+    const Decoy decoy = *cursePlay_.decoy;
+    cursePlay_.decoy.reset();
+    const EmptyHuskTuning& t = tuning_.curses.emptyHusk;
     const nu::Vec3 middle = decoy.feet + nu::Vec3{0.0f, 0.7f, 0.0f};
-    vestigeBlast(middle, t.blastRadius, tuning_.player.fireball.damage * t.damageMul(decoy.rank), -1);
+    curseBlast(middle, t.blastRadius, tuning_.player.fireball.damage * t.damageMul(decoy.rank), -1);
     strikePropsAround(decoy.feet, t.blastRadius * 0.8f, kReachHeight, tuning_.breakables.blastHits);
     sounds_.playAt(Sfx::BreakBone, middle);
 }
 
-void GameApp::vestigeBlast(const nu::Vec3& center, float radius, float damage, int spared) {
+void GameApp::curseBlast(const nu::Vec3& center, float radius, float damage, int spared) {
     int hits = 0;
     for (size_t i = 0; i < enemies_.size(); ++i) {
         Enemy& e = enemies_[i];
@@ -594,7 +567,7 @@ void GameApp::vestigeBlast(const nu::Vec3& center, float radius, float damage, i
         p.scale = 0.09f + 0.03f * unit(rng_);
         impactParticles_.push_back(p);
     }
-    vestigePlay_.rings.push_back({groundUnder(center), radius, 0.0f, 0.42f, {0.5f, 0.68f, 1.0f}});
+    cursePlay_.rings.push_back({groundUnder(center), radius, 0.0f, 0.42f, {0.5f, 0.68f, 1.0f}});
     if (impactFlashes_.size() >= 6) {
         impactFlashes_.erase(impactFlashes_.begin());
     }
@@ -606,42 +579,41 @@ void GameApp::vestigeBlast(const nu::Vec3& center, float radius, float damage, i
     }
 }
 
-void GameApp::updateVestiges(float dt) {
-    VestigePlay& v = vestigePlay_;
-    const VestigeTuning& t = tuning_.vestiges;
+void GameApp::updateCurses(float dt) {
+    CursePlay& v = cursePlay_;
+    const CurseTuning& t = tuning_.curses;
 
-    for (HeldVestige& held : run_.vestiges.active) {
+    for (HeldCurse& held : run_.curses.active) {
         held.cooldown = std::max(0.0f, held.cooldown - dt);
     }
     for (float& flash : v.flash) {
         flash = std::max(0.0f, flash - 2.5f * dt);
     }
     v.noteLeft = std::max(0.0f, v.noteLeft - dt);
-    v.weighedAge += dt;
 
     // What they are worth from one moment to the next.
-    for (VestigePlay::Loss& loss : v.losses) {
+    for (CursePlay::Loss& loss : v.losses) {
         loss.age += dt;
     }
-    std::erase_if(v.losses, [&](const VestigePlay::Loss& loss) { return loss.age > t.sunkPan.window; });
+    std::erase_if(v.losses, [&](const CursePlay::Loss& loss) { return loss.age > t.sunkPan.window; });
     v.huntLeft = std::max(0.0f, v.huntLeft - dt);
-    if (v.huntLeft <= 0.0f || vestigeRank(Vestige::EndlessHunt) == 0) {
+    if (v.huntLeft <= 0.0f || curseRank(Curse::EndlessHunt) == 0) {
         v.hunt = 0;
     }
-    if (const int rank = vestigeRank(Vestige::RiversCrust); rank > 0) {
+    if (const int rank = curseRank(Curse::RiversCrust); rank > 0) {
         v.unhurt += dt;
         if (!v.crust && v.unhurt >= t.riversCrust.seconds(rank)) {
             v.crust = true;
             sounds_.play(Sfx::ReloadClash, 0.5f);
-            flashVestige(Vestige::RiversCrust);
+            flashCurse(Curse::RiversCrust);
         }
     } else {
         v.crust = false;
         v.unhurt = 0.0f;
     }
-    if (vestigeRank(Vestige::SinnersThirst) > 0 && footing_.inInk() > kInkHolds) {
+    if (curseRank(Curse::SinnersThirst) > 0 && footing_.inInk() > kInkHolds) {
         if (v.thirst <= 0.0f) {
-            flashVestige(Vestige::SinnersThirst);
+            flashCurse(Curse::SinnersThirst);
             sounds_.play(Sfx::FinisherHeal, 0.5f);
         }
         v.thirst = t.sinnersThirst.seconds;
@@ -686,7 +658,7 @@ void GameApp::updateVestiges(float dt) {
         if (w.age >= t.undertow.seconds) {
             const InkWhirl shut = w;
             v.whirl.reset();
-            vestigeBlast(shut.at + nu::Vec3{0.0f, 0.8f, 0.0f}, t.undertow.burst, tuning_.player.fireball.damage * t.undertow.damageMul(shut.rank), -1);
+            curseBlast(shut.at + nu::Vec3{0.0f, 0.8f, 0.0f}, t.undertow.burst, tuning_.player.fireball.damage * t.undertow.damageMul(shut.rank), -1);
             inkFx_.plunge(shut.at + nu::Vec3{0.0f, 0.12f, 0.0f}, 2.4f, false, InkSheet{shut.at + nu::Vec3{0.0f, 0.12f, 0.0f}, t.undertow.burst});
         }
     }
@@ -700,34 +672,34 @@ void GameApp::updateVestiges(float dt) {
     }
 
     // Whatever these kill may add more: those wait for a later tick.
-    std::vector<VestigeStrike> due;
-    for (VestigeStrike& s : v.strikes) {
+    std::vector<CurseStrike> due;
+    for (CurseStrike& s : v.strikes) {
         s.delay -= dt;
         if (s.delay <= 0.0f) {
             due.push_back(s);
         }
     }
-    std::erase_if(v.strikes, [](const VestigeStrike& s) { return s.delay <= 0.0f; });
-    for (const VestigeStrike& s : due) {
+    std::erase_if(v.strikes, [](const CurseStrike& s) { return s.delay <= 0.0f; });
+    for (const CurseStrike& s : due) {
         if (s.radius > 0.0f) {
-            vestigeBlast(s.at, s.radius, s.damage, s.target);
-            flashVestige(Vestige::HeldBreath);
+            curseBlast(s.at, s.radius, s.damage, s.target);
+            flashCurse(Curse::HeldBreath);
         } else if (s.target >= 0 && static_cast<size_t>(s.target) < enemies_.size()) {
             damageEnemy(enemies_[static_cast<size_t>(s.target)], s.damage, s.at);
         }
     }
 
-    for (VestigeRing& r : v.rings) {
+    for (CurseRing& r : v.rings) {
         r.age += dt;
     }
-    std::erase_if(v.rings, [](const VestigeRing& r) { return r.age >= r.life; });
-    for (VestigeLink& l : v.links) {
+    std::erase_if(v.rings, [](const CurseRing& r) { return r.age >= r.life; });
+    for (CurseLink& l : v.links) {
         l.age += dt;
     }
-    std::erase_if(v.links, [](const VestigeLink& l) { return l.age > 0.22f; });
+    std::erase_if(v.links, [](const CurseLink& l) { return l.age > 0.22f; });
 
-    updateVestigeDrops(dt);
-    useVestigeKeys(dt);
+    updateCurseDrops(dt);
+    useCurseKeys(dt);
 }
 
 } // namespace nine

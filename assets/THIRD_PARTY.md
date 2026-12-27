@@ -11,9 +11,9 @@ Neither helper's published terms state a separate redistribution requirement for
 
 | Asset | Path | Author / source | License |
 |-------|------|-----------------|---------|
-| Cinzel (variable) | `fonts/Cinzel-Variable.ttf` | Natanael Gama — github.com/google/fonts (`ofl/cinzel`) | SIL OFL 1.1 (`fonts/OFL-Cinzel.txt`) |
+| Cinzel (variable) | `source/fonts/Cinzel-Variable.ttf`; changed into `fonts/NineUnderCaps-*.ttf` (`source/fonts/make_fonts.py`) | Natanael Gama — github.com/google/fonts (`ofl/cinzel`) | SIL OFL 1.1 (`fonts/OFL-Cinzel.txt`) |
 | Cinzel Decorative Bold | `fonts/CinzelDecorative-Bold.ttf` | Natanael Gama — github.com/google/fonts (`ofl/cinzeldecorative`) | SIL OFL 1.1 (`fonts/OFL-CinzelDecorative.txt`) |
-| Inter Regular / SemiBold / Bold | `fonts/Inter-*.ttf` | Rasmus Andersson — github.com/rsms/inter (release v4.1) | SIL OFL 1.1 (`fonts/OFL-Inter.txt`) |
+| EB Garamond (variable) | `source/fonts/EBGaramond-Variable.ttf`; changed into `fonts/NineUnderText-*.ttf` (`source/fonts/make_fonts.py`) | Georg Duffner, Octavio Pardo — github.com/google/fonts (`ofl/ebgaramond`) | SIL OFL 1.1 (`fonts/OFL-EBGaramond.txt`) |
 | Sound effects | `audio/sfx/imp_death.wav`, `audio/sfx/imp_windup.wav` (+ `source/audio/zapsplat/fireball_hit.wav`, out of rotation) | Zapsplat — www.zapsplat.com | Zapsplat standard license (attribution) |
 | RPG Audio | `audio/sfx/step_ash_01..10.ogg` (footstep00–09), `empty_click.ogg` (metalClick) | Kenney — kenney.nl/assets/rpg-audio | CC0 1.0 (`source/audio/kenney/rpg-audio/License.txt`) |
 | Interface Sounds | `audio/sfx/ui_click.ogg` (click_001) | Kenney — kenney.nl/assets/interface-sounds | CC0 1.0 (`source/audio/kenney/interface-sounds/License.txt`) |

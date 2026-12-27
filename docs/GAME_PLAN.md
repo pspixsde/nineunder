@@ -82,7 +82,7 @@ Everything on Emil's list of 2026-12-26 has a place here.
 ### 2. Items
 
 *Why now:* the biggest step towards runs that differ, and Arena II's difficulty depends on how strong items make you.
-**First version built (vestiges), waiting for a playtest.** See [Items](#items).
+**First version built (curses), waiting for a playtest.** See [Items](#items).
 
 **Done when** two runs in a row through Arena I lead to noticeably different builds.
 
@@ -135,9 +135,9 @@ One at a time, each with its own lore, enemies, boss question and way in. Furthe
 **Decided:** items are coming, and soon. No buying or selling.
 Emil's earlier note: an inventory of nine items, three of them active, dropping at random from killed enemies.
 
-**Built: vestiges.** Emil asked for two active items, three or four passive ones, three ranks, and fusing two of the same with Nox. That replaces the nine slots.
-What they are: `LORE.md` → *Items and artifacts*. Numbers: [`BALANCE.md`](../BALANCE.md) → *Vestiges*. From the ideas below, the Brutes, the dead ends and the bargain
-(the great scales) are in. A piece of the boss is not: the Wardens drop none so far.
+**Built: curses.** Emil asked for two active items, three or four passive ones, three ranks, and fusing two of the same with Nox. That replaces the nine slots.
+What they are: `LORE.md` → *Items and artifacts*. Numbers: [`BALANCE.md`](../BALANCE.md) → *Curses*. From the ideas below, the Brutes and the dead ends are in.
+The bargain is not: a curse is for good (Emil), so the great scales are only a landmark. Nor is a piece of the boss: the Wardens drop none so far.
 
 **The proposal it grew from: found, then burned in.** Scoriath is molten rock, so he does not wear an item. He melts it into his body.
 That gives us forging without a shop or a blacksmith. Sources that already fit the world:
@@ -174,7 +174,7 @@ The Undead Hunter already has a backstory in `LORE.md`, but nothing says how he 
 
 1. **How hard should the Wardens be?** Arena I should be easy, but its boss is too easy now.
    *Suggestion:* an easy arena with a boss that is the first real test. A new player loses to him a few times.
-2. **What does "nine items, three active" mean?** Answered: two active and four passive slots, twelve vestiges to find.
+2. **What does "nine items, three active" mean?** Answered: two active and four passive slots, twelve curses to find.
 3. **Where do items come from, and is there forging?** Answered by the first version; see [Items](#items).
 4. **Does anything survive death?** Losing the run is decided. But are new characters or items unlocked for good?
    *Suggestion:* unlock new options, never raw power. Death keeps its weight and a lost run still counts for something.

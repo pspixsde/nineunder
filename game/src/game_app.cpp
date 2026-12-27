@@ -49,7 +49,7 @@ void GameApp::onInit() {
     }
     loadTuningFile(false);
     loadSkillTreeFile(false);
-    loadVestigeFile(false);
+    loadCurseFile(false);
     if (const auto id = argValue("--test-enemy")) {
         for (size_t i = 0; i < tuning_.enemies.size(); ++i) {
             if (*id == tuning_.enemies[i].id) {
@@ -79,6 +79,9 @@ void GameApp::onInit() {
     camera().setDistance(kCameraDistance);
     camera().setPivot(kPlayerShoulderAboveCenter + 0.25f, kCameraShoulder, 0.15f);
     loadSettings(settings_);
+    if (const auto scale = argValue("--gui")) {
+        devGui_ = std::strtof(scale->c_str(), nullptr);
+    }
     ui::initTheme(imgui(), gui());
     applySettings();
     rescanSounds();
@@ -289,6 +292,9 @@ void GameApp::onInit() {
         if (got == 4) {
             skillForceHover_ = skillTree_.find(node);
         }
+    }
+    if (const auto view = argValue("--curseview")) {
+        curseForceHover_ = std::atoi(view->c_str());
     }
     if (const auto path = argValue("--camlog")) {
         camLog_.open(*path);
@@ -782,7 +788,7 @@ void GameApp::setupHotReload() {
 #if defined(NU_GAME_EDIT_SOURCE_ASSETS) && NU_GAME_EDIT_SOURCE_ASSETS
     hotReload_.watch(tuningPath(), [this](const std::filesystem::path&) { loadTuningFile(true); });
     hotReload_.watch(skillTreePath(), [this](const std::filesystem::path&) { loadSkillTreeFile(true); });
-    hotReload_.watch(vestigePath(), [this](const std::filesystem::path&) { loadVestigeFile(true); });
+    hotReload_.watch(cursePath(), [this](const std::filesystem::path&) { loadCurseFile(true); });
 #endif
     const auto modelsDir = nu::Paths::resolveData("models");
     hotReload_.watchDirectory(modelsDir, ".glb", [this](const std::filesystem::path& path) {
@@ -855,7 +861,7 @@ bool GameApp::consumeActionPressed(Action action) {
 }
 
 bool GameApp::isSimulating() const {
-    return screen_ == AppScreen::Playing && !skillTreeOpen_ && !vestigeScreenOpen();
+    return screen_ == AppScreen::Playing && !skillTreeOpen_;
 }
 
 nu::Vec3 GameApp::playerFlatForward() {
@@ -1089,7 +1095,7 @@ void GameApp::resetEncounter() {
     syncEnemiesFromMap();
     restoreProps();
     resetEncounterState();
-    resetVestiges();
+    resetCurses();
 }
 
 nu::Vec3 GameApp::spawnPosition() const {
@@ -1104,7 +1110,6 @@ void GameApp::killPlayer() {
         return;
     }
     closeSkillTree();
-    closeVestigeScreen();
     run_.hp = 0.0f;
     player_.windups.clear();
     player_.braceTimer = 0.0f;
@@ -1133,11 +1138,6 @@ void GameApp::onEscapePressed() {
     if (skillTreeOpen_) {
         playUiBack();
         closeSkillTree();
-        return;
-    }
-    if (vestigeScreenOpen()) {
-        playUiBack();
-        closeVestigeScreen();
         return;
     }
     if (screen_ == AppScreen::MapEditor) {
@@ -1327,12 +1327,7 @@ void GameApp::onFixedUpdate(float dt) {
         saveSettings(settings_);
     }
     if (screen_ == AppScreen::Playing && consumeActionPressed(Action::SkillTree)) {
-        closeVestigeScreen();
         toggleSkillTree();
-    }
-    if (screen_ == AppScreen::Playing && consumeActionPressed(Action::Vestiges)) {
-        closeSkillTree();
-        vestigeScreenOpen() ? closeVestigeScreen() : openVestigeScreen(VestigeScreen::Look);
     }
 
     if (screen_ == AppScreen::MapEditor) {
@@ -1357,7 +1352,7 @@ void GameApp::onFixedUpdate(float dt) {
             character().update(dt, nu::Vec3{0.0f}, false); // settle onto the shore (no input)
             pollIntroSkip();
         }
-        if (vestigeScreenOpen()) {
+        if (skillTreeOpen_) {
             runDevAbilityPlan(dt); // scripted clicks on it
         }
         if (screen_ == AppScreen::Intro) {
@@ -1399,7 +1394,7 @@ void GameApp::onFixedUpdate(float dt) {
     updateSnares(dt);
     updateLavaWaves(dt);
     updateZonesAndBurns(dt);
-    updateVestiges(dt);
+    updateCurses(dt);
     updateVfx(dt);
     updateBreakables(dt);
     updateDamageNumbers(dt);

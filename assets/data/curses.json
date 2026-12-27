@@ -1,0 +1,109 @@
+{
+  "_about": "Curses (LORE.md -> Items and artifacts; rules in curses.hpp, numbers in tuning.json under curses). desc may hold {tuning.key}; {key@} is the value at the stone's rank, a trailing % shows it as a percentage. stats: name and value of each number the hub compares by rank, written like desc. rune: strokes of x, y pairs from -1 to 1, y up, written by assets/source/ui/curses.py. sites: where one always lies in Arena I (world x, z), slot active / passive or left out for anything. Dev builds reload this file while the game runs.",
+  "ranks": ["Faded", "Restless", "Unbroken"],
+  "sites": [
+    {"at": [-44.5, 222], "slot": "active"},
+    {"at": [-66, 196], "slot": "passive"},
+    {"at": [41, 191]},
+    {"at": [-45.5, 84.5]},
+    {"at": [64, 115.5]}
+  ],
+  "curses": [
+    {
+      "id": "stopped_count",
+      "name": "The Stopped Count",
+      "line": "Five strokes at a time. He never set the last one.",
+      "desc": "Everyone but him stands still for {curses.stoppedCount.seconds@} s, and so does what they have thrown. Whatever he does to them meanwhile lands all at once when the count goes on, with {curses.stoppedCount.interest@%}% on top. It holds a Warden only half as long.",
+      "stats": [["They stand still", "{curses.stoppedCount.seconds@} s"], ["Damage on top", "{curses.stoppedCount.interest@%}%"], ["Time on a Warden", "{curses.stoppedCount.wardenShare%}%"]],
+      "rune": [[-0.76, 0.84, 0.76, 0.84], [-0.76, -0.84, 0.76, -0.84], [-0.58, 0.8, -0.54, 0.42, 0.0, 0.0, 0.54, -0.42, 0.58, -0.8], [0.58, 0.8, 0.54, 0.42, 0.0, 0.0, -0.54, -0.42, -0.58, -0.8]]
+    },
+    {
+      "id": "undertow",
+      "name": "The Undertow",
+      "line": "It went down with the others, and still pulls.",
+      "desc": "He throws a whirl of ink to where he aims. For {curses.undertow.seconds} s it drags everything within {curses.undertow.radius@} m to its middle. Then it shuts and does {curses.undertow.damageMul@}x a fireball's damage to whoever it has caught.",
+      "stats": [["Blast damage", "{curses.undertow.damageMul@}x"], ["Reach of the pull", "{curses.undertow.radius@} m"], ["It pulls for", "{curses.undertow.seconds} s"], ["Thrown up to", "{curses.undertow.range} m"]],
+      "rune": [[0.0, 0.2, 0.02, 0.22, 0.05, 0.23, 0.07, 0.25, 0.11, 0.26, 0.14, 0.26, 0.17, 0.26, 0.21, 0.26, 0.25, 0.25, 0.29, 0.24, 0.33, 0.22, 0.36, 0.2, 0.4, 0.17, 0.43, 0.14, 0.46, 0.1, 0.49, 0.05, 0.51, 0.01, 0.53, -0.05, 0.54, -0.1, 0.55, -0.16, 0.55, -0.22, 0.54, -0.28, 0.53, -0.34, 0.51, -0.4, 0.48, -0.46, 0.45, -0.52, 0.4, -0.58, 0.36, -0.63, 0.3, -0.68, 0.24, -0.73, 0.17, -0.77, 0.1, -0.8, 0.02, -0.82, -0.06, -0.84, -0.15, -0.85, -0.23, -0.85, -0.32, -0.84, -0.41, -0.82, -0.5, -0.8, -0.59, -0.76, -0.67, -0.71], [-0.17, -0.1, -0.2, -0.09, -0.23, -0.08, -0.25, -0.06, -0.28, -0.04, -0.3, -0.01, -0.32, 0.02, -0.33, 0.05, -0.34, 0.09, -0.35, 0.13, -0.36, 0.17, -0.35, 0.22, -0.35, 0.26, -0.33, 0.31, -0.32, 0.35, -0.29, 0.4, -0.26, 0.44, -0.23, 0.48, -0.18, 0.52, -0.14, 0.55, -0.09, 0.58, -0.03, 0.61, 0.03, 0.63, 0.09, 0.64, 0.16, 0.65, 0.23, 0.65, 0.3, 0.64, 0.37, 0.62, 0.44, 0.6, 0.51, 0.57, 0.58, 0.53, 0.64, 0.48, 0.7, 0.43, 0.76, 0.37, 0.81, 0.3, 0.85, 0.22, 0.89, 0.14, 0.92, 0.06, 0.94, -0.03, 0.95, -0.13, 0.95, -0.22], [0.17, -0.1, 0.18, -0.13, 0.18, -0.16, 0.18, -0.19, 0.17, -0.22, 0.16, -0.25, 0.14, -0.28, 0.12, -0.31, 0.09, -0.34, 0.06, -0.37, 0.03, -0.39, -0.01, -0.41, -0.05, -0.43, -0.1, -0.44, -0.15, -0.45, -0.2, -0.45, -0.25, -0.45, -0.3, -0.44, -0.36, -0.42, -0.41, -0.4, -0.46, -0.37, -0.51, -0.33, -0.56, -0.29, -0.6, -0.24, -0.64, -0.19, -0.68, -0.13, -0.7, -0.06, -0.73, 0.01, -0.74, 0.08, -0.75, 0.16, -0.75, 0.23, -0.74, 0.31, -0.72, 0.39, -0.7, 0.47, -0.66, 0.55, -0.62, 0.63, -0.57, 0.7, -0.51, 0.77, -0.44, 0.83, -0.37, 0.89, -0.28, 0.94], [0.2, 0.0, 0.18, 0.09, 0.12, 0.16, 0.04, 0.19, -0.04, 0.19, -0.12, 0.16, -0.18, 0.09, -0.2, 0.0, -0.18, -0.09, -0.12, -0.16, -0.04, -0.19, 0.04, -0.19, 0.12, -0.16, 0.18, -0.09, 0.2, -0.0]]
+    },
+    {
+      "id": "empty_husk",
+      "name": "The Empty Husk",
+      "line": "Somebody waited here until nobody was left.",
+      "desc": "He leaves a husk of himself behind, hugging its knees. For {curses.emptyHusk.seconds@} s the damned go for it instead of him. Then it goes to pieces and does {curses.emptyHusk.damageMul@}x a fireball's damage to everything within {curses.emptyHusk.blastRadius} m. The Wardens know a husk when they see one.",
+      "stats": [["The husk lasts", "{curses.emptyHusk.seconds@} s"], ["Blast damage", "{curses.emptyHusk.damageMul@}x"], ["Reach of the burst", "{curses.emptyHusk.blastRadius} m"]],
+      "rune": [[-0.86, -0.9, -0.84, -0.8, -0.8, -0.65, -0.76, -0.49, -0.71, -0.35, -0.64, -0.23, -0.57, -0.1, -0.52, 0.02, -0.51, 0.14, -0.51, 0.25, -0.51, 0.36, -0.48, 0.48, -0.42, 0.59, -0.36, 0.71, -0.28, 0.8, -0.2, 0.88, -0.1, 0.94, -0.01, 0.98, 0.08, 0.97, 0.18, 0.92, 0.26, 0.84, 0.34, 0.76, 0.41, 0.67, 0.46, 0.56, 0.5, 0.45, 0.53, 0.35, 0.52, 0.24, 0.51, 0.13, 0.52, 0.02, 0.57, -0.1, 0.64, -0.23, 0.71, -0.35, 0.76, -0.49, 0.8, -0.65, 0.84, -0.8, 0.86, -0.9, 0.86, -0.9, -0.86, -0.9], [0.0, 0.62, -0.09, 0.55, -0.2, 0.45, -0.28, 0.34, -0.31, 0.22, -0.3, 0.09, -0.26, -0.03, -0.16, -0.18, -0.04, -0.29, 0.07, -0.27, 0.18, -0.15, 0.27, -0.0, 0.31, 0.12, 0.3, 0.24, 0.27, 0.36, 0.18, 0.47, 0.07, 0.57]]
+    },
+    {
+      "id": "sunk_pan",
+      "name": "The Sunk Pan",
+      "line": "One pan is always lower. He knew which.",
+      "desc": "Everything he has lost in the last {curses.sunkPan.window} s is weighed back: {curses.sunkPan.healShare@%}% of it returns to him, and everyone within {curses.sunkPan.radius} m takes {curses.sunkPan.damageShare@%}% of it as damage. Worth nothing while he is unhurt.",
+      "stats": [["Back as health", "{curses.sunkPan.healShare@%}%"], ["Dealt as damage", "{curses.sunkPan.damageShare@%}%"], ["Weighs the last", "{curses.sunkPan.window} s"], ["Reach", "{curses.sunkPan.radius} m"]],
+      "rune": [[0.0, 0.9, 0.0, -0.85], [-0.4, -0.85, 0.4, -0.85], [-0.64, 0.34, 0.64, 0.78], [-0.98, -0.14, -0.64, 0.32, -0.3, -0.14, -0.3, -0.14, -0.33, -0.25, -0.4, -0.35, -0.51, -0.42, -0.64, -0.44, -0.77, -0.42, -0.88, -0.35, -0.95, -0.25, -0.98, -0.14], [0.3, 0.3, 0.64, 0.76, 0.98, 0.3, 0.98, 0.3, 0.95, 0.19, 0.88, 0.09, 0.77, 0.02, 0.64, 0.0, 0.51, 0.02, 0.4, 0.09, 0.33, 0.19, 0.3, 0.3]]
+    },
+    {
+      "id": "toll_link",
+      "name": "The Toll Link",
+      "line": "What hurts one of them, hurts them all.",
+      "desc": "Every fireball that hits also does {curses.tollLink.share@%}% of its damage to the nearest other enemy within {curses.tollLink.reach} m.",
+      "stats": [["Damage passed on", "{curses.tollLink.share@%}%"], ["Reach", "{curses.tollLink.reach} m"]],
+      "rune": [[-0.29, 0.75, -0.35, 0.8, -0.42, 0.84, -0.5, 0.85, -0.58, 0.85, -0.66, 0.82, -0.72, 0.78, -0.78, 0.72, -0.82, 0.66, -0.85, 0.58, -0.85, 0.5, -0.84, 0.42, -0.8, 0.35, -0.75, 0.29, -0.37, -0.09, -0.31, -0.14, -0.24, -0.18, -0.16, -0.19, -0.08, -0.19, -0.0, -0.16, 0.06, -0.12, 0.12, -0.06, 0.16, 0.0, 0.19, 0.08, 0.19, 0.16, 0.18, 0.24, 0.14, 0.31, 0.09, 0.37, -0.29, 0.75], [0.37, 0.09, 0.31, 0.14, 0.24, 0.18, 0.16, 0.19, 0.08, 0.19, 0.0, 0.16, -0.06, 0.12, -0.12, 0.06, -0.16, -0.0, -0.19, -0.08, -0.19, -0.16, -0.18, -0.24, -0.14, -0.31, -0.09, -0.37, 0.29, -0.75, 0.35, -0.8, 0.42, -0.84, 0.5, -0.85, 0.58, -0.85, 0.66, -0.82, 0.72, -0.78, 0.78, -0.72, 0.82, -0.66, 0.85, -0.58, 0.85, -0.5, 0.84, -0.42, 0.8, -0.35, 0.75, -0.29, 0.37, 0.09]]
+    },
+    {
+      "id": "endless_hunt",
+      "name": "The Endless Hunt",
+      "line": "It never caught anything. It never stopped either.",
+      "desc": "Every kill makes his legs, his fire and his reload {curses.endlessHunt.speed@%}% faster, up to {curses.endlessHunt.stacks} times. All of it is gone {curses.endlessHunt.seconds} s after the last kill.",
+      "stats": [["Faster per kill", "{curses.endlessHunt.speed@%}%"], ["Kills that count", "{curses.endlessHunt.stacks}"], ["Lasts after a kill", "{curses.endlessHunt.seconds} s"]],
+      "rune": [[0.0, 0.04, -0.13, -0.03, -0.3, -0.14, -0.46, -0.31, -0.56, -0.5, -0.53, -0.68, -0.42, -0.8, -0.23, -0.75, 0.0, -0.68, 0.23, -0.75, 0.42, -0.8, 0.53, -0.68, 0.56, -0.5, 0.46, -0.31, 0.3, -0.14, 0.13, -0.03, 0.0, 0.04, 0.0, 0.04], [-0.54, 0.08, -0.63, 0.2, -0.73, 0.25, -0.82, 0.21, -0.85, 0.1, -0.82, -0.04, -0.73, -0.16, -0.63, -0.21, -0.54, -0.17, -0.51, -0.06, -0.54, 0.08], [-0.12, 0.42, -0.17, 0.56, -0.26, 0.63, -0.35, 0.62, -0.41, 0.52, -0.42, 0.38, -0.37, 0.24, -0.28, 0.17, -0.19, 0.18, -0.13, 0.28, -0.12, 0.42], [0.42, 0.38, 0.41, 0.52, 0.35, 0.62, 0.26, 0.63, 0.17, 0.56, 0.12, 0.42, 0.13, 0.28, 0.19, 0.18, 0.28, 0.17, 0.37, 0.24, 0.42, 0.38], [0.82, -0.04, 0.85, 0.1, 0.82, 0.21, 0.73, 0.25, 0.63, 0.2, 0.54, 0.08, 0.51, -0.06, 0.54, -0.17, 0.63, -0.21, 0.73, -0.16, 0.82, -0.04]]
+    },
+    {
+      "id": "held_breath",
+      "name": "The Held Breath",
+      "line": "He held it under the ink, for a very long time.",
+      "desc": "Whatever he kills lets go of what it held in: {curses.heldBreath.damageMul@}x a fireball's damage to everything else within {curses.heldBreath.radius} m. If that kills too, it goes on.",
+      "stats": [["Blast damage", "{curses.heldBreath.damageMul@}x"], ["Reach", "{curses.heldBreath.radius} m"]],
+      "rune": [[-0.3, -0.42, -0.45, -0.24, -0.55, -0.02, -0.57, 0.22, -0.46, 0.43, -0.28, 0.58, -0.05, 0.64, 0.18, 0.61, 0.38, 0.51, 0.53, 0.31, 0.57, 0.09, 0.51, -0.14, 0.35, -0.36, 0.26, -0.72, -0.26, -0.72, -0.3, -0.42], [-0.09, 0.06, -0.13, 0.17, -0.24, 0.21, -0.35, 0.17, -0.39, 0.06, -0.35, -0.05, -0.24, -0.09, -0.13, -0.05, -0.09, 0.06], [0.39, 0.06, 0.35, 0.17, 0.24, 0.21, 0.13, 0.17, 0.09, 0.06, 0.13, -0.05, 0.24, -0.09, 0.35, -0.05, 0.39, 0.06], [0.0, 1, -0.22, 0.67, -0.61, 0.84, -0.57, 0.41, -0.99, 0.32, -0.7, 0.0, -0.99, -0.32, -0.57, -0.41, -0.61, -0.84, -0.22, -0.67, -0.0, -1, 0.22, -0.67, 0.61, -0.84, 0.57, -0.41, 0.99, -0.32, 0.7, -0.0, 0.99, 0.32, 0.57, 0.41, 0.61, 0.84, 0.22, 0.67, 0.0, 1]]
+    },
+    {
+      "id": "fifth_stroke",
+      "name": "The Fifth Stroke",
+      "line": "The one that closes the count.",
+      "desc": "Every {curses.fifthStroke.strokes}th fireball that hits does {curses.fifthStroke.damageMul@}x its damage. The strokes show in the slot.",
+      "stats": [["Damage of the last", "{curses.fifthStroke.damageMul@}x"], ["Hits it takes", "{curses.fifthStroke.strokes}"]],
+      "rune": [[-0.6, 0.8, -0.63, -0.78], [-0.24, 0.75, -0.21, -0.73], [0.24, 0.8, 0.21, -0.68], [0.6, 0.75, 0.63, -0.78], [-0.98, -0.52, 0.98, 0.52]]
+    },
+    {
+      "id": "rivers_crust",
+      "name": "The River's Crust",
+      "line": "Something else once drifted out there.",
+      "desc": "If nothing hurts him for {curses.riversCrust.seconds@} s, a crust grows over him. It takes {curses.riversCrust.share@%}% of the next blow and breaks.",
+      "stats": [["Blow it takes", "{curses.riversCrust.share@%}%"], ["Grows back after", "{curses.riversCrust.seconds@} s"]],
+      "rune": [[0.0, 0.94, 0.21, 0.84, 0.49, 0.77, 0.76, 0.72, 0.8, 0.38, 0.7, -0.03, 0.53, -0.42, 0.22, -0.76, -0.05, -0.9, -0.38, -0.61, -0.62, -0.25, -0.75, 0.14, -0.81, 0.57, -0.66, 0.76, -0.36, 0.78, -0.1, 0.89, 0.0, 0.94], [-0.95, -0.02, -0.83, 0.06, -0.67, 0.15, -0.53, 0.13, -0.41, 0.04, -0.28, -0.05, -0.14, -0.13, 0.0, -0.18, 0.14, -0.13, 0.28, -0.05, 0.41, 0.04, 0.53, 0.13, 0.67, 0.15, 0.83, 0.06, 0.95, -0.02]]
+    },
+    {
+      "id": "unfinished_sentence",
+      "name": "The Unfinished Sentence",
+      "line": "There were years left. Somebody has to serve them.",
+      "desc": "A blow that would kill him does not. He keeps {curses.unfinishedSentence.hp@%}% of his health, and everyone within {curses.unfinishedSentence.radius} m is thrown back. It costs the stone a rank; a Faded one is gone.",
+      "stats": [["Health he keeps", "{curses.unfinishedSentence.hp@%}%"], ["Throws back within", "{curses.unfinishedSentence.radius} m"]],
+      "rune": [[0.0, -0.9, 0.21, -0.7, 0.46, -0.44, 0.71, -0.17, 0.86, 0.08, 0.92, 0.32, 0.87, 0.56, 0.72, 0.74, 0.52, 0.8, 0.32, 0.76, 0.16, 0.65, 0.06, 0.51, 0.01, 0.38, -0.03, 0.44, -0.1, 0.58, -0.23, 0.71, -0.41, 0.79, -0.63, 0.78, -0.8, 0.66, -0.91, 0.44, -0.91, 0.21, -0.8, -0.04, -0.59, -0.3, -0.34, -0.56, -0.09, -0.82, 0.0, -0.9], [0.05, 0.6, -0.16, 0.24, 0.14, 0.02, -0.12, -0.28, 0.06, -0.56, 0.0, -0.95]]
+    },
+    {
+      "id": "sinners_thirst",
+      "name": "The Sinner's Thirst",
+      "line": "He drank from the river. It was the last thing he feared.",
+      "desc": "Ink no longer holds him. While he stands in it, and for {curses.sinnersThirst.seconds} s after, all he does hurts {curses.sinnersThirst.damage@%}% more.",
+      "stats": [["More damage", "{curses.sinnersThirst.damage@%}%"], ["Lasts out of the ink", "{curses.sinnersThirst.seconds} s"]],
+      "rune": [[-0.62, 0.3, 0.61, 0.24, 0.59, 0.1, 0.55, -0.04, 0.48, -0.14, 0.39, -0.23, 0.3, -0.3, 0.22, -0.35, 0.14, -0.38, 0.1, -0.66, 0.13, -0.68, 0.19, -0.73, 0.26, -0.78, 0.35, -0.83, 0.45, -0.89, -0.5, -0.92, -0.45, -0.89, -0.35, -0.83, -0.26, -0.78, -0.19, -0.73, -0.13, -0.68, -0.1, -0.4, -0.14, -0.38, -0.22, -0.35, -0.3, -0.3, -0.39, -0.23, -0.48, -0.14, -0.55, -0.04, -0.59, 0.1, -0.61, 0.24, -0.62, 0.3], [0.0, 1, -0.07, 0.92, -0.16, 0.76, -0.23, 0.65, -0.21, 0.52, -0.13, 0.43, -0.03, 0.4, 0.07, 0.4, 0.16, 0.45, 0.23, 0.56, 0.22, 0.68, 0.13, 0.8, 0.04, 0.98]]
+    },
+    {
+      "id": "collectors_grip",
+      "name": "The Collector's Grip",
+      "line": "Whatever he picked up, it broke.",
+      "desc": "Everything he breaks takes {curses.collectorsGrip.refund@} s off all his cooldowns, curses too.",
+      "stats": [["Off every cooldown", "{curses.collectorsGrip.refund@} s"]],
+      "rune": [[-0.42, 0.94, 0.2, 0.84, 0.24, 0.72, 0.27, 0.54, 0.34, 0.5, 0.42, 0.45, 0.5, 0.4, 0.56, 0.34, 0.6, 0.28, 0.64, 0.21, 0.67, 0.14, 0.68, 0.06, 0.68, -0.03, 0.65, -0.13, 0.61, -0.24, 0.57, -0.35, 0.52, -0.45, 0.46, -0.53, 0.4, -0.61, 0.34, -0.68, 0.28, -0.74, 0.24, -0.78, -0.24, -0.78, -0.28, -0.74, -0.34, -0.68, -0.4, -0.61, -0.46, -0.53, -0.52, -0.45, -0.57, -0.35, -0.61, -0.24, -0.65, -0.13, -0.68, -0.03, -0.68, 0.06, -0.67, 0.14, -0.64, 0.21, -0.6, 0.28, -0.56, 0.34, -0.5, 0.4, -0.42, 0.45, -0.34, 0.5, -0.27, 0.54, -0.24, 0.72, -0.42, 0.94], [0.26, 0.68, 0.41, 0.75, 0.61, 0.82, 0.76, 0.78, 0.89, 0.65, 0.91, 0.51, 0.78, 0.36, 0.66, 0.24, 0.66, 0.24], [-0.26, 0.68, -0.41, 0.75, -0.61, 0.82, -0.76, 0.78, -0.89, 0.65, -0.91, 0.51, -0.78, 0.36, -0.66, 0.24, -0.66, 0.24], [-0.08, 0.34, -0.13, 0.22, -0.21, 0.06, -0.3, -0.14, -0.41, -0.36, -0.46, -0.46], [0.22, 0.34, 0.17, 0.22, 0.09, 0.06, -0.0, -0.14, -0.11, -0.36, -0.16, -0.46], [0.52, 0.34, 0.47, 0.22, 0.39, 0.06, 0.3, -0.14, 0.19, -0.36, 0.14, -0.46]]
+    }
+  ]
+}

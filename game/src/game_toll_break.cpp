@@ -67,7 +67,7 @@ int GameApp::tollTarget() {
         if (dist > kTollFace + kTollHalf + kTollReach || std::abs(at.y - feet.y) > 1.2f) {
             continue;
         }
-        const VestigeDrop* drop = vestigeNear(); // the same key: what lies closer has it
+        const CurseDrop* drop = curseNear(); // the same key: what lies closer has it
         if (drop != nullptr && flatDistance(feet, drop->ground) < dist - kTollHalf) {
             continue;
         }
@@ -337,7 +337,7 @@ void GameApp::breakAnchor(size_t index, const nu::Vec3& him, bool his) {
     if (his) {
         angerScavengers(obj.position);
     }
-    vestigeOnBreak(obj.kind, obj.position, his);
+    curseOnBreak(obj.kind, obj.position, his);
     NU_GAME_INFO("Toll stone {} bursts", index);
 }
 
@@ -452,7 +452,7 @@ void GameApp::applyTollView(float alpha) {
 }
 
 void GameApp::drawTollPrompt() {
-    if (player_.tollPrompt < 0 || screen_ != AppScreen::Playing || skillTreeOpen_ || vestigeScreenOpen()) {
+    if (player_.tollPrompt < 0 || screen_ != AppScreen::Playing || skillTreeOpen_) {
         return;
     }
     const float s = gui();

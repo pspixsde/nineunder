@@ -1,11 +1,11 @@
-// How vestiges look in the world: the stones and their bowls, and what the ones he uses do. Nothing here changes the game.
+// How curses look in the world: the stones and their bowls, and what the ones he uses do. Nothing here changes the game.
 #include "game_app.hpp"
 
 #include "arena_fx.hpp"
 #include "game_constants.hpp"
 #include "procgen.hpp"
 #include "props.hpp"
-#include "ui/vestige_art.hpp"
+#include "ui/curse_art.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -13,7 +13,7 @@
 namespace nine {
 namespace {
 
-constexpr float kFall = 0.55f;    ///< As game_vestiges.cpp.
+constexpr float kFall = 0.55f;    ///< As game_curses.cpp.
 constexpr float kHover = 0.85f;   ///< A stone over the ground.
 constexpr float kSeen = 60.0f;
 constexpr float kBowl = 0.55f;    ///< Radius of the ink in a bowl.
@@ -26,7 +26,7 @@ constexpr size_t kMostLights = 4;
 }
 
 /// The strokes of its rune, standing in the air and turned to the camera.
-void appendRune(const SpriteView& view, const VestigeInfo& info, const nu::Vec3& at, const nu::Vec3& right, float size, const nu::Vec3& color,
+void appendRune(const SpriteView& view, const CurseInfo& info, const nu::Vec3& at, const nu::Vec3& right, float size, const nu::Vec3& color,
                 std::vector<nu::DrawItem>& out) {
     const nu::Vec3 up{0.0f, 1.0f, 0.0f};
     for (const std::vector<nu::Vec2>& stroke : info.rune) {
@@ -38,7 +38,7 @@ void appendRune(const SpriteView& view, const VestigeInfo& info, const nu::Vec3&
     }
 }
 
-void appendRing(const SpriteView& view, const VestigeRing& ring, float back, std::vector<nu::DrawItem>& out) {
+void appendRing(const SpriteView& view, const CurseRing& ring, float back, std::vector<nu::DrawItem>& out) {
     const float t = std::clamp((ring.age - back) / ring.life, 0.0f, 1.0f);
     const float r = ring.radius * (1.0f - (1.0f - t) * (1.0f - t));
     const int count = std::clamp(static_cast<int>(ring.radius * 9.0f), 18, 72);
@@ -50,7 +50,7 @@ void appendRing(const SpriteView& view, const VestigeRing& ring, float back, std
     }
 }
 
-void appendLink(const SpriteView& view, const VestigeLink& link, std::vector<nu::DrawItem>& out) {
+void appendLink(const SpriteView& view, const CurseLink& link, std::vector<nu::DrawItem>& out) {
     const float t = std::clamp(link.age / 0.22f, 0.0f, 1.0f);
     const nu::Vec3 along = link.b - link.a;
     const int links = std::clamp(static_cast<int>(glm::length(along) / 0.28f), 3, 28);
@@ -65,14 +65,14 @@ void appendLink(const SpriteView& view, const VestigeLink& link, std::vector<nu:
 
 } // namespace
 
-void GameApp::drawVestiges(nu::RenderScene& scene, const SpriteView& sprites) {
-    const VestigePlay& v = vestigePlay_;
+void GameApp::drawCurses(nu::RenderScene& scene, const SpriteView& sprites) {
+    const CursePlay& v = cursePlay_;
     const nu::Vec3 eye = camera().position();
     const nu::Vec3 right = glm::normalize(glm::cross(camera().forward(), nu::Vec3{0.0f, 1.0f, 0.0f}));
 
     // The stones.
     std::vector<nu::PointLight> lights;
-    for (const VestigeDrop& d : v.drops) {
+    for (const CurseDrop& d : v.drops) {
         const float away = glm::length(d.ground - eye);
         if (away > kSeen) {
             continue;
@@ -92,7 +92,7 @@ void GameApp::drawVestiges(nu::RenderScene& scene, const SpriteView& sprites) {
             ink.castShadow = false;
             scene.draws.push_back(ink);
         }
-        const auto kind = vestigeFromId(d.stone.id);
+        const auto kind = curseFromId(d.stone.id);
         if (d.taken || !kind) {
             continue;
         }
@@ -112,7 +112,7 @@ void GameApp::drawVestiges(nu::RenderScene& scene, const SpriteView& sprites) {
 
         const float strength = d.stone.rank >= 3 ? 1.35f : d.stone.rank == 2 ? 1.1f : 0.8f;
         const nu::Vec3 front = at + glm::normalize(eye - at) * 0.42f;
-        appendRune(sprites, vestigeBook_[*kind], front, right, 0.23f, color * (1.9f * strength * beat), scene.draws);
+        appendRune(sprites, curseBook_[*kind], front, right, 0.23f, color * (1.9f * strength * beat), scene.draws);
         appendGlow(sprites, at, 1.5f, color * (0.07f * strength * beat), scene.draws);
         if (!d.bowl) { // the ink in a bowl stays black
             appendPool(sprites, d.ground + nu::Vec3{0.0f, 0.2f, 0.0f}, 2.4f, color * (0.22f * strength * beat), scene.draws);
@@ -143,7 +143,7 @@ void GameApp::drawVestiges(nu::RenderScene& scene, const SpriteView& sprites) {
 
     if (v.whirl) {
         const InkWhirl& w = *v.whirl;
-        const UndertowTuning& t = tuning_.vestiges.undertow;
+        const UndertowTuning& t = tuning_.curses.undertow;
         const float age = std::max(0.0f, w.age - renderBack_);
         const float radius = t.radius(w.rank);
         const float open = glm::smoothstep(0.0f, 0.25f, age) * (1.0f - 0.75f * glm::smoothstep(t.seconds - 0.25f, t.seconds, age));
@@ -180,7 +180,7 @@ void GameApp::drawVestiges(nu::RenderScene& scene, const SpriteView& sprites) {
 
     if (v.decoy) {
         const Decoy& d = *v.decoy;
-        const float total = tuning_.vestiges.emptyHusk.seconds(d.rank);
+        const float total = tuning_.curses.emptyHusk.seconds(d.rank);
         const float grown = glm::smoothstep(0.0f, 0.18f, total - d.left);
         const float end = 1.0f - glm::smoothstep(0.0f, 1.1f, d.left); // it is about to go
         const float shake = 0.09f * d.shaken * std::sin(scene.time * 55.0f) + 0.05f * end * std::sin(scene.time * 38.0f);
@@ -198,10 +198,10 @@ void GameApp::drawVestiges(nu::RenderScene& scene, const SpriteView& sprites) {
         scene.pointLights.push_back({chest, 5.0f + 3.0f * end, {1.0f, 0.42f, 0.12f}, 2.0f + 7.0f * end});
     }
 
-    for (const VestigeRing& ring : v.rings) {
+    for (const CurseRing& ring : v.rings) {
         appendRing(sprites, ring, renderBack_, scene.draws);
     }
-    for (const VestigeLink& link : v.links) {
+    for (const CurseLink& link : v.links) {
         appendLink(sprites, link, scene.draws);
     }
 

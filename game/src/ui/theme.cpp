@@ -68,12 +68,11 @@ void shadeVertical(ImDrawList* dl, int v0, int v1, float y0, float y1, ImU32 top
 
 void initTheme(nu::ImGuiLayer& layer, float scale) {
     const auto fontPath = [](const char* file) { return nu::Paths::resolveData(std::string("fonts/") + file); };
-    g_fonts.body = layer.addFont("body", fontPath("Inter-Regular.ttf"), true);
-    g_fonts.semibold = layer.addFont("semibold", fontPath("Inter-SemiBold.ttf"));
-    g_fonts.bold = layer.addFont("bold", fontPath("Inter-Bold.ttf"));
-    g_fonts.heading = layer.addFont("heading", fontPath("Cinzel-Variable.ttf"));
+    g_fonts.body = layer.addFont("body", fontPath("NineUnderText-Medium.ttf"), true);
+    g_fonts.semibold = layer.addFont("semibold", fontPath("NineUnderText-Bold.ttf"));
+    g_fonts.bold = layer.addFont("bold", fontPath("NineUnderCaps-Bold.ttf"));
+    g_fonts.heading = layer.addFont("heading", fontPath("NineUnderCaps-SemiBold.ttf"));
     g_fonts.title = layer.addFont("title", fontPath("CinzelDecorative-Bold.ttf"));
-    g_fonts.serif = layer.addFont("serif", fontPath("EBGaramond-Variable.ttf"));
 
     // Missing files fall back down the chain so the UI still renders (with the ImGui default last).
     ImFont* fallback = g_fonts.body ? g_fonts.body : ImGui::GetIO().Fonts->AddFontDefault();
@@ -88,9 +87,6 @@ void initTheme(nu::ImGuiLayer& layer, float scale) {
     }
     if (!g_fonts.heading) {
         g_fonts.heading = g_fonts.semibold;
-    }
-    if (!g_fonts.serif) {
-        g_fonts.serif = g_fonts.body;
     }
     if (!g_fonts.title) {
         g_fonts.title = g_fonts.heading;
@@ -124,7 +120,7 @@ void applyStyle(float scale) {
     st.GrabMinSize = 12.0f;
     st.WindowTitleAlign = ImVec2{0.5f, 0.5f};
     st.ScaleAllSizes(scale);
-    st.FontSizeBase = 17.0f;
+    st.FontSizeBase = 19.0f;
     st.FontScaleMain = scale;
 
     ImVec4* c = st.Colors;

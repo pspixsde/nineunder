@@ -149,7 +149,7 @@ void GameApp::damagePlayer(float amount, const nu::Vec3& hitPos) {
         return;
     }
     amount = crustDamage(amount);
-    vestigePlay_.losses.push_back({std::min(amount, run_.hp), 0.0f});
+    cursePlay_.losses.push_back({std::min(amount, run_.hp), 0.0f});
     run_.hp = std::max(0.0f, run_.hp - amount);
     player_.damageFlash = std::max(player_.damageFlash, 0.45f);
     spawnDamageNumber(hitPos + nu::Vec3{0.0f, 0.5f, 0.0f}, amount);
@@ -265,7 +265,7 @@ void GameApp::updateProjectiles(float dt) {
         if (proj.lifetime <= 0.0f) {
             continue;
         }
-        if (proj.owner == ProjectileOwner::Enemy && vestigePlay_.halt > 0.0f) {
+        if (proj.owner == ProjectileOwner::Enemy && cursePlay_.halt > 0.0f) {
             continue; // it hangs in the air
         }
 
@@ -391,8 +391,8 @@ void GameApp::updateProjectiles(float dt) {
                 continue;
             }
         } else {
-            if (vestigePlay_.decoy && !proj.flame) { // the husk he left behind
-                const auto t = rayHitsCapsule(from, dir, vestigePlay_.decoy->feet - nu::Vec3{0.0f, proj.radius, 0.0f}, kDecoyRadius + proj.radius, kDecoyHalfHeight + proj.radius);
+            if (cursePlay_.decoy && !proj.flame) { // the husk he left behind
+                const auto t = rayHitsCapsule(from, dir, cursePlay_.decoy->feet - nu::Vec3{0.0f, proj.radius, 0.0f}, kDecoyRadius + proj.radius, kDecoyHalfHeight + proj.radius);
                 if (t && *t <= std::min(worldT, len)) {
                     const nu::Vec3 at = from + dir * *t;
                     sludge_.splash(at, -dir, false);

@@ -108,7 +108,7 @@ void GameApp::killEnemy(Enemy& enemy) {
     enemy.scavenging.prop = -1;
 
     alarmPack(enemy); // once the first falls, the others hunt him
-    vestigeOnKill(enemy);
+    curseOnKill(enemy);
 
     if (enemy.type == EnemyType::Warden) {
         dropLantern(enemy.warden);

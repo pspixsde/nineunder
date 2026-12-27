@@ -1,4 +1,4 @@
-#include "vestiges.hpp"
+#include "curses.hpp"
 
 #include "skill_tree.hpp"
 
@@ -14,10 +14,10 @@ namespace {
 
 using Json = nlohmann::json;
 
-constexpr std::array<const char*, kVestigeCount> kIds{"stopped_count", "undertow",     "empty_husk",   "sunk_pan",
+constexpr std::array<const char*, kCurseCount> kIds{"stopped_count", "undertow",     "empty_husk",   "sunk_pan",
                                                       "toll_link",     "endless_hunt", "held_breath",  "fifth_stroke",
                                                       "rivers_crust",  "unfinished_sentence", "sinners_thirst", "collectors_grip"};
-constexpr std::array<const char*, kVestigeRanks> kRankKeys{"faded", "restless", "unbroken"};
+constexpr std::array<const char*, kCurseRanks> kRankKeys{"faded", "restless", "unbroken"};
 
 [[nodiscard]] std::string textOf(const Json& node, const char* key) {
     const auto it = node.find(key);
@@ -42,6 +42,19 @@ constexpr std::array<const char*, kVestigeRanks> kRankKeys{"faded", "restless", 
         }
     }
     return strokes;
+}
+
+[[nodiscard]] std::vector<std::array<std::string, 2>> statsOf(const Json& node) {
+    std::vector<std::array<std::string, 2>> stats;
+    const auto it = node.find("stats");
+    if (it != node.end() && it->is_array()) {
+        for (const Json& row : *it) {
+            if (row.is_array() && row.size() == 2 && row[0].is_string() && row[1].is_string()) {
+                stats.push_back({row[0].get<std::string>(), row[1].get<std::string>()});
+            }
+        }
+    }
+    return stats;
 }
 
 /// One of `pool` by weight; its size if every weight is 0.
@@ -70,47 +83,47 @@ constexpr std::array<const char*, kVestigeRanks> kRankKeys{"faded", "restless", 
 
 } // namespace
 
-const char* vestigeId(Vestige v) {
+const char* curseId(Curse v) {
     return kIds[static_cast<size_t>(v)];
 }
 
-std::optional<Vestige> vestigeFromId(std::string_view id) {
-    for (size_t i = 0; i < kVestigeCount; ++i) {
+std::optional<Curse> curseFromId(std::string_view id) {
+    for (size_t i = 0; i < kCurseCount; ++i) {
         if (id == kIds[i]) {
-            return static_cast<Vestige>(i);
+            return static_cast<Curse>(i);
         }
     }
     return std::nullopt;
 }
 
-bool parseVestiges(std::string_view text, VestigeBook& book, std::vector<std::string>& warnings, std::string& error) {
+bool parseCurses(std::string_view text, CurseBook& book, std::vector<std::string>& warnings, std::string& error) {
     const Json root = Json::parse(text, nullptr, false);
-    if (root.is_discarded() || !root.is_object() || !root.contains("vestiges") || !root["vestiges"].is_array()) {
-        error = "not a JSON object with a \"vestiges\" list";
+    if (root.is_discarded() || !root.is_object() || !root.contains("curses") || !root["curses"].is_array()) {
+        error = "not a JSON object with a \"curses\" list";
         return false;
     }
-    VestigeBook out;
-    std::array<bool, kVestigeCount> seen{};
-    for (const Json& node : root["vestiges"]) {
+    CurseBook out;
+    std::array<bool, kCurseCount> seen{};
+    for (const Json& node : root["curses"]) {
         const std::string id = node.is_object() ? textOf(node, "id") : std::string{};
-        const auto v = vestigeFromId(id);
+        const auto v = curseFromId(id);
         if (!v) {
-            warnings.push_back("unknown vestige \"" + id + "\"");
+            warnings.push_back("unknown curse \"" + id + "\"");
             continue;
         }
         const size_t i = static_cast<size_t>(*v);
         if (seen[i]) {
-            warnings.push_back("vestige \"" + id + "\" is there twice");
+            warnings.push_back("curse \"" + id + "\" is there twice");
         }
         seen[i] = true;
-        out.info[i] = {textOf(node, "name"), textOf(node, "line"), textOf(node, "desc"), runeOf(node)};
+        out.info[i] = {textOf(node, "name"), textOf(node, "line"), textOf(node, "desc"), runeOf(node), statsOf(node)};
         if (out.info[i].name.empty() || out.info[i].desc.empty() || out.info[i].rune.empty()) {
-            warnings.push_back("vestige \"" + id + "\" lacks a name, a desc or a rune");
+            warnings.push_back("curse \"" + id + "\" lacks a name, a desc or a rune");
         }
     }
-    for (size_t i = 0; i < kVestigeCount; ++i) {
+    for (size_t i = 0; i < kCurseCount; ++i) {
         if (!seen[i]) {
-            warnings.push_back(std::string("vestige \"") + kIds[i] + "\" is missing");
+            warnings.push_back(std::string("curse \"") + kIds[i] + "\" is missing");
             out.info[i].name = kIds[i];
         }
     }
@@ -136,18 +149,18 @@ bool parseVestiges(std::string_view text, VestigeBook& book, std::vector<std::st
     return true;
 }
 
-bool loadVestiges(const std::filesystem::path& path, VestigeBook& book, std::vector<std::string>& warnings, std::string& error) {
+bool loadCurses(const std::filesystem::path& path, CurseBook& book, std::vector<std::string>& warnings, std::string& error) {
     const auto text = nu::readTextFile(path);
     if (!text) {
         error = "can't read " + path.string();
         return false;
     }
-    return parseVestiges(*text, book, warnings, error);
+    return parseCurses(*text, book, warnings, error);
 }
 
-std::string describeVestige(std::string_view desc, const Tuning& tuning, int rank) {
+std::string describeCurse(std::string_view desc, const Tuning& tuning, int rank) {
     std::string filled{desc};
-    const std::string key = std::string(".") + kRankKeys[static_cast<size_t>(std::clamp(rank, 1, kVestigeRanks) - 1)];
+    const std::string key = std::string(".") + kRankKeys[static_cast<size_t>(std::clamp(rank, 1, kCurseRanks) - 1)];
     for (size_t at = filled.find('@'); at != std::string::npos; at = filled.find('@', at)) {
         filled.replace(at, 1, key);
     }
@@ -155,152 +168,154 @@ std::string describeVestige(std::string_view desc, const Tuning& tuning, int ran
 }
 
 int passiveSlots(const Tuning& tuning) {
-    return std::clamp(tuning.vestiges.passiveSlots, 1, kMaxPassiveVestiges);
+    return std::clamp(tuning.curses.passiveSlots, 1, kMaxPassiveCurses);
 }
 
-HeldVestige& heldIn(VestigeState& state, VestigeSlot slot) {
+HeldCurse& heldIn(CurseState& state, CurseSlot slot) {
     return slot.active ? state.active.at(static_cast<size_t>(slot.index)) : state.passive.at(static_cast<size_t>(slot.index));
 }
 
-const HeldVestige& heldIn(const VestigeState& state, VestigeSlot slot) {
+const HeldCurse& heldIn(const CurseState& state, CurseSlot slot) {
     return slot.active ? state.active.at(static_cast<size_t>(slot.index)) : state.passive.at(static_cast<size_t>(slot.index));
 }
 
-std::optional<VestigeSlot> slotOf(const VestigeState& state, Vestige v) {
+std::optional<CurseSlot> slotOf(const CurseState& state, Curse v) {
     const bool active = isActive(v);
-    const int count = active ? kActiveVestiges : kMaxPassiveVestiges;
+    const int count = active ? kActiveCurses : kMaxPassiveCurses;
     for (int i = 0; i < count; ++i) {
-        if (heldIn(state, {active, i}).id == vestigeId(v)) {
-            return VestigeSlot{active, i};
+        if (heldIn(state, {active, i}).id == curseId(v)) {
+            return CurseSlot{active, i};
         }
     }
     return std::nullopt;
 }
 
-std::optional<VestigeSlot> freeSlot(const VestigeState& state, const Tuning& tuning, bool active) {
-    const int count = active ? kActiveVestiges : passiveSlots(tuning);
+std::optional<CurseSlot> freeSlot(const CurseState& state, const Tuning& tuning, bool active) {
+    const int count = active ? kActiveCurses : passiveSlots(tuning);
     for (int i = 0; i < count; ++i) {
         if (heldIn(state, {active, i}).empty()) {
-            return VestigeSlot{active, i};
+            return CurseSlot{active, i};
         }
     }
     return std::nullopt;
 }
 
-int rankOf(const VestigeState& state, Vestige v) {
+int rankOf(const CurseState& state, Curse v) {
     const auto slot = slotOf(state, v);
-    return slot ? std::clamp(heldIn(state, *slot).rank, 1, kVestigeRanks) : 0;
+    return slot ? std::clamp(heldIn(state, *slot).rank, 1, kCurseRanks) : 0;
 }
 
 int fuseCost(int toRank, const Tuning& tuning) {
-    return std::max(0, toRank >= kVestigeRanks ? tuning.vestiges.fuseUnbroken : tuning.vestiges.fuseRestless);
+    return std::max(0, toRank >= kCurseRanks ? tuning.curses.fuseUnbroken : tuning.curses.fuseRestless);
 }
 
 int burnWorth(int rank, const Tuning& tuning) {
-    const VestigeTuning& v = tuning.vestiges;
-    return std::max(0, rank >= kVestigeRanks ? v.burnUnbroken : rank == 2 ? v.burnRestless : v.burnFaded);
+    const CurseTuning& v = tuning.curses;
+    return std::max(0, rank >= kCurseRanks ? v.burnUnbroken : rank == 2 ? v.burnRestless : v.burnFaded);
 }
 
-VestigeDeal vestigeDeal(const HeldVestige& found, const RunState& run, const Tuning& tuning) {
-    VestigeDeal deal;
+float curseCooldown(Curse v, const Tuning& tuning) {
+    const CurseTuning& t = tuning.curses;
+    switch (v) {
+    case Curse::StoppedCount:
+        return t.stoppedCount.cooldown;
+    case Curse::Undertow:
+        return t.undertow.cooldown;
+    case Curse::EmptyHusk:
+        return t.emptyHusk.cooldown;
+    case Curse::SunkPan:
+        return t.sunkPan.cooldown;
+    default:
+        return 0.0f;
+    }
+}
+
+int freeSlots(const CurseState& state, const Tuning& tuning, bool active) {
+    int count = 0;
+    for (int i = 0; i < (active ? kActiveCurses : passiveSlots(tuning)); ++i) {
+        count += heldIn(state, {active, i}).empty() ? 1 : 0;
+    }
+    return count;
+}
+
+CurseDeal curseDeal(const HeldCurse& found, const RunState& run, const Tuning& tuning) {
+    CurseDeal deal;
     deal.rank = found.rank;
-    const auto kind = vestigeFromId(found.id);
+    const auto kind = curseFromId(found.id);
     if (!kind) {
-        deal.offer = VestigeOffer::Whole;
+        deal.offer = CurseOffer::Whole;
         return deal;
     }
-    if (const auto slot = slotOf(run.vestiges, *kind)) {
-        const int his = rankOf(run.vestiges, *kind);
+    if (const auto slot = slotOf(run.curses, *kind)) {
+        const int his = rankOf(run.curses, *kind);
         deal.slot = *slot;
-        if (his >= kVestigeRanks) {
-            deal.offer = VestigeOffer::Whole;
+        if (his >= kCurseRanks) {
+            deal.offer = CurseOffer::Whole;
             deal.rank = his;
             return deal;
         }
         // Two of them make one that is a rank above the better one.
-        const int fused = std::min(kVestigeRanks, std::max(his, found.rank) + 1);
+        const int fused = std::min(kCurseRanks, std::max(his, found.rank) + 1);
         deal.cost = fuseCost(fused, tuning);
         if (run.nox >= deal.cost) {
-            deal.offer = VestigeOffer::Fuse;
+            deal.offer = CurseOffer::Fuse;
             deal.rank = fused;
-        } else if (found.rank > his) {
-            deal.offer = VestigeOffer::Trade;
         } else {
-            deal.offer = VestigeOffer::FusePoor;
+            deal.offer = CurseOffer::FusePoor;
             deal.rank = fused;
         }
         return deal;
     }
-    if (const auto slot = freeSlot(run.vestiges, tuning, isActive(*kind))) {
+    if (const auto slot = freeSlot(run.curses, tuning, isActive(*kind))) {
         deal.slot = *slot;
         return deal;
     }
-    deal.offer = VestigeOffer::Full;
+    deal.offer = CurseOffer::Full;
     deal.slot = {isActive(*kind), 0};
     return deal;
 }
 
-std::optional<HeldVestige> takeVestige(const HeldVestige& found, RunState& run, const Tuning& tuning) {
-    const VestigeDeal deal = vestigeDeal(found, run, tuning);
-    HeldVestige& his = heldIn(run.vestiges, deal.slot);
+bool takeCurse(const HeldCurse& found, RunState& run, const Tuning& tuning) {
+    const CurseDeal deal = curseDeal(found, run, tuning);
+    HeldCurse& his = heldIn(run.curses, deal.slot);
     switch (deal.offer) {
-    case VestigeOffer::Take:
+    case CurseOffer::Take:
         his = found;
-        return std::nullopt;
-    case VestigeOffer::Fuse:
+        return true;
+    case CurseOffer::Fuse:
         run.nox -= deal.cost;
         his.rank = deal.rank;
         his.cooldown = 0.0f; // fresh out of the fire
-        return std::nullopt;
-    case VestigeOffer::Trade:
-        return replaceVestige(found, deal.slot, run);
-    case VestigeOffer::FusePoor:
-    case VestigeOffer::Full:
-    case VestigeOffer::Whole:
+        return true;
+    case CurseOffer::FusePoor:
+    case CurseOffer::Full:
+    case CurseOffer::Whole:
         break;
     }
-    return std::nullopt;
+    return false;
 }
 
-HeldVestige replaceVestige(const HeldVestige& found, VestigeSlot slot, RunState& run) {
-    return std::exchange(heldIn(run.vestiges, slot), found);
-}
-
-HeldVestige rollVestige(std::mt19937& rng, const VestigeState& state, const Tuning& tuning, VestigeWant want, float luck) {
-    const VestigeTuning& t = tuning.vestiges;
-    std::vector<float> weights(kVestigeCount, 0.0f);
-    for (size_t i = 0; i < kVestigeCount; ++i) {
-        const auto v = static_cast<Vestige>(i);
-        if ((want == VestigeWant::Active && !isActive(v)) || (want == VestigeWant::Passive && isActive(v))) {
+HeldCurse rollCurse(std::mt19937& rng, const CurseState& state, const Tuning& tuning, CurseWant want, float luck) {
+    const CurseTuning& t = tuning.curses;
+    std::vector<float> weights(kCurseCount, 0.0f);
+    for (size_t i = 0; i < kCurseCount; ++i) {
+        const auto v = static_cast<Curse>(i);
+        if ((want == CurseWant::Active && !isActive(v)) || (want == CurseWant::Passive && isActive(v))) {
             continue;
         }
         const int rank = rankOf(state, v);
-        weights[i] = rank >= kVestigeRanks ? 0.0f : rank > 0 ? std::max(0.0f, t.twinWeight) : 1.0f;
+        weights[i] = rank >= kCurseRanks ? 0.0f : rank > 0 ? std::max(0.0f, t.twinWeight) : 1.0f;
     }
     size_t kind = pick(rng, weights);
-    if (kind >= kVestigeCount) { // everything of this sort is whole: one more to burn
-        kind = want == VestigeWant::Passive ? static_cast<size_t>(Vestige::TollLink) : 0;
+    if (kind >= kCurseCount) { // everything of this sort is whole: one more to burn
+        kind = want == CurseWant::Passive ? static_cast<size_t>(Curse::TollLink) : 0;
     }
-    HeldVestige out;
+    HeldCurse out;
     out.id = kIds[kind];
     const float chance = std::uniform_real_distribution<float>(0.0f, 1.0f)(rng);
     const float unbroken = t.chanceUnbroken + 0.25f * luck;
     out.rank = chance < unbroken ? 3 : chance < unbroken + t.chanceRestless + luck ? 2 : 1;
     return out;
-}
-
-std::optional<HeldVestige> weighVestige(std::mt19937& rng, const HeldVestige& laid, const VestigeState& state) {
-    const auto kind = vestigeFromId(laid.id);
-    if (!kind) {
-        return std::nullopt;
-    }
-    std::vector<float> weights(kVestigeCount, 0.0f);
-    for (size_t i = 0; i < kVestigeCount; ++i) {
-        const auto v = static_cast<Vestige>(i);
-        weights[i] = v != *kind && isActive(v) == isActive(*kind) && rankOf(state, v) == 0 ? 1.0f : 0.0f;
-    }
-    const size_t to = pick(rng, weights);
-    return to < kVestigeCount ? std::optional{HeldVestige{kIds[to], laid.rank, 0.0f}} : std::nullopt;
 }
 
 } // namespace nine

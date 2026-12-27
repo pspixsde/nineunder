@@ -91,7 +91,7 @@
       "refund": 0.5
     }
   },
-  "vestiges": {
+  "curses": {
     "passiveSlots": 4,
     "fuseRestless": 2,
     "fuseUnbroken": 4,
@@ -100,7 +100,6 @@
     "burnUnbroken": 4,
     "burnSeconds": 0.7,
     "reach": 2.3,
-    "weighings": 3,
     "chanceRestless": 0.18,
     "chanceUnbroken": 0.03,
     "twinWeight": 3,

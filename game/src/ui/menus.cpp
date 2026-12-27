@@ -264,7 +264,7 @@ SettingsResult drawSettingsMenu(GameSettings& settings, SettingsTab& tab, float 
     const auto row = [&](const char* label) {
         ImGui::SetCursorScreenPos(ImVec2{contentX, ImGui::GetCursorScreenPos().y});
         ImGui::AlignTextToFramePadding();
-        ImGui::PushFont(fonts().heading, 0.0f);
+        ImGui::PushFont(fonts().heading, 17.0f);
         ImGui::TextUnformatted(label);
         ImGui::PopFont();
         ImGui::SameLine(labelW);
@@ -299,7 +299,7 @@ SettingsResult drawSettingsMenu(GameSettings& settings, SettingsTab& tab, float 
         ImGui::SetCursorScreenPos(ImVec2{contentX, ImGui::GetCursorScreenPos().y});
         ImGui::BeginChild("##controls", ImVec2{contentW, listH}, ImGuiChildFlags_None, ImGuiWindowFlags_NoBackground);
         const float buttonW = contentW - labelW - ImGui::GetStyle().ScrollbarSize - 8.0f * s;
-        ImGui::PushFont(fonts().serif, 0.0f);
+        ImGui::PushFont(fonts().body, 0.0f);
         ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(col::kBoneDim),
                            "Click a binding, then press a key or mouse button. Esc cancels.");
         ImGui::PopFont();
@@ -315,7 +315,7 @@ SettingsResult drawSettingsMenu(GameSettings& settings, SettingsTab& tab, float 
 
             ImGui::PushID(static_cast<int>(i));
             ImGui::AlignTextToFramePadding();
-            ImGui::PushFont(fonts().heading, 0.0f);
+            ImGui::PushFont(fonts().heading, 17.0f);
             ImGui::TextUnformatted(actionName(action));
             ImGui::PopFont();
             ImGui::SameLine(labelW);
@@ -333,7 +333,7 @@ SettingsResult drawSettingsMenu(GameSettings& settings, SettingsTab& tab, float 
             if (tinted) {
                 ImGui::PushStyleColor(ImGuiCol_Text, capturing ? col::kEmber : col::kBloodBright);
             }
-            ImGui::PushFont(fonts().serif, ImGui::GetStyle().FontSizeBase * 1.12f);
+            ImGui::PushFont(fonts().body, 0.0f);
             if (ImGui::Button(label, ImVec2{buttonW, 0.0f})) {
                 result.bindAction = static_cast<int>(i);
             }
@@ -346,7 +346,7 @@ SettingsResult drawSettingsMenu(GameSettings& settings, SettingsTab& tab, float 
         ImGui::PopStyleVar(2);
         ImGui::Spacing();
         if (controls.notice != nullptr && controls.notice[0] != '\0') {
-            ImGui::PushFont(fonts().serif, 0.0f);
+            ImGui::PushFont(fonts().body, 0.0f);
             ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(col::kEmber), "%s", controls.notice);
             ImGui::PopFont();
         }
@@ -363,7 +363,7 @@ SettingsResult drawSettingsMenu(GameSettings& settings, SettingsTab& tab, float 
         ImGui::BeginChild("##credits", ImVec2{contentW, creditsH}, ImGuiChildFlags_None, ImGuiWindowFlags_NoBackground);
         const auto heading = [&](const char* h) {
             ImGui::SetCursorScreenPos(ImVec2{contentX, ImGui::GetCursorScreenPos().y + 4.0f * s});
-            ImGui::PushFont(fonts().heading, 0.0f);
+            ImGui::PushFont(fonts().heading, 17.0f);
             ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(col::kBronze), "%s", h);
             ImGui::PopFont();
         };
@@ -373,7 +373,7 @@ SettingsResult drawSettingsMenu(GameSettings& settings, SettingsTab& tab, float 
             // keep clear of the scrollbar.
             ImGui::PushTextWrapPos(contentX + contentW - ImGui::GetStyle().ScrollbarSize - 10.0f * s -
                                    ImGui::GetWindowPos().x);
-            ImGui::PushFont(fonts().serif, ImGui::GetStyle().FontSizeBase * 1.12f);
+            ImGui::PushFont(fonts().body, 0.0f);
             ImGui::TextUnformatted(l);
             ImGui::PopFont();
             ImGui::PopTextWrapPos();
@@ -387,7 +387,6 @@ SettingsResult drawSettingsMenu(GameSettings& settings, SettingsTab& tab, float 
         line("Image processing with Meta DINOv3 and BiRefNet.");
         heading("FONTS");
         line("Cinzel & Cinzel Decorative by Natanael Gama - SIL Open Font License 1.1");
-        line("Inter by Rasmus Andersson - SIL Open Font License 1.1");
         line("EB Garamond by Georg Duffner & Octavio Pardo - SIL Open Font License 1.1");
         ImGui::EndChild();
         break;

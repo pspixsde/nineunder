@@ -13,6 +13,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cstdio>
 #include <ctime>
 #include <filesystem>
 #include <stdexcept>
@@ -34,6 +35,9 @@ void Application::initSystems() {
     winDesc.title = desc_.title;
     winDesc.width = desc_.windowWidth;
     winDesc.height = desc_.windowHeight;
+    if (const auto size = argValue("--window")) { // 1280x720, for looking at small windows
+        std::sscanf(size->c_str(), "%dx%d", &winDesc.width, &winDesc.height);
+    }
     winDesc.fullscreen = desc_.fullscreen;
     window_ = std::make_unique<Window>(winDesc);
     input_ = std::make_unique<Input>();

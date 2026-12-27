@@ -81,7 +81,7 @@ class Studio:
         eye = at + dist * np.array([np.sin(y) * np.cos(x), np.sin(x), np.cos(y) * np.cos(x)])
         vp = lens(fov, self.w / self.h, dist * .02, dist * 6) @ looking(eye, at, (0, 1, 0) if abs(pitch) < 89 else (0, 0, 1))
         key = np.array(key) / np.linalg.norm(key)
-        ext = max(np.abs(m["P"] - at).max() for m in meshes) * 1.6
+        ext = max(np.abs(m["P"] - at).max() for m in meshes if len(m["P"]) > 4) * 1.6
         o = np.diag([1 / ext, 1 / ext, -1 / (2 * ext), 1.0])
         sun = o @ looking(at + key * ext * .01, at)
         self.p["vp"].write(vp.T.astype("f4").tobytes())

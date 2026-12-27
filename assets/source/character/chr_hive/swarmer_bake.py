@@ -187,7 +187,7 @@ def wing_picture(n=1024):
     q = np.stack([u.ravel() * .6, v.ravel() * .02, 0 * u.ravel()], 1)
     streak = cloud(q, 60, 6).reshape(u.shape) * .7 + .3 * cloud(q * [1, 9, 1], 60, 2).reshape(u.shape)
     ends = np.exp(-(u / .10) ** 2) + np.exp(-((1 - u) / .10) ** 2)
-    a = (.10 + .16 * streak + .26 * ends * step(.25, .5, streak + .2)) * step(.0, .02, np.minimum(u, 1 - u)) * step(.05, .45, v) * step(1.0, .90, v + .05 * (streak - .5))
+    a = (.035 + .10 * streak + .085 * ends) * step(.0, .16, np.minimum(u, 1 - u)) * step(.05, .55, v) * step(.93, .70, v + .10 * (streak - .5))
     img[h + 6:h + 6 + g, :, :3], img[h + 6:h + 6 + g, :, 3] = rgb(214, 205, 194), a
     img[h:h + 6, :, :3] = img[h - 1:h, :, :3]
     Image.fromarray((np.clip(img, 0, 1) * 255 + .5).astype("u1"), "RGBA").save(BUILD / "wing_albedo.png", optimize=True)
@@ -210,13 +210,13 @@ def wing_sheet():
 
 def fan(v0, g, n, lean):
     """The smear: a sector that the wing sweeps, standing across the body at its hinge."""
-    a, r = np.meshgrid(np.linspace(-46, 74, 13), np.r_[.1, .4, .7, 1.0], indexing="ij")
+    a, r = np.meshgrid(np.linspace(-50, 78, 13), np.r_[.1, .4, .7, 1.0], indexing="ij")
     A = np.radians(a)
-    R = r * body.SPAN * 1.0
+    R = r * body.SPAN * 1.08
     P = np.stack([R * np.cos(A), R * np.sin(A), -.050 * r + lean * r * np.sin(A * 1.5)], -1).reshape(-1, 3)
     k = np.arange(a.size).reshape(a.shape)
     p, q, s, t = k[:-1, :-1].ravel(), k[1:, :-1].ravel(), k[1:, 1:].ravel(), k[:-1, 1:].ravel()
-    uv = np.stack([.01 + .98 * (a + 46) / 120, (v0 + 2 + r * (g - 4)) / n], -1).reshape(-1, 2)
+    uv = np.stack([.01 + .98 * (a + 50) / 128, (v0 + 2 + r * (g - 4)) / n], -1).reshape(-1, 2)
     return P, np.concatenate([np.stack([p, q, s], 1), np.stack([p, s, t], 1)]), uv
 
 

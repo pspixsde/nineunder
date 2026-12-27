@@ -16,6 +16,7 @@ REPO = HERE.parents[3]
 BUILD = REPO / "build" / "hive"
 MODELS = REPO / "assets" / "models" / "character"
 POOL = ThreadPoolExecutor(8)
+NOISE = ThreadPoolExecutor(8)                      # its own: work in POOL asks for noise, and would wait for itself
 T0 = time.time()
 
 
@@ -34,7 +35,7 @@ def noise(P, scale, seed=0):
     """Value noise, 0..1."""
     P = np.asarray(P, "f4")
     if len(P) > 200000:
-        return np.concatenate(list(POOL.map(lambda q: noise(q, scale, seed), np.array_split(P, 1 + len(P) // 190000))))
+        return np.concatenate(list(NOISE.map(lambda q: noise(q, scale, seed), np.array_split(P, 1 + len(P) // 190000))))
     q = P * np.float32(scale) + np.float32(seed * 17.31 + 40)
     c = np.floor(q).astype(np.int32)
     f = q - c

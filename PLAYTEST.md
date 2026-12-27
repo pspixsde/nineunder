@@ -146,6 +146,19 @@ None open. Answered 2026-12-14:
 
 ## Session log
 
+### Unreleased — Dens that are clefts, and toll stones broken by hand
+
+Owner request from chat: every Hellhound den a proper crack with depth and no way through its rock, better looking toll stones, and Scoriath breaking them
+with his hands (`F`) instead of shooting them from far away.
+Checked in scripted runs: all nine dens from four sides, `--probe 1` (no holes, no leaks, stuck nowhere), both stones broken from several sides, frame by
+frame, with `--validate 1`; shots, Q and keys pressed meanwhile change nothing; the bridge falls once he is free. An urn by the first toll stone and a
+tally by the second moved a little, clear of the dens and the chains. Not yet checked by hand:
+
+- Do the dens read as dark openings from every way you come at them?
+- Does breaking a stone feel strong, and is 3.4 seconds right the second time too? Is the camera's swing to his side and back smooth?
+- Does the sound fit: the palms, the strain, the burst? Nobody has listened to it.
+- Try it with a pack on you. Nothing can hurt him until he is free again: is that fair?
+
 ### Unreleased — The hole in the Long Wait, and the bridge comes down
 
 Owner request from chat: the hollow behind the Long Wait less smooth and more dangerous, no black box behind the den, toll chains that touch nothing, a proper scene for the
@@ -235,7 +248,7 @@ open gate with every husk broken first; each crevice; the den's chains, also aft
 
 - Not yet checked by hand. Tests prove that every place, pool and anchor can be walked to, and the gate only over the bridge;
   scripted runs showed the chains, the bridge scene, the waves at the gate and every start flag. Nobody has played it from shore to vale.
-- Play it from the landing. Is it clear where to go, and that the glowing anchors are to be struck? How long does it take to the den?
+- Play it from the landing. Is it clear where to go, and that the glowing anchors are to be broken? How long does it take to the den?
 - Try both orders of the wings, breaking an anchor before its guards are dead, and running past everyone to the bridge.
   Whoever is left behind stays there, and he reaches the Wardens with less power. Is that a fair price?
 - Lure enemies out of their place. They should give up and walk back, without jitter at its border.

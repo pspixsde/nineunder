@@ -95,8 +95,8 @@ slam) stand in both `clips.py` and `game/include/finisher.hpp`; a test fails if 
 change to `finisher()` run `chr_imp/finished.py` as well. The Hellhound's pair is `finisher_hound` in `moves.py` and its own
 `finished`: run `export.py moves`, then `chr_hellhound/flayed/moves.py`.
 
-**Clips beside the model:** `chr_scoriath_moves.glb` holds `wade`, `fall`, `land`, `knockdown`, `snared` and `finisher_hound` (`moves.py`, written by
-`export.py moves`), so a new clip does not touch the big file. `knockdown` (thrown on his back, up again) keeps the beats of `knockdown.hpp`, `snared` (bound by the Wardens' chains) those of `snare.hpp`. Where the chains lie on him is in `chr_scoriath_bonds.json`: `bonds.py` winds them round
+**Clips beside the model:** `chr_scoriath_moves.glb` holds `wade`, `fall`, `land`, `knockdown`, `snared`, `toll_break` and `finisher_hound` (`moves.py`, written by
+`export.py moves`), so a new clip does not touch the big file. `knockdown` (thrown on his back, up again) keeps the beats of `knockdown.hpp`, `snared` (bound by the Wardens' chains) those of `snare.hpp`, `toll_break` (his hands in a toll stone until it bursts) those of `toll_break.hpp`. Where the chains lie on him is in `chr_scoriath_bonds.json`: `bonds.py` winds them round
 his body as `snared` holds it, so run it again when that clip or his mesh changes. Enemies do the same with `sidecar.py`; see *Enemy playback and export*.
 
 **Surface:** `kMapMolten` in `shaders/mesh.slang`. Vertex colour r = nearness to a plate's edge, g = rock /

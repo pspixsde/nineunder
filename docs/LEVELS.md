@@ -79,7 +79,8 @@ The map (`"version": 5`) says all of it; code only dresses it.
   him only there and give up when he is well out of it. Its waves come out of its own husks and crevices once it is quiet, or when its anchor breaks
   (`onAnchor`). The `last` place brings the Wardens. Whoever was left behind on the way stays there.
 - **`anchor`, `pylon`, `bridge`**: each anchor's chain runs over the nearest pylon to the raised leaf (`bridge` variant 0; variant 1 is the stone
-  bridge). All anchors broken: it falls.
+  bridge). All anchors broken: it falls. Only his hands break an anchor. He stands 2.0 m from its middle at one of its four sides, so keep level ground
+  free there, and room beside him for the camera (`startTollBreak` takes the best side there is).
   Land and rocks under a hanging chain stay low by themselves (`IslandShape::headroom`); props don't, so look at the `toll chain` lines of the probe after moving one.
   The nav grid always counts it as down; `IslandShape::bars` keeps everyone off it until then.
 - **Room for more.** Dead ends, terraces and the side room east of the colonnade are there for loot and secrets.
@@ -202,7 +203,7 @@ Two scripts write everything Arena I is dressed with. Edit them, not their outpu
 | Script | Writes | Run with |
 |--------|--------|----------|
 | `assets/source/env/textures.py [names…]` | `assets/textures/env/*` (tiling albedo, normal, ORM) | Python with numpy + Pillow |
-| `assets/source/env/kit.py [groups…]` (+ `kit_lib.py`, `kit_journey.py`, `kit_details.py`) | `assets/models/env/arena_*.glb` | headless Blender 4.2 |
+| `assets/source/env/kit.py [groups…]` (+ `kit_lib.py`, `kit_journey.py`, `kit_toll.py`, `kit_details.py`) | `assets/models/env/arena_*.glb` | headless Blender 4.2 |
 
 ## Authoring loop
 

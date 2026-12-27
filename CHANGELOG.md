@@ -44,6 +44,9 @@ more (0.21.0–0.24.0). Their entries group changes by theme. They have no separ
   the loose chains over the drums and lands in dust.
 - **The hollow in the Long Wait is a hole.** The land breaks away in ledges and torn walls down to ink far below, with fallen slabs, a drowned rib cage and
   somebody's cart. Mist lies in it. The Hellhound den beside it is plain rock from behind, not a black box.
+- **He breaks the toll stones with his hands.** Shooting them does nothing now. Walk up to one and press `F`: he drives both hands into it, heats it from
+  inside until the seals burn out and light breaks from the cracks, and it bursts to all sides. Nothing hurts him while he is at it.
+- **The toll stones are carved.** A plinth, a block with sunk, glowing seals on all four sides, iron straps and a collar, and a shackle pinned through the cap.
 - **The toll chains hang free.** No crag, boulder, ruin or prop reaches up to them any more, and there is room under them to see them fall.
 - **All ink is one liquid.** What is thrown up, runs down or ripples now looks like the pools and Inkin.
   A shot into it throws up a thin torn film and fine spray, not a thick black crown, and the ripples only bend the reflection.

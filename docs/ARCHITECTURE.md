@@ -158,6 +158,7 @@ Pipelines are compiled side by side at the first start and kept in `pipeline_cac
 | `cloth_sim.cpp` | The cloth round Scoriath's hips (in `NineUnderLogic`, tested) |
 | `game_death.cpp` | His death: the fall (steps, thuds, the slope he lies on), his fire going out, the slow camera, when the death screen comes up and skipping it |
 | `game_finisher.cpp`, `finisher.cpp` | The finisher on a weak Imp or Hellhound (a `FinisherMove` each): picking it, the charge, the blow, the slam, the camera, the fire he draws out of it; the rules, healing and timing (`finisher.hpp`, no GPU code, tested) |
+| `game_toll_break.cpp` | Breaking a toll stone by hand: the prompt, the walk up to it, the beats of his clip, the heat in the stone, the burst, the camera; the rules and how the pieces fly (`toll_break.hpp`, no GPU code, tested). `strikeProp` leaves toll stones alone: whatever breaks one calls `breakAnchor` |
 | `game_enemies.cpp` | Enemy spawning from the map, wind-up, spit, death |
 | `encounter.cpp` | Ink groups; the Wardens' axe timing and reach, when one twin may strike and where the other goes, what a raised lantern draws in, the surviving twin; the gate condition (no GPU code, tested) |
 | `game_enemy_ai.cpp` | Enemy decisions and movement: roam, chase along nav paths, jump down ledges (`updateLeap`), separation; Imps check their spit arc and reposition for a clear shot; Hellhounds flank, wind up and lunge; the Brute steps in and slams (`slamDown`); `--aidebug` overlay |

@@ -58,8 +58,9 @@ more (0.21.0–0.24.0). Their entries group changes by theme. They have no separ
 - The testing ground has a few props to break.
 - **The crags of Arena I are rock.** Layered outcrops break out of their slopes and crown them, rubble and grass lie at their feet, and
   no boulder hangs in the air any more. Paths over the ink end in broken edges instead of ruled ones.
-- **Hellhound dens are deep.** Their insides are black, with gnawed ribs at the door and claw marks down the sides. A shot into one
-  flies on into the dark and goes out. It leaves no burst on a wall that nobody can see. The Wardens' den does the same.
+- **Hellhound dens are real clefts in the rock.** All nine are remade: a split buttress and a thick bed heaved up over a low gap, closed all round and solid from above.
+  The dark stays inside the opening and deepens with every step into it; none of it lies on the rock outside. Gnawed bones and
+  fallen stones lie at the door. A shot into one flies on into the dark and goes out. It leaves no burst on a wall that nobody can see.
 - The lanterns on the posts have burnt out. They stand all over Arena I and light nothing.
 - Columns age in two more ways: split to two thirds of their height, or whole and deeply gnawed. The drawbridge's planks have rotted
   back unevenly.
@@ -77,6 +78,7 @@ more (0.21.0–0.24.0). Their entries group changes by theme. They have no separ
 
 ### Fixed
 
+- **Nobody walks into the side of a Hellhound den any more.** What stops Scoriath now follows the rock.
 - **The invisible wall at the first bridge.** Both sides were closed along their whole length, also where the stones have long
   fallen out. Now only standing stones stop you, and you can walk off through the gaps.
 - **The first bridge spans a gap again.** A ridge of gravel climbed across the middle of it and buried the deck.

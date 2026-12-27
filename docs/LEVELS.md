@@ -94,10 +94,13 @@ The map (`"version": 5`) says all of it; code only dresses it.
 
 - From the front a full husk looks like an empty one. The back gives it away: open or only a seam. Now and then a full one near him twitches.
 - Breaking a full husk lets its Imp out at any time before the Wardens come.
-- **Setting a crevice.** Its mouth goes 1.8 m or more inside the ground's edge: the land beside the ground starts to climb right behind the edge and would show inside.
-  Keep 3 m in front of it clear. Loose rocks keep out of the opening by themselves (`buildEdgeRocks`).
-- **A crevice is a hole.** Its back is painted pure black, which the mist leaves alone near him (`mesh.slang`), and a body of
-  `Surface::Dark` 0.75 m inside swallows shots (`updateProjectiles`). Anything else painted pure black looks like a hole too.
+- **Setting a crevice.** The rock (`kit_crevice.py`) reaches 3.5 to 4 m to each side of the mouth and 5.5 m back; it stands in the land behind and goes on
+  1.6 m under it. Keep props out of that and 3 m in front clear. The land steps down under the pocket by itself (`underCrevices`), and loose rocks keep
+  out of the opening (`buildEdgeRocks`).
+- **A crevice is a hole.** A blind pocket cut 3 m into solid rock: only the opening shows it, and the kit build fails if it can be seen into from anywhere else.
+  Its walls darken with the open sky each spot still sees, so no dark is painted on the outside. The back is pure black, which the mist leaves alone near him
+  (`mesh.slang`), and a body of `Surface::Dark` 1.7 m inside swallows shots (`updateProjectiles`). Anything else painted pure black looks like a hole too.
+  Its boxes (`kCleft`, `kTrench` in `prop_shapes.cpp`) follow the rock's outline; a test measures them against the model.
 - The editor saves the map when you leave it, heights included. Check the diff.
 
 Run the game with `--start play --probe 1` after changing the shape or the map. It logs holes in the ground, leaks around the

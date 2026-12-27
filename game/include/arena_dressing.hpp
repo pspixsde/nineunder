@@ -26,7 +26,7 @@ inline constexpr float kInkWaterLevel = -0.35f;
 
 /// The land around the walkable ground, out to the fog: crags, banks and drops into Inkin
 /// (GroundShape::side). Hides that the level is an island.
-void buildOutskirts(SceneBuilder& out, const IslandShape& island);
+void buildOutskirts(SceneBuilder& out, const IslandShape& island, std::span<const MapObject> objects);
 
 /// Boulders and split rock along the ground's edge and out over the near outskirts. `landing`: the spawn.
 void buildEdgeRocks(SceneBuilder& out, const EnvArt& art, const IslandShape& island, nu::Vec2 landing, std::span<const MapObject> objects);

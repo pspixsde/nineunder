@@ -16,6 +16,7 @@
 #include <array>
 #include <cmath>
 #include <future>
+#include <limits>
 #include <string>
 #include <utility>
 
@@ -203,7 +204,24 @@ float inkLevel(nu::Vec2 p, const IslandShape& island) {
     return {to.x, h, to.y};
 }
 
-void buildOutskirts(SceneBuilder& out, const IslandShape& island) {
+/// Where a crevice's pocket runs into the land behind the ground: the land lies under its floor there, or it would show inside.
+[[nodiscard]] float underCrevices(const nu::Vec2& at, std::span<const MapObject> objects) {
+    float most = std::numeric_limits<float>::max();
+    for (const MapObject& o : objects) {
+        if (o.kind != MapObjectKind::Crevice) {
+            continue;
+        }
+        const nu::Vec2 out{std::sin(glm::radians(o.yaw)), std::cos(glm::radians(o.yaw))};
+        const nu::Vec2 d = (at - nu::Vec2{o.position.x, o.position.z}) / std::max(0.1f, o.scale);
+        const float along = glm::dot(d, out);
+        if (along < -0.3f && along > -4.2f && std::abs(d.x * out.y - d.y * out.x) < 2.2f) {
+            most = std::min(most, o.position.y - 0.6f);
+        }
+    }
+    return most;
+}
+
+void buildOutskirts(SceneBuilder& out, const IslandShape& island, std::span<const MapObject> objects) {
     nu::Vec2 lo;
     nu::Vec2 hi;
     island.bounds(lo, hi);
@@ -225,6 +243,9 @@ void buildOutskirts(SceneBuilder& out, const IslandShape& island) {
             const nu::Vec2 den = toDen(p * island.unit);
             if (in < 0.0f && std::abs(den.x) < 7.0f && den.y > -9.0f && den.y < 1.0f) {
                 h = std::min(h, -1.0f); // the den has a floor of its own
+            }
+            if (in < 0.0f) {
+                h = std::min(h, underCrevices(p * island.unit, objects) / island.unit);
             }
             height[j * nx + i] = h;
             depth[j * nx + i] = in;
@@ -435,7 +456,7 @@ void buildEdgeRocks(SceneBuilder& out, const EnvArt& art, const IslandShape& isl
             const nu::Vec2 out{std::sin(glm::radians(o.yaw)), std::cos(glm::radians(o.yaw))};
             const nu::Vec2 d = p * kArenaScaleV2 - nu::Vec2{o.position.x, o.position.z};
             const float along = std::clamp(glm::dot(d, out), -kCreviceDepth * o.scale, kCreviceOut * o.scale);
-            return glm::length(d - out * along) < size * 0.5f + 1.0f * o.scale;
+            return glm::length(d - out * along) < size * 0.5f + 1.9f * o.scale;
         });
     };
     const auto shut = [&](nu::Vec2 p, float size) { // the wall, the den, the crevices, and where he walks (the bridges too)

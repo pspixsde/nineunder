@@ -220,7 +220,7 @@ ArenaGreybox buildArenaOneGreybox(nu::MeshFactory& meshes, nu::PhysicsWorld& phy
     // ---- The shore, the causeway and the outskirts: the world runs on into the mist ------------
     {
         SceneBuilder land(kArenaScaleV2);
-        buildOutskirts(land, island);
+        buildOutskirts(land, island, map.objects);
         // Shots that fly past the edge land on the outskirts instead of passing through the hills.
         for (const EnvMat mat : {EnvMat::Mud, EnvMat::Rock}) {
             std::vector<nu::Vec3> collision;

@@ -78,11 +78,11 @@ void GameApp::addPropBodies(size_t index) {
                                  : physics().addBox(c.halfExtents, c.center, procgen::yawQuat(c.yaw), true));
         physics().setUserData(bodies.back(), surfaceUserData(propSurface(obj.kind), use, index));
     }
-    if (obj.kind == MapObjectKind::Crevice) { // the dark right behind its mouth swallows a shot (updateProjectiles)
+    if (obj.kind == MapObjectKind::Crevice) { // where it has gone black inside, a shot is swallowed (updateProjectiles)
         const bool low = obj.variant == 1;
-        const nu::Vec3 half = nu::Vec3{low ? 1.45f : 1.05f, low ? 0.85f : 1.3f, 0.05f} * scale;
+        const nu::Vec3 half = nu::Vec3{low ? 1.7f : 1.3f, low ? 0.9f : 1.4f, 0.05f} * scale;
         const nu::Quat turn = procgen::yawQuat(glm::radians(obj.yaw));
-        bodies.push_back(physics().addBox(half, obj.position + turn * nu::Vec3{0.0f, half.y - 0.1f, -0.75f * scale}, turn, true));
+        bodies.push_back(physics().addBox(half, obj.position + turn * nu::Vec3{0.0f, half.y - 0.1f, -1.7f * scale}, turn, true));
         physics().setUserData(bodies.back(), surfaceUserData(Surface::Dark, BodyUse::Shots));
     }
     if (obj.kind == MapObjectKind::InkPool) { // low enough to step over, so not a nav obstacle

@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <span>
 #include <string>
 
 namespace nine {
@@ -310,11 +311,19 @@ void appendPropColliders(const MapObject& obj, std::vector<PropCollider>& out) {
     case MapObjectKind::Anchor:
         round({0.0f, 0.95f, 0.0f}, 1.05f, 0.95f);
         break;
-    case MapObjectKind::Crevice: // nobody follows them in
-        add({-1.45f, 1.1f, -1.45f}, {0.95f, 1.1f, 1.35f});
-        add({1.45f, 1.1f, -1.45f}, {0.95f, 1.1f, 1.35f});
-        add({0.0f, 1.1f, -1.75f}, {0.6f, 1.1f, 1.05f});
+    case MapObjectKind::Crevice: { // nobody follows them in: closed a step inside the mouth, solid to its outline everywhere else
+        struct Part {
+            float x0, x1, z0, z1, top;
+        };
+        constexpr Part kCleft[] = {{-3.35f, -0.95f, -0.35f, 0.10f, 2.8f}, {0.95f, 3.55f, -0.35f, 0.10f, 2.6f}, {-3.45f, 3.70f, -1.40f, -0.35f, 3.2f},
+                                   {-2.95f, 3.05f, -3.40f, -1.40f, 3.4f}, {-3.10f, 2.05f, -5.00f, -3.40f, 2.4f}};
+        constexpr Part kTrench[] = {{-3.40f, -1.40f, -0.35f, 0.25f, 2.3f}, {1.40f, 3.95f, -0.35f, 0.50f, 2.0f}, {-3.45f, 3.95f, -1.60f, -0.35f, 2.6f},
+                                    {-3.90f, 3.50f, -3.60f, -1.60f, 2.8f}, {-2.60f, 2.65f, -5.30f, -3.60f, 2.4f}};
+        for (const Part& p : obj.variant == 1 ? std::span<const Part>{kTrench} : std::span<const Part>{kCleft}) {
+            add({(p.x0 + p.x1) * 0.5f, p.top * 0.5f, (p.z0 + p.z1) * 0.5f}, {(p.x1 - p.x0) * 0.5f, p.top * 0.5f, (p.z1 - p.z0) * 0.5f});
+        }
         break;
+    }
     default: // bones (you walk over them), Imps, ink pools, terrain
         break;
     }

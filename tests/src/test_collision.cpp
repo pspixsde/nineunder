@@ -4,6 +4,7 @@
 #include "surface.hpp"
 #include "terrain.hpp"
 
+#include "nu/assets/gltf_loader.hpp"
 #include "nu/physics/character_controller.hpp"
 #include "nu/physics/physics_world.hpp"
 
@@ -146,7 +147,8 @@ TEST_CASE("collision: no part of a prop in Arena I hangs over a ledge") {
                 CAPTURE(obj.position.z);
                 CAPTURE(at.x);
                 CAPTURE(at.z);
-                CHECK(std::abs(terrain.surfaceHeight(at) - ground) < 0.2f); // the floor rises and falls a little
+                // The floor rises and falls a little; a crevice's rock stands in the land behind and goes on 1.6 m under it.
+                CHECK(std::abs(terrain.surfaceHeight(at) - ground) < (obj.kind == nine::MapObjectKind::Crevice ? 1.4f : 0.2f));
             }
         }
     }
@@ -217,4 +219,42 @@ TEST_CASE("collision: loose pieces fall, pile up and come to rest, and nobody tr
         w.physics.update(1.0f / 60.0f);
     }
     CHECK(w.physics.debrisPose(through).position.y < 1.3f);
+}
+
+TEST_CASE("crevices: solid to the outline of the rock, closed right behind the mouth, clear in front of it") {
+    const auto kit = nu::loadGltf(std::filesystem::path(NU_TEST_SOURCE_DIR) / "assets/models/env/arena_crevice.glb");
+    REQUIRE(kit.has_value());
+    for (const int variant : {0, 1}) {
+        CAPTURE(variant);
+        nine::MapObject crevice;
+        crevice.kind = nine::MapObjectKind::Crevice;
+        crevice.variant = variant;
+        std::vector<nine::PropCollider> boxes;
+        nine::appendPropColliders(crevice, boxes);
+        const auto gap = [&](const nu::Vec3& p) { // to the nearest box, level with it
+            float nearest = 100.0f;
+            for (const nine::PropCollider& c : boxes) {
+                const nu::Vec2 out = glm::max(glm::abs(nu::Vec2{p.x - c.center.x, p.z - c.center.z}) - nu::Vec2{c.halfExtents.x, c.halfExtents.z}, nu::Vec2{0.0f});
+                nearest = std::min(nearest, glm::length(out));
+            }
+            return nearest;
+        };
+        const auto rock = std::find_if(kit->meshes.begin(), kit->meshes.end(),
+                                       [&](const nu::GltfMeshData& m) { return m.name == "crevice_" + std::to_string(variant) + ":rock"; });
+        REQUIRE(rock != kit->meshes.end());
+        const float mouth = variant == 1 ? 1.6f : 1.1f;
+        float worst = 0.0f;
+        for (const nu::Vertex& v : rock->vertices) {
+            if (v.position.y > 0.5f && v.position.y < 1.8f && !(std::abs(v.position.x) < mouth && v.position.z > -1.0f)) {
+                worst = std::max(worst, gap(v.position)); // his shoulder is half a metre from his middle
+            }
+        }
+        CHECK(worst < 0.5f);
+        for (float x = -mouth; x <= mouth; x += 0.1f) {
+            CHECK(gap({x, 1.0f, -0.4f}) == 0.0f);
+        }
+        for (float z = 0.55f; z < nine::kCreviceOut; z += 0.1f) { // where the Hellhound comes free
+            CHECK(gap({0.0f, 1.0f, z}) > 0.75f);
+        }
+    }
 }

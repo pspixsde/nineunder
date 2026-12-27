@@ -70,6 +70,7 @@ __pycache__/
 /references/**/realistic-detailed-brute.jpeg
 /references/**/realistic-detailed-warden.jpeg
 /references/**/warden-sheet-no-weapon-or-lantern.jpeg
+/references/arena-2-reference.webp
 
 # Never commit MCP secrets / local Cursor MCP overrides
 .cursor/mcp.json

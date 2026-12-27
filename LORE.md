@@ -48,7 +48,7 @@ It is **not built around any single religion**, and it is **not a well-oiled mac
 
 **The council** — The Pit is run by **demon-like beings** who were never human and never made by anyone. They were simply **born there**, the way humans are born in the living world. They are its rulers and torturers, the ones in control. Not all of them are equal:
 
-- **The rulers** stand at the top, each over an arena. The Crafter of Arena VII is one of them, and so is the main boss of the last arena.
+- **The rulers** stand at the top, each over an arena. The Crafter of Arena VII is one of them, and so are the queen of Arena II and the main boss of the last arena.
 - **The overseers** *(working name)* are the **middle rank**. They supervise an arena under its ruler, with a little political power and **some control over what happens there**. They still **cannot leave** it. **Scoriath** was one of them.
 - **The Wardens** are the **lesser** kind, closer to policemen. They hold **no political power**, make no decisions, cannot change the arenas and **cannot leave** the arena they are posted to.
 
@@ -136,17 +136,23 @@ When **both Wardens are dead**, Vareth opens the gate. *(Open on purpose: how he
 
 #### 2. Arena II — Obsession
 
-**The weather** — It shifts constantly and violently: hail, snow, storms, earthquakes, eruptions. All of it is unreal, a hallucinated climate laid over real torment. **Only the wind is real.**
+**The hive** — The whole arena is **enclosed**, like a giant ant farm or a beehive. The chambers are huge, but there is **no sky** above any of them, only more of the hive. It is an **infested** place: old stone arcades, stairs and broken bridges around deep drops, overgrown by the hive.
 
-**The wind** — Not a breeze but a **tornado**, close to a hurricane, possibly with lightning in it. It starts with sudden blasts that punch into tortured bodies and always catch them off guard. In the game it is a roaming hazard: it sweeps through the map, drags entities toward it and deals heavy damage.
+**Look** — Mostly dark, with muted palettes. Brown-white, brain-like mass, bile, cartilage, rot and damp flesh cover the stone, hang from the ceiling in lumps and run down the pillars like roots. *(The owner's reference image, `references/arena-2-reference.webp`, gets this right. What it lacks is the variety of weather.)*
 
-**Look** — Mostly dark, with muted palettes. Brown-white, brain-like mass, rot and damp flesh everywhere. *(A reference image is to come.)*
+**The weather** — Hail, snow, storms, earthquakes, eruptions, all of it **inside**, under a closed ceiling. All of it is unreal. **Only the wind is real**: every other weather is the wind in disguise. That is why the illusion still hurts. What feels like hail is the wind hitting.
+
+It does not press on the whole arena all the time. Mostly it is only a sight. The danger is something that **travels** through an area: a tornado that passes by, or ice that comes down from above where it snows. Whoever is in the way is hurt.
+
+**The wind** — Not a breeze but a **tornado**, close to a hurricane, possibly with lightning in it. It starts with sudden blasts that punch into tortured bodies and always catch them off guard. It drags whatever is near toward it and does heavy damage.
+
+*(Open on purpose: what makes the illusion. The insects may be poisonous, and their poison may be what makes everybody here see it. It may also simply be how the Pit works: nobody asks how Sun-Glint Vale is made either.)*
 
 **Who is here** — People who **destroyed themselves or others over a single obsession**: a lover, a rival, an idea.
 
-**What lives here** (see *Enemy types*) — **Nests** and the **swarmers** that come out of them, the arena's own basic enemy. Many **Imps**. **Hellhounds**, but fewer than in Arena I. A **walking sludge**.
+**What lives here** (see *Enemy types*) — **Nests** and the **swarmers** that come out of them, the arena's own basic enemy. Many **Imps**. **Hellhounds**, but fewer than in Arena I. A **walking sludge**. The insects may be part of how the arena is ruled, and torturers themselves.
 
-**The boss** *(undecided)* — More a **place** than a creature: it does not move. It is tied to the weather and attacks with lightning and tornadoes that have to be dodged. It can defend itself, and it has **weak spots**, the first in the game.
+**Its ruler** — A giant insect **queen** (see *Bosses*).
 
 #### 3. Arena III — Gluttony
 
@@ -239,6 +245,12 @@ They stay out of sight in a **hiding place** of their own in the arena, and come
 
 **The lanterns** — Each twin carries a caged lantern, and neither needs one. It is always dawn here, and beings born in the Pit hardly need light. They have one anyway, and they want more. The lantern stands for what the twins have become: lazy, greedy and spoiled, sure that they are in charge and that nobody can touch them, because in all these years nobody has.
 
+### The Queen of Arena II *(working title, name TBD)*
+
+The ruler of Arena II: a **giant insect**, something like a queen bee, and the swarms are hers. She **cannot move from her place**. Either she has grown into the wall or the chamber, or she has become too big for it. *(Open: which of the two.)*
+
+Not being able to move does not make her harmless. Her insect **limbs** are huge and reach anybody in the chamber. The storm fights with her: wind, tornadoes and lightning that have to be dodged. She can defend herself, and she has **weak spots**, the first in the game.
+
 ### Haldrec — ruler of Arena IV
 
 Scoriath's former master, who cast him into Inkin.
@@ -281,8 +293,9 @@ He does not command them, and they share no hive mind. He **builds them and sets
   - **Behaviour** — They trudge slowly around the arena, searching for something to collect. In a fight they are slow and very hard to bring down. They wind up the coffin and bring it **crashing down in front of them**, and whoever stands there is badly hurt.
   - **The coffin** — Their **collection bag**: a huge wooden coffin, strapped with iron and rope, dragged along by one hand. Everything they gather is meant to go in it.
   - **Look** — A hulking, hunched body of **stitched flesh**, with bones lashed to one arm and shoulder and spikes and thorns through the skin. One thick arm drags the coffin; on the other side hang **two thinner arms** with grasping hands. A stitched sackcloth hood covers the head, with dull glowing eyes and a mouth sewn with thread. Rags, a chain belt, and small bones, feathers and hooks hang from the waist.
-- **Nest and swarmers** *(Arena II)* — The nest looks like a **big brain**, and **flying, bug-like creatures** come out of it. Whoever gets close brings out a huge swarm, and every few seconds a few more follow. They are weak but fast, hard to hit, and try to surround their prey. They only stop once the nest is destroyed, and even then a last two or three crawl out. *(Open: what a swarmer looks like.)*
-- **Walking sludge** *(Arena II, name TBD)* — A huge, slime-like heap of brain mass, bile, and maybe bone and cartilage, disgusting to look at. It is not meant to be a tank. *(Open: what is special about fighting it.)*
+- **Nest and swarmers** *(Arena II)* — The nest looks like a **big brain**, and **flying, bug-like creatures** come out of it. Whoever gets close brings out a huge swarm, and every few seconds a few more follow. They are weak but fast, hard to hit, and try to surround their prey. They only stop once the nest is destroyed, and even then a last two or three crawl out. A swarmer is something like a **beetle**, extremely **pale**, almost white. *(The exact design is still open.)*
+- **Walking sludge** *(Arena II, name TBD)* — A huge, slime-like heap of brain mass, bile, and maybe bone and cartilage, disgusting to look at. It **climbs walls and ceilings**, and that is where it usually sits.
+  - **Behaviour** — From up there it stretches out part of itself like a **tentacle** and strikes from afar, farther than an Imp's reach but no sniper. Hurt, it tries to get away. Once it is badly hurt it **throws itself down** at its prey, which is very hard to dodge, and goes on beating with its tentacles from close up. It is no tank, but tougher than the small ones.
 
 ---
 

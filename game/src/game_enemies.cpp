@@ -84,6 +84,20 @@ void GameApp::syncEnemiesFromMap() {
             spawn(enemyTypeOf(obj.kind), obj.position, obj.aggroRadius);
         }
     }
+    if (inComb()) {
+        for (const Comb::Dweller& d : comb_.dwellers()) {
+            const nu::Vec3 at{d.at.x, terrain_.surfaceHeight(d.at), d.at.y};
+            const auto type = std::find_if(tuning_.enemies.begin(), tuning_.enemies.end(), [&](const EnemyArchetype& a) { return d.kind == a.id; });
+            if (type == tuning_.enemies.end()) {
+                NU_LOG_WARN("Arena II: nobody is called '{}'", d.kind);
+            } else if (d.kind == archetype(EnemyType::Nest).id) {
+                spawnNest(at, d.yaw, placeAt(arenaMap_, at));
+            } else {
+                spawn(static_cast<EnemyType>(type - tuning_.enemies.begin()), at, 0.0f);
+                enemies_.back().yaw = d.yaw;
+            }
+        }
+    }
 }
 
 void GameApp::pickEnemyRoamTarget(Enemy& enemy) {

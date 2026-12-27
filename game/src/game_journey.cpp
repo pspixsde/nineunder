@@ -401,6 +401,17 @@ const char* GameApp::journeyGoal() const {
     if (e.phase == EncounterPhase::Den) {
         return "THE DEN OPENS";
     }
+    static char goal[48];
+    if (inComb()) {
+        if (comb_.still()) {
+            return "JUMP WHERE THE STORM STOOD";
+        }
+        if (e.comb.open) {
+            return "GO TO VELMORA";
+        }
+        std::snprintf(goal, sizeof(goal), "DESTROY THE NESTS  %d / %d", e.comb.down, std::max(e.comb.nests, 1));
+        return goal;
+    }
     const auto entered = [&](MapObjectKind mark) { // he has been where this stands
         return std::any_of(arenaMap_.objects.begin(), arenaMap_.objects.end(), [&](const MapObject& o) {
             const int place = o.kind == mark ? placeAt(arenaMap_, o.position) : -1;
@@ -412,7 +423,6 @@ const char* GameApp::journeyGoal() const {
         if (broken == 0 && !entered(MapObjectKind::Pylon)) {
             return "FIND THE WAY TO THE GATE";
         }
-        static char goal[48];
         std::snprintf(goal, sizeof(goal), "BREAK THE TOLL CHAINS  %d / %d", static_cast<int>(broken), static_cast<int>(e.tolls.size()));
         return goal;
     }

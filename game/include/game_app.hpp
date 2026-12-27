@@ -112,6 +112,13 @@ struct TollChain {
     float broken = -1.0f; ///< Seconds since.
 };
 
+/// Arena II: how far the way to Velmora is (game_comb.cpp).
+struct CombWay {
+    int nests = 0;     ///< So many hang at the ends of the branches...
+    int down = 0;      ///< ...and so many of them he has destroyed.
+    bool open = false;
+};
+
 struct EncounterState {
     EncounterPhase phase = EncounterPhase::Fighting;
     float phaseTimer = 0.0f;
@@ -126,6 +133,7 @@ struct EncounterState {
     int place = -1;                 ///< Whose wave `wave` is.
     std::vector<TollChain> tolls;
     float bridgeTime = -1.0f;       ///< Into its scene; < 0: still up.
+    CombWay comb;
     float bannerTimer = 0.0f;
     float bannerDuration = 1.0f;
     const char* banner = nullptr;
@@ -410,6 +418,16 @@ private:
     /// Back to Arena I's world; nothing happens if he is in it.
     void leaveComb();
     void updateFall(float dt);
+    void buildCombMap();
+    /// Those that hang at the ends of the branches and still live.
+    [[nodiscard]] int nestsLeft() const;
+    /// Counts the nests; when the last is gone the way to Velmora opens.
+    void updateCombWay();
+    void openWayToQueen();
+    /// The jump into the drop, once the storm is gone from it.
+    void updateDrop();
+    /// Nothing is built beyond Velmora yet: he falls, and that is the end of it.
+    void endRun();
     void createLavaMeshes(nu::MeshFactory& factory);
     /// Everything that follows the map's terrain: surface, ground meshes, colliders, objects
     /// snapped onto the surface, prop colliders, navigation grid. On play entry / editor exit.
@@ -1173,7 +1191,8 @@ private:
     float wakeYaw_ = -90.0f; ///< Which way he faces as he gets up.
     Comb comb_;
     LevelWorld otherLevel_;  ///< The level he is not in.
-    float fallTime_ = -1.0f; ///< Seconds into the ink fall; < 0: he is not in it.
+    float fallTime_ = -1.0f; ///< Seconds into the ink fall, or down the drop of Arena II; < 0: he is in neither.
+    float runOver_ = -1.0f;  ///< Seconds the last words of a run he came through have been on the screen; < 0: none.
     float abilityInputLockout_ = 0.0f; ///< > 0: ability / fire input ignored (just after the intro)
     bool requireFireRelease_ = false;
     float devAutoFire_ = 0.0f; ///< `--autofire secs` (dev): hold Fire this long, for scripted impact checks.

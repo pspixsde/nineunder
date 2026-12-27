@@ -17,7 +17,7 @@ from comb_field import LAYOUT, Plan, Way
 
 ROOT = Path(__file__).resolve().parents[3]
 RNG = np.random.default_rng(2027)
-OUT = dict(spawn=[*cf.SPAWN, -90.0], props=[], lamps=[], mouths=[], vents=[], drips=[])
+OUT = dict(version=5, arena=2, spawn=[*cf.SPAWN, -90.0], props=[], lamps=[], mouths=[], vents=[], drips=[], seal=[], queen=[], places=[], objects=[], creatures=[])
 ZONE = cf.ZONES
 
 
@@ -68,8 +68,8 @@ def turned(y=None, yaw=0.0):
             w1 * z2 + x1 * y2 - y1 * x2 + z1 * w2, w1 * w2 - x1 * x2 - y1 * y2 - z1 * z2)
 
 
-def prop(piece, at, turn, zone, scale=1.0, **more):
-    OUT['props'].append(dict(piece=piece, at=r3(at), turn=r3(turn, 4), scale=round(float(scale), 3), zone=ZONE[zone], **more))
+def prop(piece, at, turn, zone, scale=1.0, into='props', **more):
+    OUT[into].append(dict(piece=piece, at=r3(at), turn=r3(turn, 4), scale=round(float(scale), 3), zone=ZONE[zone], **more))
 
 
 DIRS = [np.array((math.cos(a) * c, s, math.sin(a) * c)) for s, c in ((0, 1), (.6, .8), (-.6, .8)) for a in np.arange(6) * math.pi / 3] + [np.array((0., 1, 0)), np.array((0., -1, 0))]
@@ -155,6 +155,13 @@ def light():
     around('fire_end', CRIMSON, 8, 18, 4, high=.2)
     around('fire_end', ASHEN, 18, 26, 5, high=.55)
     mouth('queen', (.62, .42, .56), 9, 15, s=9)
+    # Her chamber: ashen from above her, violet at the sides, and enough low in front that he sees where he steps.
+    along('queen_in', (.62, .42, .56), 9, 14, every=9, start=8)
+    x, z = cf.QUEEN_AT
+    lamp((x, 23, z + 17), 30, (.86, .74, .78), 40, cf.QUEEN)
+    for s in (-1, 1):
+        lamp((x + s * 14, 12, z + 9), 22, (.55, .40, .80), 26, cf.QUEEN)
+        lamp((x + s * 12, 4.5, z + 21), 17, (.80, .58, .62), 16, cf.QUEEN)
 
 
 # ---- Things ------------------------------------------------------------------------------------------------------
@@ -445,9 +452,9 @@ def dress():
     scatter('queen', 5, SACS, 1.6, .9, (.7, 1.1), .6, .95)
     (x, z, *_), d = LAYOUT['queen'].point(LAYOUT['queen'].length - .6)
     side = np.array((-d[1], d[0]))
-    for u, k in ((-2.6, 1.0), (0, 1.15), (2.6, .95)):                         # grown shut from floor to ceiling
+    for u, k in ((-2.6, 1.0), (0, 1.15), (2.6, .95)):                         # grown shut from floor to ceiling until the nests are gone (Comb::setSeal)
         p = np.array((x, z)) + side * u + d * 1.4
-        prop(pick('comb_fan_a', 'comb_fan_c'), (p[0], floor_at(x, z) - .2, p[1]), turned(None, math.atan2(-d[0], -d[1])), Q, k, box=[[[0, 3, .9], [2.6, 3.4, 1.0]]])
+        prop(pick('comb_fan_a', 'comb_fan_c'), (p[0], floor_at(x, z) - .2, p[1]), turned(None, math.atan2(-d[0], -d[1])), Q, k, into='seal', box=[[[0, 3, .9], [2.6, 3.4, 1.0]]])
     # Snow.
     for name, n in (('snow_way1', 16), ('snow_mid', 18), ('snow_way2', 22), ('snow_end', 34)):
         end = name.endswith('end')
@@ -506,11 +513,104 @@ def dress():
     fans('fire_end', deg(70, 150, 240, 320), scale=(.9, 1.3))
 
 
+# ---- Velmora's chamber ----------------------------------------------------------------------------------------
+
+def chamber():
+    """Its floor stays bare: all that stands there stands at the walls, and nothing behind her."""
+    tunnel_webs('queen_in', 6, (.8, 1.1))
+    hang('queen_in', 3, LUMPS, (.6, .85), .3, .8, 4, drip=.8, room=4)
+    fans('queen_room', deg(8, 28, 48, 68, 112, 132, 152, 172, 350, 190), scale=(1.0, 1.6))
+    for a, r in ((20, 17.5), (42, 16.5), (138, 16.5), (160, 17.5)):
+        q = LAYOUT['queen_room'].c + r * np.array((math.cos(math.radians(a)), math.sin(math.radians(a))))
+        stand(pick(*SACS), *q, cf.QUEEN, 1.7, RNG.uniform(.8, 1.1), tall=.9)
+    for a, r in ((6, 17.5), (56, 15.5), (124, 15.5), (174, 17.5)):
+        q = LAYOUT['queen_room'].c + r * np.array((math.cos(math.radians(a)), math.sin(math.radians(a))))
+        stand(pick(*ROOTS), *q, cf.QUEEN, 1.5, RNG.uniform(.8, 1.2))
+    x, z = cf.QUEEN_AT
+    for u, v in ((-15, 14), (15, 15), (-12, 22), (12.5, 22), (-16, 6), (16, 7)):
+        top = ceiling(x + u, z + v)
+        if top is not None:
+            k = RNG.uniform(1.0, 1.5)
+            prop(pick(*LUMPS), (x + u, top + .25 * k, z + v), turned(None, RNG.uniform(0, 6.28)), cf.QUEEN, k, shadow=False)
+    OUT['queen'] = r3((x, floor_at(x, z + 13), z))
+
+
+# ---- Who lives here ------------------------------------------------------------------------------------------------
+
+def place(id_, name, line, x, z, sx, sz, imps=(), last=False):
+    """A stop on the way (MapPlace). `imps`: so many in each of its waves, out of its husks."""
+    OUT['places'].append(dict(id=id_, name=name, line=line, pos=[x, 0, z], size=[sx, 0, sz], last=last, waves=[dict(imp=n) for n in imps]))
+
+
+def creature(kind, x, z, yaw=None):
+    OUT['creatures'].append(dict(type=kind, at=r3((x, z), 2), yaw=round(float(RNG.uniform(-180, 180) if yaw is None else yaw), 1)))
+
+
+def live(name, kind, n, r=.8, lo=.15, hi=.8, keep=1.2):
+    """`n` of a kind in a room or along a tunnel, each at a free spot of its own."""
+    for x, z in spots(name, n, r, lo, hi, lane=.2):
+        creature(kind, x, z)
+        TAKEN.append((x, z, keep))
+
+
+def husks(name, full, empty=1, lo=.55, hi=.88):
+    for k, (x, z) in enumerate(spots(name, full + empty, .7, lo, hi)):
+        into = math.degrees(math.atan2(LAYOUT[name].c[0] - x, LAYOUT[name].c[1] - z))
+        OUT['objects'].append(dict(type='husk', pos=r3((x, floor_at(x, z), z)), radius=1, yaw=round(into + RNG.uniform(-40, 40), 1), scale=round(RNG.uniform(.95, 1.15), 2), variant=int(k < full)))
+        TAKEN.append((x, z, .8))
+
+
+def nest(name, x, z):
+    """On the most level free spot near (x, z), its face to the way in."""
+    q = np.array([(x + r * math.cos(a), z + r * math.sin(a)) for r in np.arange(0, 7, .5) for a in np.arange(0, 2 * math.pi, max(.3, .5 / max(r, .5)))])
+    q = q[[all(math.hypot(u - a, v - b) > 2.1 + c for a, b, c in TAKEN) for u, v in q]]
+    ring = 1.3 * np.stack((np.cos(np.arange(8) * math.pi / 4), np.sin(np.arange(8) * math.pi / 4)), 1)
+    y = Plan((q[:, None] + ring).reshape(-1, 2)).floor.reshape(len(q), 8)
+    uneven = np.ptp(y, axis=1)
+    k = int(np.argmin(uneven + .06 * np.hypot(q[:, 0] - x, q[:, 1] - z)))
+    q = q[k]
+    assert ceiling(*q) - floor_at(*q) > 6
+    d = LAYOUT[name + '_way2'].p[-1, :2] - q
+    creature('nest', *q, yaw=math.degrees(math.atan2(d[0], d[1])))
+    TAKEN.append((*q, 3.2))
+    print(f'nest in {name}: ({q[0]:.1f}, {q[1]:.1f}), uneven by {uneven[k]:.2f} m')
+
+
+def people():
+    """Many Imps, fewer Hellhounds than Arena I, sludges on the ceilings, a nest at the end of every branch (LORE.md)."""
+    c = {k: v.c for k, v in LAYOUT.items() if isinstance(v, cf.Room)}
+    place('landing', 'Velmora\'s Comb', '', *map(float, c['landing']), 30, 30)
+    place('hall', 'The Main Hall', 'Three ways lead out of it. The fourth has grown shut.', 0, 0, 86, 86, (3,))
+    place('snow', 'The Snow', '', *map(float, c['snow_mid']), 36, 36, (2,))
+    place('snow_end', 'The End of the Snow', 'A nest hangs on here.', *map(float, c['snow_end']), 48, 48, (3,))
+    place('sand', 'The Sand', '', *map(float, c['sand_mid']), 42, 42, (3,))
+    place('sand_end', 'The End of the Sand', 'A nest hangs on here.', *map(float, c['sand_end']), 54, 54, (3,))
+    place('fire', 'The Eruption', '', *map(float, c['fire_mid']), 38, 38, (2,))
+    place('fire_end', 'The End of the Eruption', 'A nest hangs on here.', *map(float, c['fire_end']), 48, 48, (3,))
+    place('queen', 'Velmora', '', *map(float, c['queen_room']), 42, 33, last=True)
+    nest('snow', *(c['snow_end'] + (0, 7)))
+    nest('sand', *c['sand_end'])
+    nest('fire', *(c['fire_end'] + (-6, -4)))
+    husks('hall', 3, 2, .6, .85)
+    for name, n in (('snow_mid', 2), ('snow_end', 3), ('sand_mid', 3), ('sand_end', 3), ('fire_mid', 2), ('fire_end', 3)):
+        husks(name, n)
+    for name, imps, hounds, sludges in (('way_in', 2, 0, 0), ('hall', 5, 2, 0), ('snow_way1', 0, 0, 1), ('snow_mid', 3, 0, 1), ('snow_way2', 1, 0, 1), ('snow_end', 2, 0, 1),
+                                        ('sand_way1', 1, 0, 0), ('sand_mid', 2, 1, 0), ('sand_way2', 1, 0, 1), ('sand_end', 2, 1, 0),
+                                        ('fire_way1', 1, 0, 1), ('fire_mid', 3, 0, 0), ('fire_way2', 0, 1, 1), ('fire_end', 1, 0, 1)):
+        low = .7 if name == 'hall' else .15
+        live(name, 'imp', imps, lo=low, hi=.88)
+        live(name, 'hellhound', hounds, 1.1, lo=low, hi=.88)
+        live(name, 'sludge', sludges, 1.0, .1, .5, keep=3.0)
+
+
 if __name__ == '__main__':
     light()
     dress()
+    RNG = np.random.default_rng(2028)                            # its own, so that nothing above moves when something here changes
+    chamber()
+    people()
     with open(ROOT / 'assets/maps/arena_ii.json', 'w', newline='\n') as f:
         f.write('{\n' + ',\n'.join(
-            f'"{k}": ' + (json.dumps(v) if k == 'spawn' else '[\n' + ',\n'.join('  ' + json.dumps(i) for i in v) + '\n]')
+            f'"{k}": ' + (json.dumps(v) if not isinstance(v, list) or not v or not isinstance(v[0], dict) else '[\n' + ',\n'.join('  ' + json.dumps(i) for i in v) + '\n]')
             for k, v in OUT.items()) + '\n}\n')
-    print({k: len(v) for k, v in OUT.items()})
+    print({k: len(v) for k, v in OUT.items() if isinstance(v, list)})

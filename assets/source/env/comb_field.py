@@ -117,6 +117,23 @@ class Room:
         return self.c - r, self.c + r
 
 
+class Hollow(Room):
+    """Velmora's chamber: wide and shallow, with walls that stand up straight, so that her limbs have room (rx, rz: half its size)."""
+
+    def __init__(self, zone, x, z, y, rx, rz, h, wobble=.03, low=.3, cells=.4):
+        super().__init__(zone, x, z, y, (rx + rz) / 2, h, wobble, low, cells)
+        self.half = np.array((rx, rz), float)
+
+    def at(self, q):
+        d, s, y, r, h = super().at(q)
+        u = (q - self.c) / np.maximum(d, 1e-3)[:, None]
+        return d, s, y, r / self.r * np.maximum((np.abs(u / self.half) ** 3).sum(1), 1e-9) ** (-1 / 3), h
+
+    def box(self):
+        r = self.half * (1 + 2 * self.wobble)
+        return self.c - r, self.c + r
+
+
 class Way:
     """A tunnel along points (x, z, floor height, half width, height)."""
 
@@ -195,14 +212,18 @@ def _layout():
     r['fire_mid'] = Room(FIRE, 85, -30, -4, 16, 17, wobble=.12, cells=.2)
     r['fire_way2'] = Way(FIRE, [(94, -38, -4.2, 7.5, 11), (104, -54, -5.4, 6.4, 9.5), (101, -71, -7, 6.3, 9.2), (86, -83, -8.2, 6.6, 10), (72, -92, -9, 8.2, 12)])
     r['fire_end'] = Room(FIRE, 62, -110, -9.4, 22, 24, wobble=.10, cells=.25)
-    # The way to Velmora. Shut.
+    # The way to Velmora, grown shut at the end of its first part until the branches are done (Comb::setSeal), and her chamber.
+    # She hangs in its far wall: QUEEN_AT is her origin (docs/CHARACTERS.md), and she looks back along the way (+z).
     r['queen'] = Way(QUEEN, [(12, -35, 0, 7.6, 12.5), (19, -48, .2, 6.6, 10.5), (25, -57, .4, 6, 9.5)], cells=.5)
+    r['queen_in'] = Way(QUEEN, [(25, -57, .4, 6, 9.5), (25, -65, .5, 6.4, 10.5), (23.5, -74, .5, 7.5, 13)], cells=.5)
+    r['queen_room'] = Hollow(QUEEN, 23.5, -84.5, .5, 19, 14.5, 27, cells=.5)
     return r
 
 
 LAYOUT = _layout()
 PARTS = list(LAYOUT.values())
 SPAWN = (0.0, 100.0)
+QUEEN_AT = (23.5, -97.0)
 
 
 # ---- The plan (everything that depends on x and z only) --------------------------------------------------------
@@ -294,6 +315,7 @@ class Plan:
         self.ink = ink_at(q)
         bump = (fbm(q3 * .16 + 3, 3) - .5) * .9 + (vnoise(q3 * .55 + 40) - .5) * .22
         calm = 1 - .85 * smooth(17, 9, np.sqrt(((q - SPAWN) ** 2).sum(1)))
+        calm = calm * (1 - .85 * smooth(3, -2, self._hollow(q)))        # she strikes at a level floor
         self.floor = floor / np.maximum(weight, 1e-9) + bump * calm * .55
         z = self.zone_w
         # Snow lies in drifts against the walls, sand in dunes across the way, ash in low heaps.
@@ -312,6 +334,12 @@ class Plan:
         self.floor -= .13 * self.bile
         self.floor += .30 * smooth(-3.2, -.6, self.drop) * smooth(2, 0, self.drop)     # the rim swells a little
 
+    @staticmethod
+    def _hollow(q):
+        """Metres outside her chamber."""
+        d, _, _, r, _ = LAYOUT['queen_room'].at(q)
+        return d - r
+
     def _cover(self, q3):
         """How thick snow, sand or ash lies: none where the hall begins."""
         ways = {SNOW: 'snow_way1', SAND: 'sand_way1', FIRE: 'fire_way1'}
@@ -329,6 +357,8 @@ def bare(part, d, r, h, v):
     """Signed distance to one part's own wall."""
     low = part.low * h
     up = h - low
+    if isinstance(part, Hollow):
+        return (((d / r) ** 3.5 + (np.abs(v - low) / up) ** 3.5) ** (1 / 3.5) - 1) * np.minimum(r, up)
     return (np.sqrt((d / r) ** 2 + ((v - low) / up) ** 2) - 1) * np.minimum(r, up)
 
 

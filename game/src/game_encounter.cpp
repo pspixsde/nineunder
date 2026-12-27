@@ -87,8 +87,11 @@ void GameApp::updateEncounter(float dt) {
     EncounterState& e = encounter_;
     e.bannerTimer = std::max(0.0f, e.bannerTimer - dt);
 
-    if (testEnemy_ || inComb()) {
+    if (testEnemy_) {
         return;
+    }
+    if (inComb()) {
+        updateCombWay();
     }
     const auto readyForScene = [&] {
         e.phaseTimer -= dt;
@@ -119,7 +122,7 @@ void GameApp::updateEncounter(float dt) {
             break;
         }
         if (!arenaMap_.places.empty()) {
-            if (placesDone) {
+            if (placesDone && !inComb()) {
                 openDen();
             }
             break;

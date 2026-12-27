@@ -1240,13 +1240,13 @@ void GameApp::onEscapePressed() {
 }
 
 void GameApp::updateNextLevelTrigger() {
-    const float under = inComb() ? terrain_.surfaceHeight(character().position()) - 6.0f : -6.0f;
-    if (character().position().y < under) {
+    if (inComb()) {
+        updateDrop();
+        return;
+    }
+    if (character().position().y < -6.0f) {
         // Safety net: never strand the player under the island.
         character().setPosition(spawnPosition());
-    }
-    if (inComb()) {
-        return; // the way on is the drop, once Velmora is dead (LORE.md)
     }
     // The marker, or anywhere past it on the path: hugging the side must not miss the exit.
     const nu::Vec3 at = character().position();

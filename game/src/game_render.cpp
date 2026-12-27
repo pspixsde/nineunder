@@ -762,6 +762,7 @@ void GameApp::onRender(float alpha) {
         for (nu::DrawItem& d : scene.draws) {
             d.isStatic = true;
         }
+        drawMapObjects(scene, false);
         drawShards(scene);
         comb_.appendFx(sprites, scene);
     } else {
@@ -777,7 +778,9 @@ void GameApp::onRender(float alpha) {
         }
         if (!menu) {
             for (size_t i = 0; i < enemies_.size(); ++i) {
-                drawEnemy(scene, i);
+                if (!inComb() || comb_.shows(enemies_[i].position, camera().position())) {
+                    drawEnemy(scene, i);
+                }
             }
             drawWardenLights(scene, sprites);
         }

@@ -17,6 +17,7 @@ constexpr float kLock = 0.32f;        ///< Of a wind-up: from here on it no long
 constexpr float kLowest = 3.0f;       ///< Metres over the ground its middle stays at least while it crawls.
 constexpr float kTooNear = 5.0f;      ///< Metres: from right over him it has no room to swing.
 constexpr float kSight = 0.15f;       ///< Seconds between looks whether it can reach him.
+constexpr float kPatience = 1.1f;     ///< Seconds it tries to get nearer to him while it could reach him already.
 constexpr float kSettle = 0.35f;      ///< Seconds it keeps still once it can.
 constexpr float kHuntMost = 3.5f;     ///< Seconds it tries to get over him before it throws itself down anyway.
 constexpr float kLead = 0.8f;         ///< Of how he moves, it reckons with as it falls on him.
@@ -65,7 +66,7 @@ void GameApp::settleSludge(Enemy& enemy) {
     s.centre = enemy.position + kUp * archetype(enemy).halfHeight;
     if (findPerch(s, enemy.position, archetype(enemy).halfHeight, surfaceCast())) {
         enemy.position = sludgeFeet(s, archetype(enemy).halfHeight);
-        NU_GAME_INFO("{} hangs {:.1f} m up at ({:.1f}, {:.1f})", archetype(enemy).name, s.centre.y - terrain_.surfaceHeight(s.centre), s.centre.x, s.centre.z);
+        NU_GAME_INFO("{} hangs {:.1f} m up at ({:.1f}, {:.1f}, {:.1f})", archetype(enemy).name, s.centre.y - terrain_.surfaceHeight(s.centre), s.centre.x, s.centre.y, s.centre.z);
     }
 }
 
@@ -133,7 +134,7 @@ void GameApp::updateSludge(Enemy& enemy, float dt) {
         dripFrom(enemy, dt * 26.0f, 0.05f);
         if (s.time >= kSludgeLetGo) {
             const nu::Vec3 lead = fooled(enemy) ? nu::Vec3{0.0f} : character().velocity() * nu::Vec3{kLead, 0.0f, kLead};
-            startSludgeFall(enemy, him + lead * sludgeDrop(s.centre, him, arch.dropPush).time);
+            startSludgeFall(enemy, him + lead * sludgeLeap(s.centre, him, s.up, arch.dropPush, kFallMost).time);
         }
         break;
     case SludgeMove::Fall: updateSludgeFall(enemy, dt); return;
@@ -440,7 +441,7 @@ void GameApp::updateSludgePerch(Enemy& enemy, const nu::Vec3& him, float dt) {
     if (enemy.hasShot && s.seen < 0.0f) {
         s.seen = 0.0f;
     }
-    const bool inReach = dist <= arch.attackRange;
+    const bool inReach = dist <= arch.attackRange || s.seen > kPatience; // or as near as the walls let it
     if (enemy.hasShot && inReach && (s.seen > kSettle || s.pace < 0.2f)) {
         enemy.ai = EnemyAiState::Engage;
         if (dist < kTooNear && enemy.attackCooldown > 0.6f) { // room for its swing
@@ -502,6 +503,7 @@ void GameApp::startSludgeFall(Enemy& enemy, const nu::Vec3& at) {
     // The way there has to be free, and there has to be ground it can walk on.
     const nu::Vec3 off{at.x - s.centre.x, 0.0f, at.z - s.centre.z};
     nu::Vec3 land = s.centre;
+    SludgeDrop drop;
     for (const float part : {1.0f, 0.8f, 0.6f, 0.4f, 0.2f, 0.0f}) {
         const nu::Vec3 p = s.centre + off * part;
         const auto stand = nav_.valid() ? nearestWalkable(nav_, {p.x, p.z}, part > 0.0f ? 0.8f : 6.0f) : std::optional{nu::Vec2{p.x, p.z}};
@@ -510,21 +512,22 @@ void GameApp::startSludgeFall(Enemy& enemy, const nu::Vec3& at) {
         }
         land = {stand->x, 0.0f, stand->y};
         land.y = terrain_.surfaceHeight(land) + arch.halfHeight;
-        const nu::Vec3 way = land - s.centre;
-        const float span = glm::length(way);
-        if (land.y < s.centre.y && !physics().raycast(s.centre, way / std::max(span, 0.01f), std::max(0.1f, span - 0.5f), blocksShots)) {
+        drop = enemy.alive ? sludgeLeap(s.centre, land, s.up, arch.dropPush, kFallMost) : sludgeDrop(s.centre, land, 0.0f);
+        bool clear = land.y < s.centre.y;
+        nu::Vec3 from = s.centre;
+        for (int i = 1; i <= 6 && clear; ++i) { // along its arc
+            const float t = drop.time * static_cast<float>(i) / 6.0f;
+            const nu::Vec3 to = s.centre + drop.velocity * t - kUp * (0.5f * kSludgeGravity * t * t);
+            const float span = glm::length(to - from);
+            clear = !physics().raycast(from, (to - from) / std::max(span, 0.01f), std::max(0.05f, span - (i == 6 ? 0.5f : 0.0f)), blocksShots);
+            from = to;
+        }
+        if (clear) {
             break;
         }
     }
-    SludgeDrop drop = sludgeDrop(s.centre, land, enemy.alive ? arch.dropPush : 0.0f);
-    const float aside = glm::length(nu::Vec2{drop.velocity.x, drop.velocity.z});
-    if (aside > kFallMost) {
-        drop.velocity.x *= kFallMost / aside;
-        drop.velocity.z *= kFallMost / aside;
-    }
     s.velocity = drop.velocity;
     s.airTime = drop.time;
-    s.landing = {s.centre.x + s.velocity.x * s.airTime, land.y - arch.halfHeight, s.centre.z + s.velocity.z * s.airTime};
     s.turnFrom = sludgeTurn(s.up, unitOr(s.ahead - s.up * glm::dot(s.ahead, s.up), s.ahead));
     s.move = SludgeMove::Fall;
     s.time = 0.0f;

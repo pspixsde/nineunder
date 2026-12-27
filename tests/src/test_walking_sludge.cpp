@@ -252,6 +252,24 @@ TEST_CASE("Walking sludge: what falls comes down where it aimed, right side up")
     CHECK(kSludgeLetGo + drop.time > 0.9f);
 }
 
+TEST_CASE("Walking sludge: off a wall it leaps at him, off a ceiling it never flies up into it") {
+    const float push = sludge().dropPush;
+    const nu::Vec3 to{11, kHalf, 0};
+    const SludgeDrop wall = sludgeLeap({0, 5, 0}, to, {1, 0, 0}, push, 12.0f);
+    CHECK(wall.velocity.y > 1.0f);
+    CHECK(wall.velocity.x * wall.time == doctest::Approx(11.0f));
+    CHECK(5.0f + wall.velocity.y * wall.time - 0.5f * kSludgeGravity * wall.time * wall.time == doctest::Approx(kHalf));
+    CHECK(wall.time < 1.2f);
+
+    const SludgeDrop ceiling = sludgeLeap({0, 5, 0}, to, {0, -1, 0}, push, 12.0f);
+    CHECK(ceiling.velocity.y <= 0.0f);
+    CHECK(ceiling.velocity.x == doctest::Approx(12.0f)); // too far: it comes down short of him
+    CHECK(ceiling.velocity.x * ceiling.time < 11.0f);
+
+    const SludgeDrop under = sludgeLeap({0, 7, 0}, {1, kHalf, 0}, {0, -1, 0}, push, 12.0f);
+    CHECK(under.velocity.y == doctest::Approx(-push));
+}
+
 TEST_CASE("Walking sludge: its pads find the ground they stand on") {
     const auto cast = worldOf({kFloor, {{0.3f, 0, 0.2f}, {3, 0.3f, 3}}}); // a step under its left fore pad
     SludgeState s;

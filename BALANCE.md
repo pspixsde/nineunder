@@ -277,7 +277,7 @@ Arena II's climber: a heap of brain, bile and flesh that hangs from ceilings and
 
 Up there it keeps still and strikes from up to `attackRange` with a tentacle that stretches across the hall. Every 30 % of
 its HP it loses it breaks off and crawls away, best to where something stands between them. Below 45 % it comes for him
-along the ceiling, lets go and falls on him, and does not climb again: from then on it lashes, sweeps and claws from close by.
+along the ceiling, lets go and falls on him (off a wall it leaps), and does not climb again: from then on it lashes, sweeps and claws from close by.
 Q and the ground abilities do not reach it while it hangs. Killed up there, it falls dead and hits nobody.
 
 Shot at from the start it has time for one or two strikes before it drops. What costs him is the drop
@@ -286,10 +286,10 @@ Shot at from the start it has time for one or two strikes before it drops. What 
 | Stat | Key | Current | Suggested | Notes |
 |------|-----|---------|-----------|-------|
 | Max HP | `enemies.sludge.maxHp` | 300 | | Rule 2: 9 D − 6 (a clip and a half) |
-| Aggro radius (m) | `enemies.sludge.aggroRadius` | 24 | | Measured through the air while it hangs, and it has to have a clear line to him |
+| Aggro radius (m) | `enemies.sludge.aggroRadius` | 24 | | Measured through the air while it hangs |
 | Roam speed | `enemies.sludge.roamSpeed` | 1.3 | | Its `walk` and `cling_walk` clips are made for this speed |
 | Chase speed | `enemies.sludge.chaseSpeed` | 3.4 | | Its `run` and `cling_run` clips are made for this speed. Half of Scoriath's run |
-| Strike range (m) | `enemies.sludge.attackRange` | 13 | | It strikes from here on in; an Imp spits from less |
+| Strike range (m) | `enemies.sludge.attackRange` | 13 | | It strikes from here on in (an Imp: 11), or from as near as the walls let it after 1.1 s |
 | Attack interval (s) | `enemies.sludge.attackInterval` | 1.5 | | After the recovery: × 0.8–1.3 up there, × 0.25–0.6 on the ground |
 | Strike wind-up (s) | `enemies.sludge.windupDuration` | 0.75 | | As long as its `cling_windup` clip. It follows him for the first 68 %, then the line is fixed: step aside |
 | Windup flash (s) | `enemies.sludge.windupFlashDuration` | 0.75 | | |
@@ -298,14 +298,14 @@ Shot at from the start it has time for one or two strikes before it drops. What 
 | Wave attack delay (s) | `enemies.sludge.risenAttackDelay` | 0.9 | | |
 | Roam radius (m) | `enemies.sludge.roamRadius` | 5 | | Along the ceiling, round the place it hung itself up at |
 | Strike damage | `enemies.sludge.attackDamage` | 70 | | Rule 3: 11.3 % of his HP, 9 to kill him |
-| Strike reach (m) | `enemies.sludge.strikeReach` | 15 | | How far the tentacle stretches; it goes on 2.5 m behind him, or until something stops it |
+| Strike reach (m) | `enemies.sludge.strikeReach` | 17 | | How far the tentacle stretches; it goes on 2.5 m behind him, or until something stops it |
 | Strike radius (m) | `enemies.sludge.strikeRadius` | 0.85 | | From the middle of the tentacle to the middle of him |
 | Flees after | `enemies.sludge.fleeShare` | 0.3 | | Of its HP lost since it last did: it breaks off and crawls away, behind something if there is anything |
 | Flee speed | `enemies.sludge.fleeSpeed` | 4.8 | | Also how it comes for him at the end |
 | Flees for (s) | `enemies.sludge.fleeSeconds` | 1.9 | | Less when it gets there sooner |
 | Lets go below | `enemies.sludge.dropShare` | 0.45 | | Of its HP: from here on it only wants to be over him, and throws itself down |
 | Lets go within (m) | `enemies.sludge.dropRange` | 9 | | On the ground, from right under it. After 3.5 s it lets go from wherever it is |
-| Drop push (m/s) | `enemies.sludge.dropPush` | 4 | | It kicks itself off: 0.6 s from 7 m up, after 0.55 s in which it pulls its feet out |
+| Drop push (m/s) | `enemies.sludge.dropPush` | 4 | | Off a ceiling it kicks itself down: 0.6 s from 7 m up, after 0.55 s in which it pulls its feet out. Off a wall it leaps in an arc, up to 12 m/s fast |
 | Drop radius (m) | `enemies.sludge.dropRadius` | 2.4 | | It aims ahead of him and still bends its fall until 0.35 s before it lands; a dash clears it |
 | Drop damage | `enemies.sludge.dropDamage` | 125 | | Rule 3: 20.2 % of his HP, 5 to kill him |
 | Lash range (m) | `enemies.sludge.lashRange` | 4.3 | | On the ground: the club comes down over its head |

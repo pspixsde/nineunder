@@ -86,7 +86,6 @@ struct SludgeState {
     nu::Vec3 goal{0.0f};
     // In the air.
     nu::Vec3 velocity{0.0f};
-    nu::Vec3 landing{0.0f}; ///< On the ground.
     float airTime = 1.0f;
     nu::Quat turnFrom{1.0f, 0.0f, 0.0f, 0.0f};
     float dripDue = 0.0f;
@@ -154,6 +153,9 @@ struct SludgeDrop {
 };
 /// From `centre` so that its middle comes down at `to`, thrown down with `push` m/s.
 [[nodiscard]] SludgeDrop sludgeDrop(const nu::Vec3& centre, const nu::Vec3& to, float push);
+/// How it goes for `to` from something that faces `up`: off a ceiling it kicks itself down, off a wall it leaps, higher the
+/// farther it is. No faster aside than `most`, so what is too far it falls short of.
+[[nodiscard]] SludgeDrop sludgeLeap(const nu::Vec3& centre, const nu::Vec3& to, const nu::Vec3& up, float push, float most);
 /// Turns it over in the air: its back is up again before it hits the ground, and it keeps facing `towards`.
 void turnInFall(SludgeState& s, const nu::Vec3& towards);
 [[nodiscard]] nu::Quat sludgeTurn(const nu::Vec3& up, const nu::Vec3& ahead);

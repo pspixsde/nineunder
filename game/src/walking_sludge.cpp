@@ -273,6 +273,21 @@ SludgeDrop sludgeDrop(const nu::Vec3& centre, const nu::Vec3& to, float push) {
     return {{(to.x - centre.x) / time, -push, (to.z - centre.z) / time}, time};
 }
 
+SludgeDrop sludgeLeap(const nu::Vec3& centre, const nu::Vec3& to, const nu::Vec3& up, float push, float most) {
+    constexpr float kLeap = 7.0f; // m/s upwards
+    const float height = std::max(0.05f, centre.y - to.y);
+    const float flat = glm::length(nu::Vec2{to.x - centre.x, to.z - centre.z});
+    const float time = std::max(0.05f, flat / most);
+    const float least = up.y > -0.5f ? -kLeap : 0.0f; // under a ceiling there is no room for that
+    SludgeDrop drop = sludgeDrop(centre, to, std::clamp(height / time - 0.5f * kSludgeGravity * time, std::min(least, push), push));
+    const float aside = glm::length(nu::Vec2{drop.velocity.x, drop.velocity.z});
+    if (aside > most) {
+        drop.velocity.x *= most / aside;
+        drop.velocity.z *= most / aside;
+    }
+    return drop;
+}
+
 void turnInFall(SludgeState& s, const nu::Vec3& towards) {
     const float over = std::max(0.12f, std::min(0.75f * s.airTime, 0.5f));
     const float k = glm::smoothstep(0.0f, 1.0f, s.time / over);

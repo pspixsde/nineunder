@@ -395,7 +395,7 @@
       "roamRadius": 5,
       "attackDamage": 70,
       "xp": 22,
-      "strikeReach": 15,
+      "strikeReach": 17,
       "strikeRadius": 0.85,
       "fleeShare": 0.3,
       "fleeSpeed": 4.8,

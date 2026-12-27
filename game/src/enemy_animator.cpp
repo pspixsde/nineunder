@@ -121,7 +121,7 @@ nu::Mat4 sludgePlacement(const Enemy& e, const EnemyArchetype& arch, float sink)
 /// Nothing in it glows: what warns of a blow runs along its outline.
 void tintSludge(std::span<nu::DrawItem> draws, const Enemy& e, const Tuning& tuning) {
     const auto& arch = tuning.enemies[static_cast<size_t>(e.type)];
-    nu::Vec4 rim{0.86f, 0.62f, 0.34f, 0.11f};
+    nu::Vec4 rim{0.86f, 0.62f, 0.34f, e.alive && e.aggroed ? 0.24f : 0.08f}; // hunting, it stands out from the comb
     if (e.alive && e.windingUp) {
         const float windup = std::clamp(1.0f - e.windupTimer / std::max(sludgeWindup(arch, e.sludge.blow), 0.001f), 0.0f, 1.0f);
         rim = {1.0f, 0.46f, 0.07f, 0.35f + 0.6f * windup};

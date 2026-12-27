@@ -191,8 +191,8 @@ The Undead Hunter already has a backstory in `LORE.md`, but nothing says how he 
    *Options:* slower levels, a bigger tree, or items taking over.
 8. **Do bosses get a posture meter?** Emil isn't sure. *Suggestion:* leave it out, make the Wardens harder first,
    and come back to it only if winning still feels like shooting down a health bar.
-9. **What question does Arena II's boss ask, and who is it?** The arena is about obsession and madness, with a wind that
-   drags you around. There is no boss in the lore yet.
+9. **What question does Arena II's boss ask?** Velmora is an insect-like queen who cannot move (`LORE.md` → *Bosses*),
+   with weak spots and the storm on her side. Her question is still open.
 10. **Can you save in the middle of a boss fight?** *Suggestion:* yes, but you continue at the start of the fight, with
     the health you had when it began.
 

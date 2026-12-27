@@ -27,6 +27,7 @@ using procgen::range;
 constexpr float kTau = 6.2831853f;
 constexpr float kAirCell = 2.0f;     ///< Of arena_ii.air (comb_shell.py).
 constexpr float kSeen = 118.0f;      ///< Walls farther off than this are gone in the haze.
+constexpr float kPropFar = 34.0f;    ///< From here a prop is its coarse twin (<piece>_far).
 constexpr size_t kLamps = 38;        ///< Of the renderer's 64: the rest are his.
 constexpr float kStormFoot = -40.0f; ///< The storm reaches from down in the drop ...
 constexpr float kStormTop = 35.5f;   ///< ... to the hall's ceiling.
@@ -56,25 +57,26 @@ constexpr std::array<Mood, kCombZones> kMoods{{
     // Landing: a little stale light down the hole he fell through.
     {{0.050f, 0.053f, 0.042f}, 0.012f, 0.020f, {0.52f, 0.55f, 0.48f}, {0.100f, 0.102f, 0.082f}, {0.050f, 0.046f, 0.034f}, {0.10f, 0.10f, 0.08f}, 1.10f, 0.88f, 0.42f, {0.003f, 0.003f, 0.002f}},
     // Hall: brown dusk, and the storm's violet in it.
-    {{0.050f, 0.042f, 0.046f}, 0.0085f, 0.012f, {0.50f, 0.43f, 0.40f}, {0.098f, 0.084f, 0.080f}, {0.050f, 0.040f, 0.036f}, {0.11f, 0.09f, 0.085f}, 1.12f, 0.92f, 0.36f, {0.003f, 0.002f, 0.004f}},
+    {{0.050f, 0.042f, 0.046f}, 0.0085f, 0.012f, {0.50f, 0.43f, 0.40f}, {0.098f, 0.084f, 0.080f}, {0.050f, 0.040f, 0.036f}, {0.11f, 0.09f, 0.085f}, 1.12f, 0.82f, 0.36f, {0.003f, 0.002f, 0.004f}},
     // Snow: blue-grey, bright for this place.
     {{0.165f, 0.205f, 0.255f}, 0.0200f, 0.030f, {0.62f, 0.74f, 0.92f}, {0.170f, 0.205f, 0.260f}, {0.085f, 0.095f, 0.115f}, {0.13f, 0.16f, 0.21f}, 1.02f, 0.86f, 0.30f, {0.002f, 0.004f, 0.007f}},
     // Sand: ochre dust hangs everywhere.
     {{0.235f, 0.175f, 0.100f}, 0.0230f, 0.030f, {0.92f, 0.74f, 0.47f}, {0.200f, 0.158f, 0.105f}, {0.105f, 0.080f, 0.050f}, {0.17f, 0.13f, 0.08f}, 1.00f, 0.90f, 0.32f, {0.004f, 0.003f, 0.001f}},
     // Eruption: soot, and a dull red from below.
-    {{0.046f, 0.026f, 0.024f}, 0.0170f, 0.026f, {0.36f, 0.25f, 0.22f}, {0.078f, 0.058f, 0.056f}, {0.062f, 0.026f, 0.020f}, {0.07f, 0.05f, 0.05f}, 1.14f, 0.92f, 0.42f, {0.004f, 0.001f, 0.001f}},
+    {{0.050f, 0.040f, 0.038f}, 0.0170f, 0.026f, {0.50f, 0.43f, 0.41f}, {0.098f, 0.088f, 0.086f}, {0.062f, 0.036f, 0.031f}, {0.09f, 0.08f, 0.08f}, 1.14f, 0.90f, 0.42f, {0.003f, 0.001f, 0.001f}},
     // Before her door.
     {{0.024f, 0.018f, 0.024f}, 0.0230f, 0.030f, {0.22f, 0.17f, 0.20f}, {0.052f, 0.042f, 0.048f}, {0.026f, 0.018f, 0.020f}, {0.04f, 0.03f, 0.04f}, 1.08f, 0.84f, 0.50f, {0.002f, 0.001f, 0.003f}},
 }};
 
 /// One quad of haze: kMapMist takes the fog's colour, `tint` times it.
-void haze(const SpriteView& view, const nu::Vec3& at, float width, float height, const nu::Vec3& tint, float alpha, float seed, std::vector<nu::DrawItem>& out) {
+/// `soot`: how little of the lamps' light it takes.
+void haze(const SpriteView& view, const nu::Vec3& at, float width, float height, const nu::Vec3& tint, float alpha, float seed, std::vector<nu::DrawItem>& out, float soot = 0.0f) {
     if (alpha < 0.01f) {
         return;
     }
     nu::DrawItem d = view.along(at, {0.0f, 1.0f, 0.0f}, width, height);
     d.material.baseColor = {tint, alpha};
-    d.material.emissive = {0.0f, 0.0f, 0.0f, seed};
+    d.material.emissive = {soot, 0.0f, 0.0f, seed};
     d.material.mapFlags = nu::kMapMist;
     d.blend = nu::BlendMode::Alpha;
     out.push_back(d);
@@ -83,7 +85,7 @@ void haze(const SpriteView& view, const nu::Vec3& at, float width, float height,
 /// The storm's half-width at a height.
 [[nodiscard]] float stormRadius(float y) {
     const float t = (y - kStormFoot) / (kStormTop - kStormFoot);
-    return 3.0f + 2.6f * t + 3.4f * smooth(0.45f, 0.95f, t) + 15.0f * std::pow(std::max(0.0f, (t - 0.80f) / 0.20f), 2.2f);
+    return 3.0f + 2.6f * t + 3.6f * smooth(0.45f, 0.95f, t) + 19.0f * std::pow(std::max(0.0f, (t - 0.76f) / 0.24f), 2.0f);
 }
 
 /// Its middle: it leans, and the lean goes round.
@@ -252,11 +254,18 @@ void Comb::build(nu::Renderer& renderer, nu::PhysicsWorld& physics, const EnvArt
         }
         ++props;
         const CombZone zone = zoneByName(p.value("zone", "hall"));
-        for (nu::DrawItem& d : draws) {
-            if ((static_cast<uint32_t>(d.material.mapFlags) & static_cast<uint32_t>(nu::kMapFlesh)) != 0u) {
+        const size_t fine = draws.size();
+        const bool twin = art.append(piece + "_far", pose, draws, nu::Vec4{0.0f}, false);
+        for (size_t i = 0; i < draws.size(); ++i) {
+            nu::DrawItem& d = draws[i];
+            if ((static_cast<uint32_t>(d.material.mapFlags) & static_cast<uint32_t>(nu::kMapFlesh)) == 0u) {
+                if (!piece.starts_with("comb_")) {
+                    d.material.baseColor = {1.55f, 1.36f, 1.14f, 1.0f}; // Arena I's stone is grey-blue; the hive has stained this
+                }
+            } else {
                 d.material.metallic = zone == CombZone::Snow ? 1.0f : zone == CombZone::Sand ? 2.0f : zone == CombZone::Fire ? 3.0f : 0.0f;
             }
-            tiles_.push_back({d, zone, where - nu::Vec3{4.0f * scale}, where + nu::Vec3{4.0f * scale}});
+            tiles_.push_back({d, zone, where, where, i < fine ? 0.0f : kPropFar, i < fine && twin ? kPropFar : kSeen});
         }
         static_cast<void>(art.addShotBodies(piece, where, turn, scale, physics));
         if (p.contains("post")) { // a round post keeps him out of it: radius, height
@@ -278,6 +287,7 @@ void Comb::build(nu::Renderer& renderer, nu::PhysicsWorld& physics, const EnvArt
         lamp.phase = static_cast<float>(lamps_.size()) * 1.7f;
         lamps_.push_back(lamp);
     });
+    each("mouths", [&](const nlohmann::json& m) { mouths_.push_back({placed(m.at("at")), vec3(m.at("color")), m.at("size").get<float>(), zoneByName(m.value("zone", "hall"))}); });
     each("vents", [&](const nlohmann::json& v) { vents_.push_back({placed(v.at("at")), v.value("size", 1.0f)}); });
     each("drips", [&](const nlohmann::json& d) {
         drips_.push_back({placed(d.at("at")), d.at("floor").get<float>(), hash01(static_cast<int>(drips_.size()), 11), d.value("ink", false)});
@@ -286,14 +296,9 @@ void Comb::build(nu::Renderer& renderer, nu::PhysicsWorld& physics, const EnvArt
     buildStorm(renderer.meshes());
     for (int k = 0; k < 46; ++k) { // stones and scraps of the hive go round in it
         std::vector<nu::DrawItem> piece;
-        if (art.append("rock_" + std::to_string(k % 4), nu::Mat4{1.0f}, piece, nu::Vec4{0.0f}, false)) {
+        const std::string name = k % 3 != 0 ? std::string("comb_scrap_") + "abc"[k % 9 / 3] : "rock_" + std::to_string(k % 4);
+        if (art.append(name, nu::Mat4{1.0f}, piece, nu::Vec4{0.0f}, false)) {
             for (nu::DrawItem d : piece) {
-                if (k % 3 != 0) {
-                    d.materialSet = tiles_.front().draw.materialSet;
-                    d.material = tiles_.front().draw.material;
-                    d.material.baseColor = {1.5f, 0.95f, 0.85f, 1.0f};
-                    d.material.metallic = 0.0f;
-                }
                 d.material.rim.x = static_cast<float>(k);
                 debris_.push_back(d);
             }
@@ -457,7 +462,8 @@ void Comb::appendStatic(const nu::Vec3& eye, std::vector<nu::DrawItem>& out) con
     const bool byHall = glm::length(nu::Vec2{eye.x, eye.z} - hall) < 62.0f;
     for (const Tile& t : tiles_) {
         const nu::Vec3 close = glm::clamp(eye, t.lo, t.hi);
-        if (glm::length(close - eye) > kSeen) {
+        const float d = glm::length(close - eye);
+        if (d > kSeen || d < t.from || d >= t.to) {
             continue;
         }
         // The ways bend, so a branch shows only from the hall's side of it, or from within.
@@ -519,8 +525,8 @@ void Comb::appendStorm(const SpriteView& view, nu::RenderScene& scene) const {
         lean[1] = {0.045f * std::cos(a), 1.0f, 0.045f * std::sin(a), 0.0f};
         lean[3] = {kCombAt.x, 0.0f, kCombAt.y, 1.0f};
         d.transform = lean;
-        const nu::Vec3 dark = k == 0 ? nu::Vec3{0.050f, 0.042f, 0.060f} : k == 1 ? nu::Vec3{0.070f, 0.060f, 0.074f} : nu::Vec3{0.095f, 0.080f, 0.085f};
-        d.material.baseColor = {dark, k == 0 ? 0.98f : k == 1 ? 0.80f : 0.46f};
+        const nu::Vec3 dark = k == 0 ? nu::Vec3{0.020f, 0.017f, 0.025f} : k == 1 ? nu::Vec3{0.030f, 0.026f, 0.033f} : nu::Vec3{0.044f, 0.037f, 0.041f};
+        d.material.baseColor = {dark, k == 0 ? 1.0f : k == 1 ? 0.92f : 0.62f};
         d.material.emissive = {kViolet, 0.0f};
         d.material.rim = {0.62f - 0.11f * static_cast<float>(k), 0.4f * static_cast<float>(k), 7.3f * static_cast<float>(k), flash_};
         d.material.mapFlags = nu::kMapStorm;
@@ -539,7 +545,7 @@ void Comb::appendStorm(const SpriteView& view, nu::RenderScene& scene) const {
         const nu::Vec3 at = stormMiddle(y, time_) + nu::Vec3{r * std::cos(a), 0.0f, r * std::sin(a)};
         const nu::Vec3 axis = glm::normalize(nu::Vec3{range(k, 26, -1.0f, 1.0f), range(k, 27, 0.2f, 1.0f), range(k, 28, -1.0f, 1.0f)});
         const float size = range(k, 29, 0.28f, 1.15f) * (hash01(k, 33) < 0.14f ? 1.9f : 1.0f);
-        const nu::Vec3 stretch = k % 3 != 0 ? nu::Vec3{0.45f, 0.28f, 1.9f} : nu::Vec3{1.0f}; // the flesh is torn into strips
+        const nu::Vec3 stretch = k % 3 != 0 ? nu::Vec3{range(k, 34, 0.9f, 2.1f), 1.0f, range(k, 35, 0.6f, 1.2f)} : nu::Vec3{1.0f}; // the flesh is torn into strips
         d.transform = glm::translate(nu::Mat4{1.0f}, at) * glm::rotate(nu::Mat4{1.0f}, -a, nu::Vec3{0.0f, 1.0f, 0.0f}) *
                       glm::rotate(nu::Mat4{1.0f}, time_ * range(k, 31, 0.6f, 2.2f), axis) * glm::scale(nu::Mat4{1.0f}, stretch * size);
         scene.draws.push_back(d);
@@ -615,14 +621,27 @@ void Comb::appendHaze(const SpriteView& view, nu::RenderScene& scene) const {
             const float a = kTau * static_cast<float>(k) / 16.0f + time_ * range(k, 61, 0.16f, 0.28f);
             const float r = range(k, 62, 7.0f, 14.5f);
             const float y = range(k, 63, -9.0f, 1.2f);
-            haze(view, {kCombAt.x + r * std::cos(a), y, kCombAt.y + r * std::sin(a)}, range(k, 64, 9.0f, 14.0f), range(k, 65, 3.0f, 6.0f), {1.7f, 1.35f, 2.2f}, 0.34f,
+            haze(view, {kCombAt.x + r * std::cos(a), y, kCombAt.y + r * std::sin(a)}, range(k, 64, 9.0f, 14.0f), range(k, 65, 3.0f, 6.0f), {1.05f, 0.88f, 1.35f}, 0.34f,
                  static_cast<float>(k) * 5.1f, out);
         }
         for (int k = 0; k < 14; ++k) { // and up under the ceiling, where it spreads
             const float a = kTau * static_cast<float>(k) / 14.0f + time_ * range(k, 66, 0.10f, 0.17f);
             const float r = range(k, 67, 9.0f, 23.0f);
             haze(view, {kCombAt.x + r * std::cos(a), 29.5f - 0.10f * r + range(k, 68, -1.5f, 1.5f), kCombAt.y + r * std::sin(a)}, range(k, 69, 13.0f, 21.0f), range(k, 70, 4.0f, 7.0f),
-                 nu::Vec3{0.75f, 0.62f, 0.95f} * (1.0f + 2.0f * flash_), 0.62f, static_cast<float>(k) * 4.3f, out);
+                 nu::Vec3{0.44f, 0.38f, 0.52f} * (1.0f + 1.6f * flash_), 0.72f, static_cast<float>(k) * 4.3f, out);
+        }
+    }
+    // The branches' own light stands in their mouths. Haze takes the fog's colour, so that is taken out again.
+    const auto here = zonesAt(eye);
+    const nu::Vec3 fog = glm::max(scene.fogColor, nu::Vec3{0.01f});
+    for (const Mouth& m : mouths_) {
+        const float d = glm::length(m.at - eye);
+        const float shown = (1.0f - smooth(0.15f, 0.7f, here[static_cast<size_t>(m.zone)])) * smooth(9.0f, 20.0f, d) * smooth(kSeen, 80.0f, d);
+        for (int k = 0; k < 5; ++k) {
+            const int id = 700 + static_cast<int>(&m - mouths_.data()) * 7 + k;
+            const float a = time_ * range(id, 81, 0.05f, 0.11f) + static_cast<float>(k) * 1.26f;
+            const nu::Vec3 at = m.at + nu::Vec3{std::cos(a) * m.size * 0.22f, (static_cast<float>(k) - 2.0f) * m.size * 0.17f, std::sin(a) * m.size * 0.22f};
+            haze(view, at, m.size * range(id, 82, 1.1f, 1.5f), m.size * range(id, 83, 0.6f, 0.95f), m.color / fog, 0.62f * shown, static_cast<float>(id) * 1.9f, out);
         }
     }
     // Smoke stands over the vents.
@@ -638,7 +657,7 @@ void Comb::appendHaze(const SpriteView& view, nu::RenderScene& scene) const {
             const float t = std::fmod(time_ * range(id, 71, 0.085f, 0.12f) + static_cast<float>(k) / 7.0f, 1.0f);
             const nu::Vec3 at = vent.at + nu::Vec3{std::sin(time_ * 0.5f + static_cast<float>(id)) * 1.1f * t, 0.4f + 8.5f * t * vent.size, std::cos(time_ * 0.41f + static_cast<float>(id)) * 1.1f * t};
             const float size = vent.size * (1.5f + 4.2f * t);
-            haze(view, at, size, size * 1.25f, nu::Vec3{0.30f, 0.26f, 0.27f}, 0.85f * shown * smooth(0.0f, 0.12f, t) * smooth(1.0f, 0.55f, t), static_cast<float>(id) * 2.9f, out);
+            haze(view, at, size, size * 1.25f, nu::Vec3{1.55f, 1.40f, 1.38f}, 0.90f * shown * smooth(0.0f, 0.12f, t) * smooth(1.0f, 0.55f, t), static_cast<float>(id) * 2.9f, out, 0.85f);
         }
         appendGlow(view, vent.at + nu::Vec3{0.0f, 0.25f, 0.0f}, 2.6f * vent.size, nu::Vec3{0.85f, 0.055f, 0.022f} * (0.55f * shown * (0.8f + 0.2f * std::sin(time_ * 1.7f + static_cast<float>(v)))), out);
     }

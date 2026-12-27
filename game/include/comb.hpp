@@ -60,6 +60,14 @@ private:
         CombZone zone = CombZone::Hall;
         nu::Vec3 lo{0.0f};
         nu::Vec3 hi{0.0f};
+        float from = 0.0f;     ///< Drawn between these distances: a prop has a coarse twin for afar.
+        float to = 1.0e6f;
+    };
+    struct Mouth { ///< Bright haze that fills the mouth of a branch, seen from outside it.
+        nu::Vec3 at{0.0f};
+        nu::Vec3 color{0.0f};
+        float size = 8.0f;
+        CombZone zone = CombZone::Hall;
     };
     struct Lamp {
         nu::PointLight light;
@@ -103,6 +111,7 @@ private:
     std::deque<nu::GpuMesh> meshes_;
     std::vector<Tile> tiles_;
     std::vector<Lamp> lamps_;
+    std::vector<Mouth> mouths_;
     std::vector<Vent> vents_;
     std::vector<Drip> drips_;
     const nu::GpuMesh* funnel_ = nullptr;

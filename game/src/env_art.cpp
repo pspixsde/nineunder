@@ -41,7 +41,7 @@ constexpr std::array<EnvSurface, kEnvMatCount> kSurfaces{{
     {"glow", 1.0f, nu::Vec3{0.02f}},
     {"clay", 1.0f, nu::Vec3{0.60f, 0.66f, 0.72f}},
     {"flesh", 3.0f}, // Velmora's Comb (kMapFlesh)
-    {"ice", 2.0f, nu::Vec3{0.52f, 0.86f, 1.25f}, 0.16f, 0.0f, "limestone"},
+    {"ice", 2.0f, nu::Vec3{0.86f, 1.05f, 1.22f}, 0.14f, 0.0f, "limestone"},
 }};
 
 constexpr const char* kKitFiles[] = {"arena_columns", "arena_arches", "arena_ruins", "arena_iron", "arena_urns",
@@ -49,7 +49,7 @@ constexpr const char* kKitFiles[] = {"arena_columns", "arena_arches", "arena_rui
                                        "arena_windows", "arena_piers", "arena_gate", "arena_den", "arena_crevice",
                                        "arena_ramparts", "arena_statues", "arena_scales", "arena_bridges", "arena_pylon", "arena_tolls",
                                        "arena_coffins", "arena_cart", "arena_lantern", "arena_ferry", "arena_ribs", "arena_snare",
-                                       "arena_details"};
+                                       "arena_details", "arena_comb"};
 constexpr const char* kMaps[] = {"albedo", "normal", "orm"};
 
 [[nodiscard]] std::optional<EnvMat> matByName(std::string_view name) {
@@ -209,11 +209,13 @@ void EnvArt::load(nu::Renderer& renderer) {
         kits.push_back(std::async(std::launch::async, [path = nu::Paths::resolveData(std::string("models/env/") + file + ".glb")] {
             KitScene kit{nu::loadGltf(path), {}};
             if (kit.scene) {
-                for (nu::GltfMeshData& m : kit.scene->meshes) {
+                auto& meshes = kit.scene->meshes;
+                kit.shotMeshes.resize(meshes.size());
+                std::for_each(std::execution::par, meshes.begin(), meshes.end(), [&](nu::GltfMeshData& m) {
                     computeTangents(m.vertices, m.indices);
-                    const bool passable = m.name.starts_with("grass") || m.name.ends_with(":glow") || shardMark(m.name) != std::string::npos;
-                    kit.shotMeshes.push_back(passable ? nullptr : collisionMesh(m.vertices, m.indices));
-                }
+                    const bool passable = m.name.starts_with("grass") || m.name.ends_with(":glow") || m.name.find("_far:") != std::string::npos || shardMark(m.name) != std::string::npos;
+                    kit.shotMeshes[static_cast<size_t>(&m - meshes.data())] = passable ? nullptr : collisionMesh(m.vertices, m.indices);
+                });
             }
             return kit;
         }));
@@ -356,7 +358,7 @@ void EnvArt::dress(nu::DrawItem& draw, EnvMat mat) const {
     draw.material.baseColor = {s.tint, 1.0f};
     draw.material.roughness = s.roughness;
     draw.material.metallic = s.metallic;
-    draw.material.mapFlags = (mat == EnvMat::Flesh ? nu::kMapFlesh : nu::kMapSurface) + (draw.materialSet ? nu::kMapBaseColor + nu::kMapNormal : 0.0f);
+    draw.material.mapFlags = (mat == EnvMat::Flesh ? nu::kMapFlesh : nu::kMapSurface) + (draw.materialSet ? (mat == EnvMat::Ice ? 0.0f : nu::kMapBaseColor + nu::kMapNormal) : 0.0f);
 }
 
 bool EnvArt::append(std::string_view piece, const nu::Mat4& transform, std::vector<nu::DrawItem>& out,

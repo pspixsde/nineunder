@@ -200,6 +200,13 @@ void GameApp::onInit() {
         }
         devView_ = devViews_.front();
     }
+    if (const auto walk = argValue("--walk"); walk && screen_ == AppScreen::Playing) {
+        for (size_t from = 0; from < walk->size();) {
+            const size_t to = std::min(walk->find(';', from), walk->size());
+            devTrail_.push_back(floats(walk->substr(from, to - from)));
+            from = to + 1;
+        }
+    }
     devNoFog_ = argValue("--nofog").has_value();
     if (const auto left = argValue("--vale")) { // 1 whole .. 0 dissolved
         devVale_ = std::strtof(left->c_str(), nullptr);

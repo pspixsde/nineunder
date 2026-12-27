@@ -1494,7 +1494,7 @@ float4 shadePixel(VsOut i)
                 PointLight pl = uFrame.pointLights[word * 32u + firstbitlow(bits)];
                 float d = length(pl.posRadius.xyz - i.worldPos);
                 float window = saturate(1.0 - d / pl.posRadius.w);
-                mist += pl.colorIntensity.rgb * pl.colorIntensity.w * window * window * 0.02;
+                mist += pl.colorIntensity.rgb * pl.colorIntensity.w * window * window * 0.02 * (1.0 - gDraw.emissive.x); // soot takes none
             }
         }
         return float4(lerp(mist, mistColor(i.worldPos, fogFactor(i.worldPos)), fogFactor(i.worldPos)), albedo.a);

@@ -1149,6 +1149,12 @@ private:
     float viewZ_ = 0.0f;         ///< How far along the way out he is this frame.
     std::vector<float> devView_;  ///< `--cam` in play: x, y, z, yaw, pitch.
     std::vector<std::vector<float>> devViews_;
+    std::vector<std::vector<float>> devTrail_; ///< `--walk x,z[,1];...` (dev): he goes there point by point; 1 takes a picture there, 2 puts him there.
+    size_t devTrailAt_ = 0;
+    float devTrailBest_ = 1.0e6f; ///< Nearest he has come to the next one ...
+    float devTrailSlow_ = 0.0f;   ///< ... and for how long he has come no nearer.
+    int devTrailStuck_ = 0;
+    void followDevTrail(float dt);
     std::vector<float> devOrbit_; ///< `--orbit`: yaw offset, pitch, distance, height.
     float devVale_ = -1.0f; ///< `--vale`: how much of the vale is left, whatever the game says.
     float devWalkTimer_ = 0.0f; ///< `walk` / `walkturn` items: seconds of scripted walking left.

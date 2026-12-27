@@ -414,7 +414,7 @@ void GameApp::endDash(const char* why) {
 
 void GameApp::updateDash(float dt) {
     if (!dashActive()) {
-        if (devWalkTimer_ <= 0.0f) { // a scripted walk (`--autoability walk`) drives it instead
+        if (devWalkTimer_ <= 0.0f && devTrailAt_ >= devTrail_.size()) { // a scripted walk (`--autoability walk`, `--walk`) drives it instead
             moveOverride_.reset();
         }
         return;
@@ -579,7 +579,48 @@ const Enemy* GameApp::nearestEnemy(const nu::Vec3& to) const {
     return nearest;
 }
 
+void GameApp::followDevTrail(float dt) {
+    if (devTrailAt_ >= devTrail_.size() || screen_ != AppScreen::Playing) {
+        return;
+    }
+    const std::vector<float>& to = devTrail_[devTrailAt_];
+    const nu::Vec3 p = character().position();
+    const nu::Vec3 way{to.at(0) - p.x, 0.0f, to.at(1) - p.z};
+    const float left = glm::length(way);
+    if (left < devTrailBest_ - 0.15f) {
+        devTrailBest_ = left;
+        devTrailSlow_ = 0.0f;
+    }
+    devTrailSlow_ += dt;
+    const bool stuck = devTrailSlow_ > 1.5f;
+    const bool jump = to.size() > 2 && to[2] == 2.0f;
+    if (jump) {
+        character().setPosition({to[0], terrain_.surfaceHeight({to[0], to[1]}) + kPlayerFootOffset + 0.05f, to[1]});
+    } else if (left > 0.6f && !stuck) {
+        moveOverride_ = way / left;
+        const float yaw = glm::degrees(std::atan2(way.z, way.x));
+        camera().yaw += std::remainder(yaw - camera().yaw, 360.0f) * std::min(1.0f, 4.0f * dt);
+        return;
+    }
+    if (stuck && !jump) {
+        ++devTrailStuck_;
+        NU_LOG_WARN("walk: stuck at ({:.1f}, {:.1f}, {:.1f}), {:.1f} m from point {}", p.x, p.y - kPlayerFootOffset, p.z, left, devTrailAt_);
+        character().setPosition({to[0], terrain_.surfaceHeight({to[0], to[1]}) + kPlayerFootOffset + 0.05f, to[1]});
+    }
+    if (const auto path = argValue("--screenshot"); path && to.size() > 2 && to[2] == 1.0f) {
+        const std::filesystem::path file{*path};
+        renderer().requestScreenshot(file.parent_path() / (file.stem().string() + "_" + std::to_string(devTrailAt_) + file.extension().string()));
+    }
+    devTrailBest_ = 1.0e6f;
+    devTrailSlow_ = 0.0f;
+    if (++devTrailAt_ == devTrail_.size()) {
+        moveOverride_.reset();
+        NU_GAME_INFO("walk: {} points done, stuck {} times", devTrail_.size(), devTrailStuck_);
+    }
+}
+
 void GameApp::runDevAbilityPlan(float dt) {
+    followDevTrail(dt);
     if (devAbilityPlan_.empty() && devWalkTimer_ <= 0.0f) {
         return;
     }
@@ -685,6 +726,22 @@ void GameApp::runDevAbilityPlan(float dt) {
             it = devAbilityPlan_.erase(it);
             startPlay();
             return;
+        } else if (it->ability == "comb" || it->ability == "menu" || it->ability == "newrun") { // through the ink fall; to the main menu; there and into a new run
+            const std::string to = it->ability;
+            it = devAbilityPlan_.erase(it);
+            to == "comb" ? enterComb() : enterMainMenu();
+            if (to == "newrun") {
+                startPlay();
+            }
+            return;
+        } else if (it->ability == "state") { // what he carries, and how much stands around him
+            size_t bodies = terrainBodies_.size();
+            for (const auto& object : mapBodies_) {
+                bodies += object.size();
+            }
+            const auto held = [](const auto& slots) { return std::count_if(slots.begin(), slots.end(), [](const HeldCurse& c) { return !c.empty(); }); };
+            NU_GAME_INFO("state: arena {}, level {}, {:.0f}/{:.0f} HP, {} Nox, {} skills, {} active and {} passive curses, {} map bodies, {} enemies", arenaMap_.arena,
+                         run_.level, run_.hp, run_.maxHp, run_.nox, run_.skills.owned.size(), held(run_.curses.active), held(run_.curses.passive), bodies, enemies_.size());
         } else if (it->ability == "hurt") {
             damagePlayer(10.0f, character().position() + playerFlatForward());
         } else if (it->ability.starts_with("bite")) { // bite60: 60 damage from the front right, which the barrier takes

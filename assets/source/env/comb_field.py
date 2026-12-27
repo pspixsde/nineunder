@@ -87,6 +87,15 @@ def hexes(u, v, size):
     return edge, _LAT[home[:, 0] % N, home[:, 1] % N, 7]
 
 
+def folds(p, size):
+    """Brain folds: 0 in the furrows, 1 along the middle of the lobes, which wind about and are `size` metres wide."""
+    q = np.asarray(p) / size
+    q = q * np.pi + 2.1 * np.stack((vnoise(q * .55), vnoise(q * .55 + 17), vnoise(q * .55 + 39)), 1)
+    s, c = np.sin(q), np.cos(q)
+    g = s[:, 0] * c[:, 1] + s[:, 1] * c[:, 2] + s[:, 2] * c[:, 0]
+    return np.clip(np.abs(g) / 1.25, 0, 1) ** .55
+
+
 # ---- The layout ----------------------------------------------------------------------------------------------
 
 class Room:
@@ -138,6 +147,17 @@ class Way:
             best = np.where(hit, d, best)
             for c, (u, v) in enumerate(((self.s[k], self.s[k + 1]), (a[2], b[2]), (a[3], b[3]), (a[4], b[4]))):
                 out[hit, c] = (u + (v - u) * t)[hit]
+        # On the inside of a bend the nearest point jumps from one stretch to the next: how far along he is goes by all that are near.
+        total, along = np.zeros(len(q)), np.zeros(len(q))
+        near = np.flatnonzero(best < 30 ** 2)
+        for k in range(len(self.p) - 1):
+            a, b = self.p[k], self.p[k + 1]
+            ab = b[:2] - a[:2]
+            t = np.clip(((q[near] - a[:2]) @ ab) / (ab @ ab), 0, 1)
+            w = np.exp(-np.minimum((((q[near] - a[:2] - ab * t[:, None]) ** 2).sum(1) - best[near]) / 5.0, 60))
+            total[near] += w
+            along[near] += w * (self.s[k] + (self.s[k + 1] - self.s[k]) * t)
+        out[near, 0] = along[near] / total[near]
         return np.sqrt(best), out[:, 0], out[:, 1], out[:, 2], out[:, 3]
 
     def box(self):
@@ -351,18 +371,17 @@ def flesh(plan, k, p):
     pit = smooth(.34, .75, edge) * smooth(.30, .75, who + .35 * net)
     out += wall * net * (.75 * strand + .26 * fine - 1.35 * pit)
     # Brain folds where there is no net.
-    n1 = vnoise(warp * .85 + 11) * .65 + vnoise(warp * 1.7 + 71) * .35
-    groove = np.abs(n1 - .5) * 2
-    fold = np.sqrt(np.clip(groove * 2.4, 0, 1))
+    fold = folds(p, 1.55)
     brain = (1 - net * .8) * wall
-    out += .42 * brain * (fold - .6)
+    out += .62 * brain * (fold - .6)
     # Ribs: arches round a tunnel, buttresses round a chamber. A part's pattern lies on its own wall only.
     comb = np.zeros(len(k))
     ribs = np.zeros(len(k))
-    for part, d, s, r, h in plan.parts:
+    walls = [bare(part, d[k], r[k], h[k], v) for part, d, s, r, h in plan.parts]
+    front = np.min(walls, 0) if walls else 0
+    for (part, d, s, r, h), a in zip(plan.parts, walls):
         s, r, h, d = s[k], r[k], h[k], d[k]
-        a = bare(part, d, r, h, v)
-        near = smooth(2.6, 1.1, np.abs(a)) * (1 - shaft)
+        near = smooth(2.6, 1.1, np.abs(a)) * (1 - shaft) * smooth(1.6, .3, a - front)     # its own wall, not one that ends in another's air
         if near.max() < .01:
             continue
         room = isinstance(part, Room)
@@ -374,12 +393,14 @@ def flesh(plan, k, p):
         rib = smooth(wide, wide * .25, np.abs(x - .5)) * near
         ribs = np.maximum(ribs, rib * (.75 + .5 * zone[SAND]))
         # Comb: rows of six-sided cells sunk into the wall between the ribs, laid out along the wall and up over it.
-        size = 1.9 if room and part.r > 30 else 1.45
+        size = 1.95 if room and part.r > 30 else 1.7
         up = np.arctan2(v - part.low * h, d) * (.5 * (r + h) if room else r)
         e, cell = hexes(s + .9 * lobes, up + .6 * lobes, size)
         where = smooth(.50, .58, vnoise(p * .075 + 130 + part.zone) * .8 + .2 * vnoise(p * .21 + 8) + .30 * (part.cells - .4))
         where = where * near * smooth(1.2, 3.0, v) * (1 - rib) * smooth(1.0, .82, v / h)
-        open_ = smooth(.055, .15, e) * smooth(.06, .16, cell)
+        if room:                                                 # the pattern does not meet itself behind the room
+            where = where * smooth(.6, 2.6, np.pi * r - np.abs(s))
+        open_ = smooth(.05, .19, e) * smooth(.06, .16, cell)
         comb = np.maximum(comb, where)
         out = out * (1 - .75 * where) + where * (.25 - (1.35 * open_ * (.45 + .75 * cell)))
         pit = np.where(where > .4, open_ * .9, pit)

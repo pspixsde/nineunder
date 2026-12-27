@@ -129,6 +129,8 @@ add_dependencies(NineUnderStageAudio NineUnder)
 add_custom_target(NineUnderStageEnvArt ALL
     COMMAND ${CMAKE_COMMAND} -E copy_directory_if_different ${NU_ASSET_SOURCE_DIR}/models $<TARGET_FILE_DIR:NineUnder>/data/models
     COMMAND ${CMAKE_COMMAND} -E copy_directory_if_different ${NU_ASSET_SOURCE_DIR}/textures/env $<TARGET_FILE_DIR:NineUnder>/data/textures/env
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different ${NU_ASSET_SOURCE_DIR}/maps/arena_ii.json ${NU_ASSET_SOURCE_DIR}/maps/arena_ii.ground
+            ${NU_ASSET_SOURCE_DIR}/maps/arena_ii.air $<TARGET_FILE_DIR:NineUnder>/data/maps
     COMMENT "Staging models and arena art for NineUnder"
 )
 add_dependencies(NineUnderStageEnvArt NineUnder)

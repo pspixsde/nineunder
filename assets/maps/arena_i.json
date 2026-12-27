@@ -251,7 +251,7 @@
     {"type": "lantern", "pos": [51, 6.5, 117.6], "aggroRadius": 16, "radius": 1, "yaw": 60, "scale": 1, "variant": 0},
     {"type": "urn", "pos": [73.8, 6.51324, 109], "aggroRadius": 16, "radius": 1, "yaw": 0, "scale": 1, "variant": 0},
     {"type": "urn", "pos": [74.4, 6.51226, 110.2], "aggroRadius": 16, "radius": 1, "yaw": 50, "scale": 1, "variant": 1},
-    {"type": "tally", "pos": [56.6, 6.50195, 108.4], "aggroRadius": 16, "radius": 1, "yaw": 10, "scale": 1, "variant": 0},
+    {"type": "tally", "pos": [56.3, 6.50195, 107.9], "aggroRadius": 16, "radius": 1, "yaw": 10, "scale": 1, "variant": 0},
     {"type": "lantern", "pos": [29, 5.8988, 119], "aggroRadius": 16, "radius": 1, "yaw": -150, "scale": 1, "variant": 0},
     {"type": "coffin", "pos": [48.6, 1.56321, 129.4], "aggroRadius": 16, "radius": 1, "yaw": 85, "scale": 1, "variant": 0},
     {"type": "coffin", "pos": [48.4, 1.51909, 132.2], "aggroRadius": 16, "radius": 1, "yaw": 95, "scale": 1, "variant": 0},

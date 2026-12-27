@@ -42,7 +42,7 @@ float yawOf(const nu::Vec3& dir) {
 } // namespace
 
 int GameApp::finisherTarget() {
-    if (screen_ != AppScreen::Playing || freeCameraMode_ || player_.finisher.active() || dashActive() || ultCasting() ||
+    if (screen_ != AppScreen::Playing || freeCameraMode_ || player_.finisher.active() || player_.toll.active() || dashActive() || ultCasting() ||
         !character().onGround()) {
         return -1;
     }

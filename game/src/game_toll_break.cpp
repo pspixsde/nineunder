@@ -101,7 +101,7 @@ void GameApp::startTollBreak(int object) {
     }
 
     // The picture goes round to the side of him that has room for it, with no prop in the way; to the nearer one, if both have.
-    tollViewTurn_ = 0.0f;
+    tollViewRoom_ = false;
     const nu::Vec3 eye = t.stand + nu::Vec3{0.0f, kChestHigh + 0.4f, 0.0f} + t.dir * 0.6f;
     const float facing = glm::degrees(std::atan2(t.dir.z, t.dir.x));
     float least = std::numeric_limits<float>::max();
@@ -127,6 +127,8 @@ void GameApp::startTollBreak(int object) {
         }
         if (cost < least) {
             least = cost;
+            tollViewRoom_ = true;
+            tollViewYaw_ = facing + turn;
             tollViewTurn_ = off;
         }
     }
@@ -427,13 +429,16 @@ void GameApp::updateTollView(float dt) {
 
 void GameApp::applyTollView(float alpha) {
     const float w = glm::mix(heldTollView_, tollView_, alpha);
-    if (w <= 0.0f || tollViewTurn_ == 0.0f) {
+    if (w <= 0.0f || !tollViewRoom_) {
         return;
     }
     // Only the picture: the simulation keeps aiming from its own camera.
     nu::Camera& cam = camera();
     const TollBreak& t = player_.toll;
     const float reach = std::min(cameraReach_.reach(), cam.distance());
+    // The mouse still turns the aim under it: the picture holds its place, and goes the same way round all the time.
+    const float turn = std::remainder(tollViewYaw_ - cam.yaw, 360.0f);
+    tollViewTurn_ = turn + 360.0f * std::round((tollViewTurn_ - turn) / 360.0f);
     cam.yaw += tollViewTurn_ * w;
     cam.pitch += (kViewPitch - cam.pitch) * w;
     cam.setPivot(kPlayerShoulderAboveCenter + glm::mix(0.25f, -0.35f, w), glm::mix(kCameraShoulder, kViewShoulder, w), 0.15f);

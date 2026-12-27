@@ -11,7 +11,7 @@
 
 namespace nine {
 
-// Seconds into the clip (TOLL_* in moves.py).
+// Seconds into the clip (moves.py: TOLL_PLANT, TOLL_SUNK, TOLL_BURST; the others lie between its poses).
 inline constexpr float kTollPlant = 0.50f; ///< Both palms hit the stone.
 inline constexpr float kTollLeft = 0.82f;  ///< His left hand is in it...
 inline constexpr float kTollRight = 1.02f; ///< ...and his right.

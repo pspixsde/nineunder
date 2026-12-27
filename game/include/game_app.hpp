@@ -1058,7 +1058,9 @@ private:
     nu::Vec3 finisherViewDir_{0.0f};
     float tollView_ = 0.0f; ///< How far the picture has swung to his side while he breaks a toll stone, 0..1.
     float heldTollView_ = 0.0f;
-    float tollViewTurn_ = 0.0f; ///< Degrees; 0: no room there, the camera stays behind him.
+    bool tollViewRoom_ = false; ///< No: the camera stays behind him.
+    float tollViewYaw_ = 0.0f;  ///< Degrees, where it looks from beside him...
+    float tollViewTurn_ = 0.0f; ///< ...and how far that is from his aim.
     std::mt19937 rng_{std::random_device{}()};
 
     // Presentation-only state (UI animation, transitions, menu camera).

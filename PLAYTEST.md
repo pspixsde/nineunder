@@ -150,7 +150,7 @@ None open. Answered 2026-12-14:
 
 Owner request from chat: every Hellhound den a proper crack with depth and no way through its rock, better looking toll stones, and Scoriath breaking them
 with his hands (`F`) instead of shooting them from far away.
-Checked in scripted runs: all nine dens from four sides, `--probe 1` (no holes, no leaks, stuck nowhere), both stones broken from several sides, frame by
+Checked in scripted runs: all nine dens from four sides, `--probe 1` (no holes, no leaks, stuck nowhere), both stones broken from all four sides, two of them frame by
 frame, with `--validate 1`; shots, Q and keys pressed meanwhile change nothing; the bridge falls once he is free. An urn by the first toll stone and a
 tally by the second moved a little, clear of the dens and the chains. Not yet checked by hand:
 

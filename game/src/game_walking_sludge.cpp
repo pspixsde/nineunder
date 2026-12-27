@@ -324,7 +324,11 @@ void GameApp::dripFrom(Enemy& enemy, float amount, float size) {
     while (s.dripDue >= 1.0f) {
         s.dripDue -= 1.0f;
         const size_t index = static_cast<size_t>(&enemy - enemies_.data());
-        bile_.drip(enemyAnim_.bodyPoint(index, enemy.type, unitRandom(rng_)), size);
+        const nu::Vec3 at = enemyAnim_.bodyPoint(index, enemy.type, unitRandom(rng_));
+        bile_.drip(at, size);
+        if (s.move == SludgeMove::Perch && unitRandom(rng_) < 0.4f) {
+            sounds_.playAt(Sfx::SludgeDrip, at);
+        }
     }
 }
 

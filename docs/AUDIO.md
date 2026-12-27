@@ -65,6 +65,13 @@ Fallback = what plays if the event's own files are removed (a pitch-shifted othe
 | `brute_swing` | Brute brings it down | at Brute | `slash_swing` ×0.6 | Placeholder only |
 | `brute_slam` | the coffin lands | where it lands | `finisher_slam` ×0.75 | Placeholder only |
 | `brute_death` | Brute dies | at Brute | `hellhound_death` ×0.62 | Placeholder only |
+| `sludge_windup` | it draws its tentacle back, or gets ready to lash | at Sludge | `imp_windup` ×0.52 | Placeholder only |
+| `sludge_strike` | the tentacle shoots out, or it beats with it | at Sludge | `slash_swing` ×0.78 | Placeholder only |
+| `sludge_hit` | the club lands | at Sludge | `slash_hit` ×0.62 | Placeholder only |
+| `sludge_let_go` | it pulls its feet out of the ceiling: the warning of its fall | at Sludge | `imp_death` ×0.7 | Placeholder only |
+| `sludge_slam` | it hits the ground | at Sludge | `finisher_slam` ×0.68 | Placeholder only |
+| `sludge_drip` | bile drips off it while it hangs: he may hear it before he sees it | at Sludge | `step_ink` ×1.5 | Placeholder only |
+| `sludge_death` | Walking Sludge dies | at Sludge | `imp_death` ×0.45 | Placeholder only |
 | `husk_hatch` (3) | an Imp comes out of its husk, with `break_bone` | at husk | `imp_windup` ×0.77 | Own mix (synth + CC0 Kenney + `imp_windup`) |
 | `wave_stir` (3) | the next wave stirs: rock groans, husks creak | global | `imp_windup` ×0.55 | Own mix (synth + CC0 Kenney) |
 | `gate_open` | arena cleared | global | `fireball_hit` ×0.45 | ElevenLabs |

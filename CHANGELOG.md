@@ -40,6 +40,8 @@ more (0.21.0–0.24.0). Their entries group changes by theme. They have no separ
   can no longer stand inside one and shoot. Imps and Hellhounds never block him; he shoulders them aside and only loses a little
   speed, however many there are. A dash goes through everyone and comes out on the far side, never inside. Nothing can pin him to
   a wall, and he can squeeze past one that fills a passage.
+- **The Walking Sludge**, Arena II's climber (not placed on a map yet). A heap of brain, bile and flesh that hangs from ceilings and walls and strikes from up there with a tentacle that stretches across the hall.
+  Hurt, it crawls off behind the next pillar. Badly hurt, it lets go, falls on him and beats on from close by, with its club and its claws. Killed, it runs out into a puddle.
 
 ### Changed
 

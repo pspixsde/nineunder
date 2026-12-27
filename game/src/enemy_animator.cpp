@@ -36,6 +36,9 @@ float blendSeconds(std::string_view from, std::string_view to) {
     if (to == "guard_raise" || to == "chop_windup" || to == "sweep_windup" || to == "snare") {
         return 0.18f; // the axe comes round from behind him
     }
+    if (to == "cling_strike" || to == "lash" || to == "claw") {
+        return 0.0f; // the walking sludge's, as above
+    }
     if (to == "chop" || to == "sweep" || to == "backhand" || to.ends_with("_recover")) {
         return 0.0f; // the axe clips share their boundary poses
     }
@@ -111,9 +114,41 @@ std::array<nu::Vec4, 2> axeCorners(bool mirrored) {
     return {nu::Vec4{0.46f * side, 0.84f, 0.92f, 1.0f}, nu::Vec4{0.44f * side, 0.80f, 2.22f, 1.0f}};
 }
 
+/// Where a walking sludge stands or hangs; dead, it runs apart into a flat heap and sinks.
+nu::Mat4 sludgePlacement(const Enemy& e, const EnemyArchetype& arch, float sink) {
+    const float melt = e.alive ? 0.0f : sludgeMelt(e.deathTime);
+    return sludgeFrame(e.sludge, arch.halfHeight) * glm::translate(nu::Mat4{1.0f}, nu::Vec3{0.0f, -0.55f * sink, 0.0f}) *
+           glm::scale(nu::Mat4{1.0f}, nu::Vec3{1.0f + 0.22f * melt, 1.0f - 0.72f * melt, 1.0f + 0.22f * melt});
+}
+
+/// Nothing in it glows: what warns of a blow runs along its outline.
+void tintSludge(std::span<nu::DrawItem> draws, const Enemy& e, const Tuning& tuning) {
+    const auto& arch = tuning.enemies[static_cast<size_t>(e.type)];
+    nu::Vec4 rim{0.86f, 0.62f, 0.34f, e.alive && e.aggroed ? 0.30f : 0.08f}; // hunting, it stands out from the comb
+    if (e.alive && e.windingUp) {
+        const float windup = std::clamp(1.0f - e.windupTimer / std::max(sludgeWindup(arch, e.sludge.blow), 0.001f), 0.0f, 1.0f);
+        rim = {1.0f, 0.46f, 0.07f, 0.45f + 0.5f * windup};
+    } else if (e.alive && (e.sludge.move == SludgeMove::LetGo || e.sludge.move == SludgeMove::Fall)) {
+        rim = {1.0f, 0.13f, 0.03f, 0.85f};
+    } else if (!e.burnStacks.empty()) {
+        rim = {1.0f, 0.42f, 0.08f, 0.85f};
+    }
+    if (e.alive && e.hitFlashTimer > 0.0f) {
+        rim = glm::mix(rim, nu::Vec4{1.0f, 0.72f, 0.42f, 1.0f}, std::clamp(e.hitFlashTimer / std::max(tuning.feel.hitFlash, 0.001f), 0.0f, 1.0f));
+    }
+    for (auto& draw : draws) {
+        draw.material.rim = rim;
+        draw.material.baseColor = {1.65f, 1.35f, 1.32f, 1.0f}; // paler and redder than the comb it hangs on
+    }
+}
+
 void tint(std::span<nu::DrawItem> draws, const Enemy& e, const Tuning& tuning, float time) {
     const auto& feel = tuning.feel;
     const auto& arch = tuning.enemies[static_cast<size_t>(e.type)];
+    if (e.type == EnemyType::Sludge) {
+        tintSludge(draws, e, tuning);
+        return;
+    }
     const bool hound = e.type == EnemyType::Hellhound;
     const bool brute = e.type == EnemyType::Brute || e.type == EnemyType::Warden;
     if (e.type == EnemyType::Swarmer || e.type == EnemyType::Nest) { // nothing in them glows: the outline says it all
@@ -262,6 +297,9 @@ void EnemyAnimator::load(nu::Renderer& renderer, const EnemyArchetypes& types) {
             c.anchor = skeleton.find(finisherMove(static_cast<EnemyType>(i)).anchorJoint);
         }
 
+        if (i == static_cast<size_t>(EnemyType::Sludge)) {
+            sludgeRig_.load(skeleton);
+        }
         if (i == static_cast<size_t>(EnemyType::Warden)) {
             wardenLantern_ = skeleton.find("lantern");
             wardenAxe_ = skeleton.find("axe");
@@ -379,6 +417,10 @@ void EnemyAnimator::update(float dt, std::span<const Enemy> enemies, const Tunin
             state.root *= glm::rotate(nu::Mat4{1.0f}, -state.slope * flat, nu::Vec3{1.0f, 0.0f, 0.0f}) *
                           glm::rotate(nu::Mat4{1.0f}, -state.lean, nu::Vec3{0.0f, 0.0f, 1.0f});
         }
+        const bool sludge = e.type == EnemyType::Sludge;
+        if (sludge) {
+            state.root = sludgePlacement(e, arch, state.sink);
+        }
         const auto choice = enemyClipPhase(e, arch, speed, retreat, c.fall, sideSpeed);
         const auto* clip = c.clip(choice.name);
         if (!clip) {
@@ -481,7 +523,13 @@ void EnemyAnimator::update(float dt, std::span<const Enemy> enemies, const Tunin
             state.carryLeft = std::max(0.0f, state.carryLeft - dt);
             nu::blendPoses(state.pose, state.carry, glm::smoothstep(0.0f, 1.0f, state.carryLeft / state.carryTime), state.pose);
         }
+        if (sludge) {
+            sludgeRig_.bend(state.limbs, e, arch, state.pose, dt);
+        }
         nu::computeSkinPalette(skeleton, state.pose, state.globals, state.palette);
+        if (sludge) {
+            sludgeRig_.hang(state.limbs, e, arch, skeleton, state.pose, state.root, state.globals, state.palette, dt);
+        }
         if (e.type == EnemyType::Warden) {
             leaveAxe(state, e, skeleton, dt);
         }

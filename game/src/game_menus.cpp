@@ -301,7 +301,8 @@ ui::HudModel GameApp::buildHudModel() {
             continue; // no bar until it is all the way out, or once he has it by the throat
         }
         nu::Vec2 screen{};
-        if (!projectWorldToScreen(viewCamera_, imp.position + enemyAnim_.renderOffset(i) + nu::Vec3{0.0f, 2.0f * archetype(imp).halfHeight + 0.25f, 0.0f},
+        const float spread = imp.type == EnemyType::Sludge ? 0.65f * (1.0f - std::abs(imp.sludge.up.y)) : 0.0f; // on a wall its feet reach higher than its back
+        if (!projectWorldToScreen(viewCamera_, imp.position + enemyAnim_.renderOffset(i) + nu::Vec3{0.0f, 2.0f * archetype(imp).halfHeight + 0.25f + spread, 0.0f},
                                   viewport->Size.x, viewport->Size.y, screen)) {
             continue;
         }

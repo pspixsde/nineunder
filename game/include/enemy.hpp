@@ -10,6 +10,7 @@
 #include "scavenger.hpp"
 #include "sound_bank.hpp"
 #include "swarm.hpp"
+#include "walking_sludge.hpp"
 
 #include "nu/math/math.hpp"
 
@@ -27,6 +28,7 @@ enum class EnemyType : uint8_t {
     Warden,
     Swarmer, ///< swarm.hpp
     Nest,    ///< It stands still; what comes out of it does not.
+    Sludge, ///< Arena II (walking_sludge.hpp).
     Count
 };
 
@@ -37,7 +39,8 @@ enum class EnemyAttack : uint8_t {
     WardenAxe,  ///< Alternates an overhead chop and a sweep. A lone Warden swings back.
     MeleeSlam,  ///< A step along a locked direction and one blow where it ends, on all in its reach.
     AirDive,    ///< Swarmer: hangs back in the air, then flies at him and bites.
-    None        ///< The nest.
+    None,       ///< The nest.
+    Tentacle    ///< The walking sludge: from a ceiling far off, on the ground close by.
 };
 
 enum class EnemyAiState {
@@ -141,6 +144,26 @@ struct EnemyArchetype {
     float enrageRest = 0.55f;   ///< ...and of his recoveries and rests.
     float enrageHeal = 0.5f;    ///< His brother's fire brings him back up to this share of his HP.
     float enrageRefill = 1.6f;  ///< Seconds until the lantern has bred another flame.
+
+    // Tentacle: attackRange, attackDamage and windupDuration are those of its strike from afar; its sweep has sweepWindup,
+    // sweepDamage and sweepReach.
+    float strikeReach = 17.0f;  ///< Metres the tentacle stretches to...
+    float strikeRadius = 0.85f; ///< ...and how near its middle he has to be.
+    float fleeShare = 0.3f;     ///< Part of its HP that makes it crawl off...
+    float fleeSpeed = 4.8f;
+    float fleeSeconds = 1.9f;
+    float dropShare = 0.45f;     ///< Part of its HP at which it throws itself down.
+    float dropRange = 9.0f;     ///< It crawls this near before it does.
+    float dropPush = 4.0f;      ///< m/s it pushes itself off with.
+    float dropRadius = 2.4f;
+    float dropDamage = 125.0f;
+    float lashRange = 4.3f;     ///< On the ground: metres its tentacle beats down at.
+    float lashRadius = 0.8f;
+    float lashDamage = 95.0f;
+    float lashWindup = 0.68f;
+    float clawRange = 2.3f;     ///< Closer than this it uses its claws.
+    float clawDamage = 48.0f;
+    float clawWindup = 0.38f;
 
     Sfx windupSfx = Sfx::ImpWindup;
     Sfx attackSfx = Sfx::ImpSpit;
@@ -274,6 +297,37 @@ using EnemyArchetypes = std::array<EnemyArchetype, static_cast<size_t>(EnemyType
     n.windupSfx = Sfx::NestWake;
     n.attackSfx = Sfx::NestWake;
     n.deathSfx = Sfx::NestHit; // it bursts a moment later (burstNest)
+
+    // No tank, but tougher than the small ones: 9 fireballs. Its strike from a ceiling costs him 11.3 % of his HP, its fall 20.2 %.
+    EnemyArchetype& g = a[static_cast<size_t>(EnemyType::Sludge)];
+    g.id = "sludge";
+    g.name = "Walking Sludge";
+    g.model = "models/character/chr_sludge.glb";
+    g.attack = EnemyAttack::Tentacle;
+    g.maxHp = 300.0f;
+    g.bodyRadius = 1.0f;
+    g.halfHeight = 0.95f;
+    g.aggroRadius = 24.0f;
+    g.roamSpeed = 1.3f;
+    g.chaseSpeed = 3.4f;
+    g.attackRange = 13.0f;
+    g.attackInterval = 1.5f;
+    g.windupDuration = 0.75f;
+    g.firstAttackDelay = 0.9f;
+    g.risenAttackDelay = 0.9f;
+    g.roamRadius = 5.0f;
+    g.attackDamage = 70.0f;
+    g.xp = 22; // 9 fireballs
+    g.windupFlashDuration = 0.75f;
+    g.sweepWindup = 0.58f;
+    g.sweepDamage = 80.0f;
+    g.sweepReach = 3.5f;
+    g.knockback = 0.35f;
+    g.turnRate = 170.0f;
+    g.dropHeight = 0.0f; // where it wants to go it crawls
+    g.windupSfx = Sfx::SludgeWindup;
+    g.attackSfx = Sfx::SludgeStrike;
+    g.deathSfx = Sfx::SludgeDeath;
     return a;
 }
 
@@ -393,6 +447,7 @@ struct Enemy {
     // The Scavenger Brute.
     Scavenging scavenging{};
     CoffinShield shield{};
+    SludgeState sludge{};
     // What has a turnRate has weight: it gathers speed, slows into a bend and slides out of a stop.
     float pace = 0.0f;        ///< Metres per second along its facing now.
     float yawRate = 0.0f;     ///< Radians per second it turns now (+ to its left).

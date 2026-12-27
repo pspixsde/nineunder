@@ -63,6 +63,13 @@ enum class Sfx : std::uint8_t {
     SnareStrain, ///< he throws himself against it
     SnareBreak,  ///< ...and bursts it
     SnareFall,   ///< it misses him and hits stone, or breaks on his barrier
+    SludgeWindup, ///< Walking Sludge: it draws its tentacle back
+    SludgeStrike, ///< ...and shoots it out, or beats with it
+    SludgeHit,    ///< the club lands, on him or on what is behind him
+    SludgeLetGo,  ///< its pads tear off the ceiling
+    SludgeSlam,   ///< ...and it hits the ground
+    SludgeDrip,   ///< bile, dripping off what hangs up there
+    SludgeDeath,
     HuskHatch, ///< an Imp comes out of its husk
     WaveStir,  ///< the next wave stirs
     GateOpen,

@@ -332,6 +332,10 @@ void GameApp::updateEnemyAiOne(Enemy& enemy, float dt) {
     if (enemy.finisherTime >= 0.0f) {
         enemy.finisherTime += dt; // in step with his clip
     }
+    if (!enemy.alive && enemy.type == EnemyType::Sludge) {
+        updateSludge(enemy, dt);
+        return;
+    }
     if (!enemy.alive) {
         if (enemy.deathTime >= 0.0f) {
             enemy.deathTime += dt;
@@ -364,6 +368,11 @@ void GameApp::updateEnemyAiOne(Enemy& enemy, float dt) {
     }
     if (enemy.flies()) {
         updateSwarmer(enemy, dt);
+        return;
+    }
+    if (enemy.type == EnemyType::Sludge) { // it hatches out of nothing: it hangs there already
+        enemy.riseTimer = 0.0f;
+        updateSludge(enemy, dt);
         return;
     }
     if (enemy.riseTimer > 0.0f) {
@@ -470,6 +479,7 @@ void GameApp::updateEnemyAiOne(Enemy& enemy, float dt) {
             case EnemyAttack::WardenAxe:
                 startSwing(enemy);
                 break;
+            case EnemyAttack::Tentacle: break; // updateSludge
             case EnemyAttack::MeleeLunge:
             case EnemyAttack::MeleeSlam:
                 enemy.ai = EnemyAiState::Lunge;
@@ -535,6 +545,7 @@ void GameApp::updateEnemyAiOne(Enemy& enemy, float dt) {
         break;
     case EnemyAttack::AirDive:
     case EnemyAttack::None:
+    case EnemyAttack::Tentacle: // updateSludge
         break;
     }
 }

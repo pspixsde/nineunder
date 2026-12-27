@@ -664,6 +664,7 @@ void GameApp::updateVfx(float dt) {
     updateXpTrails(dt);
     sludge_.update(dt, terrain_);
     hiveFx_.update(dt, terrain_);
+    bile_.update(dt, terrain_);
     for (TrailParticle& p : trailParticles_) {
         p.age += dt;
         p.position.y += 0.35f * dt;

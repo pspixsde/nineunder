@@ -37,6 +37,7 @@
 #include "skill_tree.hpp"
 #include "sludge_fx.hpp"
 #include "hive_fx.hpp"
+#include "bile_fx.hpp"
 #include "sound_bank.hpp"
 #include "surface.hpp"
 #include "terrain.hpp"
@@ -513,6 +514,25 @@ private:
     void takeShot(Enemy& enemy, float damage, const nu::Vec3& at, const nu::Vec3& dir, bool applyBurn);
     /// True while the coffin is on its way up or down: he stands.
     bool updateShield(Enemy& enemy, float dt);
+    // The walking sludge of Arena II (game_walking_sludge.cpp)
+    void updateSludge(Enemy& enemy, float dt);
+    /// Once, when it comes into the world, by whatever way: it hangs itself from the ceiling over it or the wall beside it.
+    void settleSludge(Enemy& enemy);
+    void updateSludgePerch(Enemy& enemy, const nu::Vec3& him, float dt);
+    void updateSludgeGround(Enemy& enemy, const nu::Vec3& him, float dt);
+    void beginSludgeBlow(Enemy& enemy, SludgeBlow blow);
+    /// Wind-up, blow and recovery; false while it is doing none of them.
+    bool updateSludgeBlow(Enemy& enemy, const nu::Vec3& him, float dt);
+    void strikeWithSludge(Enemy& enemy, float damage, const nu::Vec3& at);
+    void landClub(Enemy& enemy);
+    /// Off it goes, to come down at `at` or as near as there is ground.
+    void startSludgeFall(Enemy& enemy, const nu::Vec3& at);
+    void updateSludgeFall(Enemy& enemy, float dt);
+    bool dripFrom(Enemy& enemy, float amount, float size);
+    /// Is there nothing between its tentacle and `at`, and is it near enough?
+    [[nodiscard]] bool sludgeReaches(const Enemy& enemy, const nu::Vec3& at);
+    [[nodiscard]] nu::Vec3 sludgeRefuge(const Enemy& enemy, const nu::Vec3& him);
+    [[nodiscard]] SurfaceCast surfaceCast();
     // The Unbound Wardens (game_wardens.cpp)
     void updateWardenAi(Enemy& enemy, float dt);
     /// What runs on whatever he is doing: cooldowns, the glow of the lantern, the fire on the survivor.
@@ -1042,6 +1062,7 @@ private:
     AbilityFx abilityFx_;
     SludgeFx sludge_;
     HiveFx hiveFx_;
+    BileFx bile_;
     InkFx inkFx_;
     ImpactFx impactFx_;
     XpTrails xpTrails_;

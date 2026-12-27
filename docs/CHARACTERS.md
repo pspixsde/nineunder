@@ -3,7 +3,7 @@
 Pipeline overview: [`ASSET_PIPELINE.md`](ASSET_PIPELINE.md). Reference-image prompts (pending and
 used): [`PROMPTS.md`](PROMPTS.md).
 
-Scoriath, the Imp, the Hellhound and the Unbound Warden each use a custom rig. Their build instructions are
+Scoriath, the Imp, the Hellhound, the Unbound Warden and the Walking Sludge each use a custom rig. Their build instructions are
 under their names below.
 
 ## Engine skinning
@@ -390,6 +390,36 @@ the rest: its collider, waking, the swarm, the wreck. What to know:
 - Swarmers stop at anything a shot stops at, look for him along the nav grid when they cannot see him, and stay inside `arena_.island`.
 - `swarm.leash` (34 m) has to be longer than the place is wide, or he can shoot the nest from where the swarm gives up.
 - The nest is one more static mesh of 61k triangles per nest; the models are loaded at start like every enemy.
+
+### Walking Sludge (`chr_sludge`)
+
+Arena II's climber, after prompt 6 in [`PROMPTS.md`](PROMPTS.md). About 2 m high and 2.5 m wide, 102,903 triangles, 97 joints, 24 clips at 60 fps. No sculpt from
+outside: its body is a distance field written by hand (`sculpt.glsl`), so everything about it is in `assets/source/character/chr_sludge/`.
+Run in this order with the same Python as Scoriath's; work files go to `build/sludge/`:
+
+| Script | Job |
+|--------|-----|
+| `build_body.py` | Turns the field into a skin with weights and adds what is hard or hangs (`pieces.py`: teeth, claws, ribs, the club's studs, strings of bile) |
+| `bake.py [size]` | UVs and textures; every texel asks the field itself for shape, dirt and colour |
+| `check.py` | Measures every clip: sliding or sinking pads, jerks, loop seams, clips that follow one another, torn flesh. Fails on a broken limit |
+| `export.py` | `assets/models/character/chr_sludge.glb` and `clips.json` |
+| `preview.py out.jpg [clip] [count]` | Pictures without the game |
+
+`rig.py` holds the joints, `solver.py` turns the controls into rotations, `clips.py` is the acting. In every clip the surface it stands on is y = 0, whichever way that faces in the game.
+
+| Clip | Cue |
+|---|---|
+| `idle`, `walk`, `run`, `turn` | On the ground; 1.3 and 3.4 m/s |
+| `cling_idle`, `cling_walk`, `cling_run` | The same, hanging: the body sags away from the pads |
+| `cling_windup` / `cling_strike` / `cling_recover` | 0.75 / 0.2 / 1.15 s. The strike from afar. The clip only throws the shoulder; the game stretches the tentacle to where it hits |
+| `let_go` / `fall` / `land` | 0.55 s, pulls its pads out one by one; spread out in the air; bursts apart on the ground and gathers itself |
+| `lash_*`, `sweep_*`, `claw_*` | Wind-up, blow and recovery of the three blows on the ground: the club over its head, the club round it, the thin arm |
+| `stagger`, `death` | Knocked back; it runs out like a cut bag. There is no flinch clip: a hit runs through it as a wobble |
+
+**In the game:** `walking_sludge.cpp` has the rules (finding a place to hang, crawling round corners, beams and pillars, reach of the blows, the fall), `game_walking_sludge.cpp`
+what it wants. It needs nothing from the map: `settleSludge` looks for a ceiling above where it was put, else a wall beside it, else it stays on the ground and fights there.
+It has its own position and "up" (`SludgeState`), and shots hit an upright cylinder round it. `SludgeRig` puts each pad on what is under it, gives the tentacle weight, and lets flesh and
+slime hang down whichever way it is turned. `BileFx` draws drips, bursts and puddles. Try it with `--test-enemy sludge`, or anywhere with `putsludgeX:Z@t` in `--autoability` (`wound0.4@t` takes it to 40 % HP).
 
 ### Enemy playback and export
 

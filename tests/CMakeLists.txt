@@ -10,6 +10,7 @@ add_executable(nu_tests
     src/test_toll_break.cpp
     src/test_snare.cpp
     src/test_swarm.cpp
+    src/test_walking_sludge.cpp
     src/test_footing.cpp
     src/test_camera_feel.cpp
     src/test_cloth.cpp

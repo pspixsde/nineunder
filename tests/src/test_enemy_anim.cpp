@@ -388,8 +388,11 @@ TEST_CASE("Creature GLBs have a skin and playable clips") {
             CHECK(it->duration > 0.0f);
             CHECK_FALSE(it->channels.empty());
         };
-        for (auto n : {"idle", "hit", "death"}) {
+        for (auto n : {"idle", "death"}) {
             checkClip(n);
+        }
+        if (a.attack != EnemyAttack::Tentacle) { // a blow goes through that one like through jelly: SludgeRig
+            checkClip("hit");
         }
         if (a.attack == EnemyAttack::WardenAxe) {
             for (auto n : {"walk", "run", "turn", "chop_windup", "chop", "chop_recover", "sweep_windup",
@@ -428,6 +431,14 @@ TEST_CASE("Creature GLBs have a skin and playable clips") {
                 const float reach = blow == AxeBlow::Chop ? a.slamReach : a.sweepReach;
                 CHECK(farthest < reach);
                 CHECK(farthest > reach - 1.9f); // the blade goes on for more than a metre past the middle of its head
+            }
+            continue;
+        }
+        if (a.attack == EnemyAttack::Tentacle) { // test_walking_sludge.cpp holds their lengths against the rules
+            for (auto n : {"walk", "run", "turn", "stagger", "cling_idle", "cling_walk", "cling_run", "cling_windup", "cling_strike", "cling_recover",
+                           "let_go", "fall", "land", "lash_windup", "lash", "lash_recover", "sweep_windup", "sweep", "sweep_recover", "claw_windup",
+                           "claw", "claw_recover"}) {
+                checkClip(n);
             }
             continue;
         }

@@ -152,6 +152,8 @@ See `README.md`. Short path: VS Developer shell → `cmake --preset dev` →
 - **Scavenger Brute.** Checked in scripted runs (rise, chase, slam, coffin return, shield, Q, scavenging, provoking, death); the feel of all of it, several Brutes at once, how strong his shield should be, and the difficulty of
   the Weighing Court and the last waves are not yet checked by hand. His sounds are placeholders, with no footsteps or coffin drag. Open on the model:
   finger and toe nails, a small pit in the skin of his upper back, a rough strap patch beside it.
+- **Walking Sludge.** Not placed on any map yet. Checked in tests, scripted fights on its testing ground and in an unfinished version of Velmora's Comb (hanging, striking, fleeing, leaping off a wall, falling on him, blows on the
+  ground, death). Not yet checked by hand: how it feels to fight, its damage and timing, several at once, together with other enemies. Q and the ground abilities do not reach it while it hangs. Its sounds are placeholders.
 - **Wardens.** The twins reuse Brute sounds. Kick, lantern, flames, chain snare, pair play and rage are checked in scripted runs only: feel, fairness and the difficulty after buying skills are not yet checked by hand.
 - **Swarmers and nest.** Not in a map yet; see [putting a nest into an arena](docs/CHARACTERS.md#swarmer-and-nest-chr_swarmer-chr_nest--what-lives-in-the-comb). Checked in tests and
   scripted runs: waking, the burst, circling, bites, shots, Q, the nest's death, the last crawlers, one nest among Arena I's columns, a long wall between them and him, his death with the swarm out, flying home

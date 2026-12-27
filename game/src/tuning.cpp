@@ -315,6 +315,30 @@ std::vector<TuningField> tuningFields(Tuning& t) {
             add(k + "biteRadius", e.biteRadius);
             add(k + "turnRate", e.turnRate);
         }
+        if (e.attack == EnemyAttack::Tentacle) {
+            add(k + "strikeReach", e.strikeReach);
+            add(k + "strikeRadius", e.strikeRadius);
+            add(k + "fleeShare", e.fleeShare);
+            add(k + "fleeSpeed", e.fleeSpeed);
+            add(k + "fleeSeconds", e.fleeSeconds);
+            add(k + "dropShare", e.dropShare);
+            add(k + "dropRange", e.dropRange);
+            add(k + "dropPush", e.dropPush);
+            add(k + "dropRadius", e.dropRadius);
+            add(k + "dropDamage", e.dropDamage);
+            add(k + "lashRange", e.lashRange);
+            add(k + "lashRadius", e.lashRadius);
+            add(k + "lashDamage", e.lashDamage);
+            add(k + "lashWindup", e.lashWindup);
+            add(k + "sweepReach", e.sweepReach);
+            add(k + "sweepDamage", e.sweepDamage);
+            add(k + "sweepWindup", e.sweepWindup);
+            add(k + "clawRange", e.clawRange);
+            add(k + "clawDamage", e.clawDamage);
+            add(k + "clawWindup", e.clawWindup);
+            add(k + "knockback", e.knockback);
+            add(k + "turnRate", e.turnRate);
+        }
         if (e.attack == EnemyAttack::MeleeSlam) {
             add(k + "lungeDistance", e.lungeDistance);
             add(k + "lungeDuration", e.lungeDuration);

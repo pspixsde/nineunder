@@ -752,9 +752,10 @@ struct InkBody {
 };
 
 // Near-black, and a mirror at a flat angle: what is seen of it is the mist over it, the low sun and fire.
-float3 inkSurface(VsOut i, float3 N, float thin)
+// `dye`: what colours it, none in ink.
+float3 inkSurface(VsOut i, float3 N, float thin, float3 dye)
 {
-    const float3 kBody = float3(0.006, 0.007, 0.009);
+    const float3 kBody = float3(0.006, 0.007, 0.009) + dye;
     const float3 kDepth = float3(0.0032, 0.0048, 0.0072); // the cold sheen that keeps it from reading as a hole
     const float kSpecPower = 61.0;
     const float kSpec = 0.226;
@@ -1566,7 +1567,9 @@ float4 shadePixel(VsOut i)
     }
     if ((mapFlags & (4u | 256u | 65536u)) != 0u) { // ink, however it lies
         InkBody ink;
+        float3 dye = 0.0;
         if ((mapFlags & 65536u) != 0u) {
+            dye = abs(gDraw.metallic - 2.0) < 0.5 ? gDraw.baseColor.rgb : 0.0;
             ink = sludgeOrInkBody(i, albedo.rgb);
         } else if ((mapFlags & 256u) != 0u) {
             ink = inkFallBody(i, albedo.a);
@@ -1576,7 +1579,7 @@ float4 shadePixel(VsOut i)
             ink.alpha = albedo.a;
             ink.add = emissive;
         }
-        return float4(lerp(inkSurface(i, ink.N, ink.thin) + ink.add, mistColor(i.worldPos, fog), fog), ink.alpha);
+        return float4(lerp(inkSurface(i, ink.N, ink.thin, dye) + ink.add, mistColor(i.worldPos, fog), fog), ink.alpha);
     }
     float3 V = normalize(uFrame.cameraPos.xyz - i.worldPos);
     float specPower = lerp(8.0, 64.0, 1.0 - roughness);

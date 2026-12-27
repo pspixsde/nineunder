@@ -134,17 +134,21 @@ In the Pit, he is real and present, and his reputation is contradictory. The pro
 
 When **both Wardens are dead**, Vareth opens the gate. *(Open on purpose: how he does it, and why they have to die first.)* To Scoriath he says only: *“Go on, exile. I counted every one.”* He means every creature Scoriath killed on his way there. He counted the centuries Scoriath spent in the river the same way. But Imps, Brutes and Hellhounds are small and measly to him, and whether one of them dies or a hundred makes no difference. What he is interested in are the **big ones**: Wardens, bosses and whatever comes close to them. Crossing it, the vale dissolves like a mirage into an empty continuation of the arena’s ground — a narrow path that leads to what seems like a cliff. **Ink** pours down from within the ground like a waterfall, as vast and dreadful as Inkin itself. The protagonist must endure the liquid, fight the fear, and pass through it to reach the next arena: weakened, but alive.
 
-#### 2. Arena II — Obsession
+#### 2. Arena II — Velmora's Comb
 
-**The hive** — The whole arena is **enclosed**, like a giant ant farm or a beehive. The chambers are huge, but there is **no sky** above any of them, only more of the hive. It is an **infested** place: old stone arcades, stairs and broken bridges around deep drops, overgrown by the hive.
+**Its sin** — Obsession.
+
+**The hive** — The whole arena is **enclosed**, like a giant ant farm or a beehive. The chambers are huge, but there is **no sky** above any of them, only more of the hive. It is an **infested** place: what little old stone is left has been swallowed by the hive.
 
 **The way in** — The ink fall of Arena I drops whoever goes through it into a small, open space in the hive. It is a free fall, like going over a waterfall, but there is no river or lake at the bottom. The fall breaks up into droplets on the way and leaves only a **puddle**, with shallow **canals** running off from it. That is where he wakes up, with **entrances all around him**.
 
-**The labyrinth** — Unlike Arena I, it is not a path. Entrances and exits lead everywhere, and the whole thing has to be explored. It is roughly **circular**. In the middle is the **main hall**, where the biggest and deadliest **tornado** stands over a drop. Around it the hive is divided into rooms, each with a weather of its own: snow in one, and in the next, at once, dunes and a sandstorm.
+**The hub and its branches** — The arena is more open than Arena I. It is roughly **circular**, with the **main hall** in the middle, where the biggest and deadliest **tornado** stands over a drop. From there several **biomes** branch off, each a path and an adventure of its own, and each with a weather of its own: snow in one, and in the next, at once, dunes and a sandstorm.
+
+**The way to Velmora** — Nobody can run straight to her. Every biome has to be explored to its end, and in each one something has to be done. Only when all of them are done does the way to her open. *(Open: what has to be done, whether something is unlocked, picked up or destroyed.)*
 
 **The way out** — Once Velmora is dead, nobody is left to be obsessed with. The arena has **lost its function**, and the tornado in the main hall is gone. The way on is to go back there, look down, not think about it and **jump** where it used to stand.
 
-**Look** — Mostly dark, with muted palettes. Brown-white, brain-like mass, bile, cartilage, rot and damp flesh cover the stone, hang from the ceiling in lumps and run down the pillars like roots. *(The owner's reference image, `references/arena-2-reference.webp`, gets this right. What it lacks is the variety of weather.)*
+**Look** — Mostly dark, with muted palettes. Brown-white, brain-like mass, bile, cartilage, rot and damp flesh cover the stone, hang from the ceiling in lumps and run down the pillars like roots. *(The owner's reference image, `references/arena-2-reference.webp`, is a first try: it shows too much old stone and too little slime, and lacks the variety of weather.)*
 
 **The weather** — Hail, snow, storms, earthquakes, eruptions, all of it **inside**, under a closed ceiling. All of it is unreal. **Only the wind is real**: every other weather is the wind in disguise. That is why the illusion still hurts. What feels like hail is the wind hitting.
 
@@ -156,7 +160,7 @@ It does not press on the whole arena all the time. Mostly it is only a sight. Th
 
 **Who is here** — People who **destroyed themselves or others over a single obsession**: a lover, a rival, an idea.
 
-**The punishment** — They come in fresh, each obsessed with something of their own. Velmora **replaces it**. Every tortured soul here ends up obsessed with **her**, and with nothing else.
+**The punishment** — They come in fresh, each obsessed with something of their own. Velmora **replaces it**. Every tortured soul here ends up obsessed with **her**, and with nothing else. This binds only those who were sent here to be punished: the Pit's arenas are made for them. Somebody who merely gets into one, like Scoriath, is not bound by its laws.
 
 **What lives here** (see *Enemy types*) — **Nests** and the **swarmers** that come out of them, the arena's own basic enemy. Many **Imps**. **Hellhounds**, but fewer than in Arena I. A **walking sludge**. The insects may be part of how the arena is ruled, and torturers themselves.
 
@@ -164,7 +168,7 @@ It does not press on the whole arena all the time. Mostly it is only a sight. Th
 
 #### 3. Arena III — Gluttony
 
-*(To expand.)*
+*(To expand. The direction: where Velmora's Comb is **too much**, this one is **never enough**, dry, bare and starving.)*
 
 #### 4. Arena IV — Wrath
 
@@ -259,7 +263,7 @@ A **giant, insect-like creature**, something like a queen bee, though not a trad
 
 **Why she cannot move** — Obsession is close to gluttony: its essence is going far beyond what one is supposed to. So it is with her. She fed and **grew**, until she began to **merge with the hive**. The cartilage and flesh on its walls are partly her.
 
-**In the fight** — Not being able to move does not make her harmless. Her **limbs** are huge and reach anybody in the chamber. The storm fights with her: wind, tornadoes and lightning that have to be dodged. She can defend herself, and she has **weak spots**, the first in the game: her **eyes**. She has many of them. *(Open: whether they are spread all over her, or all closed except for a couple.)*
+**In the fight** — Not being able to move does not make her harmless. Her **limbs** are huge and reach anybody in the chamber. The storm fights with her: wind, tornadoes and lightning that have to be dodged. She also **drains the souls** that crawl to her, and heals. She can defend herself, and she has **weak spots**, the first in the game: her **eyes**. She has many of them. *(Open: whether they are spread all over her, or all closed except for a couple.)*
 
 *(An idea, not decided: once she has lost her eyes she panics, throws her limbs aside and lays something bare, like a heart. A reference image is to come.)*
 

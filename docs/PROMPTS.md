@@ -24,7 +24,265 @@ Reference briefs and the original prompts behind earlier designs. For current mo
 
 ## Pending
 
-No open briefs.
+### Arena II — Velmora's Comb
+
+**Lore:** `LORE.md` → *Arena II*, *Velmora*, *Enemy types*. Work from the top: the hub sets the look, everything after it borrows from it.
+Attach the finished hub image as a style reference to every later prompt, if the generator allows it.
+Sizes are proposals until the models are in the game. Save all of them as `references/arena-2-<name>.png`.
+
+| # | Image | File | Needed for |
+|---|-------|------|------------|
+| 1 | The main hall | `arena-2-hub` | The look of everything else, the map's centre |
+| 2 | Snow, sand and eruption biomes (three images) | `arena-2-biome-snow`, `-sand`, `-eruption` | The branches |
+| 3 | Overgrowth kit | `arena-2-kit` | Modelling the map |
+| 4 | Swarmer | `arena-2-swarmer` | Model |
+| 5 | Nest | `arena-2-nest` | Model |
+| 6 | Walking sludge | `arena-2-sludge` | Model |
+| 7 | Velmora in her chamber | `arena-2-velmora-chamber` | Deciding what she is |
+| 8 | Velmora, modelling sheet | `arena-2-velmora-sheet` | Model. Only once 7 is right |
+| 9 | The landing | `arena-2-landing` | The way in. Can wait |
+
+**For all of them:** nothing in this arena glows orange like Scoriath, so that he stays the brightest thing on screen.
+
+#### 1. The main hall → `references/arena-2-hub.png`
+
+**Why:** the first reference (`references/arena-2-reference.webp`) has the right tornado and layout, but reads as ruins with some slime on them.
+This has to read as a living hive that swallowed some ruins long ago.
+
+**Prompt**
+
+> Wide 16:9 environment concept art for a dark fantasy game, seen from eye level behind where a player would stand.
+> The inside of a colossal living hive, a vast round hall completely enclosed by flesh, like the hollow centre of a
+> giant wasp nest. There is no sky: far above, the walls close into a ceiling of the same tissue, heavy with hanging
+> lumps and dripping strands.
+>
+> Nearly every surface is organic. Brown-white, brain-like folds cover walls, floor and ceiling in thick, wet layers,
+> with ridges of pale cartilage, stretched membranes, hexagonal cells sunk into the flesh, and rot in dark brown
+> patches. Yellowish bile pools in the hollows and hangs in long threads. Only here and there does old stone still
+> show through: the broken edge of an arch, a few steps, half a pillar sinking into the tissue.
+>
+> In the centre the floor ends in a ragged round drop. A gigantic dark tornado stands in it and reaches up to the
+> ceiling, tearing scraps of flesh and stone around with it, lit from inside by pale violet lightning. A broad, uneven
+> walkway of hardened tissue runs around the drop. Several large tunnel mouths open in the outer wall, each with a
+> different weather behind it: blowing snow in one, a yellow sandstorm in the next, black ash and a dull dark red
+> glow in the third. Tiny, thin, kneeling human figures on the walkway show the size of the hall, all of them
+> facing the same way.
+>
+> Muted, dark palette of bone white, brown, grey-pink and sickly yellow. Damp, glossy surfaces, thick air, soft pale
+> light from the lightning. Grounded, realistic, disgusting, painterly detail, clear walkable floor.
+
+**Must read**
+- About nine tenths flesh, one tenth stone. If the first thing you see is architecture, generate again.
+- Closed ceiling, no sky, no daylight.
+- A clear floor to walk on, and at least three exits that look different from each other.
+
+**Avoid:** rows of intact gothic arches, chains, open sky, orange lava light, clean symmetry, text.
+
+#### 2. The biomes → `references/arena-2-biome-<name>.png`
+
+Three images from one prompt. Use the shared part, then add one of the three endings.
+
+**Prompt, shared part**
+
+> Wide 16:9 environment concept art for a dark fantasy game, eye-level view along a path a player would walk. A huge
+> chamber inside a living hive, fully enclosed, with walls and ceiling of brown-white, brain-like tissue, pale
+> cartilage and stretched membranes. No sky. An impossible weather fills the room, as if somebody had dreamt it into
+> the flesh. The path winds forward between obstacles and rises toward a dark tunnel at the far end. On one side,
+> a brain-shaped nest the height of two men is grown into the wall. Muted, dark palette, damp surfaces, grounded and
+> realistic, painterly detail, readable walkable ground.
+
+**Ending: snow**
+
+> A blizzard blows through the chamber. Snow lies in drifts over the folds of flesh, which show dark and wet where it
+> has melted. Long, heavy icicles hang from the tissue of the ceiling and some have crashed to the ground and shattered.
+> Cold blue-grey light.
+
+**Ending: sand**
+
+> The floor is buried under pale dunes that run up against the fleshy walls. A sandstorm rolls through the middle of
+> the chamber as a dense, dirty yellow wall of dust. Ribs of cartilage stick out of the sand like the bones of something
+> buried. Dry, cracked, leathery tissue. Dim ochre light.
+
+**Ending: eruption**
+
+> The floor has split open into jagged vents. Black ash and thick smoke burst out of them, cinders rain down from the
+> ceiling, and the tissue around the vents is charred, blistered and curled. Everything is covered in grey ash. The
+> only light is a dull, dark crimson from deep inside the cracks.
+
+**Must read**
+- The hive stays visible in every one of them: snow *on flesh*, never just a snowy cave.
+- You can tell the three apart from a thumbnail.
+
+**Avoid:** open sky, sun, trees, bright orange lava, people in the foreground.
+
+#### 3. Overgrowth kit → `references/arena-2-kit.png`
+
+**Prompt**
+
+> Modelling sheet of separate environment pieces for a dark fantasy game, evenly spaced on a plain mid-grey background,
+> soft even studio light, no scenery, each piece shown whole and from a slight three-quarter angle. All pieces are made
+> of the same material: brown-white, brain-like tissue with pale cartilage, wet and rotting.
+>
+> The pieces: a straight wall section of folded tissue with hexagonal cells sunk into it; a thick pillar of twisted
+> strands that spreads into roots at floor and ceiling; a tunnel mouth ringed with cartilage; a hanging lump with
+> dripping strands; a cluster of round, yellowish sacs under a thin membrane; a stretch of floor with a shallow pool of
+> bile; a low ridge that could serve as cover; a broken stone arch, half swallowed by the tissue.
+>
+> Realistic, tactile, weathered surfaces, clear outlines, consistent scale and lighting.
+
+**Must read**
+- Every piece is separate and uncropped, with nothing overlapping.
+- The wall and floor sections could repeat side by side.
+
+**Avoid:** labels, text, dramatic light, pieces grown together.
+
+#### 4. Swarmer → `references/arena-2-swarmer.png`
+
+**Gameplay:** weak, fast and flying; comes in swarms and surrounds him. It is seen small and moving, so the outline matters more than the detail.
+Proposed size: body about 0.5 m, wings about 1 m across.
+
+**Prompt**
+
+> Creature modelling sheet of a flying, beetle-like insect the size of a small dog. Show the same creature in three
+> orthographic views, top, exact left profile and front, wings spread, at the same scale. In a separate panel, show it
+> once more with its wings folded under its shell. Plain mid-grey background, soft even studio light, no scenery.
+>
+> Its shell is extremely pale, almost white, like something that has never seen light, thin enough at the edges for
+> brownish veins to show through. The two wing cases are ridged like the folds of a brain. Beneath them spread two
+> long, torn, smoky-clear wings. The head is small, low and eyeless, and ends in a pair of sharp, dark brown,
+> sideways-closing jaws. Six thin, jointed legs like finger bones hang below it with hooked tips. The belly is soft,
+> damp, segmented and greyish pink.
+>
+> Grounded dark fantasy game creature, lifelike insect anatomy, a compact body with a bold, simple outline.
+
+**Must read**
+- A pale shape that stands out against dark brown flesh, and is recognisable at 20 metres.
+- Exactly six legs and one pair of clear wings under one pair of hard wing cases, the same in every view.
+
+**Avoid:** glowing parts, a stinger like a wasp's, long antennae, fur, bright colours, a cute look.
+
+#### 5. Nest → `references/arena-2-nest.png`
+
+**Gameplay:** swarmers pour out of it until it is destroyed. Proposed size: about 3 m high.
+
+**Prompt**
+
+> Modelling sheet of a living insect nest for a dark fantasy game, about three metres high, shown from the front, from
+> the exact left side and from the back, at the same scale. In a separate panel, show the same nest destroyed. Plain
+> mid-grey background, soft even studio light, no scenery.
+>
+> The nest looks like an enormous, swollen brain that has grown out of the ground: two uneven halves of brown-white,
+> glistening folds, split by a deep groove. Between the folds sit about ten dark, round holes with raised, puckered rims
+> of cartilage, big enough for an insect the size of a small dog to crawl out. A few pale beetle heads show in them.
+> Thick strands like roots or nerves hold it to the ground. Yellowish bile seeps from the holes.
+>
+> Destroyed, it has burst open along the groove and sagged into itself, and shows a hollow, honeycombed inside and torn
+> membranes. Grounded, realistic, disgusting, with a clear, heavy outline.
+
+**Must read**
+- Brain first, nest second, and it is obvious where the swarm comes out.
+- Whole and destroyed are clearly the same object.
+
+**Avoid:** a face, a mouth, eyes, tentacles, a glowing core.
+
+#### 6. Walking sludge → `references/arena-2-sludge.png`
+
+**Gameplay:** sits on walls and ceilings and strikes from there with a long tentacle. Badly hurt, it throws itself down and fights from close up.
+Not a tank. Proposed size: about 2 m high and 2.5 m wide on the ground.
+
+**Prompt**
+
+> Creature modelling sheet of a crawling mass of living sludge for a dark fantasy game, about two metres high and two
+> and a half metres wide. Show the same creature from the front, exact left profile and back at the same scale, standing
+> on the ground. Below them, two smaller pose studies of the same creature: clinging upside down to a ceiling with one
+> long tentacle reaching down, and falling with all its limbs spread. Plain mid-grey background, soft even studio light,
+> no scenery.
+>
+> Its body is a sagging, lopsided heap of brown-white brain tissue, dark yellow bile and half-dissolved flesh, held
+> together by bent ribs and bands of cartilage that press through the surface. It has no head. High on the front, where
+> the mass is thickest, broken ribs form a crooked opening like a cage, dark and wet inside. Four thick, boneless limbs
+> drag it along, each ending in a wide, splayed pad with small hooks of bone for climbing. From one shoulder grows a
+> single, much longer tentacle, thick at its root, with a heavy, bone-studded club at the end. Slime hangs from its
+> underside in ropes.
+>
+> Realistic wet and gristly surfaces, a clear, asymmetric outline, a solid body that could be modelled and animated.
+
+**Must read**
+- A solid creature with countable limbs, not a puddle: four climbing limbs and one long striking tentacle in every view.
+- The tentacle is the first thing you notice. It is the attack.
+
+**Avoid:** a see-through jelly slime, a human face, many eyes (those are Velmora's), dozens of tentacles, a green colour.
+
+#### 7. Velmora in her chamber → `references/arena-2-velmora-chamber.png`
+
+**Gameplay:** a boss who cannot move from her place. Her limbs reach everybody in the room, and her weak spots are her eyes.
+Make several and compare: how many eyes are open is still undecided, and this image is meant to decide it. Proposed size: about 15 m from the floor to the top of her.
+
+**Prompt**
+
+> Wide 16:9 boss concept art for a dark fantasy game, seen from eye level at the entrance of an enormous, enclosed
+> chamber inside a living hive. A colossal, insect-like queen fills the whole far side of the room. She has grown so far
+> beyond her own size that she has merged with it: her swollen, segmented body spreads into the walls and ceiling, and
+> nobody could say where her flesh ends and the hive begins.
+>
+> She is no ordinary insect. Her front part leans out of the wall, a long, pale, armoured torso with a crown-like, ridged
+> plate of bone for a head and heavy, dark, folded jaws beneath it. Round eyes as big as barrels are scattered unevenly
+> over her head, chest and the swollen flesh around her. Most are shut under thick, wrinkled lids. A few are wide open,
+> wet and pale yellow, with small black pupils, all staring at the viewer.
+>
+> Six gigantic, jointed insect limbs of pale, chitinous plates reach out from her into the room, ending in long, scythe-like
+> claws. Some brace against the floor and the walls, one is raised to strike. Between them lies a wide, open, roughly
+> round floor of hardened tissue. Tiny, thin human figures crawl toward her on their knees. Wind and scraps of flesh
+> whirl under the ceiling, lit by pale violet lightning.
+>
+> Bone white, brown, grey-pink and sickly yellow, deep shadows, glossy damp surfaces. Majestic and revolting, grounded
+> and realistic, painterly detail.
+
+**Must read**
+- She is part of the room. She could not stand up and leave.
+- The eyes are the clearest target in the picture, and open and closed ones are easy to tell apart.
+- Free floor in front of her to fight on.
+
+**Avoid:** a human woman's face or body, a spider, wings, a throne, glowing orange, a sky.
+
+#### 8. Velmora, modelling sheet → `references/arena-2-velmora-sheet.png`
+
+Attach the image chosen in 7, and change the numbers of limbs and eyes below to match it.
+
+**Prompt**
+
+> Modelling sheet of the attached boss creature, exactly the same design. Show her front part, from the wall she grows
+> out of to her head, in three orthographic views: front, exact left profile and top, at the same scale. Plain mid-grey
+> background, soft even studio light, no scenery, no storm, no people. The wall she has merged with is cut off cleanly
+> as a flat slab behind her. All six limbs are half extended and clear of each other, so that every joint can be seen.
+>
+> In separate panels, show: one limb at full length from the side, with its joints and claw; one eye in three states,
+> closed under its lid, wide open, and burst; the head and jaws from the front, closed and open.
+>
+> Same proportions, eye positions and plates in every view. Realistic, tactile surfaces, clear outlines.
+
+**Must read**
+- The limbs and eyes match from view to view. Count them.
+- Each limb has clear joints that can be animated.
+
+**Avoid:** a changed design, overlapping limbs, text and labels.
+
+#### 9. The landing → `references/arena-2-landing.png`
+
+**Prompt**
+
+> Wide 16:9 environment concept art for a dark fantasy game, eye-level view. A small, round chamber inside a living hive,
+> fully enclosed by brown-white, brain-like tissue and pale cartilage. From a dark hole very high in the ceiling falls a thin
+> waterfall of black ink. It breaks up on its way down and reaches the ground only as drops and black mist. Below it lies
+> a wide, very shallow black puddle, no more than ankle deep, with narrow canals of ink running off from it across the
+> floor in all directions. All around, dark tunnel mouths of different sizes lead out of the chamber. Damp, quiet and
+> eerie, dim pale light from above, muted palette, grounded and realistic, painterly detail.
+
+**Must read**
+- A puddle, not a pond or a river.
+- Several ways out, none of them obviously the right one.
+
+**Avoid:** sky, a lake, blue water, intact buildings, people.
 
 ## Generated & used
 
@@ -40,7 +298,7 @@ The Brute, Warden and Arena II reference images stay on the owner’s PC.
 | `references/archive/hellhound.jpeg` | Hellhound, original and rebuilt | `assets/models/character/chr_hellhound.glb` |
 | `references/brute-modelling-sheet-simple.jpeg` (shape), `-detailed.jpeg` (detail), `references/realistic-detailed-brute.jpeg` (mood, coffin) | Scavenger Brute | `assets/models/character/chr_brute.glb` |
 | `references/warden-sheet-no-weapon-or-lantern.jpeg`, `references/realistic-detailed-warden.jpeg` | Unbound Warden and his twin: shape from the sheet; axe, lantern and mood from the painting | `assets/models/character/chr_warden.glb`, `chr_warden_twin.glb` |
-| `references/arena-2-reference.webp` | Arena II mood: a closed, overgrown hive, brain-like mass over old arcades, the tornado. It lacks the variety of weather | Not built yet |
+| `references/arena-2-reference.webp` | Arena II mood: a closed, overgrown hive, brain-like mass over old arcades, the tornado. Too much stone, no variety of weather; the briefs above replace it | Not built yet |
 
 ### The prompts that made them
 

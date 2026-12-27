@@ -102,7 +102,7 @@ and [v0.15–v0.20](docs/archive/PLAYTEST_v0.15-v0.20.md).
 
 ### `v0.27.0` — Arena II · L · ⬜
 
-- The arena behind the ink fall (`LORE.md` → Arena II — Obsession). Scope to
+- The arena behind the ink fall (`LORE.md` → Arena II — Velmora's Comb). Scope to
   be written once `v0.26` ships; it is where the gate cutscene and the arena autosave lead.
 
 ### `v0.28.0` — Save and continue · M · ⬜

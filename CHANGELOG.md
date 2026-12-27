@@ -19,7 +19,7 @@ more (0.21.0–0.24.0). Their entries group changes by theme. They have no separ
   - *Active:* The Stopped Count (everyone but you stands still, and the damage lands at once), The Undertow (a whirl drags them together), The Empty Husk (they go for
     it instead of you, then it bursts), The Sunk Pan (what you just lost comes back as health and as a blow).
   - *Passive:* The Toll Link, The Endless Hunt, The Held Breath, The Fifth Stroke, The River's Crust, The Unfinished Sentence, The Sinner's Thirst, The Collector's Grip.
-- **A curse is for good.** `F` takes one, and from then on it stays on you for the whole run: nothing lays it down, swaps it or trades it. The card says so and
+- **A curse is for good.** `F` takes one, and from then on it stays on you for the whole run: nothing lays it down, swaps it or trades it. Only The Unfinished Sentence can use itself up. The card says so and
   counts the places you have left. With no place free, all you can do with a new one is burn it: hold `F` for 1, 2 or 4 Nox. Find one you already carry and `F`
   fuses the two into the next rank for 2 or 4 Nox: the same Nox the skill tree wants. All of these keys can be rebound.
 - **`Tab` shows everything he carries.** Under his passive, beside the skill tree, stands a panel with every curse on him, its rank, its key and whether it is ready.

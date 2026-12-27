@@ -232,8 +232,8 @@ void GameApp::drawCursePrompt(ImDrawList* dl, float s) {
         switch (deal.offer) {
         case CurseOffer::Take: {
             const bool active = isActive(*kind);
-            act = "Take it, for good";
-            why = "It never comes off again. " + std::to_string(freeSlots(run_.curses, tuning_, active)) + " of " +
+            act = *kind == Curse::UnfinishedSentence ? "Take it" : "Take it, for good";
+            why = std::string(*kind == Curse::UnfinishedSentence ? "It stays until it is used up. " : "It never comes off again. ") + std::to_string(freeSlots(run_.curses, tuning_, active)) + " of " +
                   std::to_string(active ? kActiveCurses : passiveSlots(tuning_)) + (active ? " active" : " passive") + " places free.";
             break;
         }
@@ -245,7 +245,7 @@ void GameApp::drawCursePrompt(ImDrawList* dl, float s) {
             can = false;
             break;
         case CurseOffer::Full:
-            why = "No place is free, and nothing on him comes off.";
+            why = isActive(*kind) ? "Both active places are taken, for good." : "All passive places are taken, for good.";
             can = false;
             break;
         case CurseOffer::Whole:
@@ -349,7 +349,7 @@ std::optional<CurseSlot> GameApp::drawCursePanel(ImDrawList* dl, ImVec2 min, ImV
     }
 
     // Only the keys can still be changed.
-    if (hovered && hovered->active && ImGui::IsMouseClicked(ImGuiMouseButton_Left) && freeSlots(run_.curses, tuning_, true) == 0) {
+    if (hovered && hovered->active && ImGui::IsMouseClicked(ImGuiMouseButton_Left)) {
         std::swap(run_.curses.active[0], run_.curses.active[1]);
         std::swap(cursePlay_.flash[0], cursePlay_.flash[1]);
         sounds_.play(Sfx::UiHover);
@@ -397,13 +397,12 @@ void GameApp::drawCurseDetail(ImDrawList* dl, CurseSlot slot, ImVec2 spot, float
     if (held.rank < kCurseRanks) {
         next = "A second one and " + std::to_string(fuseCost(held.rank + 1, tuning_)) + " Nox make it " + rankName(curseBook_, held.rank + 1) + ".";
     }
-    const bool swaps = slot.active && freeSlots(run_.curses, tuning_, true) == 0;
     const std::string keys = "Click to put it on " + actionKeyLabels_[static_cast<size_t>(slot.index == 0 ? Action::Curse2 : Action::Curse1)] + " instead.";
     const float descHeight = f.body->CalcTextSizeA(bodySize, 1.0e6f, wrap, desc.c_str()).y;
     const float lineHeight = f.body->CalcTextSizeA(16.0f * s, 1.0e6f, wrap, line.c_str()).y;
     const float tableHead = 26.0f * s;
     const float height = 96.0f * s + descHeight + 14.0f * s + tableHead + rowHeight * static_cast<float>(rows.size()) + 12.0f * s + lineHeight + 10.0f * s +
-                         (swaps ? 42.0f : 21.0f) * s + 16.0f * s;
+                         (slot.active ? 42.0f : 21.0f) * s + 16.0f * s;
 
     const ImGuiViewport* vp = ImGui::GetMainViewport();
     const float margin = 14.0f * s;
@@ -468,7 +467,7 @@ void GameApp::drawCurseDetail(ImDrawList* dl, CurseSlot slot, ImVec2 spot, float
     dl->AddText(f.body, 16.0f * s, {at.x + pad, y}, ui::withAlpha(ui::col::kBoneDim, 0.9f), line.c_str(), nullptr, wrap);
     y += lineHeight + 10.0f * s;
     ui::text(dl, f.semibold, 16.0f * s, {at.x + pad, y}, held.rank < kCurseRanks ? ui::rankColor(held.rank + 1) : color, next.c_str());
-    if (swaps) {
+    if (slot.active) {
         ui::text(dl, f.semibold, 16.0f * s, {at.x + pad, y + 21.0f * s}, ui::col::kGold, keys.c_str());
     }
 }

@@ -48,12 +48,20 @@ enum class SkillNodeKind : uint8_t {
     Major
 };
 
+/// The pictures, in the order of their sheets (ui::Art::SkillEmblems and SkillSigns; assets/source/ui/skills.py).
+inline constexpr std::array<std::string_view, 10> kSkillEmblems{"pyroclasm",   "kindling",     "molten_wake",    "twin_flow", "momentum",
+                                                                "cinder_rush", "barrier_nova", "returning_fire", "origin",    "ember_harvest"};
+/// What a minor works on, then the marks for how.
+inline constexpr std::array<std::string_view, 15> kSkillSigns{"fireball", "clip", "reload", "fury",   "heart",  "wave",     "dash",   "scorch",
+                                                              "shield",   "ways", "embers", "sooner", "longer", "stronger", "farther"};
+
 /// One thing a node does: a tuning change (`key` with `pct` and / or `add`) or a flag.
 struct SkillEffect {
     std::string key;   ///< Tuning key ("player.fireball.damage"); empty for a flag.
     std::string label; ///< Shown in the tooltip next to before -> after ("Fireball damage").
     float pct = 0.0f;  ///< Percent of the base value; several on one key add up.
     float add = 0.0f;  ///< Flat amount added after the percentages.
+    std::string unit;  ///< Of `add` ("s"); "%": a fraction, shown as a percentage.
     bool isFlag = false;
     SkillFlag flag = SkillFlag::Count;
 };
@@ -71,6 +79,9 @@ struct SkillNode {
     std::string desc;   ///< May hold {tuning.key} placeholders (describeSkill).
     SkillNodeKind kind = SkillNodeKind::Minor;
     int cost = 0;       ///< Nox (minor) or Pure Nox (major).
+    int icon = -1;      ///< In kSkillSigns for a minor, else in kSkillEmblems (-1: none).
+    int mark = -1;      ///< In kSkillSigns: the small one on a minor's rim.
+    std::string gain;   ///< In place of the numbers skillGain makes.
     nu::Vec2 pos{};     ///< Tree space, +y up; the origin at 0,0.
     std::vector<std::string> links; ///< As written in the file (one direction is enough).
     std::vector<int> neighbours;    ///< Resolved, both directions.
@@ -82,6 +93,7 @@ struct SkillPassive {
     std::string name; ///< Empty: none.
     std::string desc; ///< As SkillNode::desc.
     std::string action; ///< The input it is used with ("finisher"), or empty.
+    int icon = -1;      ///< In kSkillEmblems.
 };
 
 struct SkillTree {
@@ -143,6 +155,9 @@ SkillUnlock unlockSkill(const SkillTree& tree, int node, RunState& run);
 /// `base` with the owned nodes' tuning effects applied: value = base * (1 + sum of pct / 100) +
 /// sum of add, per key; whole-number keys are rounded. Ids missing from the tree are ignored.
 [[nodiscard]] Tuning applySkillEffects(const Tuning& base, const SkillTree& tree, const SkillTreeState& state);
+
+/// The short text under a minor: "+18%", "-1.5 s", "+3 / +1.5 m".
+[[nodiscard]] std::string skillGain(const SkillNode& node);
 
 /// A tuning value by key (formatted shortest, e.g. "0.5", "34"; `percent`: 0.025 as "2.5"); "?" if unknown.
 [[nodiscard]] std::string formatTuningValue(const Tuning& tuning, std::string_view key, bool percent = false);

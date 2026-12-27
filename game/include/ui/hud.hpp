@@ -38,6 +38,9 @@ enum class Art : int {
     Rule,
     CurseStones, ///< 4 x 4: a stone for each `Curse`, then an empty place.
     CurseSigns,  ///< The light in them, white: tinted by rank.
+    SkillEmblems, ///< 4 x 4, in the order of kSkillEmblems: molten.
+    SkillEmblemsCold,
+    SkillSigns, ///< 4 x 4, in the order of kSkillSigns: white.
     Count
 };
 inline constexpr size_t kArtCount = static_cast<size_t>(Art::Count);
@@ -159,6 +162,10 @@ public:
     void image(ImDrawList* dl, Art art, ImVec2 center, ImVec2 half, ImU32 tint = IM_COL32_WHITE) const;
     /// One of the 4 x 4 pictures in `art`.
     void tile(ImDrawList* dl, Art art, int index, ImVec2 center, float half, ImU32 tint = IM_COL32_WHITE) const;
+    /// The same, cut round.
+    void tileDisc(ImDrawList* dl, Art art, int index, ImVec2 center, float radius, ImU32 tint = IM_COL32_WHITE) const;
+    /// Fire standing on a circle of `radius`.
+    void flameRing(ImDrawList* dl, ImVec2 center, float radius, ImU32 body, ImU32 core, float speed, float phase) const;
 
 private:
     /// A bit of Nox on its way from him to the counter.
@@ -186,8 +193,6 @@ private:
 
     [[nodiscard]] bool has(Art art) const;
     void imageTurned(ImDrawList* dl, Art art, ImVec2 center, float half, float angle, ImU32 tint) const;
-    /// Fire standing on a circle of `radius`.
-    void flameRing(ImDrawList* dl, ImVec2 center, float radius, ImU32 body, ImU32 core, float speed, float phase) const;
     /// Moving lava between two corners; its right end laps like a liquid.
     void lavaFill(ImDrawList* dl, ImVec2 min, ImVec2 max, float lap, ImU32 tint, int seed) const;
 

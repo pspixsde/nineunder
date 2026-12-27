@@ -91,6 +91,51 @@ TEST_CASE("skill tree: the shipped tree loads cleanly and has the reviewed shape
     CHECK(tree.nodes[static_cast<size_t>(tree.origin)].neighbours.size() == 4);
 }
 
+TEST_CASE("skill tree: every node has its picture, and every minor says what it gives") {
+    const nine::SkillTree tree = shippedTree();
+    CHECK(tree.passive.icon >= 0);
+    std::set<int> emblems;
+    for (const nine::SkillNode& n : tree.nodes) {
+        INFO(n.id);
+        CHECK(n.icon >= 0);
+        if (n.kind == nine::SkillNodeKind::Minor) {
+            CHECK(n.mark >= 0);
+            CHECK(!nine::skillGain(n).empty());
+        } else {
+            CHECK(emblems.insert(n.icon).second); // no two majors look the same
+        }
+    }
+    const auto gain = [&](const char* id) { return nine::skillGain(tree.nodes[static_cast<size_t>(tree.find(id))]); };
+    CHECK(gain("pyre_coals") == "+18%");
+    CHECK(gain("pyre_clip") == "+2");
+    CHECK(gain("ward_thick") == "+15%"); // a fraction
+    CHECK(gain("magma_longflow") == "+3 / +1.5 m");
+    CHECK(gain("ash_breath") == "\xE2\x88\x92" "1.25 s");
+}
+
+TEST_CASE("skill tree: no node crowds another or stands on a link that isn't its own") {
+    const nine::SkillTree tree = shippedTree();
+    for (size_t i = 0; i < tree.nodes.size(); ++i) {
+        const nu::Vec2 a = tree.nodes[i].pos;
+        for (size_t j = i + 1; j < tree.nodes.size(); ++j) {
+            INFO(tree.nodes[i].id << " and " << tree.nodes[j].id);
+            CHECK(glm::length(tree.nodes[j].pos - a) >= 1.3f);
+        }
+        for (const int to : tree.nodes[i].neighbours) {
+            const nu::Vec2 way = tree.nodes[static_cast<size_t>(to)].pos - a;
+            for (size_t k = 0; k < tree.nodes.size(); ++k) {
+                if (k == i || k == static_cast<size_t>(to)) {
+                    continue;
+                }
+                const nu::Vec2 off = tree.nodes[k].pos - a;
+                const float t = std::clamp(glm::dot(off, way) / glm::dot(way, way), 0.0f, 1.0f);
+                INFO(tree.nodes[i].id << " to " << tree.nodes[static_cast<size_t>(to)].id << " past " << tree.nodes[k].id);
+                CHECK(glm::length(off - way * t) >= 0.9f);
+            }
+        }
+    }
+}
+
 TEST_CASE("skill tree: every major is at least two minors out, and each branch has one at two") {
     const nine::SkillTree tree = shippedTree();
     std::map<std::string, int> nearest;

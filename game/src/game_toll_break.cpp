@@ -462,7 +462,8 @@ void GameApp::drawTollPrompt() {
     constexpr const char* kWhat = "Break the toll stone";
     const float cap = ui::keyCapWidth(key, 13.0f * s);
     const float width = cap + 9.0f * s + ui::textSize(ui::fonts().semibold, 15.0f * s, kWhat).x;
-    const ImVec2 at{vp->WorkPos.x + 0.5f * (vp->WorkSize.x - width), vp->WorkPos.y + 0.70f * vp->WorkSize.y};
+    const float y = std::min(0.70f * vp->WorkSize.y, vp->WorkSize.y - 184.0f * s); // clear of the curses (drawCurseHud)
+    const ImVec2 at{vp->WorkPos.x + 0.5f * (vp->WorkSize.x - width), vp->WorkPos.y + y};
     ui::keyCap(dl, {at.x + 0.5f * cap, at.y + 8.0f * s}, key, 13.0f * s, s, ui::col::kGold, ui::col::kBone);
     ui::text(dl, ui::fonts().semibold, 15.0f * s, {at.x + cap + 9.0f * s, at.y - 1.0f * s}, ui::col::kBone, kWhat);
 }

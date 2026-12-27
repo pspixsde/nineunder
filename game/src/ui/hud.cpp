@@ -196,7 +196,8 @@ const char* artFile(Art art) {
         "ui/hud/slag.png",           "ui/hud/slag_heat.png",    "ui/hud/lava.png",        "ui/hud/flame_body.png",
         "ui/hud/flame_core.png",     "ui/hud/nox.png",          "ui/hud/pure_nox.png",    "ui/hud/glow.png",
         "ui/hud/rays.png",           "ui/hud/smoke.png",        "ui/hud/rule.png",
-        "ui/hud/curse_stones.png",   "ui/hud/curse_signs.png"};
+        "ui/hud/curse_stones.png",   "ui/hud/curse_signs.png", "ui/hud/skill_emblems.png",
+        "ui/hud/skill_emblems_cold.png", "ui/hud/skill_signs.png"};
     return kFiles[static_cast<size_t>(art)];
 }
 
@@ -216,6 +217,20 @@ void Hud::tile(ImDrawList* dl, Art art, int index, ImVec2 c, float half, ImU32 t
         const ImVec2 uv{0.25f * static_cast<float>(index % 4), 0.25f * static_cast<float>(index / 4)};
         dl->AddImage(art_[static_cast<size_t>(art)], c - ImVec2{half, half}, c + ImVec2{half, half}, uv, uv + ImVec2{0.25f, 0.25f}, tint);
     }
+}
+
+void Hud::tileDisc(ImDrawList* dl, Art art, int index, ImVec2 c, float r, ImU32 tint) const {
+    if (!has(art) || (tint & IM_COL32_A_MASK) == 0) {
+        return;
+    }
+    static ImVector<ImVec2> circle;
+    circle.resize(0);
+    constexpr int kSides = 48;
+    for (int i = 0; i < kSides; ++i) {
+        circle.push_back(c + polar(2.0f * kPi * static_cast<float>(i) / kSides, r));
+    }
+    const ImVec2 sheet = c - ImVec2{r * static_cast<float>(1 + 2 * (index % 4)), r * static_cast<float>(1 + 2 * (index / 4))}; // its upper left corner
+    imagePolygon(dl, art_[static_cast<size_t>(art)], circle, sheet, sheet + ImVec2{8.0f * r, 8.0f * r}, tint);
 }
 
 void Hud::imageTurned(ImDrawList* dl, Art art, ImVec2 c, float half, float angle, ImU32 tint) const {

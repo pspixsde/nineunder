@@ -764,6 +764,8 @@ private:
     void closeSkillTree();
     /// The character's passive, always on: a card beside the tree.
     float drawPassiveCard(ImDrawList* dl, ImVec2 at, float width, float s, float time); ///< Returns where it ends.
+    /// What a node does, with the live numbers: a card beside `spot`, `clear` away from it.
+    void drawSkillDetail(ImDrawList* dl, int node, SkillUnlock state, ImVec2 spot, float clear, float s);
     /// Buys skillTree_.nodes[node] if it can be bought (skill_tree.hpp).
     void tryUnlockSkill(int node);
     void updateCombat(float dt);

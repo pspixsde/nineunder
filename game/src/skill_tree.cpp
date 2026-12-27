@@ -12,6 +12,7 @@
 #include <limits>
 #include <map>
 #include <set>
+#include <span>
 #include <system_error>
 
 namespace nine {
@@ -40,6 +41,19 @@ std::string str(const Json& node, const char* key) {
 float num(const Json& node, const char* key) {
     const auto it = node.find(key);
     return it != node.end() && it->is_number() ? it->get<float>() : 0.0f;
+}
+
+/// Where the picture `node[key]` names stands in its sheet; -1 without one.
+int picture(const Json& node, const char* key, std::span<const std::string_view> names, const std::string& who, std::vector<std::string>& warnings) {
+    const std::string name = str(node, key);
+    const auto it = std::find(names.begin(), names.end(), name);
+    if (it != names.end()) {
+        return static_cast<int>(it - names.begin());
+    }
+    if (!name.empty()) {
+        warnings.push_back(who + ": unknown " + key + " \"" + name + "\"");
+    }
+    return -1;
 }
 
 } // namespace
@@ -106,7 +120,7 @@ bool parseSkillTree(std::string_view text, SkillTree& tree, std::vector<std::str
     }
 
     if (const auto it = root.find("passive"); it != root.end() && it->is_object()) {
-        next.passive = {str(*it, "name"), str(*it, "desc"), str(*it, "action")};
+        next.passive = {str(*it, "name"), str(*it, "desc"), str(*it, "action"), picture(*it, "icon", kSkillEmblems, "passive", warnings)};
     }
 
     const auto nodesIt = root.find("nodes");
@@ -137,6 +151,9 @@ bool parseSkillTree(std::string_view text, SkillTree& tree, std::vector<std::str
                 node.cost = 1;
             }
         }
+        node.icon = node.kind == SkillNodeKind::Minor ? picture(n, "icon", kSkillSigns, node.id, warnings) : picture(n, "icon", kSkillEmblems, node.id, warnings);
+        node.mark = picture(n, "mark", kSkillSigns, node.id, warnings);
+        node.gain = str(n, "gain");
         if (const auto p = n.find("pos"); p != n.end() && p->is_array() && p->size() == 2 && (*p)[0].is_number() &&
                                           (*p)[1].is_number()) {
             node.pos = {(*p)[0].get<float>(), (*p)[1].get<float>()};
@@ -169,6 +186,7 @@ bool parseSkillTree(std::string_view text, SkillTree& tree, std::vector<std::str
                     effect.label = str(fx, "label");
                     effect.pct = num(fx, "pct");
                     effect.add = num(fx, "add");
+                    effect.unit = str(fx, "unit");
                 }
                 node.effects.push_back(std::move(effect));
             }
@@ -391,6 +409,28 @@ Tuning applySkillEffects(const Tuning& base, const SkillTree& tree, const SkillT
         }
     }
     return out;
+}
+
+std::string skillGain(const SkillNode& node) {
+    if (!node.gain.empty()) {
+        return node.gain;
+    }
+    std::string out;
+    std::string unit; // of the last one, not yet written: it is said once if the next has the same
+    for (const SkillEffect& e : node.effects) {
+        const bool percent = e.pct != 0.0f || e.unit == "%";
+        const float value = e.pct != 0.0f ? e.pct : percent ? e.add * 100.0f : e.add;
+        if (e.isFlag || value == 0.0f) {
+            continue;
+        }
+        const std::string own = percent ? "%" : e.unit.empty() ? "" : " " + e.unit;
+        if (!out.empty()) {
+            out += (own == unit ? "" : unit) + " / ";
+        }
+        out += (value < 0.0f ? "\xE2\x88\x92" : "+") + formatNumber(std::abs(value));
+        unit = own;
+    }
+    return out + unit;
 }
 
 std::string formatTuningValue(const Tuning& tuning, std::string_view key, bool percent) {

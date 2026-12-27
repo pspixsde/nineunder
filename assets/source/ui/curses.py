@@ -263,4 +263,5 @@ def sheet(path, stones, lights):
     out.save(path)
 
 
-main()
+if __name__ == "__main__":
+    main()

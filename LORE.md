@@ -160,7 +160,7 @@ It does not press on the whole arena all the time. Mostly it is only a sight. Th
 
 **Who is here** — People who **destroyed themselves or others over a single obsession**: a lover, a rival, an idea.
 
-**The punishment** — They come in fresh, each obsessed with something of their own. Velmora **replaces it**. Every tortured soul here ends up obsessed with **her**, and with nothing else. This binds only those who were sent here to be punished: the Pit's arenas are made for them. Somebody who merely gets into one, like Scoriath, is not bound by its laws.
+**The punishment** — They come in fresh, each obsessed with something of their own. Velmora **replaces it**. Every tortured soul here ends up obsessed with **her**, and with nothing else. They kneel and crawl toward her, and ignore everybody else. This binds only those who were sent here to be punished: the Pit's arenas are made for them. Somebody who merely gets into one, like Scoriath, is not bound by its laws.
 
 **What lives here** (see *Enemy types*) — **Nests** and the **swarmers** that come out of them, the arena's own basic enemy. Many **Imps**. **Hellhounds**, but fewer than in Arena I. A **walking sludge**. The insects may be part of how the arena is ruled, and torturers themselves.
 

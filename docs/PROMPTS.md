@@ -27,7 +27,8 @@ Reference briefs and the original prompts behind earlier designs. For current mo
 ### Arena II — Velmora's Comb
 
 **Lore:** `LORE.md` → *Arena II*, *Velmora*, *Enemy types*. Work from the top: the hub sets the look, everything after it borrows from it.
-Attach the finished hub image as a style reference to every later prompt, if the generator allows it.
+Attach the finished hub image as a style reference to the other scenes (2, 7, 9), if the generator allows it. For the sheets (3 to 6), use it
+only for palette and material: their background stays plain grey.
 Sizes are proposals until the models are in the game. Save all of them as `references/arena-2-<name>.png`.
 
 | # | Image | File | Needed for |
@@ -58,7 +59,8 @@ This has to read as a living hive that swallowed some ruins long ago.
 >
 > Nearly every surface is organic. Brown-white, brain-like folds cover walls, floor and ceiling in thick, wet layers,
 > with ridges of pale cartilage, stretched membranes, hexagonal cells sunk into the flesh, and rot in dark brown
-> patches. Yellowish bile pools in the hollows and hangs in long threads. Only here and there does old stone still
+> patches. Everything is coated in thick slime: it runs down the walls in sheets, stretches in ropes from surface to
+> surface and pools on the floor, mixed with yellowish bile. Only here and there does old stone still
 > show through: the broken edge of an arch, a few steps, half a pillar sinking into the tissue.
 >
 > In the centre the floor ends in a ragged round drop. A gigantic dark tornado stands in it and reaches up to the
@@ -73,6 +75,7 @@ This has to read as a living hive that swallowed some ruins long ago.
 
 **Must read**
 - About nine tenths flesh, one tenth stone. If the first thing you see is architecture, generate again.
+- Slime everywhere: running, stretching, dripping. Dry-looking tissue is wrong.
 - Closed ceiling, no sky, no daylight.
 - A clear floor to walk on, and at least three exits that look different from each other.
 
@@ -88,7 +91,7 @@ Three images from one prompt. Use the shared part, then add one of the three end
 > chamber inside a living hive, fully enclosed, with walls and ceiling of brown-white, brain-like tissue, pale
 > cartilage and stretched membranes. No sky. An impossible weather fills the room, as if somebody had dreamt it into
 > the flesh. The path winds forward between obstacles and rises toward a dark tunnel at the far end. On one side,
-> a brain-shaped nest the height of two men is grown into the wall. Muted, dark palette, damp surfaces, grounded and
+> a swollen, brain-shaped nest about three metres high grows out of the ground. Muted, dark palette, damp surfaces, grounded and
 > realistic, painterly detail, readable walkable ground.
 
 **Ending: snow**

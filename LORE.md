@@ -40,7 +40,7 @@ The world resembles **medieval times** in broad strokes, but sits on its **own m
 
 **The Dread Pit** is this setting’s answer to **hell or purgatory**: a prison of suffering and broken minds.
 
-When **mortals** arrive there, they are **bound to torture** until their punishment is complete. There is **no eternal heaven** and no higher afterlife waiting at the end: a soul that has finished its punishment simply **ceases to exist**. Until then, the Dread Pit sustains the souls of the arrived so that torture may continue.
+When **mortals** arrive there, they are **bound to torture** until their punishment is complete. There is **no eternal heaven** and no higher afterlife waiting at the end: a soul that has finished its punishment simply **ceases to exist**. Until then, the Dread Pit sustains the souls of the arrived so that torture may continue. What is tortured is the soul itself: it is **chipped away** day by day, century by century, until nothing is left to punish.
 
 The Pit has **many dwellers** and is said to contain **nine circles** (geography to be expanded later). It is **not built like a house with levels**: most arenas are not physically below, above or in any direction from one another.
 
@@ -68,7 +68,10 @@ When a mortal dies, the soul is left **lost and without direction**. Souls drift
 
 **Death in the Pit is final.** A being that dies there is gone for good, and that includes Scoriath. *(A new run is a new telling of the story from its start. Dying and starting over is not part of the lore.)*
 
-**Nox** is **life energy**. When a being dies in the Pit **before its time**, it has not finished its punishment or not done what it was meant to do. The being is gone, but **energy never simply goes away**, and Scoriath collects what is left of it. **Pure Nox** comes from the **pure**, those born with magic (see *Setting*). *(In the game, Nox comes from levelling up; the two need not match.)*
+**Nothing comes from nothing, and nothing disappears.** The energy of a soul, its **essence**, cannot vanish or appear out of nowhere. It can only be drained, moved or taken.
+The magic and the creatures of this world obey that law.
+
+**Nox** is **life energy**. When a being dies in the Pit **before its time**, it has not finished its punishment or not done what it was meant to do. The being is gone, but **energy never simply goes away**, and Scoriath **steals** what is left of it: he takes it, merges it into himself and burns it as fuel. Any other playable character does the same. An Imp still holds the essence of a whole soul, however ruined its mind and body are. A Hellhound holds very little (see *Enemy types*). **Pure Nox** comes from the **pure**, those born with magic (see *Setting*). *(In the game, Nox comes from levelling up; the two need not match.)*
 
 ### Between the arenas
 
@@ -95,15 +98,15 @@ The Dread Pit is currently conceived as **nine arenas**. Details are still in pr
 - Some wander off, or are **eaten by roaming Hellhounds**.
 - Some are simply **forgotten**, and stay for centuries until the aura compresses them into **Imps**.
 
-**What lies around** *(proposals, edit freely)* —
+**What lies around** —
 
 - **Husks.** When the aura finally presses a forgotten soul into an Imp, something is left behind: the shape it sat in for centuries, hugging its knees, dried hollow, the back split open where the Imp climbed out. They are brittle. Nobody comes to clear them away.
   Not every one is empty. In some the pressing is done but nothing has woken yet: the Imp sits folded up inside, the back still closed. From the
   front nobody can tell. A fight close by wakes them, and so does a blow.
 - **Crevices.** Splits in the crags and under heaved-up slabs, too low for a man to stand in. The Hellhounds lie up in there, out of the ink's reach,
   with what they have dragged home to gnaw.
-- **Tally slabs.** The Wardens were meant to count every soul that crossed the threshold, and scratched the count into slabs, five strokes at a time. On each slab the strokes stop halfway.
-- **The way in.** Souls came ashore at the Ferryman's Landing, were counted on the Tally Road, stood in rows in the Drowned Colonnade and
+- **Tally slabs.** Souls stuck here counted their days on them, to know how long it had been: five strokes at a time. On each slab the strokes stop halfway. They have nothing to do with the sorting, which the Pit does by itself.
+- **The way in.** Souls came ashore at the Ferryman's Landing, went up the Tally Road, stood in rows in the Drowned Colonnade and
   were weighed in the Weighing Court. The great scales still stand there, one pan sunk, nobody at them. Whoever passed crossed the
   bridge and climbed the Pilgrims' Stair to the gate.
 - **The bridge.** The Wardens had it drawn up, so that nobody would bring them work. Two **toll chains** hold it, each bound into a stone.
@@ -112,6 +115,9 @@ The Dread Pit is currently conceived as **nine arenas**. Details are still in pr
 - **The Collectors' Yard.** Where the Scavenger Brutes bring what they drag in: coffins, carts, and nobody left to take delivery. They walk their
   rounds between here, the scales and the stair. Some lodge at the front of the Wardens' den, as long as the twins let them.
 - **The old ferry.** A boat like the Ferryman's lies sunk at the landing. Not his: nobody has seen him leave that one.
+- **Hooded clerks.** Stone statues, twice as tall as a man, each bowed over a slab. Some have lost their heads.
+- **Burnt-out lanterns.** They stand on posts all over the arena and light nothing.
+- **Cages.** Iron, some standing, some hanging, with bones still in a few of them.
 - **Urns.** Clay jars for ink drawn from the river, black inside. What the Wardens wanted with it is open.
 
 One side of the platform forms a distinct shore against the river **Inkin** (also known as **Sinner Man's River**): a vast body of **Ink** so wide that the opposite bank is entirely invisible. Even the most hardened, ancient denizens of the Pit feel an absolute, paralyzing terror at the thought of entering it.
@@ -126,7 +132,7 @@ This is the game’s **start location**: relatively small, suited to onboarding 
 
 In the Pit, he is real and present, and his reputation is contradictory. The protagonist does not know whether he serves the Pit, governs part of it, or suffers under it like everyone else. They only know one thing with certainty: **something is wrong about their arrival**, and Vareth is tied to it. *(Parked on purpose: his true motive and role, whether servant, willing participant or something else, belong to the wider story.)*
 
-When the arena is **cleared of all its enemies**, Vareth opens the gate. *(Open on purpose: how he does it, and why the arena has to be cleared first.)* To Scoriath he says only: *“Go on, exile. I counted every one.”* He counts the Imps the way he once counted the centuries Scoriath spent in the river. Crossing it, the vale dissolves like a mirage into an empty continuation of the arena’s ground — a narrow path that leads to what seems like a cliff. **Ink** pours down from within the ground like a waterfall, as vast and dreadful as Inkin itself. The protagonist must endure the liquid, fight the fear, and pass through it to reach the next arena: weakened, but alive.
+When **both Wardens are dead**, Vareth opens the gate. *(Open on purpose: how he does it, and why they have to die first.)* To Scoriath he says only: *“Go on, exile. I counted every one.”* He means every creature Scoriath killed on his way there. He counted the centuries Scoriath spent in the river the same way. But Imps, Brutes and Hellhounds are small and measly to him, and whether one of them dies or a hundred makes no difference. What he is interested in are the **big ones**: Wardens, bosses and whatever comes close to them. Crossing it, the vale dissolves like a mirage into an empty continuation of the arena’s ground — a narrow path that leads to what seems like a cliff. **Ink** pours down from within the ground like a waterfall, as vast and dreadful as Inkin itself. The protagonist must endure the liquid, fight the fear, and pass through it to reach the next arena: weakened, but alive.
 
 #### 2. Arena II — Obsession and Madness
 
@@ -225,9 +231,11 @@ They care nothing for the rules and nothing for the inmates. They do care about 
 
 They stay out of sight in a **hiding place** of their own in the arena, and come out of it when their time comes. When one twin dies, **the other is enraged**.
 
-**Their hiding place** *(proposal, edit freely)* — The **guard post** they were given to watch the threshold from: a doorway cut into a black bluff at the arena's eastern edge, with a watch platform on top that has long fallen in. No light gets past its first few steps. The **chains** that bound the twins to their duty still hang across the mouth. Tally slabs they never cut a stroke into lie dumped beside the door, and from the beam above it hangs a cage with somebody they forgot.
+**Their hiding place** — The **guard post** they were given to watch the threshold from: a doorway cut into a black bluff at the arena's eastern edge, with a watch platform on top that has long fallen in. No light gets past its first few steps. The **chains** that bound the twins to their duty still hang across the mouth. Blank slabs lie dumped beside the door, and from the beam above it hangs a cage with somebody they forgot.
 
-**Look** *(rough design)* — Huge, heavy-bellied figures in **rusted, spiked plate**, wrapped in **chains**. A riveted hood of a helmet hides the face, except for dark eye holes and a **rotten, gaping mouth**. They carry a long polearm with a barbed, crescent-shaped blade. A caged lantern is optional and purely cosmetic.
+**Look** *(rough design)* — Huge, heavy-bellied figures in **rusted, spiked plate**, wrapped in **chains**. A riveted hood of a helmet hides the face, except for dark eye holes and a **rotten, gaping mouth**. They carry a long polearm with a barbed, crescent-shaped blade.
+
+**The lanterns** — Each twin carries a caged lantern, and neither needs one. It is always dawn here, and beings born in the Pit hardly need light. They have one anyway, and they want more. The lantern stands for what the twins have become: lazy, greedy and spoiled, sure that they are in charge and that nobody can touch them, because in all these years nobody has.
 
 ### Haldrec — ruler of Arena IV
 
@@ -255,7 +263,7 @@ From here on his silence is no longer arrogance but suffocating, desperate **sur
 
 One of the major bosses: a massive, grotesque abomination, a **patchwork of flesh, blood, bile and protruding bone**. Limbs and hands sprout from him in numbers, holding **knives, scissors and scraps of fabric**. He is a **twisted crafter**, a mad scientist at work in his laboratory in Arena VII, and the Dread Pit's monstrous abominations are **his creations**.
 
-He does not command them, and they share no hive mind. He **builds them and sets them loose**. The **Hellhounds** are his **obsession**: not necessarily his greatest masterpiece, but the thing he compulsively makes again and again. The **Scavenger Brutes** are one of his **failures**, an idea he gave up on (see *Enemy types*).
+He does not command them, and they share no hive mind. He **builds them and sets them loose**. Scraps alone would not move: he gives up **bits of souls and some essence of his own** for each of them, tiny next to a whole soul. The **Hellhounds** are his **obsession**: not necessarily his greatest masterpiece, but the thing he compulsively makes again and again. The **Scavenger Brutes** are one of his **failures**, an idea he gave up on (see *Enemy types*).
 
 *(Parked: his deeper motive.)*
 
@@ -266,7 +274,7 @@ He does not command them, and they share no hive mind. He **builds them and sets
 ## Enemy types
 
 - **Imp** — The weakest residents of the Dread Pit, and among its oldest. Each was once an **ordinary mortal soul** whose punishment outlasted what the **sustaining aura** could hold together (see *The Dread Pit*), and it collapsed in on itself over centuries until nothing human remained. The Imps of Arena I are the souls its Wardens forgot. Their inner anatomy is ruined: their entrails have dissolved into a black, abstract **sludge** resembling rotten blood, and they spit it up at any passerby. Their perception is **dimmer than that of bacteria**. They have no memory, no awareness and no idea what is happening to them. They simply **wander**.
-- **Hellhound** — Not a damned soul. A **soulless, cursed beast**, built by the **Crafter of Arena VII** (see *Bosses*), who turns them out compulsively and sends them off. Nobody commands them. With no soul there is nothing for the Pit to sort, so no circle holds them, and they have **spread through nearly every arena** of the Dread Pit. The Crafter staples a bare skull to a neck too narrow for it. He seldom gives a Hound two legs from the same carcass. What little hide remains clings in burnt strips between the spines on its back. The muscle beneath is raw and red. Only the eyes hold fire. They circle, they wait for the moment their quarry stops moving, and then they leap. *(Parked: which arenas have none.)*
+- **Hellhound** — Not a damned soul. A **soulless, cursed beast**, built by the **Crafter of Arena VII** (see *Bosses*), who turns them out compulsively and sends them off. Nobody commands them. What moves it is the pinch of essence the Crafter put in, so there is little to take from it. With no soul there is nothing for the Pit to sort, so no circle holds them, and they have **spread through nearly every arena** of the Dread Pit. The Crafter staples a bare skull to a neck too narrow for it. He seldom gives a Hound two legs from the same carcass. What little hide remains clings in burnt strips between the spines on its back. The muscle beneath is raw and red. Only the eyes hold fire. They circle, they wait for the moment their quarry stops moving, and then they leap. *(Parked: which arenas have none.)*
 - **Scavenger Brute** — Another creation of the **Crafter of Arena VII**, and a **failed** one. He built the Brutes as **collectors**: they were to roam the arenas, gather **fresh material** for his work and fetch it back to him. But they have no gentleness in them. Whatever they touch, they **smash and break**, and nothing they brought back was of any use. In the end he gave up on the idea and stopped making them. The ones already made never stopped **looking**. They were built to seek the **freshest, most untouched material** in the Pit, so all of them are drawn to **Arena I**: it is the entrance, where mortals arrive unpunished or barely punished. At least, it is supposed to be. They see the search as their **duty**, and flock there because that is where they expect to find something good.
   - **Behaviour** — They trudge slowly around the arena, searching for something to collect. In a fight they are slow and very hard to bring down. They wind up the coffin and bring it **crashing down in front of them**, and whoever stands there is badly hurt.
   - **The coffin** — Their **collection bag**: a huge wooden coffin, strapped with iron and rope, dragged along by one hand. Everything they gather is meant to go in it.
@@ -310,7 +318,7 @@ of the same sort want the same thing, and in enough heat they become one. What h
 
 | Curse | What was left |
 |---------|---------------|
-| The Stopped Count | A Warden's scribe, or whoever held the chisel. He stopped at four strokes, and as long as he did not set the fifth, nobody had to move on. |
+| The Stopped Count | Somebody who counted his days on a slab. He stopped at four strokes, and as long as he did not set the fifth, the day was not over. |
 | The Undertow | One of those who went down in Inkin and did not come up. It still pulls at others. |
 | The Empty Husk | Somebody from the Long Wait who sat so long that only the sitting was left. |
 | The Sunk Pan | One who was weighed and found it unjust. It gives back exactly what it was given. |

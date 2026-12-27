@@ -46,7 +46,7 @@ inline constexpr float kMapFireTrail = 32768.0f;
 ///   1  a rope of it in flight, ray marched inside a box turned to fly toward its +Z (BlendMode::Alpha).
 ///      rim = (length of its tail, seed, radius of its head, metres from the box's middle to the head).
 ///   2  a splat on a plane facing +Y (BlendMode::Alpha). rim = (seed, how far it has spread 0..1,
-///      how far it has dried away 0..1, how far it has run down toward the plane's +Z 0..1).
+///      how far it has dried away 0..1, how far it has run down toward the plane's +Z 0..1). baseColor dyes it.
 ///   3  the film a splash throws up, y = 0..1 from its foot (BlendMode::Alpha). rim = (0, age 0..1, seed, 0).
 inline constexpr float kMapSludge = 65536.0f;
 /// Scoriath's barrier: a shell of molten glass on a unit ball whose origin was moved to the pole facing the eye

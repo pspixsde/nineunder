@@ -664,6 +664,10 @@ void GameApp::runDevAbilityPlan(float dt) {
                     killEnemy(enemy);
                 }
             }
+        } else if (it->ability.starts_with("wound")) { // wound0.4: whoever is still up has so much of his HP left
+            for (Enemy& enemy : enemies_) {
+                enemy.hp = enemy.alive ? enemy.maxHp * std::strtof(it->ability.c_str() + 5, nullptr) : 0.0f;
+            }
         } else if (it->ability == "mend") { // long fights without a hand on the keys
             run_.hp = run_.maxHp;
         } else if (it->ability == "mendall") { // and long enough to count what they land

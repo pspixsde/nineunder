@@ -45,6 +45,7 @@ changing one rule moves a whole family together.
 |------|-----------|----|-----------------------------|---------|
 | Fodder | 4 | 4 D − 6 = **130** | ~1 s | Imp |
 | Hunter | 6 | 6 D − 4 = **200** | ~1.6 s (one clip, nothing spare) | Hellhound |
+| Climber | 9 | 9 D − 6 = **300** | ~3.5 s (a clip and a half), longer while it flees | Walking Sludge |
 | Brute | 12 | 12 D − 8 = **400** | ~5 s (two clips and the reload between them) | Scavenger Brute |
 | Elite *(future)* | ~20 | ~680 | ~6–7 s, needs Q / ult | — |
 
@@ -58,6 +59,8 @@ you its own opening: the 0.7 s after a missed lunge is a Q and 3–4 shots.
 | Imp spit (chip) | 46 | 7.4 % | 14 |
 | Hellhound bite (heavy) | 84 | 13.5 % | 8 |
 | Scavenger Brute slam (crushing) | 140 | 22.6 % | 5 |
+| Walking Sludge strike | 70 | 11.3 % | 9 |
+| Walking Sludge drop | 125 | 20.2 % | 5 |
 | Barrier (absorbs 50 % of max HP = 310) | — | — | holds ~6.7 spits, ~3.7 bites or ~2.2 slams |
 
 Standing still in the open against four Imps that all hit (one spit each per ~1.8 s) kills
@@ -264,6 +267,61 @@ he plants his feet and the swing takes whoever touches him, as far round as his 
 | Shield speed | `enemies.brute.shieldSpeed` | 3 | | Slower than his chase (3.6) |
 | Body radius (m) | `enemies.brute.bodyRadius` | 0.96 | | Hit volume |
 | Body half-height (m) | `enemies.brute.halfHeight` | 1.5 | | Hit volume and model scale |
+
+---
+
+## Walking Sludge
+
+Arena II's climber: a heap of brain, bile and flesh that hangs from ceilings and walls. Not placed anywhere yet;
+`--test-enemy sludge` puts one under a ceiling. Nine fireballs: tougher than the small ones, no tank.
+
+Up there it keeps still and strikes from up to `attackRange` with a tentacle that stretches across the hall. Every 30 % of
+its HP it loses it breaks off and crawls away, best to where something stands between them. Below 45 % it comes for him
+along the ceiling, lets go and falls on him, and does not climb again: from then on it lashes, sweeps and claws from close by.
+Q and the ground abilities do not reach it while it hangs. Killed up there, it falls dead and hits nobody.
+
+Shot at from the start it has time for one or two strikes before it drops. What costs him is the drop
+(125): it is warned of by 0.55 s in which it pulls its feet out of the ceiling, and takes a dash.
+
+| Stat | Key | Current | Suggested | Notes |
+|------|-----|---------|-----------|-------|
+| Max HP | `enemies.sludge.maxHp` | 300 | | Rule 2: 9 D − 6 (a clip and a half) |
+| Aggro radius (m) | `enemies.sludge.aggroRadius` | 24 | | Measured through the air while it hangs, and it has to have a clear line to him |
+| Roam speed | `enemies.sludge.roamSpeed` | 1.3 | | Its `walk` and `cling_walk` clips are made for this speed |
+| Chase speed | `enemies.sludge.chaseSpeed` | 3.4 | | Its `run` and `cling_run` clips are made for this speed. Half of Scoriath's run |
+| Strike range (m) | `enemies.sludge.attackRange` | 13 | | It strikes from here on in; an Imp spits from less |
+| Attack interval (s) | `enemies.sludge.attackInterval` | 1.5 | | After the recovery: × 0.8–1.3 up there, × 0.25–0.6 on the ground |
+| Strike wind-up (s) | `enemies.sludge.windupDuration` | 0.75 | | As long as its `cling_windup` clip. It follows him for the first 68 %, then the line is fixed: step aside |
+| Windup flash (s) | `enemies.sludge.windupFlashDuration` | 0.75 | | |
+| Jumps down (m) | `enemies.sludge.dropHeight` | 0 | | Unused: it drops from anywhere, by its own rules |
+| First attack delay (s) | `enemies.sludge.firstAttackDelay` | 0.9 | | |
+| Wave attack delay (s) | `enemies.sludge.risenAttackDelay` | 0.9 | | |
+| Roam radius (m) | `enemies.sludge.roamRadius` | 5 | | Along the ceiling, round the place it hung itself up at |
+| Strike damage | `enemies.sludge.attackDamage` | 70 | | Rule 3: 11.3 % of his HP, 9 to kill him |
+| Strike reach (m) | `enemies.sludge.strikeReach` | 15 | | How far the tentacle stretches; it goes on 2.5 m behind him, or until something stops it |
+| Strike radius (m) | `enemies.sludge.strikeRadius` | 0.85 | | From the middle of the tentacle to the middle of him |
+| Flees after | `enemies.sludge.fleeShare` | 0.3 | | Of its HP lost since it last did: it breaks off and crawls away, behind something if there is anything |
+| Flee speed | `enemies.sludge.fleeSpeed` | 4.8 | | Also how it comes for him at the end |
+| Flees for (s) | `enemies.sludge.fleeSeconds` | 1.9 | | Less when it gets there sooner |
+| Lets go below | `enemies.sludge.dropShare` | 0.45 | | Of its HP: from here on it only wants to be over him, and throws itself down |
+| Lets go within (m) | `enemies.sludge.dropRange` | 9 | | On the ground, from right under it. After 3.5 s it lets go from wherever it is |
+| Drop push (m/s) | `enemies.sludge.dropPush` | 4 | | It kicks itself off: 0.6 s from 7 m up, after 0.55 s in which it pulls its feet out |
+| Drop radius (m) | `enemies.sludge.dropRadius` | 2.4 | | It aims ahead of him and still bends its fall until 0.35 s before it lands; a dash clears it |
+| Drop damage | `enemies.sludge.dropDamage` | 125 | | Rule 3: 20.2 % of his HP, 5 to kill him |
+| Lash range (m) | `enemies.sludge.lashRange` | 4.3 | | On the ground: the club comes down over its head |
+| Lash radius (m) | `enemies.sludge.lashRadius` | 0.8 | | Half the width of the strip it hits |
+| Lash damage | `enemies.sludge.lashDamage` | 95 | | Rule 3: 15.3 % of his HP, 7 to kill him |
+| Lash wind-up (s) | `enemies.sludge.lashWindup` | 0.68 | | As long as its `lash_windup` clip |
+| Sweep reach (m) | `enemies.sludge.sweepReach` | 3.5 | | From its right side round to its left, not behind it |
+| Sweep damage | `enemies.sludge.sweepDamage` | 80 | | Rule 3: 12.9 % of his HP, 8 to kill him |
+| Sweep wind-up (s) | `enemies.sludge.sweepWindup` | 0.58 | | As long as its `sweep_windup` clip |
+| Claw range (m) | `enemies.sludge.clawRange` | 2.3 | | Whoever stands right in front of its maw |
+| Claw damage | `enemies.sludge.clawDamage` | 48 | | Rule 3: 7.7 % of his HP, 13 to kill him |
+| Claw wind-up (s) | `enemies.sludge.clawWindup` | 0.38 | | As long as its `claw_windup` clip |
+| Knockback share | `enemies.sludge.knockback` | 0.35 | | How far Q moves it on the ground: 1 = like an Imp |
+| Turn rate (°/s) | `enemies.sludge.turnRate` | 170 | | |
+| Body radius (m) | `enemies.sludge.bodyRadius` | 1 | | Hit volume |
+| Body half-height (m) | `enemies.sludge.halfHeight` | 0.95 | | Hit volume, and how far its middle hangs from the ceiling |
 
 ---
 
@@ -483,6 +541,7 @@ repeat until more comes in. `nu_tests` plays all four branches through.
 | Imp XP | `enemies.imp.xp` | 10 | | Rule 1: 4 fireballs × 2.5 |
 | Hellhound XP | `enemies.hellhound.xp` | 15 | | Rule 1: 6 fireballs × 2.5 |
 | Scavenger Brute XP | `enemies.brute.xp` | 30 | | Rule 1: 12 fireballs × 2.5 |
+| Walking Sludge XP | `enemies.sludge.xp` | 22 | | Rule 1: 9 fireballs × 2.5 |
 | XP for level 2 | `economy.xpFirstLevel` | 40 | | Rule 3: exactly Arena I's first fight |
 | XP step per level | `economy.xpLevelStep` | 10 | | Rule 3: one level per wave early, slower later |
 | Nox per level | `economy.noxPerLevel` | 2 | | One cheap minor, or half a dear one |

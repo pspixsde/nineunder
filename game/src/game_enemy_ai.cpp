@@ -332,6 +332,10 @@ void GameApp::updateEnemyAiOne(Enemy& enemy, float dt) {
     if (enemy.finisherTime >= 0.0f) {
         enemy.finisherTime += dt; // in step with his clip
     }
+    if (!enemy.alive && enemy.type == EnemyType::Sludge) {
+        updateSludge(enemy, dt);
+        return;
+    }
     if (!enemy.alive) {
         if (enemy.deathTime >= 0.0f) {
             enemy.deathTime += dt;
@@ -354,6 +358,11 @@ void GameApp::updateEnemyAiOne(Enemy& enemy, float dt) {
     }
     if (enemy.windupFlashTimer > 0.0f) {
         enemy.windupFlashTimer = std::max(0.0f, enemy.windupFlashTimer - dt);
+    }
+    if (enemy.type == EnemyType::Sludge) { // it hatches out of nothing: it hangs there already
+        enemy.riseTimer = 0.0f;
+        updateSludge(enemy, dt);
+        return;
     }
     if (enemy.riseTimer > 0.0f) {
         enemy.position += enemy.wayOut * std::min(dt, enemy.riseTimer); // through rock, on no path
@@ -459,6 +468,7 @@ void GameApp::updateEnemyAiOne(Enemy& enemy, float dt) {
             case EnemyAttack::WardenAxe:
                 startSwing(enemy);
                 break;
+            case EnemyAttack::Tentacle: break; // updateSludge
             case EnemyAttack::MeleeLunge:
             case EnemyAttack::MeleeSlam:
                 enemy.ai = EnemyAiState::Lunge;
@@ -519,6 +529,7 @@ void GameApp::updateEnemyAiOne(Enemy& enemy, float dt) {
     case EnemyAttack::WardenAxe:
         updateWardenAi(enemy, dt);
         break;
+    case EnemyAttack::Tentacle: break; // updateSludge
     }
 }
 

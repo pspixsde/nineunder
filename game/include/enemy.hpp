@@ -9,6 +9,7 @@
 #include "navigation.hpp"
 #include "scavenger.hpp"
 #include "sound_bank.hpp"
+#include "walking_sludge.hpp"
 
 #include "nu/math/math.hpp"
 
@@ -24,6 +25,7 @@ enum class EnemyType : uint8_t {
     Hellhound,
     Brute,
     Warden,
+    Sludge, ///< Arena II (walking_sludge.hpp).
     Count
 };
 
@@ -32,6 +34,7 @@ enum class EnemyAttack : uint8_t {
     RangedSpit, ///< Lobbed ink spit at the player's chest.
     MeleeLunge, ///< A short leap along a locked direction; bites once if he is in reach.
     WardenAxe,  ///< Alternates an overhead chop and a sweep. A lone Warden swings back.
+    Tentacle,   ///< The walking sludge: from a ceiling far off, on the ground close by.
     MeleeSlam   ///< A step along a locked direction and one blow where it ends, on all in its reach.
 };
 
@@ -137,6 +140,26 @@ struct EnemyArchetype {
     float enrageHeal = 0.5f;    ///< His brother's fire brings him back up to this share of his HP.
     float enrageRefill = 1.6f;  ///< Seconds until the lantern has bred another flame.
 
+    // Tentacle: attackRange, attackDamage and windupDuration are those of its strike from afar; its sweep has sweepWindup,
+    // sweepDamage and sweepReach.
+    float strikeReach = 15.0f;  ///< Metres the tentacle stretches to...
+    float strikeRadius = 0.85f; ///< ...and how near its middle he has to be.
+    float fleeShare = 0.3f;     ///< Part of its HP that makes it crawl off...
+    float fleeSpeed = 4.8f;
+    float fleeSeconds = 1.9f;
+    float dropShare = 0.45f;     ///< Part of its HP at which it throws itself down.
+    float dropRange = 9.0f;     ///< It crawls this near before it does.
+    float dropPush = 4.0f;      ///< m/s it pushes itself off with.
+    float dropRadius = 2.4f;
+    float dropDamage = 125.0f;
+    float lashRange = 4.3f;     ///< On the ground: metres its tentacle beats down at.
+    float lashRadius = 0.8f;
+    float lashDamage = 95.0f;
+    float lashWindup = 0.68f;
+    float clawRange = 2.3f;     ///< Closer than this it uses its claws.
+    float clawDamage = 48.0f;
+    float clawWindup = 0.38f;
+
     Sfx windupSfx = Sfx::ImpWindup;
     Sfx attackSfx = Sfx::ImpSpit;
     Sfx deathSfx = Sfx::ImpDeath;
@@ -230,6 +253,37 @@ using EnemyArchetypes = std::array<EnemyArchetype, static_cast<size_t>(EnemyType
     w.attackSfx = Sfx::BruteSwing;
     w.deathSfx = Sfx::BruteDeath;
     w.dropHeight = 0.0f; // made to guard what he stands on
+
+    // No tank, but tougher than the small ones: 9 fireballs. Its strike from a ceiling costs him 11.3 % of his HP, its fall 20.2 %.
+    EnemyArchetype& s = a[static_cast<size_t>(EnemyType::Sludge)];
+    s.id = "sludge";
+    s.name = "Walking Sludge";
+    s.model = "models/character/chr_sludge.glb";
+    s.attack = EnemyAttack::Tentacle;
+    s.maxHp = 300.0f;
+    s.bodyRadius = 1.0f;
+    s.halfHeight = 0.95f;
+    s.aggroRadius = 24.0f;
+    s.roamSpeed = 1.3f;
+    s.chaseSpeed = 3.4f;
+    s.attackRange = 13.0f;
+    s.attackInterval = 1.5f;
+    s.windupDuration = 0.75f;
+    s.firstAttackDelay = 0.9f;
+    s.risenAttackDelay = 0.9f;
+    s.roamRadius = 5.0f;
+    s.attackDamage = 70.0f;
+    s.xp = 22; // 9 fireballs
+    s.windupFlashDuration = 0.75f;
+    s.sweepWindup = 0.58f;
+    s.sweepDamage = 80.0f;
+    s.sweepReach = 3.5f;
+    s.knockback = 0.35f;
+    s.turnRate = 170.0f;
+    s.dropHeight = 0.0f; // where it wants to go it crawls
+    s.windupSfx = Sfx::SludgeWindup;
+    s.attackSfx = Sfx::SludgeStrike;
+    s.deathSfx = Sfx::SludgeDeath;
     return a;
 }
 
@@ -349,6 +403,7 @@ struct Enemy {
     // The Scavenger Brute.
     Scavenging scavenging{};
     CoffinShield shield{};
+    SludgeState sludge{};
     // What has a turnRate has weight: it gathers speed, slows into a bend and slides out of a stop.
     float pace = 0.0f;        ///< Metres per second along its facing now.
     float yawRate = 0.0f;     ///< Radians per second it turns now (+ to its left).

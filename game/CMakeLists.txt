@@ -22,6 +22,7 @@ add_library(NineUnderLogic STATIC
     src/terrain.cpp
     src/tuning.cpp
     src/curses.cpp
+    src/walking_sludge.cpp
     src/xp_trails.cpp
 )
 target_include_directories(NineUnderLogic PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
@@ -44,6 +45,7 @@ add_executable(NineUnder
     src/game_enemy_ai.cpp
     src/game_scavenger.cpp
     src/game_wardens.cpp
+    src/game_walking_sludge.cpp
     src/game_snare.cpp
     src/game_snare_fx.cpp
     src/game_finisher.cpp
@@ -68,6 +70,8 @@ add_executable(NineUnder
     src/steel_fx.cpp
     src/body_fire.cpp
     src/sludge_fx.cpp
+    src/sludge_rig.cpp
+    src/bile_fx.cpp
     src/ink_fx.cpp
     src/impact_fx.cpp
     src/fissures.cpp

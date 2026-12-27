@@ -2,6 +2,7 @@
 
 #include "enemy_clips.hpp"
 #include "finisher.hpp"
+#include "sludge_rig.hpp"
 #include "tuning.hpp"
 
 #include "nu/assets/model_asset.hpp"
@@ -44,6 +45,7 @@ struct EnemyPoseState {
     float carryTime = 1.0f;  ///< ...of how many.
     float axeAway = 0.0f;    ///< Warden, throwing: 1 while his axe is stuck in the stone, then down to 0 as it comes back to his hand...
     nu::Mat4 axeStands{1.0f}; ///< ...from there (world).
+    SludgeLimbs limbs;        ///< Walking sludge.
 };
 
 class EnemyAnimator {
@@ -116,6 +118,7 @@ private:
     int wardenAxe_ = -1;
     int wardenHand_ = -1;          ///< The one that holds it.
     std::vector<int> wardenBody_;
+    SludgeRig sludgeRig_;
     float time_ = 0.0f;
 };
 

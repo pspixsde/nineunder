@@ -33,6 +33,9 @@ EnemyClipPhase enemyClipPhase(const Enemy& e, const EnemyArchetype& a, float spe
     if (e.finisherTime >= 0.0f) {
         return {"finished", std::min(e.finisherTime / finisherMove(e.type).seconds, 1.0f)};
     }
+    if (e.type == EnemyType::Sludge) {
+        return sludgeClip(e, a, deathDuration);
+    }
     if (!e.alive) {
         return {"death", phase(deathDuration - e.deathTime, deathDuration)};
     }

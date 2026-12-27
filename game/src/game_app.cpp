@@ -62,7 +62,7 @@ void GameApp::onInit() {
             testBoth_ = true;
         }
         if (!testEnemy_) {
-            throw std::invalid_argument("--test-enemy expects imp, hellhound, brute, warden or wardens");
+            throw std::invalid_argument("--test-enemy expects imp, hellhound, brute, warden, wardens or sludge");
         }
     }
     character().setFoothold(isFoothold);
@@ -139,7 +139,7 @@ void GameApp::onInit() {
     // q@1.5,dash@3,dashleft@5` uses abilities at those seconds into play (dashleft / dashright
     // steer the dash as if A / D were held; also barrier, ult, reload; bite60 deals 60 damage the barrier can take; walk / walkturn walk 1.6 s straight
     // or curving, hug8 presses against the nearest enemy for 8 s and orbit8 circles it, next is F6 on the testing ground, exitwalk through the gate; skip skips a cutscene; vale0.6 leaves that much of the vale; shot takes a screenshot at that play time next to `--screenshot`, which itself
-    // fires later and quits; slay kills one targetable enemy; imp2.6 puts a badly hurt Imp 2.6 m in front of him, finish finishes it);
+    // fires later and quits; slay kills one targetable enemy; imp2.6 puts a badly hurt Imp 2.6 m in front of him, finish finishes it; wound0.4 leaves enemies that much of their HP);
     // `--level N` starts at level N; `--shotview file.ppm` paints what shots hit
     // from the camera, to hold against a screenshot: scenery that is missing there lets shots through;
     // `--orbit yaw,pitch,distance[,height]` looks at him from there while he keeps aiming where he was;
@@ -330,6 +330,7 @@ void GameApp::onShutdown() {
     }
     abilityFx_.destroy(renderer().meshes());
     sludge_.destroy(renderer().meshes());
+    bile_.destroy(renderer().meshes());
     inkFx_.destroy(renderer().meshes());
     renderer().meshes().destroy(basaltMesh_);
     renderer().meshes().destroy(cubeMesh_);
@@ -359,6 +360,7 @@ void GameApp::buildArenaOne() {
     createLavaMeshes(factory);
     abilityFx_.create(factory);
     sludge_.create(factory);
+    bile_.create(factory);
     inkFx_.create(factory);
     playerMesh_ = factory.createCapsule(0.4f, 0.5f, 10);
     impMesh_ = factory.createCapsule(0.35f, 0.45f, 10);
@@ -396,6 +398,11 @@ void GameApp::buildTestingGround() {
     put(MapObjectKind::Bones, {-12.0f, 0.0f, 8.0f});
     put(MapObjectKind::Coffin, {13.0f, 0.0f, 6.0f});
     put(MapObjectKind::Urn, {2.0f, 0.0f, -15.0f});
+    if (testEnemy_ == EnemyType::Sludge) { // it hangs in the dark under its ceiling
+        for (const nu::Vec3 at : {nu::Vec3{-3.5f, 0.0f, -1.5f}, nu::Vec3{5.5f, 0.0f, -7.5f}, nu::Vec3{-4.0f, 0.0f, -11.0f}}) {
+            put(MapObjectKind::Brazier, at);
+        }
+    }
     rebuildMapCollisions();
     bakeNavGrid();
 
@@ -421,6 +428,14 @@ void GameApp::buildTestingGround() {
         const float edge = side * (extent + 0.5f);
         solid({edge, 2, 0}, {0.5f, 2, extent}, true);
         solid({0, 2, edge}, {extent + 1, 2, 0.5f}, true);
+    }
+    if (testEnemy_ == EnemyType::Sludge) { // something to hang from: a ceiling with ribs and a step in it, two walls, a pillar
+        solid({0, 8.5f, -9}, {11, 0.5f, 10}, true);
+        solid({5, 7.6f, -9}, {0.6f, 0.4f, 10}, true);
+        solid({-7, 7.4f, -9}, {4, 0.6f, 10}, true);
+        solid({0, 4, -19.4f}, {11, 4, 0.6f}, true);
+        solid({-11.6f, 4, -9}, {0.6f, 4, 10}, true);
+        solid({3.5f, 4, -4}, {0.7f, 4, 0.7f}, true);
     }
     nu::DrawItem floor;
     floor.mesh = terrainMeshes_.add(renderer().meshes(), mesh);
@@ -1064,6 +1079,7 @@ void GameApp::resetEncounter() {
     scorchZones_.clear();
     abilityFx_.reset();
     sludge_.reset();
+    bile_.reset();
     inkFx_.reset();
     impactFx_.reset();
     xpTrails_.reset();

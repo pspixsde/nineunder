@@ -502,7 +502,7 @@ private:
     /// Off it goes, to come down at `at` or as near as there is ground.
     void startSludgeFall(Enemy& enemy, const nu::Vec3& at);
     void updateSludgeFall(Enemy& enemy, float dt);
-    void dripFrom(Enemy& enemy, float amount, float size);
+    bool dripFrom(Enemy& enemy, float amount, float size);
     /// Is there nothing between its tentacle and `at`, and is it near enough?
     [[nodiscard]] bool sludgeReaches(const Enemy& enemy, const nu::Vec3& at);
     [[nodiscard]] nu::Vec3 sludgeRefuge(const Enemy& enemy, const nu::Vec3& him);

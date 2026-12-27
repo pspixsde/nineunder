@@ -318,18 +318,17 @@ void GameApp::landClub(Enemy& enemy) {
     }
 }
 
-void GameApp::dripFrom(Enemy& enemy, float amount, float size) {
+bool GameApp::dripFrom(Enemy& enemy, float amount, float size) {
     SludgeState& s = enemy.sludge;
+    bool fell = false;
     s.dripDue += amount;
     while (s.dripDue >= 1.0f) {
         s.dripDue -= 1.0f;
         const size_t index = static_cast<size_t>(&enemy - enemies_.data());
-        const nu::Vec3 at = enemyAnim_.bodyPoint(index, enemy.type, unitRandom(rng_));
-        bile_.drip(at, size);
-        if (s.move == SludgeMove::Perch && unitRandom(rng_) < 0.4f) {
-            sounds_.playAt(Sfx::SludgeDrip, at);
-        }
+        bile_.drip(enemyAnim_.bodyPoint(index, enemy.type, unitRandom(rng_)), size);
+        fell = true;
     }
+    return fell;
 }
 
 void GameApp::updateSludgePerch(Enemy& enemy, const nu::Vec3& him, float dt) {
@@ -356,7 +355,9 @@ void GameApp::updateSludgePerch(Enemy& enemy, const nu::Vec3& him, float dt) {
 
     // Up there he may hear it before he sees it.
     s.sideTime -= dt;
-    dripFrom(enemy, dt * (s.pace > 0.3f ? 5.0f : 1.3f), 0.034f);
+    if (dripFrom(enemy, dt * (s.pace > 0.3f ? 5.0f : 1.3f), 0.034f) && unitRandom(rng_) < 0.4f) {
+        sounds_.playAt(Sfx::SludgeDrip, s.centre);
+    }
     if (enemy.staggerTimer > 0.0f) {
         enemy.ai = EnemyAiState::Chase;
         enemy.recoverTimer = 0.0f;

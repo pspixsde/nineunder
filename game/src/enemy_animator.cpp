@@ -121,10 +121,10 @@ nu::Mat4 sludgePlacement(const Enemy& e, const EnemyArchetype& arch, float sink)
 /// Nothing in it glows: what warns of a blow runs along its outline.
 void tintSludge(std::span<nu::DrawItem> draws, const Enemy& e, const Tuning& tuning) {
     const auto& arch = tuning.enemies[static_cast<size_t>(e.type)];
-    nu::Vec4 rim{0.86f, 0.62f, 0.34f, e.alive && e.aggroed ? 0.24f : 0.08f}; // hunting, it stands out from the comb
+    nu::Vec4 rim{0.86f, 0.62f, 0.34f, e.alive && e.aggroed ? 0.30f : 0.08f}; // hunting, it stands out from the comb
     if (e.alive && e.windingUp) {
         const float windup = std::clamp(1.0f - e.windupTimer / std::max(sludgeWindup(arch, e.sludge.blow), 0.001f), 0.0f, 1.0f);
-        rim = {1.0f, 0.46f, 0.07f, 0.35f + 0.6f * windup};
+        rim = {1.0f, 0.46f, 0.07f, 0.45f + 0.5f * windup};
     } else if (e.alive && (e.sludge.move == SludgeMove::LetGo || e.sludge.move == SludgeMove::Fall)) {
         rim = {1.0f, 0.13f, 0.03f, 0.85f};
     } else if (!e.burnStacks.empty()) {
@@ -135,6 +135,7 @@ void tintSludge(std::span<nu::DrawItem> draws, const Enemy& e, const Tuning& tun
     }
     for (auto& draw : draws) {
         draw.material.rim = rim;
+        draw.material.baseColor = {1.65f, 1.35f, 1.32f, 1.0f}; // paler and redder than the comb it hangs on
     }
 }
 

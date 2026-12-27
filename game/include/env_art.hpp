@@ -17,7 +17,7 @@
 namespace nine {
 
 /// Surfaces the arena is built from (assets/textures/env, made by assets/source/env/textures.py).
-enum class EnvMat : uint8_t { Limestone, Rubble, Mud, Slate, Rock, Wood, Iron, Plaster, Bone, Glow, Clay, Count };
+enum class EnvMat : uint8_t { Limestone, Rubble, Mud, Slate, Rock, Wood, Iron, Plaster, Bone, Glow, Clay, Flesh, Ice, Count };
 inline constexpr size_t kEnvMatCount = static_cast<size_t>(EnvMat::Count);
 
 /// Metres one texture tile covers. Must match TILE in assets/source/env/kit_lib.py.

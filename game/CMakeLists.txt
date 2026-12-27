@@ -59,6 +59,8 @@ add_executable(NineUnder
     src/arena_fx.cpp
     src/arena_greybox.cpp
     src/vale.cpp
+    src/comb.cpp
+    src/game_comb.cpp
     src/arena_terrain.cpp
     src/env_art.cpp
     src/mesh_builder.cpp

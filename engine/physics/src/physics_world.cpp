@@ -129,7 +129,7 @@ void PhysicsWorld::init() {
     const unsigned threads = std::max(1u, std::thread::hardware_concurrency() - 1);
     impl_->jobSystem = new JPH::JobSystemThreadPool(JPH::cMaxPhysicsJobs, JPH::cMaxPhysicsBarriers, threads);
 
-    constexpr JPH::uint cMaxBodies = 4096;
+    constexpr JPH::uint cMaxBodies = 8192;
     constexpr JPH::uint cNumBodyMutexes = 0;
     constexpr JPH::uint cMaxBodyPairs = 65536;
     constexpr JPH::uint cMaxContactConstraints = 10240;

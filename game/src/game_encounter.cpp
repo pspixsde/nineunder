@@ -41,7 +41,7 @@ bool GameApp::exitOpen() const {
 }
 
 float GameApp::valeLeft() const {
-    if (testEnemy_ || screen_ == AppScreen::MapEditor) {
+    if (testEnemy_ || inComb() || screen_ == AppScreen::MapEditor) {
         return 0.0f;
     }
     return devVale_ >= 0.0f ? devVale_ : encounter_.valeLeft;
@@ -87,7 +87,7 @@ void GameApp::updateEncounter(float dt) {
     EncounterState& e = encounter_;
     e.bannerTimer = std::max(0.0f, e.bannerTimer - dt);
 
-    if (testEnemy_) {
+    if (testEnemy_ || inComb()) {
         return;
     }
     const auto readyForScene = [&] {

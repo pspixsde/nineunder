@@ -41,6 +41,7 @@ constexpr float kRebuildInterval = 0.12f; ///< Live terrain preview while draggi
 } // namespace
 
 void GameApp::enterMapEditor() {
+    leaveComb(); // it edits Arena I, and saves over its file
     closeSkillTree();
     saveArenaMap(arenaMapPath(), arenaMap_);
     screen_ = AppScreen::MapEditor;

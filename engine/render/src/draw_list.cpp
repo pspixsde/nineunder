@@ -116,6 +116,9 @@ ShaderClass DrawList::classify(const MaterialGpu& material, BlendMode blend) {
     if (special == bit(kMapSurface)) {
         return ShaderClass::Surface;
     }
+    if (special == bit(kMapFlesh)) {
+        return ShaderClass::Flesh;
+    }
     if (special == bit(kMapMolten)) {
         return ShaderClass::Molten;
     }

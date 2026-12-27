@@ -29,7 +29,7 @@ function(nu_compile_shader source stage entry output)
     set(NU_SHADER_OUTPUTS ${NU_SHADER_OUTPUTS} "${out}" PARENT_SCOPE)
 endfunction()
 
-set(NU_MESH_INCLUDES veil.slang)
+set(NU_MESH_INCLUDES veil.slang comb.slang)
 nu_compile_shader(mesh.slang vertex   vertexMain       mesh.vert.spv ${NU_MESH_INCLUDES})
 nu_compile_shader(mesh.slang fragment fragmentMain     mesh.frag.spv ${NU_MESH_INCLUDES})
 nu_compile_shader(mesh.slang vertex   shadowVertexMain shadow.vert.spv ${NU_MESH_INCLUDES})

@@ -177,6 +177,9 @@ float outskirtsHeight(nu::Vec2 p, const IslandShape& island) {
 }
 
 float inkLevel(nu::Vec2 p, const IslandShape& island) {
+    if (island.field && island.field->dry) {
+        return -1.0e4f;
+    }
     return (island.sink(p) > -0.5f ? island.field->sinkInk : kInkWaterLevel * kArenaScaleV2) / island.unit;
 }
 

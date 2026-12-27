@@ -470,13 +470,17 @@ void GameApp::applySceneMood(nu::RenderScene& scene) {
     scene.post.lift = {0.004f, 0.006f, 0.009f}; // cold shadows
     scene.post.gain = {1.0f, 1.0f, 1.02f};
 
+    if (inComb()) {
+        comb_.applyMood(scene, devView_.empty() ? playerRenderPosition() : camera().position());
+    }
+
     // The ultimate: the light goes out of everything while he gathers it, and comes back all at once.
     const float gathered = std::clamp(-cameraFeel_.widen() / 7.0f, 0.0f, 1.0f);
     scene.post.exposure *= (1.0f - 0.35f * gathered) * (1.0f + 0.45f * blast_ * blast_);
     scene.post.bloomIntensity += 0.45f * blast_ * blast_;
 
     // The nearer he comes to the ink fall, the more it takes: light, colour, the edges of his sight.
-    if (screen_ == AppScreen::Playing || screen_ == AppScreen::Paused || screen_ == AppScreen::Cutscene || screen_ == AppScreen::Death) {
+    if (!inComb() && (screen_ == AppScreen::Playing || screen_ == AppScreen::Paused || screen_ == AppScreen::Cutscene || screen_ == AppScreen::Death)) {
         const float from = arena_.island.wallZ - 12.0f;
         const float t = std::clamp((from - viewZ_) / (from - arenaMap_.nextLevelPoint.z), 0.0f, 1.0f);
         const float dread = t * t * (3.0f - 2.0f * t);
@@ -501,7 +505,7 @@ void GameApp::applySceneMood(nu::RenderScene& scene) {
     // Out in the vale: a clear morning, on him and on the wall behind him. It goes as the vale goes.
     const float door = arena_.gateCenter.z;
     const float out = std::clamp((door + 2.0f - viewZ_) / 6.0f, 0.0f, 1.0f);
-    const float day = out * out * (3.0f - 2.0f * out) * vale;
+    const float day = inComb() ? 0.0f : out * out * (3.0f - 2.0f * out) * vale;
     if (day > 0.0f) {
         const auto toward = [day](auto& value, const auto& clear) { value = glm::mix(value, clear, day); };
         toward(scene.lightColor, nu::Vec3{2.05f, 1.86f, 1.50f});
@@ -657,13 +661,7 @@ void GameApp::logCamera(const nu::Camera& aim) {
             << ',' << (ultActive() ? 1 : 0) << ',' << (worldMoved_ ? 1 : 0) << "," << 2.0f * glm::degrees(std::atan(1.0f / std::abs(viewCamera_.projection()[1][1]))) << "\n";
 }
 
-void GameApp::onRender(float alpha) {
-    const nu::Camera tickCamera = camera();
-    beginInterpolatedView(alpha);
-    const bool menu = screen_ == AppScreen::MainMenu || (screen_ == AppScreen::Settings && settingsReturn_ == AppScreen::MainMenu);
-    viewZ_ = devView_.empty() && !menu ? playerRenderPosition().z : camera().position().z;
-    nu::RenderScene scene;
-    applySceneMood(scene);
+void GameApp::drawArenaOne(nu::RenderScene& scene, const SpriteView& sprites, bool menu) {
     scene.draws = arena_.draws;
     scene.draws.insert(scene.draws.end(), ground_.draws.begin(), ground_.draws.end());
     const auto markStatic = [&scene](size_t first) {
@@ -691,7 +689,6 @@ void GameApp::onRender(float alpha) {
     drawWardenDen(scene);
 
     const bool editorView = screen_ == AppScreen::MapEditor;
-    const SpriteView sprites(camera(), envArt_.sprite());
     // Behind the wall stands Sun-Glint Vale until it dissolves. What is really there goes under its veil; the
     // menu's camera looks over the wall, where there is no illusion.
     const float vale = valeLeft();
@@ -748,6 +745,27 @@ void GameApp::onRender(float alpha) {
             nav.castShadow = false;
             scene.draws.push_back(nav);
         }
+    }
+}
+
+void GameApp::onRender(float alpha) {
+    const nu::Camera tickCamera = camera();
+    beginInterpolatedView(alpha);
+    const bool menu = screen_ == AppScreen::MainMenu || (screen_ == AppScreen::Settings && settingsReturn_ == AppScreen::MainMenu);
+    viewZ_ = devView_.empty() && !menu ? playerRenderPosition().z : camera().position().z;
+    nu::RenderScene scene;
+    applySceneMood(scene);
+    const bool editorView = screen_ == AppScreen::MapEditor;
+    const SpriteView sprites(camera(), envArt_.sprite());
+    if (inComb()) {
+        comb_.appendStatic(camera().position(), scene.draws);
+        for (nu::DrawItem& d : scene.draws) {
+            d.isStatic = true;
+        }
+        drawShards(scene);
+        comb_.appendFx(sprites, scene);
+    } else {
+        drawArenaOne(scene, sprites, menu);
     }
 
     if (!editorView) {
@@ -816,8 +834,10 @@ void GameApp::onRender(float alpha) {
         }
     }
 
-    motes_.appendDraws(sprites, scene.draws);
-    appendSky(envArt_, camera().position(), scene.draws);
+    if (!inComb()) {
+        motes_.appendDraws(sprites, scene.draws);
+        appendSky(envArt_, camera().position(), scene.draws);
+    }
 
     if (screen_ == AppScreen::Playing || screen_ == AppScreen::Paused || screen_ == AppScreen::Death ||
         screen_ == AppScreen::Intro || (screen_ == AppScreen::Cutscene && !cutsceneHidesHim_) ||
@@ -872,7 +892,7 @@ void GameApp::onRender(float alpha) {
         break;
     }
     updateUiSounds();
-    ui::drawScreenFade(screenFade_);
+    ui::drawScreenFade(std::max(screenFade_, std::clamp(fallTime_ / (kFallSeconds - 0.1f), 0.0f, 1.0f)));
 
     renderer().endFrame([this](VkCommandBuffer cmd) { imgui().endFrame(cmd); },
                         [this](VkCommandBuffer cmd) { imgui().draw(cmd); });

@@ -469,7 +469,7 @@ void GameApp::updateProjectiles(float dt) {
             if (proj.owner == ProjectileOwner::Player && worldObject < 0 && worldSurface == Surface::Stone && worldNormal.y > 0.7f) {
                 const nu::Vec2 p{proj.position.x, proj.position.z};
                 const float wet = groundWetness(p / kArenaScaleV2, IslandShape{}) + 0.35f * arena_.island.shore(p); // as the ground is drawn
-                if (wet > 0.6f && !testEnemy_ && std::abs(proj.position.y - arena_.island.height(p)) < 0.06f) {
+                if (wet > 0.6f && arenaMap_.arena == 1 && std::abs(proj.position.y - arena_.island.height(p)) < 0.06f) {
                     inkFx_.puddle(proj.position, shotPower(proj));
                     sounds_.playAt(Sfx::InkQuench, proj.position, 0.4f);
                 }

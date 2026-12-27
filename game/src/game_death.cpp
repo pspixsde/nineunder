@@ -46,6 +46,8 @@ void GameApp::beginDeath() {
     player_.dashTimer = 0.0f;
     if (const int here = placeHere(); here >= 0 && here < static_cast<int>(encounter_.places.size())) {
         death_.place = encounter_.places[static_cast<size_t>(here)].title;
+    } else if (inComb()) {
+        death_.place = "VELMORA'S COMB";
     }
     // The side with more room, so that the camera never goes round into a wall.
     float best = kViewClear;

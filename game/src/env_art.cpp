@@ -40,6 +40,8 @@ constexpr std::array<EnvSurface, kEnvMatCount> kSurfaces{{
     {"bone", 2.0f, nu::Vec3{1.15f, 1.05f, 0.88f}, 0.75f, 0.0f, "limestone"},
     {"glow", 1.0f, nu::Vec3{0.02f}},
     {"clay", 1.0f, nu::Vec3{0.60f, 0.66f, 0.72f}},
+    {"flesh", 3.0f}, // Velmora's Comb (kMapFlesh)
+    {"ice", 2.0f, nu::Vec3{0.52f, 0.86f, 1.25f}, 0.16f, 0.0f, "limestone"},
 }};
 
 constexpr const char* kKitFiles[] = {"arena_columns", "arena_arches", "arena_ruins", "arena_iron", "arena_urns",
@@ -354,7 +356,7 @@ void EnvArt::dress(nu::DrawItem& draw, EnvMat mat) const {
     draw.material.baseColor = {s.tint, 1.0f};
     draw.material.roughness = s.roughness;
     draw.material.metallic = s.metallic;
-    draw.material.mapFlags = nu::kMapSurface + (draw.materialSet ? nu::kMapBaseColor + nu::kMapNormal : 0.0f);
+    draw.material.mapFlags = (mat == EnvMat::Flesh ? nu::kMapFlesh : nu::kMapSurface) + (draw.materialSet ? nu::kMapBaseColor + nu::kMapNormal : 0.0f);
 }
 
 bool EnvArt::append(std::string_view piece, const nu::Mat4& transform, std::vector<nu::DrawItem>& out,

@@ -432,7 +432,7 @@ std::optional<GltfSceneData> loadGltf(const std::filesystem::path& path) {
         NU_LOG_ERROR("Failed to read glTF buffer: {}", path.string());
         return std::nullopt;
     }
-    fastgltf::Parser parser(fastgltf::Extensions::KHR_materials_emissive_strength);
+    fastgltf::Parser parser(fastgltf::Extensions::KHR_materials_emissive_strength | fastgltf::Extensions::KHR_mesh_quantization);
     constexpr auto gltfOptions = fastgltf::Options::LoadExternalBuffers | fastgltf::Options::LoadExternalImages |
                                  fastgltf::Options::GenerateMeshIndices | fastgltf::Options::DecomposeNodeMatrices;
 

@@ -376,7 +376,41 @@ def clay():
     return save(t, 'clay', h, c, .62 + .22 * lost + .12 * mid, cavity=.6)
 
 
-ALL = dict(limestone=limestone, rubble=rubble, mud=mud, slate=slate, rock=rock, wood=wood, iron=iron, plaster=plaster, clay=clay)
+def flesh():
+    """Velmora's Comb: brain folds under a damp skin, with veins, pores and strands of gristle. Drawn from three
+    sides (kMapFlesh) and tinted by the shell's own colours, so it is nearly grey. 3 m."""
+    t = Tile(2048, 3.0, 111)
+    broad, mid, fine = t.noise(1, 7, 1.2), t.noise(6, 60, 1.3), t.noise(60, 700, .9)
+    def folds(cycles, seed_hi):
+        """A labyrinth of ridges `cycles` to the tile, as a brain is folded: noise squeezed into one width again and again."""
+        ring = np.exp(-((t.freq - cycles) / (cycles * .30)) ** 2)
+        a = t.noise(2, seed_hi) - .5
+        for _ in range(4):
+            a = np.fft.irfft2(np.fft.rfft2(a) * ring, s=a.shape).astype('f4')
+            a = np.tanh(2.2 * a / a.std())
+        a = np.fft.irfft2(np.fft.rfft2(a) * np.exp(-(t.freq / (cycles * 5)) ** 2), s=a.shape).astype('f4')
+        return np.clip(np.abs(t.warp(a, .035, 6, 40)), 0, 1)
+    fold = folds(8.5, 20) ** .62
+    lie = ss(.36, .60, t.noise(1, 5, 1.0))                    # folded here, stretched smooth there
+    small = folds(21, 50) ** .7
+    e, k, _ = t.cells(7, 7, 1.0, warp=.34)
+    strand = t.blur(ss(.055, .0, e + (mid - .5) * .07) * ss(.42, .62, t.noise(1, 9)), .010) * (1 - lie * .5)   # gristle
+    v, _, _ = t.cells(6, 6, 1.0, warp=.42)
+    vein = ss(.013, .002, v + (mid - .5) * .02) * ss(.40, .62, t.noise(1, 8))
+    pores = t.pits(70, .010, .004) * ss(.5, .75, t.noise(2, 14))
+    h = t.blur((fold - .7) * .075 * (.18 + .82 * lie), .006) + (small - .7) * .016 * (1 - .55 * lie) + strand * .022 + vein * .007 + \
+        (broad - .5) * .03 + (mid - .5) * .012 + (fine - .5) * .0014 + pores
+    c = ramp(.30 + .55 * mix(small, fold, lie) + (broad - .5) * .9, (.42, .30, .275), (.60, .515, .465), (.70, .635, .575))
+    c = mix(c, rgb(.76, .70, .62), strand * .6)
+    c = mix(c, rgb(.44, .235, .255), vein * .55)
+    c = mix(c, rgb(.55, .52, .36), ss(.60, .88, t.noise(2, 26, 1.2)) * .45)      # bile under the skin
+    c = mix(c, rgb(.46, .27, .24), ss(.62, .90, t.noise(3, 50, 1.2)) * .40)      # sore
+    c *= (.90 + .20 * fine)[..., None]
+    wet = ss(.38, .70, t.noise(1, 22, 1.2))
+    return save(t, 'flesh', h, c, .62 - .36 * wet + .10 * strand + .06 * fine, cavity=.42)
+
+
+ALL = dict(flesh=flesh, limestone=limestone, rubble=rubble, mud=mud, slate=slate, rock=rock, wood=wood, iron=iron, plaster=plaster, clay=clay)
 
 
 def run(name):

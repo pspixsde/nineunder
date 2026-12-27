@@ -18,6 +18,7 @@ inline constexpr float kCameraShoulder = 0.55f;
 inline constexpr float kIntroDuration = 8.0f;
 inline constexpr float kIntroLieTime = 2.2f; // he lies still this long, then gets up (the wake clip, 5.4 s)
 inline constexpr float kIntroCameraTime = 6.8f;
+inline constexpr float kFallSeconds = 0.75f; // into the ink fall, until it is black
 inline constexpr float kIntroSkipDelay = 0.6f;      // a key still held from the menu can't skip
 inline constexpr float kIntroAbilityLockout = 0.4f; // after the intro: no ability from the skip key
 inline constexpr float kIntroStartDistance = 15.0f;

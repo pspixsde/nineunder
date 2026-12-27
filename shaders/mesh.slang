@@ -1418,6 +1418,8 @@ float4 shadeBarrier(VsOut i, float t)
     return float4(lerp(c, mistColor(i.worldPos, fogFactor(i.worldPos)), fogFactor(i.worldPos)), a);
 }
 
+#include "comb.slang"
+
 float4 shadePixel(VsOut i)
 {
     float4 albedo = i.color;
@@ -1497,7 +1499,17 @@ float4 shadePixel(VsOut i)
         }
         return float4(lerp(mist, mistColor(i.worldPos, fogFactor(i.worldPos)), fogFactor(i.worldPos)), albedo.a);
     }
+    if ((mapFlags & 8388608u) != 0u) {
+        float4 storm = shadeTornado(i, time);
+        float far = fogFactor(i.worldPos) * 0.75; // it is bigger than the haze
+        return float4(lerp(storm.rgb, mistColor(i.worldPos, far), far), storm.a);
+    }
     float fog = fogFactor(i.worldPos);
+    if ((mapFlags & 4194304u) != 0u) {
+        float3 glow;
+        float3 skin = fleshSurface(i, time, glow) + glow + emissive;
+        return float4(lerp(skin, mistColor(i.worldPos, fog), fog), 1.0);
+    }
     // What is painted black is a hole in the rock: the mist stays outside, or it would show as a flat grey wall.
     // From afar it lies in the mist as everything does.
     float paint = max(albedo.r, max(albedo.g, albedo.b));

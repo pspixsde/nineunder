@@ -9,6 +9,7 @@
 
 #include "nu/math/math.hpp"
 
+#include <filesystem>
 #include <memory>
 #include <span>
 #include <vector>
@@ -56,6 +57,7 @@ struct GroundField {
     std::vector<float> side;   ///< GroundShape::side.
     std::vector<float> paved;  ///< GroundShape::paved.
     std::vector<float> sink;   ///< Metres in from the rim of a hole (GroundKind::Sink), negative outside it. Empty without one.
+    bool dry = false;          ///< No ink lies round it.
     float sinkInk = 0.0f;      ///< Height of the ink at its bottom.
     std::vector<GroundEdge> walkEdge;
     std::vector<GroundEdge> landEdge;
@@ -67,6 +69,10 @@ struct GroundField {
 
 /// `arenaOne`: cut flat along the wall and across the den's mouth.
 [[nodiscard]] std::shared_ptr<const GroundField> buildGroundField(std::span<const GroundShape> shapes, bool arenaOne);
+
+/// Ground that was made with its level's walls (arena_ii.ground, by assets/source/env/comb_shell.py): heights, and where one can
+/// walk. Null if the file is missing or damaged.
+[[nodiscard]] std::shared_ptr<const GroundField> loadGroundField(const std::filesystem::path& path);
 
 /// What Arena I stands on when its map names no ground: the court before the gate.
 [[nodiscard]] std::vector<GroundShape> defaultGround();

@@ -66,6 +66,13 @@ inline constexpr float kMapVale = 1048576.0f;
 /// it is now. Pale streaks along its way and a bright line where the toe went; it closes from the heel out as it ages.
 /// metallic / roughness = its age 0..1 at v = 0 / 1, rim = (seed, metres along it, brightness, 0). BlendMode::Alpha.
 inline constexpr float kMapSlash = 2097152.0f;
+/// The living walls of Velmora's Comb (shaders/comb.slang): shaded like kMapSurface, its maps laid on from three sides
+/// (3 m a tile). uv.x = how much snow, sand or ash lies on it (metallic = 1, 2, 3; 0 none), uv.y = bile, or below zero
+/// how hot the cracks are; vertex colour as for kMapSurface.
+inline constexpr float kMapFlesh = 4194304.0f;
+/// The storm over its drop: a tube, uv.x once round, uv.y 0 foot .. 1 top. rim = (turns a second, raggedness, seed,
+/// lightning 0..1), emissive.rgb = the lightning's colour. BlendMode::Alpha. The last bit a float can hold: 2^24 is the end.
+inline constexpr float kMapStorm = 8388608.0f;
 /// Sprite flags: MaterialGpu::emissive.w seeds the noise so no two sprites match.
 
 struct MaterialGpu {

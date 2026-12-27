@@ -17,7 +17,7 @@ struct DrawData {
 static_assert(sizeof(DrawData) == 128);
 
 /// Which part of the uber shader a material needs; each gets its own pipeline without the rest.
-enum class ShaderClass : uint8_t { Any, Plain, Surface, Molten, Sky, Mist, Vale, Count };
+enum class ShaderClass : uint8_t { Any, Plain, Surface, Molten, Sky, Mist, Vale, Flesh, Count };
 
 /// Instances of one mesh part that share every piece of GPU state: one draw call.
 struct DrawBatch {

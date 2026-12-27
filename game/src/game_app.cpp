@@ -93,6 +93,10 @@ void GameApp::onInit() {
         enterMainMenu();
     }
 
+    if (!testEnemy_) {
+        comb_.prepare();
+    }
+
     // Dev/automation: `--start <state>` skips the main menu (used for screenshots).
     if (const auto start = argValue("--start"); start && !testEnemy_) {
         if (*start == "play") {
@@ -130,6 +134,13 @@ void GameApp::onInit() {
             const nu::Vec3 at{0.0f, 0.0f, arena_.gateCenter.z + 5.0f};
             character().setPosition({at.x, terrain_.surfaceHeight(at) + kPlayerFootOffset + 0.05f, at.z});
             devAbilityPlan_.push_back({"exitwalk", 0.1f});
+        } else if (*start == "comb") { // Arena II, on his feet
+            startPlay();
+            enterComb();
+            finishIntro();
+        } else if (*start == "combwake") { // Arena II, as the ink fall leaves him there
+            startPlay();
+            enterComb();
         }
     }
     // Dev/automation: `--at x,z[,yaw[,pitch]]` puts Scoriath there (on the surface); `--cam
@@ -168,7 +179,7 @@ void GameApp::onInit() {
             camera().pitch = v.size() >= 4 ? v[3] : camera().pitch;
             camera().setTarget(character().position());
             camera().update();
-            if (p.z < arena_.gateCenter.z) {
+            if (!inComb() && p.z < arena_.gateCenter.z) {
                 encounter_.valeLeft = 0.0f; // he has been through it
             }
         }
@@ -322,6 +333,7 @@ void GameApp::onShutdown() {
     }
     arenaMeshes_.destroy(renderer().meshes());
     vale_.destroy(renderer().meshes());
+    comb_.destroy(renderer());
     terrainMeshes_.destroy(renderer().meshes());
     curbMeshes_.destroy(renderer().meshes());
     envArt_.destroy(renderer());
@@ -890,6 +902,12 @@ nu::Vec3 GameApp::playerFlatMoveDir() {
 }
 
 void GameApp::enterMainMenu() {
+    if (inComb()) {
+        leaveComb();
+        restartWorldLoops();
+        clearBoard(-90.0f);
+        resetEncounterState();
+    }
     if (testEnemy_) {
         testEnemy_.reset();
         testBoth_ = false;
@@ -934,6 +952,7 @@ void GameApp::nextTestEnemy() {
 }
 
 void GameApp::startPlay() {
+    leaveComb();
     if (!testEnemy_) {
         // The ground takes seconds to build: only for a map that has changed since.
         std::error_code none;
@@ -965,6 +984,11 @@ void GameApp::startPlay() {
 
 void GameApp::startIntro() {
     startPlay();
+    beginWake(-90.0f);
+}
+
+void GameApp::beginWake(float yaw) {
+    wakeYaw_ = yaw;
     screen_ = AppScreen::Intro;
     gameplayActive_ = false;
     introTime_ = 0.0f;
@@ -989,7 +1013,7 @@ void GameApp::updateIntro(float dt) {
     const float t = std::clamp(introTime_ / kIntroCameraTime, 0.0f, 1.0f);
     const float s = t * t * t * (t * (t * 6.0f - 15.0f) + 10.0f); // smootherstep
     camera().setMode(nu::CameraMode::ThirdPerson);
-    camera().yaw = -90.0f + 32.0f * (1.0f - s);
+    camera().yaw = wakeYaw_ + 32.0f * (1.0f - s);
     camera().pitch = kIntroStartPitch + (kCameraPitch - kIntroStartPitch) * s;
     camera().setDistance(kIntroStartDistance + (kCameraDistance - kIntroStartDistance) * s);
     camera().setTarget(character().position());
@@ -1013,7 +1037,7 @@ void GameApp::finishIntro() {
     }
     screen_ = AppScreen::Playing;
     gameplayActive_ = true;
-    camera().yaw = -90.0f;
+    camera().yaw = wakeYaw_;
     camera().pitch = kCameraPitch;
     camera().setDistance(kCameraDistance);
     if (introTime_ < kIntroDuration) { // skipped: on his feet at once. Seen to the end, robe and fire just carry on
@@ -1057,6 +1081,12 @@ void GameApp::resetEncounter() {
     skillZoom_ = 1.0f;
     skillBurstNode_ = -1;
     skillSeen_ = {};
+    clearBoard(-90.0f); // face the gate from the shore spawn
+    resetEncounterState();
+    resetCurses();
+}
+
+void GameApp::clearBoard(float yaw) {
     moveOverride_.reset();
     projectiles_.clear();
     snares_.clear();
@@ -1086,7 +1116,7 @@ void GameApp::resetEncounter() {
     levelToastTimer_ = 0.0f;
     skillTreeOpen_ = false;
     character().setPosition(spawnPosition());
-    camera().yaw = -90.0f; // face the gate from the shore spawn
+    camera().yaw = yaw;
     camera().pitch = kCameraPitch;
     cameraReach_ = CameraReach{};
     camera().setMaxDistance(cameraReach_.reach());
@@ -1096,8 +1126,6 @@ void GameApp::resetEncounter() {
     bodyFire_.reset();
     syncEnemiesFromMap();
     restoreProps();
-    resetEncounterState();
-    resetCurses();
 }
 
 nu::Vec3 GameApp::spawnPosition() const {
@@ -1183,18 +1211,22 @@ void GameApp::onEscapePressed() {
 }
 
 void GameApp::updateNextLevelTrigger() {
-    if (character().position().y < -6.0f) {
+    const float under = inComb() ? terrain_.surfaceHeight(character().position()) - 6.0f : -6.0f;
+    if (character().position().y < under) {
         // Safety net: never strand the player under the island.
         character().setPosition(spawnPosition());
+    }
+    if (inComb()) {
+        return; // the way on is the drop, once Velmora is dead (LORE.md)
     }
     // The marker, or anywhere past it on the path: hugging the side must not miss the exit.
     const nu::Vec3 at = character().position();
     const IslandShape& island = arena_.island;
     const bool pastMarker = at.z <= arenaMap_.nextLevelPoint.z && at.z < island.wallZ &&
                             std::abs(at.x) <= island.pathMax.x + 1.0f;
-    if (exitOpen() && (pastMarker || flatDistance(at, arenaMap_.nextLevelPoint) <= kNextLevelRadius)) {
-        NU_GAME_INFO("Reached next-level marker, returning to main menu");
-        enterMainMenu();
+    if (fallTime_ < 0.0f && exitOpen() && (pastMarker || flatDistance(at, arenaMap_.nextLevelPoint) <= kNextLevelRadius)) {
+        NU_GAME_INFO("Reached the ink fall");
+        fallTime_ = 0.0f;
     }
 }
 
@@ -1402,6 +1434,10 @@ void GameApp::onFixedUpdate(float dt) {
     updateBreakables(dt);
     updateDamageNumbers(dt);
     updateNextLevelTrigger();
+    updateFall(dt);
+    if (screen_ != AppScreen::Playing) {
+        return; // he woke in Arena II, or there is none
+    }
     updatePlayerAnimation(dt);
     enemyAnim_.update(dt, enemies_, tuning_);
     updateDenChains(dt);
@@ -1433,7 +1469,11 @@ void GameApp::onVariableUpdate(float dt) {
             }
         }
     }
-    motes_.update(dt, camera().position());
+    if (inComb()) {
+        comb_.update(dt, character().position());
+    } else {
+        motes_.update(dt, camera().position());
+    }
     updateAudio(dt);
 }
 

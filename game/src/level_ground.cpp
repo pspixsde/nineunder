@@ -4,6 +4,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstring>
+#include <fstream>
 #include <functional>
 #include <unordered_map>
 
@@ -403,6 +405,43 @@ std::shared_ptr<const GroundField> buildGroundField(std::span<const GroundShape>
     g.landEdge = landLine.simple;
     g.walkEdge = walkLine.simple;
     NU_LOG_INFO("Level ground: {} shapes, {} x {} nodes, {} stretches of edge", shapes.size(), g.nx, g.nz, g.walkEdge.size());
+    return field;
+}
+
+std::shared_ptr<const GroundField> loadGroundField(const std::filesystem::path& path) {
+    std::ifstream in(path, std::ios::binary);
+    char magic[4]{};
+    int32_t size[2]{};
+    float origin[2]{};
+    in.read(magic, sizeof(magic));
+    in.read(reinterpret_cast<char*>(size), sizeof(size));
+    in.read(reinterpret_cast<char*>(origin), sizeof(origin));
+    if (!in || std::memcmp(magic, "NUGF", 4) != 0 || size[0] < 2 || size[1] < 2 || size[0] > 8192 || size[1] > 8192) {
+        NU_LOG_ERROR("No ground in {}", path.string());
+        return nullptr;
+    }
+    auto field = std::make_shared<GroundField>();
+    GroundField& g = *field;
+    g.origin = {origin[0], origin[1]};
+    g.nx = size[0];
+    g.nz = size[1];
+    const size_t count = static_cast<size_t>(g.nx) * static_cast<size_t>(g.nz);
+    g.height.resize(count);
+    std::vector<float> walk(count);
+    in.read(reinterpret_cast<char*>(g.height.data()), static_cast<std::streamsize>(count * sizeof(float)));
+    in.read(reinterpret_cast<char*>(walk.data()), static_cast<std::streamsize>(count * sizeof(float)));
+    if (!in) {
+        NU_LOG_ERROR("{} ends too soon", path.string());
+        return nullptr;
+    }
+    g.dry = true;
+    g.side.assign(count, 2.0f);
+    g.paved.assign(count, 0.0f);
+    const Contour line = contourOf(walk, g);
+    g.walk = distancesTo(line.edges, walk, g);
+    g.land = g.walk;
+    g.walkEdge = line.simple;
+    g.landEdge = line.simple;
     return field;
 }
 

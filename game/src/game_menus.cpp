@@ -271,6 +271,10 @@ ui::HudModel GameApp::buildHudModel() {
         m.place = here >= 0 ? encounter_.places[static_cast<size_t>(here)].title.c_str() : "";
         m.goal = journeyGoal();
     }
+    if (inComb()) {
+        m.place = "";
+        m.goal = "VELMORA'S COMB";
+    }
     m.enemiesAlive = here == encounter_.place ? encounter_.wave.remaining() + static_cast<int>(encounter_.arriving.size()) : 0;
     m.stirring = encounter_.phase == EncounterPhase::Stirring && encounter_.wave.sent == 0;
     m.wardens = testBoth_ || encounter_.phase == EncounterPhase::Wardens;

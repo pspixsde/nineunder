@@ -56,7 +56,7 @@ void GameApp::restartWorldLoops() {
             worldLoops_.push_back({handle, i});
         }
     }
-    const nu::Vec3 fall{0.0f, 2.0f, arena_.island.fallZ};
+    const nu::Vec3 fall = inComb() ? Comb::stormAt() : nu::Vec3{0.0f, 2.0f, arena_.island.fallZ}; // the storm roars as the ink fall does
     if (const nu::SoundHandle handle = sounds_.startLoop(Loop::InkFall, 2.0f, &fall)) {
         worldLoops_.push_back({handle, kNoObject});
     }
@@ -77,7 +77,7 @@ void GameApp::updateAudio(float) {
     // The intro has no music: water, wind and his breathing, then the arena theme with control.
     // Nor is there any from the vale on.
     const bool silent = screen_ == AppScreen::MapEditor || screen_ == AppScreen::Intro ||
-                        (inRun && (encounter_.valeLeft < 1.0f || (screen_ == AppScreen::Cutscene && cutscene_.kind == CutsceneKind::Vale)));
+                        (inRun && !inComb() && (encounter_.valeLeft < 1.0f || (screen_ == AppScreen::Cutscene && cutscene_.kind == CutsceneKind::Vale)));
     const Loop wanted = silent ? Loop::Count : (inRun ? Loop::ArenaMusic : Loop::MenuMusic);
     if (wanted != musicPlaying_) {
         audio().stopLoop(musicLoop_, kMusicFade);

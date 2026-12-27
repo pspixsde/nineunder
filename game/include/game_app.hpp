@@ -6,6 +6,7 @@
 #include "body_contact.hpp"
 #include "breakables.hpp"
 #include "bridge_chain.hpp"
+#include "comb.hpp"
 #include "camera_feel.hpp"
 #include "cutscene.hpp"
 #include "den_chains.hpp"
@@ -366,6 +367,22 @@ struct UiIcon {
     VkDescriptorSet descriptor = VK_NULL_HANDLE;
 };
 
+/// Everything that is one level's: the two that are built change places (GameApp::swapLevel).
+struct LevelWorld {
+    ArenaMap map{};
+    ArenaGreybox arena{};
+    Terrain terrain{};
+    ArenaGround ground{};
+    NavGrid nav{};
+    std::vector<NavObstacle> navObstacles;
+    std::vector<Obstacle> obstacles;
+    std::vector<nu::PhysicsBodyId> terrainBodies;
+    std::vector<std::vector<nu::PhysicsBodyId>> mapBodies;
+    std::vector<Breakable> breakables;
+    std::vector<ChainFloor> chainFloors;
+    std::vector<nu::PhysicsBodyId> bridgeBodies;
+};
+
 class GameApp final : public nu::Application {
 public:
     GameApp();
@@ -383,6 +400,14 @@ private:
     void buildArenaOne();
     void loadArenaOne();
     void buildTestingGround();
+    // Arena II (game_comb.cpp)
+    [[nodiscard]] bool inComb() const { return arenaMap_.arena == 2; }
+    void swapLevel();
+    /// The ink fall of Arena I ends here: he keeps his level, skills, curses and HP, and wakes in the puddle.
+    void enterComb();
+    /// Back to Arena I's world; nothing happens if he is in it.
+    void leaveComb();
+    void updateFall(float dt);
     void createLavaMeshes(nu::MeshFactory& factory);
     /// Everything that follows the map's terrain: surface, ground meshes, colliders, objects
     /// snapped onto the surface, prop colliders, navigation grid. On play entry / editor exit.
@@ -617,6 +642,8 @@ private:
     void leaveMapEditor(bool save);
     void startPlay();
     void startIntro();
+    /// He lies where he is and gets up; then he has control.
+    void beginWake(float yaw);
     void updateIntro(float dt);
     /// World point under the crosshair (enemy, prop, ground or far point) that shots aim at.
     [[nodiscard]] nu::Vec3 crosshairAimPoint();
@@ -654,6 +681,8 @@ private:
     /// `back`: how far behind his feet the middle of him comes to lie.
     void layOnGround(PlayerAnimInput& in, float back) const;
     void resetEncounter();
+    /// Nothing is in the air or under way any more, and he stands at the level's spawn, looking along `yaw`.
+    void clearBoard(float yaw);
     void syncEnemiesFromMap();
     // Encounter (game_encounter.cpp)
     void resetEncounterState();
@@ -900,6 +929,8 @@ private:
     [[nodiscard]] const std::vector<nu::DrawItem>& poolCurb(float radius);
     void drawAggroRadii(nu::RenderScene& scene);
     void applySceneMood(nu::RenderScene& scene);
+    /// Arena I itself: the ground, the wall, the vale and what stands about.
+    void drawArenaOne(nu::RenderScene& scene, const SpriteView& sprites, bool menu);
 
     [[nodiscard]] bool isSimulating() const;
     [[nodiscard]] bool barrierActive() const;
@@ -1097,6 +1128,10 @@ private:
     float screenTime_ = 0.0f;
     Death death_;
     float introTime_ = 0.0f;
+    float wakeYaw_ = -90.0f; ///< Which way he faces as he gets up.
+    Comb comb_;
+    LevelWorld otherLevel_;  ///< The level he is not in.
+    float fallTime_ = -1.0f; ///< Seconds into the ink fall; < 0: he is not in it.
     float abilityInputLockout_ = 0.0f; ///< > 0: ability / fire input ignored (just after the intro)
     bool requireFireRelease_ = false;
     float devAutoFire_ = 0.0f; ///< `--autofire secs` (dev): hold Fire this long, for scripted impact checks.

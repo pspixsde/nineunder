@@ -819,6 +819,7 @@ VkPipeline Renderer::createMeshPipeline(BlendMode mode, ShaderClass shader, bool
     case ShaderClass::Plain: constants.flagMask = kTextures; break;
     case ShaderClass::Surface: constants.flagMask = kTextures, constants.flagSet = static_cast<uint32_t>(kMapSurface); break;
     case ShaderClass::Molten: constants.flagMask = kTextures, constants.flagSet = static_cast<uint32_t>(kMapMolten); break;
+    case ShaderClass::Flesh: constants.flagMask = kTextures, constants.flagSet = static_cast<uint32_t>(kMapFlesh); break;
     case ShaderClass::Sky: constants.flagMask = 0u, constants.flagSet = static_cast<uint32_t>(kMapSky); break;
     case ShaderClass::Mist: constants.flagMask = 0u, constants.flagSet = static_cast<uint32_t>(kMapMist); break;
     case ShaderClass::Vale:
@@ -987,6 +988,7 @@ void Renderer::createPipelines() {
         build(shadowPipelines_[skinned ? 1 : 0], [=, this] { return createShadowPipeline(skinned); });
     }
     make(BlendMode::Opaque, ShaderClass::Sky, false);
+    make(BlendMode::Opaque, ShaderClass::Flesh, false);
     make(BlendMode::Alpha, ShaderClass::Mist, false);
     make(BlendMode::Masked, ShaderClass::Plain, false);
     make(BlendMode::Masked, ShaderClass::Surface, false);

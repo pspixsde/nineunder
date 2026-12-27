@@ -106,7 +106,7 @@ playtested the combined Arena I content before the editor patch. [Focused checks
   its own price in Nox or Pure Nox; minors
   change tuning numbers (effective tuning = file + owned effects), majors switch on
   behaviours: Kindling, Pyroclasm, Molten Wake, Twin Flow, Momentum, Cinder Rush, Barrier
-  Nova, Returning Fire. Full-screen constellation: pan, zoom toward the cursor, tooltips
+  Nova, Returning Fire. Full-screen constellation with an emblem per major and a sign, a mark and a number per minor: pan, zoom toward the cursor, a card per node
   with live before → after numbers and what they mean in a fight. A card shows Scoriath's
   passive, the finisher. The SKILLS hint glows when the Nox in hand pays for
   any minor next to him (gold for a major). `--skills id,id`, `--skillview`.

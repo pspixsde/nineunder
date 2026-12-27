@@ -511,7 +511,7 @@ another character's file has another. Scoriath's is the [finisher](#finisher).
 The price is the worth ÷ 5, rounded. The two minors that switch on a behaviour cost 2. `nu_tests` works the prices out again.
 
 **2. What he pays for, he feels.** A minor that adds damage or HP takes a shot off a kill or adds a blow to his life. (Until now
-the rule was the opposite: both fireball minors together changed nothing on an Imp or a hound.) The tooltip works out which.
+the rule was the opposite: both fireball minors together changed nothing on an Imp or a hound.) The card beside the node works out which.
 
 **3. The passive stays in reach.** No sum of minors lets plain hits skip past an Imp's weak window: with +27 % fireball damage
 three shots would kill it outright, and he could never tear it apart. That is why there is one fireball minor, at +18 %.

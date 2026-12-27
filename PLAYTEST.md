@@ -146,6 +146,19 @@ None open. Answered 2026-12-14:
 
 ## Session log
 
+### Unreleased — XP that crawls home, a skill tree with pictures, and everything together
+
+Owner request from chat: bits of XP that leave corpses and debris and travel over the ground into him, brighter the more there is; icons in the skill tree, with what each
+small one gives, and better spacing. Curses, dens and toll stones came together in the same step.
+Checked in scripted runs: the trails of an urn, an Imp, a Hellhound, a Brute, a finished Imp and both Wardens; the tree with nothing, some and all of it owned, at three window
+sizes and both ends of the zoom, and buying in it; `F` with a curse and a toll stone both in reach: the nearer one has it. The gate's scene now waits until the last Warden's XP
+has reached him. Not yet checked by hand:
+
+- Do the bits read as crawling in a real fight, or are they lost under the effects? Are an urn's too faint, a Warden's too many?
+- They make no sound of their own. Should they?
+- Can you tell what a minor does without pointing at it? Which sign is unclear?
+- Does the tree feel right to move about in with the mouse?
+
 ### Unreleased — Dens that are clefts, and toll stones broken by hand
 
 Owner request from chat: every Hellhound den a proper crack with depth and no way through its rock, better looking toll stones, and Scoriath breaking them

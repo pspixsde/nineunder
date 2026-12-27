@@ -92,7 +92,8 @@ void GameApp::updateEncounter(float dt) {
     }
     const auto readyForScene = [&] {
         e.phaseTimer -= dt;
-        const bool busy = dashActive() || ultCasting() || player_.reloading || !player_.windups.empty() || !character().onGround();
+        const bool xpOnItsWay = !xpSources_.empty() || !xpTrails_.bits().empty(); // the last Warden's is worth seeing
+        const bool busy = xpOnItsWay || dashActive() || ultCasting() || player_.reloading || !player_.windups.empty() || !character().onGround();
         return e.phaseTimer <= 0.0f && screen_ == AppScreen::Playing && !player_.finisher.active() && !player_.toll.active() && (!busy || e.phaseTimer < -4.0f);
     };
     const auto openDen = [&] {

@@ -13,6 +13,9 @@ more (0.21.0–0.24.0). Their entries group changes by theme. They have no separ
 
 - **Breaking things teaches a little.** Every prop he breaks himself gives a scrap of XP: 1 for an urn, a bone pile, an empty husk, a tally or a brazier,
   2 for a cage or a coffin. Everything in Arena I together is worth about one level more by the end.
+- **XP crawls home.** Whatever he kills or breaks sheds the XP it was worth: small embers seep out of the body or the debris, sink to the ground, run over it to him like
+  beetles and climb his legs into the cracks. An urn gives one or two dim ones, a Hellhound a handful, a Warden a bright stream, and he glows a little as they go in.
+  The XP itself still counts at once.
 - **Curses: a second thing to build on.** What others left unlived has hardened into stones with a rune, and Scoriath melts them into his crust. He carries
   two active ones (`1` and `2`) and four passive ones; all of them show in the HUD, with their cooldowns and what they have built up. There are twelve in three
   ranks: Faded, Restless and Unbroken.
@@ -43,7 +46,10 @@ more (0.21.0–0.24.0). Their entries group changes by theme. They have no separ
 - **The barrier's icon is a shield.** A cracked, molten one, with Scoriath's horns over its rim.
 - **Nox and Pure Nox sit straight.** Each flame burns in the middle of a ring of its own, both rows line up with the level medallion, and the labels share a column.
 - **New lettering for numbers, keys and text.** Carved capitals and digits, and a book face for whatever you read, in the HUD, the skill tree and every menu.
-- In the skill tree the nodes no longer grow into each other at a large interface scale, and each branch's name stands beside its last node.
+- **The skill tree has pictures.** Every major has an emblem of its own in a frame of rock: bare stone until he owns it, then molten, and the last one of each branch burns.
+  A minor shows what it works on (fireball, clip, health, wave, dash, burning ground, shield, ultimate), a small mark for how (more, sooner, longer, farther), and what it gives:
+  `+18%`, `−1.5 s`. The branches fan out over the whole screen, nothing touches its neighbour, and the links are cracks that fill with melt.
+  What a node does stands on a card beside it, with its numbers before and after. No price, effect or path has changed.
 - **The drawbridge comes down for real.** Each toll chain runs over an iron drum on its pylon and is worked out link by link: it keeps its length, bends no further
   than links can, swings, drags and piles up where it falls. In the scene the last pawl slips, the drums let go, the leaf tips and falls toward the far bank, pulls
   the loose chains over the drums and lands in dust.

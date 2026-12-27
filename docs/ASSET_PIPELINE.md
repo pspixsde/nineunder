@@ -47,8 +47,10 @@ python assets/source/ui/compose.py build/ui_layers
 Each script takes names after the folder to rebuild only those. File names and order match `ui::Art` in
 `game/include/ui/hud.hpp`; `hud.cpp` relies on the frames' slot sizes, noted next to each frame in `render_frames.py`.
 
-Two more scripts need neither Blender nor layers. `python assets/source/ui/curses.py` draws the curse stones and their signs and writes the
+Three more scripts need neither Blender nor layers. `python assets/source/ui/curses.py` draws the curse stones and their signs and writes the
 same signs as strokes into `assets/data/curses.json` (`--sheet file.png` shows all of them at HUD size).
+`python assets/source/ui/skills.py` draws the skill tree's emblems (molten and cold) and signs; `--sheet file.png` shows them at the tree's sizes. Its order is
+that of `kSkillEmblems` and `kSkillSigns` in `game/include/skill_tree.hpp`: a new picture goes in at the same place in both.
 `python assets/source/fonts/make_fonts.py` (fontTools) cuts the game's fonts from Cinzel and EB Garamond.
 
 ## Before committing

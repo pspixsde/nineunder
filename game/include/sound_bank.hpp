@@ -48,6 +48,15 @@ enum class Sfx : std::uint8_t {
     BruteSwing,  ///< ...comes down
     BruteSlam,   ///< ...and lands
     BruteDeath,
+    NestWake,     ///< a nest clenches and its holes tear open
+    NestHit,      ///< a blow goes through it
+    NestBurst,    ///< it bursts along the groove
+    SwarmerEmerge, ///< one squeezes out of a hole
+    SwarmerRear,  ///< it hangs back, jaws clicking: the warning
+    SwarmerDart,  ///< it throws itself forward
+    SwarmerBite,
+    SwarmerDeath,
+    SwarmerLand,  ///< it hits the ground, dead
     SnareDraw,   ///< a Warden pulls the chain snare off his hip
     SnareWhirl,  ///< ...once for every turn over his head
     SnareCatch,  ///< it wraps round Scoriath
@@ -87,6 +96,7 @@ enum class Loop : std::uint8_t {
     Vale,     ///< Sun-Glint Vale: wind in the grass, birds (the cutscenes at the gate)
     ValeFade, ///< it goes; a loop only so that a skipped scene can stop it
     UltBurn,
+    Swarm, ///< wings: one bed for all that fly
     MenuMusic,
     ArenaMusic,
     Count

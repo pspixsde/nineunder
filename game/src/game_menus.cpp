@@ -297,7 +297,7 @@ ui::HudModel GameApp::buildHudModel() {
             m.wardenHp[imp.warden.mirrored ? 1 : 0] = imp.hp / std::max(imp.maxHp, 1.0f);
             m.enraged = imp.warden.enraged;
         }
-        if (imp.riseTimer > 0.0f || imp.held()) {
+        if (imp.riseTimer > 0.0f || imp.held() || (imp.flies() && imp.hp >= imp.maxHp) || (imp.type == EnemyType::Nest && !imp.aggroed)) {
             continue; // no bar until it is all the way out, or once he has it by the throat
         }
         nu::Vec2 screen{};

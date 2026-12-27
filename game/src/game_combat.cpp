@@ -151,7 +151,7 @@ void GameApp::damagePlayer(float amount, const nu::Vec3& hitPos) {
     amount = crustDamage(amount);
     cursePlay_.losses.push_back({std::min(amount, run_.hp), 0.0f});
     run_.hp = std::max(0.0f, run_.hp - amount);
-    player_.damageFlash = std::max(player_.damageFlash, 0.45f);
+    player_.damageFlash = std::max(player_.damageFlash, amount < 24.0f ? 0.2f : 0.45f); // a swarm would keep the screen red
     spawnDamageNumber(hitPos + nu::Vec3{0.0f, 0.5f, 0.0f}, amount);
     if (run_.hp > 0.0f && hurtSoundCooldown_ <= 0.0f) {
         sounds_.play(Sfx::PlayerHurt);
@@ -663,6 +663,7 @@ void GameApp::updateVfx(float dt) {
     impactFx_.update(dt);
     updateXpTrails(dt);
     sludge_.update(dt, terrain_);
+    hiveFx_.update(dt, terrain_);
     for (TrailParticle& p : trailParticles_) {
         p.age += dt;
         p.position.y += 0.35f * dt;

@@ -377,7 +377,41 @@
       "turnRate": 160,
       "attackDamage": 190,
       "xp": 190
+    },
+    "swarmer": {
+      "maxHp": 30,
+      "bodyRadius": 0.42,
+      "halfHeight": 0.36,
+      "xp": 2,
+      "chaseSpeed": 8.5,
+      "attackRange": 5.5,
+      "attackInterval": 3.6,
+      "windupDuration": 0.4,
+      "attackDamage": 20,
+      "biteRadius": 0.62
+    },
+    "nest": {
+      "maxHp": 540,
+      "bodyRadius": 1.15,
+      "halfHeight": 1.55,
+      "xp": 40,
+      "aggroRadius": 13
     }
+  },
+  "swarm": {
+    "burst": 12,
+    "burstSeconds": 1.6,
+    "follow": 3,
+    "followEvery": 5,
+    "alive": 16,
+    "last": 3,
+    "leash": 34,
+    "forget": 5,
+    "divers": 3,
+    "ring": 3.1,
+    "dartSpeed": 11,
+    "diveSpeed": 14.5,
+    "thrust": 48
   },
   "bodies": {
     "heavyKnockback": 0.5,

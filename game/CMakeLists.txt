@@ -19,6 +19,8 @@ add_library(NineUnderLogic STATIC
     src/progression.cpp
     src/prop_shapes.cpp
     src/skill_tree.cpp
+    src/swarm.cpp
+    src/nest_holes.cpp
     src/terrain.cpp
     src/tuning.cpp
     src/curses.cpp
@@ -44,6 +46,7 @@ add_executable(NineUnder
     src/game_enemy_ai.cpp
     src/game_scavenger.cpp
     src/game_wardens.cpp
+    src/game_swarm.cpp
     src/game_snare.cpp
     src/game_snare_fx.cpp
     src/game_finisher.cpp
@@ -70,6 +73,7 @@ add_executable(NineUnder
     src/steel_fx.cpp
     src/body_fire.cpp
     src/sludge_fx.cpp
+    src/hive_fx.cpp
     src/ink_fx.cpp
     src/impact_fx.cpp
     src/fissures.cpp

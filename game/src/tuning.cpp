@@ -216,6 +216,23 @@ std::vector<TuningField> tuningFields(Tuning& t) {
 
     for (EnemyArchetype& e : t.enemies) {
         const std::string k = std::string("enemies.") + e.id + ".";
+        if (e.attack == EnemyAttack::AirDive || e.attack == EnemyAttack::None) {
+            add(k + "maxHp", e.maxHp);
+            add(k + "bodyRadius", e.bodyRadius);
+            add(k + "halfHeight", e.halfHeight);
+            addInt(k + "xp", e.xp);
+            if (e.attack == EnemyAttack::None) {
+                add(k + "aggroRadius", e.aggroRadius);
+                continue;
+            }
+            add(k + "chaseSpeed", e.chaseSpeed);
+            add(k + "attackRange", e.attackRange);
+            add(k + "attackInterval", e.attackInterval);
+            add(k + "windupDuration", e.windupDuration);
+            add(k + "attackDamage", e.attackDamage);
+            add(k + "biteRadius", e.biteRadius);
+            continue;
+        }
         add(k + "maxHp", e.maxHp);
         add(k + "bodyRadius", e.bodyRadius);
         add(k + "halfHeight", e.halfHeight);
@@ -315,6 +332,21 @@ std::vector<TuningField> tuningFields(Tuning& t) {
             add(k + "shieldSpeed", e.shieldSpeed);
         }
     }
+
+    SwarmTuning& sw = t.swarm;
+    addInt("swarm.burst", sw.burst);
+    add("swarm.burstSeconds", sw.burstSeconds);
+    addInt("swarm.follow", sw.follow);
+    add("swarm.followEvery", sw.followEvery);
+    addInt("swarm.alive", sw.alive);
+    addInt("swarm.last", sw.last);
+    add("swarm.leash", sw.leash);
+    add("swarm.forget", sw.forget);
+    addInt("swarm.divers", sw.divers);
+    add("swarm.ring", sw.ring);
+    add("swarm.dartSpeed", sw.dartSpeed);
+    add("swarm.diveSpeed", sw.diveSpeed);
+    add("swarm.thrust", sw.thrust);
 
     BodyTuning& body = t.bodies;
     add("bodies.heavyKnockback", body.heavyKnockback);

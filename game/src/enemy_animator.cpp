@@ -46,8 +46,11 @@ float blendSeconds(std::string_view from, std::string_view to) {
     if (from == "finished" || to == "finished") {
         return 0.13f;
     }
-    if (to == "land") {
+    if (to == "land" || (from == "dive" && to == "bite")) {
         return 0.05f;
+    }
+    if (from == "bite" || to == "rear" || (from == "emerge" && (to == "fly" || to == "dash"))) {
+        return 0.16f; // a swarmer: out of these it only has to find its beat again
     }
     if (from == "scavenge" || (from.starts_with("shield") && from != "shield_lower" && !to.starts_with("shield"))) {
         return 0.24f; // he straightens up; the coffin has to come round from before him
@@ -113,6 +116,23 @@ void tint(std::span<nu::DrawItem> draws, const Enemy& e, const Tuning& tuning, f
     const auto& arch = tuning.enemies[static_cast<size_t>(e.type)];
     const bool hound = e.type == EnemyType::Hellhound;
     const bool brute = e.type == EnemyType::Brute || e.type == EnemyType::Warden;
+    if (e.type == EnemyType::Swarmer || e.type == EnemyType::Nest) { // nothing in them glows: the outline says it all
+        nu::Vec4 rim{0.86f, 0.70f, 0.60f, 0.16f};
+        const float flash = e.alive ? e.hitFlashTimer : feel.hitFlash - std::max(0.0f, e.deathTime); // no timer runs on in the dead
+        if (e.alive && e.windingUp) {
+            rim = {1.0f, 0.14f, 0.03f, 0.40f + 0.55f * std::clamp(1.0f - e.windupTimer / std::max(arch.windupDuration, 0.001f), 0.0f, 1.0f)};
+        } else if (flash > 0.0f) {
+            rim = glm::mix(rim, nu::Vec4{1.0f, 0.72f, 0.42f, 0.9f}, std::clamp(flash / std::max(feel.hitFlash, 0.001f), 0.0f, 1.0f));
+        } else if (e.alive && !e.burnStacks.empty()) {
+            rim = {1.0f, 0.42f, 0.08f, 0.8f};
+        } else if (!e.alive) {
+            rim.a = 0.05f;
+        }
+        for (auto& draw : draws) {
+            draw.material.rim = rim;
+        }
+        return;
+    }
     nu::Vec4 rim = hound ? nu::Vec4{0.55f, 0.62f, 0.7f, 0.28f} : kImpRim;
     nu::Vec3 glow{0.0f};
     float scale = 1.0f;
@@ -230,6 +250,11 @@ void EnemyAnimator::load(nu::Renderer& renderer, const EnemyArchetypes& types) {
         std::vector<nu::Mat4> globals, palette;
         nu::sampleClip(skeleton, *c.model->findAnimation("idle"), 0.0f, false, pose);
         nu::computeSkinPalette(skeleton, pose, globals, c.idle);
+        if (i == static_cast<size_t>(EnemyType::Nest)) {
+            for (size_t k = 0; k < kNestHoles; ++k) {
+                nestHoles_[k] = skeleton.find("hole_" + std::to_string(k));
+            }
+        }
         if (i == static_cast<size_t>(EnemyType::Brute)) {
             c.coffin = skeleton.find("coffin");
         }
@@ -280,6 +305,12 @@ void EnemyAnimator::destroy(nu::Renderer& renderer) {
     }
 }
 
+void EnemyAnimator::forget(size_t index) {
+    if (index < poses_.size()) {
+        poses_[index] = {};
+    }
+}
+
 nu::Vec3 EnemyAnimator::spitOrigin(const nu::Vec3& feet, float yaw) const {
     return nu::Vec3{placement(feet, yaw, EnemyType::Imp) * nu::Vec4{mouth_, 1.0f}};
 }
@@ -303,7 +334,14 @@ void EnemyAnimator::update(float dt, std::span<const Enemy> enemies, const Tunin
         const auto& feel = tuning.feel;
         const bool finishing = e.finisherTime >= 0.0f;
         const float fall = fallSeconds(e);
+        const bool swarmer = e.type == EnemyType::Swarmer;
+        const bool nest = e.type == EnemyType::Nest;
         state.sink = e.alive ? 0.0f : corpseSinkPhase(e.deathTime, fall, feel.corpseHold, feel.corpseSink);
+        if (swarmer && e.deathTime >= 0.0f) { // it has to come down first
+            state.sink = e.swarm.move == SwarmMove::Lie ? corpseSinkPhase(e.swarm.time, kSwarmLand, feel.corpseHold, feel.corpseSink) : 0.0f;
+        } else if (nest && e.deathTime >= 0.0f) {
+            state.sink = 0.0f; // the wreck stays
+        }
         if (state.sink >= 1.0f) {
             continue;
         }
@@ -327,12 +365,15 @@ void EnemyAnimator::update(float dt, std::span<const Enemy> enemies, const Tunin
         state.lastPosition = e.position;
         nu::Vec3 feet = e.position;
         const float scale = enemyModelScale(arch);
-        feet.y -= scale * state.sink * (brute ? 1.4f : 0.95f);
+        feet.y -= scale * state.sink * (brute ? 1.4f : swarmer ? 0.4f : 0.95f);
         if (finishing != state.finishing) {
             state.finishing = finishing;
             state.pin = nu::Vec3{0.0f};
         }
         state.root = glm::translate(nu::Mat4{1.0f}, state.pin) * placement(feet, state.yaw, e.type, scale);
+        if (swarmer) {
+            state.root *= swarmerLean(e.swarm);
+        }
         if (hound) {
             const float flat = state.sink > 0.0f || !e.alive ? 0.35f : 1.0f; // a corpse already lies along the ground
             state.root *= glm::rotate(nu::Mat4{1.0f}, -state.slope * flat, nu::Vec3{1.0f, 0.0f, 0.0f}) *
@@ -397,7 +438,14 @@ void EnemyAnimator::update(float dt, std::span<const Enemy> enemies, const Tunin
                 bendInto(state.pose, state, e, c.spine, c.neck);
             }
         }
-        const bool committed = e.type == EnemyType::Warden &&
+        if (nest) {
+            for (size_t k = 0; k < kNestHoles; ++k) {
+                if (nestHoles_[k] >= 0 && e.nest.gape[k] >= 0.0f) {
+                    state.pose[static_cast<size_t>(nestHoles_[k])].scale *= holeGape(e.nest.gape[k]);
+                }
+            }
+        }
+        const bool committed = swarmer || nest || e.type == EnemyType::Warden &&
                                (e.ai != EnemyAiState::Chase || e.warden.roarLeft > 0.0f || e.warden.lantern != LanternMove::Down || e.warden.snareTime >= 0.0f || e.warden.emergeTime >= 0.0f);
         if (e.type == EnemyType::Warden && e.alive && !committed && !e.windingUp && e.staggerTimer <= 0.0f) {
             bendInto(state.pose, state, e, {}, c.neck); // working his way round him, he does not take his eyes off him
@@ -642,6 +690,11 @@ bool EnemyAnimator::appendDraws(std::vector<nu::DrawItem>& draws, size_t index, 
     const size_t first = draws.size();
     c.model->appendDraws(draws, state.renderRoot, 0, state.renderPalette);
     tint(std::span{draws}.subspan(first), e, tuning, time_);
+    if (e.type == EnemyType::Swarmer) { // its wings: swarmer_export.py puts them last
+        nu::DrawItem& wings = draws.back();
+        wings.blend = nu::BlendMode::Alpha;
+        wings.castShadow = false;
+    }
     constexpr size_t kGlassDraw = 3; // chr_warden/export.py: the glass of the lantern is the last of his parts
     if (e.type == EnemyType::Warden && draws.size() - first > kGlassDraw) {
         // Smoked glass, and nothing behind it until it has drunk. The fire inside: GameApp::drawWardenLights.

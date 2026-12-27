@@ -377,7 +377,11 @@ Enemy& GameApp::spawnHunter(EnemyType type, const nu::Vec3& position, float yaw,
 }
 
 void GameApp::moveEnemy(Enemy& enemy, const nu::Vec3& delta) {
-    if (enemy.held() || enemy.leap.active() || enemy.halted > 0.0f) {
+    if (enemy.held() || enemy.leap.active() || enemy.halted > 0.0f || enemy.type == EnemyType::Nest) {
+        return;
+    }
+    if (enemy.flies()) { // a shove throws it
+        enemy.swarm.velocity += delta * 4.0f;
         return;
     }
     // Walk in short steps so a big shove (knockback) cannot hop a wall or a basin rim.

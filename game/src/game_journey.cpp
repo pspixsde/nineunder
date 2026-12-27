@@ -161,7 +161,10 @@ bool GameApp::nearPlace(int place, const nu::Vec3& p, float margin) const {
 }
 
 int GameApp::aliveIn(int place) const {
-    return static_cast<int>(std::count_if(enemies_.begin(), enemies_.end(), [&](const Enemy& e) { return e.alive && e.place == place; }));
+    return static_cast<int>(std::count_if(enemies_.begin(), enemies_.end(), [&](const Enemy& e) {
+        const bool lastOnes = e.type == EnemyType::Nest && e.deathTime >= 0.0f && (e.nest.dead == 0.0f || e.nest.toCome > 0); // still to crawl out
+        return (e.alive || lastOnes) && e.place == place;
+    }));
 }
 
 bool GameApp::noticesHim(const Enemy& enemy, float distance) {

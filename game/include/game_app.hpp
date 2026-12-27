@@ -36,6 +36,7 @@
 #include "settings.hpp"
 #include "skill_tree.hpp"
 #include "sludge_fx.hpp"
+#include "hive_fx.hpp"
 #include "sound_bank.hpp"
 #include "surface.hpp"
 #include "terrain.hpp"
@@ -727,6 +728,20 @@ private:
     void rattleHusk(size_t object, float strength);
     Enemy& spawnHunter(EnemyType type, const nu::Vec3& position, float yaw, int place);
     void bringOutWardens();
+    // Swarmers and nests (game_swarm.cpp, swarm.hpp). Both return the index in enemies_ and may move that list.
+    /// A nest on the ground at `position`: asleep until he comes near or hurts it. All it needs to be part of an arena.
+    size_t spawnNest(const nu::Vec3& position, float yaw, int place);
+    /// One out of a hole at `mouth` along `way`; `crawl` > 0: on the ground there, crawling for so many seconds first.
+    size_t spawnSwarmer(int nest, const nu::Vec3& mouth, const nu::Vec3& way, float crawl, bool pays);
+    [[nodiscard]] int swarmOf(int nest) const; ///< Of its swarmers, those that live.
+    void updateSwarm(float dt);
+    void updateNest(size_t index, float dt);
+    void updateSwarmer(Enemy& enemy, float dt);
+    void burstNest(const Enemy& nest);
+    /// One of his shots hit it: what flies off it, and which way that throws it.
+    void strikeSwarm(Enemy& enemy, float damage, const nu::Vec3& at, const nu::Vec3& dir);
+    void clearSwarm();
+    void updateSwarmSound();
     void setGateClosed(bool closed);
     /// How far the gate is down in this frame, between two ticks.
     [[nodiscard]] float gateShown() const;
@@ -1026,6 +1041,7 @@ private:
     BodyFire bodyFire_;
     AbilityFx abilityFx_;
     SludgeFx sludge_;
+    HiveFx hiveFx_;
     InkFx inkFx_;
     ImpactFx impactFx_;
     XpTrails xpTrails_;
@@ -1037,6 +1053,7 @@ private:
     nu::SoundHandle musicLoop_ = 0;
     Loop musicPlaying_ = Loop::Count;
     nu::SoundHandle ultLoop_ = 0;
+    nu::SoundHandle swarmLoop_ = 0;
     nu::SoundHandle valeLoop_ = 0;
     nu::SoundHandle valeFade_ = 0;
     std::vector<WorldLoop> worldLoops_; // braziers, ink pools
@@ -1053,6 +1070,10 @@ private:
     std::string controlsNotice_;
 
     std::vector<Enemy> enemies_{};
+    std::vector<nu::PhysicsBodyId> nestBodies_; ///< By index in enemies_: what stands in his way of a nest.
+    std::vector<SwarmerState*> swarmRing_;      ///< Scratch of updateSwarm: those that circle him...
+    std::vector<nu::Vec3> swarmAt_;             ///< ...and the middle of everyone in the air.
+    int swarmDivers_ = 0;                       ///< Attack right now.
     std::vector<BodyContact> nearBodies_; ///< Scratch of walkAmongEnemies.
     Tuning tuningBase_{}; ///< As loaded from tuning.json.
     Tuning tuning_{};     ///< What plays: tuningBase_ with the owned skills applied (refreshSkills).

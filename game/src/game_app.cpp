@@ -62,7 +62,7 @@ void GameApp::onInit() {
             testBoth_ = true;
         }
         if (!testEnemy_) {
-            throw std::invalid_argument("--test-enemy expects imp, hellhound, brute, warden or wardens");
+            throw std::invalid_argument("--test-enemy expects imp, hellhound, brute, warden, wardens, swarmer or nest");
         }
     }
     character().setFoothold(isFoothold);
@@ -150,7 +150,7 @@ void GameApp::onInit() {
     // q@1.5,dash@3,dashleft@5` uses abilities at those seconds into play (dashleft / dashright
     // steer the dash as if A / D were held; also barrier, ult, reload; bite60 deals 60 damage the barrier can take; walk / walkturn walk 1.6 s straight
     // or curving, hug8 presses against the nearest enemy for 8 s and orbit8 circles it, next is F6 on the testing ground, exitwalk through the gate; skip skips a cutscene; vale0.6 leaves that much of the vale; shot takes a screenshot at that play time next to `--screenshot`, which itself
-    // fires later and quits; slay kills one targetable enemy; imp2.6 puts a badly hurt Imp 2.6 m in front of him, finish finishes it);
+    // fires later and quits; slay kills one targetable enemy; imp2.6 puts a badly hurt Imp 2.6 m in front of him, nest12 a nest 12 m, finish finishes it);
     // `--level N` starts at level N; `--shotview file.ppm` paints what shots hit
     // from the camera, to hold against a screenshot: scenery that is missing there lets shots through;
     // `--orbit yaw,pitch,distance[,height]` looks at him from there while he keeps aiming where he was;
@@ -349,6 +349,7 @@ void GameApp::onShutdown() {
     }
     abilityFx_.destroy(renderer().meshes());
     sludge_.destroy(renderer().meshes());
+    hiveFx_.destroy(renderer().meshes());
     inkFx_.destroy(renderer().meshes());
     renderer().meshes().destroy(basaltMesh_);
     renderer().meshes().destroy(cubeMesh_);
@@ -378,6 +379,7 @@ void GameApp::buildArenaOne() {
     createLavaMeshes(factory);
     abilityFx_.create(factory);
     sludge_.create(factory);
+    hiveFx_.create(factory);
     inkFx_.create(factory);
     playerMesh_ = factory.createCapsule(0.4f, 0.5f, 10);
     impMesh_ = factory.createCapsule(0.35f, 0.45f, 10);
@@ -1435,6 +1437,7 @@ void GameApp::onFixedUpdate(float dt) {
     updateTollBreak(dt);
     updateFootsteps();
     updateEnemyAi(dt);
+    updateSwarm(dt);
     updateEncounter(dt);
     updateProjectiles(dt);
     updateSnares(dt);

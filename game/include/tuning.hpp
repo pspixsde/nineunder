@@ -327,6 +327,7 @@ struct Tuning {
     CurseTuning curses{};
     FinisherTuning finisher{};
     EnemyArchetypes enemies = defaultEnemyArchetypes();
+    SwarmTuning swarm{};
     BodyTuning bodies{};
     EncounterTuning encounter{};
     BreakableTuning breakables{};

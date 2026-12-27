@@ -305,6 +305,53 @@ under `events` in `clips.json`.
 where iron meets stone there are chips and dust, never fire (`steel_fx.cpp`). The lantern's glass, embers,
 flames and light all follow how full it is (`drawWardenLights`); empty, it has none.
 
+### Velmora (`chr_velmora`) — the queen in the wall
+
+The boss of Arena II (`LORE.md`). Model and clips only: nothing in the game loads her yet, and she stands on no map.
+True metres, so draw her at scale 1: about 15 m tall, floor at y = 0, growing out of a wall at z = 0 and facing +Z; +X is her left. She never leaves the wall.
+337k triangles, 141 joints, 55 clips at 60 fps, 69 MB. Shape and colour follow the owner's reference pictures, which are only on the owner's PC, not in git.
+
+Everything is in `assets/source/character/chr_velmora/`, run in this order with the same Python as Scoriath's (a GPU is needed); work files go to `build/velmora/`:
+
+| Script | Job |
+|--------|-----|
+| `shape.py`, `sculpt.glsl`, `paint.glsl` | Her measures; the sculpt as a distance field; her colours. `gpu.py` runs them |
+| `rig.py` | The joints |
+| `build_body.py` | Cuts the mesh from the sculpt, thins and skins it |
+| `bake.py` | UVs and textures |
+| `check.py [clips]` | Measures every clip: sliding feet, floor, jerks, loop seams, joins, scythes cutting through her |
+| `export.py` | The GLB and `clips.json` |
+| `preview.py out.jpg [clips] [count] [angles]` | Pictures without the game; `out.gif` moves |
+
+**Clips** (`clips.py`) are key poses on the channels of `solver.py`; feet and scythes are solved. Sacs, collar, small claws and strings of spit follow in `hang.py`.
+Blows come as `_windup`, `_strike`, `_recover`; states as `_start`, `_loop`, `_end`. Within one of these each part starts on the exact pose the last one ended on.
+All begin and end within about 4 cm of the first frame of `idle`, so blend for a moment. `_l` and `_r` are mirrored; `_l` is her left.
+
+| Clip | Cue |
+|---|---|
+| `idle`, `sleep` | Loops of 8 and 6 s |
+| `wake`, `roar` | Eye by eye, then up; the scream runs from 0.95 to 2.30 s |
+| `slam_*` | One scythe overhead into the floor, 15 m out |
+| `sweep_*` | Flat across the room at about 1 m, 0.10 to 0.36 s |
+| `pierce_*` | Her longest reach: 18.7 m out |
+| `crush` | Both scythes |
+| `stomp_*` | A front claw, for whoever is under her |
+| `snap` | Her jaws, right in front of her |
+| `storm`, `drain` | She rides the storm, both scythes raised; she bows over the souls and drinks, a gulp at 0.55 and 1.75 s of the loop |
+| `flinch_*`, `stagger`, `panic` | Hit; down and open; limbs thrown aside, her front bare |
+| `death` | 7 s; the last pose is the corpse |
+
+`clips.json` has the moment of every hit and where it lands (`events`, metres in her own space), and the path of both scythes, wrist and tip, every 1/30 s (`scythes`).
+
+**Eyes.** Eleven, each its own weak spot: `chest_l/r/s`, `head_lo_l/r`, `head_hi_l/r`, `back_l/r`, `flank_l/r`. Body clips already blink and look around.
+`eyes_closed`, `eyes_opening`, `eyes_closing`, `eyes_burst` and `eyes_gone` move eyes only. Lay one over the body clip for a single eye with `blendPoses` and a joint mask of
+`eye_`, `lidu_`, `lidl_` and `gore_` plus its name. The place of joint `eye_<name>` is where to aim.
+
+**The wall.** Material `velmora_hive` is the piece of wall and the webs she hangs in. It is a draw of its own, so leave it out if the chamber brings its own wall; it has no back.
+
+**Open.** Her heart is not modelled (`LORE.md` leaves it undecided). She has no collision, sounds or effects.
+Not yet checked by hand: seen in the engine as still pictures of single poses, and in motion only as strips from `preview.py`.
+
 ### Enemy playback and export
 
 **Out of the husk.** The Imp's `hatch` (`chr_imp_moves.glb`, `moves.py`, 0.7 s = `enemies.imp.riseDuration`) starts folded up as the husk sat and ends standing.

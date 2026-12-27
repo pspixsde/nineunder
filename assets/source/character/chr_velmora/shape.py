@@ -58,7 +58,7 @@ COLLAR = [(0, 5.15, 1), (.45, 5.62), (.95, 5.80), (1.35, 5.70, 1), (1.55, 6.25),
 
 # ---- limbs: drawn flat, x out from the body and y up, the joints of a leg and of a scythe arm ------------------------
 LEG = {"s": (0, 0), "e": (.50, -2.35), "k": (4.15, -1.10), "a": (5.85, -5.62), "f": (6.05, -7.45)}
-ARM = {"s": (0, 0), "l": (3.05, 2.62), "w": (6.95, 1.18), "c": (9.00, -.35), "t": (8.05, -4.05)}
+ARM = {"s": (0, 0), "l": (3.05, 2.62), "w": (6.95, 1.18), "c": (9.00, -.35), "t": (8.05, -4.05), "m": (6.30, .995)}
 TOES = ((0.0, 1.12), (78.0, .92), (-82.0, .88))         # degrees round the ankle from straight out, size
 
 # where each limb grows out of her left side, the way it points round y (0: straight out, 90: to the front), its size

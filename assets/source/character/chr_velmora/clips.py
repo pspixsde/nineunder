@@ -304,11 +304,12 @@ def crush():
     o = P()
     dip = P(tp=7, ty=-.9, tz=.2, np=10, fp=5, jaw=5, breath=.8, **both(8.2, 4.0, 12.2, (0, -.98, .1), 0))
     up = P(tp=-16, ty=1.1, tz=-.9, ap=-3, np=-20, fp=-2, jaw=32, mo_l=30, mo_r=30, cp=-6, wide=1, breath=1.2, **both(6.0, 18.0, 7.6, (.10, .93, -.25), 0, (1, .3, .2)))
+    round_ = P(tp=-4, ty=.1, tz=-.3, np=-4, fp=2, jaw=16, breath=1, **both(13, 12, 10, (.95, .2, .25), 0, (1, .3, .1)))    # the blades turn over well clear of her
     top = P(up, tp=-18.5, ty=1.25, tz=-1.05, np=-23, breath=1.4, **both(6.2, 18.0, 6.2, (.08, .82, -.55), 0, (1, .3, .2)))
     go = P(tp=0, ty=.4, tz=.5, np=-4, jaw=36, mo_l=32, mo_r=32, wide=1, **both(4.8, 15.2, 13.8, (-.05, .5, .86), .55, (.9, .6, 0)))
     down = P(tp=15, ty=-1.35, tz=1.3, ap=2.5, np=10, fp=-14, jaw=34, mo_l=30, mo_r=30, breath=-1, wide=1, **both(2.0, -.6, 15.0, (-.05, -.86, .50), 1, (.6, 1, 0)))
     deep = P(down, tp=18.5, ty=-1.75, tz=1.45, np=17, fp=-8, jaw=16, breath=-1.3, wide=.2)
-    c = perform([(0, o), (.45, dip), (1.0, up), (1.38, top), (1.5, P(top, tp=-18.2)), (1.64, go), (1.72, down, "lr"), (1.88, deep), (2.55, P(deep, tp=16.5, ty=-1.5, breath=.2, jaw=10, blink=.35)), (3.0, P(tp=6, ty=-.4, np=5, jaw=8, breath=.6, **both(3.4, .7, 14.2, (.04, -.92, .32), .75, (.6, 1, 0)))),
+    c = perform([(0, o), (.45, dip), (.76, round_), (1.0, up), (1.38, top), (1.5, P(top, tp=-18.2)), (1.64, go), (1.72, down, "lr"), (1.88, deep), (2.55, P(deep, tp=16.5, ty=-1.5, breath=.2, jaw=10, blink=.35)), (3.0, P(tp=6, ty=-.4, np=5, jaw=8, breath=.6, **both(3.4, .7, 14.2, (.04, -.92, .32), .75, (.6, 1, 0)))),
                  (3.5, P(tp=-1.2, ty=.15, np=-2, breath=.3, **both(7.7, 6.0, 12.9, (.12, -.96, .2), 0, (.1, 1, 0)))), (4.1, o)])
     tremble(c, 1.0, 1.42, 1.2, 4)
     jolt(c, 1.72, 1.9)
@@ -471,13 +472,13 @@ def death():
     o = P()
     scream = P(tp=-19, ty=1.2, tz=-1.0, ap=-3, np=-26, fp=-8, jaw=43, mo_l=44, mo_r=44, cp=-7, wide=1, breath=1, **both(12.8, 13.4, 8.0, (.7, .7, -.1), 0, (.5, .8, -.3)))
     reel = P(tp=-2, ty=.2, tx=-.6, tw=-12, tr=9, np=-8, nw=-16, nr=12, fr=12, jaw=30, mo_l=30, mo_r=36, breath=-.5, **arm("l", 11.6, 12.0, 11.0, (.3, .5, .6), 0, (.6, .8, 0)), **arm("r", 12.8, 5.6, 9.6, (.7, -.7, .1), 0))
-    prop = P(tp=11, ty=-1.0, tz=.8, tw=-6, tr=-6, np=12, nw=6, fr=-6, jaw=22, mo_l=16, mo_r=20, blink=.2, breath=-.6, **arm("l", 5.0, -.7, 15.0, (-.05, -.93, .36), 1, (.8, 1, 0)), **arm("r", 11.4, 3.2, 11.6, (.5, -.85, .2), .3))
+    prop = P(tp=11, ty=-1.0, tz=.8, tw=-6, tr=-6, np=12, nw=6, fr=-6, jaw=22, mo_l=16, mo_r=20, blink=.2, breath=-.6, **arm("l", 6.4, -.7, 14.2, (-.05, -.93, .36), 1, (.8, 1, 0)), **arm("r", 11.4, 3.2, 11.6, (.5, -.85, .2), .3))
     shake = P(prop, tp=8, ty=-.7, np=7, fr=4, jaw=26, breath=.8, blink=.35)
     give = P(prop, tp=15, ty=-1.8, tr=-9, np=20, fr=-10, blink=.6, breath=-.8, **arm("l", 5.2, -.5, 16.4, (.02, -.72, .69), 1, (1, .9, 0)), **arm("r", 11.0, .05, 13.2, (.55, -.42, .72), 1, (.7, 1, 0)))
-    dead = P(ap=4, ay=-.45, tp=21, ty=-3.15, tz=1.35, tr=-7, tw=-3, hp=3, np=27, fp=10, nw=5, nr=-9, fr=-9, jaw=17, mo_l=8, mo_r=14, cp=4, blink=1, breath=-1.2, beat=0, **arm("l", 4.6, .10, 18.0, (-.04, -.30, .95), 1, (1, .8, 0)), **arm("r", 11.2, .08, 13.4, (.62, -.22, .75), 1, (.8, .7, 0)),
+    dead = P(ap=6, ay=-1.1, tp=19, ty=-2.35, tz=1.2, tr=-7, tw=-3, hp=4, np=27, fp=10, nw=5, nr=-9, fr=-9, jaw=17, mo_l=8, mo_r=14, cp=4, blink=1, breath=-1.2, beat=0, **arm("l", 4.6, .10, 18.0, (-.04, -.30, .95), 1, (1, .8, 0)), **arm("r", 11.2, .08, 13.4, (.62, -.22, .75), 1, (.8, .7, 0)),
              lt_fl=-5, lt_fr=-3, lt_rl=-6, lt_rr=-4)
-    c = perform([(0, o), (.45, scream), (.95, P(scream, fr=10, nw=10, tp=-16)), (1.35, P(scream, fr=-11, nw=-10, tp=-14, breath=-.4)), (1.75, reel), (2.15, prop, "l"), (2.7, shake), (3.15, P(shake, tp=9.5, ty=-.9, fr=-3, beat=.8)), (3.55, give, "r"), (4.05, P(dead, tp=22.5, ty=-3.35, jaw=24, blink=.75, breath=-.4, beat=.6)), (4.4, P(dead, tp=20.4, ty=-3.05, np=25, jaw=19, breath=-.2, blink=.8, beat=.5)),
-                 (5.1, P(dead, tp=20.6, ty=-3.0, jaw=20, breath=.7, blink=.85, beat=.35)), (6.2, P(dead, beat=.12, jaw=18)), (7.0, dead)], .8)
+    c = perform([(0, o), (.45, scream), (.95, P(scream, fr=10, nw=10, tp=-16)), (1.35, P(scream, fr=-11, nw=-10, tp=-14, breath=-.4)), (1.75, reel), (2.15, prop, "l"), (2.7, shake), (3.15, P(shake, tp=9.5, ty=-.9, fr=-3, beat=.8)), (3.55, give, "r"), (4.05, P(dead, tp=20.5, ty=-2.55, jaw=24, blink=.75, breath=-.4, beat=.6)), (4.4, P(dead, tp=18.4, ty=-2.25, np=25, jaw=19, breath=-.2, blink=.8, beat=.5)),
+                 (5.1, P(dead, tp=18.6, ty=-2.2, jaw=20, breath=.7, blink=.85, beat=.35)), (6.2, P(dead, beat=.12, jaw=18)), (7.0, dead)], .8)
     tremble(c, .5, 1.7, 1.8, 8)
     tremble(c, 2.3, 3.4, 1.0, 9)
     jolt(c, 2.15, .8, -1)

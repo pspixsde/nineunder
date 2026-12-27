@@ -15,7 +15,7 @@ import solver
 from build_body import OUT, SHEETS
 
 MODELS = clips.HERE.parents[2] / "models" / "character"
-GLOW = 1.6
+GLOW = .75
 
 
 class Glb:
@@ -165,7 +165,7 @@ def main():
     text = json.dumps(f, indent=1)
     import re
     text = re.sub(r"\[\s+([^\[\]{}]*?)\s+\]", lambda k: "[" + re.sub(r"\s+", " ", k[1]) + "]", text)          # short lists on one line
-    (clips.HERE / "clips.json").write_text(text + "\n")
+    (clips.HERE / "clips.json").write_text(text + "\n", newline="\n")
 
 
 if __name__ == "__main__":

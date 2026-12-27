@@ -87,7 +87,7 @@ for _n, _s in ARMS.items():
     up = joint(f"arm_{_n}_upper", "thorax", R @ _A["s"] + t)
     for _j, _p in (("fore", "l"), ("blade", "w")):
         up = joint(f"arm_{_n}_{_j}", up, R @ _A[_p] + t)
-    joint(f"arm_{_n}_small", f"arm_{_n}_fore", R @ (_A["w"] + [.05, -.34, 0]) + t)
+    joint(f"arm_{_n}_small", f"arm_{_n}_fore", R @ _A["m"] + t)
 
 # strings of spit and bile: where they hang from, on which joint, how long, how thick (1 as drawn)
 STRINGS = [("spit0", "jaw", (.27, 8.24, 11.98), 1.15, 1.0), ("spit1", "jaw", (-.27, 8.24, 11.98), .75, .85), ("spit2", "head", (.36, 9.12, 11.80), .95, .7), ("spit3", "mand_r", (-.55, 7.98, 12.66), .85, .8),

@@ -104,6 +104,13 @@ Look look(vec3 p0, vec3 n0, float sky, float eps, float reach) {
     // the grub's belly is duller than her back
     { float b = smoothstep(4.2, 5.6, x.z) * smoothstep(7.2, 6.2, x.y); sac = mix(sac, mix(hex(134., 124., 92.), hex(172., 162., 122.), mid), .85 * b); skin = mix(skin, hex(122., 88., 76.), .7 * b); }
 #endif
+#if PART == 9 || PART == 6 || PART == 3
+    // under the game's grey light raw flesh goes nearly black: here it is paler and browner than in her joints
+    meat = mix(meat * 1.22, vec3(dot(meat, vec3(.34))) * vec3(1.42, 1.02, .92), .38); meat = mix(meat, vec3(.02), .25 * crease);
+#endif
+#if PART == 9
+    meat = mix(meat, skin, .34); skin = mix(skin, hex(188., 152., 132.), .30);
+#endif
     vec3 c = bone * m.a.x + horn * m.a.y + meat * m.a.z + skin * m.a.w + sac * m.b.x + tooth * m.b.y + dark * m.b.z + bile * m.b.w;
     float rough = dot(m.a, vec4(.62, .34, .30, .40)) + dot(m.b, vec4(.22, .30, .5, .10)), shine = dot(m.a, vec4(.26, .55, .72, .52)) + dot(m.b, vec4(.82, .5, .35, 1.));
     rough = clamp(rough + .16 * (sml - .5) + .25 * m.a.x * crease, .06, .95); shine *= mix(.55, 1., 1. - crease);

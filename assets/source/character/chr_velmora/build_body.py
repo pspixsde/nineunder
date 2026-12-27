@@ -9,6 +9,7 @@ from concurrent.futures import ProcessPoolExecutor
 
 import fast_simplification
 import numpy as np
+from scipy import sparse
 
 import gpu
 import rig
@@ -101,7 +102,7 @@ def limb_skin(part, P, name):
     else:
         W[f"{name}_small"] = np.zeros(len(P))
         q = seg == 7
-        w = step(-.05, .35, chain[2][1] - .34 - P[q][:, 1])
+        w = step(-.05, .35, d["m"][1] - P[q][:, 1])
         W[f"{name}_small"][q], W[joints[1]][q] = w, 1 - w
         W[f"{name}_small"][seg == 8] = 1
     return four(list(W.items()), len(P))
@@ -113,7 +114,36 @@ def egg(P, c, r):
     return k * (k - 1) / np.maximum(np.linalg.norm(q / np.asarray(r, float), axis=1), 1e-4)
 
 
-def torso_skin(P):
+def spread(P, I, pairs, rounds=300):
+    """Lets the weights run along the skin, so that a deep bow is shared by all of her back and not by one fold of it.
+    Sockets, the roots of limbs, what lies under the chest plate and what grows from the wall keep theirs."""
+    n = len(P)
+    D = np.stack([w for _, w in pairs], 1)
+    e = np.unique(np.sort(np.concatenate([I[:, [0, 1]], I[:, [1, 2]], I[:, [2, 0]]]), 1), axis=0)
+    w = 1 / np.maximum(np.linalg.norm(P[e[:, 0]] - P[e[:, 1]], axis=1), .02)
+    A = sparse.coo_matrix((np.r_[w, w], (np.r_[e[:, 0], e[:, 1]], np.r_[e[:, 1], e[:, 0]])), (n, n)).tocsr()
+    A = sparse.diags(1 / np.asarray(A.sum(1)).ravel()) @ A
+    free = step(-.2, 1.2, P[:, 2]) * (1 - step(7.8, 8.8, P[:, 2]) * (P[:, 1] < 9.5))
+    for k in INDEX:
+        if k.endswith(("_coxa", "_upper")):
+            free *= step(.9, 1.6, np.linalg.norm(P - rig.REST[INDEX[k]], axis=1))
+    for _, c, r, *_ in shape.EYES:
+        free *= step(1.35, 1.8, np.linalg.norm(P - np.array(c), axis=1) / r)
+    for _ in range(rounds):
+        D += (free * .6)[:, None] * (A @ D - D)
+    return [(j, D[:, k]) for k, (j, _) in enumerate(pairs)]
+
+
+def sockets(P, pairs):
+    """Eyes do not swim in their sockets."""
+    for name, c, r, *_ in shape.EYES:
+        if name[:4] in ("back", "flan"):
+            k = step(2.0, 1.45, np.linalg.norm(P - np.array(c), axis=1) / r)
+            pairs = [(j, w * (1 - k) + (k if j == "abdomen" else 0)) for j, w in pairs]
+    return pairs
+
+
+def torso_skin(P, I):
     x, y, z = P.T
     n = len(P)
     front = step(4.0, 6.6, z + .35 * np.clip(9.5 - y, 0, 3) * step(4.4, 6.0, z)) * (1 - step(10.6, 12.6, y - .55 * np.clip(z - 6.4, 0, 2)))
@@ -128,7 +158,8 @@ def torso_skin(P):
     wa = rest - wq
     wall = 1 - step(-.6, 1.0, z)
     pairs = [("root", wa * wall), ("abdomen", wa * (1 - wall)), ("hip", wq), ("thorax", wt), ("neck1", w1), ("neck2", w2), ("head", wh)]
-    a = pairs[1][1].copy()
+    pairs = spread(P, I, sockets(P, pairs))                                                            # before the sacs are cut out of it, or their beat would run dry
+    a, wt = pairs[1][1].copy(), pairs[3][1].copy()
     # what beats takes its share from the abdomen
     for k in range(shape.BEATING):
         c, r = shape.SACS[k]
@@ -142,12 +173,7 @@ def torso_skin(P):
         w = wt * step(1.9, .5, np.linalg.norm(P - rig.REST[INDEX[j]], axis=1)) * .7
         pairs.append((j, w))
         pairs[3] = ("thorax", pairs[3][1] - w)
-    # eyes do not swim in their sockets
-    for name, c, r, *_ in shape.EYES:
-        if name[:4] in ("back", "flan"):
-            k = step(2.0, 1.45, np.linalg.norm(P - np.array(c), axis=1) / r)
-            pairs = [(j, w * (1 - k) + (k if j == "abdomen" else 0)) for j, w in pairs]
-    return four(pairs, n)
+    return four(sockets(P, pairs), n)
 
 
 def hive_skin(P):
@@ -183,7 +209,7 @@ def alone(j, n):
 OPEN = {"lidu": 47.0, "lidl": 21.0}
 
 
-def copies(part, P):
+def copies(part, P, I):
     """[(rotation or mirror, place, joints, weights)]"""
     one = (np.eye(3), np.zeros(3))
     if part == "leg":
@@ -209,7 +235,7 @@ def copies(part, P):
             out.append((np.diag([thick, length, thick]), np.array(at), *four([(f"{name}_0", 1 - step(.7, 1.3, t)), (f"{name}_1", step(.7, 1.3, t) * (1 - step(1.7, 2.3, t))), (f"{name}_2", step(1.7, 2.3, t))], len(P))))
         return out
     skin = {"torso": torso_skin, "hive": hive_skin, "jaw": jaw_skin, "skull": skull_skin}.get(part)
-    J, W = skin(P) if skin else alone({"crest": "head", "chest": "thorax", "collar": "collar"}[part], len(P))
+    J, W = (skin(P, I) if part == "torso" else skin(P)) if skin else alone({"crest": "head", "chest": "thorax", "collar": "collar"}[part], len(P))
     return [(*one, J, W)]
 
 
@@ -217,7 +243,7 @@ def main():
     full = {}
     for part, (cell, _, _) in MAKE.items():
         full[part] = gpu.mesh(part, cell)
-    with ProcessPoolExecutor(5) as pool:                 # processes: the simplifier keeps its mesh in one global
+    with ProcessPoolExecutor(3) as pool:                 # processes: the simplifier keeps its mesh in one global
         low = dict(zip(MAKE, pool.map(thin, *zip(*full.values()), [m[1] for m in MAKE.values()])))
     P, I = low["hive"]                                                                                # nobody sees the back of the wall
     n = shape.unit(np.cross(P[I[:, 1]] - P[I[:, 0]], P[I[:, 2]] - P[I[:, 0]]))
@@ -226,7 +252,7 @@ def main():
     out = {}
     total = 0
     for part, (P, I) in low.items():
-        c = copies(part, P)
+        c = copies(part, P, I)
         out |= {f"{part}_P": P, f"{part}_I": I, f"{part}_N": smooth_normals(P, I), f"{part}_R": np.array([q[0] for q in c]), f"{part}_t": np.array([q[1] for q in c]),
                 f"{part}_J": np.array([q[2] for q in c]), f"{part}_W": np.array([q[3] for q in c])}
         total += len(I) * len(c)

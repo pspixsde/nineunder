@@ -184,8 +184,8 @@ M arm(vec3 p) {
     o = add(o, BONE(d), .03, 2);
     vec3 W = vec3(AW, 0); vec2 dir = normalize(AC - AW);
     o = add(o, MEAT(knuckle(p, W, normalize(vec3(dir, 0)), .40, 5.)), .05, 3);
-    // the small claw
-    vec3 k0 = W + vec3(.05, -.34, .02), k1 = W + vec3(.16, -.82, .04);
+    // the small claw, clear of the blade: where they touched they would be one surface
+    vec3 k0 = vec3(ARM_M, .02), k1 = k0 + vec3(-.01, -.52, .02);
     float m = cone(p, k0, k1, .22, .20) + .02 * sin((p.y - k0.y) * 22. + 2. * sn(p * 3.));
     o = add(o, MEAT(m), .10, 7);
     o = add(o, HORN(claw(p, k1 + vec3(0, .10, 0), k1 + vec3(.02, -.50, 0), k1 + vec3(.50, -.92, 0), .21, .8)), .035, 8);

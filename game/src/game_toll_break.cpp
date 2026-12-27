@@ -391,6 +391,17 @@ void GameApp::drawTollStone(nu::RenderScene& scene, const nu::Mat4& at) const {
     }
 }
 
+void GameApp::drawTollFoot(nu::RenderScene& scene, const MapObject& obj, float age) const {
+    const nu::Vec3 down{0.0f, 0.8f * tollRamp(age, 0.08f, 0.30f), 0.0f};
+    envArt_.append("anchor_stand", procgen::trs(obj.position - down, glm::radians(obj.yaw), nu::Vec3{std::max(0.1f, obj.scale)}), scene.draws);
+    // The flash is out on every side of it from the first instant: a light inside would leave the pieces' outsides dark.
+    const float flash = 1.0f - tollRamp(age, 0.0f, 0.30f);
+    for (int side = 0; side < 4; ++side) {
+        const nu::Vec3 at = obj.position + tollSide(side, glm::radians(obj.yaw)) * (kTollHalf + 0.9f) + nu::Vec3{0.0f, 1.0f, 0.0f};
+        scene.pointLights.push_back({at, 7.0f, {1.0f, 0.50f, 0.16f}, 15.0f * flash});
+    }
+}
+
 float GameApp::tollRunes(size_t anchor) const {
     const TollBreak& t = player_.toll;
     if (!t.working() || t.object != static_cast<int>(anchor)) {

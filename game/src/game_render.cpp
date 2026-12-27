@@ -335,6 +335,9 @@ void GameApp::drawMapObjects(nu::RenderScene& scene, bool editorView) {
                 drawTollStone(scene, pose.at);
                 continue;
             }
+            if (obj.kind == MapObjectKind::Anchor && pose.stage == PropStage::Broken && breakables_[i].brokenAge < 0.3f) {
+                drawTollFoot(scene, obj, breakables_[i].brokenAge - renderBack_);
+            }
             const size_t first = scene.draws.size();
             appendPropDraws(obj, pose, scenery, time, selected, scene.draws, scene.pointLights);
             for (size_t d = first; d < scene.draws.size(); ++d) {

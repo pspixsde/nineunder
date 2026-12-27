@@ -852,6 +852,8 @@ private:
     void breakAnchor(size_t index, const nu::Vec3& him, bool his);
     /// The stone he has his hands in.
     void drawTollStone(nu::RenderScene& scene, const nu::Mat4& at) const;
+    /// What it stood on goes down into the blast while the rubble comes up out of it.
+    void drawTollFoot(nu::RenderScene& scene, const MapObject& obj, float age) const;
     /// How brightly the seals of this anchor glow, 1 as always.
     [[nodiscard]] float tollRunes(size_t anchor) const;
     /// The broken faces of one of its pieces, going cold.
